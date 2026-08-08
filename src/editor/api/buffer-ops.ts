@@ -74,9 +74,8 @@ export function createBufferOps(
   }
 
   api.set("buffer-create", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    const argsValidation = validateArgsCount(args, 1, "buffer-create");
-    if (Either.isLeft(argsValidation)) {
-      return Either.left(argsValidation.left);
+    if (args.length < 1 || args.length > 2) {
+      return Either.left(createValidationError('ConstraintViolation', 'buffer-create requires 1-2 arguments: name, [content]', 'args', args.length, '1-2 arguments'));
     }
 
     const nameArg = args[0]!
@@ -86,7 +85,8 @@ export function createBufferOps(
     }
 
     const name = nameArg.value as string;
-    const buffer = TextBufferImpl.create("");
+    const content = args.length >= 2 && args[1]?.type === "string" ? (args[1]!.value as string) : "";
+    const buffer = TextBufferImpl.create(content);
     buffers.set(name, buffer);
 
     return Either.right(createString(name));
@@ -125,7 +125,13 @@ export function createBufferOps(
   });
 
   // #135: read-only getter (the setter buffer-set-read-only exists at line ~770).
-  api.set("buffer-read-only-p", (): Either<AppError, TLispValue> => {
+  // SPEC-110 (#177): optional NAME arg bypasses the object-ref match (needed
+  // after immutable-buffer mutations where the Map entry diverges from the
+  // model's currentBuffer).
+  api.set("buffer-read-only-p", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length >= 1 && args[0]?.type === "string") {
+      return Either.right(createBoolean(readonly.has(args[0]!.value as string)));
+    }
     const currentBuf = getCurrentBuffer();
     for (const [name, buf] of buffers) {
       if (buf === currentBuf) {
@@ -795,9 +801,8 @@ export function createBufferOps(
 
   // buffer-set-read-only: toggle buffer read-only state at runtime
   api.set("buffer-set-read-only", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    const argsValidation = validateArgsCount(args, 1, "buffer-set-read-only");
-    if (Either.isLeft(argsValidation)) {
-      return Either.left(argsValidation.left);
+    if (args.length < 1 || args.length > 2) {
+      return Either.left(createValidationError('ConstraintViolation', 'buffer-set-read-only requires 1-2 arguments: flag, [name]', 'args', args.length, '1-2 arguments'));
     }
 
     const flagArg = args[0]!;
@@ -812,6 +817,14 @@ export function createBufferOps(
       flag = (flagArg.value as number) !== 0;
     } else {
       return Either.left(createValidationError('TypeError', 'buffer-set-read-only requires a boolean argument', 'flag', String(flagArg.value), 't or nil'));
+    }
+
+    // SPEC-110 (#177): if a NAME is provided (2nd arg), set by name directly
+    // (bypasses object-ref matching, needed after immutable-buffer mutations).
+    if (args.length >= 2 && args[1]?.type === "string") {
+      const name = args[1]!.value as string;
+      if (flag) readonly.add(name); else readonly.delete(name);
+      return Either.right(createBoolean(flag));
     }
 
     // Find the current buffer name

@@ -767,7 +767,11 @@ export class Editor {
     }
 
     // Add describe-function function (US-1.11.2)
-    defineRaw("describe-function", (args) => {
+    // SPEC-110 (#177): renamed from "describe-function" to unshadow the T-Lisp
+    // describe-function (describe.tlisp) which calls describe-to-help → *Help*.
+    // This legacy TS primitive returns raw data; the T-Lisp version is the
+    // user-facing one (renders to *Help* in help-mode).
+    defineRaw("describe-function-info", (args) => {
       if (args.length !== 1) {
         throw new Error("describe-function requires exactly 1 argument: function-name");
       }
@@ -1030,6 +1034,49 @@ export class Editor {
       }
 
       return createList(matching);
+    });
+
+    // SPEC-110 (#177): symbol-at-point — extract the word at the cursor.
+    defineRaw("symbol-at-point", (args) => {
+      if (args.length !== 0) throw new Error("symbol-at-point requires no arguments");
+      const buf = this.model.currentBuffer;
+      const cursor = this.model.cursorPosition;
+      if (!buf || !cursor) return createString("");
+      const lineResult = buf.getLine(cursor.line);
+      if (!lineResult || (lineResult as any)._tag !== "Right") return createString("");
+      const line = (lineResult as any).right as string;
+      const col = Math.min(cursor.column, line.length);
+      let start = col;
+      while (start > 0 && /[-a-zA-Z0-9]/.test(line[start - 1]!)) start--;
+      let end = col;
+      while (end < line.length && /[-a-zA-Z0-9]/.test(line[end]!)) end++;
+      return createString(line.substring(start, end));
+    });
+
+    // SPEC-110 (#177): help-scan-references — scan current buffer for [name]
+    // patterns; returns ((line name) ...) for help-mode navigation.
+    defineRaw("help-scan-references", (args) => {
+      if (args.length !== 0) throw new Error("help-scan-references requires no arguments");
+      const buf = this.model.currentBuffer;
+      if (!buf) return createList([]);
+      const lcResult = buf.getLineCount();
+      if (!lcResult || (lcResult as any)._tag !== "Right") return createList([]);
+      const lc = (lcResult as any).right as number;
+      const refs: TLispValue[] = [];
+      for (let i = 0; i < lc; i++) {
+        const lineResult = buf.getLine(i);
+        if (!lineResult || (lineResult as any)._tag !== "Right") continue;
+        const line = (lineResult as any).right as string;
+        const re = /\[([a-z][-a-z0-9]*)\]/g;
+        let m;
+        while ((m = re.exec(line)) !== null) {
+          refs.push(createList([
+            { type: "number", value: i },
+            createString(m[1]!),
+          ]));
+        }
+      }
+      return createList(refs);
     });
 
     // Add count prefix API functions (US-1.3.1)
