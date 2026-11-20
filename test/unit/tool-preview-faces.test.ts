@@ -74,11 +74,8 @@ describe("#302 — tool-call preview faces survive every hop", () => {
     const replay = String(e(editor, "(fikra/event/fikra-event-replay)").value);
     // Turn header: the bold-cyan face ADJACENT to its text.
     expect(replay).toContain("\u001b[1;36m── turn 1");
-    // Tool row: a styled face directly before the tool name (gate r1:
-    // tightened from the loose any-face-then-Edit regex).
-    const toolRowIdx = replay.indexOf("Edit");
-    expect(toolRowIdx).toBeGreaterThan(0);
-    const before = replay.slice(Math.max(0, toolRowIdx - 12), toolRowIdx);
-    expect(before).toMatch(/\u001b\[[0-9;]*m[^\u001b]*$/);
+    // Tool row: the LITERAL face adjacent to the glyph+name (gate r2: the
+    // windowed regex was satisfiable by a trailing bare reset — vacuous).
+    expect(replay).toContain("\u001b[33m⚙ Edit");
   });
 });
