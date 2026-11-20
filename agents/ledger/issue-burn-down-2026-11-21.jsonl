@@ -29,3 +29,4 @@
 {"event":"unit-start","ts":"2026-11-20T18:52:29Z","unit":"#302"}
 {"event":"gate","ts":"2026-11-20T18:52:29Z","kind":"self-check","verdict":"hop-by-hop-green","rounds":1,"reviewed-sha":"c89f0aa","findings-count":0}
 {"event":"gate","ts":"2026-11-20T19:05:29Z","kind":"verify-gate","verdict":"GAPS","rounds":1,"reviewed-sha":"f0efa65","findings-count":3}
+{"event":"gate","ts":"2026-11-20T19:16:38Z","kind":"verify-gate","verdict":"GAPS","rounds":2,"reviewed-sha":"HEAD~1","findings-count":1}
