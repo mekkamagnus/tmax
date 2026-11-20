@@ -28,3 +28,4 @@
 {"event":"landing","ts":"2026-11-20T18:28:13Z","unit":"#306","shas":["0b00039"],"files-staged-count":8,"tests-run":[{"name":"bun run test:unit","output":"3869 pass\n6 fail (pre-existing load-only workflows flake, solo-green; clean main fails 8)"},{"name":"bun test test/unit/zz-callback-context-state.test.ts","output":"1 pass\n0 fail"}],"adr-spec":["docs/adrs/ADR-0298-callback-context-state-model.md","docs/specs/SPEC-272-callback-context-state-model.md"]}
 {"event":"unit-start","ts":"2026-11-20T18:52:29Z","unit":"#302"}
 {"event":"gate","ts":"2026-11-20T18:52:29Z","kind":"self-check","verdict":"hop-by-hop-green","rounds":1,"reviewed-sha":"c89f0aa","findings-count":0}
+{"event":"gate","ts":"2026-11-20T19:05:29Z","kind":"verify-gate","verdict":"GAPS","rounds":1,"reviewed-sha":"f0efa65","findings-count":3}
