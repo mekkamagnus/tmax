@@ -25,7 +25,8 @@ binary, daemon + fixture events) shows `green=1, red=1, +line, -line`.
 - [x] Hop-by-hop inspection documented (the table above; recorded in the
       issue with the live probe numbers)
 - [x] The replay fixture renders green/red in BOTH `--capture` (live
-      daemon probe) and the client frame path (the TUI's exact
-      render pipeline asserted in the regression)
+      daemon probe) and a LIVE TUI frame capture (a real client driven
+      in tmux: SPC a a → replay → pane capture shows green/red/±lines;
+      recorded in the issue)
 - [x] No regression in non-preview faces — the tool row and turn header
       stylings asserted in the same suite

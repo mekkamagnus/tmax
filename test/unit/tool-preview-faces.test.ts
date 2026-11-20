@@ -48,10 +48,10 @@ describe("#302 — tool-call preview faces survive every hop", () => {
     expect(replay).toContain(RED);
     e(editor, "(fikra/event/fikra-event-rebuild-fikra-buffer)");
     const buf = bufferText(editor);
-    expect(buf).toContain(GREEN);
-    expect(buf).toContain(RED);
-    expect(buf).toContain("+ new line");
-    expect(buf).toContain("- old line");
+    // ESCAPE-ADJACENT-TO-TEXT (gate r1): a bare GREEN check could pass on
+    // any other green element — pin the face ON the preview line itself.
+    expect(buf).toContain(GREEN + "    + new line");
+    expect(buf).toContain(RED + "    - old line");
   });
 
   test("HOP 3-4: the daemon wire round-trip and the client-side render keep the faces", () => {
@@ -66,15 +66,19 @@ describe("#302 — tool-call preview faces survive every hop", () => {
     const vis = (wire.visibleLines as string[]).join("\n");
     expect(vis).toContain(GREEN);
     const clientFrame = captureFrame(jsonToEditorState(wire), 100, 24).join("\n");
-    expect(clientFrame).toContain(GREEN);
-    expect(clientFrame).toContain(RED);
-    expect(clientFrame).toContain("+ new line");
+    expect(clientFrame).toContain(GREEN + "    + new line");
+    expect(clientFrame).toContain(RED + "    - old line");
   });
 
   test("non-preview faces: the tool row and the turn header keep their styling", () => {
     const replay = String(e(editor, "(fikra/event/fikra-event-replay)").value);
-    // Tool row (⚙/→ evidence row) carries a face; the turn header is bold-cyan.
-    expect(replay).toContain("\u001b[1;36m"); // ── turn 1 · claude ──
-    expect(replay).toMatch(/\u001b\[[0-9;]*m.*Edit/); // the tool row is styled
+    // Turn header: the bold-cyan face ADJACENT to its text.
+    expect(replay).toContain("\u001b[1;36m── turn 1");
+    // Tool row: a styled face directly before the tool name (gate r1:
+    // tightened from the loose any-face-then-Edit regex).
+    const toolRowIdx = replay.indexOf("Edit");
+    expect(toolRowIdx).toBeGreaterThan(0);
+    const before = replay.slice(Math.max(0, toolRowIdx - 12), toolRowIdx);
+    expect(before).toMatch(/\u001b\[[0-9;]*m[^\u001b]*$/);
   });
 });
