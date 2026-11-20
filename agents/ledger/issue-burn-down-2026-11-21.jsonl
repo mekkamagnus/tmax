@@ -10,3 +10,4 @@
 {"event":"landing","ts":"2026-11-20T11:49:58Z","unit":"#300","shas":["cc97e06"],"files-staged-count":6,"tests-run":[{"name":"bun run test:unit","output":"3843 pass\n0 fail\nRan 3844 tests across 306 files. [197.78s]"},{"name":"bun test test/unit/label-tracks-frame.test.ts","output":"2 pass\n0 fail"}],"adr-spec":["docs/adrs/ADR-0295-label-tracks-frame-lighter-restarts.md","docs/specs/SPEC-269-label-tracks-frame-lighter-restarts.md"]}
 {"event":"escalation","ts":"2026-11-20T12:12:09Z","reason":"stalled","action":"restored the ledger from origin/main after the gate caught a stale-copy overwrite deleting #300 history; #301 events re-append from here"}
 {"event":"gate","ts":"2026-11-20T12:20:30Z","kind":"verify-gate","verdict":"GAPS","rounds":1,"reviewed-sha":"3e6dade","findings-count":4}
+{"event":"gate","ts":"2026-11-20T12:36:14Z","kind":"verify-gate","verdict":"GAPS","rounds":2,"reviewed-sha":"97a843f","findings-count":3}
