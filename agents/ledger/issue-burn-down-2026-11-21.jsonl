@@ -30,3 +30,4 @@
 {"event":"gate","ts":"2026-11-20T18:52:29Z","kind":"self-check","verdict":"hop-by-hop-green","rounds":1,"reviewed-sha":"c89f0aa","findings-count":0}
 {"event":"gate","ts":"2026-11-20T19:05:29Z","kind":"verify-gate","verdict":"GAPS","rounds":1,"reviewed-sha":"f0efa65","findings-count":3}
 {"event":"gate","ts":"2026-11-20T19:16:38Z","kind":"verify-gate","verdict":"GAPS","rounds":2,"reviewed-sha":"HEAD~1","findings-count":1}
+{"event":"gate","ts":"2026-11-20T19:26:47Z","kind":"self-check","verdict":"ledger-correction","rounds":0,"reviewed-sha":"7dfcb9f","findings-count":0,"note":"the r2 gate event (r3 findings item 1) recorded the symbolic HEAD~1; the resolved sha it denoted at append time was 7dfcb9f — recorded here per the resolved-sha convention"}
