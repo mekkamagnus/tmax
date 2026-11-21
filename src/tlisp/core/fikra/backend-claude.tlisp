@@ -649,8 +649,8 @@ chunks into another thread's log."
             (if (string= thread-id (fikra/thread/fikra-thread-current))
               (fikra/thread/fikra-thread-set-session-id (fikra-afield e "id"))
               (fikra/thread/fikra-thread-set-session-id-for thread-id (fikra-afield e "id")))))
-        ;; #320: ordered delivery for thinking deltas (redeliveries
-        ;; dropped, gaps buffered; markers ride with the batch).
+        ;; #320: ordered delivery for thinking deltas (same-raw appends,
+        ;; older drops; markers ride with the batch).
         (require-module fikra/thought)
         (fikra/event/fikra-event-emit-batch-for thread-id
           (fikra/thought/fikra-thought-feed thread-id events))))))

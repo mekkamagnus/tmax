@@ -800,7 +800,7 @@ default, inverted by a live TAB toggle on its first line."
 ;; #320 — the replay MERGE pre-pass: consecutive same-block
 ;; thought-delta runs collapse into ONE thought event (text = the joined
 ;; fragments — collapse applies at render); thought-collapse markers drop
-;; (the merge IS their effect); thought-status passes through.
+;; (the merge IS their effect).
 (defun fikra-thought-merge (events out run-block run-text)
   (if (null events)
     (reverse (fikra-thought-merge-flush run-block run-text out))
