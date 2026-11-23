@@ -1,5 +1,5 @@
 (defmodule editor/keymaps
-  (export normal-keymap insert-keymap visual-keymap command-keymap
+  (export normal-keymap insert-keymap visual-keymap command-keymap keymap-ref-local
           current-keymap keymap-ref keymap-set-key keymap-set-key-nested
           keymap-walk-prefix keymap-prefix-p
           keymap-all-bindings keymap-prefix-bindings keymap-bindings-list
@@ -104,6 +104,18 @@ must not carry a stale parent."
   "Return the active keymap chain for the current buffer/mode, innermost map
 first with outer maps reachable via the parent field."
   (keymap-link-chain (keymap-chain)))
+
+(defun keymap-ref-local (kmap key)
+  "Look up KEY in KMAP's OWN bindings ONLY — never the parent chain
+  (#340: the insert-mode printable routing must be tier-isolated; the
+  buffer-local map's parent is state-dependently linked to the
+  minor+mode tiers by keymap-link-chain)."
+  (if (or (null kmap) (not (hashmapp kmap)))
+    nil
+    (let ((bindings (hashmap-get kmap "bindings")))
+      (if (hashmapp bindings)
+        (hashmap-get bindings key)
+        nil))))
 
 (defun keymap-ref (kmap key)
   "Look up KEY in KMAP's bindings, walking the parent chain (#206):

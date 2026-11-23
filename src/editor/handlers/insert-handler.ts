@@ -75,6 +75,32 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
   // emoji, etc.)
   const charCode = key.length === 1 ? key.charCodeAt(0) : 0;
   if (key.length === 1 && charCode >= 32 && charCode !== 127) {
+    // #340: a buffer-local keymap binding on a PRINTABLE key fires instead
+    // of inserting (the #277 compose keymap contract: caller extras bind
+    // "normally"). One cheap eval against the buffer-local tier; buffers
+    // without one insert exactly as before.
+    {
+      const interp = editor.getInterpreter();
+      const esc = (s: string) => editor.escapeKeyForTLisp(s);
+      const local = interp.execute(`(keymap-ref-local (buffer-keymap (buffer-name)) "${esc(normalizedKey)}")`);
+      const localRight = local && typeof local === "object" && (local as { _tag?: string })._tag === "Right"
+        ? (local as { right: { type?: string; value?: string } | null }).right
+        : null;
+      if (localRight && localRight.type === "string" && typeof localRight.value === "string") {
+        try {
+          await editor.executeCommandAsync(localRight.value);
+        } catch (error) {
+          // #340: quit signals propagate (the sibling dispatch paths all
+          // re-throw; a local binding that quits must actually quit).
+          if (error instanceof Error && (error.message === "EDITOR_QUIT_SIGNAL" || error.message.includes("EDITOR_QUIT_SIGNAL"))) {
+            throw new Error("EDITOR_QUIT_SIGNAL");
+          }
+          const errorMsg = error instanceof Error ? error.message : String(error);
+          editor.applyUpdate({ type: "SetStatusMessage", message: `Error: ${errorMsg}` });
+        }
+        return;
+      }
+    }
     // Clear the splash screen on first keystroke (like vim's intro). The logic
     // lives in T-Lisp (buffers.tlisp::clear-splash-if-present); the handler is a
     // thin router and does no buffer mutation inline.
