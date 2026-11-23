@@ -101,6 +101,11 @@ import {
 import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader } from "../tlisp/module-loader.ts";
+import { PackageRegistry } from "../tlisp/package-registry.ts";
+// Single source of truth for the version (same import form as src/main.ts —
+// AC10.3): the registry checks manifests against the version this build
+// actually is, never a stale constant.
+import pkg from "../../package.json" with { type: "json" };
 import type { ModuleExportRecord } from "../tlisp/module-registry.ts";
 import { createWhichKeyState, DEFAULT_WHICH_KEY_TIMEOUT, type WhichKeyHandle } from "./utils/which-key-state.ts";
 import type { EditorModel, Msg, Cmd, EditorRuntime } from "./functional/index.ts";
@@ -196,6 +201,8 @@ export class Editor {
   private caches: EditorRuntimeCaches = createEditorRuntimeCaches();
   private buffers: Map<string, TextBufferImpl> = new Map();
   private interpreter: TLispInterpreterImpl;
+  /** tlpa package registry (#279) — filled by the async boot scan. */
+  private packageRegistry: PackageRegistry;
 
   /** #318 (verify-gate final): the TYPED reach the RPC wire stamp uses.
    *  The old `as unknown as { interpreter }` casts at the handler call
@@ -341,9 +348,19 @@ export class Editor {
     this.interpreter = new TLispInterpreterImpl();
     editorLog.debug('T-Lisp interpreter created', { correlationId: initId });
 
+    // tlpa packages (#279): the registry PRE-REGISTERS installed packages'
+    // manifests via an async boot scan; require-module consumes it
+    // synchronously (pending/failed/unknown named errors when it must wait).
+    this.packageRegistry = new PackageRegistry(undefined, pkg.version);
     this.interpreter.setModuleLoader(createModuleLoader(this.interpreter, {
       coreRoot: TLISP_CORE_DIR,
+      packageRegistry: this.packageRegistry,
     }));
+    void this.packageRegistry.scan().then(() => {
+      for (const warning of this.packageRegistry.getWarnings()) {
+        this.logMessage(warning, 'warn');
+      }
+    });
 
     this.keyMappings = new Map();
     this.lspClient = new LSPClient(this.terminal, this.filesystem);

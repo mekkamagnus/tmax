@@ -10,6 +10,8 @@ import { Either } from "../utils/task-either.ts";
 import type { TLispValue } from "./types.ts";
 import { STANDALONE_STDLIB_MODULES } from "./stdlib-assets.ts";
 import type { TLispInterpreterImpl } from "./interpreter.ts";
+import type { PackageRegistry } from "./package-registry.ts";
+import { TLispParser } from "./parser.ts";
 
 export interface ModuleLoaderOptions {
   cwd?: string;
@@ -18,6 +20,8 @@ export interface ModuleLoaderOptions {
   coreRoot?: string;
   packageRoots?: string[];
   userRoots?: string[];
+  /** tlpa package registry (#279): resolves `pkg/mod` names for INSTALLED packages. */
+  packageRegistry?: PackageRegistry;
 }
 
 export type ModuleLoader = (name: string) => Either<EvalError, TLispValue> | null;
@@ -85,6 +89,95 @@ const findDeclaredModuleName = (source: string): string | undefined => {
   return match?.[1];
 };
 
+/**
+ * Every (defmodule <name>) declaration in a source — the nested-module
+ * guard's input. Walks the PARSED forms (never a regex): strings and
+ * comments can neither hide a real definition nor fake one (codex r1).
+ * A source that does not parse yields no names — the load itself will
+ * surface the parse error.
+ */
+const findAllDeclaredModuleNames = (source: string): string[] => {
+  const parsed = new TLispParser().parseProgram(source);
+  if (Either.isLeft(parsed)) return [];
+  const names: string[] = [];
+  const walk = (value: TLispValue): void => {
+    if (value.type !== "list") return;
+    const items = value.value as TLispValue[];
+    const head = items[0];
+    if (head !== undefined && head.type === "symbol" && head.value === "defmodule") {
+      const name = items[1];
+      if (name !== undefined && (name.type === "symbol" || name.type === "string")) {
+        names.push(String(name.value));
+      }
+    }
+    for (const item of items) walk(item);
+  };
+  for (const form of parsed.right) walk(form.value);
+  return names;
+};
+
+/**
+ * tlpa resolution (#279): `pkg/mod` where `pkg` names an INSTALLED package.
+ * Returns:
+ *  - Right(path) — a registered package's module file (packages win for
+ *    their own names, ahead of the generic search roots).
+ *  - Left(named error) — a REGISTERED package's contract violation
+ *    (undeclared module, escape).
+ *  - { deferred } — the package is not registered (or the scan is
+ *    pending/failed): the named error is DEFERRED — the generic search
+ *    roots get their chance first (the mapping applies to installed
+ *    packages only); only when they also miss does the deferred named
+ *    error surface (`package scan pending` / `unknown package` /
+ *    `package scan failed`).
+ */
+type PackageResolution =
+  | { kind: "path"; path: string }
+  | { kind: "error"; error: EvalError }
+  | { kind: "deferred"; error: EvalError };
+
+const resolvePackageModule = (
+  registry: PackageRegistry,
+  moduleName: string,
+): PackageResolution | null => {
+  const separator = moduleName.indexOf("/");
+  if (separator === -1) return null; // bare names are never package requires
+  const packageName = moduleName.slice(0, separator);
+  const lookup = registry.lookup(packageName);
+  if (!lookup.found) {
+    // SCAN-STATE errors are GLOBAL facts, not name-specific ones: a pending
+    // or failed scan makes every slash-name's package status unknowable, so
+    // the named error returns IMMEDIATELY — a cwd-relative file must not
+    // silently bypass it (codex r1).
+    if (lookup.reason === "pending") {
+      return { kind: "error", error: runtimeError(`package scan pending: '${packageName}' is not a built-in and the tlpa scan has not completed`, { moduleName, packageName }) };
+    }
+    if (lookup.reason === "failed-scan") {
+      return { kind: "error", error: runtimeError(`package scan failed: ${lookup.detail ?? "unknown error"}`, { moduleName, packageName }) };
+    }
+    // A package-ERROR is an INSTALLED package's named failure — installed
+    // names are not shadowable by generic-root files either (codex r2);
+    // only post-scan UNKNOWN-ness defers ("the mapping applies to
+    // installed packages only").
+    if (lookup.reason === "package-error") {
+      return { kind: "error", error: runtimeError(lookup.detail ?? "tlpa package error", { moduleName, packageName }) };
+    }
+    return { kind: "deferred", error: runtimeError(`unknown package '${packageName}'`, { moduleName, packageName }) };
+  }
+  const manifest = lookup.manifest;
+  const relative = moduleName.slice(separator + 1);
+  if (relative.length === 0) {
+    return { kind: "error", error: runtimeError(`package '${packageName}' is a package, not a module — require one of its modules`, { moduleName, packageName }) };
+  }
+  if (!manifest.modules.includes(relative)) {
+    return { kind: "error", error: runtimeError(`module '${relative}' is not declared by tlpa package '${packageName}' (manifest is the contract)`, { moduleName, packageName }) };
+  }
+  const candidate = safeResolve(manifest.directory, relative);
+  if (candidate === null) {
+    return { kind: "error", error: runtimeError(`module path '${relative}' escapes the tlpa package directory`, { moduleName, packageName }) };
+  }
+  return { kind: "path", path: candidate };
+};
+
 export function createModuleLoader(
   interpreter: TLispInterpreterImpl,
   options: ModuleLoaderOptions = {},
@@ -142,6 +235,51 @@ export function createModuleLoader(
       }
     }
 
+    // tlpa packages (#279): built-ins (embedded + core) resolved ABOVE —
+    // packages are their own namespace and never shadow them. A REGISTERED
+    // package's contract violations error immediately; an UNREGISTERED
+    // name defers its named error — the generic search roots keep their
+    // pre-tlpa behavior (the mapping applies to installed packages only).
+    let deferredPackageError: EvalError | null = null;
+    if (options.packageRegistry !== undefined && moduleName.includes("/")) {
+      const resolved = resolvePackageModule(options.packageRegistry, moduleName);
+      if (resolved !== null) {
+        if (resolved.kind === "error") return Either.left(resolved.error);
+        if (resolved.kind === "deferred") deferredPackageError = resolved.error;
+        if (resolved.kind === "path") {
+          const candidate = resolved.path;
+          if (!existsSync(candidate)) {
+            return Either.left(runtimeError(`tlpa package module '${moduleName}' is declared but missing on disk`, { moduleName, path: candidate }));
+          }
+          try {
+            const source = readFileSync(candidate, "utf8");
+            // Nested-module contract: every (defmodule ...) in a package file
+            // must be the module itself or another DECLARED module of the
+            // package — the manifest is the contract.
+            const packageName = moduleName.slice(0, moduleName.indexOf("/"));
+            const declared = new Set(options.packageRegistry.listPackages()
+              .filter((manifest) => manifest.name === packageName)
+              .flatMap((manifest) => manifest.modules.map((module) => `${packageName}/${module}`)));
+            for (const declaredName of findAllDeclaredModuleNames(source)) {
+              if (!declared.has(declaredName)) {
+                return Either.left(runtimeError(
+                  `tlpa package '${packageName}' file declares module '${declaredName}' which the manifest does not declare — package load refused`,
+                  { moduleName, declaredName },
+                ));
+              }
+            }
+            return loadSource(moduleName, source, candidate);
+          } catch (error) {
+            return Either.left(runtimeError(`Failed to load module '${moduleName}'`, {
+              moduleName,
+              path: candidate,
+              error: error instanceof Error ? error.message : String(error),
+            }));
+          }
+        }
+      }
+    }
+
     for (const root of searchRoots) {
       if (!isAbsolute(root) && root.includes("..")) continue;
       const candidate = safeResolve(root, moduleName);
@@ -176,6 +314,12 @@ export function createModuleLoader(
       }
     }
 
+    // The generic roots missed: a deferred tlpa named error (pending /
+    // unknown / failed-scan) is the honest reason — surface it instead of
+    // the generic not-found.
+    if (deferredPackageError !== null) {
+      return Either.left(deferredPackageError);
+    }
     return Either.left(runtimeError(`Module '${moduleName}' not found`, { moduleName, searched }));
   };
 }
