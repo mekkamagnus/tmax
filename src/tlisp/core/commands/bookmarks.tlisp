@@ -1,0 +1,693 @@
+(defmodule editor/commands/bookmarks
+  (export bookmark-set bookmark-jump bookmark-bmenu-list
+          bookmark-delete bookmark-rename
+          bookmark-records bookmark-load-file bookmark-get
+          bookmark-set-accept bookmark-jump-accept
+          bookmark-delete-accept bookmark-rename-accept bookmark-rename-commit
+          bookmark-delete-confirm bookmark-delete-yes
+          bookmark-bmenu-jump bookmark-bmenu-delete bookmark-bmenu-rename
+          bookmark-bmenu-refresh bookmark-bmenu-readonly
+          bookmark-yes-no-table bookmark-name-table bookmark-pick-table)
+
+;; bookmarks.tlisp -- #273: Emacs bookmark.el-shaped, file-backed
+;; bookmarks on SPC b (j/m/l/d/r). Persistence: one record per line,
+;; TAB-separated name\tfile\tline\tcol at ~/.config/tmax/bookmarks
+;; (SPEC-273 normative). Every prompt rides the ASYNC completing-read
+;; path; C-g cancels; empty input cancels except on set, where it means
+;; the buffer's base name.
+;;
+;; How empty input reaches a handler at all: the minibuffer accepts the
+;; SELECTED candidate's value over the typed input whenever a candidate
+;; exists. So each table yields a candidate only where the candidate IS
+;; what the user typed (or picked): the free-form name table on an exact
+;; name, the pick table only once a prefix was typed, and the y/n table
+;; always — whose first candidate is n, so a bare Enter cancels.
+
+(defvar bookmark-state (list)
+  "The in-memory set: ((name file line col) ...), load order — a LIST
+from the start (nil breaks length/reverse callers).")
+
+(defvar bookmark-loaded-p nil
+  "t once the file has been loaded into the in-memory set.")
+
+(defun bookmark-records ()
+  "The current bookmark set (accessor — the state var stays internal)."
+  bookmark-state)
+
+(defun bookmark-file-path ()
+  (concat (user-config-dir) "/bookmarks"))
+
+;; ── validation helpers ───────────────────────────────────────────────
+;; string-match returns an INDEX or nil; wrap it in a boolean helper.
+(defun string-match-p (pattern text)
+  (not (null (string-match pattern text))))
+
+(defun bookmark-field-invalid-p (text)
+  "t when TEXT contains a TAB or NEWLINE (field validation at set AND
+rename — no record is written for a refused value)."
+  (or (string-match-p "\t" text)
+      (string-match-p "\n" text)))
+
+(defun bookmark-parse-int (text)
+  "The integer in TEXT, or nil when non-numeric."
+  (if (string-match-p "^[0-9]+$" text)
+    (string-to-number text)
+    nil))
+
+;; ── persistence ──────────────────────────────────────────────────────
+(defun bookmark-valid-record-p (fields)
+  "t when FIELDS passes: exactly 4 NON-EMPTY entries, integer
+1 <= line, 1 <= col (every other shape is malformed per SPEC-273)."
+  (if (not (= (length fields) 4))
+    nil
+    (if (or (= (length (nth 0 fields)) 0)
+            (= (length (nth 1 fields)) 0)
+            (= (length (nth 2 fields)) 0)
+            (= (length (nth 3 fields)) 0))
+      nil
+      (let ((ln (bookmark-parse-int (nth 2 fields)))
+            (col (bookmark-parse-int (nth 3 fields))))
+        (if (and ln col (>= ln 1) (>= col 1))
+          t
+          nil)))))
+
+(defun bookmark-parse-line (line)
+  "Parse ONE record line: the (name file line col) list, or nil when
+malformed."
+  (let ((fields (string-split line "\t")))
+    (if (bookmark-valid-record-p fields)
+      (list (nth 0 fields)
+            (nth 1 fields)
+            (bookmark-parse-int (nth 2 fields))
+            (bookmark-parse-int (nth 3 fields)))
+      nil)))
+
+(defun bookmark-load-lines (text)
+  "Parse TEXT into ((record ...) bad-count)."
+  (let ((lines (string-split text "\n"))
+        (out (list))
+        (bad 0)
+        (i 0))
+    (while (< i (length lines))
+      (let ((line (nth i lines)))
+        (if (> (length line) 0)
+          (let ((r (bookmark-parse-line line)))
+            (if r
+              (set! out (cons r out))
+              (set! bad (+ bad 1))))
+          nil))
+      (set! i (+ i 1)))
+    (list (reverse out) bad)))
+
+(defun bookmark-load-file ()
+  "Load ~/.config/tmax/bookmarks: absent → empty (silent); malformed
+lines are skipped, counted, and reported to *Messages*. The explicit
+reload — the first use of a command loads lazily via bookmark-load-once."
+  (set! bookmark-state (list))
+  (let ((path (bookmark-file-path)))
+    (if (file-exists-p path)
+      (let ((text (read-file-content path)))
+        (if (stringp text)
+          (let ((result (bookmark-load-lines text)))
+            (set! bookmark-state (nth 0 result))
+            (if (> (nth 1 result) 0)
+              (log-message :warn
+                (concat (number-to-string (nth 1 result))
+                        " malformed bookmark lines skipped"))
+              nil))
+          nil))
+      nil))
+  (set! bookmark-loaded-p t)
+  t)
+
+(defun bookmark-load-once ()
+  (if bookmark-loaded-p
+    nil
+    (bookmark-load-file)))
+
+(defun bookmark-save ()
+  "Write-through: serialize + write. Failure → status + *Messages*;
+in-memory state keeps the change; the next mutation retries. Returns the
+save's own verdict (t / nil)."
+  (let ((path (bookmark-file-path)) (out "") (i 0))
+    (while (< i (length bookmark-state))
+      (let ((r (nth i bookmark-state)))
+        (set! out (concat out
+                          (if (> i 0) "\n" "")
+                          (nth 0 r) "\t" (nth 1 r) "\t"
+                          (number-to-string (nth 2 r)) "\t"
+                          (number-to-string (nth 3 r))))
+        (set! i (+ i 1))))
+    (if (> (length out) 0)
+      (set! out (concat out "\n"))
+      nil)
+    ;; SYNCHRONOUS so a failure is catchable here (the async write's
+    ;; rejection escapes condition-case).
+    (condition-case err
+      (progn (write-file-sync path out) t)
+      (error (e)
+        (let ((msg (concat "bookmark save FAILED: " e)))
+          (editor-set-status msg)
+          (log-message :error msg))
+        nil))))
+
+(defun bookmark-commit (ok-status)
+  "Write-through + the post-mutation status. The SAVE's OWN verdict decides:
+a failure keeps its SPEC-273 message (status + *Messages*); a success
+reports OK-STATUS. Returns the resulting status (what callers read)."
+  (if (bookmark-save)
+    (editor-set-status ok-status)
+    (editor-status)))
+
+;; ── record helpers ───────────────────────────────────────────────────
+(defun bookmark-get (name)
+  "The record named NAME — (name file line col) — or nil."
+  (let ((found nil) (i 0))
+    (while (and (< i (length bookmark-state)) (not found))
+      (if (string= (nth 0 (nth i bookmark-state)) name)
+        (set! found (nth i bookmark-state))
+        (set! i (+ i 1))))
+    found))
+
+(defun bookmark-replace-named (name record)
+  "Replace the record named NAME with RECORD, in place — an updated or
+renamed bookmark keeps its list position."
+  (let ((out (list)) (i 0))
+    (while (< i (length bookmark-state))
+      (set! out
+        (cons (if (string= (nth 0 (nth i bookmark-state)) name)
+                record
+                (nth i bookmark-state))
+              out))
+      (set! i (+ i 1)))
+    (set! bookmark-state (reverse out))))
+
+(defun bookmark-remove (name)
+  (let ((out (list)) (i 0))
+    (while (< i (length bookmark-state))
+      (if (not (string= (nth 0 (nth i bookmark-state)) name))
+        (set! out (cons (nth i bookmark-state) out))
+        nil)
+      (set! i (+ i 1)))
+    (set! bookmark-state (reverse out))))
+
+(defun bookmark-upsert (name file line col)
+  "Insert the record; on a name collision, replace the existing record
+IN PLACE (the point updates, the list position does not move)."
+  (if (bookmark-get name)
+    (bookmark-replace-named name (list name file line col))
+    (set! bookmark-state
+      (append bookmark-state (list (list name file line col))))))
+
+(defun bookmark-home-dir ()
+  "The user's home (user-config-dir minus its .config/tmax suffix)."
+  (let ((cfg (user-config-dir)))
+    (substring cfg 0 (- (length cfg) 13))))
+
+(defun bookmark-absolute-path (path)
+  "Lexical absolutization per SPEC-273: an absolute PATH stays; ~/...
+expands against HOME; a RELATIVE path resolves against the editor's
+working directory — never HOME — so the stored record points where the
+buffer did. Never left relative: a bookmark must not depend on the
+daemon's later cwd."
+  (cond
+    ((string-prefix-p "/" path) path)
+    ((string-prefix-p "~/" path)
+      (concat (bookmark-home-dir) "/" (substring path 2)))
+    (t (concat (editor-working-directory) "/" path))))
+
+(defun bookmark-default-name ()
+  "The buffer's BASE name (set's empty-input default — buffer names can
+be full paths after find-file-open)."
+  (let ((parts (string-split (buffer-current) "/")))
+    (nth (- (length parts) 1) parts)))
+
+;; ── the completion tables (named — completing-read resolves them) ───
+(defun bookmark-candidate (name)
+  "One completion candidate (the minibuffer's hashmap shape)."
+  (hashmap "value" name "display" name "annotation" "" "metadata" (hashmap)))
+
+(defun bookmark-filter-candidates (input)
+  "Every bookmark name starting with INPUT, as candidates."
+  (let ((out (list)) (i 0))
+    (while (< i (length bookmark-state))
+      (let ((name (nth 0 (nth i bookmark-state))))
+        (if (string-prefix-p input name)
+          (set! out (cons (bookmark-candidate name) out))
+          nil)
+        (set! i (+ i 1))))
+    (reverse out)))
+
+(defun bookmark-pick-table (input action)
+  "The PICK-A-BOOKMARK table (jump, delete, rename-from). Its prompts
+run with require-match OFF, and the table yields NOTHING for an empty
+input — so a bare Enter delivers the empty input to the accept handler,
+which cancels. Candidates appear once a prefix is typed; Enter then
+takes the selected match. (With require-match on, the minibuffer
+preselected the first bookmark and a bare Enter acted on it.)"
+  (if (string= action "metadata")
+    (hashmap "category" "plain")
+    (if (> (length input) 0)
+      (bookmark-filter-candidates input)
+      (list))))
+
+(defun bookmark-name-table (input action)
+  "The FREE-FORM name table (set, rename-to). A candidate is offered
+ONLY for an exact match of an existing name — where it IS the typed
+input — so what the user typed is what lands. (Offering prefix matches
+here silently replaced the typed input: a bare Enter on the default
+a.txt repointed a.txt2.)"
+  (if (string= action "metadata")
+    (hashmap "category" "plain")
+    (if (bookmark-get input)
+      (list (bookmark-candidate input))
+      (list))))
+
+;; The y/n delete confirm — n FIRST: the minibuffer preselects the first
+;; candidate, so a bare Enter cancels, never deletes (the stagehand rule).
+(defun bookmark-yes-no-table (input action)
+  (if (string= action "metadata")
+    (hashmap "category" "plain")
+    (list
+      (hashmap "value" "n" "display" "n" "annotation" "" "metadata" (hashmap))
+      (hashmap "value" "y" "display" "y" "annotation" "" "metadata" (hashmap)))))
+
+;; ── commands ─────────────────────────────────────────────────────────
+(defun bookmark-buffer-location ()
+  "((file) error) for the current buffer — the realpath-graded storage
+path per SPEC-273, or an error string when refused."
+  (let ((fname (buffer-filename)))
+    (if (not (and fname (> (length fname) 0)))
+      (list nil "no file — bookmarks are file-backed")
+      (let* ((graded (file-realpath-graded fname))
+             (rp (nth 0 graded))
+             (code (nth 1 graded)))
+        (if (> (length rp) 0)
+          (list rp nil)
+          ;; realpath failed. ENOENT → the ABSOLUTE LEXICAL path (a
+          ;; not-yet-saved target is still a well-defined location); any
+          ;; OTHER failure (EACCES, ELOOP…) is ambiguous → refuse.
+          (if (string= code "ENOENT")
+            (list (bookmark-absolute-path fname) nil)
+            (list nil (concat "realpath failed (" code ") — bookmark refused"))))))))
+
+(defun bookmark-set (&optional name)
+  "Bookmark the current buffer + point (SPC b m). The prompt opens with
+the buffer's base name pre-filled; empty input → that default. A name
+collision → overwrite (point updates) with a status note. TAB/NEWLINE in
+the name or the path → refused (no record)."
+  (interactive)
+  (bookmark-load-once)
+  (let ((refusal (nth 1 (bookmark-buffer-location))))
+    (if (and refusal (not name))
+      ;; Refuse BEFORE prompting: a buffer with nothing to bookmark (no
+      ;; file, or an ambiguous path) must not first ask for a name.
+      (editor-set-status refusal)
+      (if name
+        (bookmark-set-accept name)
+        (completing-read
+          "Set bookmark (empty = buffer name): "
+          "bookmark-name-table"
+          nil
+          nil
+          (bookmark-default-name)
+          "bookmark-history"
+          "bookmark-set-accept")))))
+
+(defun bookmark-set-accept (name)
+  "The set prompt's accept handler."
+  (bookmark-load-once)
+  (let ((final-name (if (> (length name) 0) name (bookmark-default-name)))
+        (loc (bookmark-buffer-location)))
+    (let ((file (nth 0 loc)) (err (nth 1 loc)))
+      (cond
+        ((and err (not file))
+          (editor-set-status err))
+        ((bookmark-field-invalid-p final-name)
+          (editor-set-status "bookmark name contains TAB/NEWLINE — refused"))
+        ((bookmark-field-invalid-p file)
+          (editor-set-status "bookmark path contains TAB/NEWLINE — refused"))
+        (err
+          (editor-set-status err))
+        (t
+          ;; Decide "updated" vs "set" BEFORE the upsert makes it exist.
+          (let ((existed (bookmark-get final-name)))
+            (bookmark-upsert final-name file (+ (cursor-line) 1) (+ (cursor-column) 1))
+            (bookmark-commit
+              (concat (if existed "bookmark updated: " "bookmark set: ") final-name))))))))
+
+(defun bookmark-jump (&optional name)
+  "Open NAME's file at line/col (SPC b j). Missing file → status (kept).
+Line beyond EOF → the last real line + status; column beyond the line →
+clamped, silently. Empty input cancels."
+  (interactive)
+  (bookmark-load-once)
+  (if name
+    (bookmark-jump-accept name)
+    (completing-read
+      "Jump to bookmark: "
+      "bookmark-pick-table"
+      nil
+      nil
+      ""
+      "bookmark-history"
+      "bookmark-jump-accept")))
+
+(defun bookmark-jump-to-record (r)
+  "Open the record R's file at its line/col. Missing file → status (the
+bookmark is kept). A line past the last addressable row → the last REAL
+line + status; a column beyond the line → clamped to its end, silently."
+  (let ((file (nth 1 r)) (line (nth 2 r)) (col (nth 3 r)))
+    (if (not (file-exists-p file))
+      (editor-set-status (concat "bookmark target missing: " file))
+      (progn
+        (find-file-open file)
+        (let ((count (buffer-line-count)))
+          ;; Rows 0..count-1 are addressable — the trailing row of a
+          ;; newline-terminated file INCLUDED (it is where G lands, so a
+          ;; bookmark set there must round-trip). The record's LINE is
+          ;; 1-based: it is past the end only when line > count.
+          (if (> line count)
+            (let ((real-last (if (and (> count 1)
+                                      (= (length (buffer-line (- count 1))) 0))
+                               (- count 1)
+                               count)))
+              (cursor-move (- real-last 1) 0)
+              (editor-set-status
+                (concat "file shorter — landed at line "
+                        (number-to-string real-last))))
+            (let ((l (buffer-line (- line 1))))
+              (if (> col (length l))
+                (cursor-move (- line 1) (length l))
+                (cursor-move (- line 1) (- col 1))))))))))
+
+(defun bookmark-jump-accept (name)
+  "The jump prompt's accept handler (empty input = cancel)."
+  (bookmark-load-once)
+  (if (= (length name) 0)
+    (editor-set-status "bookmark jump cancelled")
+    (let ((r (bookmark-get name)))
+      (if (not r)
+        (editor-set-status (concat "no bookmark named: " name))
+        (bookmark-jump-to-record r)))))
+
+(defun bookmark-delete (&optional name)
+  "Delete a bookmark (SPC b d): pick it by name (empty input cancels),
+then a y/n confirm — nothing is deleted until the user says y."
+  (interactive)
+  (bookmark-load-once)
+  (if name
+    (bookmark-delete-accept name)
+    (completing-read
+      "Delete bookmark: "
+      "bookmark-pick-table"
+      nil
+      nil
+      ""
+      "bookmark-history"
+      "bookmark-delete-accept")))
+
+(defun bookmark-delete-accept (name)
+  "The delete NAME prompt's accept handler (empty = cancel). Opens the
+y/n confirm — the deletion itself happens only on an explicit y."
+  (bookmark-load-once)
+  (cond
+    ((= (length name) 0)
+      (editor-set-status "bookmark delete cancelled"))
+    ((not (bookmark-get name))
+      (editor-set-status (concat "no bookmark named: " name)))
+    (t
+      (bookmark-delete-confirm name))))
+
+;; The confirm is ASYNC: the name rides a pending var across the prompt.
+(defvar bookmark-delete-yes-pending nil)
+
+(defun bookmark-delete-confirm (name)
+  "Open the y/n confirm for deleting NAME. n is listed FIRST, so a bare
+Enter (empty answer) CANCELS — never deletes (the stagehand rule)."
+  (set! bookmark-delete-yes-pending name)
+  (completing-read
+    (concat "Delete bookmark '" name "'? (y/n): ")
+    "bookmark-yes-no-table"
+    nil
+    t
+    ""
+    "bookmark-history"
+    "bookmark-delete-yes"))
+
+(defun bookmark-delete-yes (answer)
+  "The delete y/n confirm's accept handler: only an explicit y deletes."
+  (let ((name bookmark-delete-yes-pending))
+    (set! bookmark-delete-yes-pending nil)
+    (if (not (string= answer "y"))
+      (editor-set-status "bookmark delete cancelled")
+      (if (bookmark-get name)
+        (let ((status (progn
+                        (bookmark-remove name)
+                        (bookmark-commit (concat "bookmark deleted: " name)))))
+          ;; Redraw the list when the delete ran from it (a no-op elsewhere).
+          (bookmark-bmenu-render)
+          status)
+        (editor-set-status (concat "no bookmark named: " name))))))
+
+(defun bookmark-rename (&optional name)
+  "Rename a bookmark (SPC b r): pick the bookmark (empty input cancels),
+then type the new name. Empty at the second prompt = cancel; a collision
+→ the status names it and the prompt reopens; TAB/NEWLINE → refused, the
+old name kept."
+  (interactive)
+  (bookmark-load-once)
+  (if name
+    (bookmark-rename-accept name)
+    (completing-read
+      "Rename bookmark: "
+      "bookmark-pick-table"
+      nil
+      nil
+      ""
+      "bookmark-history"
+      "bookmark-rename-accept")))
+
+;; completing-read passes its accept handler ONE argument (the input);
+;; the old name rides a pending defvar across the second prompt.
+(defvar bookmark-rename-pending nil)
+
+(defun bookmark-rename-prompt (old-name reason)
+  "Open the NEW-name prompt for OLD-NAME. REASON is empty on the first
+ask and names the refusal when a collision reopens the prompt."
+  (set! bookmark-rename-pending old-name)
+  (completing-read
+    (concat "Rename '" old-name "' to " reason "(empty = cancel): ")
+    "bookmark-name-table"
+    nil
+    nil
+    ""
+    "bookmark-history"
+    "bookmark-rename-commit"))
+
+(defun bookmark-rename-accept (old-name)
+  "The rename-from prompt's accept handler: empty = cancel; an unknown
+name is refused here; otherwise the new-name prompt opens."
+  (cond
+    ((= (length old-name) 0)
+      (editor-set-status "bookmark rename cancelled"))
+    ((not (bookmark-get old-name))
+      (editor-set-status (concat "no bookmark named: " old-name)))
+    (t
+      (bookmark-rename-prompt old-name ""))))
+
+(defun bookmark-rename-refusal (old-name new-name)
+  "Why the rename OLD-NAME → NEW-NAME is refused, or nil when allowed.
+One flat clause per rule."
+  (cond
+    ((not (bookmark-get old-name))
+      (concat "no bookmark named: " old-name))
+    ((bookmark-field-invalid-p new-name)
+      "bookmark name contains TAB/NEWLINE — refused; old name kept")
+    (t nil)))
+
+(defun bookmark-rename-apply (old-name new-name)
+  "Perform an allowed rename: the record keeps its list position; then
+write-through and redraw the list when the rename ran from it."
+  (let ((r (bookmark-get old-name)))
+    (bookmark-replace-named old-name (list new-name (nth 1 r) (nth 2 r) (nth 3 r)))
+    (let ((status (bookmark-commit (concat "bookmark renamed: " old-name " → " new-name))))
+      (bookmark-bmenu-render)
+      status)))
+
+(defun bookmark-rename-commit (new-name)
+  "The new-name prompt's accept handler. Empty = cancel. A collision
+(another bookmark already has NEW-NAME) → the status names it and the
+prompt reopens with the reason; TAB/NEWLINE → refused, old name kept."
+  (bookmark-load-once)
+  (let ((old-name bookmark-rename-pending))
+    (set! bookmark-rename-pending nil)
+    (cond
+      ((or (= (length new-name) 0) (not old-name))
+        (editor-set-status "bookmark rename cancelled"))
+      ((string= new-name old-name)
+        (editor-set-status "bookmark renamed: name unchanged"))
+      ((and (bookmark-get new-name) (bookmark-get old-name))
+        (progn
+          (editor-set-status (concat "bookmark already exists: " new-name))
+          (bookmark-rename-prompt old-name
+            (concat "[" new-name " already exists] "))))
+      (t
+        (let ((refusal (bookmark-rename-refusal old-name new-name)))
+          (if refusal
+            (editor-set-status refusal)
+            (bookmark-rename-apply old-name new-name)))))))
+
+;; ── the bmenu list ───────────────────────────────────────────────────
+(defvar bookmark-bmenu-rows (list)
+  "The records AS DRAWN in *Bookmark List* — the list is a snapshot.
+Every list action reads THIS, so it acts on the row the user sees even
+when the live set changed after the last render.")
+
+(defun bookmark-bmenu-abbrev (path home)
+  "PATH with the HOME prefix replaced by ~, or nil when HOME is not its
+prefix."
+  (if (and (> (length path) (length home))
+           (string-prefix-p home path))
+    (concat "~" (substring path (length home)))
+    nil))
+
+(defun bookmark-bmenu-display-path (path)
+  "PATH for the list's file column: the home directory shown as ~. The
+real path of HOME is tried first (a stored path is usually realpaths),
+then HOME as written (lexical paths)."
+  (let ((home (bookmark-home-dir)))
+    (or (bookmark-bmenu-abbrev path (file-realpath home))
+        (bookmark-bmenu-abbrev path home)
+        path)))
+
+(defun bookmark-bmenu-format (r)
+  "The list row for record R: name, file, line (TAB-separated)."
+  (concat (nth 0 r) "\t"
+          (bookmark-bmenu-display-path (nth 1 r)) "\t"
+          (number-to-string (nth 2 r))))
+
+(defun bookmark-bmenu-render ()
+  "Redraw *Bookmark List* from the current set and snapshot what was
+drawn. The buffer is writable ONLY here, then read-only again. The
+cursor stays on its row (clamped to the last row). A no-op unless the
+list buffer is the current buffer."
+  (if (not (string= (buffer-current) "*Bookmark List*"))
+    nil
+    (let ((row (cursor-line)))
+      (buffer-set-read-only nil)
+      (let ((text (buffer-text)))
+        (if (> (length text) 0)
+          (buffer-delete-range 0 0 (- (buffer-line-count) 1) 0)
+          nil))
+      (let ((last (buffer-line 0)))
+        (if (> (length last) 0)
+          (buffer-delete-range 0 0 0 (length last))
+          nil))
+      ;; A same-order COPY (not an alias: the live set is replaced wholesale
+      ;; on every mutation, and a plain reverse would mirror the rows).
+      (set! bookmark-bmenu-rows (reverse (reverse bookmark-state)))
+      (let ((i 0) (rows ""))
+        (while (< i (length bookmark-state))
+          (set! rows (concat rows
+                             (if (> i 0) "\n" "")
+                             (bookmark-bmenu-format (nth i bookmark-state))))
+          (set! i (+ i 1)))
+        (if (> (length rows) 0)
+          (buffer-insert rows)
+          nil))
+      (buffer-set-read-only t)
+      (let ((n (length bookmark-bmenu-rows)))
+        (cursor-move (if (> n 0) (min row (- n 1)) 0) 0))
+      t)))
+
+(defun bookmark-bmenu-list ()
+  "Open *Bookmark List* (SPC b l): name, file, line. Enter jump, d
+delete (y/n), r rename, g redraw."
+  (interactive)
+  (bookmark-load-once)
+  (condition-case err
+    (buffer-kill "*Bookmark List*")
+    (error (e) nil))
+  (buffer-create "*Bookmark List*")
+  (switch-to-buffer "*Bookmark List*")
+  (let ((kmap (editor/keymaps/keymap-init "bookmark-bmenu")))
+    ;; The editor normalizes Enter (CR and LF alike) to the key "Enter" —
+    ;; a binding spelled "RET" can never fire.
+    (editor/keymaps/keymap-set-key kmap "Enter" "(bookmark-bmenu-jump)")
+    (editor/keymaps/keymap-set-key kmap "d" "(bookmark-bmenu-delete)")
+    (editor/keymaps/keymap-set-key kmap "r" "(bookmark-bmenu-rename)")
+    (editor/keymaps/keymap-set-key kmap "g" "(bookmark-bmenu-refresh)")
+    ;; The list is read-only, but the read-only FLAG only guards a few
+    ;; primitives — D, J, p, cw… edit the buffer regardless. Those keys
+    ;; answer with a refusal here instead.
+    (dolist (key (list "D" "J" "p" "P" "u" "~" "c" "C" "s" "S" "R" "x" "X" ">" "<"))
+      (editor/keymaps/keymap-set-key kmap key "(bookmark-bmenu-readonly)"))
+    (editor/keymaps/buffer-set-keymap "*Bookmark List*" kmap))
+  (bookmark-bmenu-render))
+
+(defun bookmark-bmenu-row-text ()
+  "The text displayed on the cursor row (an empty string when the cursor
+is past the end of the buffer)."
+  (if (< (cursor-line) (buffer-line-count))
+    (buffer-line (cursor-line))
+    ""))
+
+(defun bookmark-bmenu-with-row (action)
+  "Run ACTION with the record displayed on the cursor row — but only
+while that row still displays it. The list's read-only flag does not stop
+several normal-mode operators, so an edited list could show one record
+and act on another. The row's text is compared with the record's rendered
+row first: on a mismatch the list is redrawn and NOTHING is acted on. A
+row whose bookmark is gone redraws too."
+  (let ((r (nth (cursor-line) bookmark-bmenu-rows)))
+    (cond
+      ((not r)
+        (editor-set-status "no bookmark on this row"))
+      ((not (string= (bookmark-bmenu-row-text) (bookmark-bmenu-format r)))
+        (progn
+          (editor-set-status "list was modified — redrawn, nothing acted on")
+          (bookmark-bmenu-render)))
+      ((not (bookmark-get (nth 0 r)))
+        (progn
+          (editor-set-status "bookmark no longer exists — list refreshed")
+          (bookmark-bmenu-render)))
+      (t
+        (funcall action r)))))
+
+(defun bookmark-bmenu-jump ()
+  "Enter on the bmenu: jump to the displayed row's record."
+  (interactive)
+  (bookmark-bmenu-with-row (lambda (r) (bookmark-jump-to-record r))))
+
+(defun bookmark-bmenu-delete ()
+  "d on the bmenu: open the y/n confirm for the displayed row's bookmark
+(a bare Enter cancels)."
+  (interactive)
+  (bookmark-bmenu-with-row (lambda (r) (bookmark-delete-confirm (nth 0 r)))))
+
+(defun bookmark-bmenu-rename ()
+  "r on the bmenu: rename the displayed row's bookmark (the new-name
+prompt opens; empty cancels)."
+  (interactive)
+  (bookmark-bmenu-with-row (lambda (r) (bookmark-rename-prompt (nth 0 r) ""))))
+
+(defun bookmark-bmenu-refresh ()
+  "g on the bmenu: redraw the list from the current set."
+  (interactive)
+  (bookmark-bmenu-render))
+
+(defun bookmark-bmenu-readonly ()
+  "Answers the editing keys bound in the list: the list is read-only."
+  (interactive)
+  (editor-set-status "Bookmark list is read-only (g redraws it)"))
+
+;; ── key bindings (the user's Emacs prefix) ───────────────────────────
+(key-bind "SPC b j" "(bookmark-jump)" "normal")
+(key-bind "SPC b m" "(bookmark-set)" "normal")
+(key-bind "SPC b l" "(bookmark-bmenu-list)" "normal")
+(key-bind "SPC b d" "(bookmark-delete)" "normal")
+(key-bind "SPC b r" "(bookmark-rename)" "normal")
+
+(provide "editor/commands/bookmarks")
+)

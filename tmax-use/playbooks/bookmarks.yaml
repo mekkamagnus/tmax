@@ -1,0 +1,71 @@
+name: bookmarks set → jump (real keys)
+description: |
+  E2E coverage of SPEC-273 (#273) through REAL KEYS (rules/testing.md: a
+  tmax-use e2e test sends real keys and inspects editor state): SPC b m
+  opens the set prompt with the buffer's name pre-filled and Enter saves;
+  a bare Enter on the jump prompt cancels; SPC b j with the name typed
+  lands on the exact point. Every step of the bookmark flow is keys —
+  eval is only used to inspect state afterwards.
+  The REAL daemon-restart persistence leg lives in
+  tmax-use/tests/bookmarks-restart.tmax-use.ts (the YAML schema has no
+  restart action).
+
+setup:
+  - action: setup_file
+    var: FILE
+    name: bm-e2e.txt
+    content: |
+      alpha line one
+      beta line two
+      gamma line three
+
+steps:
+  # ── setup: normal mode, point on line 2 column 3 ────────────────────
+  - name: switch to normal mode (the daemon editor starts in insert)
+    eval: '(editor-set-mode "normal")'
+  - name: put the point on line 2, column 3
+    setup_cursor: [1, 2]
+
+  # ── SPC b m: the set prompt, answered with a bare Enter ─────────────
+  - name: SPC b m opens the set prompt
+    keys: "<SPC>bm"
+  - name: the prompt is open
+    eval: '(editor-mode)'
+    expect:
+      result_contains: "mx"
+  - name: Enter accepts the pre-filled buffer name
+    keys: "<Enter>"
+  - name: the bookmark was saved under that name
+    eval: '(editor-status)'
+    expect:
+      result_contains: "bookmark set: bm-e2e.txt"
+  - name: it was persisted to disk
+    eval: '(file-exists-p (concat (user-config-dir) "/bookmarks"))'
+    expect:
+      result_contains: "true"
+
+  # ── SPC b j: a bare Enter cancels; a typed name jumps ───────────────
+  - name: move to the top of the file
+    setup_cursor: [0, 0]
+  - name: SPC b j opens the jump prompt
+    keys: "<SPC>bj"
+  - name: a bare Enter cancels it (no bookmark is picked by default)
+    keys: "<Enter>"
+  - name: back in normal mode on the same line
+    eval: '(concat (editor-mode) " " (number-to-string (cursor-line)) " " (editor-status))'
+    expect:
+      result_contains: "normal 0 bookmark jump cancelled"
+  - name: SPC b j again
+    keys: "<SPC>bj"
+  - name: type the name
+    keys: "bm-e2e"
+  - name: Enter jumps to the bookmark
+    keys: "<Enter>"
+  - name: the exact line
+    eval: '(cursor-line)'
+    expect:
+      result_contains: "1"
+  - name: the exact column
+    eval: '(cursor-column)'
+    expect:
+      result_contains: "2"

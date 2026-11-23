@@ -198,6 +198,46 @@ export function createFileOps(
 
   // --- Synchronous stat-based ---
 
+  // #273: the user's tmax config directory (~/.config/tmax), T-Lisp-visible
+  // — the same HOME derivation binding-runtime uses for init.tlisp.
+  api.set("user-config-dir", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const argsValidation = validateArgsCount(args, 0, "user-config-dir");
+    if (Either.isLeft(argsValidation)) return Either.left(argsValidation.left);
+    const homeDir = process.env.HOME || process.env.USERPROFILE || ".";
+    return Either.right(createString(`${homeDir}/.config/tmax`));
+  });
+
+  // #273: SYNCHRONOUS write-through for small state files (bookmarks). The
+  // async write-file-content returns a promise whose rejection escapes
+  // T-Lisp's condition-case; persistence contracts that must report a
+  // failure on the status line + *Messages* need a Left they can catch.
+  api.set("write-file-sync", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const argsValidation = validateArgsCount(args, 2, "write-file-sync");
+    if (Either.isLeft(argsValidation)) return Either.left(argsValidation.left);
+    const pathArg = args[0]!;
+    const pathTypeValidation = validateArgType(pathArg, "string", 0, "write-file-sync");
+    if (Either.isLeft(pathTypeValidation)) return Either.left(pathTypeValidation.left);
+    const contentArg = args[1]!;
+    const contentTypeValidation = validateArgType(contentArg, "string", 1, "write-file-sync");
+    if (Either.isLeft(contentTypeValidation)) return Either.left(contentTypeValidation.left);
+    const path = expandHomePath(pathArg.value as string);
+    try {
+      fs.writeFileSync(path, contentArg.value as string, "utf-8");
+    } catch (error) {
+      return Either.left(fsRuntimeError("write-file-sync", path, error));
+    }
+    return Either.right(createNil());
+  });
+
+  // #273: the editor's working directory — relative paths resolve against
+  // it (bookmarks store ABSOLUTE paths so they never depend on the
+  // daemon's later cwd).
+  api.set("editor-working-directory", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const argsValidation = validateArgsCount(args, 0, "editor-working-directory");
+    if (Either.isLeft(argsValidation)) return Either.left(argsValidation.left);
+    return Either.right(createString(process.cwd()));
+  });
+
   api.set("file-exists-p", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
     const argsValidation = validateArgsCount(args, 1, "file-exists-p");
     if (Either.isLeft(argsValidation)) {
@@ -403,6 +443,25 @@ export function createFileOps(
       // Missing/unresolvable: empty string — callers fall back to the raw
       // path rather than crashing the capture commit.
       return Either.right(createString(""));
+    }
+  });
+
+  // #273: realpath WITH its failure class. file-realpath collapses every
+  // error to "" — ENOENT (a not-yet-saved target is fine to bookmark
+  // lexically) is indistinguishable from EACCES/ELOOP (ambiguous → refuse).
+  // Returns (ABSOLUTE-PATH nil) on success, or ("" ERROR-CODE) on failure.
+  api.set("file-realpath-graded", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const argsValidation = validateArgsCount(args, 1, "file-realpath-graded");
+    if (Either.isLeft(argsValidation)) return Either.left(argsValidation.left);
+    const pathArg = args[0]!;
+    const typeValidation = validateArgType(pathArg, "string", 0, "file-realpath-graded");
+    if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
+    const path = expandHomePath(pathArg.value as string);
+    try {
+      return Either.right(createList([createString(fs.realpathSync(path)), createNil()]));
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? "UNKNOWN";
+      return Either.right(createList([createString(""), createString(String(code))]));
     }
   });
 

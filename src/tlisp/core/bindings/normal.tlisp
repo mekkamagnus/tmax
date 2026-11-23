@@ -85,6 +85,8 @@
   (require-module editor/commands/jumplist)
   (require-module editor/commands/dired)
   (require-module editor/commands/windows)
+  ;; #273: bookmarks (SPC b j/m/l/d/r).
+  (require-module editor/commands/bookmarks)
   (require-module editor/commands/tabs)
   (require-module editor/commands/markdown)
   ;; #278: capture (SPC r d -- compose-then-commit to the daily note).

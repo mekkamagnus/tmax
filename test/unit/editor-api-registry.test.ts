@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (440 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (444 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -61,7 +61,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // grep backend primitives; reconciled on the #308 branch, frozen
     // here with the drift).
     // r154: 439 → 440 — http-cancel (abort an in-flight http-request).
-    expect(live.length).toBe(440);
+    // #273: 440 → 444 — user-config-dir, editor-working-directory,
+    // write-file-sync, file-realpath-graded (the bookmarks primitives).
+    expect(live.length).toBe(444);
     expect(live).toEqual(expected);
   });
 

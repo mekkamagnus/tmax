@@ -9,6 +9,7 @@
 # (an earlier landing's unfrozen addition; +1 file line, 438 -> 439).
 # r154: 439 -> 440 — http-cancel (abort an in-flight http-request: the ollama backend
 # cancels an interrupted or replaced turn's stream at the transport).
+# #273: 440 -> 444 — user-config-dir, editor-working-directory, write-file-sync, file-realpath-graded (the bookmarks primitives; refrozen in the same branch).
 add-hook
 append-file
 aref
@@ -180,6 +181,7 @@ editor-status
 editor-time-now
 editor-transient-timer-start
 editor-transient-timer-stop
+editor-working-directory
 enable-local-variables-p
 exec-lookup
 file-copy
@@ -188,6 +190,7 @@ file-glob
 file-mkdir
 file-modtime
 file-realpath
+file-realpath-graded
 file-remove
 file-rename
 file-stat
@@ -413,6 +416,7 @@ undo-get-status
 undo-history-clear
 undo-history-count
 undo-history-push
+user-config-dir
 viewport-left-get
 viewport-left-set
 viewport-top-get
@@ -439,6 +443,7 @@ word-previous-end-WORD
 word-under-cursor-next
 word-under-cursor-previous
 write-file-content
+write-file-sync
 yank-chars
 yank-delete-store
 yank-line
