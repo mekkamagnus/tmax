@@ -253,6 +253,8 @@ export interface EditorState {
   whichKeyBindings?: WhichKeyBinding[];  // Bindings for current prefix
   whichKeyTimeout?: number;  // Configurable timeout in milliseconds (default 1000)
   whichKeyPopup?: { prefixLabel: string; rows: { key: string; command: string; description?: string }[][]; height: number } | null;  // Popup overlay data
+  /** #272 ace-window picker: frozen label assignment + active flag. */
+  windowLabels?: { labels: readonly { label: string; windowId: string }[]; active: boolean } | null;
   // Help system state (US-1.11.1, US-1.11.2, US-1.11.3)
   describeKeyPending?: boolean;  // Waiting for key press to describe
   describeKeyTimeout?: number;  // Timeout for describe-key prompt

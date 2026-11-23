@@ -60,6 +60,7 @@ export type Msg =
   | { readonly type: "SetWhichKeyBindings"; readonly bindings: readonly WhichKeyBinding[] }
   | { readonly type: "SetWhichKeyTimeout"; readonly timeout: number }
   | { readonly type: "SetWhichKeyPopup"; readonly popup: EditorModel["whichKeyPopup"] }
+  | { readonly type: "SetWindowLabels"; readonly labels: EditorModel["windowLabels"] }
   // LSP / diagnostics
   | { readonly type: "SetLspDiagnostics"; readonly diagnostics: readonly LSPDiagnostic[] }
   // Windows / tabs

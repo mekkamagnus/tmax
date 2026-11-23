@@ -78,6 +78,10 @@ export interface EditorModel {
   readonly whichKeyTimeout?: number;
   /** Which-key popup overlay data (mutable shape mirrors `EditorState`). */
   readonly whichKeyPopup?: { prefixLabel: string; rows: { key: string; command: string; description?: string }[][]; height: number } | null;
+  /** #272 ace-window picker: the FROZEN per-invocation label assignment
+   * (label → window id) + active flag. Retirement is implicit — a label
+   * whose window id is gone simply does not render. */
+  readonly windowLabels?: { labels: readonly { label: string; windowId: string }[]; active: boolean } | null;
   /** Waiting for a key press to describe. */
   readonly describeKeyPending?: boolean;
   /** Timeout for the describe-key prompt. */
@@ -235,6 +239,9 @@ export function modelToEditorState(model: EditorModel): EditorState {
     whichKeyBindings: model.whichKeyBindings ? [...model.whichKeyBindings] : undefined,
     whichKeyTimeout: model.whichKeyTimeout,
     whichKeyPopup: model.whichKeyPopup,
+    windowLabels: model.windowLabels
+      ? { labels: model.windowLabels.labels.map((l) => ({ ...l })), active: model.windowLabels.active }
+      : undefined,
     describeKeyPending: model.describeKeyPending,
     describeKeyTimeout: model.describeKeyTimeout,
     describeFunctionPending: model.describeFunctionPending,

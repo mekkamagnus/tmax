@@ -85,6 +85,8 @@
   (require-module editor/commands/jumplist)
   (require-module editor/commands/dired)
   (require-module editor/commands/windows)
+  ;; #272: the ace-window picker (C-w a).
+  (require-module editor/commands/ace-window)
   (require-module editor/commands/tabs)
   (require-module editor/commands/markdown)
   ;; #278: capture (SPC r d -- compose-then-commit to the daily note).

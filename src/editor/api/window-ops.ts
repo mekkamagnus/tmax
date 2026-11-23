@@ -32,6 +32,7 @@ export function createWindowOps(
   mintWindowId: () => string,
   getLayout: () => LayoutNode | undefined,
   setLayout: (layout: LayoutNode | undefined) => void,
+  setWindowLabels: (labels: { labels: readonly { label: string; windowId: string }[]; active: boolean } | null) => void,
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: window/index/buffer reads flow through the State monad
   // against EditorModel; writes + terminal-size accessor stay on callbacks.
@@ -283,6 +284,33 @@ export function createWindowOps(
    * Get list of all windows
    * Usage: (window-list)
    */
+  // #272: the ace-window picker's model-field setter. Takes an alist
+  // ((label window-id) ...) — active — or nil (picker closed). Throwing
+  // style matches the surrounding legacy ops in this file.
+  ops.set("window-labels-set", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length !== 1) {
+      throw new Error("window-labels-set takes one argument (alist or nil)");
+    }
+    const arg = args[0]!;
+    if (arg.type === "nil") {
+      setWindowLabels(null);
+      return Either.right(createBoolean(true));
+    }
+    if (arg.type !== "list") {
+      throw new Error("window-labels-set expects an alist of (label window-id) pairs");
+    }
+    const labels: { label: string; windowId: string }[] = [];
+    for (const pair of arg.value as TLispValue[]) {
+      if (pair.type !== "list") continue;
+      const [label, id] = pair.value as TLispValue[];
+      if (label?.type === "string" && id?.type === "string") {
+        labels.push({ label: label.value as string, windowId: id.value as string });
+      }
+    }
+    setWindowLabels({ labels, active: true });
+    return Either.right(createBoolean(true));
+  });
+
   ops.set("window-list", (args: TLispValue[]) => {
     if (args.length !== 0) {
       throw new Error("window-list takes no arguments");

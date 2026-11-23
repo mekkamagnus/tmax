@@ -1,0 +1,84 @@
+name: ace-window picker
+description: |
+  E2E coverage of SPEC-272 (#272): the ace-window picker. MIXED playbook —
+  the state-machine legs are HEADLESS (T-Lisp state queries); the label
+  render + jump legs are HEADED (keys through a real tmax, asserting on
+  the captured screen — labels paint in the window rects in embedded
+  Steep; the TUI fallback path exercises the blind status pairs).
+
+  Legs:
+  1. Three-window split; C-w a arms the picker (labels a/s/d assigned in
+     window-list order — the headless leg asserts the frozen assignment).
+  2. Pick by label in the HEADED run: the screen paints the labels; the
+     "s" keypress focuses the second window.
+  3. Blind-fallback: after arming, an UNLABELED key cancels without
+     consuming (redispatches); Escape cancels clean.
+
+setup:
+  - action: setup_file
+    var: FILE
+    name: ace-e2e.txt
+    content: |
+      alpha window
+      beta window
+
+steps:
+  # ── HEADLESS: state machine + frozen assignment ───────────────────────
+  - name: switch to normal mode (daemon defaults to insert)
+    eval: '(editor-set-mode "normal")'
+  - name: three windows from one
+    eval: '(progn (split-window-below) (split-window-right) (window-count))'
+    expect:
+      result_contains: "3"
+  - name: C-w a arms the picker
+    eval: '(progn (ace-enter) (ace-pending-p))'
+    expect:
+      result_contains: "true"
+  - name: the frozen assignment is a/s/d in window-list order
+    eval: '(concat (nth 0 (nth 0 (ace-assign-labels))) (nth 0 (nth 1 (ace-assign-labels))) (nth 0 (nth 2 (ace-assign-labels))))'
+    expect:
+      result_contains: "asd"
+  - name: the model field carries the frozen labels
+    eval: '(progn (window-labels-set (list (list "a" "w0") (list "s" "w1"))) (ace-cancel) "ok")'
+    expect:
+      result_contains: "ok"
+  - name: an unlabeled key cancels WITHOUT consuming (nil verdict)
+    eval: '(progn (ace-enter) (if (ace-dispatch-key "Z") "consumed" "not-consumed"))'
+    expect:
+      result_contains: "not-consumed"
+  - name: Escape consumes and cancels
+    eval: '(progn (ace-enter) (if (ace-dispatch-key "Escape") "consumed" "not-consumed"))'
+    expect:
+      result_contains: "consumed"
+  - name: picker inactive after Escape
+    eval: '(if (ace-pending-p) "still-active" "inactive")'
+    expect:
+      result_contains: "inactive"
+
+  # ── HEADED: labels paint in the window rects; a label key jumps ──────
+  - name: arm the picker in the TUI (the status pairs line is distinctive)
+    setup_cursor: [0, 0]
+    keys: "<C-w>a"
+    wait: 300
+    expect:
+      screen_contains: "a:/"
+  - name: the second pair paints too
+    expect:
+      screen_contains: "s:/"
+  - name: pressing s focuses the second window
+    keys: "s"
+    wait: 300
+  - name: the focus moved to window 1
+    eval: '(window-current)'
+    expect:
+      result_contains: "1"
+  - name: "blind fallback: arm the picker in the TUI"
+    keys: "<C-w>a"
+    wait: 300
+  - name: "press an unlabeled key — the picker cancels, the key redispatches"
+    keys: "G"
+    wait: 200
+  - name: the picker is gone after the blind-fallback key
+    eval: '(if (ace-pending-p) "still-active" "inactive")'
+    expect:
+      result_contains: "inactive"

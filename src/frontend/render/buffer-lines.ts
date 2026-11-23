@@ -895,6 +895,27 @@ export function renderBufferLines(
     }
   }
 
+  // #272 ace-window picker: paint each ACTIVE label at its window's
+  // top-left cell (the frozen assignment; the gutter is NOT used). The
+  // focused window's label renders INVERSE (highlighted).
+  if (state.windowLabels?.active) {
+    for (const entry of state.windowLabels.labels) {
+      const cell = cells.find(c => c.windowId === entry.windowId);
+      if (!cell || cell.y >= height || cell.width < entry.label.length) continue;
+      const winIdx = windows.findIndex(w => w.id === entry.windowId);
+      const focused = winIdx === currentWindowIndex;
+      const label = focused
+        ? `\x1b[7m${entry.label}\x1b[0m`
+        : entry.label;
+      const row = screen[cell.y]!;
+      const labelVisualWidth = entry.label.length;
+      screen[cell.y] =
+        sliceToVisualWidth(row, cell.x) +
+        label +
+        sliceFromVisualOffset(row, cell.x + labelVisualWidth);
+    }
+  }
+
   // Overlay separators (ANSI-aware overwrite: rows carry SGR escapes, so a
   // raw splice at index x would cut into them — compose by visual column)
   for (let y = 0; y < height; y++) {

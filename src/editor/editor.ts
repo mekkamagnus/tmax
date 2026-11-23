@@ -2151,6 +2151,8 @@ export class Editor {
       // #260: layout-tree accessors (mixed-axis geometry).
       () => this.model.windowLayout,
       (layout) => { this.applyUpdate({ type: "SetWindowLayout", layout }); },
+      // #272: the ace-window picker's frozen label assignment.
+      (labels) => { this.applyUpdate({ type: "SetWindowLabels", labels }); },
     );
 
     for (const [name, fn] of windowOps) {

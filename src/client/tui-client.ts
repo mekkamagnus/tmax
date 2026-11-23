@@ -52,6 +52,32 @@ function getDims() {
   };
 }
 
+/**
+ * #272: pair-aware status truncation for the ace-window picker fallback.
+ * Pairs are space-separated `label:buffer` tokens; when they exceed WIDTH,
+ * keep the fitting prefix + "… +N more" (N = dropped PAIRS); when even
+ * that cannot fit, the status shows only "…".
+ */
+export function truncateStatusPairs(status: string, width: number): string {
+  const tokens = status.split(" ").filter((token) => token.length > 0);
+  // PAIR mode only for actual pair strings (every token carries a ":") —
+  // the overflow SENTENCE ("N windows unlabeled — Esc to cancel") must
+  // fall through to plain truncation, never be pair-mangled.
+  if (!tokens.every((token) => token.includes(":"))) {
+    return status.length > width ? status.slice(0, Math.max(0, width - 1)) : status;
+  }
+  const pairs = tokens;
+  if (pairs.length === 0) return status.slice(0, Math.max(0, width - 1));
+  const join = (kept: string[]): string => kept.join(" ");
+  if (join(pairs).length <= width) return join(pairs);
+  const more = (dropped: number): string => `… +${dropped} more`;
+  for (let keep = pairs.length - 1; keep >= 1; keep -= 1) {
+    const candidate = `${join(pairs.slice(0, keep))} ${more(pairs.length - keep)}`;
+    if (candidate.length <= width) return candidate;
+  }
+  return "…";
+}
+
 function render(state: EditorState) {
   const { width, height } = getDims();
 
@@ -128,7 +154,12 @@ function render(state: EditorState) {
   } else if (state.statusMessage) {
     // #318 (gate r2): status messages WIN over the spinner — a running
     // thread must not hide "Fikra: approve …" or error feedback.
-    const msg = state.statusMessage.length > width ? state.statusMessage.slice(0, width - 1) : state.statusMessage;
+    // #272: while the ace-window picker is active, the status carries
+    // label:buffer PAIRS — truncate pair-aware: the fitting prefix, then
+    // "… +N more"; when even that cannot fit, only "…".
+    const msg = state.windowLabels?.active
+      ? truncateStatusPairs(state.statusMessage, width)
+      : state.statusMessage.length > width ? state.statusMessage.slice(0, width - 1) : state.statusMessage;
     writeAt(height - 2, 0, msg + "\x1b[K");
   } else if (state.transientSegment) {
     // #318: the transient spinner row (the viewed thread is running) —

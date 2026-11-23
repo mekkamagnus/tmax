@@ -247,6 +247,8 @@ export interface SerializedEditorState {
   whichKeyPrefix: string;
   whichKeyBindings: WhichKeyBinding[];
   whichKeyPopup: NonNullable<EditorState["whichKeyPopup"]> | null;
+  /** #272 ace-window picker labels (frozen per invocation). */
+  windowLabels: NonNullable<EditorState["windowLabels"]> | null;
 }
 
 export interface BufferDetails {

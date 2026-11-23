@@ -104,6 +104,26 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   // is NOT cancelled — only the stopping q ends a recording (vim semantics).
   // macro-record-pending was already handled above, so reaching here means
   // we are either idle or actively recording.
+  // #272 ace-window picker: consumes the NEXT key when active — INCLUDING
+  // Escape/C-g (hoisted ABOVE the generic cancel block: that block returns
+  // before this check, so Escape never reached the picker and left it
+  // armed, hijacking the next keypress — gate r1 integration bug).
+  const acePickerActive = isTruthyResult(exec("(ace-pending-p)"));
+  if (acePickerActive) {
+    let consumed = false;
+    try {
+      const verdict = exec(`(ace-dispatch-key "${escape(normalizedKey)}")`);
+      consumed = isTruthyResult(verdict);
+    } catch {
+      consumed = true; // an error in dispatch still ends the picker
+    }
+    if (consumed) {
+      clearWhichKey(editor, wk);
+      return;
+    }
+    // not consumed: fall through to normal dispatch
+  }
+
   if (normalizedKey === "C-g" || normalizedKey === "Escape") {
     // A BUFFER-LOCAL C-g binding wins over the generic cancel (#206's
     // normative chain: buffer-local is the innermost tier — the fikra

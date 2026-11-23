@@ -98,6 +98,8 @@ export function update(model: EditorModel, msg: Msg): UpdateResult {
       return { model: patch(model, { whichKeyTimeout: msg.timeout }), cmds: noCmds };
     case "SetWhichKeyPopup":
       return { model: patch(model, { whichKeyPopup: msg.popup }), cmds: noCmds };
+    case "SetWindowLabels":
+      return { model: patch(model, { windowLabels: msg.labels }), cmds: noCmds };
 
     case "SetLspDiagnostics":
       return { model: patch(model, { lspDiagnostics: [...msg.diagnostics] }), cmds: noCmds };

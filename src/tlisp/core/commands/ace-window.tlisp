@@ -1,0 +1,163 @@
+(defmodule editor/commands/ace-window
+  (export ace-enter ace-pending-p ace-dispatch-key ace-cancel
+          ace-assign-labels ace-status-pairs ace-alphabet-length
+          ace-alphabet-keys)
+
+;; ace-window.tlisp -- #272: the ace-window-style picker (C-w a). Entry
+;; assigns 26 frozen labels in window-list order (home row, top row,
+;; bottom row); the picker consumes the NEXT key via the normal handler's
+;; pending interception (the vim-find pattern). A valid label focuses its
+;; window; Escape cancels; any OTHER key cancels and is NOT consumed
+;; (redispatches normally); a retired (window-gone) label cancels with
+;; status. Embedded Steep renders labels in the window rects through the
+;; window-labels MODEL FIELD (the which-key path); the TUI fallback shows
+;; label:buffer pairs on the status line.
+
+(defvar ace-labels nil
+  "The frozen invocation assignment: ((label window-id buffer-name) ...).")
+(defvar ace-active-p nil "t while the picker waits for its key.")
+
+;; The 26-key alphabet in assignment order: home row, top row, bottom row.
+(defvar ace-alphabet (list "a" "s" "d" "f" "g" "h" "j" "k" "l"
+                           "q" "w" "e" "r" "t" "y" "u" "i" "o" "p"
+                           "z" "x" "c" "v" "b" "n" "m"))
+
+(defun ace-alphabet-keys ()
+  "The full assignment alphabet, in order (determinism pin)."
+  ace-alphabet)
+
+(defun ace-alphabet-length ()
+  "The picker's key budget (26 — the overflow cap)."
+  (length ace-alphabet))
+
+(defun ace-pending-p ()
+  "t while the picker is waiting for its key (nil otherwise)."
+  (if ace-active-p t nil))
+
+(defun ace-cancel ()
+  "Drop the picker state (labels + model field + status)."
+  (set! ace-active-p nil)
+  (set! ace-labels nil)
+  (window-labels-set nil)
+  (editor-set-status "")
+  nil)
+
+(defun ace-assign-labels ()
+  "Assign labels in window-list order, capped at the alphabet. Returns
+the assignment ((label id buffer) ...)."
+  (let ((wins (window-list)) (out (list)) (i 0))
+    (while (and (< i (length ace-alphabet)) (< i (length wins)))
+      (set! out (cons (list (nth i ace-alphabet)
+                            (nth 1 (nth i wins))
+                            (nth 2 (nth i wins)))
+                      out))
+      (set! i (+ i 1)))
+    (reverse out)))
+
+(defun ace-enter ()
+  "C-w a: label every window, consume the next key. A single window is
+an immediate no-op (ace-window parity)."
+  (interactive)
+  (if (<= (window-count) 1)
+    (progn
+      (editor-set-status "only one window")
+      nil)
+    (progn
+      (set! ace-labels (ace-assign-labels))
+      (set! ace-active-p t)
+      (window-labels-set
+        (mapcar (lambda (entry)
+                  (list (nth 0 entry) (nth 1 entry)))
+                ace-labels))
+      (editor-set-status (ace-status-pairs ace-labels))
+      (if (> (window-count) (length ace-alphabet))
+        (editor-set-status
+          (concat (number-to-string (- (window-count) (length ace-alphabet)))
+                  " windows unlabeled — Esc to cancel"))
+        nil)
+      t)))
+
+(defun ace-find-entry (key)
+  "The assignment entry whose label equals KEY (nil when none)."
+  (let ((found nil) (i 0))
+    (while (and (< i (length ace-labels)) (not found))
+      (if (string= (nth 0 (nth i ace-labels)) key)
+        (set! found (nth i ace-labels))
+        (set! i (+ i 1))))
+    found))
+
+(defun ace-window-live-p (window-id)
+  "t when a window with WINDOW-ID still exists (retirement check)."
+  (let ((wins (window-list)) (live nil) (i 0))
+    (while (and (< i (length wins)) (not live))
+      (if (string= (nth 1 (nth i wins)) window-id)
+        (set! live t)
+        (set! i (+ i 1))))
+    live))
+
+(defun ace-window-index (window-id)
+  "The window-list INDEX of WINDOW-ID (nil when gone)."
+  (let ((wins (window-list)) (idx nil) (i 0))
+    (while (and (< i (length wins)) (null idx))
+      (if (string= (nth 1 (nth i wins)) window-id)
+        (set! idx i)
+        (set! i (+ i 1))))
+    idx))
+
+(defun ace-focus-by-id (window-id)
+  "Focus the window with WINDOW-ID: ids are stable across focus changes,
+so locate the INDEX by id, then cycle window-next until current (the
+#285 compose-refocus pattern)."
+  (let ((target (ace-window-index window-id)) (guard 0))
+    (if (null target)
+      nil
+      (progn
+        (while (and (< guard 30) (not (= (window-current) target)))
+          (window-next)
+          (set! guard (+ guard 1)))
+        (= (window-current) target)))))
+
+(defun ace-dispatch-key (key)
+  "The picker's key consumer. Returns t when the key is CONSUMED (valid
+label / retired label / Escape); nil when the picker cancelled WITHOUT
+consuming (the key redispatches normally — never swallowed)."
+  (let ((entry (ace-find-entry key)))
+    (if (or (string= key "Escape") (string= key "C-g"))
+      (progn (ace-cancel) t)
+      (if (null entry)
+        (progn (ace-cancel) nil) ; other key: cancel, NOT consumed
+        (if (not (ace-window-live-p (nth 1 entry)))
+          (progn
+            (ace-cancel)
+            (editor-set-status "window gone")
+            t)
+          (let ((current-id (nth 1 (nth (window-current) (window-list)))))
+            (ace-cancel)
+            (if (string= current-id (nth 1 entry))
+              (progn (editor-set-status "already there") t)
+              (if (ace-focus-by-id (nth 1 entry))
+                (progn
+                  (editor-set-status (concat "window: " (nth 2 entry)))
+                  t)
+                (progn
+                  (editor-set-status "window gone")
+                  t)))))))))
+
+(defun ace-status-pairs (labels)
+  "The TUI v1 fallback: 'label:buffer label:buffer ...' from the frozen
+assignment (truncation lands with the status render; the pairs string
+carries the full assignment)."
+  (let ((out "") (i 0))
+    (while (< i (length labels))
+      (set! out (concat out
+                        (if (> i 0) " " "")
+                        (nth 0 (nth i labels))
+                        ":"
+                        (nth 2 (nth i labels))))
+      (set! i (+ i 1)))
+    out))
+
+(key-bind "C-w a" "(ace-enter)" "normal")
+
+(provide "editor/commands/ace-window")
+)
