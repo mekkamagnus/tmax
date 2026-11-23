@@ -88,6 +88,9 @@
   (require-module editor/commands/tabs)
   (require-module editor/commands/markdown)
   ;; #278: capture (SPC r d -- compose-then-commit to the daily note).
+  ;; #277: the compose-then-commit PRIMITIVE capture (and #268's inline
+  ;; draft) is built on.
+  (require-module editor/commands/compose)
   (require-module editor/commands/capture)
   (require-module editor/commands/browse-url)
   (require-module editor/commands/macros)

@@ -1,8 +1,9 @@
 (defmodule editor/commands/capture
   (export capture-daily capture-commit capture-abort
           capture-entry capture-strip-skeleton capture-body
-          capture-refocus-origin capture-focus-popup-pane
           capture-canonical)
+
+(require-module editor/commands/compose)
 
 ;; capture.tlisp -- #278/#285: direct capture to today's daily note,
 ;; org-roam-dailies-capture-today parity (the user's most-used Emacs chord,
@@ -29,15 +30,13 @@
 ;;   - C-c C-c / C-c C-k / C-g close the popup and restore buffer/mode/
 ;;     point/focus exactly
 ;;
-;; Compose-then-commit contract (#277): buffer-local keymap front-end (the
-;; fikra-chat #206 pattern; insert-mode chord routing landed with #278).
+;; #277: the popup geometry, keymap, restore, and the commit/abort
+;; interaction now ride the compose-then-commit PRIMITIVE
+;; (editor/commands/compose) -- this module is its first CALLER and owns
+;; only the capture semantics: skeleton, strip, entry shaping, filing,
+;; alias sync. The compose buffer-local keymap front-end is the
+;; fikra-chat #206 pattern (insert-mode chord routing landed with #278).
 
-(defvar capture-return-buffer nil
-  "Buffer name to restore after the capture ends.")
-(defvar capture-return-mode "normal"
-  "Editor mode to restore after the capture ends.")
-(defvar capture-return-line 0)
-(defvar capture-return-col 0)
 (defvar capture-opened-ts nil
   "Timestamp stamped at open (Emacs %U: the entry keeps its open time).")
 (defvar capture-target-path nil
@@ -45,18 +44,8 @@
 (defvar capture-target-date nil
   "Date string for capture-target-path (feeds markdown-daily-note-init).")
 (defvar capture-active-p nil
-  "t while a compose buffer is open — SPC r d re-focuses instead of
+  "t while a capture compose is open — SPC r d re-focuses instead of
 discarding the draft.")
-(defvar capture-popup-window nil
-  "t when this capture created the popup window (it is closed on restore).")
-(defvar capture-pane-restore nil
-  "Buffer the reused bottom pane showed before *Capture* took it.")
-(defvar capture-focus-window nil
-  "Window index the chord was pressed in — focus returns there on restore.")
-(defvar capture-recovery-buffer nil
-  "Buffer the recovery pane showed before *Capture* was popped into it
-(hidden-popup case) — restore switches it back instead of deleting the
-user's pane (codex r5).")
 
 (defun capture-timestamp ()
   "Current timestamp as YYYY-MM-DD HH:MM (org-log entry style)."
@@ -65,150 +54,6 @@ user's pane (codex r5).")
 (defun capture-today ()
   "Today as YYYY-MM-DD."
   (string-trim (shell-command "date +%Y-%m-%d")))
-
-(defun capture-ensure-keymap ()
-  "Attach the *Capture* buffer-local keymap (idempotent)."
-  (let ((kmap (editor/keymaps/buffer-keymap "*Capture*")))
-    (if (not kmap)
-      (progn
-        (setq kmap (editor/keymaps/keymap-init "capture"))
-        (editor/keymaps/keymap-set-key kmap "C-c C-c" "(capture-commit)")
-        (editor/keymaps/keymap-set-key kmap "C-c C-k" "(capture-abort)")
-        (editor/keymaps/keymap-set-key kmap "C-g" "(capture-abort)")
-        (editor/keymaps/buffer-set-keymap "*Capture*" kmap))))
-  t)
-
-(defun capture-goto-bottom-pane ()
-  "Move focus to the bottom-most pane (windmove-down until it stops
-moving). Returns the window index landed on."
-  (let ((cur (window-current)))
-    (while (progn
-             (window-move-focus "down")
-             (not (= (window-current) cur)))
-      (set! cur (window-current)))
-    (window-current)))
-
-(defun capture-refocus (idx)
-  "Cycle window-next until focus lands on window index IDX (bounded)."
-  (let ((guard 0))
-    (while (and (< guard 10) (not (= (window-current) idx)))
-      (window-next)
-      (set! guard (+ guard 1)))
-    t))
-
-(defun capture-popup-position ()
-  "Position of the pane showing *Capture* in window-list order (nil when
-gone). Found by BUFFER, not a saved index — window indices shift when
-panes close or open (codex r3)."
-  (let ((wins (window-list)) (pos nil) (i 0))
-    (while (and (< i (length wins)) (not pos))
-      (if (string= (nth 2 (nth i wins)) "*Capture*")
-        (set! pos i)
-        (set! i (+ i 1))))
-    pos))
-
-(defun capture-refocus-origin ()
-  "Return focus to the ORIGIN pane — located by its BUFFER when unique
-(window indices shift when the popup split inserts a pane; codex r6
-side-by-side repro left focus on the neighbor). With DUPLICATE buffers on
-several panes, the saved index wins when it still shows the origin buffer;
-otherwise the first match."
-  (let ((wins (window-list)))
-    (if (and capture-focus-window
-             (< capture-focus-window (length wins))
-             (string= (nth 2 (nth capture-focus-window wins)) capture-return-buffer))
-      (capture-refocus capture-focus-window)
-      (let ((pos nil) (i 0))
-        (while (and (< i (length wins)) (not pos))
-          (if (string= (nth 2 (nth i wins)) capture-return-buffer)
-            (set! pos i)
-            (set! i (+ i 1))))
-        (if pos
-          (capture-refocus pos)
-          (if capture-focus-window
-            (capture-refocus capture-focus-window)))
-        t))))
-
-(defun capture-focus-popup-pane ()
-  "Put focus on the pane showing *Capture* (wherever it is, however the
-layout changed). When NO pane shows it (the user switched the popup pane
-elsewhere), pop it back up in the CURRENT pane — the draft lives in the
-buffer and must never be read from an unrelated pane (codex r4). Returns
-t when the compose buffer is current afterwards."
-  (let ((pos (capture-popup-position)))
-    (if pos
-      (capture-refocus pos)
-      (progn
-        (set! capture-recovery-buffer (buffer-current))
-        (switch-to-buffer "*Capture*")
-        t))))
-
-(defun capture-count-capture-panes ()
-  "How many panes currently display *Capture* (a user split can duplicate)."
-  (let ((wins (window-list)) (n 0) (i 0))
-    (while (< i (length wins))
-      (if (string= (nth 2 (nth i wins)) "*Capture*")
-        (set! n (+ n 1)))
-      (set! i (+ i 1)))
-    n))
-
-(defun capture-restore ()
-  "Close the popup (or revert the reused pane + refocus the origin
-window), kill *Capture*, and restore the recorded context. Acts on the
-POPUP pane — focus may have moved elsewhere since the chord (codex r2)."
-  ;; Hidden-popup recovery (codex r5): the pane *Capture* was popped into
-  ;; gets its own buffer back — it may or may not have been the original
-  ;; popup pane (the user hid the compose by switching ITS pane away), so
-  ;; window deletion below targets the pane that is NOT the origin.
-  (if capture-recovery-buffer
-    (progn
-      (switch-to-buffer capture-recovery-buffer)
-      (set! capture-recovery-buffer nil)))
-  ;; The user may have SPLIT the compose pane — close every pane showing
-  ;; *Capture* beyond the first (codex r4 duplicate-pane linger).
-  (while (and (> (window-count) 1)
-              (> (capture-count-capture-panes) 1)
-              (capture-popup-position))
-    (capture-focus-popup-pane)
-    (delete-window))
-  (if capture-popup-window
-    ;; We created the popup: close THE POPUP PANE (located by buffer —
-    ;; never the origin, never the neighbor), then focus the origin.
-    (progn
-      (if (and (> (window-count) 1) (capture-popup-position))
-        (progn
-          (capture-focus-popup-pane)
-          (delete-window)))
-      (capture-refocus-origin))
-    ;; Reuse case: locate the compose pane FIRST (an abort issued from
-    ;; another pane previously rewrote THAT pane), restore its buffer, then
-    ;; focus the origin.
-    (progn
-      (capture-focus-popup-pane)
-      (if capture-pane-restore
-        (switch-to-buffer capture-pane-restore))
-      (capture-refocus-origin)))
-  (set! capture-popup-window nil)
-  (set! capture-pane-restore nil)
-  (set! capture-active-p nil)
-  ;; Kill the compose buffer. buffer-kill REBINDS the current pane to a
-  ;; recency survivor even when the killed buffer is not displayed there
-  ;; (codex r6 trace: the *RIGHT* pane was hijacked to "test") — snapshot
-  ;; the intended buffer and force it back afterwards.
-  (let ((intended (buffer-current)))
-    (condition-case err
-      (buffer-kill "*Capture*")
-      (error (e) nil))
-    (if (not (string= (buffer-current) intended))
-      (switch-to-buffer intended)))
-  ;; Popup-path safety net: the origin buffer must be current.
-  (if (and (not (string= capture-return-buffer "*Capture*"))
-           (not (string= (buffer-current) capture-return-buffer))
-           (= (window-count) 1))
-    (switch-to-buffer capture-return-buffer))
-  (if (not (string= capture-return-buffer "*Capture*"))
-    (cursor-move capture-return-line capture-return-col))
-  (editor-set-mode capture-return-mode))
 
 (defvar capture-header-prefix "capture -> "
   "The seeded header prefix — named so no substring magic number drifts
@@ -260,12 +105,13 @@ Markdown task — gets the OPEN-time prefix prepended."
     (concat "- [" capture-opened-ts "] " body)))
 
 (defun capture-open ()
-  "Open the popup compose flow (assumes no capture is active)."
-  (set! capture-return-buffer (buffer-current))
-  (set! capture-return-mode (editor-mode))
-  (set! capture-return-line (cursor-line))
-  (set! capture-return-col (cursor-column))
-  (set! capture-focus-window (window-current))
+  "Open the popup compose flow (assumes no capture is active), delegating
+popup geometry, the compose keymap, and the restore to the #277 primitive."
+  ;; A foreign (or desynced) compose session owns the interaction — refuse
+  ;; BEFORE the *Capture* kill below destroys its draft (codex r3).
+  (if (compose-active)
+    (error "capture-error: a compose session is active - finish or abort it first")
+    nil)
   ;; ONE clock reading (codex r2): the date is derived from the timestamp,
   ;; so ts and target can never straddle midnight differently.
   (set! capture-opened-ts (capture-timestamp))
@@ -275,32 +121,17 @@ Markdown task — gets the OPEN-time prefix prepended."
   (condition-case err
     (buffer-kill "*Capture*")
     (error (e) nil))
-  ;; Popup geometry: only a single-window layout grows the 50/50 bottom
-  ;; split; an existing layout composes in its BOTTOM pane, whose buffer
-  ;; is restored afterwards.
-  ;; Popup geometry: the compose pane must be a LOWER pane (mockup). When
-  ;; the layout already has one below us, reuse it (its buffer is restored
-  ;; afterwards); when it does not — single window OR side-by-side column
-  ;; bottoms (codex r4) — split the current pane and take the new lower half.
-  (let ((before (window-current)))
-    (capture-goto-bottom-pane)
-    (if (= (window-current) before)
-      (progn
-        (split-window-below)
-        (window-move-focus "down")
-        (set! capture-popup-window t))
-      (progn
-        (set! capture-popup-window nil)
-        (set! capture-pane-restore (buffer-current)))))
-  (buffer-create "*Capture*")
-  (switch-to-buffer "*Capture*")
   ;; Skeleton: the header names the exact commit target; the seeded prefix
   ;; carries the open-time timestamp, cursor right after it (%? placement).
-  (buffer-insert (concat "capture -> " capture-target-path
-                         "\n- [" capture-opened-ts "] "))
-  (editor-set-mode "insert")
-  (capture-ensure-keymap)
-  (set! capture-recovery-buffer nil)
+  (compose-open
+    (hashmap "prompt" "*Capture*"
+             "skeleton" (concat "capture -> " capture-target-path
+                                "\n- [" capture-opened-ts "] ")
+             "on-commit" (lambda (text) (capture-file-entry text))
+             "on-abort" (lambda ()
+               (set! capture-active-p nil)
+               (editor-set-status "Capture aborted"))
+             "history" nil))
   (set! capture-active-p t)
   (editor-set-status "Capture to daily - C-c C-c file | C-c C-k or C-g abort"))
 
@@ -315,7 +146,7 @@ either way. An in-progress capture is re-focused, never discarded."
     (progn
       ;; Focus the EXISTING popup pane (codex r2: switching the current
       ;; pane's buffer made abort delete the user's pane).
-      (capture-focus-popup-pane)
+      (compose-focus-popup-pane "*Capture*")
       (editor-set-status "Capture in progress - finish (C-c C-c) or abort (C-c C-k) it first"))
     (capture-open)))
 
@@ -374,18 +205,17 @@ daily/<date>.md suffix is never touched."
     (switch-to-buffer cur)
     synced))
 
-(defun capture-commit ()
-  "File the *Capture* text to the note named in the skeleton header (the
-target stamped at OPEN) and restore context. The skeleton (header +
+(defun capture-file-entry (text)
+  "The compose on-commit: file the FULL compose TEXT to the note named in
+the skeleton header (the target stamped at OPEN). The skeleton (header +
 seeded prefix) is stripped; an edited prefix passes through; an absent one
-is re-added from the open-time timestamp. Empty compose text is a
-no-write abort."
-  (interactive)
-  ;; Read the DRAFT, whatever pane has focus (codex r3: a commit issued
-  ;; from another pane previously filed that pane's buffer instead).
-  (capture-focus-popup-pane)
-  (let* ((text (string-trim (buffer-text)))
-         (stripped (string-trim (capture-strip-skeleton text)))
+is re-added from the open-time timestamp. Empty compose text returns the
+abort symbol — a no-write close (no history, restore proceeds)."
+  ;; Clear the capture flag FIRST: even a filing error must not leave a
+  ;; zombie active state behind (the compose itself closes either way).
+  (set! capture-active-p nil)
+  (let* ((trimmed (string-trim text))
+         (stripped (string-trim (capture-strip-skeleton trimmed)))
          (seeded (concat "- [" capture-opened-ts "] "))
          ;; untouched = the exact seeded prefix (or its bare form when the
          ;; trailing space was eaten by trim) and nothing else was typed
@@ -409,15 +239,24 @@ no-write abort."
           (markdown-daily-note-init capture-target-path capture-target-date))
         (append-file capture-target-path (concat "\n" entry "\n"))
         (capture-sync-open-buffer (concat "\n" entry "\n"))
-        (message "Captured to %s" capture-target-path))
-      (message "Capture empty - aborted")))
-  (capture-restore))
+        (message "Captured to %s" capture-target-path)
+        nil)
+      (progn
+        (message "Capture empty - aborted")
+        "compose-abort"))))
+
+(defun capture-commit ()
+  "File the *Capture* text and restore context (delegates to
+compose-commit: on-commit runs BEFORE restore; an empty compose is a
+no-write abort)."
+  (interactive)
+  (compose-commit))
 
 (defun capture-abort ()
-  "Discard the capture and restore context."
+  "Discard the capture and restore context (the status lands via the
+on-abort callback, AFTER restore per the compose contract)."
   (interactive)
-  (capture-restore)
-  (editor-set-status "Capture aborted"))
+  (compose-abort))
 
 (key-bind "SPC r d" "(capture-daily)" "normal")
 

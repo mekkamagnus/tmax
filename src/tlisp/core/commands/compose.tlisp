@@ -1,0 +1,472 @@
+(defmodule editor/commands/compose
+  (export compose-open compose-commit compose-abort compose-active
+          compose-ring-get compose-ring-add
+          compose-recall-prev compose-recall-next
+          compose-focus-popup-pane compose-popup-position
+          compose-buffer-live-p)
+
+;; compose.tlisp -- #277: the compose-then-commit PRIMITIVE, extracted
+;; from capture (#285's ten-round-hardened interaction). Capture is the
+;; first caller; #268's fikra inline draft is the consumer. The API is
+;; hashmap-based (no keyword-arg runtime assumed):
+;;
+;;   (compose-open (hashmap "prompt" <buffer-name>
+;;                           "skeleton" <string>
+;;                           "keymap" <alist>
+;;                           "on-commit" (lambda (text) ...)
+;;                           "on-abort" (lambda () ...)
+;;                           "history" <symbol-or-nil>))
+;;
+;; CONTRACT (normative):
+;;   - returns t; a compose already active → compose-error (REFUSED, not
+;;     queued).
+;;   - on-commit receives the FULL compose text, BEFORE restore; an error
+;;     does NOT skip restore (restore runs, then the error re-raises).
+;;     Returning the compose-abort sentinel (SYMBOL or STRING) = aborted
+;;     commit — NO history insertion, restore proceeds.
+;;   - on-abort runs AFTER restore; its errors are swallowed to
+;;     *Messages*.
+;;   - caller keymap entries for RESERVED keys (C-c C-c, C-c C-k, C-g,
+;;     M-p, M-n) are refused at open (compose-error listing the key);
+;;     non-reserved extras bind and unbind at close.
+;;   - history: a per-symbol ring, newest first, cap 100, FULL compose
+;;     text on successful commits only; consecutive duplicates collapse.
+;;     M-p/M-n recall replaces the ENTIRE text, cursor at end; M-p at
+;;     oldest stays; M-n at newest restores the pre-recall text.
+
+(defvar compose-state nil
+  "The active session hashmap: prompt (buffer name), on-commit,
+on-abort, history, return-* restore fields, popup geometry, and the
+recall fields (pre-recall text, recall index, recalling).")
+
+(defun compose-active ()
+  "t while a compose session is open."
+  (if compose-state t nil))
+
+(defun compose-error (msg)
+  (error (concat "compose-error: " msg)))
+
+;; ── the history ring ────────────────────────────────────────────────
+(defvar compose-rings (hashmap)
+  "Symbol → newest-first ring of full compose texts (cap 100).")
+
+(defun compose-ring-key (sym)
+  "Hashmap keys are strings; the public API takes a symbol (or string)."
+  (if (symbolp sym) (symbol-name sym) sym))
+
+(defun compose-ring-get (sym)
+  (if sym (hashmap-get compose-rings (compose-ring-key sym)) nil))
+
+(defun compose-ring-add (sym text)
+  "Newest-first insert; consecutive duplicates collapse; cap 100."
+  (if sym
+    (let ((key (compose-ring-key sym))
+          (ring (let ((r (hashmap-get compose-rings (compose-ring-key sym))))
+                  (if (listp r) r (list)))))
+      (if (and (> (length ring) 0) (string= (nth 0 ring) text))
+        nil ; consecutive duplicate
+        (progn
+          (setq compose-rings
+            (hashmap-set compose-rings key (cons text ring)))
+          (if (> (length (hashmap-get compose-rings key)) 100)
+            (setq compose-rings
+              (hashmap-set compose-rings key
+                (let ((all (hashmap-get compose-rings key)) (out (list)) (i 0))
+                  (while (< i 100)
+                    (setq out (cons (nth i all) out))
+                    (setq i (+ i 1)))
+                  (reverse out))))))))
+  t))
+
+;; ── reserved-key validation ─────────────────────────────────────────
+(defun compose-reserved-p (key)
+  (or (string= key "C-c C-c") (string= key "C-c C-k") (string= key "C-g")
+      (string= key "M-p") (string= key "M-n")))
+
+(defun compose-reserved-shadow-p (key)
+  "t when KEY extends a reserved chord (C-c C-c x …): binding it is
+accepted-at-open-but-unreachable — the reserved prefix fires first — so
+it is refused up front (codex r4)."
+  (let ((rs (list "C-c C-c" "C-c C-k" "C-g" "M-p" "M-n"))
+        (shadow nil) (i 0))
+    (while (and (< i (length rs)) (not shadow))
+      (let ((r (nth i rs)))
+        (if (and (> (length key) (length r))
+                 (string= (substring key 0 (length r)) r))
+          (set! shadow t)
+          (set! i (+ i 1)))))
+    shadow))
+
+;; ── popup geometry + restore (#285, parameterized) ─────────────────
+(defun compose-goto-bottom-pane ()
+  (let ((cur (window-current)))
+    (while (progn
+             (window-move-focus "down")
+             (not (= (window-current) cur)))
+      (set! cur (window-current)))
+    (window-current)))
+
+(defun compose-refocus (idx)
+  (let ((guard 0))
+    (while (and (< guard 10) (not (= (window-current) idx)))
+      (window-next)
+      (set! guard (+ guard 1)))
+    t))
+
+(defun compose-popup-position (buf)
+  (let ((wins (window-list)) (pos nil) (i 0))
+    (while (and (< i (length wins)) (not pos))
+      (if (string= (nth 2 (nth i wins)) buf)
+        (set! pos i)
+        (set! i (+ i 1))))
+    pos))
+
+(defun compose-refocus-origin ()
+  (let ((wins (window-list))
+        (rbuf (hashmap-get compose-state "return-buffer"))
+        (rwin (hashmap-get compose-state "focus-window")))
+    (if (and rwin (< rwin (length wins))
+             (string= (nth 2 (nth rwin wins)) rbuf))
+      (compose-refocus rwin)
+      (let ((pos nil) (i 0))
+        (while (and (< i (length wins)) (not pos))
+          (if (string= (nth 2 (nth i wins)) rbuf)
+            (set! pos i)
+            (set! i (+ i 1))))
+        (if pos
+          (compose-refocus pos)
+          (if rwin (compose-refocus rwin)))
+        t))))
+
+(defun compose-focus-popup-pane (buf)
+  "Focus the pane showing BUF; when NONE does, pop it back up in the
+CURRENT pane (the recovery buffer is recorded for restore)."
+  (let ((pos (compose-popup-position buf)))
+    (if pos
+      (compose-refocus pos)
+      (progn
+        (setq compose-state
+          (hashmap-set compose-state "recovery-buffer" (buffer-current)))
+        (switch-to-buffer buf)
+        t))))
+
+(defun compose-count-panes (buf)
+  (let ((wins (window-list)) (n 0) (i 0))
+    (while (< i (length wins))
+      (if (string= (nth 2 (nth i wins)) buf)
+        (set! n (+ n 1)))
+      (set! i (+ i 1)))
+    n))
+
+(defun compose-buffer-live-p (name)
+  "t when a buffer named NAME still exists (the origin can be killed
+mid-compose; restore then lands on *scratch*)."
+  (let ((bl (buffer-list)) (i 0) (live nil))
+    (while (and (< i (length bl)) (not live))
+      (if (string= (nth i bl) name)
+        (set! live t)
+        (set! i (+ i 1))))
+    live))
+
+(defun compose-restore ()
+  "The #285 restore, parameterized: close the popup (or revert the
+reused pane + refocus the origin), kill the compose buffer, restore the
+recorded context. Nil-safe end to end: the origin may have been killed
+mid-compose (its recency chain can leave NO current buffer at all)."
+  (let ((buf (hashmap-get compose-state "prompt")))
+    (if (hashmap-get compose-state "recovery-buffer")
+      (progn
+        (switch-to-buffer (hashmap-get compose-state "recovery-buffer"))
+        (setq compose-state
+          (hashmap-set compose-state "recovery-buffer" nil))))
+    ;; User-split duplicate panes: close every pane showing the compose
+    ;; buffer beyond the first.
+    (while (and (> (window-count) 1)
+                (> (compose-count-panes buf) 1)
+                (compose-popup-position buf))
+      (compose-focus-popup-pane buf)
+      (delete-window))
+    (if (hashmap-get compose-state "popup-window")
+      (progn
+        (if (and (> (window-count) 1) (compose-popup-position buf))
+          (progn
+            (compose-focus-popup-pane buf)
+            (delete-window)))
+        (compose-refocus-origin))
+      (progn
+        (compose-focus-popup-pane buf)
+        ;; The reused pane's old buffer may itself be dead by now.
+        (let ((pr (hashmap-get compose-state "pane-restore")))
+          (if (and pr (compose-buffer-live-p pr))
+            (switch-to-buffer pr)))
+        (compose-refocus-origin)))
+    ;; Kill the compose buffer (buffer-kill hijacks the current pane to a
+    ;; recency survivor — snapshot + force back; when the survivor chain
+    ;; is all-dead there is NO current buffer: land on the live origin,
+    ;; else *scratch*). The buffer-local keymap registry entry goes too —
+    ;; caller extras are unbound at close, never leaked into a later
+    ;; compose on the same buffer name.
+    (let ((intended (buffer-current)))
+      (editor/keymaps/buffer-set-keymap buf nil)
+      (condition-case err
+        (buffer-kill buf)
+        (error (e) nil))
+      (let ((post (buffer-current)))
+        (cond
+          ((and post intended (not (string= post intended)))
+            (switch-to-buffer intended))
+          ((not post)
+            (let ((rbuf (hashmap-get compose-state "return-buffer")))
+              (switch-to-buffer
+                (if (compose-buffer-live-p rbuf) rbuf "*scratch*")))))))
+    (let ((rbuf (hashmap-get compose-state "return-buffer"))
+          (cur (buffer-current)))
+      ;; Origin killed mid-compose → *scratch* in ANY layout (codex r2:
+      ;; point has nowhere to go, multi-window included). A LIVE origin is
+      ;; only force-switched on the single-window popup path.
+      (if (and cur rbuf (not (string= rbuf buf)))
+        (if (compose-buffer-live-p rbuf)
+          (if (and (not (string= cur rbuf)) (= (window-count) 1))
+            (switch-to-buffer rbuf))
+          (if (not (string= cur "*scratch*"))
+            (switch-to-buffer "*scratch*"))))
+      (if (and cur rbuf (not (string= rbuf buf)) (compose-buffer-live-p rbuf))
+        (cursor-move (hashmap-get compose-state "return-line")
+                     (hashmap-get compose-state "return-col"))))
+    (editor-set-mode (hashmap-get compose-state "return-mode"))))
+
+;; ── the keymap ──────────────────────────────────────────────────────
+(defun compose-ensure-keymap (buf extra-keys)
+  "Bind the reserved controls + caller extras into BUF's keymap. The
+reserved keys are (re)bound EVEN WHEN a keymap already exists for the
+buffer — a pre-set keymap must not leave the session uncontrolled
+(codex r1)."
+  (let ((kmap (editor/keymaps/buffer-keymap buf)))
+    (if (not kmap)
+      (set! kmap (editor/keymaps/keymap-init "compose"))
+      nil)
+    (editor/keymaps/keymap-set-key kmap "C-c C-c" "(compose-commit)")
+    (editor/keymaps/keymap-set-key kmap "C-c C-k" "(compose-abort)")
+    (editor/keymaps/keymap-set-key kmap "C-g" "(compose-abort)")
+    (editor/keymaps/keymap-set-key kmap "M-p" "(compose-recall-prev)")
+    (editor/keymaps/keymap-set-key kmap "M-n" "(compose-recall-next)")
+    ;; Non-reserved extras (reserved keys were refused at open).
+    (dolist (pair extra-keys)
+      (if (and (listp pair) (= (length pair) 2))
+        (if (compose-reserved-p (nth 0 pair))
+          nil ; unreachable (checked at open) but harmless
+          (editor/keymaps/keymap-set-key kmap (nth 0 pair) (nth 1 pair)))))
+    (editor/keymaps/buffer-set-keymap buf kmap))
+  t)
+
+;; ── recall (M-p / M-n) ─────────────────────────────────────────────
+(defun compose-recall-prev ()
+  "M-p: replace the ENTIRE compose text with the next-older ring entry;
+at oldest, stay. The pre-recall text is saved on the FIRST recall."
+  (interactive)
+  (let ((ring (compose-ring-get (hashmap-get compose-state "history")))
+        (idx (hashmap-get compose-state "recall-index")))
+    (if (or (null ring) (= (length ring) 0))
+      (editor-set-status "compose: no history")
+      (progn
+        ;; Focus the compose pane BEFORE reading anything: a recall issued
+        ;; from another pane must snapshot THE DRAFT, not that pane's text
+        ;; (codex r2).
+        (compose-focus-popup-pane (hashmap-get compose-state "prompt"))
+        ;; Save the pre-recall text when a recall cycle STARTS — idx nil
+        ;; (never recalled) OR idx < 0 (a finished cycle: the restored
+        ;; draft may have been EDITED since; those edits must survive the
+        ;; next cycle — codex r4).
+        (if (if (numberp idx) (< idx 0) t)
+          (progn
+            (setq compose-state
+              (hashmap-set compose-state "pre-recall" (buffer-text)))
+            (set! idx -1))
+          nil)
+        (if (< (+ idx 1) (length ring))
+          (progn
+            (set! idx (+ idx 1))
+            (setq compose-state (hashmap-set compose-state "recall-index" idx))
+            (let ((was-ro (buffer-read-only-p)))
+              (buffer-set-read-only nil)
+              (condition-case nil (progn
+                ;; Delete THROUGH the last valid line: to (last,0) — a
+                ;; range into the PHANTOM trailing row errors (swallowed)
+                ;; and leaves multiline residue (codex r1).
+                (let ((last (- (buffer-line-count) 1)))
+                  (if (> last 0) (buffer-delete-range 0 0 last 0)))
+                (let ((l (buffer-line 0)))
+                  (if (> (length l) 0) (buffer-delete-range 0 0 0 (length l)))))
+                (error () nil))
+              (buffer-insert (nth idx ring))
+              (cursor-move (- (buffer-line-count) 1)
+                         (length (buffer-line (- (buffer-line-count) 1))))
+              (buffer-set-read-only was-ro))
+            (editor-set-status "compose: history entry"))
+          (editor-set-status "compose: oldest history entry"))))))
+
+(defun compose-recall-next ()
+  "M-n: move toward the newest; past newest restores the pre-recall
+text (saved on first recall)."
+  (interactive)
+  (let ((ring (compose-ring-get (hashmap-get compose-state "history")))
+        (idx (hashmap-get compose-state "recall-index")))
+    (if (or (null ring) (= (length ring) 0)
+            (not (numberp idx)) (< idx 0))
+      (editor-set-status "compose: no recall in progress")
+      (progn
+        (set! idx (- idx 1))
+        (setq compose-state (hashmap-set compose-state "recall-index" idx))
+        (let ((text (if (>= idx 0)
+                      (nth idx ring)
+                      (let ((pre (hashmap-get compose-state "pre-recall")))
+                        (if (stringp pre) pre "")))))
+          (compose-focus-popup-pane (hashmap-get compose-state "prompt"))
+          (let ((was-ro (buffer-read-only-p)))
+            (buffer-set-read-only nil)
+            (condition-case nil (progn
+              ;; Delete THROUGH the last valid line: to (last,0) — a
+              ;; range into a row past the end errors (swallowed) and
+              ;; leaves multiline residue (codex r1).
+              (let ((last (- (buffer-line-count) 1)))
+                (if (> last 0) (buffer-delete-range 0 0 last 0)))
+              (let ((l (buffer-line 0)))
+                (if (> (length l) 0) (buffer-delete-range 0 0 0 (length l)))))
+              (error () nil))
+            (buffer-insert text)
+            (cursor-move (- (buffer-line-count) 1)
+                       (length (buffer-line (- (buffer-line-count) 1))))
+            (buffer-set-read-only was-ro))
+          (editor-set-status
+            (if (>= idx 0) "compose: history entry" "compose: recalled text")))))))
+
+;; ── open / commit / abort ───────────────────────────────────────────
+(defun compose-validate-keys (extra-keys)
+  "Validate the caller's keymap extras LOUDLY: every entry must be a
+2-element (key command) list, and no key may be reserved (compose-error
+listing the offender)."
+  (dolist (pair extra-keys)
+    (if (not (and (listp pair) (= (length pair) 2)))
+      (compose-error "malformed keymap entry (expected (key command) pairs)")
+      (if (compose-reserved-p (nth 0 pair))
+        (compose-error (concat "reserved key cannot be rebound: " (nth 0 pair)))
+        (if (compose-reserved-shadow-p (nth 0 pair))
+          (compose-error
+            (concat "key extends a reserved chord and cannot be bound: "
+                    (nth 0 pair)))
+          nil))))
+  t)
+
+(defun compose-open (cfg)
+  "Open the compose session per CFG (the hashmap API). Returns t; a
+compose already active raises compose-error. on-commit is REQUIRED (the
+session exists to commit); prompt must be a non-empty buffer name."
+  (if compose-state
+    (compose-error "a compose is already active")
+    (progn
+      (let ((prompt (hashmap-get cfg "prompt"))
+            (on-commit (hashmap-get cfg "on-commit"))
+            (skeleton (hashmap-get cfg "skeleton"))
+            (extra-keys (let ((k (hashmap-get cfg "keymap")))
+                          (if (listp k) k (list)))))
+        (if (or (not (stringp prompt)) (= (length prompt) 0))
+          (compose-error "prompt (the buffer name) is required")
+          (progn
+            (if (not (functionp on-commit))
+              (compose-error "on-commit callback is required")
+              nil)
+            ;; A LIVE buffer already holding the prompt name is REFUSED —
+            ;; composing into it would clobber its contents and kill it at
+            ;; close (codex r2: data destruction for a buffer the caller
+            ;; never owned). Callers own the kill (capture does).
+            (if (compose-buffer-live-p prompt)
+              (compose-error
+                (concat "prompt buffer already exists: " prompt))
+              nil)
+            (compose-validate-keys extra-keys)
+            (setq compose-state
+              (hashmap "prompt" prompt
+                       "on-commit" (hashmap-get cfg "on-commit")
+                       "on-abort" (hashmap-get cfg "on-abort")
+                       "history" (hashmap-get cfg "history")
+                       "return-buffer" (buffer-current)
+                       "return-mode" (editor-mode)
+                       "return-line" (cursor-line)
+                       "return-col" (cursor-column)
+                       "focus-window" (window-current)
+                       "popup-window" nil
+                       "pane-restore" nil
+                       "recovery-buffer" nil
+                       "pre-recall" nil
+                       "recall-index" nil))
+            ;; Geometry: single window → the 50/50 bottom split; an
+            ;; existing lower pane → reuse it (buffer restored later).
+            (let ((before (window-current)))
+              (compose-goto-bottom-pane)
+              (if (= (window-current) before)
+                (progn
+                  (split-window-below)
+                  (window-move-focus "down")
+                  (setq compose-state
+                    (hashmap-set compose-state "popup-window" t)))
+                (progn
+                  (setq compose-state
+                    (hashmap-set compose-state "popup-window" nil))
+                  (setq compose-state
+                    (hashmap-set compose-state "pane-restore" (buffer-current))))))
+            (buffer-create prompt)
+            (switch-to-buffer prompt)
+            (if (and (stringp skeleton) (> (length skeleton) 0))
+              (buffer-insert skeleton))
+            (editor-set-mode "insert")
+            (compose-ensure-keymap prompt extra-keys)
+            t))))))
+
+(defun compose-commit ()
+  "C-c C-c: read the FULL text, run on-commit (BEFORE restore; an
+error re-raises AFTER restore; the compose-abort sentinel — SYMBOL or
+STRING — = aborted, no history), insert into the history ring on
+success, then restore. Errors when no session is active."
+  (interactive)
+  (if (not compose-state)
+    (compose-error "no compose session is active")
+    (progn
+    (compose-focus-popup-pane (hashmap-get compose-state "prompt"))
+  (let ((text (buffer-text))
+        (commit-err nil)
+        (result nil))
+    ;; on-commit BEFORE restore; capture its ORIGINAL error, restore,
+    ;; re-raise it verbatim (no message replacement — codex r1).
+    (condition-case err
+      (set! result (funcall (hashmap-get compose-state "on-commit") text))
+      (error (e) (set! commit-err e)))
+    (let ((hist (hashmap-get compose-state "history")))
+      (compose-restore)
+      (setq compose-state nil)
+      (if commit-err
+        (error commit-err)
+        (progn
+          (if (or (and (symbolp result)
+                       (eq result (quote compose-abort)))
+                  (and (stringp result)
+                       (string= result "compose-abort")))
+            nil ; aborted: no history insertion
+            (compose-ring-add hist text))
+          nil)))))))
+
+(defun compose-abort ()
+  "C-c C-k / C-g: restore FIRST, then run on-abort (errors swallowed
+to *Messages*). Errors when no session is active."
+  (interactive)
+  (if (not compose-state)
+    (compose-error "no compose session is active")
+    (let ((on-abort (hashmap-get compose-state "on-abort")))
+      (compose-restore)
+      (setq compose-state nil)
+      (condition-case err
+        (if on-abort (funcall on-abort))
+        (error (e)
+          (log-message :error (concat "compose on-abort failed: " e)))))))
+
+(provide "editor/commands/compose")
+)
