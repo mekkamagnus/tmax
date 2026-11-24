@@ -1,6 +1,6 @@
 import { describe, expect, test, afterAll } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStartedEditor, executeTlisp, bufferText } from "../helpers/editor-fixture.ts";
@@ -733,6 +733,60 @@ describe("#298 client-context thread roots", () => {
     e(editor, '(fikra/thread/fikra-thread-switch "fix-5")');
     expect(fieldOf(editor, "root")).toBe(bRoot);
     expect(String(e(editor, "(length (fikra/thread/fikra-thread-rows))").value)).toBe("4");
+  }, 30_000);
+
+  test("a record that cannot be read AS TEXT (invalid UTF-8, JSON cut inside a multibyte character, unreadable, a directory in its place): the list, the workflow lookup and the loader all survive it", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    process.chdir(a);
+    const bRoot = realpathSync(b);
+    // read-file-content answers nil for each of these, and json-read-from-string throws on
+    // nil. (Gate r3: the row loader had no guard; the main loader's guard had no test.)
+    const put = (id: string, content: Buffer): string => {
+      const dir = join(bRoot, ".tmax/fikra/threads", id);
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, "state.json");
+      writeFileSync(file, content);
+      return file;
+    };
+    put("fix-40", Buffer.from([0xff, 0xfe]));
+    // "é" cut after its first byte: valid UTF-8 JSON up to that point.
+    put("fix-41", Buffer.concat([Buffer.from('{"id":"fix-41","backend":"claud'), Buffer.from([0xc3])]));
+    mkdirSync(join(bRoot, ".tmax/fikra/threads/fix-42", "state.json"), { recursive: true });
+    chmodSync(put("fix-43", Buffer.from("")), 0o000);
+    writeRecord(bRoot, "fix-44", JSON.stringify({ id: "fix-44", "context-dir": b, backend: "codex", "turn-count": 3, workflow: "explain" }));
+    const torn = ["fix-40", "fix-41", "fix-42", "fix-43"];
+
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    e(editor, "(require-module fikra/workflow)");
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    // The row loader: nil for each, like an absent file.
+    for (const id of torn) {
+      expect(e(editor, `(fikra/thread/fikra-thread-load-row "${id}")`).type).toBe("nil");
+    }
+    // The list builds (main + five) and opens; the workflow lookup scans past the torn
+    // records to find a label, and answers nil — not a throw — for an absent one.
+    expect(String(e(editor, "(length (fikra/thread/fikra-thread-rows))").value)).toBe("6");
+    e(editor, "(fikra/threads/fikra-threads-list-open)");
+    expect(stripAnsi(bufferText(editor))).toContain("fix-44");
+    expect(String(e(editor, '(fikra/workflow/fikra-workflow-thread-for "explain")').value)).toBe("fix-44");
+    expect(e(editor, '(fikra/workflow/fikra-workflow-thread-for "no-such-label")').type).toBe("nil");
+    // The main loader, current-root path: each torn record recovers in place.
+    for (const id of torn) {
+      e(editor, `(fikra/thread/fikra-thread-switch "${id}")`);
+      expect(fieldOf(editor, "root")).toBe(bRoot);
+      expect(fieldOf(editor, "id")).toBe(id);
+    }
+    // …and the list still works when it is rooted in another project than the client's.
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-41")'); // established-root path
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(String(e(editor, "(length (fikra/thread/fikra-thread-rows))").value)).toBe("6");
+    e(editor, "(fikra/threads/fikra-threads-list-open)");
+    expect(String(e(editor, '(fikra/workflow/fikra-workflow-thread-for "explain")').value)).toBe("fix-44");
   }, 30_000);
 });
 
