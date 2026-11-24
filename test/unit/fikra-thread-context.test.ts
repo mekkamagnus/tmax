@@ -449,6 +449,94 @@ describe("#298 client-context thread roots", () => {
     expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("3");
   });
 
+  // ── the verify-gate catch on the residual-2 fix itself ──
+  // A record's context-dir must always resolve to the record's own root.
+
+  const contextAgreesWithRoot =
+    '(string= (fikra/thread/fikra-root-from-context (fikra/thread/fikra-thread-field "context-dir")) (fikra/thread/fikra-thread-field "root"))';
+
+  test("RESIDUAL 2, UNREADABLE record (verify-gate r1): a thread found under an ESTABLISHED root is never re-targeted to the current context", async () => {
+    const a = makeDir("fikra-ctx-a", true); // daemon cwd
+    const b = makeDir("fikra-ctx-b", true); // project B — the session's first context
+    const c = makeDir("fikra-ctx-c", true); // project C — the context at the time of the switch
+    process.chdir(a);
+    // B's thread fix-4 exists on disk but its record cannot be read (an
+    // interrupted write left it empty). It is still B's thread.
+    const bRoot = realpathSync(b);
+    const statePath = join(bRoot, ".tmax/fikra/threads/fix-4/state.json");
+    mkdirSync(join(bRoot, ".tmax/fikra/threads/fix-4"), { recursive: true });
+    writeFileSync(statePath, "");
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    e(editor, "(require-module fikra/threads)");
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)"); // the session establishes project B
+    editor.setClientLaunchDir(c); // now in project C
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-4")');
+    // The recovered state belongs to the root the record was found under…
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(bRoot);
+    // …so its context must resolve to that root. It used to be seeded with
+    // the CURRENT context: root B, context-dir C. One save then stamped C
+    // onto B's record, and the next load moved the thread to project C.
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).not.toBe(c);
+    expect(String(e(editor, contextAgreesWithRoot).value)).toBe("true");
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    expect(JSON.parse(readFileSync(statePath, "utf8"))["context-dir"]).not.toBe(c);
+    // After a restart, with the client back in B: fix-4 is still B's thread
+    // and nothing was minted under C.
+    const editor2 = await createStartedEditor("");
+    e(editor2, "(require-module fikra/thread)");
+    e(editor2, "(require-module fikra/threads)");
+    editor2.setClientLaunchDir(b);
+    e(editor2, "(fikra/thread/fikra-thread-init)");
+    e(editor2, '(fikra/thread/fikra-thread-switch "fix-4")');
+    expect(String(e(editor2, '(fikra/thread/fikra-thread-field "root")').value)).toBe(bRoot);
+    expect(String(e(editor2, contextAgreesWithRoot).value)).toBe("true");
+    expect(existsSync(join(realpathSync(c), ".tmax/fikra/threads/fix-4"))).toBe(false);
+  }, 30_000);
+
+  test("RESIDUAL 2, UNPARSEABLE record: a torn state.json under an established root recovers in place too", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    process.chdir(a);
+    const bRoot = realpathSync(b);
+    mkdirSync(join(bRoot, ".tmax/fikra/threads/fix-5"), { recursive: true });
+    // Not empty — present, readable, and not JSON (the other shape that
+    // makes the loader fall back to its fresh default).
+    writeFileSync(join(bRoot, ".tmax/fikra/threads/fix-5/state.json"), '{"id":"fix-5","turn-count":');
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    e(editor, "(require-module fikra/threads)");
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-5")');
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(bRoot);
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).not.toBe(c);
+    expect(String(e(editor, contextAgreesWithRoot).value)).toBe("true");
+  }, 30_000);
+
+  test("RESIDUAL 2, boundary: an UNREADABLE record under the CURRENT root still recovers in the current context", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    process.chdir(a);
+    const bRoot = realpathSync(b);
+    mkdirSync(join(bRoot, ".tmax/fikra/threads/fix-6"), { recursive: true });
+    writeFileSync(join(bRoot, ".tmax/fikra/threads/fix-6/state.json"), "");
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    e(editor, "(require-module fikra/threads)");
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-6")'); // no context change
+    // Unchanged behavior: root and context are both the current project's,
+    // and the context is the client's own directory, not a derived one.
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(bRoot);
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).toBe(b);
+    expect(String(e(editor, contextAgreesWithRoot).value)).toBe("true");
+  }, 30_000);
+
 describe("#298 connect-frame handshake (production wiring)", () => {
   test("a real RemoteEditor handshake stores its cwd on the serving editor; disconnect clears it", async () => {
     const { TmaxServer } = await import("../../src/server/server.ts");
