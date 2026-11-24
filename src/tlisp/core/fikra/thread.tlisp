@@ -420,12 +420,17 @@ it and opens its chat buffer. Returns the id."
                                      (let ((a (fikra/adapter/fikra-current-backend)))
                                        (if (or (string= a "none") (string= a "")) nil a)))
                               (error () nil)))
+         ;; #298 (codex r5, residual 1): the PARENT must exist before any of
+         ;; its fields is read below. A child created as the FIRST fikra
+         ;; operation used to capture null context/legacy fields and save
+         ;; without a context — it then read back as a PRE-#298 record:
+         ;; flagged legacy, its root switched to the daemon cwd.
+         (parent-init (if (not fikra-current-thread-id) (fikra-thread-init)))
          (parent-backend (if fikra-current-thread-id (fikra-thread-field "backend") ambient-backend))
          (parent-mode (if fikra-current-thread-id (fikra-thread-field "runtime-mode") nil))
          (parent-ctx (if fikra-current-thread-id (fikra-thread-field "context-dir") nil))
          (parent-legacy (if fikra-current-thread-id (fikra-thread-field "legacy") nil))
-         (root (progn (if (not fikra-current-thread-id) (fikra-thread-init))
-                      (fikra-thread-field "root")))
+         (root (fikra-thread-field "root"))
          (id (fikra-thread-free-id root 1)))
     (setq fikra-current-thread-id id)
     ;; #298 (codex r1): construct the child's state DIRECTLY from the
@@ -607,11 +612,55 @@ current project's NON-archived threads."
   ;; #298 (codex r4): delegates to the family-safe quoting helper.
   (fikra-thread-shq s))
 
+(defun fikra-thread-record-p (root id)
+  "t when thread ID's state.json exists under ROOT."
+  (file-exists-p (concat root "/.tmax/fikra/threads/" id "/state.json")))
+
+(defun fikra-thread-established-roots ()
+  "The distinct roots of the threads LOADED this session (registry scan),
+in registry order — the projects this session has already established."
+  (let ((out (list)))
+    (dolist (id (hashmap-keys fikra-threads))
+      (let ((r (hashmap-get (hashmap-get fikra-threads id) "root")))
+        ;; nested ifs: T-Lisp `and` does not short-circuit, and (length nil)
+        ;; throws.
+        (if (stringp r)
+          (if (> (length r) 0)
+            (if (not (member r out))
+              (setq out (cons r out)))
+            nil)
+          nil)))
+    (reverse out)))
+
+(defun fikra-thread-record-root-scan (id roots skip found)
+  (if (null roots)
+    found
+    (if found
+      found
+      (if (string= (car roots) skip)
+        (fikra-thread-record-root-scan id (cdr roots) skip nil)
+        (if (fikra-thread-record-p (car roots) id)
+          (fikra-thread-record-root-scan id (cdr roots) skip (car roots))
+          (fikra-thread-record-root-scan id (cdr roots) skip nil))))))
+
+(defun fikra-thread-record-root (id current-root)
+  "The root under which thread ID's record exists (#298 codex r5,
+residual 2). CURRENT-ROOT first — the current project's own same-named
+thread wins — else a root this session has already established: focusing
+a thread of the session's EARLIER project after a mid-session context
+change used to mint a FRESH record under the new context. nil when the
+record exists under neither (the thread is genuinely new)."
+  (if (fikra-thread-record-p current-root id)
+    current-root
+    (fikra-thread-record-root-scan id (fikra-thread-established-roots) current-root nil)))
+
 (defun fikra-thread-state ()
   "The focused thread's state; LAZY-INITIALIZES the main thread when absent
   (backends may fire turn lifecycle before an explicit init — mutating nil
-  would crash; #216 hardening). #298: implicit threads resolve their root
-  from the CLIENT'S working context exactly like init."
+  would crash; #216 hardening). #298: an unloaded thread is read from the
+  record under the current context's root, else from a root this session
+  has established, else it is born in the current context exactly like
+  init."
   (let ((id (if fikra-current-thread-id fikra-current-thread-id "main")))
     (let ((state (hashmap-get fikra-threads id)))
       (if state
@@ -619,7 +668,8 @@ current project's NON-archived threads."
         (progn
           (setq fikra-current-thread-id id)
           (let* ((ctxdir (fikra-thread-context-dir))
-                 (root (fikra-root-from-context ctxdir)))
+                 (current-root (fikra-root-from-context ctxdir))
+                 (root (or (fikra-thread-record-root id current-root) current-root)))
             (let ((fresh (fikra-thread-load root id ctxdir)))
               ;; An implicit thread is a REAL thread — init's contract:
               ;; mkdir + load + FAEP log wiring, so saves and emits work.
