@@ -39,6 +39,15 @@ original arc), both reproducible on main:
   The record's own root remains the single source for mkdir and the
   event log, as before.
 
+- **A record's context resolves to the record's own root.** The loader
+  takes a root and a context separately, so the context it is seeded with
+  must agree with the root it was given. When the lookup finds the record
+  under a root other than the current one, the load is seeded with a
+  context that resolves to the found root. A readable record carries its
+  own `context-dir`, which wins; an unreadable one falls back to a fresh
+  default, and that default recovers in place instead of carrying the
+  current context into another project's record.
+
 ## Consequences
 
 - A first-operation child is a normal child: it carries the client's
@@ -51,6 +60,13 @@ original arc), both reproducible on main:
   still loaded. Once no thread of the earlier project is in the
   registry, its unloaded threads are not reachable by id alone. With
   several established projects sharing an id, registry order decides.
+  The current root is checked first even when the id is also known under
+  an established root, and the list and workflow paths pass a bare id —
+  they cannot name the root a thread was discovered under.
+- An unreadable record under an established root recovers as an empty
+  thread of that project. A user now working in another project who asks
+  for that id gets the other project's thread, not a new local one — the
+  same answer a readable record gives.
 - Cost: one `file-exists-p` per established root, only on the lazy
   path — once per thread per session.
 
@@ -71,3 +87,15 @@ original arc), both reproducible on main:
   bug.** It stays — renamed.
 - T-Lisp `and` is not trusted to short-circuit here: the registry scan
   uses nested `if`s so `(length nil)` can never run.
+- **A default seeded from two sources can disagree with itself.** The
+  first version of this lookup passed the loader the found root together
+  with the *current* context. Every readable record masked it, because a
+  record's own `context-dir` overrides the seed. Only an unreadable
+  record exposed it: root B, context C. The verify-gate reproduced it
+  through a save and a restart. When a function takes a root and a
+  context separately, pin the invariant — context resolves to root —
+  with a test that reaches the fallback path, not only the happy one.
+- **A fix can orphan code far from the edit.** Initialising the parent
+  first made the "no thread focused" fallbacks in `fikra-thread-new`
+  unreachable and their comment false. They were removed in the same
+  change, with every suite that creates a thread run before and after.
