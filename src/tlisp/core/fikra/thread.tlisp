@@ -412,24 +412,20 @@ it and opens its chat buffer. Returns the id."
   (interactive)
   ;; let*: the id binding READS root — parallel let would see an unbound
   ;; symbol (probe catch).
-  ;; The AMBIENT active selection is the other inheritance source: a
-  ;; seam can set the ADAPTER without any thread existing (no field to
-  ;; inherit) — the child still deserves the session's choice.
-  (let* ((ambient-backend (condition-case nil
-                              (progn (require-module fikra/adapter)
-                                     (let ((a (fikra/adapter/fikra-current-backend)))
-                                       (if (or (string= a "none") (string= a "")) nil a)))
-                              (error () nil)))
-         ;; #298 (codex r5, residual 1): the PARENT must exist before any of
+  (let* (;; #298 (codex r5, residual 1): the PARENT must exist before any of
          ;; its fields is read below. A child created as the FIRST fikra
          ;; operation used to capture null context/legacy fields and save
          ;; without a context — it then read back as a PRE-#298 record:
-         ;; flagged legacy, its root switched to the daemon cwd.
+         ;; flagged legacy, its root switched to the daemon cwd. A parent is
+         ;; focused from this binding on, so every parent-* binding below
+         ;; reads a real record (a fresh main has a nil backend: the child
+         ;; then starts on the session's ambient selection, like any child
+         ;; of a main that never chose).
          (parent-init (if (not fikra-current-thread-id) (fikra-thread-init)))
-         (parent-backend (if fikra-current-thread-id (fikra-thread-field "backend") ambient-backend))
-         (parent-mode (if fikra-current-thread-id (fikra-thread-field "runtime-mode") nil))
-         (parent-ctx (if fikra-current-thread-id (fikra-thread-field "context-dir") nil))
-         (parent-legacy (if fikra-current-thread-id (fikra-thread-field "legacy") nil))
+         (parent-backend (fikra-thread-field "backend"))
+         (parent-mode (fikra-thread-field "runtime-mode"))
+         (parent-ctx (fikra-thread-field "context-dir"))
+         (parent-legacy (fikra-thread-field "legacy"))
          (root (fikra-thread-field "root"))
          (id (fikra-thread-free-id root 1)))
     (setq fikra-current-thread-id id)
@@ -669,8 +665,20 @@ record exists under neither (the thread is genuinely new)."
           (setq fikra-current-thread-id id)
           (let* ((ctxdir (fikra-thread-context-dir))
                  (current-root (fikra-root-from-context ctxdir))
-                 (root (or (fikra-thread-record-root id current-root) current-root)))
-            (let ((fresh (fikra-thread-load root id ctxdir)))
+                 (found (fikra-thread-record-root id current-root))
+                 (root (or found current-root))
+                 ;; The record lives under ANOTHER project's root: seed the
+                 ;; load with a context that resolves to THAT root — never
+                 ;; the current one. A readable record carries its own
+                 ;; context-dir (it wins); an UNREADABLE one (empty, invalid
+                 ;; UTF-8, a torn write) falls back to the fresh default, and
+                 ;; a default seeded with the current context made root and
+                 ;; context disagree — one save stamped the new project onto
+                 ;; the old record and the next load moved the thread there
+                 ;; (verify-gate r1). Nested if: `and` is not trusted to
+                 ;; short-circuit.
+                 (load-ctxdir (if found (if (string= found current-root) ctxdir found) ctxdir)))
+            (let ((fresh (fikra-thread-load root id load-ctxdir)))
               ;; An implicit thread is a REAL thread — init's contract:
               ;; mkdir + load + FAEP log wiring, so saves and emits work.
               ;; The RECORD's root is the single source (legacy records

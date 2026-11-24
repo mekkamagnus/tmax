@@ -58,6 +58,17 @@ A thread of the session's earlier project, focused after a mid-session
 context change, is therefore loaded from its real record — never minted
 fresh under the new context.
 
+**A record's context always resolves to the record's own root.** When the
+record is found under another project's root, the load is seeded with a
+context that resolves to that root, never the current one. A readable
+record carries its own `context-dir`, which wins. An **unreadable** one
+(empty, invalid UTF-8, a torn write) falls back to a fresh default: it
+recovers in place, under the root it was found at. Seeding that default
+with the current context gave a record whose root and context belonged to
+two different projects; one save then stamped the new project onto the old
+record and the next load moved the thread there. Under the **current** root
+the behaviour is unchanged: the default is seeded with the current context.
+
 ## Completion criteria
 
 - [x] Repro: daemon cwd = A, client context = B → thread root, log and
@@ -75,11 +86,16 @@ fresh under the new context.
       nothing minted under the new context); a genuinely new thread is
       still born in the current context; the current project's own
       same-named thread takes precedence
+- [x] Residual 2, unreadable record: a record that cannot be read, found
+      under an established root, recovers with a context that resolves to
+      that root — in memory, after a save, and after a restart; nothing is
+      minted under the current context. The same record under the current
+      root still recovers in the current context
 
 ## Boundary
 
 IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-new`,
-`fikra-thread-state` + the record-root lookup), the regressions in
-`test/unit/fikra-thread-context.test.ts`.
+`fikra-thread-state` + the record-root lookup and its load context), the
+regressions in `test/unit/fikra-thread-context.test.ts` (19 tests).
 OUT: daemon-restart recovery of in-flight turns; re-targeting legacy
 records; the threads-list UI.
