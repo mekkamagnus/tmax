@@ -27,9 +27,22 @@ ADR-0292.)
 ### Records and legacy
 
 - A record's persisted `context-dir` is the authority: present → the
-  root re-resolves from it on every load; absent (a pre-#298 record) →
-  the legacy daemon-cwd root, the record flagged legacy, and its seeded
-  context cleared so a save can never re-target it.
+  root re-resolves from it on every load. If that directory no longer
+  exists, the record keeps the root it was read from — it is never
+  moved, and the load never throws.
+- A record **without** `context-dir` is a pre-#298 record: it is flagged
+  legacy, its seeded context is cleared so a save can never re-target
+  it, and it **keeps the root it was read from**. The pre-fix code filed
+  these records under its daemon cwd, so a record under the daemon cwd
+  root resolves there — the legacy daemon-cwd resolution. It is never
+  re-resolved against the *current* daemon cwd. When that differs (a
+  daemon started in A serving a client in B, where B has pre-fix
+  threads), the old rule moved B's thread onto A's root, and the next
+  save overwrote A's own same-named record — every project has a `main`.
+- A record is **readable** only when it parsed to a JSON object.
+  Anything else (empty, not JSON, a bare number, an array) is unreadable
+  and becomes a fresh default in place. The load never throws on a
+  record.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 
@@ -40,6 +53,11 @@ parent's `context-dir` / `legacy` fields. A child created as the **first**
 fikra operation of a session is a child of the (implicitly initialised)
 main thread exactly like any other: with the client's context when the
 parent has one, flagged legacy when the parent is legacy.
+
+Backend inheritance is **unchanged**. A thread that was already focused
+passes on its own `backend` field. An implicitly initialised parent never
+chose a backend, so a first-operation child takes the session's ambient
+selection, exactly as it did before this fix.
 
 ### Residual 2 — an unloaded thread is read from where its record lives
 
@@ -62,25 +80,35 @@ fresh under the new context.
 record is found under another project's root, the load is seeded with a
 context that resolves to that root, never the current one. A readable
 record carries its own `context-dir`, which wins. An **unreadable** one
-(empty, invalid UTF-8, a torn write) falls back to a fresh default: it
-recovers in place, under the root it was found at. Seeding that default
-with the current context gave a record whose root and context belonged to
-two different projects; one save then stamped the new project onto the old
-record and the next load moved the thread there. Under the **current** root
-the behaviour is unchanged: the default is seeded with the current context.
+falls back to a fresh default: it recovers in place, under the root it was
+found at. Seeding that default with the current context gave a record
+whose root and context belonged to two different projects; one save then
+stamped the new project onto the old record and the next load moved the
+thread there. Under the **current** root the default is seeded with the
+current context, as before.
+
+Whatever its shape, a record reached this way is never moved and never
+throws: a legacy one stays under the root it was found at, one whose
+context directory is gone stays there too, and one that is not an object
+recovers in place. The same holds on the current-root path — the loader
+is one function, and its rules do not depend on how the record was found.
 
 ## Completion criteria
 
 - [x] Repro: daemon cwd = A, client context = B → thread root, log and
       diff artifacts land under B; nothing is written into A
-- [x] Legacy: a record without `context-dir` resolves via the daemon cwd
-      and is labelled legacy in the thread list
+- [x] Legacy: a record without `context-dir` under the daemon cwd root
+      resolves there and is labelled legacy in the thread list
+- [x] Legacy, another project's root: such a record stays where it lives
+      on either path — the daemon cwd's own same-named record is never
+      overwritten, and a save leaves it legacy
 - [x] Buffer-file context: an attached client with a file open in C
       threads against C
 - [x] Residual 1: a child created as the first fikra operation carries
       the parent's client context, persists it, and reads back as the
       same non-legacy thread after a restart; with a legacy main on disk
-      it inherits the legacy flag
+      it inherits the legacy flag; and it still inherits the session's
+      ambient backend
 - [x] Residual 2: focusing an unloaded thread after a mid-session
       context change loads it from its established root (history intact,
       nothing minted under the new context); a genuinely new thread is
@@ -91,11 +119,15 @@ the behaviour is unchanged: the default is seeded with the current context.
       that root — in memory, after a save, and after a restart; nothing is
       minted under the current context. The same record under the current
       root still recovers in the current context
+- [x] The loader never throws on a record and never moves one: a record
+      that is not an object, and one whose context directory is gone,
+      each recover in place on both paths
 
 ## Boundary
 
-IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-new`,
-`fikra-thread-state` + the record-root lookup and its load context), the
-regressions in `test/unit/fikra-thread-context.test.ts` (19 tests).
-OUT: daemon-restart recovery of in-flight turns; re-targeting legacy
-records; the threads-list UI.
+IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-load`,
+`fikra-thread-new`, `fikra-thread-state` + the record-root lookup and its
+load context), the regressions in `test/unit/fikra-thread-context.test.ts`
+(24 tests).
+OUT: daemon-restart recovery of in-flight turns; moving or upgrading
+legacy records to carry a context; the threads-list UI.

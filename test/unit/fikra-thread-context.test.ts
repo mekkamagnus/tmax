@@ -333,8 +333,6 @@ describe("#298 client-context thread roots", () => {
     writeFileSync(join(q, ".fikra/skills/demo/SKILL.md"), "---\nvisibility: model\n---\nDo things.\n");
     expect(Number(e(editor, "(fikra/skills/fikra-skills-refresh)").value)).toBe(1);
   });
-});
-
   // ── codex round-5 residuals (the two findings that kept #298 below the bar) ──
 
   test("RESIDUAL 1 (codex r5): a child created as the FIRST fikra operation inherits the parent's client context — it never reads back as a legacy record on the daemon-cwd root", async () => {
@@ -536,6 +534,143 @@ describe("#298 client-context thread roots", () => {
     expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).toBe(b);
     expect(String(e(editor, contextAgreesWithRoot).value)).toBe("true");
   }, 30_000);
+
+  // ── verify-gate r2: the loader never throws on a record, and never moves one ──
+
+  const writeRecord = (root: string, id: string, body: string): void => {
+    mkdirSync(join(root, ".tmax/fikra/threads", id), { recursive: true });
+    writeFileSync(join(root, ".tmax/fikra/threads", id, "state.json"), body);
+  };
+  const readRecord = (root: string, id: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(root, ".tmax/fikra/threads", id, "state.json"), "utf8")) as Record<string, unknown>;
+  const fieldOf = (editor: Editor, key: string): string => String(e(editor, `(fikra/thread/fikra-thread-field "${key}")`).value);
+  const openThreadModules = (editor: Editor): void => {
+    e(editor, "(require-module fikra/thread)");
+    e(editor, "(require-module fikra/threads)");
+  };
+  // The daemon cwd (A) has its OWN fix-1; project B has a PRE-#298 fix-1 (no context-dir).
+  const seedLegacyCollision = (a: string, b: string): { aRoot: string; bRoot: string } => {
+    const aRoot = realpathSync(a);
+    const bRoot = realpathSync(b);
+    writeRecord(aRoot, "fix-1", JSON.stringify({ id: "fix-1", "context-dir": a, backend: "claude", "turn-count": 2, status: "idle" }));
+    writeRecord(bRoot, "fix-1", JSON.stringify({ id: "fix-1", backend: "codex", "turn-count": 7, status: "idle" }));
+    return { aRoot, bRoot };
+  };
+
+  test("LEGACY record under ANOTHER project's root (current-root path): it stays where it lives — the daemon cwd's own same-named record is never overwritten", async () => {
+    const a = makeDir("fikra-ctx-a", true); // daemon cwd
+    const b = makeDir("fikra-ctx-b", true); // the client's project
+    process.chdir(a);
+    const { aRoot, bRoot } = seedLegacyCollision(a, b);
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-1")');
+    // Still flagged legacy and still B's thread (7 turns) — rooted where the record lives.
+    // The loader used to resolve it against the CURRENT daemon cwd (A).
+    expect(fieldOf(editor, "legacy")).toBe("true");
+    expect(fieldOf(editor, "turn-count")).toBe("7");
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(String(e(editor, "(fikra/thread/fikra-thread-log-path)").value)).toBe(join(bRoot, ".tmax/fikra/threads/fix-1/events.jsonl"));
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    // One save used to write B's legacy thread over A's own fix-1.
+    expect(readRecord(aRoot, "fix-1")).toMatchObject({ backend: "claude", "turn-count": 2, "context-dir": a });
+    expect(readRecord(bRoot, "fix-1")).toMatchObject({ backend: "codex", "turn-count": 7 });
+    expect(readRecord(bRoot, "fix-1")["context-dir"] ?? null).toBeNull(); // still legacy
+  }, 30_000);
+
+  test("LEGACY record reached through the ESTABLISHED-ROOT scan: it stays under the root it was found at", async () => {
+    const a = makeDir("fikra-ctx-a", true); // daemon cwd
+    const b = makeDir("fikra-ctx-b", true); // the session's first context
+    const c = makeDir("fikra-ctx-c", true); // the context at the time of the switch
+    process.chdir(a);
+    const { aRoot, bRoot } = seedLegacyCollision(a, b);
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)"); // the session establishes project B
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-1")');
+    expect(fieldOf(editor, "legacy")).toBe("true");
+    expect(fieldOf(editor, "turn-count")).toBe("7");
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    expect(readRecord(aRoot, "fix-1")).toMatchObject({ backend: "claude", "turn-count": 2 });
+    expect(readRecord(bRoot, "fix-1")).toMatchObject({ backend: "codex", "turn-count": 7 });
+    expect(existsSync(join(realpathSync(c), ".tmax"))).toBe(false);
+  }, 30_000);
+
+  test("a state.json that is not an object (a bare number, an array) is an UNREADABLE record: it recovers in place and never throws — on either path", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    process.chdir(a);
+    const bRoot = realpathSync(b);
+    writeRecord(bRoot, "fix-3", "42");
+    writeRecord(bRoot, "fix-4", "[1,2]");
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    // Current-root path. (The loader used to iterate the parsed number and throw.)
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-3")');
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(fieldOf(editor, "turn-count")).toBe("0");
+    // Established-root path, after a context change.
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-4")');
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(fieldOf(editor, "turn-count")).toBe("0");
+    // A throwing load used to leave the focused id stuck; it keeps answering.
+    expect(fieldOf(editor, "id")).toBe("fix-4");
+  }, 30_000);
+
+  test("a record whose context-dir no longer exists stays under the root it was read from — it never throws", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    const gone = makeDir("fikra-ctx-gone"); // a context directory deleted before the load
+    process.chdir(a);
+    rmSync(gone, { recursive: true, force: true });
+    const bRoot = realpathSync(b);
+    for (const id of ["fix-5", "fix-6"]) {
+      writeRecord(bRoot, id, JSON.stringify({ id, "context-dir": gone, backend: "codex", "turn-count": 7, status: "idle" }));
+    }
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-5")'); // current-root path
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(fieldOf(editor, "turn-count")).toBe("7");
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-6")'); // established-root path
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(fieldOf(editor, "turn-count")).toBe("7");
+    expect(fieldOf(editor, "id")).toBe("fix-6");
+  }, 30_000);
+
+  test("a child created as the FIRST fikra operation still inherits the session's AMBIENT backend (unchanged from before residual 1)", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    process.chdir(a);
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    e(editor, "(require-module fikra/adapter)");
+    e(editor, '(fikra/adapter/fikra-set-backend-forced "replay")');
+    editor.setClientLaunchDir(b);
+    const child = String(e(editor, "(fikra/thread/fikra-thread-new)").value);
+    expect(child).toBe("fix-1");
+    // The session's choice, in memory and in the record. (An implicitly initialised main
+    // never chose a backend, so there is no parent field to inherit.)
+    expect(fieldOf(editor, "backend")).toBe("replay");
+    expect(readRecord(realpathSync(b), "fix-1")["backend"]).toBe("replay");
+    // Residual 1 still holds: the client's context, not a legacy record.
+    expect(fieldOf(editor, "context-dir")).toBe(b);
+    expect(e(editor, '(fikra/thread/fikra-thread-field "legacy")').type).toBe("nil");
+  }, 30_000);
+});
 
 describe("#298 connect-frame handshake (production wiring)", () => {
   test("a real RemoteEditor handshake stores its cwd on the serving editor; disconnect clears it", async () => {
