@@ -32,6 +32,7 @@ Individual work items organized by type: SPEC (features), BUG (defects), CHORE (
 | [SPEC-008-standalone-tlisp-option-b.md](SPEC-008-standalone-tlisp-option-b.md) | Standalone T-Lisp Runtime | [standalone-tlisp-gap-analysis.md](../memos/standalone-tlisp-gap-analysis.md) |
 | [SPEC-010-ui-test-expansion.md](SPEC-010-ui-test-expansion.md) | UI Test Suite Expansion (Tests 17-24) | — |
 | [SPEC-015-render-visual-tests.md](SPEC-015-render-visual-tests.md) | Render Visual Tests | — |
+| [SPEC-339-fikra-chats-list.md](SPEC-339-fikra-chats-list.md) | The fikra chats list: names, status, kill, agent switch (#266) | #266, [ADR-0292](../adrs/ADR-0292-fikra-thread-root-client-context.md) |
 
 ## Active Specs — RFC-001 (trt) Implementation
 
