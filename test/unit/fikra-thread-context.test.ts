@@ -26,12 +26,15 @@ function makeDir(prefix: string, git = false): string {
 const e = (editor: Editor, expr: string) => executeTlisp(editor, expr);
 const stripAnsi = (s: string): string => s.replace(/\u001b\[[0-9;]*m/g, "");
 
-describe("#298 client-context thread roots", () => {
-  afterAll(() => {
-    process.chdir(originalCwd);
-    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-  });
+// After the LAST test in this file, whichever describe created the directories. This used
+// to hang off the first describe alone, so it ran before the handshake test in the second
+// describe — which then leaked its three temp git repositories on every run.
+afterAll(() => {
+  process.chdir(originalCwd);
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
 
+describe("#298 client-context thread roots", () => {
   test("shell-command takes an optional cwd argument (the :cwd capability)", async () => {
     const a = makeDir("fikra-ctx-a");
     const b = makeDir("fikra-ctx-b");
