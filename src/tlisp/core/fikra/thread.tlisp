@@ -230,11 +230,14 @@ history into it (daemon-restart reopen path), focus it."
             (let ((persisted-ctx (fikra-alist-get "context-dir" parsed)))
               (if (and (stringp persisted-ctx) (> (length persisted-ctx) 0))
                 ;; context-dir present: the root re-resolves from it. Unless that
-                ;; directory is gone — then the record keeps the root it was READ
-                ;; from: never a throw, never a move (verify-gate r2).
+                ;; cannot work — the directory is gone, or the path is not a directory
+                ;; at all (T-Lisp has no directory predicate) — then the record keeps
+                ;; the root it was READ from: never a throw, never a move (verify-gate r2).
                 (if (file-exists-p persisted-ctx)
-                  (editor/keymaps/keymap-mutable-set! state "root"
-                    (fikra-root-from-context persisted-ctx))
+                  (condition-case nil
+                    (editor/keymaps/keymap-mutable-set! state "root"
+                      (fikra-root-from-context persisted-ctx))
+                    (error () nil))
                   nil)
                 ;; context-dir absent: a PRE-#298 record. Flagged legacy, and its seeded
                 ;; context-dir is CLEARED so saves persist null — the first save of an
@@ -624,10 +627,13 @@ current project's NON-archived threads."
 (defun fikra-thread-load-row (id)
   ;; Parse another thread's state.json (registry holds only loaded threads).
   ;; Returns the RAW json alist (workflow.tlisp iterates it with dolist —
-  ;; do not normalize the return type here).
+  ;; do not normalize the return type here). Only an OBJECT is a row: a torn
+  ;; or non-object file reads as nil, exactly like an absent one. Every
+  ;; caller iterates the result, and a bare number made the thread list throw.
   (let ((path (fikra-thread-archived-path id)))
     (if (file-exists-p path)
-      (json-read-from-string (read-file-content path))
+      (let ((parsed (json-read-from-string (read-file-content path))))
+        (if (fikra-alist-object-p parsed) parsed nil))
       nil)))
 
 (defun fikra-shq2 (s)

@@ -599,6 +599,10 @@ describe("#298 client-context thread roots", () => {
     expect(readRecord(aRoot, "fix-1")).toMatchObject({ backend: "claude", "turn-count": 2 });
     expect(readRecord(bRoot, "fix-1")).toMatchObject({ backend: "codex", "turn-count": 7 });
     expect(existsSync(join(realpathSync(c), ".tmax"))).toBe(false);
+    // Archiving it writes under its own root too.
+    e(editor, "(fikra/thread/fikra-thread-archive)");
+    expect(readRecord(bRoot, "fix-1")).toMatchObject({ backend: "codex", "turn-count": 7, archived: true });
+    expect(readRecord(aRoot, "fix-1")).toMatchObject({ backend: "claude", "turn-count": 2 });
   }, 30_000);
 
   test("a state.json that is not an object (a bare number, an array) is an UNREADABLE record: it recovers in place and never throws — on either path", async () => {
@@ -669,6 +673,66 @@ describe("#298 client-context thread roots", () => {
     // Residual 1 still holds: the client's context, not a legacy record.
     expect(fieldOf(editor, "context-dir")).toBe(b);
     expect(e(editor, '(fikra/thread/fikra-thread-field "legacy")').type).toBe("nil");
+  }, 30_000);
+
+  test("a record whose context-dir exists but is NOT a directory: it stays under the root it was read from — it never throws", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    process.chdir(a);
+    // T-Lisp has file-exists-p but no directory predicate: this path exists.
+    const notADir = join(makeDir("fikra-ctx-file"), "not-a-directory");
+    writeFileSync(notADir, "x");
+    const bRoot = realpathSync(b);
+    for (const id of ["fix-7", "fix-8"]) {
+      writeRecord(bRoot, id, JSON.stringify({ id, "context-dir": notADir, backend: "codex", "turn-count": 7, status: "idle" }));
+    }
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-7")'); // current-root path
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(fieldOf(editor, "turn-count")).toBe("7");
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-8")'); // established-root path
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(fieldOf(editor, "id")).toBe("fix-8");
+  }, 30_000);
+
+  test("the thread list and the row loader survive records that are not objects (they do not go through fikra-thread-load)", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    process.chdir(a);
+    const bRoot = realpathSync(b);
+    writeRecord(bRoot, "fix-3", "42");
+    writeRecord(bRoot, "fix-4", "[1,2]");
+    writeRecord(bRoot, "fix-5", JSON.stringify({ id: "fix-5", "context-dir": b, backend: "codex", "turn-count": 3, status: "idle" }));
+    const editor = await createStartedEditor("");
+    openThreadModules(editor);
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    // The row loader answers nil for anything that is not an object, like an absent file.
+    expect(e(editor, '(fikra/thread/fikra-thread-load-row "fix-3")').type).toBe("nil");
+    expect(e(editor, '(fikra/thread/fikra-thread-load-row "fix-4")').type).toBe("nil");
+    expect(e(editor, '(fikra/thread/fikra-thread-load-row "fix-5")').type).not.toBe("nil");
+    // One row per thread directory: the torn ones empty, the good one intact. (The list used
+    // to iterate the bare number and throw.)
+    expect(String(e(editor, "(length (fikra/thread/fikra-thread-rows))").value)).toBe("4");
+    const row = (id: string, key: string) =>
+      String(e(editor, `(hashmap-get (car (filter (lambda (r) (string= (hashmap-get r "id") "${id}")) (fikra/thread/fikra-thread-rows))) "${key}")`).value);
+    expect(row("fix-5", "backend")).toBe("codex");
+    expect(row("fix-5", "turns")).toBe("3");
+    expect(e(editor, '(hashmap-get (car (filter (lambda (r) (string= (hashmap-get r "id") "fix-3")) (fikra/thread/fikra-thread-rows))) "backend")').type).toBe("nil");
+    e(editor, "(fikra/threads/fikra-threads-list-open)");
+    expect(stripAnsi(bufferText(editor))).toContain("fix-5");
+    // After a context change and a switch to one of B's threads, the list is rooted in B
+    // again and still survives its torn records.
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-5")');
+    expect(fieldOf(editor, "root")).toBe(bRoot);
+    expect(String(e(editor, "(length (fikra/thread/fikra-thread-rows))").value)).toBe("4");
   }, 30_000);
 });
 
