@@ -259,7 +259,9 @@ history into it (daemon-restart reopen path), focus it."
 (defun fikra-alist-object-p (parsed)
   "t when PARSED (a json-read result) is an OBJECT: a list whose every
 entry is a (key value) pair with a string key. nil for nil, a scalar, or
-an array."
+an array with entries. json-read cannot tell an EMPTY array from an empty
+object (both read as an empty list), nor an array of pairs from an object;
+both read as records here."
   (if (listp parsed)
     (let ((ok t))
       (dolist (entry parsed)
@@ -627,12 +629,16 @@ current project's NON-archived threads."
 (defun fikra-thread-load-row (id)
   ;; Parse another thread's state.json (registry holds only loaded threads).
   ;; Returns the RAW json alist (workflow.tlisp iterates it with dolist —
-  ;; do not normalize the return type here). Only an OBJECT is a row: a torn
-  ;; or non-object file reads as nil, exactly like an absent one. Every
-  ;; caller iterates the result, and a bare number made the thread list throw.
+  ;; do not normalize the return type here). Only an OBJECT is a row.
+  ;; Anything else reads as nil, exactly like an absent file: torn, not an
+  ;; object, or not text at all — read-file-content answers nil for invalid
+  ;; UTF-8, an unreadable file and a directory, and the JSON reader throws on
+  ;; nil. Every caller iterates the result (a bare number made the thread list
+  ;; throw; a nil made the workflow lookup throw — verify-gate r3).
   (let ((path (fikra-thread-archived-path id)))
     (if (file-exists-p path)
-      (let ((parsed (json-read-from-string (read-file-content path))))
+      (let* ((raw (read-file-content path))
+             (parsed (if raw (json-read-from-string raw) nil)))
         (if (fikra-alist-object-p parsed) parsed nil))
       nil)))
 
