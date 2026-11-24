@@ -1861,10 +1861,22 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                   ;; the pair recorded the pre with itself.
                   ;; r162: an edit can account for exactly its own file —
                   ;; in git's form (no leading "./").
-                  (if post-name
-                    (fikra-ollama-record-action-pair pre-name
-                      (list (fikra-ollama-git-rel-path path)))
-                    nil))
+                  ;; r163: …when the post tree HOLDS that file. An ignored
+                  ;; path, one inside a nested repository, one under a
+                  ;; nested .tmax: the captures succeed, the trees do not
+                  ;; contain the edit. It used to get a pair and an
+                  ;; unqualified ✓ — and its "revert" restored nothing of
+                  ;; its own while removing whatever else changed in the
+                  ;; window.
+                  (let ((held-name (if post-name
+                                     (fikra-ollama-edit-held-name path post-name)
+                                     nil)))
+                    (cond
+                      ((not post-name) nil)
+                      ((not held-name) (fikra-ollama-edit-not-held act path))
+                      ;; …under the name the tree holds it by, so the
+                      ;; revert is the precise one however it was spelt.
+                      (t (fikra-ollama-record-action-pair pre-name (list held-name))))))
                 (fikra/event/fikra-event-emit
                   (list (list "kind" "tool-result") (list "ok" t)
                         (list "summary" (concat "wrote " path))))
@@ -1927,6 +1939,74 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
   (if (string-prefix-p "./" (if path path ""))
     (fikra-ollama-git-rel-path (substring path 2 (length path)))
     path))
+
+;; r163: the stack without ONE post (the revert pops the action it
+;; handled, wherever it sits in the shared newest-first list).
+(defun fikra-ollama-remove-post (post posts)
+  (if (or (not posts) (= (length posts) 0))
+    (list)
+    (if (string= (car posts) post)
+      (cdr posts)
+      (cons (car posts) (fikra-ollama-remove-post post (cdr posts))))))
+
+;; r163: is the named path IN the tree, under git's own name for it?
+(defun fikra-ollama-tree-has-p (post-name rel)
+  (and (stringp rel) (> (length rel) 0)
+       (string= (string-trim (shell-command
+                (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
+                        " cat-file -e "
+                        (fikra/thread/fikra-thread-shq (concat post-name ":" rel))
+                        " >/dev/null 2>&1 && echo HELD || echo UNHELD")))
+                "HELD")))
+
+;; r163: the file's path relative to the working dir by its REAL name
+;; ("" when it cannot be had). The model may spell an edit's path through
+;; a symlinked directory — git records the file under the link's real
+;; name, and asked for the model's spelling it says no. (macOS realpath
+;; has no -m: this needs the file to exist. It does — the edit wrote it;
+;; a failed write never reaches this.)
+(defun fikra-ollama-real-rel-path (path)
+  (let* ((root (string-trim (shell-command
+              (concat "realpath " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
+                      " 2>/dev/null"))))
+         (file (string-trim (shell-command
+              (concat "realpath "
+                      (fikra/thread/fikra-thread-shq
+                        (concat (fikra/thread/fikra-thread-working-dir) "/" path))
+                      " 2>/dev/null"))))
+         (root-len (length root)))
+    (if (and (> root-len 0)
+             (> (length file) (+ root-len 1))
+             (string-prefix-p (concat root "/") file))
+      (substring file (+ root-len 1) (length file))
+      "")))
+
+;; r163: the name under which the post tree HOLDS the edited file — the
+;; model's spelling (a leading "./" dropped), else the file's real name —
+;; or nil: an ignored path, one inside a nested repository, one under a
+;; nested .tmax. The checkpoint's view cannot hold those: the capture
+;; succeeds, the trees just do not contain the edit.
+(defun fikra-ollama-edit-held-name (path post-name)
+  (let* ((rel (fikra-ollama-git-rel-path path))
+         (real (fikra-ollama-real-rel-path path)))
+    (cond ((fikra-ollama-tree-has-p post-name rel) rel)
+          ((and (> (length real) 0) (fikra-ollama-tree-has-p post-name real)) real)
+          (t nil))))
+
+;; r163: the edit is kept, and said to be what it is — not revertable.
+;; No pair is recorded: there is nothing its revert could restore, and a
+;; pair would have "reverted" whatever ELSE changed in the window.
+(defun fikra-ollama-edit-not-held (act path)
+  (fikra/event/fikra-event-emit
+    (list (list "kind" "checkpoint-error")
+          (list "reason"
+            (concat "this edit's path is not held by the checkpoint — ignored, inside a nested repository, or under a nested .tmax — it cannot be reverted: "
+                    path))
+          (list "qual" "not held")
+          (list "act" act)))
+  (editor-set-status
+    (concat "Fikra: this edit is NOT revertable — its path is not held by the checkpoint ("
+            path ")")))
 
 ;; r162: the elements of WANTED that are in ALL, in WANTED's order.
 (defun fikra-ollama-keep-in (wanted all)
@@ -2206,13 +2286,17 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
     (fikra-ollama-load-action-pairs)
     nil)
   ;; r152 (codex #2): the revert is SCOPED to the focused thread — the
-  ;; stack is global, so skip other threads' entries (a focused fix-1
-  ;; reverted main's action before).
-  (setq fikra-ollama-action-posts
-    (fikra-ollama-posts-for-thread fikra-ollama-action-posts))
-  (if (or (not fikra-ollama-action-posts) (= (length fikra-ollama-action-posts) 0))
+  ;; stack is global, so other threads' entries are skipped (a focused
+  ;; fix-1 reverted main's action before).
+  ;; r163: the scoped view is a LOCAL one. It used to be written back
+  ;; over the shared stack: a revert attempted on thread B EMPTIED it,
+  ;; and the reload above skipped every post still in the pairs map — so
+  ;; thread A's pending action read "no action to revert" until a
+  ;; restart.
+  (let ((posts (fikra-ollama-posts-for-thread fikra-ollama-action-posts)))
+  (if (or (not posts) (= (length posts) 0))
     (editor-set-status "Fikra: no action to revert in this thread")
-    (let* ((post (car fikra-ollama-action-posts))
+    (let* ((post (car posts))
            (pre (hashmap-get fikra-ollama-action-pairs post))
            (owner (fikra-ollama-ref-thread post))
            (root (or (fikra/thread/fikra-thread-working-dir-of owner)
@@ -2248,7 +2332,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
               ;; r146 (codex): a no-change action SKIPS (pops) — it
               ;; blocked every older action's revert forever.
               (progn
-                (setq fikra-ollama-action-posts (cdr fikra-ollama-action-posts))
+                (setq fikra-ollama-action-posts (fikra-ollama-remove-post post fikra-ollama-action-posts))
                 (keymap-mutable-set! fikra-ollama-action-pairs post nil)
                 (fikra-ollama-tombstone-action post)
                 (editor-set-status "Fikra: the action changed nothing — skipped")
@@ -2290,7 +2374,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                                     " path(s) failed; the action remains revertable"))
                           fails)
                         (progn
-                          (setq fikra-ollama-action-posts (cdr fikra-ollama-action-posts))
+                          (setq fikra-ollama-action-posts (fikra-ollama-remove-post post fikra-ollama-action-posts))
                           (keymap-mutable-set! fikra-ollama-action-pairs post nil)
                           (fikra-ollama-tombstone-action post)
                           ;; r155d/r155e: staged entries left in place are
@@ -2318,7 +2402,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                                               (number-to-string fikra-ollama-revert-preserved-count)
                                               " path(s) still staged: a commit would record the action's content (review: git diff --cached)")
                                       "")))
-                          'ok))))))))))))))
+                          'ok)))))))))))))))
 
 ;; Paths as sh-quoted argv text.
 (defun fikra-ollama-paths-args (paths)
