@@ -335,6 +335,120 @@ describe("#298 client-context thread roots", () => {
   });
 });
 
+  // ── codex round-5 residuals (the two findings that kept #298 below the bar) ──
+
+  test("RESIDUAL 1 (codex r5): a child created as the FIRST fikra operation inherits the parent's client context — it never reads back as a legacy record on the daemon-cwd root", async () => {
+    const a = makeDir("fikra-ctx-a", true); // daemon cwd
+    const b = makeDir("fikra-ctx-b", true); // the client's project
+    process.chdir(a);
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    editor.setClientLaunchDir(b);
+    // NO explicit init: the child is the very first fikra operation of the
+    // session, so no thread is focused while its parent's fields are read.
+    const child = String(e(editor, "(fikra/thread/fikra-thread-new)").value);
+    expect(child).toBe("fix-1");
+    // In memory: the parent's (main's) client context, not a null one.
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).toBe(b);
+    expect(e(editor, '(fikra/thread/fikra-thread-field "legacy")').type).toBe("nil");
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(realpathSync(b));
+    // On disk: the persisted record carries the context (the single source).
+    const state = JSON.parse(readFileSync(join(realpathSync(b), ".tmax/fikra/threads/fix-1/state.json"), "utf8"));
+    expect(state["context-dir"]).toBe(b);
+    // The consequence that mattered: AFTER A RESTART the child is the same
+    // thread of the same project. (A null context used to read back as a
+    // PRE-#298 record: flagged legacy, root switched to the daemon cwd A.)
+    const editor2 = await createStartedEditor("");
+    e(editor2, "(require-module fikra/thread)");
+    editor2.setClientLaunchDir(b);
+    e(editor2, "(fikra/thread/fikra-thread-init)");
+    e(editor2, '(fikra/thread/fikra-thread-switch "fix-1")');
+    expect(String(e(editor2, '(fikra/thread/fikra-thread-field "root")').value)).toBe(realpathSync(b));
+    expect(e(editor2, '(fikra/thread/fikra-thread-field "legacy")').type).toBe("nil");
+    expect(String(e(editor2, '(fikra/thread/fikra-thread-field "context-dir")').value)).toBe(b);
+    expect(existsSync(join(a, ".tmax"))).toBe(false);
+  });
+
+  test("RESIDUAL 1b: with a LEGACY main on disk, a child created as the first operation inherits the legacy flag (in memory, not only after a reload)", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    process.chdir(a);
+    // An embedded editor (no client) over a pre-#298 main record: the
+    // implicit init of the first operation loads the LEGACY main.
+    mkdirSync(join(a, ".tmax/fikra/threads/main"), { recursive: true });
+    writeFileSync(
+      join(a, ".tmax/fikra/threads/main/state.json"),
+      JSON.stringify({ id: "main", backend: "claude", "turn-count": 1, status: "idle" }),
+    );
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    expect(String(e(editor, "(fikra/thread/fikra-thread-new)").value)).toBe("fix-1");
+    // The child IS legacy from the moment it exists: the parent's root, no
+    // context stamped, the flag set (not merely nil-context-by-accident).
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(realpathSync(a));
+    expect(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').type).toBe("nil");
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "legacy")').value)).toBe("true");
+  });
+
+  test("RESIDUAL 2 (codex r5): focusing an UNLOADED thread after a mid-session context change loads it from its ESTABLISHED root — it never mints fresh state in the new context", async () => {
+    const a = makeDir("fikra-ctx-a", true); // daemon cwd
+    const b = makeDir("fikra-ctx-b", true); // project B — the session's first context
+    const c = makeDir("fikra-ctx-c", true); // project C — the context changes mid-session
+    process.chdir(a);
+    // An earlier session left thread fix-2 on disk under B, with history.
+    mkdirSync(join(b, ".tmax/fikra/threads/fix-2"), { recursive: true });
+    writeFileSync(
+      join(b, ".tmax/fikra/threads/fix-2/state.json"),
+      JSON.stringify({ id: "fix-2", "context-dir": b, backend: "claude", "turn-count": 7, status: "idle" }),
+    );
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    e(editor, "(require-module fikra/threads)");
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)"); // the session establishes project B
+    // The list offers fix-2 (it is B's). BEFORE focusing it, the client
+    // context changes: a client of project C attaches.
+    editor.setClientLaunchDir(c);
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-2")');
+    // It is the REAL record from B — B's root, B's context, its history —
+    // not a fresh state minted under C.
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(realpathSync(b));
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).toBe(b);
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("7");
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "id")').value)).toBe("fix-2");
+    expect(existsSync(join(c, ".tmax"))).toBe(false);
+    // A thread that exists under NO established root is still born in the
+    // CURRENT context (unchanged behavior for a genuinely new thread).
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-9")');
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(realpathSync(c));
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').value)).toBe(c);
+    // (A fresh thread's record is written on its first save; its directory exists now.)
+    expect(existsSync(join(realpathSync(c), ".tmax/fikra/threads/fix-9"))).toBe(true);
+  });
+
+  test("RESIDUAL 2, precedence: the CURRENT project's own thread wins over another established project's same-named thread", async () => {
+    const a = makeDir("fikra-ctx-a", true);
+    const b = makeDir("fikra-ctx-b", true);
+    const c = makeDir("fikra-ctx-c", true);
+    process.chdir(a);
+    // "fix-2" exists in BOTH projects (ids are per-project short names).
+    for (const [project, turns] of [[b, 7], [c, 3]] as const) {
+      mkdirSync(join(project, ".tmax/fikra/threads/fix-2"), { recursive: true });
+      writeFileSync(
+        join(project, ".tmax/fikra/threads/fix-2/state.json"),
+        JSON.stringify({ id: "fix-2", "context-dir": project, backend: "claude", "turn-count": turns, status: "idle" }),
+      );
+    }
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    editor.setClientLaunchDir(b);
+    e(editor, "(fikra/thread/fikra-thread-init)"); // B is established
+    editor.setClientLaunchDir(c); // now in project C
+    e(editor, '(fikra/thread/fikra-thread-switch "fix-2")');
+    // C's fix-2 — the current project's — not B's.
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "root")').value)).toBe(realpathSync(c));
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("3");
+  });
+
 describe("#298 connect-frame handshake (production wiring)", () => {
   test("a real RemoteEditor handshake stores its cwd on the serving editor; disconnect clears it", async () => {
     const { TmaxServer } = await import("../../src/server/server.ts");
