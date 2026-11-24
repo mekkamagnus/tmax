@@ -27,9 +27,10 @@ ADR-0292.)
 ### Records and legacy
 
 - A record's persisted `context-dir` is the authority: present → the
-  root re-resolves from it on every load. If that directory no longer
-  exists, the record keeps the root it was read from — it is never
-  moved, and the load never throws.
+  root re-resolves from it on every load. If that cannot be done — the
+  directory no longer exists, or the path is not a directory — the
+  record keeps the root it was read from. It is never moved, and the
+  load never throws.
 - A record **without** `context-dir` is a pre-#298 record: it is flagged
   legacy, its seeded context is cleared so a save can never re-target
   it, and it **keeps the root it was read from**. The pre-fix code filed
@@ -42,7 +43,9 @@ ADR-0292.)
 - A record is **readable** only when it parsed to a JSON object.
   Anything else (empty, not JSON, a bare number, an array) is unreadable
   and becomes a fresh default in place. The load never throws on a
-  record.
+  record. The thread list and the workflow lookup read records through a
+  second loader (`fikra-thread-load-row`); it follows the same rule and
+  answers nil for anything that is not an object.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 
@@ -120,14 +123,17 @@ is one function, and its rules do not depend on how the record was found.
       minted under the current context. The same record under the current
       root still recovers in the current context
 - [x] The loader never throws on a record and never moves one: a record
-      that is not an object, and one whose context directory is gone,
-      each recover in place on both paths
+      that is not an object, and one whose context directory is gone or is
+      not a directory, each recover in place on both paths
+- [x] The thread list and the row loader survive records that are not
+      objects, on the current root and after a switch to another
+      project's thread
 
 ## Boundary
 
 IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-load`,
-`fikra-thread-new`, `fikra-thread-state` + the record-root lookup and its
-load context), the regressions in `test/unit/fikra-thread-context.test.ts`
-(24 tests).
+`fikra-thread-load-row`, `fikra-thread-new`, `fikra-thread-state` + the
+record-root lookup and its load context), the regressions in
+`test/unit/fikra-thread-context.test.ts` (26 tests).
 OUT: daemon-restart recovery of in-flight turns; moving or upgrading
 legacy records to carry a context; the threads-list UI.
