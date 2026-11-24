@@ -1,7 +1,7 @@
-# ADR-0329 — fikra thread records: parent-before-read, and where an unloaded thread is read from
+# ADR-0329 — fikra thread records: where an unloaded thread is read from, and what the loader may do to a record
 
 **Issue:** #298 (round-5 residuals) · **Spec:** [SPEC-298](../specs/SPEC-298-thread-root-client-context.md)
-**Status:** accepted · **Date:** 2026-11-24 · Extends ADR-0292
+**Status:** accepted · **Date:** 2026-11-24 · Extends ADR-0292, and amends one of its rules
 
 ## Context
 
@@ -14,19 +14,42 @@ original arc), both reproducible on main:
    fields in `let*` bindings that ran BEFORE the binding that
    initialises the parent. With no thread focused yet, both read as
    nil; the child was saved with a null context and, on its next load,
-   met the "no `context-dir` means pre-#298" rule: flagged legacy, root
-   switched to the daemon cwd — filed under the wrong project.
+   met the "no `context-dir` means pre-#298" rule: flagged legacy —
+   filed as an old thread.
 2. **Focusing an unloaded thread after a mid-session context change
    minted a fresh record.** `fikra-thread-state`'s lazy path resolved
    an unloaded id from the *current* context only. The session's
    earlier project's thread did not exist under the new root, so a new,
    empty thread was created there, shadowing the real one.
 
+Two adversarial verify-gate rounds on the first version of this change
+then found three more defects, each reproduced by execution:
+
+3. **The loader moved records.** The new lookup hands the loader a record
+   from another project. The loader's legacy branch resolved every
+   record without a `context-dir` against the *current* daemon cwd, so
+   that record was re-filed there — and its next save overwrote the
+   daemon cwd project's own same-named record. The same branch did the
+   same on the current-root path. That hazard predates this change, and
+   the ordinary case needs no rare id: every project has a `main`.
+4. **Two record shapes made the load throw.** A `state.json` holding a
+   bare number, and a persisted context directory that no longer
+   exists. A throwing load left the focused id stuck. Both weaknesses
+   predates this change on the current-root path; the lookup made them
+   reachable for other projects' records.
+5. **A "dead" fallback was not dead.** Initialising the parent first
+   made the ambient-backend fallback in `fikra-thread-new` unreachable
+   *in the new code*, and it was removed. On main it was reachable, and
+   a first-operation child stopped persisting the session's backend.
+
 ## Decision
 
 - **The parent exists before any of its fields is read.** In
-  `fikra-thread-new` the (conditional) parent init is the first binding
-  of the `let*`; the `parent-*` reads follow.
+  `fikra-thread-new` the (conditional) parent init comes before the
+  `parent-*` reads. **Backend inheritance is unchanged**: a thread that
+  was already focused passes on its own `backend`; an implicitly
+  initialised parent never chose one, so the child takes the session's
+  ambient selection, as before.
 - **An unloaded thread is read from where its record lives**, in a fixed
   order:
   1. the current context's root — the current project's own thread wins
@@ -37,16 +60,31 @@ original arc), both reproducible on main:
      context (unchanged behaviour).
 
   The record's own root remains the single source for mkdir and the
-  event log, as before.
-
+  event log.
 - **A record's context resolves to the record's own root.** The loader
-  takes a root and a context separately, so the context it is seeded with
-  must agree with the root it was given. When the lookup finds the record
-  under a root other than the current one, the load is seeded with a
-  context that resolves to the found root. A readable record carries its
-  own `context-dir`, which wins; an unreadable one falls back to a fresh
-  default, and that default recovers in place instead of carrying the
-  current context into another project's record.
+  takes a root and a context separately, so the context it is seeded
+  with must agree with the root it was given. When the lookup finds the
+  record under a root other than the current one, the load is seeded
+  with a context that resolves to the found root.
+- **A legacy record keeps the root it is read from.** This amends
+  ADR-0292, which re-resolved a record without a `context-dir` against
+  the current daemon cwd. The pre-fix code filed those records under its
+  daemon cwd, so "where the record lives" already is the legacy
+  daemon-cwd resolution for every record under that root — the answer is
+  the same. Wherever the daemon cwd has since changed, the old rule was
+  wrong twice: it moved another project's thread, and its save destroyed
+  the daemon cwd project's same-named record. The record is still
+  flagged legacy and still never receives a context, so it can never be
+  re-targeted.
+- **Readable means parsed to an object.** Anything else — absent, empty,
+  not JSON, a bare number, an array — is an unreadable record and
+  becomes a fresh default in place.
+- **A vanished context directory does not move a record.** When the
+  persisted `context-dir` names a directory that no longer exists, the
+  record keeps the root it was read from.
+- **The loader never throws on a record.** These rules do not depend on
+  how the record was found: one function, the same answers on the
+  current-root path and through the lookup.
 
 ## Consequences
 
@@ -56,6 +94,12 @@ original arc), both reproducible on main:
 - The implicit-init path (no thread focused, id `main`) is unchanged:
   with an empty registry step 2 has nothing to consult and step 1 is
   the previous lookup.
+- **A behaviour change versus main, deliberate:** a legacy-shaped record
+  that is not under the daemon cwd root now stays where it is. Main
+  re-filed it under the daemon cwd root, where its next save overwrote
+  that project's own record.
+- `fikra-thread-root`, the daemon-cwd resolver, has no caller left. It
+  is removed from the module and its exports.
 - **Known limit:** step 2 only knows the projects whose threads are
   still loaded. Once no thread of the earlier project is in the
   registry, its unloaded threads are not reachable by id alone. With
@@ -80,22 +124,38 @@ original arc), both reproducible on main:
   tests.
 - **A mutation that breaks the file is not a mutation.** Replacing a
   call with `nil` dropped three closing parens; the module failed to
-  load and all 16 tests went red — which proves nothing about the fix.
-  A neutralising mutation must keep the structure (`(progn nil nil)`
-  in place of the call) and the mutant must still parse.
+  load and every test went red — which proves nothing about the fix.
+  A neutralising mutation must keep the structure and still parse.
 - **A "control" that fails before the fix is a second facet of the
   bug.** It stays — renamed.
-- T-Lisp `and` is not trusted to short-circuit here: the registry scan
-  uses nested `if`s so `(length nil)` can never run.
 - **A default seeded from two sources can disagree with itself.** The
   first version of this lookup passed the loader the found root together
   with the *current* context. Every readable record masked it, because a
   record's own `context-dir` overrides the seed. Only an unreadable
-  record exposed it: root B, context C. The verify-gate reproduced it
-  through a save and a restart. When a function takes a root and a
-  context separately, pin the invariant — context resolves to root —
+  record exposed it: root B, context C. When a function takes a root and
+  a context separately, pin the invariant — context resolves to root —
   with a test that reaches the fallback path, not only the happy one.
-- **A fix can orphan code far from the edit.** Initialising the parent
-  first made the "no thread focused" fallbacks in `fikra-thread-new`
-  unreachable and their comment false. They were removed in the same
-  change, with every suite that creates a thread run before and after.
+- **New reachability is a new input class.** The lookup made other
+  projects' records reach code that had only ever seen the current
+  project's. Every shape that code mishandled became a defect here. When
+  a change widens what reaches a function, enumerate what that function
+  can be handed — a legacy record, a torn write, a number, a path that
+  is gone — and probe each.
+- **Probe the unchanged path with the same scenario.** The gate showed
+  the lookup re-filing a legacy record. Running that scenario through
+  the current-root path, which this change did not touch, showed the
+  same overwrite there. The defect was in the loader's rule, not in the
+  lookup; fixing it at the source fixed both.
+- **Compare a "dead" branch against main, not against the intermediate
+  version.** In the new code the fallback had no caller; against main it
+  had one, and removing it changed a persisted field. Removing a branch
+  is a behaviour change unless main cannot reach it either.
+- **A comment is not a measurement.** The registry scan was written with
+  nested `if`s on the belief that `and` does not short-circuit. It does:
+  `(and nil (length nil))` is nil. Measure before encoding a belief in a
+  comment.
+- **A test is inside a `describe` only if it sits before the closer.**
+  Seven tests were appended after it, indented as if inside, and their
+  seventeen temp git repositories were never cleaned up. Check the
+  structure with a depth scan and a contained `TMPDIR`, not the
+  indentation.

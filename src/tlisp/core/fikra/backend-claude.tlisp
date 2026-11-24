@@ -266,8 +266,8 @@ Returns the token (nil when the capability probe failed — L2 stays off)."
 
 ;; The thread-root .tmax/fikra/mcp dir, shell-quoted (spaces-safe).
 (defun fikra-claude-mcp-ensure-dir ()
-  ;; #298: the thread's PERSISTED root (fikra-thread-root is the legacy
-  ;; daemon-cwd resolution — wrong once client context ≠ daemon cwd).
+  ;; #298: the thread's PERSISTED root (never a fresh resolution against the
+  ;; daemon cwd — wrong once client context ≠ daemon cwd).
   (shell-command
     (concat "mkdir -p "
             (fikra-claude-shq
