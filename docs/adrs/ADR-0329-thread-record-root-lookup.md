@@ -77,8 +77,9 @@ then found three more defects, each reproduced by execution:
   flagged legacy and still never receives a context, so it can never be
   re-targeted.
 - **Readable means parsed to an object.** Anything else — absent, empty,
-  not JSON, a bare number, an array — is an unreadable record and
-  becomes a fresh default in place.
+  not JSON, a bare number, an array with entries, or not text at all
+  (invalid UTF-8, unreadable, a directory in its place) — is an
+  unreadable record and becomes a fresh default in place.
 - **A context directory that cannot be re-resolved does not move a
   record.** When the persisted `context-dir` no longer exists, or is not
   a directory, the record keeps the root it was read from. T-Lisp has
@@ -89,7 +90,8 @@ then found three more defects, each reproduced by execution:
   and through the lookup. The thread list and the workflow lookup read
   records through a second loader, `fikra-thread-load-row`; it follows
   the readable rule too and answers nil for anything that is not an
-  object. After a switch to another project's thread the list is rooted
+  object — including a file it cannot read as text, which it must
+  never hand to the JSON reader. After a switch to another project's thread the list is rooted
   in that project, so the lookup widened what that loader is handed.
 
 ## Consequences
@@ -175,3 +177,19 @@ then found three more defects, each reproduced by execution:
   reviewer to try. Running that list first found the two defects above;
   the round was stopped and relaunched on the probed tree. A last
   allowed round is for confirmation, not for discovery.
+- **A guard without a test can be removed unseen.** The final gate made
+  thirteen mutations in a scratch copy. Twelve were caught by a test. The
+  thirteenth removed the main loader's nil guard, and every test stayed
+  green: `read-file-content` answers nil for text it cannot read, and no
+  test used such a file. A mutation run is the standard for a change of
+  this kind — each guard needs a test that goes red without it.
+- **A tick is earned by a test, not by the code.** "The row loader
+  survives records that are not objects" was ticked after a bare number
+  and an array were tested. The neighbouring shape — a file that cannot be
+  read as text — threw. When a criterion says "survives records that are
+  not X", list the ways a record can fail to be X and test each.
+- **A reviewer that crashes is not a pass.** One round of this gate
+  reported PASS with an empty gaps list while its reviewer had died on an
+  overloaded API. The template turned "no result" into "no gaps". The
+  round was discarded and re-run; the re-run found the two defects above.
+  Read the notification's failures before its verdict.
