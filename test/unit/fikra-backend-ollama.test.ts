@@ -4762,6 +4762,122 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(strip(String(e(ed, "(buffer-text)").value))).toContain("BEFORE-ROW");
   }, 90000);
 
+  // ── r163 (the r162 review's F2 and F3): the revert's own bookkeeping ──
+  // F2: the revert is scoped to the focused thread by FILTERING the shared
+  // action stack — and it wrote the filtered view back over the stack. A
+  // revert attempted on thread B emptied it, and the reload skipped every
+  // post still in the pairs map: thread A's pending action then read "no
+  // action to revert in this thread" until a restart.
+  test("a revert attempted on ANOTHER thread leaves this thread's action revertable (r163)", async () => {
+    const ed = await armed();
+    e(ed, "(require-module fikra/threads)");
+    e(ed, '(fikra/chat/fikra-turn-send "main action, then a look from another thread")');
+    fireEdit(ed, 795, "main163.txt", "MAIN\n");
+    await until(ed, "(buffer-text)", "[ckpt main/1-a2", 120);
+    await settleRefireFrom(ed, "795", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(existsSync(join(process.cwd(), "main163.txt"))).toBe(true);
+    // Another thread looks for something to revert, and finds nothing.
+    e(ed, '(fikra/thread/fikra-thread-focus "fix-1")');
+    e(ed, "(fikra/backend-ollama/fikra-ollama-revert-latest-action)");
+    expect(String(e(ed, "(editor-status)").value)).toContain("no action");
+    expect(existsSync(join(process.cwd(), "main163.txt"))).toBe(true);
+    // Back home, the pending action is STILL pending.
+    e(ed, '(fikra/thread/fikra-thread-focus "main")');
+    e(ed, "(fikra/backend-ollama/fikra-ollama-revert-latest-action)");
+    expect(String(e(ed, "(editor-status)").value)).toContain("action reverted");
+    expect(existsSync(join(process.cwd(), "main163.txt"))).toBe(false);
+  }, 90000);
+
+  // F3: an edit to a path the checkpoint's view cannot hold — ignored,
+  // inside a nested repository, under a nested .tmax — got a pair and an
+  // unqualified ✓. Its captures succeed; the trees just do not contain
+  // the edit. SPC a C-r then said "action reverted" while restoring
+  // nothing of its own — and (through r162's fallback) removing whatever
+  // ELSE changed in the window.
+  test("an edit to a path the checkpoint cannot hold does not claim one — and nothing is 'reverted' (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163.txt", async () => {
+      const ed = await armed();
+      // (APPEND to the fixture's .gitignore — it excludes .tmax.) The
+      // pattern is the file's NAME: `secret163` matches a file called
+      // exactly that, and the first cut of this witness ignored nothing
+      // — the edit was held and the ✓ was right.
+      const giPath = join(process.cwd(), ".gitignore");
+      const gi = readFileSync(giPath, "utf8");
+      writeFileSync(giPath, gi + (gi.endsWith("\n") ? "" : "\n") + "secret163.txt\n");
+      expect(String(e(ed, '(shell-command "git check-ignore -q secret163.txt && echo IGNORED || echo NOT-IGNORED")').value).trim()).toBe("IGNORED");
+      e(ed, '(fikra/chat/fikra-turn-send "edit an ignored file")');
+      fireEdit(ed, 796, "secret163.txt", "SECRET\n");
+      await until(ed, "(buffer-text)", "not held", 120);
+      await settleRefireFrom(ed, "796", "done");
+      expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+      // The row says what the checkpoint can do for this edit: nothing.
+      const row = rowOf(ed, "secret163.txt");
+      expect(row).toContain("[ckpt main/1-a2 — not held]");
+      expect(row).not.toContain("✓]");
+      // Nothing is recorded as revertable…
+      expect(noPairRecorded()).toBe("");
+      e(ed, "(fikra/backend-ollama/fikra-ollama-revert-latest-action)");
+      expect(String(e(ed, "(editor-status)").value)).toContain("no action");
+      // …so the edit stands — and so does the file that appeared in its
+      // window (its "revert" used to remove that, and only that).
+      expect(readFileSync(join(process.cwd(), "secret163.txt"), "utf8")).toContain("SECRET");
+      expect(readFileSync(join(process.cwd(), "foreign163.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
+  test("an edit INSIDE a nested repository is not held either — said, and not 'revertable' (r163)", async () => {
+    const ed = await armed();
+    // The parent's tree holds only the gitlink (as in the r155f test).
+    const nested = join(process.cwd(), "nested163");
+    mkdirSync(nested);
+    execFileSync("git", ["init", "-q"], { cwd: nested });
+    writeFileSync(join(nested, "inner.txt"), "INNER\n");
+    execFileSync("git", ["add", "-A"], { cwd: nested });
+    execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: nested });
+    e(ed, '(fikra/chat/fikra-turn-send "edit inside the nested repo")');
+    fireEdit(ed, 797, "nested163/inner.txt", "EDITED\n");
+    await until(ed, "(buffer-text)", "not held", 120);
+    await settleRefireFrom(ed, "797", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    const row = rowOf(ed, "nested163/inner.txt");
+    expect(row).toContain("[ckpt main/1-a2 — not held]");
+    expect(row).not.toContain("✓]");
+    expect(noPairRecorded()).toBe("");
+    // The edit itself is kept.
+    expect(readFileSync(join(nested, "inner.txt"), "utf8")).toContain("EDITED");
+  }, 90000);
+
+  // …and "held" must not depend on how the model SPELT the path. An edit
+  // through a symlinked directory lands under the link's real name; asked
+  // for the model's spelling, git says no — and the first cut of this
+  // check then told the user "not held" and dropped the pair for an edit
+  // the checkpoint does hold.
+  test("an edit spelled through a symlinked directory is held — by the file's real name (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163b.txt", async () => {
+      const ed = await armed();
+      mkdirSync(join(process.cwd(), "real163"));
+      writeFileSync(join(process.cwd(), "real163/keep.txt"), "KEEP\n");
+      // A symlink to a directory INSIDE the working dir: contained, allowed.
+      execFileSync("ln", ["-s", "real163", "link163"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a symlink")');
+      fireEdit(ed, 798, "link163/via-link.txt", "VIA-LINK\n");
+      await until(ed, "(buffer-text)", "[ckpt main/1-a2", 120);
+      await settleRefireFrom(ed, "798", "done");
+      expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+      expect(existsSync(join(process.cwd(), "real163/via-link.txt"))).toBe(true);
+      const row = rowOf(ed, "link163/via-link.txt");
+      expect(row).toContain("[ckpt main/1-a2 ✓]");
+      expect(row).not.toContain("not held");
+      // And the pair is recorded under the REAL name, so the revert is
+      // the precise one: the file that appeared in the window survives.
+      e(ed, "(fikra/backend-ollama/fikra-ollama-revert-latest-action)");
+      expect(String(e(ed, "(editor-status)").value)).toContain("action reverted");
+      expect(existsSync(join(process.cwd(), "real163/via-link.txt"))).toBe(false);
+      expect(readFileSync(join(process.cwd(), "foreign163b.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
   // own git tree — DELAYED (an async bash holds the round between two
   // edits, so its marker lands after the first edit's and before the
