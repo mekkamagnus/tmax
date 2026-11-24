@@ -303,3 +303,9 @@ fields; explicit-path emitters for events. A lint over "defvars read
 inside filter-called functions" was considered and DEFERRED — static
 analysis of T-Lisp call graphs is its own project (recorded with this
 issue).
+
+## A mutation that breaks the file is not a mutation — and a "control" that fails before the fix is a second facet of the bug
+
+Proving a regression test bites means reverting the FIX and watching exactly that test go red. On #298 the fix-neutralising edit replaced a call with `nil` and dropped three closing parentheses: the module failed to load, all 16 tests went red, and for a moment that looked like a very effective test. It proves nothing — the mutant never ran the code under test. Two tests were also corrected AFTER the fix landed (one asserted a legacy parent its setup never produced; one expected a fresh thread's state file, which is only written on its first save), so the earlier red run no longer described them.
+
+**Rule:** neutralise a fix with a structure-preserving edit (e.g. `(progn nil nil)` in place of the call — the same number of parentheses), confirm the mutant still parses, and accept the probe only when the failures are EXACTLY the tests that name the fix (controls stay green). If a test was corrected after the fix went in, its red run must be re-established by the probe — never inferred. A test labelled "control" that fails before the fix is not a control: rename it and keep it.
