@@ -79,12 +79,18 @@ then found three more defects, each reproduced by execution:
 - **Readable means parsed to an object.** Anything else — absent, empty,
   not JSON, a bare number, an array — is an unreadable record and
   becomes a fresh default in place.
-- **A vanished context directory does not move a record.** When the
-  persisted `context-dir` names a directory that no longer exists, the
-  record keeps the root it was read from.
+- **A context directory that cannot be re-resolved does not move a
+  record.** When the persisted `context-dir` no longer exists, or is not
+  a directory, the record keeps the root it was read from. T-Lisp has
+  `file-exists-p` and no directory predicate, so the re-resolution is
+  guarded as well as checked.
 - **The loader never throws on a record.** These rules do not depend on
-  how the record was found: one function, the same answers on the
-  current-root path and through the lookup.
+  how the record was found: the same answers on the current-root path
+  and through the lookup. The thread list and the workflow lookup read
+  records through a second loader, `fikra-thread-load-row`; it follows
+  the readable rule too and answers nil for anything that is not an
+  object. After a switch to another project's thread the list is rooted
+  in that project, so the lookup widened what that loader is handed.
 
 ## Consequences
 
@@ -159,3 +165,13 @@ then found three more defects, each reproduced by execution:
   seventeen temp git repositories were never cleaned up. Check the
   structure with a depth scan and a contained `TMPDIR`, not the
   indentation.
+- **"The loader" was two loaders.** The rule "the load never throws on a
+  record" was written and tested for `fikra-thread-load`. The thread list
+  and the workflow lookup read records through `fikra-thread-load-row`,
+  which handed back whatever parsed. When a rule is stated about "the
+  loader", find every function that reads the same file.
+- **Probe the final tree before the last round, not during it.** The
+  final gate round was launched with a list of edge cases for the
+  reviewer to try. Running that list first found the two defects above;
+  the round was stopped and relaunched on the probed tree. A last
+  allowed round is for confirmation, not for discovery.
