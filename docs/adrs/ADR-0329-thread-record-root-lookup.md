@@ -238,3 +238,11 @@ this ADR states:
   The kind of a list is the kind of its entries: the trust list is a
   list of strings, the allow list a list of pair lists. With "a list"
   alone, a number in either threw later, in the reader of the field.
+  The row loader follows the loader's rules exactly (`nilp`, the same
+  kinds): an empty array in an unloaded record's workflow field was
+  handed on and made the workflow lookup throw; an allow-list entry is a
+  list of pairs with STRING keys, which is what its reader compares.
+  These rules are pinned by one table: every persisted field set to the
+  same JSON shape, read by the editor's own readers, saved; what is on
+  disk is what the editor's own writer makes of what it read
+  (test/unit/fikra-thread-record-safety.test.ts).

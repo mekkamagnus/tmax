@@ -306,7 +306,7 @@ module does not know: it is overlaid as it is (forward-compatible)."
     ;; a hash-map in memory, a list of pairs after a reload). Anything else in the
     ;; list would throw later, outside the load.
     ((string= key "trust") "string-list")
-    ((string= key "approval-allow-list") "pair-list-list")
+    ((string= key "approval-allow-list") "pair-alist-list")
     ((member key (list "turn-count" "last-at")) "number")
     ((member key (list "archived" "merged-via-patch")) "flag")
     (t "any")))
@@ -317,18 +317,32 @@ module does not know: it is overlaid as it is (forward-compatible)."
     ((string= kind "string") (stringp v))
     ((string= kind "list") (listp v))
     ((string= kind "string-list") (fikra-thread-list-of-p v t))
-    ((string= kind "pair-list-list") (fikra-thread-list-of-p v nil))
+    ((string= kind "pair-alist-list") (fikra-thread-list-of-p v nil))
     ((string= kind "number") (numberp v))
     ((string= kind "flag") (eq v t))
     (t t)))
 
 (defun fikra-thread-list-of-p (v strings)
   "Whether V is a list whose every entry is of one kind: a string when
-STRINGS is t, a list (of pairs) otherwise. The empty list is one."
+STRINGS is t, an ALIST OF STRING-KEYED PAIRS otherwise (what the allow
+list's reader takes: a pair's key is compared with string=). The empty
+list is one."
   (if (null v)
     (listp v)
-    (if (and (listp v) (if strings (stringp (car v)) (listp (car v))))
+    (if (and (listp v) (if strings (stringp (car v)) (fikra-thread-string-keyed-alist-p (car v))))
       (fikra-thread-list-of-p (cdr v) strings)
+      nil)))
+
+(defun fikra-thread-string-keyed-alist-p (v)
+  "Whether V is a list whose every entry is a (key value) pair with a
+STRING key. The empty list is one."
+  (if (null v)
+    (listp v)
+    (if (and (listp v)
+             (listp (car v))
+             (= (length (car v)) 2)
+             (stringp (car (car v))))
+      (fikra-thread-string-keyed-alist-p (cdr v))
       nil)))
 
 (defun fikra-alist-object-p (parsed)
@@ -692,7 +706,7 @@ current project's NON-archived threads."
       (let ((v (fikra-alist-get key alist)))
         ;; The same rule as the loader: a value of another kind is left out, so a
         ;; record on disk cannot make the thread list throw.
-        (if (and (not (null v)) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
+        (if (and (not (nilp v)) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
           (editor/keymaps/keymap-mutable-set! row key v)
           nil)))
     row))
@@ -757,7 +771,9 @@ nil): what a row hands on. One of another kind is left out."
     (list)
     (let ((key (car (car parsed)))
           (v (car (cdr (car parsed)))))
-      (if (or (null v) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
+      ;; nilp, not null: the empty list is a value (grading round 6: an empty array in an
+      ;; unloaded record's workflow field made the workflow lookup throw).
+      (if (or (nilp v) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
         (cons (car parsed) (fikra-thread-row-filter (cdr parsed)))
         (fikra-thread-row-filter (cdr parsed))))))
 

@@ -87,8 +87,13 @@ ADR-0292.)
   trust list is a list of strings (its reader compares every entry with
   `string=`), the allow list a list of pair lists (its reader takes a
   hash-map or a reloaded list of pairs) — a list of another shape is
-  not used, and would have thrown later, outside the load. "The editor
-  did not write the field" is
+  not used, and would have thrown later, outside the load. The row
+  loader and the thread list's row normalizer follow the same rules,
+  `nil` told from an empty list included. A value on disk after a save
+  is what the editor's own JSON writer makes of what it read — the
+  reader gives one value to several shapes (an empty object and an
+  empty array; an object and a list of pairs), and the writer chooses
+  one of them. "The editor did not write the field" is
   judged against the value the LOAD left there, after its own
   adjustments: the clearing of a legacy record's context is the load's
   doing, so a context of the wrong kind stays on disk as it was found
