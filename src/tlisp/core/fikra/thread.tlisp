@@ -9,6 +9,8 @@
           fikra-thread-set-session-id fikra-thread-save fikra-thread-field
           fikra-thread-set-field
           fikra-thread-context-dir fikra-root-from-context fikra-thread-dirname
+          fikra-thread-field-typed fikra-thread-record-validate fikra-thread-value-shape-p fikra-thread-field-shape
+          fikra-alist-get
           fikra-thread-working-dir-of
           fikra-thread-root-shell fikra-thread-shq)
 
@@ -115,27 +117,26 @@ never the daemon cwd, never an independent re-resolution)."
     (if (or (null id) (string= id "main")) "*Fikra*"
       (concat "*Fikra-" id "*"))))
 
-(defun fikra-thread-working-dir ()
-  (let ((wt (fikra-thread-field "worktree")))
-    (if wt wt (fikra-thread-field "root"))))
 
-;; r117: another thread's working dir WITHOUT focusing it (the native
-;; gate executes parked decisions against their ORIGINATING thread).
+(defun fikra-thread-working-dir ()
+  (let ((wt (fikra-thread-field-typed "worktree" "string")))
+    (if wt wt (fikra-thread-field-typed "root" "string"))))
+
+
 (defun fikra-thread-working-dir-of (id)
   (let ((root (fikra-thread-field-root-of id)))
     (if (not root)
       nil
       (let* ((live (hashmap-get fikra-threads id))
              (wt (if live
-                   (hashmap-get live "worktree")
-                   (condition-case nil
-                     (fikra-alist-get "worktree"
-                       (fikra-thread-load-row id))
-                     (error () nil)))))
+                   (let ((v (hashmap-get live "worktree")))
+                     (if (stringp v) v nil))
+                   (fikra-alist-get "worktree" (fikra-thread-load-row id)))))
         (if wt wt root)))))
 
+
 (defun fikra-thread-in-worktree-p ()
-  (if (fikra-thread-field "worktree") t nil))
+  (if (fikra-thread-field-typed "worktree" "string") t nil))
 
 ;; ── init / open / reopen ────────────────────────────────────────────
 (defun fikra-thread-init ()
@@ -173,14 +174,210 @@ history into it (daemon-restart reopen path), focus it."
   "Alias of fikra-thread-open (the daemon-restart entry point)."
   (fikra-thread-open))
 
-;; Load state.json for ID under ROOT; an absent or UNREADABLE file → a fresh
-;; state in place. CTXDIR is the client-context dir (#298) seeded onto a
-;; FRESH record; a disk record carries its own. WITH context-dir the root
-;; re-resolves from it (the single source) — unless that directory is gone,
-;; then the record keeps ROOT. WITHOUT (a pre-#298 record) the record is
-;; flagged legacy and KEEPS ROOT: it is never re-resolved against the current
-;; daemon cwd, so an old thread is never moved — in particular never onto
-;; another project's same-named record.
+;; ── THE DOOR: one validator, one table (#298) ────────────────────────
+;; Every thread record (a state.json) enters the editor through
+;; fikra-thread-record-validate — the loader, the row loader and the
+;; archive lookup — and through nothing else. It checks the WHOLE record
+;; against ONE table (fikra-thread-field-shape): each field this editor
+;; knows, with the shapes its value may have. A record with one field of
+;; another shape is UNUSABLE as a whole: no reader sees any field of it,
+;; and the file is left as it is. (Six grading rounds before this each
+;; found the next field of the wrong kind that reached a reader and made
+;; it throw; one door closes the class.) The same table is applied where
+;; the editor WRITES a field of a live state (fikra-thread-state-set!), so
+;; a reader of a live state sees only checked values too.
+;;
+;; What the JSON reader cannot tell apart (read from its source), and
+;; what the validator does about it:
+;; - an empty object and an empty array both read as the empty list. The
+;;   validator cannot refuse one and take the other: the empty list is a
+;;   value of the two list fields (trust, the allow list) and is refused
+;;   for every other field;
+;; - an object and an array of two-element arrays whose first element is
+;;   a string read the same (a list of pairs). The validator cannot tell
+;;   an allow-list entry written as an object from one written as such an
+;;   array: both are taken;
+;; - JSON null reads as nil, the same as an absent field: no value.
+;;   JSON false is a value of its own (false, not nil).
+
+(defun fikra-thread-record-fields ()
+  "Every field of a thread record this editor knows: the rows of the
+table, and the fields the writer writes."
+  (list "id" "context-dir" "approval-allow-list" "backend" "session-id" "runtime-mode" "trust" "worktree" "merged-via-patch" "worktree-base" "archived" "interaction" "workflow" "turn-count" "last-at" "status"))
+
+(defun fikra-thread-field-shape (key)
+  "THE TABLE: the shape a value of the field KEY may have, besides absent
+and JSON null. string | number | flag | string-list | entry-list — and
+\"any\" for a field this editor does not know (it is never read, and
+never refused)."
+  (cond
+    ((member key (list "id" "context-dir" "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "workflow" "status")) "string")
+    ((member key (list "turn-count" "last-at")) "number")
+    ((member key (list "archived" "merged-via-patch")) "flag")
+    ((string= key "trust") "string-list")
+    ((string= key "approval-allow-list") "entry-list")
+    (t "any")))
+
+(defun fikra-thread-value-shape-p (shape v)
+  "Whether V is a value of SHAPE (a row of the table)."
+  (cond
+    ((string= shape "string") (stringp v))
+    ((string= shape "number") (numberp v))
+    ((string= shape "flag") (fikra-thread-flag-p v))
+    ((string= shape "string-list") (fikra-thread-list-of-p v t))
+    ((string= shape "entry-list") (fikra-thread-list-of-p v nil))
+    (t t)))
+
+(defun fikra-thread-flag-p (v)
+  "Whether V is a flag: t, the boolean false, or — in a record written by
+hand — the string \"true\" or \"false\"."
+  (if (eq v t)
+    t
+    (if (and (not (null v)) (not v))
+      t
+      (if (stringp v)
+        (if (or (string= v "true") (string= v "false")) t nil)
+        nil))))
+
+(defun fikra-thread-flag-value (v)
+  "A flag of a record as the editor holds it: t or nil."
+  (cond
+    ((eq v t) t)
+    ((stringp v) (if (string= v "true") t nil))
+    (t nil)))
+
+(defun fikra-hashmap-p (v)
+  "Whether V is a hash-map (hashmap-keys throws on anything else)."
+  (condition-case nil
+    (progn (hashmap-keys v) t)
+    (error () nil)))
+
+(defun fikra-thread-list-of-p (v strings)
+  "Whether V is a list whose every entry is of one kind: a string when
+STRINGS is t (an entry of the trust list); otherwise an entry of the
+allow list (fikra-thread-entry-p). The empty list is one."
+  (if (null v)
+    (listp v)
+    (if (and (listp v)
+             (if strings
+               (stringp (car v))
+               (fikra-thread-entry-p (car v))))
+      (fikra-thread-list-of-p (cdr v) strings)
+      nil)))
+
+(defun fikra-thread-string-pairs-p (v)
+  "Whether V is a list whose every entry is a (key value) pair with a
+STRING key and a STRING value — an entry of the allow list as a record
+holds it (the reader gives an object as a list of pairs). The empty list
+is one."
+  (if (null v)
+    (listp v)
+    (if (and (listp v)
+             (listp (car v))
+             (= (length (car v)) 2)
+             (stringp (car (car v)))
+             (stringp (car (cdr (car v)))))
+      (fikra-thread-string-pairs-p (cdr v))
+      nil)))
+
+(defun fikra-thread-hashmap-strings-p (v)
+  "Whether V is a hash-map whose every value is a string."
+  (if (fikra-hashmap-p v)
+    (let ((ok t))
+      (dolist (k (hashmap-keys v))
+        (if (and ok (not (stringp (hashmap-get v k))))
+          (setq ok nil)))
+      ok)
+    nil))
+
+(defun fikra-thread-entry-p (v)
+  "Whether V is one entry of the allow list: every key and every value a
+string — a hash-map (as the editor holds a fresh one in memory) or a
+list of (key value) pairs (as a record holds it; the reader gives an
+object and an array of pairs the same). A value of another kind inside
+an entry is refused at the door, like any other field: no reader of the
+allow list sees it."
+  (if (fikra-hashmap-p v)
+    (fikra-thread-hashmap-strings-p v)
+    (fikra-thread-string-pairs-p v)))
+
+(defun fikra-alist-object-p (parsed)
+  "Whether PARSED (a JSON read) is an OBJECT: a list whose every entry is
+a (key value) pair with a string key. nil for nil, a scalar, or an array
+with entries. An empty object and an empty array both read as the empty
+list, and an array of pairs reads like an object: all three are records
+here (the reader cannot tell them apart)."
+  (if (listp parsed)
+    (let ((ok t))
+      (dolist (entry parsed)
+        (if (and ok (listp entry) (= (length entry) 2) (stringp (car entry)))
+          nil
+          (setq ok nil)))
+      ok)
+    nil))
+
+(defun fikra-alist-get (key alist)
+  "The value of KEY in ALIST, or nil. TOTAL: nil, never a throw, unless
+ALIST is a list, KEY a string and the entry a (key value) pair with a
+string key."
+  (if (and (stringp key) (listp alist))
+    (let ((found nil))
+      (dolist (entry alist)
+        (if (and (not found)
+                 (listp entry)
+                 (= (length entry) 2)
+                 (stringp (car entry))
+                 (string= (car entry) key))
+          (setq found (car (cdr entry)))))
+      found)
+    nil))
+
+(defun fikra-thread-record-validate (parsed)
+  "THE DOOR through which a thread record enters the editor: the loader,
+the row loader and the archive lookup come here, and nothing else reads a
+record. PARSED is what the JSON reader makes of a state.json. Returns the
+record's known fields as an alist — each field of the table that is
+present with a value of its shape (a flag written as \"true\" or
+\"false\" is read as the flag) — or nil when the record is UNUSABLE: not
+an object, or holding a field of another shape than its row in the
+table. One field of the wrong shape refuses the WHOLE record."
+  (if (fikra-alist-object-p parsed)
+    (fikra-thread-record-validate-fields parsed (fikra-thread-record-fields) (list))
+    nil))
+
+(defun fikra-thread-record-validate-fields (parsed keys out)
+  (if (null keys)
+    (reverse out)
+    (let* ((key (car keys))
+           (v (fikra-alist-get key parsed)))
+      (cond
+        ((nilp v)
+          (fikra-thread-record-validate-fields parsed (cdr keys) out))
+        ((not (fikra-thread-value-shape-p (fikra-thread-field-shape key) v))
+          nil)
+        (t
+          (fikra-thread-record-validate-fields parsed (cdr keys)
+            (cons (list key (if (string= (fikra-thread-field-shape key) "flag") (fikra-thread-flag-value v) v)) out)))))))
+
+;; Load state.json for ID under ROOT; an absent file → a fresh record.
+;; CTXDIR is the client-context dir (#298) seeded onto a FRESH record.
+;; Every record goes through THE DOOR first.
+;; - USABLE: its checked fields are overlaid onto a fresh record (the id
+;;   is the one the file was found under, never a field of the file), and
+;;   #298's root rule follows. A record with a context directory resolves
+;;   its root from it — unless that resolves to ANOTHER root than the one
+;;   the record was READ from: then the record keeps that one, and is
+;;   never moved. A record WITHOUT a context directory (one from before
+;;   the fix) is flagged legacy, its seeded context is cleared, and it
+;;   keeps the root it was read from: never re-resolved against the
+;;   current daemon cwd, where its next save would overwrite that
+;;   project's own same-named record (every project has a "main").
+;; - REFUSED (an object with a field of another shape): the thread gets
+;;   the fresh record, marked "unusable". The file is left as it is, and
+;;   nothing is written to it (fikra-thread-write-record).
+;; - UNREADABLE (not an object: empty, torn, a bare number, not text at
+;;   all): the fresh record in its place, which recovers in place on the
+;;   next save — the rule of the spec. Such a file holds nothing to keep.
 (defun fikra-thread-load (root id ctxdir)
   (let* ((dir (concat root "/.tmax/fikra/threads/" id))
          (path (concat dir "/state.json"))
@@ -207,235 +404,91 @@ history into it (daemon-restart reopen path), focus it."
                          "turn-count" 0)))
     (if (file-exists-p path)
       (let* ((raw (read-file-content path))
-             (parsed (if raw (json-read-from-string raw) nil)))
-        ;; READABLE means: it parsed to an OBJECT. Anything else — empty, not JSON, or
-        ;; JSON that is not an object (a bare number, a boolean, an array) — is an
-        ;; UNREADABLE record: the fresh default, recovered in place under ROOT (verify-gate
-        ;; r2: a bare number used to be iterated here and threw).
-        (if (fikra-alist-object-p parsed)
-          (let ((state fresh)
-                ;; The persisted values the editor could not use (another kind). They
-                ;; are remembered below, after the load's own adjustments, each with
-                ;; the value the LOAD left in its field: a save writes them back as
-                ;; long as the editor did not write the field (fikra-thread-save).
-                (rejected (list)))
-            ;; Overlay persisted fields onto fresh defaults (forward-
-            ;; compatible: unknown persisted fields ignored, missing fields
-            ;; keep defaults).
-            (dolist (key (list "backend" "session-id" "runtime-mode" "trust" "worktree" "worktree-base" "archived" "interaction" "workflow" "turn-count" "context-dir" "approval-allow-list" "last-at" "merged-via-patch" "status"))
-              (let ((v (fikra-alist-get key parsed)))
-                ;; A value of the field's own kind only (grading before landing: a
-                ;; record with "status": 42 made the load throw on the string=
-                ;; below). One of another kind is ignored like an unknown field.
-                ;; ABSENT, or JSON null, leaves the default. An EMPTY LIST is a value —
-                ;; the reader gives it for `[]` (and for `{}`, which it cannot tell from
-                ;; it) — although this Lisp's `null` calls it nil: read as absent, the
-                ;; save wrote null over it (grading round 5).
-                (if (nilp v)
-                  nil
-                  (if (fikra-thread-value-kind-p (fikra-thread-field-kind key) v)
-                    (editor/keymaps/keymap-mutable-set! state key v)
-                    ;; Of another kind: not used in this session, and NOT erased.
-                    (setq rejected (cons (list key v) rejected))))))
+             (parsed (if raw (json-read-from-string raw) nil))
+             (checked (fikra-thread-record-validate parsed)))
+        (if checked
+          ;; USABLE: every field was checked at the door.
+          (let ((state fresh))
+            (dolist (entry checked)
+              (if (string= (car entry) "id")
+                nil
+                (editor/keymaps/keymap-mutable-set! state (car entry) (car (cdr entry)))))
             ;; A persisted "running" is a CRASH artifact — the process died
             ;; with the daemon (#213: status is runtime-only on load).
             (if (string= (if (hashmap-get state "status") (hashmap-get state "status") "") "running")
               (editor/keymaps/keymap-mutable-set! state "status" "idle"))
-            ;; #298 root resolution FROM THE RECORD. The persisted alist is the
-            ;; authority (an overlaid nil would be indistinguishable from absent).
-            (let ((persisted-ctx (fikra-alist-get "context-dir" parsed)))
+            (let ((persisted-ctx (fikra-alist-get "context-dir" checked)))
               (if (and (stringp persisted-ctx) (> (length persisted-ctx) 0))
-                ;; context-dir present: the root re-resolves from it. Unless that
-                ;; cannot work — the directory is gone, or the path is not a directory
-                ;; at all (T-Lisp has no directory predicate) — then the record keeps
-                ;; the root it was READ from: never a throw, never a move (verify-gate r2).
+                ;; The context is the authority while it points at the project
+                ;; the record LIVES in. When that directory is gone, or is not
+                ;; a directory, or it resolves to ANOTHER root than the one the
+                ;; record was read from, the record keeps the root it was READ
+                ;; from: never a throw, never a move. The persisted context is
+                ;; left as it is.
                 (if (file-exists-p persisted-ctx)
                   (condition-case nil
                     (let ((resolved (fikra-root-from-context persisted-ctx)))
-                      ;; The context is the authority while it points at the project the
-                      ;; record LIVES in. When it resolves to ANOTHER root, the record keeps
-                      ;; the root it was READ from (grading before landing): re-resolving
-                      ;; moved the thread to that other project, and the next save
-                      ;; overwrote ITS same-named record — what the legacy rule below
-                      ;; forbids. The persisted context is left as it is: nothing is
-                      ;; rewritten that the editor does not understand.
                       (if (and (stringp resolved) (string= resolved root))
                         (editor/keymaps/keymap-mutable-set! state "root" resolved)
                         nil))
                     (error () nil))
                   nil)
-                ;; context-dir absent: a PRE-#298 record. Flagged legacy, and its seeded
-                ;; context-dir is CLEARED so saves persist null — the first save of an
-                ;; old thread can never stamp today's client context onto it.
-                ;; The root is NOT re-resolved: the record stays under the root it was
-                ;; READ from. The pre-fix code filed these under ITS daemon cwd, so for
-                ;; a record under the daemon cwd root that is the same answer as the
-                ;; old "resolve via the current daemon cwd" rule — and everywhere
-                ;; else the old rule was wrong twice: it re-filed another project's
-                ;; thread under today's daemon cwd, and the next save overwrote THAT
-                ;; project's same-named record (every project has a "main").
+                ;; No context: a record from before the fix.
                 (progn
                   (editor/keymaps/keymap-mutable-set! state "legacy" t)
                   (editor/keymaps/keymap-mutable-set! state "context-dir" nil))))
-            ;; What the editor could not use, with the value the LOAD left in the field
-            ;; — after its own adjustments (a legacy record's cleared context included:
-            ;; that clearing is not a write of the editor, so the value on disk is kept —
-            ;; grading round 4). The reference is taken HERE, not when the value was
-            ;; rejected.
-            (if (null rejected)
-              nil
-              (let ((unusable (hashmap)))
-                (dolist (entry rejected)
-                  (editor/keymaps/keymap-mutable-set! unusable
-                    (car entry)
-                    (list (car (cdr entry)) (hashmap-get state (car entry)))))
-                (editor/keymaps/keymap-mutable-set! state "#unusable" unusable)))
             state)
-          fresh))
+          ;; Not usable.
+          (if (fikra-alist-object-p parsed)
+            ;; REFUSED: a field of another shape. The record is left as it is.
+            (progn
+              (editor/keymaps/keymap-mutable-set! fresh "unusable" t)
+              (editor-set-status (concat "Fikra: the record of thread " id " cannot be read and was left as it is; nothing is saved to it"))
+              fresh)
+            ;; UNREADABLE: not an object. A fresh record in its place.
+            fresh)))
       fresh)))
 
-(defun fikra-thread-field-kind (key)
-  "The kind of value a persisted field must have to be overlaid onto a
-fresh record (#298): a value of another kind is ignored like an unknown
-field — the load never throws on a record. \"any\" for a field this
-module does not know: it is overlaid as it is (forward-compatible)."
-  (cond
-    ((member key (list "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "status" "context-dir" "workflow")) "string")
-    ;; The kind of a list is the kind of its entries too: each is read as a string
-    ;; (the trust list: string= on every entry) or as a list of pairs (the allow list:
-    ;; a hash-map in memory, a list of pairs after a reload). Anything else in the
-    ;; list would throw later, outside the load.
-    ((string= key "trust") "string-list")
-    ((string= key "approval-allow-list") "pair-alist-list")
-    ((member key (list "turn-count" "last-at")) "number")
-    ((member key (list "archived" "merged-via-patch")) "flag")
-    (t "any")))
-
-(defun fikra-thread-value-kind-p (kind v)
-  "Whether V is a value of KIND (fikra-thread-field-kind)."
-  (cond
-    ((string= kind "string") (stringp v))
-    ((string= kind "list") (listp v))
-    ((string= kind "string-list") (fikra-thread-list-of-p v t))
-    ((string= kind "pair-alist-list") (fikra-thread-list-of-p v nil))
-    ((string= kind "number") (numberp v))
-    ((string= kind "flag") (eq v t))
-    (t t)))
-
-(defun fikra-thread-list-of-p (v strings)
-  "Whether V is a list whose every entry is of one kind: a string when
-STRINGS is t, an ALIST OF STRING-KEYED PAIRS otherwise (what the allow
-list's reader takes: a pair's key is compared with string=). The empty
-list is one."
-  (if (null v)
-    (listp v)
-    (if (and (listp v) (if strings (stringp (car v)) (fikra-thread-string-keyed-alist-p (car v))))
-      (fikra-thread-list-of-p (cdr v) strings)
-      nil)))
-
-(defun fikra-thread-string-keyed-alist-p (v)
-  "Whether V is a list whose every entry is a (key value) pair with a
-STRING key. The empty list is one."
-  (if (null v)
-    (listp v)
-    (if (and (listp v)
-             (listp (car v))
-             (= (length (car v)) 2)
-             (stringp (car (car v))))
-      (fikra-thread-string-keyed-alist-p (cdr v))
-      nil)))
-
-(defun fikra-alist-object-p (parsed)
-  "t when PARSED (a json-read result) is an OBJECT: a list whose every
-entry is a (key value) pair with a string key. nil for nil, a scalar, or
-an array with entries. json-read cannot tell an EMPTY array from an empty
-object (both read as an empty list), nor an array of pairs from an object;
-both read as records here."
-  (if (listp parsed)
-    (let ((ok t))
-      (dolist (entry parsed)
-        (if (and ok (listp entry) (= (length entry) 2) (stringp (car entry)))
-          nil
-          (setq ok nil)))
-      ok)
-    nil))
-
-;; alist getter (json-read produces ("k" v) 2-list alists).
-(defun fikra-alist-get (key alist)
-  (let ((found nil))
-    (dolist (entry alist)
-      (if (and (not found)
-               (listp entry)
-               (= (length entry) 2)
-               (string= (car entry) key))
-        (setq found (car (cdr entry)))))
-    found))
-
 (defun fikra-thread-save ()
-  "Persist the current thread's state.json."
+  "Persist the current thread's state.json. Nothing for a thread whose
+record on disk was refused: that file is left as it is."
   (fikra-thread-write-record (fikra-thread-state)))
 
 (defun fikra-thread-write-record (state)
-  "Write STATE's thread record: the one writer of a state.json (save and
-the session-id writer both come here)."
-  (write-file-content
-    (concat (hashmap-get state "root") "/.tmax/fikra/threads/"
-            (hashmap-get state "id") "/state.json")
-    (json-encode (fikra-thread-saved-fields state (list "id" "context-dir" "approval-allow-list" "backend" "session-id" "runtime-mode" "trust" "worktree" "merged-via-patch" "worktree-base" "archived" "interaction" "workflow" "turn-count" "last-at" "status")))))
+  "Write STATE's thread record: the ONE writer of a state.json (the save
+and the session-id writer both come here). The fields are the table's
+(fikra-thread-record-fields). NOTHING is written for a thread whose
+record on disk was refused (its state carries \"unusable\"): the file
+stays as it was found."
+  (if (hashmap-get state "unusable")
+    nil
+    (write-file-content
+      (concat (hashmap-get state "root") "/.tmax/fikra/threads/"
+              (hashmap-get state "id") "/state.json")
+      (json-encode (fikra-thread-record-fields-for state (fikra-thread-record-fields))))))
 
-(defun fikra-thread-state-set! (state key value)
-  "The way the editor writes a field of a thread's state. A value the
-editor could not use at the load is forgotten with the write (whatever
-the new value is — nil too): the field is the editor's from now on, and
-a save writes what it holds (grading round 3: read as \"equal to the
-default\", a cleared field brought the unusable value back)."
-  (let ((unusable (hashmap-get state "#unusable")))
-    (if unusable
-      (editor/keymaps/keymap-mutable-set! unusable key nil)
-      nil)
-    (editor/keymaps/keymap-mutable-set! state key value)
-    value))
-
-(defun fikra-thread-saved-fields (state keys)
-  "KEYS and their values to persist for STATE (fikra-thread-save)."
+(defun fikra-thread-record-fields-for (state keys)
+  "KEYS and their values of STATE, as the record is written."
   (if (null keys)
     (list)
-    (cons (list (car keys) (fikra-thread-saved-value state (car keys)))
-          (fikra-thread-saved-fields state (cdr keys)))))
+    (cons (list (car keys) (hashmap-get state (car keys)))
+          (fikra-thread-record-fields-for state (cdr keys)))))
 
-(defun fikra-thread-saved-value (state key)
-  "The value to persist for KEY: the thread's own. Except for a value the
-editor could not use at the load (another kind than its field's): as long
-as the editor never wrote the field (fikra-thread-state-set! forgets it
-then) and it still holds the default that stood in for it, THAT value is
-written back, as it was found. What the editor does not understand is
-never erased by a save (grading round 2: a wrong entry in the kind table
-erased workflow labels)."
-  ;; hashmap-get throws on nil: a state without the field has no such value.
-  (let* ((unusable (hashmap-get state "#unusable"))
-         (kept (if unusable (hashmap-get unusable key) nil)))
-    (if (and kept
-             (fikra-thread-unchanged-p (hashmap-get state key) (car (cdr kept))))
-      (car kept)
-      (hashmap-get state key))))
-
-(defun fikra-thread-unchanged-p (v d)
-  "Whether V is the value D, field for field (a string, a number, a list
-of those, the same object)."
-  (cond
-    ((and (null v) (null d)) t)
-    ((and (stringp v) (stringp d)) (string= v d))
-    ((and (numberp v) (numberp d)) (= v d))
-    ((and (listp v) (listp d) (= (length v) (length d))) (fikra-thread-lists-same-p v d))
-    (t (eq v d))))
-
-(defun fikra-thread-lists-same-p (a b)
-  (if (null a)
-    t
-    (if (fikra-thread-unchanged-p (car a) (car b))
-      (fikra-thread-lists-same-p (cdr a) (cdr b))
-      nil)))
-
+(defun fikra-thread-state-set! (state key value)
+  "The ONE way the editor writes a field of a thread's state. The value
+must have the field's shape in the table (fikra-thread-field-shape) — the
+validator's table — so a reader of a live state sees only checked
+values, as a reader of a record does. A value of another shape is not
+written (nil is always allowed); a field the table does not know is
+written as it is."
+  (let ((shape (fikra-thread-field-shape key)))
+    (if (and (not (nilp value))
+             (not (string= shape "any"))
+             (not (fikra-thread-value-shape-p shape value)))
+      nil
+      (progn
+        (editor/keymaps/keymap-mutable-set! state key value)
+        value))))
 
 (defun fikra-thread-current ()
   "Current thread id (nil before init)."
@@ -446,19 +499,27 @@ of those, the same object)."
 ;; outside, hence the setter. Full thread switching machinery is #222.
 ;; id-scoped readers for background-thread operations (#222 gate catch):
 ;; read another thread's root/buffer WITHOUT changing focus.
+
 (defun fikra-thread-field-root-of (id)
   "id's project root WITHOUT changing focus. Gate round-2: nil for an
 UNKNOWN id — never substitute the focused root (a misrouted event must
-not land under the wrong project)."
+not land under the wrong project). TOTAL: the root when it is a string,
+else nil."
   (let ((state (hashmap-get fikra-threads id)))
-    (if state (hashmap-get state "root") nil)))
+    (if state
+      (let ((v (hashmap-get state "root")))
+        (if (stringp v) v nil))
+      nil)))
 
-;; #222 gate round-2: record a session id on ANOTHER thread (a background
-;; turn's resume handle) without stealing focus.
+
 (defun fikra-thread-session-id-for (id)
-  "The recorded backend session id for thread ID (nil when none)."
+  "The recorded backend session id for thread ID — when it is a string;
+nil otherwise, and when there is none."
   (let ((state (hashmap-get fikra-threads id)))
-    (if state (hashmap-get state "session-id") nil)))
+    (if state
+      (let ((v (hashmap-get state "session-id")))
+        (if (stringp v) v nil))
+      nil)))
 
 (defun fikra-thread-set-session-id-for (id sid)
   (let ((state (hashmap-get fikra-threads id)))
@@ -667,20 +728,27 @@ preserved (the retention policy owns real deletion). Cannot archive main."
         (editor-set-status (concat "Fikra: thread " id " archived"))
         t))))
 
+
 (defun fikra-thread-archived-p (id)
-  ;; Read from disk when the thread is not loaded (a restarted editor).
-  (if (and (string= id (fikra-thread-current))
-           (hashmap-get (fikra-thread-state) "archived"))
-    t
-    (string= (string-trim (shell-command
-      (concat "test -f " (fikra-shq2 (fikra-thread-archived-path id))
-              " && jq -r '.archived // empty' "
-              (fikra-shq2 (fikra-thread-archived-path id)) " 2>/dev/null || echo no")))
-      "true")))
+  "Whether thread ID is archived: from the live state of the focused
+thread, otherwise from its record — read through THE DOOR. A record that
+was refused, or cannot be read, is not an archived record."
+  (let ((current (fikra-thread-current)))
+    (if (and (stringp current) (string= id current)
+             (hashmap-get (fikra-thread-state) "archived"))
+      t
+      (eq (fikra-alist-get "archived" (fikra-thread-load-row id)) t))))
+
 
 (defun fikra-thread-archived-path (id)
-  (concat (if fikra-current-thread-id (fikra-thread-field "root") (process-cwd))
-          "/.tmax/fikra/threads/" id "/state.json"))
+  "Thread ID's record under the focused thread's root (under the daemon's
+cwd before any thread is focused); nil when there is no such root."
+  (let ((root (if fikra-current-thread-id
+                (fikra-thread-field-typed "root" "string")
+                (process-cwd))))
+    (if (stringp root)
+      (concat root "/.tmax/fikra/threads/" id "/state.json")
+      nil)))
 
 (defun fikra-thread-rows ()
   "List rows (hashmap: id/backend/mode/location/status/turns) for the
@@ -698,24 +766,28 @@ current project's NON-archived threads."
 ;; #298: normalize a DISK row's json alist into the hashmap shape row-for
 ;; reads (hashmap-get throws on alists; the current thread's registry state
 ;; is already a hashmap).
+
 (defun fikra-thread-row-normalize (alist)
+  "A VALIDATED record (fikra-thread-record-validate) as the hash-map a
+list row is built from: every value was checked at the door."
   (let ((row (hashmap)))
     (dolist (key (list "backend" "runtime-mode" "worktree" "status"
-                       "turn-count" "context-dir" "last-at" "status"
+                       "turn-count" "context-dir" "last-at"
                        "merged-via-patch"))
       (let ((v (fikra-alist-get key alist)))
-        ;; The same rule as the loader: a value of another kind is left out, so a
-        ;; record on disk cannot make the thread list throw.
-        (if (and (not (nilp v)) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
+        (if (not (nilp v))
           (editor/keymaps/keymap-mutable-set! row key v)
           nil)))
     row))
 
+
 (defun fikra-thread-row-for (id)
-  ;; Load that thread's state from disk (or registry when current). #298:
+  ;; That thread's state from disk (or registry when current). #298:
   ;; LEGACY rows (pre-client-context records) are flagged — the current
-  ;; thread's state carries the computed flag; a disk row is legacy exactly
-  ;; when its record has no context-dir.
+  ;; thread's state carries the computed flag; a disk row is legacy
+  ;; exactly when its record has no context (none, or an empty one: the
+  ;; loader's rule). A record without a row (none, unreadable, refused)
+  ;; gives a row with no fields but the id.
   (let* ((current (string= id (fikra-thread-current)))
          (live (hashmap-get fikra-threads id))
          (disk (if current nil (fikra-thread-load-row id)))
@@ -726,8 +798,12 @@ current project's NON-archived threads."
                   (if live live
                     (if disk (fikra-thread-row-normalize disk) nil))))
          (get (lambda (k) (if state (hashmap-get state k) nil)))
+         (disk-ctx (if disk (fikra-alist-get "context-dir" disk) t))
          (legacy (if current (funcall get "legacy")
-                   (if disk (null (fikra-alist-get "context-dir" disk)) nil))))
+                   (if disk
+                     (not (and (stringp disk-ctx) (> (length disk-ctx) 0)))
+                     nil)))
+         (disk-status (funcall get "status")))
     (hashmap
       "id" id
       "backend" (funcall get "backend")
@@ -737,45 +813,29 @@ current project's NON-archived threads."
       "legacy" (if legacy t nil)
       ;; A non-loaded thread cannot be mid-turn: a disk row's "running"
       ;; is a crash artifact (the load path normalizes the same way).
-      "status" (if (and (not current) (not live)
-                        (string= (if (funcall get "status") (funcall get "status") "") "running"))
+      "status" (if (and (stringp disk-status) (not current) (not live)
+                        (string= disk-status "running"))
                  "idle"
-                 (funcall get "status"))
+                 disk-status)
       "turns" (funcall get "turn-count")
       "last-at" (funcall get "last-at")
       "merged" (if (funcall get "merged-via-patch") t nil))))
 
-(defun fikra-thread-load-row (id)
-  ;; Parse another thread's state.json (registry holds only loaded threads).
-  ;; Returns the RAW json alist (workflow.tlisp iterates it with dolist —
-  ;; do not normalize the return type here). Only an OBJECT is a row.
-  ;; Anything else reads as nil, exactly like an absent file: torn, not an
-  ;; object, or not text at all — read-file-content answers nil for invalid
-  ;; UTF-8, an unreadable file and a directory, and the JSON reader throws on
-  ;; nil. Every caller iterates the result (a bare number made the thread list
-  ;; throw; a nil made the workflow lookup throw — verify-gate r3).
-  (let ((path (fikra-thread-archived-path id)))
-    (if (file-exists-p path)
-      (let* ((raw (read-file-content path))
-             (parsed (if raw (json-read-from-string raw) nil)))
-        ;; …and an entry whose value is of another kind than its field's is left
-        ;; out, exactly as the loader ignores it (grading round 2: a `workflow`
-        ;; of 42 in an unloaded record made the workflow lookup throw).
-        (if (fikra-alist-object-p parsed) (fikra-thread-row-filter parsed) nil))
-      nil)))
 
-(defun fikra-thread-row-filter (parsed)
-  "The entries of a parsed record whose value is of its field's kind (or
-nil): what a row hands on. One of another kind is left out."
-  (if (null parsed)
-    (list)
-    (let ((key (car (car parsed)))
-          (v (car (cdr (car parsed)))))
-      ;; nilp, not null: the empty list is a value (grading round 6: an empty array in an
-      ;; unloaded record's workflow field made the workflow lookup throw).
-      (if (or (nilp v) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
-        (cons (car parsed) (fikra-thread-row-filter (cdr parsed)))
-        (fikra-thread-row-filter (cdr parsed))))))
+(defun fikra-thread-load-row (id)
+  "Thread ID's record as the workflow lookup and the thread list read it:
+the VALIDATED fields of its state.json — read through THE DOOR
+(fikra-thread-record-validate) — as an alist of (field value) pairs,
+which workflow.tlisp iterates. nil when there is no record, when it
+cannot be read, and when it was REFUSED: a record with a field of
+another shape is no row."
+  (let ((path (fikra-thread-archived-path id)))
+    (if (if path (file-exists-p path) nil)
+      (let ((raw (read-file-content path)))
+        ;; read-file-content answers nil for invalid UTF-8, an unreadable
+        ;; file and a directory; the JSON reader throws on nil.
+        (if raw (fikra-thread-record-validate (json-read-from-string raw)) nil))
+      nil)))
 
 (defun fikra-shq2 (s)
   ;; #298 (codex r4): delegates to the family-safe quoting helper.
@@ -858,33 +918,52 @@ record exists under neither (the thread is genuinely new)."
                 (editor/keymaps/keymap-mutable-set! fikra-threads id fresh)
                 fresh))))))))
 
+
 (defun fikra-thread-field (key)
+  "A field of the focused thread's state; nil when there is no such
+thread or field. TOTAL: never a throw, whatever the state and the key."
   (let ((state (fikra-thread-state)))
-    (if state (hashmap-get state key) nil)))
+    (if (and state (stringp key))
+      (hashmap-get state key)
+      nil)))
+
+(defun fikra-thread-field-typed (key shape)
+  "The focused thread's field KEY when it has SHAPE (a row of the table,
+fikra-thread-field-shape); nil when it does not. The total read the named
+accessors use: a value of a wrong kind reads as no value, never a throw."
+  (let ((v (fikra-thread-field key)))
+    (if (and v (fikra-thread-value-shape-p shape v)) v nil)))
 
 (defun fikra-thread-set-field (key value)
   "Mutate a thread-state field (runtime mode, trust, ...). Callers save."
   (fikra-thread-state-set! (fikra-thread-state) key value))
 
+
 (defun fikra-thread-status ()
-  "Current status; an un-initialized thread reads as idle (nil never leaks
-into string= transitions — #216 gate-hardening)."
-  (let ((s (fikra-thread-field "status")))
+  "Current status; a thread without a status — or with one that is not a
+string — reads as idle (nil never leaks into string= transitions — #216
+gate-hardening)."
+  (let ((s (fikra-thread-field-typed "status" "string")))
     (if s s "idle")))
 
+
 (defun fikra-thread-turn-count ()
-  (fikra-thread-field "turn-count"))
+  "The focused thread's turn count; 0 when it is not a number."
+  (let ((n (fikra-thread-field-typed "turn-count" "number")))
+    (if n n 0)))
 
 ;; ── per-id + aggregate queries (#318's transient layer asks THESE —
 ;; the REGISTRY is authoritative, so a missed transition notification
 ;; cannot wedge the interval on stale bookkeeping) ───────────────────
+
 (defun fikra-thread-status-of (id)
   "Thread ID's status straight from the in-memory registry (a thread not
-loaded this session reads as idle — it cannot be running)."
+loaded this session reads as idle — it cannot be running; so does one
+whose status is not a string)."
   (let ((state (condition-case nil (hashmap-get fikra-threads id) (error () nil))))
     (if state
       (let ((s (hashmap-get state "status")))
-        (if s s "idle"))
+        (if (stringp s) s "idle"))
       "idle")))
 
 (defun fikra-thread-any-running-p ()
@@ -917,12 +996,21 @@ resolve (the old fikra-thread-ids scan was current-root-scoped)."
 (defun fikra-thread-root-id ()
   (fikra-thread-field "root"))
 
+
 (defun fikra-thread-log-path ()
-  (concat (fikra-thread-field "root") "/.tmax/fikra/threads/"
-          (fikra-thread-field "id") "/events.jsonl"))
+  "The focused thread's event log; nil when its root or its id is not a
+string (a path is never built from anything else)."
+  (let ((root (fikra-thread-field-typed "root" "string"))
+        (id (fikra-thread-field-typed "id" "string")))
+    (if (and root id)
+      (concat root "/.tmax/fikra/threads/" id "/events.jsonl")
+      nil)))
+
 
 (defun fikra-thread-session-id ()
-  (fikra-thread-field "session-id"))
+  "The focused thread's recorded backend session id; nil when there is
+none, or when it is not a string."
+  (fikra-thread-field-typed "session-id" "string"))
 
 (defun fikra-thread-set-session-id (sid)
   "Record the backend session id (#214's adapter calls this on the first
@@ -998,7 +1086,7 @@ thread→adapter has no cycle but keep the lazy convention)."
   ;; accumulator — the CLI's content-block indices restart per message.
   (fikra-thought-reset-for (fikra-thread-current))
   (let* ((state (fikra-thread-state))
-         (n (+ 1 (hashmap-get state "turn-count"))))
+         (n (+ 1 (fikra-thread-turn-count))))
     (fikra-thread-state-set! state "turn-count" n)
     ;; Turn-scoped diff baseline (round 4): snapshot BEFORE the turn runs so
     ;; turn-end attributes only THIS turn's changes. Nil on non-git dirs.

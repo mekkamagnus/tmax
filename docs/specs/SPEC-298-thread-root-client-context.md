@@ -49,55 +49,77 @@ ADR-0292.)
   daemon started in A serving a client in B, where B has pre-fix
   threads), the old rule moved B's thread onto A's root, and the next
   save overwrote A's own same-named record — every project has a `main`.
-- A record is **readable** only when it parsed to a JSON object.
-  Anything else is unreadable and becomes a fresh default in place:
-  empty, not JSON, a bare number, an array with entries, or not text at
-  all (invalid UTF-8, an unreadable file, a directory in its place).
-  The load never throws on a record. The thread list and the workflow
-  lookup read records through a second loader (`fikra-thread-load-row`);
-  it follows the same rule and answers nil for anything that is not an
-  object. (json-read reads an empty array as an empty object; harmless —
-  both are a record with no fields.)
-- **Readable is not trustworthy field by field.** A persisted value is
-  overlaid onto the fresh defaults only when it has the field's own kind
-  — a string for `status`, a number for `turn-count`, a list for
-  `trust`, t for `archived` — in the loader and in the row loader alike.
-  One of another kind is ignored like an unknown field: the default
-  stays and nothing throws. (The review before landing: a record with
-  `"status": 42` made `fikra-thread-init` throw.) The row loader hands on
-  only values of their field's kind, so the thread list and the workflow
-  lookup cannot throw on a record either.
-- **What the editor cannot use is not erased.** A value of another kind
-  is not used in that session — and a save writes it back as it was
-  found, for as long as the editor has not changed that field. (The
-  review before landing, round 2: the kind table first called `workflow`
-  a list; the editor stores a workflow LABEL there, a string, and the
-  next save erased the label. A wrong entry in the table costs the use
-  of a value for one session now, never the value.) The kinds are the
-  editor's own; a round trip through its own save, every field, is
-  tested. Two rules carry it: the editor writes a field of a thread in
-  ONE way (`fikra-thread-state-set!`), and that write forgets the kept
-  value — a field the editor clears is cleared; and ONE function writes
-  a record (`fikra-thread-write-record`), for the save and for the
-  session-id writer alike. An empty array is a value like any other
-  (kept where the editor cannot use it, used where the field is a list)
-  — the JSON reader gives the empty list for `[]`, and for `{}` too,
-  which it cannot tell from it: an empty object is written back as an
-  empty array. And the kind of a list is the kind of its entries: the
-  trust list is a list of strings (its reader compares every entry with
-  `string=`), the allow list a list of pair lists (its reader takes a
-  hash-map or a reloaded list of pairs) — a list of another shape is
-  not used, and would have thrown later, outside the load. The row
-  loader and the thread list's row normalizer follow the same rules,
-  `nil` told from an empty list included. A value on disk after a save
-  is what the editor's own JSON writer makes of what it read — the
-  reader gives one value to several shapes (an empty object and an
-  empty array; an object and a list of pairs), and the writer chooses
-  one of them. "The editor did not write the field" is
-  judged against the value the LOAD left there, after its own
-  adjustments: the clearing of a legacy record's context is the load's
-  doing, so a context of the wrong kind stays on disk as it was found
-  too.
+- A record is **an object or nothing**. One that did not parse to a JSON
+  object is unreadable and becomes a fresh default in place: empty, not
+  JSON, a bare number, an array with entries, or not text at all (invalid
+  UTF-8, an unreadable file, a directory in its place). It recovers in
+  place on the next save — the rule of the issue. The load never throws on
+  a record. (The JSON reader gives the empty list for `[]` and for `{}`
+  alike: both are an object with no fields.)
+- **ONE VALIDATOR AT ONE DOOR** (the user's decision of 2026-11-29).
+  Every thread record passes through one function when it enters the
+  editor, `fikra-thread-record-validate` — the loader (`fikra-thread-load`,
+  for init and for the lazy load), the row loader
+  (`fikra-thread-load-row`, for the thread list and the workflow lookup)
+  and the archive lookup (`fikra-thread-archived-p`) — and nothing else
+  reads a record. It checks the whole record against ONE table,
+  `fikra-thread-field-shape`: each field the editor knows, with the shapes
+  its value may have.
+
+  | Shape of the value | Fields |
+  |---|---|
+  | a string | `id`, `context-dir`, `backend`, `session-id`, `runtime-mode`, `worktree`, `worktree-base`, `interaction`, `workflow`, `status` |
+  | a number | `turn-count`, `last-at` |
+  | a flag: `true`, `false`, or the string `"true"` / `"false"` | `archived`, `merged-via-patch` |
+  | a list of strings | `trust` |
+  | a list of entries, each a hash-map or a list of (key value) pairs, every key and every value a string | `approval-allow-list` |
+
+  Absent and JSON null are no value, for every field. A field the editor
+  does not know is neither read nor refused.
+- **A record with one field of another shape is unusable as a whole.** No
+  reader sees any field of it — not the fields of the right shape either.
+  For that session the thread is a fresh one, marked `unusable`, and the
+  status line says: "Fikra: the record of thread <id> cannot be read and
+  was left as it is; nothing is saved to it". The file is preserved as it
+  is: the save and the session-id writer write nothing to it. The record
+  is read again the next time the editor loads the thread. A record is
+  never moved, whatever its shape.
+  Six grading rounds before this decision each found the next field of
+  the wrong kind that reached a reader and made it throw. Each round
+  checked one more field and left the other readers as they were. One
+  door closes the class: a reader can no longer meet a value the table
+  has not checked.
+- **The same table where the editor writes.** A field of a thread's live
+  state is written in one way (`fikra-thread-state-set!`), which refuses
+  a value of another shape than the field's row. So a reader of a live
+  state sees only checked values, like a reader of a record. A record is
+  written by one function (`fikra-thread-write-record`), for the save and
+  for the session-id writer alike, with the fields of the table.
+- **TOTAL ACCESSORS.** A function that reads a field of a record, of a
+  row or of a live state returns no value for a wrong kind instead of
+  throwing. `fikra-thread-field-typed` and `fikra-alist-get` are the total
+  reads; the status, turn-count, session-id and path accessors, the
+  workflow lookup, the trust query, the runtime mode, the thread list's
+  row helpers and the allow-list matcher use them or check the kind
+  themselves. A wrong kind reads as the field's default. A cell the
+  validator missed would degrade; it would never throw.
+- **What the T-Lisp JSON reader cannot tell apart**, and what the
+  validator does about it (read from `src/editor/tlisp-api.ts`):
+  - an empty object and an empty array both read as the empty list. The
+    validator cannot refuse one and take the other. The empty list is a
+    value of the two list fields, and is refused for every other field.
+    The writer writes it back as an empty array, so `{}` becomes `[]`;
+  - an object and an array of two-element arrays whose first element is a
+    string read the same: a list of pairs. An allow-list entry written as
+    an object and one written as such an array are both taken, and the
+    writer writes an object;
+  - JSON null reads as nil, the same as an absent field: no value, never
+    refused;
+  - JSON false is a value of its own, not nil. It is refused everywhere
+    but the flag fields, where it reads as no (the editor holds a flag as
+    t or nil).
+  A value on disk after a save is what the editor's own JSON writer makes
+  of what it read.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 
@@ -136,16 +158,18 @@ record is found under another project's root, the load is seeded with a
 context that resolves to that root, never the current one. A readable
 record carries its own `context-dir`, which wins. An **unreadable** one
 falls back to a fresh default: it recovers in place, under the root it was
-found at. Seeding that default with the current context gave a record
-whose root and context belonged to two different projects; one save then
-stamped the new project onto the old record and the next load moved the
-thread there. Under the **current** root the default is seeded with the
+found at — and an **unusable** one gets the fresh record the same way,
+with that root for its context; nothing is saved to it. Seeding the
+default with the current context gave a record whose root and context
+belonged to two different projects; one save then stamped the new project
+onto the old record and the next load moved the thread there. Under the **current** root the default is seeded with the
 current context, as before.
 
 Whatever its shape, a record reached this way is never moved and never
 throws: a legacy one stays under the root it was found at, one whose
-context directory is gone stays there too, and one that is not an object
-recovers in place. The same holds on the current-root path — the loader
+context directory is gone stays there too, one that is not an object
+recovers in place, and one with a field of another shape is left as it
+is. The same holds on the current-root path — the loader
 is one function, and its rules do not depend on how the record was found.
 
 ## Completion criteria
@@ -181,12 +205,27 @@ is one function, and its rules do not depend on how the record was found.
       records that are not objects and records that cannot be read as
       text (invalid UTF-8, unreadable, a directory in place of the file),
       on the current root and after a switch to another project's thread
+- [x] ONE DOOR: every field against every shape, through the validator
+      alone and through each door (the loader, the lazy load under an
+      established root, the row loader, the archive lookup); every reader
+      and both writers are then called and none throws; the record files
+      are byte for byte as they were and no project file changed, was
+      removed or was added
+- [x] TOTAL ACCESSORS: the readers answer no value for a wrong kind, and
+      the setter does not write a value of another shape than the field's
+      row of the table
 
 ## Boundary
 
-IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-load`,
-`fikra-thread-load-row`, `fikra-thread-new`, `fikra-thread-state` + the
-record-root lookup and its load context), the regressions in
-`test/unit/fikra-thread-context.test.ts` (27 tests).
+IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-record-validate`
+and its table, `fikra-thread-load`, `fikra-thread-load-row`,
+`fikra-thread-new`, `fikra-thread-state` + the record-root lookup and its
+load context, the one setter and the one writer), the total readers in
+`workflow.tlisp`, `modes.tlisp`, `threads.tlisp`, `backend-claude.tlisp`
+and `backend-pausing.tlisp`; the regressions in
+`test/unit/fikra-thread-context.test.ts` (27 tests) and the matrix in
+`test/unit/fikra-thread-record-safety.test.ts` (50 tests).
 OUT: daemon-restart recovery of in-flight turns; moving or upgrading
-legacy records to carry a context; the threads-list UI.
+legacy records to carry a context; the threads-list UI; fields the editor
+does not know (they are not read, and the writer does not write them
+back).

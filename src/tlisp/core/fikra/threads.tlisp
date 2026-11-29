@@ -50,7 +50,7 @@ L<level>, worktree/main-tree, last activity), and the key-hint row."
       (dolist (row rows)
         (buffer-insert
           (concat (if (= i fikra-threads-selected) "▶" " ")
-                  (if (string= (if (hashmap-get row "status") (hashmap-get row "status") "") "running") "●" "○")
+                  (fikra-threads-status-dot row)
                   " "
                   (fikra-threads-pad (hashmap-get row "id") 16)
                   (fikra-threads-pad (if (hashmap-get row "backend") (hashmap-get row "backend") "-") 8)
@@ -91,17 +91,28 @@ L<level>, worktree/main-tree, last activity), and the key-hint row."
     (cursor-move (+ 2 fikra-threads-selected) 0)))
 
 ;; A deterministic TEST backend thread (mockup row 5: replay → fixture).
-(defun fikra-threads-fixture-p (row)
-  (let ((b (if (hashmap-get row "backend") (hashmap-get row "backend") "")))
-    (or (string= b "replay") (string= b "pausing"))))
 
-;; The security-model level (modes.tlisp orders strictness; the L-level is
-;; the mediation tier: L2 approvals, L1 auto, L0 full).
+(defun fikra-threads-fixture-p (row)
+  ;; TOTAL: the backend is compared only when it is a string.
+  (let ((b (hashmap-get row "backend")))
+    (if (stringp b)
+      (or (string= b "replay") (string= b "pausing"))
+      nil)))
+
+(defun fikra-threads-status-dot (row)
+  "The filled dot for a row whose status is the string running; the
+open circle for every other value, of any kind."
+  (let ((s (hashmap-get row "status")))
+    (if (and (stringp s) (string= s "running")) "●" "○")))
+
+
 (defun fikra-threads-level-of (mode)
-  (let ((m (if mode mode "")))
-    (if (string= m "approval-required") "L2"
-      (if (or (string= m "auto-accept-edits") (string= m "auto")) "L1"
-        (if (string= m "full-access") "L0" "-")))))
+  ;; TOTAL: a mode that is not a string has no level.
+  (if (stringp mode)
+    (if (string= mode "approval-required") "L2"
+      (if (or (string= mode "auto-accept-edits") (string= mode "auto")) "L1"
+        (if (string= mode "full-access") "L0" "-")))
+    "-"))
 
 (defun fikra-threads-worktree-count (rows acc)
   (if (null rows)
@@ -111,8 +122,10 @@ L<level>, worktree/main-tree, last activity), and the key-hint row."
         (+ acc 1) acc))))
 
 ;; "last: 2m ago" — minutes since last-at (ms); legacy records lack it.
+
 (defun fikra-threads-last-ago (last-at)
-  (if (not last-at)
+  ;; TOTAL: "-" for a time that is not a number.
+  (if (not (numberp last-at))
     "-"
     ;; Integer minutes (T-Lisp / is real division — the live list showed
     ;; "0.02m ago"); floor via the int-below trick: n - (mod n 1).
@@ -120,7 +133,6 @@ L<level>, worktree/main-tree, last activity), and the key-hint row."
            (mins (if (< diff 1) 0 (- diff (mod diff 1)))))
       (concat (number-to-string mins) "m ago"))))
 
-;; The root's BASENAME (the mockup's "PROJECT tmax", not the full path).
 (defun fikra-threads-basename (path)
   (if (or (not path) (= (length path) 0))
     "-"

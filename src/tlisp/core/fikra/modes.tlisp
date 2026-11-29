@@ -61,11 +61,15 @@
         (fikra-nearest-stricter requested (cdr expressible) diff cand)
         (fikra-nearest-stricter requested (cdr expressible) best-diff best-mode)))))
 
+
 (defun fikra-member-p (x lst)
+  ;; TOTAL: x must be a string, lst a list, and an entry is compared only
+  ;; when it is a string too. Anything else is not a member, never a throw.
   (let ((hit nil))
-    (dolist (v lst)
-      (if (and (not hit) (string= v x))
-        (setq hit t)))
+    (if (and (stringp x) (listp lst))
+      (dolist (v lst)
+        (if (and (not hit) (stringp v) (string= v x))
+          (setq hit t))))
     hit))
 
 ;; ── backend capability tables ───────────────────────────────────────
@@ -195,9 +199,11 @@ setter (module vars aren't setq-able from user code)."
     (progn (editor-set-status (concat "Fikra: unknown mode " mode)) nil)
     (progn (setq fikra-default-runtime-mode mode) mode)))
 
+
 (defun fikra-runtime-mode ()
-  "The thread's REQUESTED runtime mode (from thread state)."
-  (let ((m (fikra/thread/fikra-thread-field "runtime-mode")))
+  "The thread's REQUESTED runtime mode (from thread state); the default
+when the field is unset — or is not a string."
+  (let ((m (fikra/thread/fikra-thread-field-typed "runtime-mode" "string")))
     (if m m fikra-default-runtime-mode)))
 
 (defun fikra-set-runtime-mode (mode)

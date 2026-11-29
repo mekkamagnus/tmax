@@ -196,8 +196,10 @@ then found three more defects, each reproduced by execution:
 
 ## Amendment (the review before landing, 2026-11-29)
 
-Two findings of the grading of the replayed branch, both against rules
-this ADR states:
+What the grading of the replayed branch changed, in its final form. The
+second bullet replaces the per-field rules that the earlier grading
+rounds of this review had added one at a time; the code they describe is
+gone.
 
 - **A context that points at another project does not move the record.**
   A readable record read under project A whose `context-dir` resolved to
@@ -207,42 +209,56 @@ this ADR states:
   read from; otherwise the record keeps that root. The persisted context
   is left as it is. This holds for any record, whatever its shape: it is
   never moved.
-- **A persisted value overlays the default only when it has the field's
-  kind.** `"status": 42` made `fikra-thread-init` throw, against "the
-  load never throws on a record". The kind of each field the module
-  knows is written in one place (`fikra-thread-field-kind`); the loader
-  and the row loader both apply it. A field the module does not know is
-  overlaid as it is, as before.
-- **A save does not erase what the editor could not use.** The first
-  form of the kind table called `workflow` a list; the editor stores a
-  label there, and the next save erased it. A value of another kind is
-  kept on the record, with the default that stands in for it, and is
-  written back for as long as the field is unchanged. A wrong entry in
-  the table costs the use of a value for one session, never the value.
-  The row loader applies the same rule, so the workflow lookup cannot
-  throw on a record. Two rules carry it (the next round of the same
-  review): the editor writes a field of a thread in one way
-  (`fikra-thread-state-set!`), and that write forgets the kept value —
-  "unchanged" had been read as "equal to the default", so a cleared
-  field brought the kept value back; and one function writes a record
-  (`fikra-thread-write-record`) — the session-id writer had a list of
-  its own and erased the kept values.
-  The reference for "the editor did not write this field" is the value
-  the load left there, after the load's own adjustments (the next round:
-  a context of the wrong kind was erased, because the legacy branch
-  clears the seeded context).
-  An empty array is a value: this Lisp's `null` calls the empty list
-  nil, so one read as absent; the loader tells nil (`nilp`) from a value.
-  The reader gives the empty list for an empty object too, so that one
-  is written back as an empty array.
-  The kind of a list is the kind of its entries: the trust list is a
-  list of strings, the allow list a list of pair lists. With "a list"
-  alone, a number in either threw later, in the reader of the field.
-  The row loader follows the loader's rules exactly (`nilp`, the same
-  kinds): an empty array in an unloaded record's workflow field was
-  handed on and made the workflow lookup throw; an allow-list entry is a
-  list of pairs with STRING keys, which is what its reader compares.
-  These rules are pinned by one table: every persisted field set to the
-  same JSON shape, read by the editor's own readers, saved; what is on
-  disk is what the editor's own writer makes of what it read
-  (test/unit/fikra-thread-record-safety.test.ts).
+- **One validator at one door** (the user's decision of 2026-11-29,
+  after six grading rounds at 5 of 10). Every thread record passes
+  through one function when it enters the editor,
+  `fikra-thread-record-validate`: the loader, the row loader and the
+  archive lookup come there, and nothing else reads a record. It checks
+  the whole record against one table, `fikra-thread-field-shape` — each
+  field the editor knows, with the shapes its value may have: strings,
+  numbers, flags, a list of strings, a list of entries whose keys and
+  values are all strings (SPEC-298 has the table). A record with one
+  field of another shape is **unusable as a whole**: no reader sees any
+  field of it. The thread is a fresh one for that session, the file is
+  left as it is, and nothing is saved to it. A record that is not an
+  object at all is still replaced in place, as before: it holds nothing
+  to keep.
+- **Total accessors.** A function that reads a field returns no value for
+  a wrong kind instead of throwing. The readers use `fikra-thread-field-typed`
+  and the total `fikra-alist-get`, or check the kind themselves.
+- **The same table where the editor writes.** The one setter of a live
+  state (`fikra-thread-state-set!`) refuses a value of another shape than
+  the field's row, and one function writes a record
+  (`fikra-thread-write-record`). A reader of a live state sees only
+  checked values too.
+- **The matrix as a test, before the grader.**
+  `test/unit/fikra-thread-record-safety.test.ts` runs every field against
+  every shape — null, the two booleans and their strings, three numbers,
+  two strings, and fifteen lists and objects, nested ones included —
+  through the validator alone, then through each door with every wrong
+  field set at once and with one field wrong at a time. At each door it
+  calls every reader and both writers, then compares the three record
+  files byte for byte and both project trees file by file. At the commit
+  before the door, 45 of its 50 tests fail; with the door, all pass.
+- **Why per-field filtering was dropped.** The six rounds applied a kind
+  check per field, at the load: a value of another kind was dropped, the
+  default stood in, and the value was kept on the record and written back
+  on a save. Each round's grader then found the next reader that threw on
+  a value the table let through — a list whose entries were of the wrong
+  kind, a missing value that read as an empty string, an archive flag read
+  off the file with `jq`. The design needed a rule for every field AND a
+  guard in every reader, and each new reader was a new way in. Whole-record
+  refusal needs one rule: what comes out of the door was checked. The cost
+  is stated plainly: one field of the wrong shape makes the editor
+  ignore a record whose other fields are sound, until the file is
+  corrected. The alternative was a reader that throws on the user.
+- **What the reader cannot tell apart, the validator cannot either.** An
+  empty object and an empty array read the same, and so do an object and
+  an array of pairs. The first is a value of the list fields and refused
+  for every other field; the second is taken for both forms of an
+  allow-list entry. JSON null is no value, like an absent field. JSON
+  false is a value: refused everywhere but the flags, where it reads as
+  no. These limits are written in the test file's header, with the
+  behaviours of the Lisp they rest on (`string=` throws unless both
+  arguments are strings; `car`, `cdr` and `length` throw on a non-list;
+  `dolist` throws on nil).

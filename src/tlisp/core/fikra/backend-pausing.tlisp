@@ -87,24 +87,38 @@
   (if fikra-pausing-paused-at t nil))
 
 ;; The persisted allow-list accessor (thread-scoped; survives reload).
-(defun fikra-pausing-allow-list-get ()
-  (or (fikra/thread/fikra-thread-field "approval-allow-list") (list)))
 
-;; Tolerant pair getter: fresh entries are hashmaps; a RELOADED list
-;; comes back from json as alists of (("tool" v) ("scope" v)).
+(defun fikra-pausing-allow-list-get ()
+  "The persisted allow list (thread-scoped; survives reload): the field
+when it is a list of entries (a hash-map, or a list of pairs), else the
+empty list — never a throw."
+  (let ((lst (fikra/thread/fikra-thread-field-typed "approval-allow-list" "entry-list")))
+    (if lst lst (list))))
+
+
 (defun fikra-pausing-pair-field (entry key)
+  ;; Tolerant pair getter: fresh entries are hashmaps; a RELOADED list
+  ;; comes back from json as alists of (("tool" v) ("scope" v)).
+  ;; TOTAL: the value when it is a string; nil when the entry is neither,
+  ;; the key is missing, or the value is of another kind. (nil, not "":
+  ;; a missing value must not match an empty request.)
   (let ((v (condition-case nil (hashmap-get entry key) (error () nil))))
-    (if (stringp v) v
-      (let ((a (fikra-alist-get key entry)))
-        (if (stringp a) a "")))))
+    (if (stringp v) v (fikra-alist-get key entry))))
+
 
 (defun fikra-pausing-allow-matches-p (tool scope)
+  ;; TOTAL: an entry matches only when its tool and its scope, and the
+  ;; requested tool and scope, are all strings and equal. An entry of
+  ;; another shape, or a missing value, matches nothing and never throws.
   (let ((hit nil) (lst (fikra-pausing-allow-list-get)))
-    (dolist (entry lst)
-      (if (and (not hit)
-               (string= (fikra-pausing-pair-field entry "tool") tool)
-               (string= (fikra-pausing-pair-field entry "scope") scope))
-        (setq hit t)))
+    (if (and (stringp tool) (stringp scope) (listp lst))
+      (dolist (entry lst)
+        (if (and (not hit)
+                 (stringp (fikra-pausing-pair-field entry "tool"))
+                 (stringp (fikra-pausing-pair-field entry "scope"))
+                 (string= (fikra-pausing-pair-field entry "tool") tool)
+                 (string= (fikra-pausing-pair-field entry "scope") scope))
+          (setq hit t))))
     hit))
 
 (defun fikra-pausing-remember-always (tool scope)
