@@ -220,4 +220,10 @@ this ADR states:
   written back for as long as the field is unchanged. A wrong entry in
   the table costs the use of a value for one session, never the value.
   The row loader applies the same rule, so the workflow lookup cannot
-  throw on a record.
+  throw on a record. Two rules carry it (the next round of the same
+  review): the editor writes a field of a thread in one way
+  (`fikra-thread-state-set!`), and that write forgets the kept value —
+  "unchanged" had been read as "equal to the default", so a cleared
+  field brought the kept value back; and one function writes a record
+  (`fikra-thread-write-record`) — the session-id writer had a list of
+  its own and erased the kept values.

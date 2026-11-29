@@ -75,7 +75,11 @@ ADR-0292.)
   next save erased the label. A wrong entry in the table costs the use
   of a value for one session now, never the value.) The kinds are the
   editor's own; a round trip through its own save, every field, is
-  tested.
+  tested. Two rules carry it: the editor writes a field of a thread in
+  ONE way (`fikra-thread-state-set!`), and that write forgets the kept
+  value — a field the editor clears is cleared; and ONE function writes
+  a record (`fikra-thread-write-record`), for the save and for the
+  session-id writer alike.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 

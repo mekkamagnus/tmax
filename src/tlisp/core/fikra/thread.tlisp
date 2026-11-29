@@ -328,11 +328,28 @@ both read as records here."
 
 (defun fikra-thread-save ()
   "Persist the current thread's state.json."
-  (let* ((state (fikra-thread-state)))
-    (write-file-content
-      (concat (fikra-thread-field "root") "/.tmax/fikra/threads/"
-              (fikra-thread-field "id") "/state.json")
-      (json-encode (fikra-thread-saved-fields state (list "id" "context-dir" "approval-allow-list" "backend" "session-id" "runtime-mode" "trust" "worktree" "merged-via-patch" "worktree-base" "archived" "interaction" "workflow" "turn-count" "last-at" "status"))))))
+  (fikra-thread-write-record (fikra-thread-state)))
+
+(defun fikra-thread-write-record (state)
+  "Write STATE's thread record: the one writer of a state.json (save and
+the session-id writer both come here)."
+  (write-file-content
+    (concat (hashmap-get state "root") "/.tmax/fikra/threads/"
+            (hashmap-get state "id") "/state.json")
+    (json-encode (fikra-thread-saved-fields state (list "id" "context-dir" "approval-allow-list" "backend" "session-id" "runtime-mode" "trust" "worktree" "merged-via-patch" "worktree-base" "archived" "interaction" "workflow" "turn-count" "last-at" "status")))))
+
+(defun fikra-thread-state-set! (state key value)
+  "The way the editor writes a field of a thread's state. A value the
+editor could not use at the load is forgotten with the write (whatever
+the new value is — nil too): the field is the editor's from now on, and
+a save writes what it holds (grading round 3: read as \"equal to the
+default\", a cleared field brought the unusable value back)."
+  (let ((unusable (hashmap-get state "#unusable")))
+    (if unusable
+      (editor/keymaps/keymap-mutable-set! unusable key nil)
+      nil)
+    (editor/keymaps/keymap-mutable-set! state key value)
+    value))
 
 (defun fikra-thread-saved-fields (state keys)
   "KEYS and their values to persist for STATE (fikra-thread-save)."
@@ -344,7 +361,8 @@ both read as records here."
 (defun fikra-thread-saved-value (state key)
   "The value to persist for KEY: the thread's own. Except for a value the
 editor could not use at the load (another kind than its field's): as long
-as the field still holds the default that stood in for it, THAT value is
+as the editor never wrote the field (fikra-thread-state-set! forgets it
+then) and it still holds the default that stood in for it, THAT value is
 written back, as it was found. What the editor does not understand is
 never erased by a save (grading round 2: a wrong entry in the kind table
 erased workflow labels)."
@@ -401,25 +419,10 @@ not land under the wrong project)."
   (let ((state (hashmap-get fikra-threads id)))
     (if state
       (progn
-        (editor/keymaps/keymap-mutable-set! state "session-id" sid)
-        (write-file-content
-          (concat (hashmap-get state "root") "/.tmax/fikra/threads/" id "/state.json")
-          (json-encode (list
-                         (list "id" id)
-                         (list "context-dir" (hashmap-get state "context-dir"))
-                         (list "approval-allow-list" (hashmap-get state "approval-allow-list"))
-                         (list "backend" (hashmap-get state "backend"))
-                         (list "session-id" sid)
-                         (list "runtime-mode" (hashmap-get state "runtime-mode"))
-                         (list "trust" (hashmap-get state "trust"))
-                         (list "worktree" (hashmap-get state "worktree"))
-                         (list "worktree-base" (hashmap-get state "worktree-base"))
-                         (list "archived" (hashmap-get state "archived"))
-                         (list "interaction" (hashmap-get state "interaction"))
-                         (list "workflow" (hashmap-get state "workflow"))
-                         (list "turn-count" (hashmap-get state "turn-count"))
-                         (list "last-at" (hashmap-get state "last-at"))
-                         (list "status" (hashmap-get state "status")))))
+        (fikra-thread-state-set! state "session-id" sid)
+        ;; The ONE writer of a record (grading round 3: this function wrote
+        ;; its own field list and erased what the editor could not use).
+        (fikra-thread-write-record state)
         sid)
       nil)))
 
@@ -611,10 +614,10 @@ preserved (the retention policy owns real deletion). Cannot archive main."
     (if (string= id "main")
       (progn (editor-set-status "Fikra: main thread cannot be archived") nil)
       (progn
-        (editor/keymaps/keymap-mutable-set! (fikra-thread-state) "archived" t)
+        (fikra-thread-state-set! (fikra-thread-state) "archived" t)
         ;; #225 gate catch: clear the WORKFLOW label too — an archived
         ;; workflow thread must never route again.
-        (editor/keymaps/keymap-mutable-set! (fikra-thread-state) "workflow" nil)
+        (fikra-thread-state-set! (fikra-thread-state) "workflow" nil)
         (fikra-thread-save)
         (editor-set-status (concat "Fikra: thread " id " archived"))
         t))))
@@ -814,8 +817,7 @@ record exists under neither (the thread is genuinely new)."
 
 (defun fikra-thread-set-field (key value)
   "Mutate a thread-state field (runtime mode, trust, ...). Callers save."
-  (editor/keymaps/keymap-mutable-set! (fikra-thread-state) key value)
-  value)
+  (fikra-thread-state-set! (fikra-thread-state) key value))
 
 (defun fikra-thread-status ()
   "Current status; an un-initialized thread reads as idle (nil never leaks
@@ -878,7 +880,7 @@ resolve (the old fikra-thread-ids scan was current-root-scoped)."
 (defun fikra-thread-set-session-id (sid)
   "Record the backend session id (#214's adapter calls this on the first
 turn's init event); persisted on save."
-  (editor/keymaps/keymap-mutable-set! (fikra-thread-state) "session-id" sid)
+  (fikra-thread-state-set! (fikra-thread-state) "session-id" sid)
   (fikra-thread-save)
   sid)
 
@@ -892,7 +894,7 @@ turn's init event); persisted on save."
     (if (not (fikra-transition-valid-p from new-status))
       (error (concat "fikra: illegal thread transition " from " → " new-status))
       (progn
-        (editor/keymaps/keymap-mutable-set! (fikra-thread-state) "status" new-status)
+        (fikra-thread-state-set! (fikra-thread-state) "status" new-status)
         ;; #318: notify the transient layer on the display-relevant
         ;; edges (running starts the interval; terminal stops it when
         ;; no thread runs). Lazy require (thread→transient has no cycle
@@ -950,7 +952,7 @@ thread→adapter has no cycle but keep the lazy convention)."
   (fikra-thought-reset-for (fikra-thread-current))
   (let* ((state (fikra-thread-state))
          (n (+ 1 (hashmap-get state "turn-count"))))
-    (editor/keymaps/keymap-mutable-set! state "turn-count" n)
+    (fikra-thread-state-set! state "turn-count" n)
     ;; Turn-scoped diff baseline (round 4): snapshot BEFORE the turn runs so
     ;; turn-end attributes only THIS turn's changes. Nil on non-git dirs.
     ;; Two parts: the content-exact BASELINE TREE (tracked changes) and the
@@ -1151,7 +1153,7 @@ thread→adapter has no cycle but keep the lazy convention)."
   ;; 8.5: the thread list's "last: Xm ago" — the activity stamp rides the
   ;; persisted state (absent on legacy records: renders as "-").
   (condition-case nil
-    (editor/keymaps/keymap-mutable-set! (fikra-thread-state) "last-at" (current-time))
+    (fikra-thread-state-set! (fikra-thread-state) "last-at" (current-time))
     (error () nil))
   ;; Map the event status onto the thread state machine.
   (fikra-thread-status-set
