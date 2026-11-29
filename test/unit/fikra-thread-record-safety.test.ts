@@ -20,7 +20,7 @@
  */
 import { describe, expect, test, afterAll } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -48,16 +48,22 @@ function writeRecord(path: string, fields: Record<string, unknown>): void {
   writeFileSync(path, JSON.stringify(fields));
 }
 
-/** Every file of a project folder (its git folder left out), with its content: to compare a
- *  project before and after — the fix must never write into a project other than the
- *  thread's own, and never change a file it does not own. */
+/** The whole of a project folder — every file with its content, every folder (an empty one
+ *  too), the git folder included — as one text, to compare a project before and after: the
+ *  fix must never write into a project other than the thread's own, and never change a file
+ *  it does not own. */
 function snapshot(root: string): string {
   const out: string[] = [];
   const walk = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
-      if (entry.name === ".git") continue;
-      if (entry.isDirectory()) walk(join(dir, entry.name), `${prefix}${entry.name}/`);
-      else out.push(`${prefix}${entry.name} ${readFileSync(join(dir, entry.name), "utf8")}`);
+      if (entry.isDirectory()) {
+        out.push(`${prefix}${entry.name}/`);
+        walk(join(dir, entry.name), `${prefix}${entry.name}/`);
+      } else if (entry.isSymbolicLink()) {
+        out.push(`${prefix}${entry.name} -> ${readlinkSync(join(dir, entry.name))}`);
+      } else {
+        out.push(`${prefix}${entry.name} ${readFileSync(join(dir, entry.name), "utf8")}`);
+      }
     }
   };
   walk(root, "");
@@ -164,6 +170,7 @@ describe("#298: a child created as the first operation, over a legacy main", () 
     process.chdir(daemon);
     const legacyMain = JSON.stringify({ id: "main", "turn-count": 4 }); // a record from before the fix: no context-dir
     writeRecord(record(a), JSON.parse(legacyMain));
+    const treeDaemon = snapshot(daemon);
 
     const editor = await editorFor(a);
     const id = str(editor, "(fikra/thread/fikra-thread-new)").trim(); // the very first fikra operation
@@ -171,7 +178,7 @@ describe("#298: a child created as the first operation, over a legacy main", () 
     expect(id).not.toBe("main");
     expect(existsSync(record(a, id))).toBe(true); // born where its parent lives: not under the daemon's cwd
     expect(existsSync(join(daemon, ".tmax"))).toBe(false);
-    expect(snapshot(daemon)).toBe("");
+    expect(snapshot(daemon)).toBe(treeDaemon);
     // The record carries no context (the flag itself is not a persisted field: a thread
     // without a context-dir IS a legacy thread, on every load).
     const child = JSON.parse(readFileSync(record(a, id), "utf8"));
@@ -431,6 +438,7 @@ describe("#298: a context of the wrong kind (grading round 4)", () => {
     const a = makeRepo("fikra-rec-a");
     process.chdir(daemon);
     writeRecord(record(a), { id: "main", "context-dir": 42, "turn-count": 2, backend: 7 });
+    const treeDaemon = snapshot(daemon);
     const editor = await editorFor(a);
     e(editor, "(fikra/thread/fikra-thread-init)");
     expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
@@ -441,7 +449,7 @@ describe("#298: a context of the wrong kind (grading round 4)", () => {
     expect(saved["context-dir"]).toBe(42); // as it was found
     expect(saved.backend).toBe(7);
     expect(saved["turn-count"]).toBe(2);
-    expect(snapshot(daemon)).toBe(""); // the daemon's project: not one file
+    expect(snapshot(daemon)).toBe(treeDaemon); // the daemon's project: not one file
     // …and the next load reads the same legacy thread, under the same root.
     const again = await editorFor(a);
     e(again, "(fikra/thread/fikra-thread-init)");
@@ -465,5 +473,25 @@ describe("#298: an unusable value of any JSON shape survives a save as it was fo
     e(editor, "(fikra/thread/fikra-thread-save)");
     const saved = JSON.parse(readFileSync(record(a), "utf8"));
     for (const [field, value] of Object.entries(shapes)) expect(saved[field], field).toEqual(value);
+  });
+
+  test("red first: an EMPTY array is a value too — kept where the editor cannot use it, used where it can", async () => {
+    // The JSON reader gives the empty list for `[]` (and for `{}`), which this Lisp's `null`
+    // calls nil: it read as "absent", and the save wrote null over it.
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { id: "main", "context-dir": a, backend: [], workflow: [], status: [], "turn-count": [], trust: [] });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(e(editor, '(fikra/thread/fikra-thread-field "backend")').type).toBe("nil"); // not used
+    expect(e(editor, '(fikra/thread/fikra-thread-field "trust")').type).toBe("list"); // of its kind: used
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved.backend).toEqual([]); // as it was found
+    expect(saved.workflow).toEqual([]);
+    expect(saved.status).toEqual([]);
+    expect(saved["turn-count"]).toEqual([]);
+    expect(saved.trust).toEqual([]);
   });
 });
