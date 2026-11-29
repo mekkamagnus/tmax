@@ -1125,7 +1125,8 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                   (if names
                     (progn
                       (setq fikra-ollama-last-pre-name (car names))
-                      (fikra-ollama-record-action-pair (car names)))
+                      (fikra-ollama-record-action-pair (car names) nil nil
+                        (funcall 'fikra/checkpoint/fikra-checkpoint-emit-act-get)))
                     (fikra-ollama-checkpoint-failed "seal"))))
               (error (m)
                 (condition-case nil (fikra/checkpoint/fikra-checkpoint-set-emit-owner nil) (error () nil))
@@ -1576,7 +1577,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                                      ;; r142: the post→pre pair — only when
                                      ;; BOTH captures succeeded.
                                      (if post-name
-                                       (fikra-ollama-record-action-pair fikra-ollama-last-pre-name)
+                                       (fikra-ollama-record-action-pair fikra-ollama-last-pre-name nil nil act)
                                        nil)
                                      ;; r158: the per-action coverage report —
                                      ;; the ordinary path's report, diffed
@@ -2027,6 +2028,15 @@ existence the editor could not make sure of is never taken for good."
       (substring real (length prefix) (length real))
       nil)))
 
+;; r163: EVERY git call that takes a path OF THE ACTION runs with
+;; --literal-pathspecs. A shell-quoted name is still a git pathspec: a
+;; file called `:(glob)*` made `git ls-tree` refuse, and `git restore`
+;; with that name restores every file of the tree (the author tried it
+;; in a scratch repository). The snapshot's own commands are not touched:
+;; their `:(exclude,glob)` arguments are magic on purpose.
+;;   git --literal-pathspecs -C <dir> <subcommand> … -- <path> …
+;; (it holds for a list of literal paths too.)
+
 ;; r163: one entry of a tree as git lists it — "<mode> <type> <sha>",
 ;; before the tab — "" when the tree has no such path, and nil when git
 ;; could not be asked (the probe did not run through). A probe that
@@ -2042,7 +2052,7 @@ existence the editor could not make sure of is never taken for good."
 
 (defun fikra-ollama-tree-entry (ref rel)
   (let* ((out (shell-command
-                (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
+                (concat "git --literal-pathspecs -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
                         " ls-tree " (fikra/thread/fikra-thread-shq ref)
                         " -- " (fikra/thread/fikra-thread-shq rel)
                         " 2>/dev/null && echo PROBED")))
@@ -2075,23 +2085,26 @@ existence the editor could not make sure of is never taken for good."
 ;;              revert — and a pair would have had its revert fall back to
 ;;              the whole window (grading round 2: an edit that wrote a
 ;;              file's existing content undid a foreign file);
-;;   not-held   anything else: the file cannot be named now (gone, a link
-;;              turned elsewhere); the post tree does not hold it (an
-;;              ignored path, a nested repository, a nested .tmax, a link
-;;              to any of those); or git could not be asked about a tree —
-;;              what is not known is never held, and never "unchanged".
+;;   not-held   the file cannot be named now (gone, a link turned
+;;              elsewhere); or the post tree does not hold it (an ignored
+;;              path, a nested repository, a nested .tmax, a link to any
+;;              of those);
+;;   not-verified  git could not be asked about one of the trees: the
+;;              edit is neither — what is not known is never held, never
+;;              "unchanged", and not known to be absent either.
 ;; TOTAL: no answer here is passed to a function that needs another kind
 ;; (grading round 2: a nil identity reached string=, a throw).
 (defun fikra-ollama-edit-verdict (identity abs pre post)
+  "Answers (list \"held\" <file>) | \"unchanged\" | \"not-held\" | \"not-verified\"."
   (let ((now (if identity (fikra-ollama-real-rel-path abs) nil)))
     (if (not (and (stringp identity) (stringp now) (string= identity now)))
       "not-held"
       (let ((after (fikra-ollama-tree-entry post identity))
             (before (if pre (fikra-ollama-tree-entry pre identity) nil)))
         (cond
-          ((not (stringp after)) "not-held")
+          ((not (stringp after)) "not-verified")
           ((= (length after) 0) "not-held")
-          ((not (stringp before)) "not-held")
+          ((not (stringp before)) "not-verified")
           ((string= after before) "unchanged")
           (t (list "held" identity)))))))
 
@@ -2119,19 +2132,23 @@ existence the editor could not make sure of is never taken for good."
   (editor-set-status
     (concat "Fikra: this edit's checkpoint could NOT be verified — it is not revertable (" path ")")))
 
-;; r163: THE DECISION, after both captures: the verdict, and what follows
-;; from it. TOTAL: the post capture has been taken when this runs — its
-;; marker is on the row — so whatever fails from here on is SAID on the
-;; action; it never throws past it, and never leaves the mark unqualified.
+;; r163: THE DECISION, after both captures. The VERDICT is taken under a
+;; guard: it reads the file and the trees and changes nothing, so
+;; whatever fails in it is only that — said as "not verified". What
+;; follows is not under that guard: recording a pair changes memory and
+;; the thread's file, and a failure there is the recorder's to say, as
+;; it does ("not saved for restart") — never "not verified", which
+;; would be false of a pair that is in memory or on disk.
 (defun fikra-ollama-edit-decide (act path abs identity pre post)
-  (condition-case nil
-    (let ((verdict (fikra-ollama-edit-verdict identity abs pre post)))
-      (cond
-        ((and (listp verdict) (> (length verdict) 1) (string= (car verdict) "held"))
-          (fikra-ollama-record-action-pair pre (list (car (cdr verdict))) post))
-        ((string= verdict "unchanged") (fikra-ollama-edit-unchanged act path))
-        (t (fikra-ollama-edit-not-held act path))))
-    (error () (fikra-ollama-edit-unverified act path))))
+  (let ((verdict (condition-case nil
+                   (fikra-ollama-edit-verdict identity abs pre post)
+                   (error () "not-verified"))))
+    (cond
+      ((and (listp verdict) (> (length verdict) 1) (string= (car verdict) "held"))
+        (fikra-ollama-record-action-pair pre (list (car (cdr verdict))) post act))
+      ((string= verdict "unchanged") (fikra-ollama-edit-unchanged act path))
+      ((string= verdict "not-verified") (fikra-ollama-edit-unverified act path))
+      (t (fikra-ollama-edit-not-held act path)))))
 
 ;; r163: the edit is kept, and said to be what it is — not revertable.
 ;; No pair is recorded: there is nothing its revert could restore, and a
@@ -2240,9 +2257,15 @@ existence the editor could not make sure of is never taken for good."
 ;; r142: pair an action's post-ref with its pre-ref (called right
 ;; after the post capture; both names read from the checkpoint module's
 ;; last-ref-name stash).
-(defun fikra-ollama-record-action-pair (pre &optional (own nil) (post nil))
+(defun fikra-ollama-record-action-pair (pre &optional (own nil) (post nil) (act nil))
   ;; POST is the post ref the caller checked; the checkpoint module's
-  ;; stash is read only for a caller that passes none.
+  ;; stash is read only for a caller that passes none. ACT is the
+  ;; action's id: a caller that knows it passes it, so that a line that
+  ;; could not be saved is said ON THE ACTION'S ROW (grading round 3 of
+  ;; the r163 review: the row kept an unqualified check mark).
+  ;; Answers "saved" (the pair is in memory and its line on disk),
+  ;; "not-saved" (in memory: revertible in this session; a restart may
+  ;; lose it), or nil (nothing recorded).
   (let* ((post (if post post (fikra/checkpoint/fikra-checkpoint-last-ref-name-get)))
          (pre-ref (if pre pre nil)))
     (if (and post pre-ref)
@@ -2266,12 +2289,19 @@ existence the editor could not make sure of is never taken for good."
                       (error () "failed"))))
           (if (string= out "failed")
             (progn
+              ;; r150's warning, as it was. r163: with the action's id the
+              ;; event also carries the qualifier, and the action's row
+              ;; then reads "— not saved for restart": the action is
+              ;; revertible in this session, and is NOT saved for a
+              ;; restart. (The row used to keep an unqualified check mark.)
               (fikra/event/fikra-event-emit
-                (list (list "kind" "checkpoint-error")
-                      (list "reason" "action bookkeeping failed to persist — a restart may lose this revert")))
+                (append (list (list "kind" "checkpoint-error")
+                              (list "reason" "action bookkeeping failed to persist — a restart may lose this revert"))
+                        (if act (list (list "qual" "not saved for restart") (list "act" act)) nil)))
               (editor-set-status
-                "Fikra: action bookkeeping FAILED to persist — a restart may lose this revert"))
-            nil)))
+                "Fikra: action bookkeeping FAILED to persist — a restart may lose this revert")
+              "not-saved")
+            "saved")))
       nil)))
 
 ;; r142: THE ACTION-LEVEL REVERT — restore the LATEST action's touched
@@ -2302,7 +2332,7 @@ existence the editor could not make sure of is never taken for good."
 ;; the ref lacks the path.
 (defun fikra-ollama-ref-mode (root ref p)
   (let ((out (shell-command
-               (concat "git -C " (fikra/thread/fikra-thread-shq root)
+               (concat "git --literal-pathspecs -C " (fikra/thread/fikra-thread-shq root)
                        " ls-tree " ref " -- " (fikra/thread/fikra-thread-shq p) " 2>/dev/null"))))
     (if (and (stringp out) (> (length out) 7) (string= (substring out 6 7) " "))
       (substring out 0 6)
@@ -2363,7 +2393,7 @@ existence the editor could not make sure of is never taken for good."
 ;; field) — the same "<mode> NEWLINE <content>" shape as every other side.
 (defun fikra-ollama-index-state (root p)
   (let* ((out (shell-command
-                (concat "git -C " (fikra/thread/fikra-thread-shq root)
+                (concat "git --literal-pathspecs -C " (fikra/thread/fikra-thread-shq root)
                         " ls-files -s -- " (fikra/thread/fikra-thread-shq p) " 2>/dev/null")))
          (mode (if (and (stringp out) (> (length out) 6)) (substring out 0 6) nil)))
     (if mode
@@ -2494,7 +2524,7 @@ existence the editor could not make sure of is never taken for good."
                                (concat root "/.tmax/fikra/stash"))))
               (let* ((stash-q (fikra/thread/fikra-thread-shq stash))
                      (patch-out (shell-command
-                                  (concat "git -C " (fikra/thread/fikra-thread-shq root)
+                                  (concat "git --literal-pathspecs -C " (fikra/thread/fikra-thread-shq root)
                                           " diff --binary " pre " " post " -- "
                                           (fikra-ollama-paths-args paths)
                                           " > " stash-q " 2>/dev/null"
@@ -2591,7 +2621,7 @@ existence the editor could not make sure of is never taken for good."
                                 " && echo X || echo N"))) "X"))
            (ok (if has
                  (string= (string-trim (shell-command
-                   (concat "git -C " (fikra/thread/fikra-thread-shq root)
+                   (concat "git --literal-pathspecs -C " (fikra/thread/fikra-thread-shq root)
                            " restore --source=" ref " --worktree -- " (fikra/thread/fikra-thread-shq p)
                            " 2>/dev/null && echo RESTORED || echo FAILED"))) "RESTORED")
                  ;; Removal (a path the action ADDED): the WORKTREE file
