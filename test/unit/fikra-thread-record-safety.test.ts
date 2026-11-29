@@ -400,3 +400,31 @@ describe("#298: what the editor cannot use survives every writer, and a field th
     expect(saved.workflow).toBe(3);
   });
 });
+
+describe("#298: a context of the wrong kind (grading round 4)", () => {
+  test("red first: a record whose context-dir is not a string is a legacy thread — and a save leaves that value as it was found", async () => {
+    // The load flags the thread legacy and clears the seeded context (so a save can never
+    // stamp today's context onto an old thread). That clearing is the load's own doing, not
+    // a write of the editor: the value on disk is not the editor's to erase.
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { id: "main", "context-dir": 42, "turn-count": 2, backend: 7 });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+    expect(e(editor, '(fikra/thread/fikra-thread-field "legacy")').value).toBe(true);
+    expect(e(editor, '(fikra/thread/fikra-thread-field "context-dir")').type).toBe("nil"); // today's context is not stamped on it
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved["context-dir"]).toBe(42); // as it was found
+    expect(saved.backend).toBe(7);
+    expect(saved["turn-count"]).toBe(2);
+    expect(existsSync(join(daemon, ".tmax"))).toBe(false);
+    // …and the next load reads the same legacy thread, under the same root.
+    const again = await editorFor(a);
+    e(again, "(fikra/thread/fikra-thread-init)");
+    expect(str(again, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+    expect(e(again, '(fikra/thread/fikra-thread-field "legacy")').value).toBe(true);
+  });
+});
