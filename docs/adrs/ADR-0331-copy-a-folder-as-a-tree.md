@@ -16,9 +16,11 @@ The issue asks for a recursive copy and for two rules to be written down
    recursive). T-Lisp keeps the command: the prompts, the refusal of a
    taken destination, the report.
 2. **A link inside the folder is copied as a link, not followed.** No
-   loop can arise, and nothing outside the folder is pulled in. The copy
-   leads where the original led: a relative target is rewritten for the
-   new place.
+   loop can arise, and nothing outside the folder is pulled in. The
+   target text of the link is copied as it is (`verbatimSymlinks`, as
+   `cp -R` does): a link to something inside the folder leads to the
+   copy, so the copy does not depend on the original. A relative link
+   to something outside may lead elsewhere from a copy at another depth.
 3. **A source that is a link to a folder is copied as the folder it
    leads to.** The source is read through its links; dired already
    treats a copy as following the link.
@@ -43,8 +45,10 @@ The issue asks for a recursive copy and for two rules to be written down
 - A link cannot smuggle a destination into the source (rule 4 sees it),
    and a link cannot make a destination look inside the source when it
    leads to a different tree: that copy is allowed.
-- A link inside the folder that points outside the folder is still a
-   link after the copy: deleting the original target breaks both.
+- A link inside the folder that points outside the folder with a
+  relative target can lead elsewhere from a copy at another depth (the
+  behaviour of `cp -R`).
+- The missing parent folders of a folder destination are made.
 - `file-copy` returns `false` for a copy it could not make (as before,
    #361) and an error for the refusal of rule 4; `copy-file-do` turns the
    error into a message.

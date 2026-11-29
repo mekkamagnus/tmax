@@ -303,7 +303,7 @@ boolean (#361 fixed the swallowed sync-path failures)."
             (concat "copy-file: failed to copy " source
               (if (string-contains-p "inside the source" e)
                 (concat " — the destination is inside the source: " dest)
-                ""))))))))
+                (concat " — " e)))))))))
 
 ;; ── delete-directory (#361 tier 2, guarded) ───────────────────────────
 

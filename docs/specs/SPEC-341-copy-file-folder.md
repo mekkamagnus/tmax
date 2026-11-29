@@ -13,7 +13,7 @@ it.
 |---|---|
 | A recursive folder copy: the folder and everything inside arrives | `file-copy` copies a folder as a tree (`fs.cpSync`, recursive). |
 | The destination rules stay: refuse a destination entry of that name, link or not; refuse a source changed after the prompt opened | Unchanged (`copy-file-do` and `dired-copy-accept`). |
-| Say what happens with a link inside the folder, and test it | A link INSIDE the folder is copied as a link and is not followed: no loop, and nothing outside the folder is pulled in. The copy leads where the original leads (a relative target is rewritten for the new place). |
+| Say what happens with a link inside the folder, and test it | A link INSIDE the folder is copied as a link and is not followed: no loop, and nothing outside the folder is pulled in. Its target text is copied as it is (as `cp -R` does): a link to something inside the folder leads to the COPY, so the copy does not depend on the original. |
 | Say what happens with a folder inside its own destination, and refuse it | A destination that is the source or inside it is refused: "the destination is inside the source". It is judged on the real paths, so a link on the way is seen. |
 | Tests for each case | `test/unit/copy-file-folder.test.ts`, and two primitive tests in `test/unit/file-primitives.test.ts`. |
 
@@ -21,7 +21,10 @@ More rules of the copy, taken because the issue left them open:
 
 - A source that is a link to a folder is copied as the folder it leads to
   (dired already says "copying follows the link").
-- A copy that fails half-way removes what it made.
+- A copy that fails half-way removes what it made, and only that (a link
+  of the user's that leads nowhere is not removed). The missing parent
+  folders of a FOLDER destination are made (a plain file still needs its
+  folder).
 - What a path NAMES follows the kernel, the rule of #376: a link is read
   before a later `..`, so `a/link/..` is the parent of the folder the
   link leads to. The source is read that way; the destination is written
@@ -38,7 +41,8 @@ More rules of the copy, taken because the issue left them open:
 - [ ] A destination whose parent folders do not exist yet is made with
       them.
 - [ ] A link inside the folder is copied as a link (relative and
-      absolute), and leads to the same file as the original.
+      absolute) with its target text as it was; a link to something
+      inside the folder leads to the copy.
 - [ ] A source that is a link to a folder is copied as the folder.
 - [ ] A plain file is still copied (the test that existed, and one more).
 - [ ] A destination whose name is taken is refused for a folder, a file,
@@ -51,6 +55,11 @@ More rules of the copy, taken because the issue left them open:
       the link; a destination written that way is written where the
       kernel puts it.
 - [ ] A protected folder as the source is refused and not copied.
+- [ ] A destination inside a folder whose name merely starts with two
+      dots (`..hidden`) is seen as inside; on a case-insensitive disk a
+      destination spelled with another case is seen as inside too.
+- [ ] `file-copy` does not remove a destination link that leads nowhere
+      when it refuses.
 - [ ] `file-copy` itself answers the refusal as an error (the message
       says "inside the source") and still answers a plain `false` for a
       missing source.

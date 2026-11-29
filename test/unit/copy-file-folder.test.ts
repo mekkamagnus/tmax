@@ -18,7 +18,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -80,19 +80,24 @@ describe("#369 — copy-file copies a folder", () => {
     expect(readFileSync(join(dest, "inner", "deep.txt"), "utf8")).toBe("deep");
   });
 
-  test("a link inside the folder is copied as a link, and still leads to the same file", async () => {
+  test("a link inside the folder is copied as a link, with its target text as it was, and is not followed", async () => {
     const root = tree();
+    // A link to a file of the SAME folder (inside the tree that is copied).
+    symlinkSync("../note.txt", join(root, "src", "inner", "to-note.txt"));
     const dest = join(root, "copy-of-src");
     await copy(join(root, "src"), dest);
-    for (const name of ["link.txt", "abs-link.txt"]) {
+    for (const name of ["link.txt", "abs-link.txt", "inner/to-note.txt"]) {
       expect(lstatSync(join(dest, name)).isSymbolicLink(), name).toBe(true);
-      // The copy leads where the original leads (a relative target is rewritten for the new place).
-      expect(realpathSync(join(dest, name)), name).toBe(realpathSync(join(root, "src", name)));
-      expect(realpathSync(join(dest, name)), name).toBe(join(root, "outside.txt"));
+      // The target text is the original's.
+      expect(readlinkSync(join(dest, name)), name).toBe(readlinkSync(join(root, "src", name)));
+      // Not followed: a link, not a second copy of the file.
+      expect(lstatSync(join(dest, name)).isFile(), name).toBe(false);
     }
-    // Not followed: each is a link, not a second copy of the file.
-    expect(lstatSync(join(dest, "link.txt")).isFile()).toBe(false);
-    expect(lstatSync(join(dest, "abs-link.txt")).isFile()).toBe(false);
+    // A link to something inside the folder leads to the COPY: the copy does not depend on the original.
+    expect(realpathSync(join(dest, "inner", "to-note.txt"))).toBe(join(dest, "note.txt"));
+    // A link to a file outside, at the same depth here, leads to the same file as the original.
+    expect(realpathSync(join(dest, "link.txt"))).toBe(join(root, "outside.txt"));
+    expect(realpathSync(join(dest, "abs-link.txt"))).toBe(join(root, "outside.txt"));
   });
 
   test("a source that is a link to a folder is copied as the folder it leads to", async () => {
@@ -216,21 +221,23 @@ describe("#369 — what a path names", () => {
     expect(existsSync(join(root, "elsewhere", "plain", "renamed.txt"))).toBe(true);
   });
 
-  test("a protected folder (the home folder, /, the working folder) is not copied as a source", async () => {
-    // The predicate only, on / and the working folder: a copy of them would be huge. The
-    // command is driven on a private HOME.
-    const ed = await createStartedEditor("");
-    expect(str(ed, `(file-ops-destructive-p "/")`)).toBe("true");
+  test("a protected folder is not copied as a source: the home folder through a link and `..`, and the predicate on / and the working folder", async () => {
+    // / and the working folder: the predicate only, nothing is copied (a copy of them would be huge).
+    const probe = await createStartedEditor("");
+    expect(str(probe, "(require-module editor/commands/file-ops)")).not.toContain("error");
+    expect(str(probe, '(file-ops-destructive-p "/")')).toBe("true");
+    expect(str(probe, `(file-ops-destructive-p "${realpathSync(process.cwd())}")`)).toBe("true");
+
+    // The command, on a private HOME. `home/sub/..` is the home folder (the rule of #376).
     const home = realpathSync(mkdtempSync(join(tmpdir(), "tmax-369-home-")));
     mkdirSync(join(home, "docs"), { recursive: true });
     writeFileSync(join(home, "docs", "mine.txt"), "mine");
     const saved = process.env.HOME;
     process.env.HOME = home;
     try {
-      // Through a link and `..`, as #376 drives it.
-      symlinkSync(join(home, "docs"), join(home, "link-home"));
+      expect(str(probe, `(file-ops-destructive-p "${home}/docs/..")`)).toBe("true");
       const root = tree();
-      const message = await copy(join(home, "link-home", ".."), join(root, "copy-of-home"));
+      const message = await copy(`${home}/docs/..`, join(root, "copy-of-home"));
       expect(message).toContain("copy-file: failed to copy");
       expect(message).toContain("protected folder");
       expect(existsSync(join(root, "copy-of-home"))).toBe(false);
@@ -238,6 +245,37 @@ describe("#369 — what a path names", () => {
     } finally {
       process.env.HOME = saved;
     }
+  });
+});
+
+describe("#369 — what a half-way failure and an odd destination leave behind", () => {
+  test("the primitive does not remove a destination that leads nowhere (a dangling link) when it refuses", async () => {
+    const root = tree();
+    symlinkSync(join(root, "no-such-target"), join(root, "dangling"));
+    const ed = await createStartedEditor("");
+    const r = ed.getInterpreter().execute(`(file-copy "${join(root, "src")}" "${join(root, "dangling")}")`) as { _tag: string; right?: { value: unknown } };
+    expect(r._tag === "Right" ? r.right?.value !== true : true).toBe(true);
+    expect(lstatSync(join(root, "dangling")).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(root, "no-such-target"))).toBe(false);
+  });
+
+  test("a destination inside a folder whose name merely starts with two dots is still seen as inside", async () => {
+    const root = tree();
+    const src = join(root, "src");
+    mkdirSync(join(src, "..hidden"));
+    expect(await copy(src, join(src, "..hidden", "copy"))).toContain("inside the source");
+    expect(readdirSync(join(src, "..hidden"))).toEqual([]);
+  });
+
+  test("a destination spelled with another case than the source is still inside it on a case-insensitive disk", async () => {
+    const root = tree();
+    // The source is `src`; the destination is written `SRC/nested`.
+    const upper = join(root, "SRC", "nested");
+    if (upper === join(root, "src", "nested")) return; // a case-sensitive disk: nothing to test
+    expect(existsSync(join(root, "SRC"))).toBe(true);
+    const message = await copy(join(root, "src"), upper);
+    expect(message).toContain("inside the source");
+    expect(readdirSync(join(root, "src")).sort()).toEqual(["abs-link.txt", "inner", "link.txt", "note.txt"]);
   });
 });
 

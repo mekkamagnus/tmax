@@ -4,7 +4,7 @@
  */
 
 import * as fs from 'fs';
-import { basename, dirname, isAbsolute, join, relative } from 'path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'path';
 import type { EvalContext, TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createNil, createNumber, createString, createBoolean, createList, createSymbol, createHashmap, createPromise } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
@@ -69,16 +69,20 @@ function resolveThroughLinks(path: string): string {
 /** #369: is `dest` the source itself or inside it — judged on the real paths, so a link on the way is seen? */
 function destinationInsideSource(source: string, dest: string): boolean {
   const rel = relative(resolveThroughLinks(source), resolveThroughLinks(dest));
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  // `..` and `../x` leave the source; a folder merely NAMED `..hidden` is inside it.
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 /**
- * How a folder is copied (#369): with everything inside it, never over
- * an existing name, and a link INSIDE it is copied as a link — it is not
- * followed (no loop, and nothing outside the folder is pulled in). A
- * relative link is made to lead to the same file from its new place.
+ * How a folder is copied (#369): with everything inside it (the missing
+ * parent folders of the destination are made), never over an existing
+ * name, and a link INSIDE it is copied as a link — it is not followed
+ * (no loop, and nothing outside the folder is pulled in). The target
+ * text of the link is copied as it is, as `cp -R` does: a link to
+ * something inside the folder leads to the COPY of it, so the copy does
+ * not depend on the original.
  */
-const COPY_A_TREE = { recursive: true, force: false, errorOnExist: true } as const;
+const COPY_A_TREE = { recursive: true, force: false, errorOnExist: true, verbatimSymlinks: true } as const;
 
 function expandHomePath(path: string): string {
   return path.replace(/^~/, process.env.HOME ?? '~');
@@ -377,7 +381,9 @@ export function createFileOps(
     }
     // For the test above only; the copy itself writes `dest`.
     const sourceIsFolder = fs.statSync(realSource).isDirectory();
-    const wasThere = fs.existsSync(dest);
+    // lstat, not exists: a link that leads nowhere is an entry of the user's too.
+    let wasThere = true;
+    try { fs.lstatSync(dest); } catch { wasThere = false; }
 
     if (isAsyncMode(context)) {
       return Either.right(createPromise((async () => {
