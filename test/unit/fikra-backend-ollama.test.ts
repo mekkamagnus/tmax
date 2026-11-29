@@ -5035,14 +5035,14 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
       const ed = await armed();
       mkdirSync(inRepo("reald163"));
       writeFileSync(inRepo("reald163", "target.txt"), "OLD\n");
-      // The path the model spells: a folder link, then a file link, then another.
       execFileSync("ln", ["-s", "target.txt", inRepo("reald163", "step1.txt")]);
-      execFileSync("ln", ["-s", "reald163/step1.txt", "linkd163d.txt"]);
+      execFileSync("ln", ["-s", "step1.txt", inRepo("reald163", "step2.txt")]);
       execFileSync("ln", ["-s", "reald163", "linkd163"]);
       e(ed, '(fikra/chat/fikra-turn-send "edit down links to a held file")');
-      await editAndWait(ed, 809, "linkd163/step1.txt", "NEW\n", "[ckpt main/1-a2");
+      // The path the model spells: a folder link, a file link, then another.
+      await editAndWait(ed, 809, "linkd163/step2.txt", "NEW\n", "[ckpt main/1-a2");
       expect(readFileSync(inRepo("reald163", "target.txt"), "utf8")).toBe("NEW\n");
-      const row = rowOf(ed, "linkd163/step1.txt");
+      const row = rowOf(ed, "linkd163/step2.txt");
       expect(row).toContain("[ckpt main/1-a2 ✓]");
       expect(row).not.toContain("not held");
       // The pair names the file that changed.
@@ -5052,7 +5052,7 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
       expect(statusOf(ed)).toContain("action reverted");
       expect(readFileSync(inRepo("reald163", "target.txt"), "utf8")).toBe("OLD\n");
       expect(readlinkSync(inRepo("reald163", "step1.txt"))).toBe("target.txt");
-      expect(readlinkSync(inRepo("linkd163d.txt"))).toBe("reald163/step1.txt");
+      expect(readlinkSync(inRepo("reald163", "step2.txt"))).toBe("step1.txt");
       expect(readlinkSync(inRepo("linkd163"))).toBe("reald163");
       expect(readFileSync(inRepo("foreign163e.txt"), "utf8")).toContain("FOREIGN-163");
     });
@@ -5181,6 +5181,163 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     e(ed, REVERT);
     expect(statusOf(ed)).toContain("action reverted");
     expect(existsSync(inRepo("h163-unread.txt"))).toBe(false);
+  }, 90000);
+
+  // ── grading round 2 of this review ──
+  // Two hooks at once: one ref's transaction runs one action, another ref's another.
+  const withTwoRefHooks = async (first: [string, string], second: [string, string], body: () => Promise<void>): Promise<void> => {
+    const repo = process.cwd();
+    const hooks = join(repo, ".git", "r163-hooks");
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, "reference-transaction"), [
+      "#!/bin/sh",
+      "while read old new ref; do",
+      '  case "$ref" in',
+      '    "' + first[0] + '") ' + first[1] + " ;;",
+      '    "' + second[0] + '") ' + second[1] + " ;;",
+      "  esac",
+      "done",
+      "exit 0",
+      "",
+    ].join("\n"));
+    chmodSync(join(hooks, "reference-transaction"), 0o755);
+    execFileSync("git", ["config", "core.hooksPath", hooks], { cwd: repo });
+    try {
+      await body();
+    } finally {
+      rmSync(hooks, { recursive: true, force: true });
+      try {
+        execFileSync("git", ["config", "--unset", "core.hooksPath"], { cwd: repo, stdio: "ignore" });
+      } catch {
+        /* already unset */
+      }
+    }
+  };
+  const eventsOf = (thread = "main"): string => {
+    const file = inRepo(".tmax", "fikra", "threads", thread, "events.jsonl");
+    return existsSync(file) ? readFileSync(file, "utf8") : "";
+  };
+
+  // CLASS 1 — total: no answer reaches a function that needs another kind.
+  test("the link's target is removed between the capture and the check: no throw, the edit is not held, nothing is recorded (r163)", async () => {
+    // The post tree was taken when the hook runs; the check comes after it.
+    await withRefHook("refs/fikra/main/1-a2", "rm -f target163g.txt", async () => {
+      const ed = await armed();
+      writeFileSync(inRepo("target163g.txt"), "OLD\n");
+      execFileSync("ln", ["-s", "target163g.txt", "link163g.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a link whose target then disappears")');
+      await editAndWait(ed, 815, "link163g.txt", "NEW\n", "not held");
+      expect(rowOf(ed, "link163g.txt")).toContain("[ckpt main/1-a2 — not held]");
+      expect(statusOf(ed)).not.toContain("string=");
+      expect(noPairRecorded()).toBe("");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("no action");
+    });
+  }, 90000);
+
+  test("the folder of a new file is removed between the capture and the check: no throw, the edit is not held, nothing is recorded (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a2", "rm -rf folder163", async () => {
+      const ed = await armed();
+      e(ed, '(fikra/chat/fikra-turn-send "edit a file in a folder that then disappears")');
+      await editAndWait(ed, 816, "folder163/new.txt", "NEW\n", "not held");
+      expect(rowOf(ed, "folder163/new.txt")).toContain("[ckpt main/1-a2 — not held]");
+      expect(noPairRecorded()).toBe("");
+      expect(existsSync(inRepo("folder163"))).toBe(false);
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("no action");
+    });
+  }, 90000);
+
+  test("a link turned elsewhere before the write and back before the check: the file first written is the one judged — the edit is not held (r163)", async () => {
+    // The pre capture's hook moves the link; the write goes through it to the
+    // OTHER file; the post capture's hook puts the link back.
+    await withTwoRefHooks(["refs/fikra/main/1-a1", "ln -sfn b163h.txt link163h.txt"], ["refs/fikra/main/1-a2", "ln -sfn a163h.txt link163h.txt"], async () => {
+      const ed = await armed();
+      writeFileSync(inRepo("a163h.txt"), "A\n");
+      writeFileSync(inRepo("b163h.txt"), "B\n");
+      execFileSync("ln", ["-s", "a163h.txt", "link163h.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a link that moves twice")');
+      await editAndWait(ed, 817, "link163h.txt", "NEW\n", "not held");
+      expect(readFileSync(inRepo("b163h.txt"), "utf8")).toBe("NEW\n");
+      expect(readFileSync(inRepo("a163h.txt"), "utf8")).toBe("A\n");
+      expect(rowOf(ed, "link163h.txt")).toContain("[ckpt main/1-a2 — not held]");
+      expect(noPairRecorded()).toBe("");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("no action");
+    });
+  }, 90000);
+
+  test("the guard: whatever fails after the captures is said on the action — never a throw, never an unqualified mark (r163)", async () => {
+    const ed = await armed();
+    // A call the verdict cannot survive — a path of no kind reaches the
+    // primitives, which refuse it — inside the decision, where nothing may
+    // throw past the post capture. (What it answers is not the point; that
+    // it answers, and says so, is.)
+    e(ed, `(require-module fikra/backend-ollama) (fikra/backend-ollama/fikra-ollama-edit-decide "act-163-probe" "x163.txt" nil "x163.txt" "refs/fikra/main/1-a1" "refs/fikra/main/1-a2")`);
+    // …and the same failure made to throw by hand is a throw: the guard is what catches it.
+    expect(() => e(ed, '(file-symlink-p nil)')).toThrow();
+    expect(statusOf(ed)).toContain("could NOT be verified");
+    expect(eventsOf()).toContain('"qual":"not verified"');
+    expect(eventsOf()).toContain("act-163-probe");
+    // A tree git cannot be asked about is not held — not "unchanged".
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-probe2" "x163.txt" "${join(process.cwd(), "x163.txt")}" "no-such-163.txt" "refs/fikra/main/1-a1" "refs/fikra/main/no-such-ref")`);
+    expect(statusOf(ed)).toContain("NOT revertable");
+    expect(eventsOf()).not.toContain('"qual":"changed nothing"');
+  }, 90000);
+
+  // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
+  test("an edit that writes the file's existing content changed nothing: no pair, said so — and the foreign file of the window survives a revert (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163i.txt", async () => {
+      const ed = await armed();
+      writeFileSync(inRepo("base163.txt"), "SAME\n");
+      e(ed, '(fikra/chat/fikra-turn-send "write what is already there")');
+      await editAndWait(ed, 818, "base163.txt", "SAME\n", "changed nothing");
+      const row = rowOf(ed, "base163.txt");
+      expect(row).toContain("[ckpt main/1-a2 — changed nothing]");
+      expect(row).not.toContain("✓]");
+      expect(noPairRecorded()).toBe("");
+      expect(readFileSync(inRepo("base163.txt"), "utf8")).toBe("SAME\n");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("no action");
+      expect(readFileSync(inRepo("foreign163i.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
+  test("the same with nothing else in the window: changed nothing, no pair, and a restart offers no action (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("base163j.txt"), "SAME\n");
+    e(ed, '(fikra/chat/fikra-turn-send "write what is already there, alone")');
+    await editAndWait(ed, 819, "base163j.txt", "SAME\n", "changed nothing");
+    expect(rowOf(ed, "base163j.txt")).toContain("[ckpt main/1-a2 — changed nothing]");
+    expect(noPairRecorded()).toBe("");
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toMatch(/no action/);
+    expect(readFileSync(inRepo("base163j.txt"), "utf8")).toBe("SAME\n");
+  }, 90000);
+
+  test("guard: an edit that changes a file's CONTENT is held although the name is the same — a new file, and an existing one with other content (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("old163.txt"), "OLD\n");
+    e(ed, '(fikra/chat/fikra-turn-send "a new file, and an old one with other content")');
+    fireEdit(ed, 820, "new163.txt", "NEW\n");
+    await until(ed, "(buffer-text)", "[ckpt main/1-a2", 120);
+    await settleRefireFrom(ed, "820", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    e(ed, '(fikra/chat/fikra-turn-send "and the old one")');
+    fireEdit(ed, 821, "old163.txt", "OTHER\n");
+    await until(ed, "(buffer-text)", "[ckpt main/2-a2", 120);
+    await settleRefireFrom(ed, "821", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(rowOf(ed, "new163.txt")).toContain("[ckpt main/1-a2 ✓]");
+    expect(rowOf(ed, "old163.txt")).toContain("[ckpt main/2-a2 ✓]");
+    // Two pairs; the latest is reverted first, then the other.
+    const lines = noPairRecorded().trim().split("\n");
+    expect(lines).toHaveLength(2);
+    e(ed, REVERT);
+    expect(readFileSync(inRepo("old163.txt"), "utf8")).toBe("OLD\n");
+    e(ed, REVERT);
+    expect(existsSync(inRepo("new163.txt"))).toBe(false);
   }, 90000);
 
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
