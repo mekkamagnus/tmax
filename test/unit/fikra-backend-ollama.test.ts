@@ -5340,6 +5340,22 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(existsSync(inRepo("new163.txt"))).toBe(false);
   }, 90000);
 
+  test("after a restart, an edit made through a file link is still held by the file it changed — reverted precisely, the foreign file survives (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163k.txt", async () => {
+      const ed = await armed();
+      writeFileSync(inRepo("target163k.txt"), "OLD\n");
+      execFileSync("ln", ["-s", "target163k.txt", "link163k.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a link, then a restart")');
+      await editAndWait(ed, 822, "link163k.txt", "NEW\n", "[ckpt main/1-a2");
+      e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("action reverted");
+      expect(readFileSync(inRepo("target163k.txt"), "utf8")).toBe("OLD\n");
+      expect(readlinkSync(inRepo("link163k.txt"))).toBe("target163k.txt");
+      expect(readFileSync(inRepo("foreign163k.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
   // own git tree — DELAYED (an async bash holds the round between two
   // edits, so its marker lands after the first edit's and before the
