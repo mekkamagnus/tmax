@@ -172,8 +172,8 @@ pre-to-post change — git-apply restores it).")
 (defvar fikra-ollama-action-posts (list)
   "r142: the action post-refs newest-first (the revert target picker).")
 (defvar fikra-ollama-actions-loaded (hashmap)
-  "r163: the threads whose durable actions were READ this session (thread
-id → t). A thread is read when it is first asked for an action to revert,
+  "r163: the saved-actions files that were READ this session (the file's
+path → t). A thread is read when it is first asked for an action to revert,
 whatever other threads have in memory; a thread whose file could not be
 read is not in here, so it is asked again next time.")
 (defvar fikra-ollama-turn-home nil
@@ -1942,28 +1942,28 @@ thread's history is KNOWN (it was read, or there is none); nil when the
 file is there and could not be read (read-file-content answers nil for a
 file that is not text or may not be read): nothing is marked, the thread
 is asked again next time, and nothing in memory is taken for its whole
-history."
-  (let ((thread (fikra/thread/fikra-thread-current)))
-    (if (hashmap-get fikra-ollama-actions-loaded thread)
+history. The thread is known by its file's path: a history belongs to a
+thread in one project. A file that is not there marks nothing either —
+the thread is asked again next time (one existence check), so an
+existence the editor could not make sure of is never taken for good."
+  (let ((file (fikra-ollama-actions-file)))
+    (if (hashmap-get fikra-ollama-actions-loaded file)
       t
-      (condition-case nil
-        (let ((file (fikra-ollama-actions-file)))
-          (if (file-exists-p file)
-            (let ((text (read-file-content file)))
-              (if (stringp text)
-                (progn
-                  (if (> (length text) 0)
-                    (fikra-ollama-load-action-lines (reverse (string-split text (hex-decode "0a"))))
-                    nil)
-                  (keymap-mutable-set! fikra-ollama-actions-loaded thread t)
-                  t)
-                ;; There, and not text: unknown.
-                nil))
-            ;; Nothing saved. Nothing is marked: the thread is asked again
-            ;; next time (one existence check), so an existence the editor
-            ;; could not make sure of is never taken for good.
-            t))
-        (error () nil)))))
+      (if (file-exists-p file)
+        (condition-case nil
+          (let ((text (read-file-content file)))
+            (if (stringp text)
+              (progn
+                (if (> (length text) 0)
+                  (fikra-ollama-load-action-lines (reverse (string-split text (hex-decode "0a"))))
+                  nil)
+                (keymap-mutable-set! fikra-ollama-actions-loaded file t)
+                t)
+              ;; There, and not text: unknown.
+              nil))
+          (error () nil))
+        ;; Nothing saved.
+        t))))
 
 ;; r150: the restart-simulation accessor (pairs + stack wiped).
 (defun fikra-ollama-action-state-reset ()
