@@ -325,3 +325,78 @@ describe("#298: what the editor cannot use is not erased (grading round 2)", () 
     expect(saved.status).toBe(42); // still not the editor's to erase
   });
 });
+
+describe("#298: what the editor cannot use survives every writer, and a field the editor writes is written (grading round 3)", () => {
+  const wrong: Record<string, unknown> = { id: "main", status: 42, backend: 7, archived: "yes", trust: "x", workflow: 3 };
+
+  test("red first: the background writer of the session id keeps the wrong-kind values on disk", async () => {
+    // A backend's session-id event writes the record from its own callback context, through
+    // a second writer — not through fikra-thread-save.
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...wrong, "context-dir": a });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(str(editor, '(fikra/thread/fikra-thread-set-session-id-for "main" "sess-1")').trim()).toBe("sess-1");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved["session-id"]).toBe("sess-1"); // what it wrote
+    for (const [field, value] of Object.entries(wrong)) {
+      if (field === "id") continue;
+      expect(saved[field], field).toEqual(value); // …and nothing else was erased
+    }
+  });
+
+  test("red first: a field the editor CLEARS is cleared — setting it to nil does not bring the unusable value back", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...wrong, "context-dir": a });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-set-field "workflow" nil)');
+    e(editor, '(fikra/thread/fikra-thread-set-field "backend" nil)');
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved.workflow ?? null).toBe(null);
+    expect(saved.backend ?? null).toBe(null);
+    expect(saved.status).toBe(42); // untouched fields keep theirs
+    expect(saved.trust).toBe("x");
+  });
+
+  test("red first: archiving a thread clears a workflow label the editor could not use", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { id: "main", "context-dir": a });
+    writeRecord(record(a, "fix-1"), { id: "fix-1", "context-dir": a, workflow: 42, backend: "codex" });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(str(editor, '(fikra/thread/fikra-thread-focus "fix-1")').trim()).toBe("fix-1");
+    expect(e(editor, "(fikra/thread/fikra-thread-archive)").type).not.toBe("nil");
+    const saved = JSON.parse(readFileSync(record(a, "fix-1"), "utf8"));
+    expect(saved.archived).toBe(true);
+    expect(saved.workflow ?? null).toBe(null); // an archived workflow thread must never route again
+    expect(saved.backend).toBe("codex");
+  });
+
+  test("guard: a status the editor sets, a turn it counts and a time it stamps are written — and the others kept", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...wrong, "context-dir": a, "last-at": "yesterday", "turn-count": "many" });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, "(fikra/thread/fikra-thread-turn-begin)");
+    e(editor, '(fikra/thread/fikra-thread-turn-end "completed")');
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved.status).toBe("idle"); // the editor's state machine
+    expect(saved["turn-count"]).toBe(1);
+    expect(typeof saved["last-at"]).toBe("number");
+    expect(saved.backend).toBe(7);
+    expect(saved.archived).toBe("yes");
+    expect(saved.trust).toBe("x");
+    expect(saved.workflow).toBe(3);
+  });
+});
