@@ -5279,10 +5279,13 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(statusOf(ed)).toContain("could NOT be verified");
     expect(eventsOf()).toContain('"qual":"not verified"');
     expect(eventsOf()).toContain("act-163-probe");
-    // A tree git cannot be asked about is not held — not "unchanged".
-    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-probe2" "x163.txt" "${join(process.cwd(), "x163.txt")}" "no-such-163.txt" "refs/fikra/main/1-a1" "refs/fikra/main/no-such-ref")`);
-    expect(statusOf(ed)).toContain("NOT revertable");
+    // A tree git cannot be asked about is neither held nor known absent: "not
+    // verified" — never "not held" (which claims to know), never "unchanged".
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-probe2" "x163.txt" "${join(process.cwd(), "x163.txt")}" "x163.txt" "refs/fikra/main/1-a1" "refs/fikra/main/no-such-ref")`);
+    expect(statusOf(ed)).toContain("could NOT be verified");
+    expect(eventsOf()).toContain('"qual":"not verified"');
     expect(eventsOf()).not.toContain('"qual":"changed nothing"');
+    expect(eventsOf()).not.toContain('"qual":"not held"');
   }, 90000);
 
   // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
@@ -5354,6 +5357,148 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
       expect(readlinkSync(inRepo("link163k.txt"))).toBe("target163k.txt");
       expect(readFileSync(inRepo("foreign163k.txt"), "utf8")).toContain("FOREIGN-163");
     });
+  }, 90000);
+
+  // ── grading round 3 of this review ──
+  /** The focused thread's saved-actions file — read at CALL time: the test's repository
+   *  is the working directory then (a value bound when the file loads would name this
+   *  worktree instead). */
+  const actionsFile = (): string => inRepo(".tmax", "fikra", "threads", "main", "actions.jsonl");
+  /** Make the saved-actions file impossible to append to: a folder in its place. */
+  const blockActionsFile = (): void => {
+    mkdirSync(actionsFile(), { recursive: true });
+  };
+  const fireBash = (ed2: Editor, id: number, command: string): void => {
+    const callSpec = { function: { name: "bash", arguments: { command } } };
+    e(ed2, `(fikra/backend-ollama/fikra-backend-ollama-seed ${id} "live")`);
+    e(ed2, `(fikra/backend-ollama/fikra-backend-ollama-http-filter ${id} "${hex(JSON.stringify({ message: { role: "assistant", content: "", tool_calls: [callSpec] } }))}")`);
+    e(ed2, `(fikra-http-complete ${id} 200 "${hex("{}")}")`);
+  };
+  /** A bash tool call that is an ORDINARY mutation (a `>` redirect would park at the approval gate). */
+  const callBash = (ed2: Editor, id: number, command: string): string => {
+    const before = String(e(ed2, "(fikra/backend-ollama/fikra-ollama-latest-id-get)").value);
+    fireBash(ed2, id, command);
+    return before;
+  };
+
+  // CLASS 1 — an action's row says what is true after any failure on its path.
+  test("the saved-actions file cannot be written: an EDIT's row says the action is not saved for a restart — it is revertable in this session, and gone after one (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("base163m.txt"), "OLD\n");
+    blockActionsFile();
+    e(ed, '(fikra/chat/fikra-turn-send "an edit whose record cannot be saved")');
+    await editAndWait(ed, 823, "base163m.txt", "NEW\n", "base163m.txt");
+    const row = rowOf(ed, "base163m.txt");
+    expect(row).toContain("[ckpt main/1-a2 — not saved for restart]");
+    expect(row).not.toContain("✓]");
+    // (The status line is the turn's again by now; the row and the event log keep the word.)
+    expect(eventsOf()).toContain('"qual":"not saved for restart"');
+    expect(readFileSync(inRepo("base163m.txt"), "utf8")).toBe("NEW\n");
+    expect(lstatSync(actionsFile()).isDirectory()).toBe(true); // nothing could be saved there
+    // In memory: the action reverts now.
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(readFileSync(inRepo("base163m.txt"), "utf8")).toBe("OLD\n");
+    // On disk: nothing was saved — a restart has nothing to offer.
+    rmSync(actionsFile(), { recursive: true, force: true });
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("no action");
+    expect(readFileSync(inRepo("base163m.txt"), "utf8")).toBe("OLD\n");
+  }, 90000);
+
+  test("the same for a BASH action: the row is qualified, and the action reverts in this session (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("base163p.txt"), "BASE\n");
+    blockActionsFile();
+    e(ed, '(fikra/chat/fikra-turn-send "a command whose record cannot be saved")');
+    const before = callBash(ed, 824, "cp base163p.txt bash163.txt");
+    await until(ed, "(buffer-text)", "not saved for restart", 120);
+    await settleRefireFrom(ed, before, "written");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(existsSync(inRepo("bash163.txt"))).toBe(true);
+    const row = strip(String(e(ed, "(buffer-text)").value)).split("\n").find((l) => l.includes("⚙ bash") && l.includes("[ckpt")) ?? "";
+    expect(row).toContain("[ckpt main/1-a2 — not saved for restart]");
+    expect(row).not.toContain("✓]");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo("bash163.txt"))).toBe(false);
+    rmSync(actionsFile(), { recursive: true, force: true });
+  }, 90000);
+
+  test("guard: with the file writable, the next action's row is an unqualified check mark and its line is on disk (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("base163n.txt"), "OLD\n");
+    e(ed, '(fikra/chat/fikra-turn-send "an edit whose record can be saved")');
+    await editAndWait(ed, 825, "base163n.txt", "NEW\n", "[ckpt main/1-a2");
+    const row = rowOf(ed, "base163n.txt");
+    expect(row).toContain("[ckpt main/1-a2 ✓]");
+    expect(row).not.toContain("not saved");
+    expect(noPairRecorded()).toMatch(/^refs\/fikra\/main\/1-a2 /);
+  }, 90000);
+
+  // CLASS 2 — every action path handed to git is a literal path.
+  test("files whose names git would read as pathspec magic are held and reverted LITERALLY — a bystander their pattern would match is never touched (r163)", async () => {
+    const ed = await armed();
+    // A bystander for each pattern: "a*b.txt" and "a?b.txt" would match "axb.txt"; "a[b.txt"
+    // would match "a b.txt"; ":(icase)name163.txt" would match "Name163.txt"; ":(glob)*" them all.
+    const bystanders = ["axb.txt", "a b.txt", "Name163.txt", "plain163.txt"];
+    for (const bystander of bystanders) writeFileSync(inRepo(bystander), "KEEP\n");
+    const names = [":(glob)*", ":(icase)name163.txt", ":name163.txt", "a*b.txt", "a?b.txt", "a[b.txt"];
+    let id = 826;
+    for (const [n, name] of names.entries()) {
+      e(ed, '(fikra/chat/fikra-turn-send "edit a file git would read as a pattern")');
+      fireEdit(ed, id, name, "NEW\n");
+      await until(ed, "(buffer-text)", `[ckpt main/${n + 1}-a2`, 120);
+      await settleRefireFrom(ed, String(id), "done");
+      expect(await untilStatus(ed, "idle", 80), name).toBe("idle");
+      id += 1;
+      expect(rowOf(ed, name), name).toMatch(/\[ckpt main\/\d+-a2 ✓\]/);
+      expect(rowOf(ed, name), name).not.toContain("not held");
+      expect(readFileSync(inRepo(name), "utf8"), name).toBe("NEW\n");
+      // The write itself touched nothing else.
+      for (const bystander of bystanders) expect(readFileSync(inRepo(bystander), "utf8"), `${name}: ${bystander}`).toBe("KEEP\n");
+    }
+    // A later write by the user on two bystanders: no revert may touch them or refuse for them.
+    writeFileSync(inRepo("axb.txt"), "USER\n");
+    writeFileSync(inRepo("plain163.txt"), "USER\n");
+    for (const name of [...names].reverse()) {
+      e(ed, REVERT);
+      expect(statusOf(ed), name).toContain("action reverted");
+      expect(existsSync(inRepo(name)), `${name} after its revert`).toBe(false);
+    }
+    expect(readFileSync(inRepo("axb.txt"), "utf8")).toBe("USER\n");
+    expect(readFileSync(inRepo("plain163.txt"), "utf8")).toBe("USER\n");
+    expect(readFileSync(inRepo("a b.txt"), "utf8")).toBe("KEEP\n");
+    expect(readFileSync(inRepo("Name163.txt"), "utf8")).toBe("KEEP\n");
+  }, 180000);
+
+  test("the same after a restart (the pair read from disk), and for a BASH action whose paths come from the tree difference (r163)", async () => {
+    const ed = await armed();
+    for (const bystander of ["axb.txt", "Name163.txt"]) writeFileSync(inRepo(bystander), "KEEP\n");
+    e(ed, '(fikra/chat/fikra-turn-send "edit a file git would read as a pattern, then a restart")');
+    await editAndWait(ed, 832, ":(glob)*", "NEW\n", "[ckpt main/1-a2");
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo(":(glob)*"))).toBe(false);
+    expect(readFileSync(inRepo("axb.txt"), "utf8")).toBe("KEEP\n");
+    expect(readFileSync(inRepo("Name163.txt"), "utf8")).toBe("KEEP\n");
+    // A bash action that makes such a file beside a plain one: its revert restores
+    // exactly the tree difference of the window.
+    e(ed, '(fikra/chat/fikra-turn-send "a command that makes a file git would read as a pattern")');
+    const before = callBash(ed, 833, "cp axb.txt ':(glob)*' ; cp axb.txt plain163.txt");
+    await until(ed, "(buffer-text)", "[ckpt main/2-a2", 120);
+    await settleRefireFrom(ed, before, "written");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(existsSync(inRepo(":(glob)*"))).toBe(true);
+    expect(existsSync(inRepo("plain163.txt"))).toBe(true);
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo(":(glob)*"))).toBe(false);
+    expect(existsSync(inRepo("plain163.txt"))).toBe(false);
+    expect(readFileSync(inRepo("axb.txt"), "utf8")).toBe("KEEP\n");
+    expect(readFileSync(inRepo("Name163.txt"), "utf8")).toBe("KEEP\n");
   }, 90000);
 
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
