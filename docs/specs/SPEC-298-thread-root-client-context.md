@@ -79,7 +79,11 @@ ADR-0292.)
   ONE way (`fikra-thread-state-set!`), and that write forgets the kept
   value — a field the editor clears is cleared; and ONE function writes
   a record (`fikra-thread-write-record`), for the save and for the
-  session-id writer alike.
+  session-id writer alike. "The editor did not write the field" is
+  judged against the value the LOAD left there, after its own
+  adjustments: the clearing of a legacy record's context is the load's
+  doing, so a context of the wrong kind stays on disk as it was found
+  too.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 

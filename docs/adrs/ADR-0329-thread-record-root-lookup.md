@@ -227,3 +227,7 @@ this ADR states:
   field brought the kept value back; and one function writes a record
   (`fikra-thread-write-record`) — the session-id writer had a list of
   its own and erased the kept values.
+  The reference for "the editor did not write this field" is the value
+  the load left there, after the load's own adjustments (the next round:
+  a context of the wrong kind was erased, because the legacy branch
+  clears the seeded context).
