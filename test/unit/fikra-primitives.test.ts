@@ -13,6 +13,55 @@ function createState() {
   });
 }
 
+// ── json-duplicate-keys (#298) ─────────────────────────────────────────
+// JSON.parse keeps the last value of a key that is written twice, so json-read-from-string
+// cannot show the other. The door of a thread record asks the text first.
+
+describe("json-duplicate-keys", () => {
+  const api = createEditorAPI(createState());
+  const duplicateKeys = expectDefined(api.get("json-duplicate-keys"));
+
+  /** The paths the primitive answers for a JSON text: each a list of the keys that lead
+   *  to a key that is written twice. */
+  const pathsOf = (text: string): string[][] => {
+    const answer = expectRight(duplicateKeys([createString(text)]));
+    return answer.type === "nil" ? [] : (answer.value as any[]).map((path) => (path.value as any[]).map((key) => String(key.value)));
+  };
+
+  test("the path of a key that is written twice, in either order of the values", () => {
+    expect(pathsOf('{"backend":"claude","backend":42}')).toEqual([["backend"]]);
+    expect(pathsOf('{"backend":42,"backend":"claude"}')).toEqual([["backend"]]);
+    expect(pathsOf('{"a":1,"b":2,"a":3,"a":4}')).toEqual([["a"], ["a"]]);
+    expect(pathsOf('{"a":{"b":1,"b":2}}')).toEqual([["a", "b"]]);
+    // An array adds nothing to the path.
+    expect(pathsOf('{"approval-allow-list":[{"tool":"t","tool":"u","scope":"s"}]}')).toEqual([["approval-allow-list", "tool"]]);
+    expect(pathsOf('{"x":[[{"a":1,"a":2}]]}')).toEqual([["x", "a"]]);
+  });
+
+  test("nothing for a text without a key twice", () => {
+    expect(pathsOf('{"type":"text","content":"hello"}')).toEqual([]);
+    expect(pathsOf('{"a":{"a":1},"b":[{"a":1},{"a":2}]}')).toEqual([]);
+    expect(pathsOf('[["a",1],["a",2]]')).toEqual([]); // an array of pairs is not an object
+    expect(pathsOf('"a": 1')).toEqual([]);
+  });
+
+  test("nothing — never an error — for a text that is not JSON, and for no string", () => {
+    expect(pathsOf("")).toEqual([]);
+    expect(pathsOf("{")).toEqual([]);
+    expect(pathsOf("not json")).toEqual([]);
+    expect(expectRight(duplicateKeys([createNumber(42)])).type).toBe("nil");
+  });
+
+  test("the reader keeps the last value: the tree alone takes a record the text refuses", () => {
+    const jsonParse = expectDefined(api.get("json-read-from-string"));
+    const parsed = expectRight(jsonParse([createString('{"backend":42,"backend":"claude"}')]));
+    // The tree shows ONE value for the key, and it is a good one.
+    const backend = (parsed.value as any[]).find((pair: any) => String(pair.value[0].value) === "backend");
+    expect(String(backend.value[1].value)).toBe("claude");
+    expect(pathsOf('{"backend":42,"backend":"claude"}')).toEqual([["backend"]]);
+  });
+});
+
 // ── json-read-from-string ─────────────────────────────────────────────
 
 describe("json-read-from-string", () => {

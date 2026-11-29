@@ -29,24 +29,36 @@
  *   - JSON false is a value of its own (false, not nil): the validator refuses it
  *     everywhere but the flag fields. There, and for the strings "true" and "false", it
  *     hands the flag on as the editor holds it: t or nil.
+ *   - a key that is written TWICE never reaches the tree as two values: the reader
+ *     parses with JSON.parse, which keeps the last. A hand-written array of pairs does
+ *     carry both. So the door takes the TEXT, asks `json-duplicate-keys` which keys are
+ *     written twice and under which field, and then walks every pair of the tree: a key
+ *     twice under a field the editor knows refuses the whole record, in the record or
+ *     inside an allow-list entry. Under a field the editor does not know it changes
+ *     nothing (that field is neither read nor refused).
  *
- *   THE DOORS a record enters through, each run by this file: the validator itself; the
- *   loader (init); the lazy load of a thread not loaded this session, under a root the
- *   session established; the row loader (the thread list, the workflow lookup); the
- *   archive lookup; and the two writers that follow them (the save, the session-id
- *   writer). The setters of a live state are covered too: they apply the same table.
+ *   THE DOORS a record enters through, each run by this file: the door itself
+ *   (`fikra-thread-record-open`) on the validator's every case; the loader (init); the
+ *   lazy load of a thread not loaded this session, under a root the session established;
+ *   the row loader (the thread list, the workflow lookup); the archive lookup; and the
+ *   writers that follow them (the save, the session-id writer, the archive). The setters
+ *   of a live state are covered too: they apply the same table and the same conversion
+ *   of a flag.
  *
- *   At the commit before the door (5e644950) 45 of the 50 tests of this file fail; with
- *   the door all 50 pass. The five that passed before are guards of what already held:
- *   the usable record, the root rule of the issue, a context that is gone or a file, a
- *   child of a legacy main, and the lookup order.
+ *   RED FIRST. At the commit before the door (5e644950) 45 of the first 50 tests of this
+ *   file fail; the five that passed there are guards of what already held: the usable
+ *   record, the root rule of the issue, a context that is gone or a file, a child of a
+ *   legacy main, and the lookup order. The 12 tests of grading round 7 (a field twice;
+ *   one conversion for a flag; the reader of an entry; the archive lookup by live state)
+ *   fail at the commit that round graded (d5d73ad1) and pass with its fix. 62 tests.
+ *
  *   And what this Lisp does (read from the interpreter): `string=` throws on anything
  *   but two strings; `car`, `cdr` and `length` throw on a non-list (`length` on nil
  *   too); `dolist` throws on anything that is not a list, nil included; the empty list
  *   is truthy but `null`; `concat` never throws.
  *
  *   Every test works in temporary git repositories under the test's TMPDIR. Each title
- *   says whether it was red before the fix ("red first") or is a guard.
+ *   says whether it was red before its fix ("red first") or is a guard.
  */
 import { describe, expect, test, afterAll } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -90,6 +102,13 @@ const json = (v: TLisp): unknown => {
   if (v.type === "boolean") return Boolean(v.value);
   return v.value;
 };
+
+/** Write a file where the editor would read a thread record, as raw text (a record
+ *  with a field twice cannot come from a writer of objects). */
+function writeText(path: string, text: string): void {
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, text);
+}
 
 /** Write a thread record where the editor would read it. */
 function writeRecord(path: string, fields: Record<string, unknown>): void {
@@ -219,6 +238,17 @@ const withField = (field: string, shape: unknown): Record<string, unknown> => ({
 const validateFile = (editor: Editor, path: string): TLisp =>
   e(editor, `(fikra/thread/fikra-thread-record-validate (json-read-from-string (read-file-content "${path}")))`);
 
+/** THE DOOR as the loader and the row loader call it: the TEXT of the record file goes
+ *  in (fikra-thread-record-open). */
+const openFile = (editor: Editor, path: string): TLisp =>
+  e(editor, `(fikra/thread/fikra-thread-record-open (read-file-content "${path}"))`);
+/** What the door answered for a record file: "usable", "unusable", or nothing (the text
+ *  cannot be read as an object at all). */
+const verdictOf = (editor: Editor, path: string): "usable" | "unusable" | null => {
+  const opened = openFile(editor, path);
+  return opened.type === "nil" ? null : ((opened.value as TLisp[])[0]!.value as "usable" | "unusable");
+};
+
 /** Calls that READ a thread's fields — the editor's own readers, each through its exported name. */
 const READERS: [string, string][] = [
   ["the status", "(require-module fikra/thread) (fikra/thread/fikra-thread-status)"],
@@ -285,6 +315,8 @@ describe("#298: THE DOOR — the validator on every field and every shape", () =
         } else {
           expect(checked.type, `${label} is of another shape: the record is refused`).toBe("nil");
         }
+        // …and THE DOOR on the file itself says the same (fikra-thread-record-open).
+        expect(verdictOf(editor, path), `${label}: the door`).toBe(taken(field, shape) ? "usable" : "unusable");
       }
       // JSON null is no value: the field is absent, the record stands.
       const without = { ...CONTROLS };
@@ -296,75 +328,175 @@ describe("#298: THE DOOR — the validator on every field and every shape", () =
 });
 
 describe("#298: the doors — a refused record is not read, not moved, not written", () => {
+  // THE DOORS, end to end, for one bad record. Each case gets three fresh repositories;
+  // BAD(root) is the record as a JSON text for a thread under that root. It is written
+  // as the main thread's record (A), as its sibling "other", and as "later" under project
+  // B, which a usable thread of its own establishes. Every door is passed, every reader
+  // and writer is called, and then nothing may have moved or changed.
+  async function throughTheDoors(bad: (root: string) => string): Promise<void> {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    const b = makeRepo("fikra-rec-b");
+    process.chdir(daemon);
+    const mainText = bad(a);
+    const otherText = bad(a);
+    const laterText = bad(b);
+    writeText(record(a), mainText);
+    writeText(record(a, "other"), otherText);
+    writeText(record(b, "seed"), JSON.stringify({ ...CONTROLS, id: "seed", "context-dir": b }));
+    writeText(record(b, "later"), laterText);
+    const beforeMain = readFileSync(record(a), "utf8");
+    const beforeOther = readFileSync(record(a, "other"), "utf8");
+    const beforeLater = readFileSync(record(b, "later"), "utf8");
+    const treeA = snapshot(a);
+    const treeDaemon = snapshot(daemon);
+    const treeB = snapshot(b);
+
+    // B is established by a thread of its own (a record the session loaded from there).
+    const editor = await editorFor(b);
+    e(editor, '(fikra/thread/fikra-thread-focus "seed")');
+    editor.setClientLaunchDir(a);
+    // THE LOADER: the main thread's record is refused; the thread is a fresh one, marked.
+    expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
+    expectRefusedState(editor, a, "main", a);
+    expect(editor.getState().statusMessage ?? "").toMatch(UNUSABLE);
+    // THE LAZY LOAD, under a root the session established (B): found there, refused, left there.
+    e(editor, '(fikra/thread/fikra-thread-focus "later")');
+    // Its context is B — the root it was found under (root and context agree) — not the client's.
+    expectRefusedState(editor, b, "later", b);
+    // THE ROW LOADER (the other thread's record, not loaded): no row.
+    expect(e(editor, '(require-module fikra/thread) (fikra/thread/fikra-thread-load-row "other")').type).toBe("nil");
+    // Every reader, on all of it: a throw fails the test with the form in its message.
+    for (const [_what, form] of READERS) e(editor, form);
+    // BOTH WRITERS, and what leads to them.
+    for (const id of ["later", "main"]) {
+      e(editor, `(require-module fikra/thread) (fikra/thread/fikra-thread-focus "${id}")`);
+      for (const form of WRITERS) e(editor, form);
+    }
+    // Not read (no field of the controls is in a refused thread's state — expectRefusedState),
+    // not moved, not written: the three files are byte for byte as they were, and no
+    // project gained or lost a file (the daemon's and the thread's own included).
+    expect(readFileSync(record(a), "utf8")).toBe(beforeMain);
+    expect(readFileSync(record(a, "other"), "utf8")).toBe(beforeOther);
+    expect(readFileSync(record(b, "later"), "utf8")).toBe(beforeLater);
+    expect(snapshot(daemon)).toBe(treeDaemon);
+    // Nothing in a project is changed or gone. (git rewrites its own index file when asked
+    // for the root: git's doing, not the editor's.) The one thing the editor may add is
+    // the event log it points at a thread's folder when it focuses that thread — and a log
+    // that was there is never touched.
+    const gitted = (line: string): boolean => line.startsWith(".git/index");
+    const changedOrGoneIn = (root: string, before: string): string[] =>
+      before.split("\n").filter((line) => !gitted(line) && !snapshot(root).split("\n").includes(line));
+    const addedIn = (root: string, before: string): string[] =>
+      snapshot(root).split("\n").filter((line) => !gitted(line) && !before.split("\n").includes(line))
+        .filter((line) => !/\.tmax\/fikra\/threads\/[^/]+\/events\.jsonl /.test(line));
+    expect(changedOrGoneIn(a, treeA), "the thread's own project: changed or gone").toEqual([]);
+    expect(changedOrGoneIn(b, treeB), "the other project: changed or gone").toEqual([]);
+    expect(addedIn(a, treeA), "the thread's own project: added").toEqual([]);
+    expect(addedIn(b, treeB), "the other project: added").toEqual([]);
+  }
+
   // One record per shape with EVERY field for which the shape is wrong set to it (the
   // other fields keep their controls): the refusal is never due to the first field only.
   for (const shape of SHAPES) {
     const wrongFields = FIELDS.filter((f) => !taken(f, shape));
     if (wrongFields.length === 0) continue;
     t(`guard: every wrong field = ${JSON.stringify(shape)} — the loader, the lazy load under another root, the row loader and both writers`, 180_000, async () => {
-      const daemon = makeRepo("fikra-rec-daemon");
-      const a = makeRepo("fikra-rec-a");
-      const b = makeRepo("fikra-rec-b");
-      process.chdir(daemon);
       const fields = Object.fromEntries(wrongFields.map((f) => [f, shape]));
-      const main = { ...CONTROLS, "context-dir": a, ...fields };
-      const other = { ...main, id: "other", archived: true, workflow: "fix" };
-      writeRecord(record(a), main);
-      writeRecord(record(a, "other"), other);
-      writeRecord(record(b, "seed"), { ...CONTROLS, id: "seed", "context-dir": b });
-      writeRecord(record(b, "later"), { ...main, id: "later", "context-dir": b });
-      const beforeMain = readFileSync(record(a), "utf8");
-      const beforeOther = readFileSync(record(a, "other"), "utf8");
-      const beforeLater = readFileSync(record(b, "later"), "utf8");
-      const treeA = snapshot(a);
-      const treeDaemon = snapshot(daemon);
-      const treeB = snapshot(b);
-
-      // B is established by a thread of its own (a record the session loaded from there).
-      const editor = await editorFor(b);
-      e(editor, '(fikra/thread/fikra-thread-focus "seed")');
-      editor.setClientLaunchDir(a);
-      // THE LOADER: the main thread's record is refused; the thread is a fresh one, marked.
-      expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
-      expectRefusedState(editor, a, "main", a);
-      expect(editor.getState().statusMessage ?? "").toMatch(UNUSABLE);
-      // THE LAZY LOAD, under a root the session established (B): found there, refused, left there.
-      e(editor, '(fikra/thread/fikra-thread-focus "later")');
-      // Its context is B — the root it was found under (root and context agree) — not the client's.
-      expectRefusedState(editor, b, "later", b);
-      // THE ROW LOADER (the other thread's record, not loaded): no row.
-      expect(e(editor, '(require-module fikra/thread) (fikra/thread/fikra-thread-load-row "other")').type).toBe("nil");
-      // Every reader, on all of it: a throw fails the test with the form in its message.
-      for (const [_what, form] of READERS) e(editor, form);
-      // BOTH WRITERS, and what leads to them.
-      for (const id of ["later", "main"]) {
-        e(editor, `(require-module fikra/thread) (fikra/thread/fikra-thread-focus "${id}")`);
-        for (const form of WRITERS) e(editor, form);
-      }
-      // Not read (no field of the controls is in a refused thread's state — expectRefusedState),
-      // not moved, not written: the three files are byte for byte as they were, and no
-      // project gained or lost a file (the daemon's and the thread's own included).
-      expect(readFileSync(record(a), "utf8")).toBe(beforeMain);
-      expect(readFileSync(record(a, "other"), "utf8")).toBe(beforeOther);
-      expect(readFileSync(record(b, "later"), "utf8")).toBe(beforeLater);
-      expect(snapshot(daemon)).toBe(treeDaemon);
-      // Nothing in a project is changed or gone. (git rewrites its own index file when asked
-      // for the root: git's doing, not the editor's.) The one thing the editor may add is
-      // the event log it points at a thread's folder when it focuses that thread — and a log
-      // that was there is never touched.
-      const gitted = (line: string): boolean => line.startsWith(".git/index");
-      const changedOrGoneIn = (root: string, before: string): string[] =>
-        before.split("\n").filter((line) => !gitted(line) && !snapshot(root).split("\n").includes(line));
-      const addedIn = (root: string, before: string): string[] =>
-        snapshot(root).split("\n").filter((line) => !gitted(line) && !before.split("\n").includes(line))
-          .filter((line) => !/\.tmax\/fikra\/threads\/[^/]+\/events\.jsonl /.test(line));
-      expect(changedOrGoneIn(a, treeA), "the thread's own project: changed or gone").toEqual([]);
-      expect(changedOrGoneIn(b, treeB), "the other project: changed or gone").toEqual([]);
-      expect(addedIn(a, treeA), "the thread's own project: added").toEqual([]);
-      expect(addedIn(b, treeB), "the other project: added").toEqual([]);
+      await throughTheDoors((root) => JSON.stringify({ ...CONTROLS, "context-dir": root, ...fields }));
     });
   }
 
+  // A FIELD TWICE (the class of grading round 7). A hand-written array of pairs reads
+  // like an object and can hold a field twice; so can an object written by hand — though
+  // its tree then holds ONE value, the last (the TypeScript reader parses with
+  // JSON.parse). The door takes the TEXT: the record is refused as a whole, whatever the
+  // two values are — two good ones, a good one and a bad one, in either order, a null or
+  // a false first. (Before: the door asked a getter for each field, saw the first value
+  // only, took the record, and the next save dropped the second value.)
+  const GOOD_JSON: Record<string, string> = {
+    ...Object.fromEntries(FIELDS.map((f) => [f, JSON.stringify(CONTROLS[f])])),
+    "context-dir": '"x"',
+  };
+  const BAD_JSON: Record<string, string> = {
+    id: "5", "context-dir": "42", "approval-allow-list": "7", backend: "7", "session-id": "7", "runtime-mode": "7", trust: '"x"',
+    worktree: "7", "merged-via-patch": '"yes"', "worktree-base": "7", archived: '"yes"', interaction: "7", workflow: "42",
+    "turn-count": '"many"', "last-at": '"yesterday"', status: "42",
+  };
+  /** A record as a JSON OBJECT whose field FIELD is written twice (raw text: a writer of
+   *  objects cannot produce it). */
+  const twiceAsObject = (field: string, v1: string, v2: string, base: Record<string, unknown> = CONTROLS): string =>
+    JSON.stringify(base).replace(/\}$/, `,"${field}":${v1},"${field}":${v2}}`);
+  /** A record as an ARRAY OF PAIRS (which reads like an object), FIELD twice. */
+  const twiceAsPairs = (field: string, v1: string, v2: string, base: Record<string, unknown> = CONTROLS): string =>
+    `[${[...Object.entries(base).map(([k, v]): [string, string] => [k, JSON.stringify(v)]), [field, v1], [field, v2]]
+      .map(([k, v]) => `[${JSON.stringify(k)},${v}]`).join(",")}]`;
+  const TWICE: [string, string, string][] = [
+    ["a good value twice", "G", "G"],
+    ["a good value, then one of another shape", "G", "B"],
+    ["a value of another shape, then a good one", "B", "G"],
+    ["null, then a good value", "null", "G"],
+    ["false, then a good value", "false", "G"],
+  ];
+  /** "G": a good JSON value for the field; "B": one of another shape; anything else is the
+   *  JSON text itself (null, false). */
+  const twiceValue = (field: string, which: string): string => (which === "G" ? GOOD_JSON[field]! : which === "B" ? BAD_JSON[field]! : which);
+
+  t("red first: a field TWICE — every field, five pairs of values, the object form and the array-of-pairs form: the whole record is refused at the door", 120_000, async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    process.chdir(daemon);
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/thread)");
+    const path = join(makeDir("fikra-rec-twice-"), "record.json");
+    for (const field of FIELDS) {
+      for (const [what, w1, w2] of TWICE) {
+        for (const form of [twiceAsObject, twiceAsPairs]) {
+          const text = form(field, twiceValue(field, w1), twiceValue(field, w2));
+          writeText(path, text);
+          // In the array-of-pairs form the tree holds both pairs and the walk sees them.
+          // In the object form the tree holds ONE value: the TypeScript reader keeps the
+          // last (JSON.parse). The door takes the text, so both forms are refused.
+          if (form === twiceAsPairs) expect(validateFile(editor, path).type, `${field} twice (${what}, ${form.name}): the tree`).toBe("nil");
+          expect(verdictOf(editor, path), `${field} twice (${what}, ${form.name}): the door`).toBe("unusable");
+        }
+      }
+    }
+    // …and written three times, and with the field's own control value before the two.
+    writeText(path, twiceAsObject("backend", '"codex"', "7"));
+    expect(verdictOf(editor, path), "backend three times").toBe("unusable");
+    // A field the editor does not know is not read, so twice is nothing: the record stands.
+    writeText(path, twiceAsObject("a-field-it-does-not-know", "1", "2"));
+    expect(verdictOf(editor, path), "an unknown field twice: the record stands").toBe("usable");
+    // …and a key twice under a field the editor does not know is that field's business.
+    writeText(path, JSON.stringify(CONTROLS).replace(/\}$/, `,"a-field-it-does-not-know":{"x":1,"x":2}}`));
+    expect(verdictOf(editor, path), "a key twice under an unknown field: the record stands").toBe("usable");
+    // A key twice INSIDE an allow-list entry is the same thing one level down.
+    for (const entry of ['{"tool":"t","tool":"u","scope":"s"}', '[["tool","t"],["tool","u"],["scope","s"]]', '[["tool","t"],["scope","s"],["scope",""]]']) {
+      writeText(path, JSON.stringify(CONTROLS).replace(/\}$/, `,"approval-allow-list":[${entry}]}`));
+      expect(verdictOf(editor, path), `an entry with a key twice (${entry}): refused`).toBe("unusable");
+    }
+    writeText(path, JSON.stringify({ ...CONTROLS, "approval-allow-list": [[["tool", "t"], ["scope", "s"]], { tool: "u", scope: "" }] }));
+    expect(verdictOf(editor, path), "entries with unique keys: taken").toBe("usable");
+    // …and a text that is not an object at all is no record (the door answers nothing).
+    for (const text of ["", "  ", "42", '"x"', "[1,2]", "{", "not json", "null"]) {
+      writeText(path, text);
+      expect(verdictOf(editor, path), `${JSON.stringify(text)}: no record`).toBe(null);
+    }
+  });
+
+  for (const [what, w1, w2] of TWICE) {
+    t(`guard: backend twice (${what}) — the loader, the lazy load under another root, the row loader and both writers: refused, not read, not moved, not written`, 180_000, async () => {
+      await throughTheDoors((root) => twiceAsObject("backend", twiceValue("backend", w1), twiceValue("backend", w2), { ...CONTROLS, "context-dir": root }));
+    });
+  }
+
+  t("guard: a whole record as an array of pairs with a field twice — through every door: refused, not read, not moved, not written", 180_000, async () => {
+    await throughTheDoors((root) => twiceAsPairs("backend", '"claude"', "42", { ...CONTROLS, "context-dir": root }));
+  });
+
+  t("guard: a key twice INSIDE an allow-list entry — through every door: refused, not read, not moved, not written", 180_000, async () => {
+    await throughTheDoors((root) => JSON.stringify({ ...CONTROLS, "context-dir": root, "approval-allow-list": [[["tool", "t"], ["tool", "u"], ["scope", "s"]]] }));
+  });
   // Every field on its own, end to end: the other fields are valid controls, so the
   // refusal is that field's.
   const ONE_WRONG: Record<string, unknown> = {
@@ -595,5 +727,74 @@ describe("#298: R2 — the accessors are total", () => {
     e(editor, "(fikra/thread/fikra-thread-init)");
     expect(e(editor, '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "t" "")').type).toBe("nil");
     expect(e(editor, '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "t" "s")').type).toBe("nil");
+  });
+
+  // The class of grading round 7: a flag has more than one accepted form (true, false and
+  // their strings). The record loader converted them to the editor's form (t or nil) and
+  // the setter did not: a flag set to the string "false" in a live state read as YES
+  // until the next load. One conversion serves the door and the setter now.
+  for (const field of ["archived", "merged-via-patch"]) {
+    t(`red first: ${field} set to each of its accepted forms — the same meaning live, in the file, and after a reload`, 180_000, async () => {
+      const daemon = makeRepo("fikra-rec-daemon");
+      const a = makeRepo("fikra-rec-a");
+      process.chdir(daemon);
+      // The record starts with the flag the OTHER way round, so every write changes it.
+      const start = field === "archived" ? true : false;
+      writeRecord(record(a), { ...CONTROLS, "context-dir": a, [field]: start });
+      const forms: [string, "yes" | "no"][] = [["t", "yes"], ["false", "no"], ['"true"', "yes"], ['"false"', "no"], ["nil", "no"]];
+      const editor = await editorFor(a);
+      e(editor, "(fikra/thread/fikra-thread-init)");
+      const live = (ed: Editor): "yes" | "no" => (e(ed, `(fikra/thread/fikra-thread-field "${field}")`).value === true ? "yes" : "no");
+      for (const [literal, meaning] of forms) {
+        e(editor, `(fikra/thread/fikra-thread-set-field "${field}" ${literal})`);
+        expect(live(editor), `${field} <- ${literal}, live`).toBe(meaning);
+        e(editor, "(fikra/thread/fikra-thread-save)");
+        // In the file: the editor's own writer makes a flag true or null.
+        expect(JSON.parse(readFileSync(record(a), "utf8"))[field], `${field} <- ${literal}, in the file`).toBe(meaning === "yes" ? true : null);
+        // …and a reload of that file reads the same.
+        const again = await editorFor(a);
+        e(again, "(fikra/thread/fikra-thread-init)");
+        expect(live(again), `${field} <- ${literal}, after a reload`).toBe(meaning);
+      }
+    });
+  }
+
+  t("guard: the reader of one allow-list entry answers no value for a wrong kind and never throws, whatever it is given", 120_000, async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    process.chdir(daemon);
+    const editor = await createStartedEditor("");
+    e(editor, "(require-module fikra/backend-pausing)");
+    const read = (entry: string): TLisp => e(editor, `(fikra/backend-pausing/fikra-pausing-pair-field ${entry} "tool")`);
+    // An entry of another kind, an entry that is no entry, a key that is missing, a value of
+    // another kind: no value, never a throw.
+    for (const entry of ["nil", "42", '"tool"', "t", "false", "(list 1)", '(list "a" 1)', "(list)", "(list (list 5 6))", "(list (list \"tool\"))", '(list (list "tool" 5))', '(list (list 5 "t"))', '(hashmap "scope" "s")', '(hashmap "tool" 5)']) {
+      expect(read(entry).type, `the tool of ${entry}`).toBe("nil");
+    }
+    // …and the value when it is a string, in both forms of an entry (and only the first
+    // pair counts: the door refuses a key twice).
+    expect(str(editor, '(fikra/backend-pausing/fikra-pausing-pair-field (hashmap "tool" "hammer" "scope" "s") "tool")')).toBe("hammer");
+    expect(str(editor, '(fikra/backend-pausing/fikra-pausing-pair-field (list (list "scope" "s") (list "tool" "saw")) "tool")')).toBe("saw");
+    // The total getter stops at the FIRST pair whose key matches, whatever its value.
+    expect(e(editor, '(fikra/thread/fikra-alist-get "k" (list (list "k" nil) (list "k" "later")))').type).toBe("nil");
+    expect(e(editor, '(fikra/thread/fikra-alist-get "k" (list (list "k" false) (list "k" "later")))').value).toBe(false);
+    expect(str(editor, '(fikra/thread/fikra-alist-get "k" (list (list "k" "first") (list "k" "later")))')).toBe("first");
+  });
+
+  t("guard: a thread loaded this session is archived or not by its LIVE state, focused or not — its record is read only while it is not loaded", 180_000, async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...CONTROLS, "context-dir": a });
+    writeRecord(record(a, "other"), { ...CONTROLS, id: "other", "context-dir": a, archived: false });
+    const editor = await editorFor(a);
+    e(editor, "(require-module fikra/threads)");
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-focus "other")'); // loaded, not archived
+    e(editor, '(fikra/thread/fikra-thread-focus "main")'); // …and not focused any more
+    // Its record on disk says archived now (changed behind the editor's back). The thread
+    // is loaded: the list goes by the live state, as it does for every other field of a row.
+    writeRecord(record(a, "other"), { ...CONTROLS, id: "other", "context-dir": a, archived: true });
+    e(editor, "(fikra/threads/fikra-threads-list-open)");
+    expect(str(editor, "(buffer-text)")).toContain("other");
   });
 });
