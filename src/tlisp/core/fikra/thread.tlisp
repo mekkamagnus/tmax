@@ -227,7 +227,11 @@ history into it (daemon-restart reopen path), focus it."
                 ;; A value of the field's own kind only (grading before landing: a
                 ;; record with "status": 42 made the load throw on the string=
                 ;; below). One of another kind is ignored like an unknown field.
-                (if (null v)
+                ;; ABSENT, or JSON null, leaves the default. An EMPTY LIST is a value —
+                ;; the reader gives it for `[]` (and for `{}`, which it cannot tell from
+                ;; it) — although this Lisp's `null` calls it nil: read as absent, the
+                ;; save wrote null over it (grading round 5).
+                (if (nilp v)
                   nil
                   (if (fikra-thread-value-kind-p (fikra-thread-field-kind key) v)
                     (editor/keymaps/keymap-mutable-set! state key v)
