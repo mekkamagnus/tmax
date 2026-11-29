@@ -200,7 +200,7 @@ describe("#298: the load never throws on a readable record with a field of the w
       ["archived", "t"],
       ["merged-via-patch", "t"],
       ["trust", '(list "one")'],
-      ["workflow", '(list (list "step" "done"))'],
+      ["workflow", '"fix"'], // a label, as fikra-workflow-label-thread writes it
       ["interaction", '"plan"'],
       ["approval-allow-list", '(list "tool-a")'],
     ];
@@ -214,5 +214,81 @@ describe("#298: the load never throws on a readable record with a field of the w
     const again = await editorFor(a);
     e(again, "(fikra/thread/fikra-thread-init)");
     expect(fields.map((f) => shown(again, f))).toEqual(before);
+  });
+});
+
+describe("#298: the field kinds are the editor's own (grading round 2)", () => {
+  test("red first: a workflow LABEL persists through a reload — the workflow lookup finds its thread again", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    const editor = await editorFor(a);
+    e(editor, "(require-module fikra/workflow)");
+    // What fikra-workflow-label-thread does (it is not exported): a new thread, the label
+    // set on it, saved.
+    const id = str(editor, "(fikra/thread/fikra-thread-new)").trim();
+    e(editor, '(fikra/thread/fikra-thread-set-field "workflow" "fix")');
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    expect(id).toMatch(/^fix-[0-9]+$/);
+    expect(shown(editor, "workflow")).toBe('string:"fix"');
+    // A restart: the label is what the lookup reads from the record.
+    const again = await editorFor(a);
+    e(again, "(require-module fikra/workflow)");
+    expect(str(again, '(fikra/workflow/fikra-workflow-thread-for "fix")').trim()).toBe(id);
+    // …and the loaded thread itself carries the label (in memory, not only on disk).
+    expect(str(again, `(fikra/thread/fikra-thread-focus "${id}")`).trim()).toBe(id);
+    expect(shown(again, "workflow")).toBe('string:"fix"');
+    const saved = JSON.parse(readFileSync(record(a, id), "utf8"));
+    expect(saved.workflow).toBe("fix");
+  });
+
+  test("red first: a wrong-kind workflow in an UNLOADED record does not make the workflow lookup throw", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a, "other"), { id: "other", "context-dir": a, workflow: 42, status: 7 });
+    writeRecord(record(a), { id: "main", "context-dir": a });
+    const editor = await editorFor(a);
+    e(editor, "(require-module fikra/workflow)");
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(str(editor, '(fikra/workflow/fikra-workflow-thread-for "fix")')).toMatch(/nil/);
+    // The thread list reads the same record through the same loader.
+    expect(() => e(editor, "(fikra/thread/fikra-thread-load-row \"other\")")).not.toThrow();
+  });
+});
+
+describe("#298: what the editor cannot use is not erased (grading round 2)", () => {
+  const wrong: Record<string, unknown> = { id: "main", status: 42, "turn-count": "many", backend: 7, archived: "yes", trust: "x", workflow: 3 };
+
+  test("red first: a save leaves the wrong-kind values on disk as they were found, and saves what the editor changed", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...wrong, "context-dir": a });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, "(fikra/thread/fikra-thread-turn-begin)"); // the editor changes ONE field
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    for (const [field, value] of Object.entries(wrong)) {
+      if (field === "turn-count" || field === "id") continue;
+      expect(saved[field], field).toEqual(value); // as it was found: not understood, not destroyed
+    }
+    expect(saved["turn-count"]).toBe(1); // the editor's own value
+    expect(saved["context-dir"]).toBe(a);
+  });
+
+  test("red first: a field the editor sets replaces the value it could not use", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...wrong, "context-dir": a });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    e(editor, '(fikra/thread/fikra-thread-set-field "backend" "claude")');
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved.backend).toBe("claude");
+    expect(saved.status).toBe(42); // still not the editor's to erase
   });
 });
