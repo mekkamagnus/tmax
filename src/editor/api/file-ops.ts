@@ -131,43 +131,6 @@ function undoFoldersFrom(folder: string, until: string): void {
   }
 }
 
-/**
- * Make the copy of `realSource` at `target` (#369). The copy is made
- * under a name this function makes next to the destination (a folder
- * `mkdtemp` gives: this function's and nobody else's), and moved to the
- * destination's name at the end. So a copy that fails half-way removes
- * only what it made itself — never an entry of the user's that appeared
- * at the destination meanwhile — and nothing is written over an existing
- * destination: the name must be free just before the move.
- */
-function makeTheCopySync(realSource: string, target: string, sourceIsFolder: boolean): void {
-  const folder = dirname(target);
-  const staging = fs.mkdtempSync(join(folder, STAGING_PREFIX + basename(target) + ".tmax-copy-"));
-  try {
-    if (sourceIsFolder) fs.cpSync(realSource, staging, COPY_A_TREE);
-    else fs.copyFileSync(realSource, join(staging, "the copy"));
-    if (destinationIsTaken(target)) throw new Error("the destination exists");
-    fs.renameSync(sourceIsFolder ? staging : join(staging, "the copy"), target);
-  } finally {
-    // Ours alone: the folder mkdtemp made (empty after the move of a file).
-    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* already gone */ }
-  }
-}
-
-/** The asynchronous twin of `makeTheCopySync`: the same steps, with the promise functions. */
-async function makeTheCopy(realSource: string, target: string, sourceIsFolder: boolean): Promise<void> {
-  const folder = dirname(target);
-  const staging = await fs.promises.mkdtemp(join(folder, STAGING_PREFIX + basename(target) + ".tmax-copy-"));
-  try {
-    if (sourceIsFolder) await fs.promises.cp(realSource, staging, COPY_A_TREE);
-    else await fs.promises.copyFile(realSource, join(staging, "the copy"));
-    if (destinationIsTaken(target)) throw new Error("the destination exists");
-    await fs.promises.rename(sourceIsFolder ? staging : join(staging, "the copy"), target);
-  } finally {
-    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined);
-  }
-}
-
 /** #369: is there an entry at `path` — a file, a folder, or a link that leads nowhere? (lstat.) */
 function destinationIsTaken(path: string): boolean {
   try {
@@ -175,6 +138,87 @@ function destinationIsTaken(path: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Give the finished copy (`staged`) the destination's name WITHOUT ever
+ * replacing what is there (round 4 of #369). Two steps would leave a
+ * window (look, then move); these do not:
+ *
+ * - a FILE is published with `link`: one step, and it fails when the
+ *   name is taken. The staged file is then removed (it is ours).
+ * - a FOLDER is published by claiming the name with `mkdir` (it fails
+ *   when the name is taken) and moving the copy over that claim: `rename`
+ *   replaces an empty folder, and the empty folder it replaces is the
+ *   claim this function made. Should anything be put into the claimed
+ *   folder in the meantime, the move fails and the claim is removed.
+ */
+function publishSync(staged: string, target: string, sourceIsFolder: boolean): void {
+  if (sourceIsFolder) {
+    fs.mkdirSync(target);
+    try {
+      fs.renameSync(staged, target);
+    } catch (error) {
+      try { fs.rmdirSync(target); } catch { /* the claim is gone or not ours to judge: leave it */ }
+      throw error;
+    }
+    return;
+  }
+  fs.linkSync(staged, target);
+  fs.unlinkSync(staged);
+}
+
+/** The asynchronous twin of `publishSync`. */
+async function publish(staged: string, target: string, sourceIsFolder: boolean): Promise<void> {
+  if (sourceIsFolder) {
+    await fs.promises.mkdir(target);
+    try {
+      await fs.promises.rename(staged, target);
+    } catch (error) {
+      await fs.promises.rmdir(target).catch(() => undefined);
+      throw error;
+    }
+    return;
+  }
+  await fs.promises.link(staged, target);
+  await fs.promises.unlink(staged);
+}
+
+/**
+ * Make the copy of `realSource` at `target` (#369). The copy is made
+ * under a name this function makes next to the destination (a folder
+ * `mkdtemp` gives: this function's and nobody else's), and published
+ * under the destination's name at the end (`publishSync`). So a copy
+ * that fails half-way removes only what it made itself, and nothing is
+ * ever written over an existing destination.
+ */
+function makeTheCopySync(realSource: string, target: string, sourceIsFolder: boolean): void {
+  const staging = fs.mkdtempSync(join(dirname(target), STAGING_PREFIX + basename(target) + ".tmax-copy-"));
+  try {
+    const staged = join(staging, "the copy");
+    if (sourceIsFolder) fs.cpSync(realSource, staged, COPY_A_TREE);
+    else fs.copyFileSync(realSource, staged);
+    // The copy's own mode is the source's (a folder copied as a tree keeps the mode of its root).
+    fs.chmodSync(staged, fs.statSync(realSource).mode & 0o7777);
+    publishSync(staged, target, sourceIsFolder);
+  } finally {
+    // Ours alone: the folder mkdtemp made.
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* already gone */ }
+  }
+}
+
+/** The asynchronous twin of `makeTheCopySync`: the same steps, with the promise functions. */
+async function makeTheCopy(realSource: string, target: string, sourceIsFolder: boolean): Promise<void> {
+  const staging = await fs.promises.mkdtemp(join(dirname(target), STAGING_PREFIX + basename(target) + ".tmax-copy-"));
+  try {
+    const staged = join(staging, "the copy");
+    if (sourceIsFolder) await fs.promises.cp(realSource, staged, COPY_A_TREE);
+    else await fs.promises.copyFile(realSource, staged);
+    fs.chmodSync(staged, fs.statSync(realSource).mode & 0o7777);
+    await publish(staged, target, sourceIsFolder);
+  } finally {
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
@@ -453,17 +497,7 @@ export function createFileOps(
 
     const src = expandHomePath(srcArg.value as string);
     const dest = expandHomePath(destArg.value as string);
-    // #369: a folder is copied as a tree. A destination inside the source
-    // would be copied into itself: refused, and said so.
-    if (destinationInsideSource(src, dest)) {
-      return Either.left(createValidationError(
-        'ConstraintViolation',
-        `file-copy: the destination is inside the source — not copying ${srcArg.value} to ${destArg.value}`,
-        'dest',
-        destArg.value,
-        'a path outside the source',
-      ));
-    }
+    // #369: a folder is copied as a tree.
     // The source is read through its links (a link to a folder copies the
     // folder).
     let realSource: string;
@@ -473,13 +507,22 @@ export function createFileOps(
       return Either.right(createBoolean(false));
     }
     const sourceIsFolder = fs.statSync(realSource).isDirectory();
-    // Where the destination really leads (the links of its parent folders are
-    // read; its own last name is kept as written, so a link of that name is
-    // never followed). Bun's folder copy reads `link/..` on the written
-    // characters and would write into another folder (round 2 of #369).
+    // A destination written with a trailing slash asks for a FOLDER (as the kernel reads it).
+    const asksForAFolder = dest.length > 1 && /[/\\]$/.test(dest);
+    if (asksForAFolder && !sourceIsFolder) return Either.right(createBoolean(false));
+    // Where the destination really leads, read component by component as
+    // the kernel reads it (a `..` after a missing or dead component is no
+    // path at all). Its own last name is kept as written, so a link of
+    // that name is never followed. The copy is written THERE: Bun's folder
+    // copy reads `link/..` on the written characters and would write into
+    // another folder (round 2 of #369).
     const realFolder = resolveThroughLinks(dirname(dest));
     if (realFolder === null) return Either.right(createBoolean(false));
     const target = join(realFolder, basename(dest));
+    // A destination that is the source or inside it would be copied into
+    // itself: refused, and said so. Judged on where both really lead (a
+    // comparison of the written characters refused `src/link/../copy`,
+    // which is another folder: round 4 of #369).
     if (destinationInsideSource(realSource, target)) {
       return Either.left(createValidationError(
         'ConstraintViolation',

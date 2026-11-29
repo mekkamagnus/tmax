@@ -36,12 +36,16 @@ The issue asks for a recursive copy and for two rules to be written down
    folder copy reads `link/..` on the written characters and wrote into
    another folder; `path.resolve` folds `..` and named another folder.)
    A `..` after a missing or dead component is ENOENT: the copy fails.
-6. **The copy is made under a name of its own and moved into place.** A
-   folder `mkdtemp` makes next to the destination holds the copy, and
-   the move happens only when the destination's name is free. So a copy
-   that fails half-way can remove only what it made itself, and the
-   primitive writes over no existing destination. The asynchronous path
-   does the same.
+6. **The copy is made under a name of its own and published in a step
+   that cannot replace anything.** A folder `mkdtemp` makes next to the
+   destination holds the copy. A file is published with `link` (it
+   fails when the name is taken); a folder by claiming the name with
+   `mkdir` and moving the copy over that claim. So a copy that fails
+   half-way can remove only what it made itself, the primitive writes
+   over no existing destination, and there is no moment between a look
+   and a move. The copy keeps the mode of its source. The asynchronous
+   path does the same. The inside-test (rule 4) is made on where the two
+   paths really lead, never on the written characters.
 7. **A path names what the kernel names** (the rule of #376): a link is
    read before a later `..`, so `a/link/..` is the parent of the folder
    the link leads to. The source is read that way (`realpathSync.native`
@@ -74,3 +78,5 @@ The issue asks for a recursive copy and for two rules to be written down
 - `file-copy` no longer writes over an existing destination when it is
   called directly (before, `copyFileSync` replaced a file). The command
   already refused such a destination.
+- A destination written with a trailing slash asks for a folder: a
+  plain file is not copied there (the kernel would refuse it too).

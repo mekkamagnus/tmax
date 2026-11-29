@@ -30,10 +30,18 @@ More rules of the copy, taken because the issue left them open:
   missing component or a link that leads nowhere is a path the kernel
   answers with ENOENT: the copy fails and nothing is made.
 - The copy is made under a name of its own next to the destination and
-  moved into place at the end. So a failed copy removes only what it
-  made (never an entry that appeared at the destination meanwhile), and
-  the primitive writes over no existing destination — a plain file
-  neither. The asynchronous path does the same.
+  published under the destination's name at the end, in a step that
+  fails when the name is taken (a file with `link`; a folder by claiming
+  the name with `mkdir`, then moving the copy over that claim). So a
+  failed copy removes only what it made, the primitive writes over no
+  existing destination — a plain file neither — and there is no moment
+  between a look and a move. The asynchronous path does the same.
+- The copy has the mode of its source (the root folder of a copied tree
+  too). A destination written with a trailing slash asks for a folder: a
+  plain file is not copied there.
+- The inside-test is made on where the two paths really lead, never on
+  the written characters (`src/link/../copy` is another folder when the
+  link leads out of the source).
 - What a path NAMES follows the kernel, the rule of #376: a link is read
   before a later `..`, so `a/link/..` is the parent of the folder the
   link leads to. The source is read that way; the destination is written
@@ -78,6 +86,11 @@ More rules of the copy, taken because the issue left them open:
       half-way removes the parent folders it made; the primitive writes
       over no existing destination (a file, a link to a folder); the
       asynchronous path copies a folder and refuses a taken destination.
+- [ ] A destination that looks inside the source on paper only
+      (`src/link/../copy`, the link leading out of the source) is copied.
+- [ ] A copied folder keeps the mode of its root; a copied file its mode.
+- [ ] A destination with a trailing slash takes a folder and refuses a
+      plain file.
 - [ ] `file-copy` itself answers the refusal as an error (the message
       says "inside the source") and still answers a plain `false` for a
       missing source.

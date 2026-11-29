@@ -377,6 +377,49 @@ describe("#369 — what the copy leaves behind", () => {
   });
 });
 
+describe("#369 — the last copy is published without a window, and keeps the source's mode", () => {
+  test("a destination that only LOOKS inside the source on paper is not refused: `src/link/../copy` is another folder", async () => {
+    const root = tree();
+    mkdirSync(join(root, "else", "deep"), { recursive: true });
+    symlinkSync(join(root, "else", "deep"), join(root, "src", "link"));
+    // The written characters say `src/copy`; the kernel says `else/copy`.
+    expect(await copy(join(root, "src"), `${root}/src/link/../copy`)).toContain("Copied");
+    expect(existsSync(join(root, "else", "copy", "note.txt"))).toBe(true);
+    expect(existsSync(join(root, "src", "copy"))).toBe(false);
+  });
+
+  test("a copied folder keeps the mode of its root", async () => {
+    const root = tree();
+    for (const mode of [0o755, 0o750]) {
+      chmodSync(join(root, "src"), mode);
+      const dest = join(root, `copy-${mode.toString(8)}`);
+      expect(await copy(join(root, "src"), dest)).toContain("Copied");
+      expect(lstatSync(dest).isDirectory()).toBe(true);
+      expect(lstatSync(dest).mode & 0o7777, mode.toString(8)).toBe(mode);
+    }
+  });
+
+  test("a destination written with a trailing slash asks for a folder: a plain file is not copied there", async () => {
+    const root = tree();
+    expect(await copy(join(root, "outside.txt"), `${root}/newfile/`)).toContain("copy-file: failed to copy");
+    expect(existsSync(join(root, "newfile"))).toBe(false);
+    // A folder is.
+    expect(await copy(join(root, "src"), `${root}/newfolder/`)).toContain("Copied");
+    expect(existsSync(join(root, "newfolder", "note.txt"))).toBe(true);
+  });
+
+  test("a plain file is published in one step: its copy is the file itself, with its mode", async () => {
+    const root = tree();
+    chmodSync(join(root, "outside.txt"), 0o640);
+    const dest = join(root, "copy-of-outside.txt");
+    expect(await copy(join(root, "outside.txt"), dest)).toContain("Copied");
+    expect(lstatSync(dest).isFile()).toBe(true);
+    expect(lstatSync(dest).nlink).toBe(1);
+    expect(lstatSync(dest).mode & 0o7777).toBe(0o640);
+    expect(readFileSync(dest, "utf8")).toBe("outside");
+  });
+});
+
 describe("#369 — a folder destination written through a link and dot-dot", () => {
   test("the folder is made where the kernel puts it, not in a folder of the written characters", async () => {
     const root = tree();
