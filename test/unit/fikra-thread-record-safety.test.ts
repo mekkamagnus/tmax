@@ -261,18 +261,24 @@ describe("#298: the load never throws on a readable record with a field of the w
       ["trust", '(list "one")'],
       ["workflow", '"fix"'], // a label, as fikra-workflow-label-thread writes it
       ["interaction", '"plan"'],
-      ["approval-allow-list", '(list "tool-a")'],
+      ["approval-allow-list", '(list (hashmap "tool" "tool-a" "scope" "s1"))'], // an entry, as fikra-pausing-remember-always writes it
     ];
     for (const [field, value] of set) e(editor, `(fikra/thread/fikra-thread-set-field "${field}" ${value})`);
     e(editor, "(fikra/thread/fikra-thread-turn-begin)");
     e(editor, '(fikra/thread/fikra-thread-turn-end "done")');
     e(editor, "(fikra/thread/fikra-thread-save)");
-    const fields = [...set.map(([f]) => f), "turn-count", "status", "last-at", "context-dir", "legacy"];
+    // The allow list is a list of hash-maps in memory and a list of pairs after a reload
+    // (its reader takes both): it is compared by what it answers, not by its representation.
+    const fields = [...set.map(([f]) => f).filter((f) => f !== "approval-allow-list"), "turn-count", "status", "last-at", "context-dir", "legacy"];
     const before = fields.map((f) => shown(editor, f));
+    const allowed = (ed: Editor): boolean => Boolean(e(ed, '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "tool-a" "s1")').value);
+    expect(allowed(editor)).toBe(true);
     // A restart: a new editor, nothing in memory.
     const again = await editorFor(a);
     e(again, "(fikra/thread/fikra-thread-init)");
     expect(fields.map((f) => shown(again, f))).toEqual(before);
+    expect(allowed(again)).toBe(true);
+    expect(e(again, '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "tool-a" "other")').type).toBe("nil");
   });
 });
 
