@@ -4,6 +4,7 @@
  */
 
 import * as fs from 'fs';
+import { basename, dirname, isAbsolute, join, relative } from 'path';
 import type { EvalContext, TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createNil, createNumber, createString, createBoolean, createList, createSymbol, createHashmap, createPromise } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
@@ -37,6 +38,48 @@ function fsRuntimeError(operation: string, path: string, error: unknown): AppErr
  * byte-identical (regex no-op). Trailing `~` (backup suffix in file-copy)
  * is untouched — only the LEADING tilde is a home reference.
  */
+/**
+ * The real path of `path` (#369): the links of the part that exists are
+ * resolved, and the part that does not exist yet is appended as written.
+ * `realpathSync` alone fails when the last components are missing.
+ *
+ * The NATIVE `realpath` is used on purpose: it reads a link before a
+ * later `..`, as the kernel does. That is the rule of #376 for what a
+ * path names (`a/link/..` is the parent of the folder the link leads
+ * to). The JavaScript one folds `..` on the written characters and
+ * would name another folder.
+ */
+function resolveThroughLinks(path: string): string {
+  let existing = path;
+  const missing: string[] = [];
+  for (;;) {
+    try {
+      const real = fs.realpathSync.native(existing);
+      return missing.length === 0 ? real : join(real, ...missing);
+    } catch {
+      /* not there (yet): try the parent */
+    }
+    const parent = dirname(existing);
+    if (parent === existing) return missing.length === 0 ? existing : join(existing, ...missing);
+    missing.unshift(basename(existing));
+    existing = parent;
+  }
+}
+
+/** #369: is `dest` the source itself or inside it — judged on the real paths, so a link on the way is seen? */
+function destinationInsideSource(source: string, dest: string): boolean {
+  const rel = relative(resolveThroughLinks(source), resolveThroughLinks(dest));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+/**
+ * How a folder is copied (#369): with everything inside it, never over
+ * an existing name, and a link INSIDE it is copied as a link — it is not
+ * followed (no loop, and nothing outside the folder is pulled in). A
+ * relative link is made to lead to the same file from its new place.
+ */
+const COPY_A_TREE = { recursive: true, force: false, errorOnExist: true } as const;
+
 function expandHomePath(path: string): string {
   return path.replace(/^~/, process.env.HOME ?? '~');
 }
@@ -312,18 +355,55 @@ export function createFileOps(
 
     const src = expandHomePath(srcArg.value as string);
     const dest = expandHomePath(destArg.value as string);
+    // #369: a folder is copied as a tree. A destination inside the source
+    // would be copied into itself: refused, and said so.
+    if (destinationInsideSource(src, dest)) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        `file-copy: the destination is inside the source — not copying ${srcArg.value} to ${destArg.value}`,
+        'dest',
+        destArg.value,
+        'a path outside the source',
+      ));
+    }
+    // The source is read through its links (a link to a folder copies the
+    // folder). The destination is written as it was given: the kernel
+    // reads its links, and the inside-test above judged that same path.
+    let realSource: string;
+    try {
+      realSource = fs.realpathSync.native(src);
+    } catch {
+      return Either.right(createBoolean(false));
+    }
+    // For the test above only; the copy itself writes `dest`.
+    const sourceIsFolder = fs.statSync(realSource).isDirectory();
+    const wasThere = fs.existsSync(dest);
+
     if (isAsyncMode(context)) {
-      return Either.right(createPromise(fs.promises.copyFile(src, dest)
-        .then(() => createBoolean(true))
-        .catch(() => createBoolean(false))));
+      return Either.right(createPromise((async () => {
+        try {
+          if (sourceIsFolder) await fs.promises.cp(realSource, dest, COPY_A_TREE);
+          else await fs.promises.copyFile(realSource, dest);
+          return true;
+        } catch {
+          // A copy that failed half-way leaves nothing behind that it made.
+          if (!wasThere) await fs.promises.rm(dest, { recursive: true, force: true }).catch(() => undefined);
+          return false;
+        }
+      })().then(createBoolean)));
     }
 
     try {
-      fs.copyFileSync(src, dest);
+      if (sourceIsFolder) fs.cpSync(realSource, dest, COPY_A_TREE);
+      else fs.copyFileSync(realSource, dest);
       // #361: honest boolean (the sync path swallowed failures — nil both
       // ways — same defect class as file-remove).
       return Either.right(createBoolean(true));
     } catch {
+      // A copy that failed half-way leaves nothing behind that it made.
+      if (!wasThere) {
+        try { fs.rmSync(dest, { recursive: true, force: true }); } catch { /* nothing to remove */ }
+      }
       return Either.right(createBoolean(false));
     }
   });

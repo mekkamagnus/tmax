@@ -279,14 +279,31 @@ boolean (#361 fixed the swallowed sync-path failures)."
       (message "copy-file: empty path"))
     ((not (file-exists-p source))
       (message (concat "copy-file: no such file " source)))
+    ((file-ops-destructive-p source)
+      ;; #369: a folder can be copied now, so the three protected trees
+      ;; (#361, #376: /, $HOME, the working folder — by what the path
+      ;; names, link and `..` included) are refused as a SOURCE, as
+      ;; delete-directory refuses them. They could not be copied before.
+      (message (concat "copy-file: failed to copy " source
+        " — a protected folder (the home folder, / or the working folder) is not copied")))
     ((file-entry-id dest)
       ;; Safety pass + round 14: same lstat-shaped taken-test as rename —
       ;; a dangling destination link is TAKEN, not free.
       (message (concat "copy-file: destination exists — not overwriting " dest)))
-    ((file-copy source dest)
-      (message (concat "Copied " source " to " dest)))
     (t
-      (message (concat "copy-file: failed to copy " source)))))
+      ;; #369: file-copy refuses a destination inside the source with an
+      ;; error; the condition-case turns it, and any other failure, into a
+      ;; visible status-line message (the pattern of rename-file-do).
+      (condition-case err
+        (if (file-copy source dest)
+          (message (concat "Copied " source " to " dest))
+          (message (concat "copy-file: failed to copy " source)))
+        (error (e)
+          (message
+            (concat "copy-file: failed to copy " source
+              (if (string-contains-p "inside the source" e)
+                (concat " — the destination is inside the source: " dest)
+                ""))))))))
 
 ;; ── delete-directory (#361 tier 2, guarded) ───────────────────────────
 
