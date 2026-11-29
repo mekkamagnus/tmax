@@ -2304,6 +2304,27 @@ existence the editor could not make sure of is never taken for good."
             "saved")))
       nil)))
 
+(defvar fikra-ollama-history-unknown-note
+  " — AND the saved actions of this thread could not be read: actions saved before this session may be missing"
+  "r163: added to the revert's status line on every attempt while the focused thread's saved actions cannot be read.")
+
+(defun fikra-ollama-history-unknown ()
+  "r163: the focused thread's saved actions cannot be read. Said in its
+transcript on every revert attempt while that is so (grading round 4:
+it used to be said only when nothing was in memory): the attempt then
+decides on what is in memory alone. An action that IS in memory is
+still reverted."
+  (fikra/event/fikra-event-emit
+    (list (list "kind" "checkpoint-error")
+          (list "reason" "the saved actions of this thread could not be read — actions saved before this session may be missing; what follows is decided on what is in memory alone")))
+  nil)
+
+(defun fikra-ollama-report (known text)
+  "The revert's status line: TEXT — and, when the focused thread's saved
+actions could not be read, that fact, whatever else the command did
+(the outcome's own words first, so they stay readable)."
+  (editor-set-status (if known text (concat text fikra-ollama-history-unknown-note))))
+
 ;; r142: THE ACTION-LEVEL REVERT — restore the LATEST action's touched
 ;; paths from ITS pre-ref (checkout when the pre-ref has the path,
 ;; remove when the action ADDED it). A verified stash patch lands first
@@ -2457,6 +2478,9 @@ existence the editor could not make sure of is never taken for good."
   ;; thread's durable actions (r163: whenever that thread has not been
   ;; read this session; never only when the shared stack is empty).
   (let ((known (fikra-ollama-load-action-pairs)))
+  ;; r163: said on EVERY attempt while the file cannot be read — the attempt
+  ;; decides on what is in memory alone, whatever it finds there.
+  (if known nil (fikra-ollama-history-unknown))
   ;; r152 (codex #2): the revert is SCOPED to the focused thread — the
   ;; stack is global, so other threads' entries are skipped (a focused
   ;; fix-1 reverted main's action before).
@@ -2467,16 +2491,14 @@ existence the editor could not make sure of is never taken for good."
   ;; restart.
   (let ((posts (fikra-ollama-posts-for-thread fikra-ollama-action-posts)))
   (if (or (not posts) (= (length posts) 0))
-    (editor-set-status (if known
-                        "Fikra: no action to revert in this thread"
-                        "Fikra: no action in memory to revert in this thread — and its saved actions could not be read"))
+    (fikra-ollama-report known "Fikra: no action to revert in this thread")
     (let* ((post (car posts))
            (pre (hashmap-get fikra-ollama-action-pairs post))
            (owner (fikra-ollama-ref-thread post))
            (root (or (fikra/thread/fikra-thread-working-dir-of owner)
                      (fikra/thread/fikra-thread-working-dir))))
       (if (not pre)
-        (editor-set-status (concat "Fikra: no pre-ref recorded for " post))
+        (fikra-ollama-report known (concat "Fikra: no pre-ref recorded for " post))
         (let* ((stash (concat root "/.tmax/fikra/stash/action-"
                               (number-to-string (current-time)) ".patch"))
                ;; r155c (codex gate): the paths are read NUL-separated —
@@ -2509,14 +2531,14 @@ existence the editor could not make sure of is never taken for good."
                 (setq fikra-ollama-action-posts (fikra-ollama-remove-post post fikra-ollama-action-posts))
                 (keymap-mutable-set! fikra-ollama-action-pairs post nil)
                 (fikra-ollama-tombstone-action post)
-                (editor-set-status "Fikra: the action changed nothing — skipped")
+                (fikra-ollama-report known "Fikra: the action changed nothing — skipped")
                 'skipped))
             ;; r146 (codex): the divergence compares the CURRENT state
             ;; against the EXPECTED END state (the pre-ref) — user
             ;; changes still refuse, but paths already restored by a
             ;; partial retry PASS.
             ((fikra-ollama-state-diverged-p root pre post paths)
-              (editor-set-status
+              (fikra-ollama-report known
                 (concat "Fikra: action revert REFUSED — the working tree "
                         "changed since the action (commit or stash first)")))
             (t (progn
@@ -2532,7 +2554,7 @@ existence the editor could not make sure of is never taken for good."
                                           " || echo STASH-FAILED"))))
                 (if (not (string= (string-trim patch-out) "STASH-OK"))
                   (progn
-                    (editor-set-status
+                    (fikra-ollama-report known
                       (concat "Fikra: action revert ABORTED — the stash patch "
                               "could not be written; nothing was changed"))
                     'stash-failed)
@@ -2542,7 +2564,7 @@ existence the editor could not make sure of is never taken for good."
                     (let ((fails (fikra-ollama-restore-paths root pre post paths (list))))
                       (if (> (length fails) 0)
                         (progn
-                          (editor-set-status
+                          (fikra-ollama-report known
                             (concat "Fikra: action revert INCOMPLETE — "
                                     (number-to-string (length fails))
                                     " path(s) failed; the action remains revertable"))
@@ -2569,7 +2591,7 @@ existence the editor could not make sure of is never taken for good."
                                                                     " path(s) still staged with the content the action left — a commit would record that content, not what the revert restored (review: git diff --cached)")))))
                               (error () nil))
                             nil)
-                          (editor-set-status
+                          (fikra-ollama-report known
                             (concat "Fikra: action reverted to " pre
                                     (if (> fikra-ollama-revert-preserved-count 0)
                                       (concat " — "
