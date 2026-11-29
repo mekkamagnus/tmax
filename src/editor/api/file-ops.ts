@@ -371,44 +371,57 @@ export function createFileOps(
       ));
     }
     // The source is read through its links (a link to a folder copies the
-    // folder). The destination is written as it was given: the kernel
-    // reads its links, and the inside-test above judged that same path.
+    // folder).
     let realSource: string;
     try {
       realSource = fs.realpathSync.native(src);
     } catch {
       return Either.right(createBoolean(false));
     }
-    // For the test above only; the copy itself writes `dest`.
     const sourceIsFolder = fs.statSync(realSource).isDirectory();
+    // Where the destination really leads, read as the kernel reads it: the
+    // links of its parent folders are resolved, and its own last name is
+    // kept as written (a link of that name is never followed). The copy
+    // is written THERE: Bun's folder copy reads `link/..` on the written
+    // characters and would write into another folder (round 2 of #369).
+    const target = join(resolveThroughLinks(dirname(dest)), basename(dest));
+    if (destinationInsideSource(realSource, target)) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        `file-copy: the destination is inside the source — not copying ${srcArg.value} to ${destArg.value}`,
+        'dest',
+        destArg.value,
+        'a path outside the source',
+      ));
+    }
     // lstat, not exists: a link that leads nowhere is an entry of the user's too.
     let wasThere = true;
-    try { fs.lstatSync(dest); } catch { wasThere = false; }
+    try { fs.lstatSync(target); } catch { wasThere = false; }
 
     if (isAsyncMode(context)) {
       return Either.right(createPromise((async () => {
         try {
-          if (sourceIsFolder) await fs.promises.cp(realSource, dest, COPY_A_TREE);
-          else await fs.promises.copyFile(realSource, dest);
+          if (sourceIsFolder) await fs.promises.cp(realSource, target, COPY_A_TREE);
+          else await fs.promises.copyFile(realSource, target);
           return true;
         } catch {
           // A copy that failed half-way leaves nothing behind that it made.
-          if (!wasThere) await fs.promises.rm(dest, { recursive: true, force: true }).catch(() => undefined);
+          if (!wasThere) await fs.promises.rm(target, { recursive: true, force: true }).catch(() => undefined);
           return false;
         }
       })().then(createBoolean)));
     }
 
     try {
-      if (sourceIsFolder) fs.cpSync(realSource, dest, COPY_A_TREE);
-      else fs.copyFileSync(realSource, dest);
+      if (sourceIsFolder) fs.cpSync(realSource, target, COPY_A_TREE);
+      else fs.copyFileSync(realSource, target);
       // #361: honest boolean (the sync path swallowed failures — nil both
       // ways — same defect class as file-remove).
       return Either.right(createBoolean(true));
     } catch {
       // A copy that failed half-way leaves nothing behind that it made.
       if (!wasThere) {
-        try { fs.rmSync(dest, { recursive: true, force: true }); } catch { /* nothing to remove */ }
+        try { fs.rmSync(target, { recursive: true, force: true }); } catch { /* nothing to remove */ }
       }
       return Either.right(createBoolean(false));
     }

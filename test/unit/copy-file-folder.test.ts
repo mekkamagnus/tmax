@@ -93,11 +93,20 @@ describe("#369 — copy-file copies a folder", () => {
       // Not followed: a link, not a second copy of the file.
       expect(lstatSync(join(dest, name)).isFile(), name).toBe(false);
     }
-    // A link to something inside the folder leads to the COPY: the copy does not depend on the original.
+    // A link written with a RELATIVE target to something inside the folder leads to the COPY.
     expect(realpathSync(join(dest, "inner", "to-note.txt"))).toBe(join(dest, "note.txt"));
     // A link to a file outside, at the same depth here, leads to the same file as the original.
     expect(realpathSync(join(dest, "link.txt"))).toBe(join(root, "outside.txt"));
     expect(realpathSync(join(dest, "abs-link.txt"))).toBe(join(root, "outside.txt"));
+  });
+
+  test("a link inside the folder written with an ABSOLUTE target keeps naming the file it named: the original", async () => {
+    const root = tree();
+    symlinkSync(join(root, "src", "note.txt"), join(root, "src", "inner", "abs-to-note.txt"));
+    const dest = join(root, "copy-of-src");
+    await copy(join(root, "src"), dest);
+    expect(lstatSync(join(dest, "inner", "abs-to-note.txt")).isSymbolicLink()).toBe(true);
+    expect(realpathSync(join(dest, "inner", "abs-to-note.txt"))).toBe(join(root, "src", "note.txt"));
   });
 
   test("a source that is a link to a folder is copied as the folder it leads to", async () => {
@@ -228,16 +237,21 @@ describe("#369 — what a path names", () => {
     expect(str(probe, '(file-ops-destructive-p "/")')).toBe("true");
     expect(str(probe, `(file-ops-destructive-p "${realpathSync(process.cwd())}")`)).toBe("true");
 
-    // The command, on a private HOME. `home/sub/..` is the home folder (the rule of #376).
+    // The command, on a private HOME. `link-home` leads into it, so `link-home/..` IS the
+    // home folder (the rule of #376: a link is read before a later `..`). The path is
+    // written as a string: path.join would fold the `..` before the editor saw it.
     const home = realpathSync(mkdtempSync(join(tmpdir(), "tmax-369-home-")));
+    const holder = realpathSync(mkdtempSync(join(tmpdir(), "tmax-369-holder-")));
     mkdirSync(join(home, "docs"), { recursive: true });
     writeFileSync(join(home, "docs", "mine.txt"), "mine");
+    symlinkSync(join(home, "docs"), join(holder, "link-home"));
     const saved = process.env.HOME;
     process.env.HOME = home;
     try {
-      expect(str(probe, `(file-ops-destructive-p "${home}/docs/..")`)).toBe("true");
+      expect(str(probe, `(file-ops-destructive-p "${holder}/link-home/..")`)).toBe("true");
+      expect(str(probe, `(file-ops-destructive-p "${holder}/link-home")`)).toBe("false");
       const root = tree();
-      const message = await copy(`${home}/docs/..`, join(root, "copy-of-home"));
+      const message = await copy(`${holder}/link-home/..`, join(root, "copy-of-home"));
       expect(message).toContain("copy-file: failed to copy");
       expect(message).toContain("protected folder");
       expect(existsSync(join(root, "copy-of-home"))).toBe(false);
@@ -276,6 +290,21 @@ describe("#369 — what a half-way failure and an odd destination leave behind",
     const message = await copy(join(root, "src"), upper);
     expect(message).toContain("inside the source");
     expect(readdirSync(join(root, "src")).sort()).toEqual(["abs-link.txt", "inner", "link.txt", "note.txt"]);
+  });
+});
+
+describe("#369 — a folder destination written through a link and dot-dot", () => {
+  test("the folder is made where the kernel puts it, not in a folder of the written characters", async () => {
+    const root = tree();
+    mkdirSync(join(root, "else", "deep"), { recursive: true });
+    symlinkSync(join(root, "else", "deep"), join(root, "way"));
+    // way/.. is `else`. An unrelated folder sits where the written characters point: beside `way`.
+    mkdirSync(join(root, "copy"));
+    writeFileSync(join(root, "copy", "untouched.txt"), "untouched");
+    expect(await copy(join(root, "src"), `${root}/way/../copy`)).toContain("Copied");
+    expect(existsSync(join(root, "else", "copy", "note.txt"))).toBe(true);
+    expect(existsSync(join(root, "else", "copy", "inner", "deep.txt"))).toBe(true);
+    expect(readdirSync(join(root, "copy"))).toEqual(["untouched.txt"]);
   });
 });
 

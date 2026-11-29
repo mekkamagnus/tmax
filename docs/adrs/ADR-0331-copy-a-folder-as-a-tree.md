@@ -18,8 +18,9 @@ The issue asks for a recursive copy and for two rules to be written down
 2. **A link inside the folder is copied as a link, not followed.** No
    loop can arise, and nothing outside the folder is pulled in. The
    target text of the link is copied as it is (`verbatimSymlinks`, as
-   `cp -R` does): a link to something inside the folder leads to the
-   copy, so the copy does not depend on the original. A relative link
+   `cp -R` does). A link written with a RELATIVE target to something
+   inside the folder leads to the copy. A link written with an absolute
+   target keeps naming the file it named: the original. A relative link
    to something outside may lead elsewhere from a copy at another depth.
 3. **A source that is a link to a folder is copied as the folder it
    leads to.** The source is read through its links; dired already
@@ -28,8 +29,11 @@ The issue asks for a recursive copy and for two rules to be written down
    the message "the destination is inside the source". It is judged on
    the real paths (the links of the existing part resolved), so a link on
    the way cannot hide it.
-5. **The destination is written as it was given**, and a copy that
-   fails half-way removes what it made.
+5. **The destination is written where its path really leads**, read as
+   the kernel reads it: the links of its parent folders are resolved and
+   its own last name is kept as written. (Bun's folder copy reads
+   `link/..` on the written characters and wrote into another folder.)
+   A copy that fails half-way removes what it made.
 6. **A path names what the kernel names** (the rule of #376): a link is
    read before a later `..`, so `a/link/..` is the parent of the folder
    the link leads to. Both the source and the inside-test are read that
@@ -47,7 +51,8 @@ The issue asks for a recursive copy and for two rules to be written down
    leads to a different tree: that copy is allowed.
 - A link inside the folder that points outside the folder with a
   relative target can lead elsewhere from a copy at another depth (the
-  behaviour of `cp -R`).
+  behaviour of `cp -R`). An absolute link into the source still names
+  the original after the copy.
 - The missing parent folders of a folder destination are made.
 - `file-copy` returns `false` for a copy it could not make (as before,
    #361) and an error for the refusal of rule 4; `copy-file-do` turns the
