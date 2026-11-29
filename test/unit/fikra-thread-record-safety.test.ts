@@ -105,6 +105,37 @@ describe("#298: a record whose context points at another project is not moved th
   });
 });
 
+describe("#298: a context the editor cannot resolve — gone, or a file", () => {
+  for (const [what, make] of [
+    ["a directory that no longer exists", (root: string) => { const gone = join(root, "gone"); mkdirSync(gone); return gone; }],
+    ["a file, not a directory", (root: string) => { const file = join(root, "a-file"); writeFileSync(file, "x"); return file; }],
+  ] as const) {
+    test(`guard: the context is ${what}: the record keeps its root through a save and a reload`, async () => {
+      const daemon = makeRepo("fikra-rec-daemon");
+      const a = makeRepo("fikra-rec-a");
+      process.chdir(daemon);
+      const context = make(a);
+      writeRecord(record(a), { id: "main", "context-dir": context, "turn-count": 2, backend: "claude" });
+      rmSync(join(a, "gone"), { recursive: true, force: true }); // the first case: gone before the load
+
+      const editor = await editorFor(a);
+      expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
+      expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+      expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("2"); // its history is intact
+      e(editor, "(fikra/thread/fikra-thread-save)");
+      expect(existsSync(join(daemon, ".tmax"))).toBe(false); // nothing under the daemon's cwd
+
+      const again = await editorFor(a);
+      e(again, "(fikra/thread/fikra-thread-init)");
+      expect(str(again, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+      expect(String(e(again, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("2");
+      const saved = JSON.parse(readFileSync(record(a), "utf8"));
+      expect(saved["turn-count"]).toBe(2);
+      expect(saved.backend).toBe("claude");
+    });
+  }
+});
+
 describe("#298: a child created as the first operation, over a legacy main", () => {
   test("guard: it is born under the parent's root with the legacy flag, and reads back so after a reload; the legacy main stays as it was", async () => {
     // Codex, grading round 1, test gap 3: the branch's own test checks this in memory only.
