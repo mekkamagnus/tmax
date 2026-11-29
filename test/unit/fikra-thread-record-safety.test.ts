@@ -251,7 +251,7 @@ describe("#298: the field kinds are the editor's own (grading round 2)", () => {
     const editor = await editorFor(a);
     e(editor, "(require-module fikra/workflow)");
     e(editor, "(fikra/thread/fikra-thread-init)");
-    expect(str(editor, '(fikra/workflow/fikra-workflow-thread-for "fix")')).toMatch(/nil/);
+    expect(e(editor, '(fikra/workflow/fikra-workflow-thread-for "fix")').type).toBe("nil"); // no thread carries the label
     // The thread list reads the same record through the same loader.
     expect(() => e(editor, "(fikra/thread/fikra-thread-load-row \"other\")")).not.toThrow();
   });
@@ -267,14 +267,16 @@ describe("#298: what the editor cannot use is not erased (grading round 2)", () 
     writeRecord(record(a), { ...wrong, "context-dir": a });
     const editor = await editorFor(a);
     e(editor, "(fikra/thread/fikra-thread-init)");
-    e(editor, "(fikra/thread/fikra-thread-turn-begin)"); // the editor changes ONE field
+    e(editor, "(fikra/thread/fikra-thread-turn-begin)"); // the editor changes two fields
     e(editor, "(fikra/thread/fikra-thread-save)");
     const saved = JSON.parse(readFileSync(record(a), "utf8"));
     for (const [field, value] of Object.entries(wrong)) {
-      if (field === "turn-count" || field === "id") continue;
+      if (field === "turn-count" || field === "status" || field === "id") continue;
       expect(saved[field], field).toEqual(value); // as it was found: not understood, not destroyed
     }
-    expect(saved["turn-count"]).toBe(1); // the editor's own value
+    // …and the two the editor changed carry its own values.
+    expect(saved["turn-count"]).toBe(1);
+    expect(saved.status).toBe("running");
     expect(saved["context-dir"]).toBe(a);
   });
 
