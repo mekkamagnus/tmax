@@ -1,0 +1,181 @@
+/**
+ * @file fikra-thread-record-safety.test.ts
+ * @description #298 — a thread record is never moved and never makes the load throw:
+ *   the two findings of the grading before landing (2026-11-29), found on the parked
+ *   branch after three review rounds.
+ *
+ *   - A readable record whose persisted `context-dir` resolves to ANOTHER project
+ *     than the one it was read from: its root stayed where it was read. Before, the
+ *     load re-resolved the root from that context, and the next save overwrote the
+ *     other project's same-named record — the very thing the branch forbids for a
+ *     legacy record.
+ *   - A readable object with a field of the wrong type (`"status": 42`): the load
+ *     threw (`string= requires string arguments`). Before, a persisted value was
+ *     overlaid whatever its type.
+ *
+ *   The spec's rules: a record is never moved, and the load never throws on one.
+ *
+ *   Every test works in temporary git repositories under the test's TMPDIR. Each title
+ *   says whether it was red before the fix ("red first") or is a guard.
+ */
+import { describe, expect, test, afterAll } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
+
+type Editor = Awaited<ReturnType<typeof createStartedEditor>>;
+type TLisp = { type: string; value: unknown };
+
+const originalCwd = process.cwd();
+const dirs: string[] = [];
+
+function makeRepo(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(dir);
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  return realpathSync(dir);
+}
+
+const e = (editor: Editor, expr: string): TLisp => executeTlisp(editor, expr) as TLisp;
+const str = (editor: Editor, expr: string): string => String(e(editor, expr).value);
+const record = (root: string, id = "main"): string => join(root, ".tmax/fikra/threads", id, "state.json");
+
+/** Write a thread record where the editor would read it. */
+function writeRecord(path: string, fields: Record<string, unknown>): void {
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, JSON.stringify(fields));
+}
+
+/** A started editor on the daemon's cwd, serving a client whose context is CONTEXT. */
+async function editorFor(context: string): Promise<Editor> {
+  const editor = await createStartedEditor("");
+  e(editor, "(require-module fikra/thread)");
+  editor.setClientLaunchDir(context);
+  return editor;
+}
+
+/** `type:value` of a field, for comparisons across two editors. */
+const shown = (editor: Editor, field: string): string => {
+  const v = e(editor, `(fikra/thread/fikra-thread-field "${field}")`);
+  return `${v.type}:${JSON.stringify(v.value)}`;
+};
+
+afterAll(() => {
+  process.chdir(originalCwd);
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("#298: a record whose context points at another project is not moved there", () => {
+  test("red first: the root stays where the record was read from; a save writes THAT record and leaves the other project's record as it was", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a"); // where the record is read from
+    const b = makeRepo("fikra-rec-b"); // where its context points
+    process.chdir(daemon);
+    writeRecord(record(a), { id: "main", context_dir: b, "context-dir": b, "turn-count": 5, backend: "claude" });
+    const sentinel = JSON.stringify({ id: "main", "context-dir": b, "turn-count": 99, backend: "pausing" });
+    writeRecord(record(b), JSON.parse(sentinel));
+    const before = readFileSync(record(b), "utf8");
+
+    const editor = await editorFor(a);
+    expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
+    expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a); // not B
+    e(editor, "(fikra/thread/fikra-thread-save)");
+
+    // The record that was read is the record that was written: its history is kept.
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved["turn-count"]).toBe(5);
+    expect(saved.backend).toBe("claude");
+    // …and the other project's own record was not touched.
+    expect(readFileSync(record(b), "utf8")).toBe(before);
+    expect(JSON.parse(readFileSync(record(b), "utf8"))["turn-count"]).toBe(99);
+  });
+
+  test("guard: a record whose context resolves to its own root is loaded as before", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { id: "main", "context-dir": a, "turn-count": 3 });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("3");
+    expect(e(editor, '(fikra/thread/fikra-thread-field "legacy")').type).toBe("nil");
+  });
+});
+
+describe("#298: the load never throws on a readable record with a field of the wrong type", () => {
+  const wrong: [string, unknown, string, string][] = [
+    // field, the wrong value on disk, the default that must stay (type:value)
+    ["status", 42, "string", "idle"],
+    ["turn-count", "many", "number", "0"],
+    ["backend", 7, "nil", "null"],
+    ["archived", "yes", "nil", "null"],
+    ["trust", "x", "list", "[]"],
+  ];
+
+  test("red first: every field of the wrong type is ignored — the default stays, and nothing throws", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    const fields: Record<string, unknown> = { id: "main", "context-dir": a };
+    for (const [field, value] of wrong) fields[field] = value;
+    writeRecord(record(a), fields);
+    const editor = await editorFor(a);
+    expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
+    for (const [field, , type, value] of wrong) {
+      const v = e(editor, `(fikra/thread/fikra-thread-field "${field}")`);
+      expect(`${v.type}:${JSON.stringify(v.value)}`, field).toBe(`${type}:${value}`);
+    }
+    expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+    // The editor goes on working on that thread.
+    e(editor, "(fikra/thread/fikra-thread-turn-begin)");
+    expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("1");
+  });
+
+  test("guard: the row loader hands such a record on as it is, without throwing", async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a, "other"), { id: "other", "context-dir": a, status: 42, "turn-count": "many" });
+    writeRecord(record(a), { id: "main", "context-dir": a });
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(() => str(editor, "(fikra/thread/fikra-thread-load-row \"other\")")).not.toThrow();
+    const row = e(editor, '(fikra/thread/fikra-thread-load-row "other")');
+    expect(row.type).not.toBe("nil"); // the raw record: its fields are checked where they are used
+  });
+
+  test("guard: a round trip through the editor's own save loses no field", async () => {
+    // What the editor writes must read back whole: the type rule may drop a value of the
+    // wrong type, never one of the right type.
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    const editor = await editorFor(a);
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    const set: [string, string][] = [
+      ["backend", '"claude"'],
+      ["runtime-mode", '"plan"'],
+      ["worktree", '"/tmp/a-worktree"'],
+      ["worktree-base", '"abc123"'],
+      ["archived", "t"],
+      ["merged-via-patch", "t"],
+      ["trust", '(list "one")'],
+      ["workflow", '(list (list "step" "done"))'],
+      ["interaction", '"plan"'],
+      ["approval-allow-list", '(list "tool-a")'],
+    ];
+    for (const [field, value] of set) e(editor, `(fikra/thread/fikra-thread-set-field "${field}" ${value})`);
+    e(editor, "(fikra/thread/fikra-thread-turn-begin)");
+    e(editor, '(fikra/thread/fikra-thread-turn-end "done")');
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const fields = [...set.map(([f]) => f), "turn-count", "status", "last-at", "context-dir", "legacy"];
+    const before = fields.map((f) => shown(editor, f));
+    // A restart: a new editor, nothing in memory.
+    const again = await editorFor(a);
+    e(again, "(fikra/thread/fikra-thread-init)");
+    expect(fields.map((f) => shown(again, f))).toEqual(before);
+  });
+});
