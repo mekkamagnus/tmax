@@ -35,13 +35,15 @@ Threads whose state.json records the label are found across restarts;
 in-session labels ride the registry."
   (fikra-workflow-find label (fikra/thread/fikra-thread-ids) nil))
 
+
 (defun fikra-workflow-find (label ids found)
   ;; Gate catch: ARCHIVED threads never route — an archived workflow
   ;; thread would be resurrected and forever starve a same-labeled
   ;; successor. (Archive also clears the label — belt and braces.)
-  ;; Round-2 catch: json-read decodes JSON true to a BOOLEAN — a
-  ;; string= test never fired; booleanp is the live check (string "true"
-  ;; kept for hand-written states).
+  ;; A row comes through the door (fikra-thread-load-row validates the
+  ;; record); the comparisons are total on their own as well: a label, an
+  ;; archived flag or a request that is not a string never matches and
+  ;; never throws.
   (if (or found (null ids))
     found
     (let* ((id (car ids))
@@ -49,24 +51,18 @@ in-session labels ride the registry."
            (wf (if row (fikra-workflow-field-of row "workflow") nil))
            (arch (if row (fikra-workflow-field-of row "archived") nil)))
       (fikra-workflow-find label (cdr ids)
-        ;; json-read decodes JSON true to the BOOLEAN t — eq t is the
-        ;; live check (booleanp does not exist; string "true" kept for
-        ;; hand-written states).
-        (if (and wf (string= wf label)
-                 (not (or (eq arch t)
-                          (and (stringp arch) (string= arch "true")))))
-          id nil)))))
+        (if (and (stringp label)
+                 (stringp wf)
+                 (string= wf label)
+                 (not (eq arch t)))
+          id
+          nil)))))
 
-;; alist getter for a parsed state row (json-read 2-list alists).
 (defun fikra-workflow-field-of (alist key)
-  (let ((hit nil))
-    (dolist (entry alist)
-      (if (and (not hit)
-               (listp entry)
-               (= (length entry) 2)
-               (string= (car entry) key))
-        (setq hit (car (cdr entry)))))
-    hit))
+  "The value of KEY in a thread's row (an alist). TOTAL: nil — never a
+throw — unless the row is a list and the entry a (key value) pair with a
+string key."
+  (fikra/thread/fikra-alist-get key alist))
 
 (defun fikra-workflow-open (label prompt)
   "Open-or-reuse the workflow's labeled thread and send PROMPT+context.

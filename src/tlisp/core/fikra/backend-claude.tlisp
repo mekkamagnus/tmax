@@ -107,10 +107,12 @@ the L1-degradation contract without the hook existing anywhere."
 ;; ── arg construction (fixture-testable) ─────────────────────────────
 ;; #220: trusted tool classes (#219 trust state, written by always-allow)
 ;; promote to --allowedTools — trusted classes stop costing round trips.
+
 (defun fikra-claude-trust-arg ()
-  "Comma-joined trust list for --allowedTools, or nil when empty."
+  "Comma-joined trust list for --allowedTools, or nil when empty — or
+when the field is not a list of strings."
   (require-module fikra/modes)
-  (let ((trust (fikra/thread/fikra-thread-field "trust")))
+  (let ((trust (fikra/thread/fikra-thread-field-typed "trust" "string-list")))
     (if (null trust)
       nil
       (fikra-join-strings trust ","))))
