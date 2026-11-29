@@ -29,28 +29,51 @@
  *   - JSON false is a value of its own (false, not nil): the validator refuses it
  *     everywhere but the flag fields. There, and for the strings "true" and "false", it
  *     hands the flag on as the editor holds it: t or nil.
- *   - a key that is written TWICE never reaches the tree as two values: the reader
- *     parses with JSON.parse, which keeps the last. A hand-written array of pairs does
- *     carry both. So the door takes the TEXT, asks `json-duplicate-keys` which keys are
- *     written twice and under which field, and then walks every pair of the tree: a key
- *     twice under a field the editor knows refuses the whole record, in the record or
- *     inside an allow-list entry. Under a field the editor does not know it changes
- *     nothing (that field is neither read nor refused).
+ *   - a key that is written TWICE is two values for one field, and the editor cannot say
+ *     which the file means. The plain reader cannot even show them: it parses with
+ *     JSON.parse, which keeps the last. So the door does not read the tree the plain
+ *     reader gives. It reads the text with `json-read-keeping-duplicates` — the same
+ *     reading, with every member of an object as its pair — and checks THAT ONE tree.
+ *     (Grading rounds 7 and 8 each found the door standing on two descriptions of the
+ *     record that disagreed: a walk of the text's keys beside a walk of the pairs.) A
+ *     field the editor knows twice refuses the whole record, in the record or inside an
+ *     allow-list entry, whatever the two values are and whatever form the text has — an
+ *     object, or an array of pairs, at the top or in an entry. Under a field the editor
+ *     does not know, a key twice changes nothing: that field is neither read nor refused.
+ *   - `status` is not any string: it is one of the five states of the thread's state
+ *     machine (idle, running, error, interrupted, confirming). A thread loaded with
+ *     another status could never start a turn — the machine refused the transition, a
+ *     throw for the user. The door refuses a record with such a status, and the setter
+ *     does not write one.
  *
- *   THE DOORS a record enters through, each run by this file: the door itself
- *   (`fikra-thread-record-open`) on the validator's every case; the loader (init); the
- *   lazy load of a thread not loaded this session, under a root the session established;
- *   the row loader (the thread list, the workflow lookup); the archive lookup; and the
- *   writers that follow them (the save, the session-id writer, the archive). The setters
- *   of a live state are covered too: they apply the same table and the same conversion
- *   of a flag.
+ *   THE MATRIX (R3), `throughEveryDoor`. Every case is ONE record, with nothing else
+ *   wrong in it, so no other field can cause the answer. Each passes through every door a
+ *   record enters by: the door on the text (`fikra-thread-record-open`); the row loader
+ *   (the thread list and the workflow lookup read a thread that is not loaded); the lazy
+ *   load, under the client's root and under a root the session established; 17 reader
+ *   calls; the thread list, which the archive lookup filters; six writer calls (the save,
+ *   the session-id writer, a field set and saved, a turn, the archive). Then the files: a
+ *   refused record is byte for byte as it was; a taken one reads back from the file,
+ *   field for field, what the editor holds; and no other file changed, is gone or was
+ *   added. The cases:
+ *   - every field against every shape, ALONE: 16 fields × 30 shapes (null, both
+ *     booleans, their strings, three numbers, ten strings — the five states
+   *     among them — fifteen lists and objects);
+ *   - every field written twice, with five pairs of values (two good ones, a good one and
+ *     a bad one in either order, a null or a false first), as an object and as an array of
+ *     pairs — each duplicate isolated from its field's control value;
+ *   - a key twice inside a value: in an entry in each form, under an unknown field at
+ *     each level in each form, under a known field; the same key in two entries; texts
+ *     that are no record at all.
+ *   The loader of the main thread (init) has its own test per field below.
  *
  *   RED FIRST. At the commit before the door (5e644950) 45 of the first 50 tests of this
  *   file fail; the five that passed there are guards of what already held: the usable
  *   record, the root rule of the issue, a context that is gone or a file, a child of a
- *   legacy main, and the lookup order. The 12 tests of grading round 7 (a field twice;
- *   one conversion for a flag; the reader of an entry; the archive lookup by live state)
- *   fail at the commit that round graded (d5d73ad1) and pass with its fix. 62 tests.
+ *   legacy main, and the lookup order. At the commit round 7 graded (d5d73ad1) the 12
+ *   tests of that round fail. At the commit round 8 graded (66aa8647) 20 of the 49 fail;
+ *   among them, at the door itself: a repeated key inside an entry of an array-of-pairs
+ *   record is taken there, and so is a status that is no state of the machine.
  *
  *   And what this Lisp does (read from the interpreter): `string=` throws on anything
  *   but two strings; `car`, `cdr` and `length` throw on a non-list (`length` on nil
@@ -150,16 +173,6 @@ function snapshot(root: string): string {
   return out.join("\n");
 }
 
-/** What the editor's own JSON reader and writer make of a JSON text: read, then written
- *  again. The reader gives one value to several shapes (an empty object and an empty
- *  array; an object and a list of pairs), and the writer chooses one of them. */
-function asTheEditorWritesIt(editor: Editor, shape: unknown): unknown {
-  if (shape === null || typeof shape !== "object") return shape;
-  const file = join(makeDir("fikra-rec-json-"), "value.json");
-  writeFileSync(file, JSON.stringify(shape));
-  return JSON.parse(str(editor, `(json-encode (json-read-from-string (read-file-content "${file}")))`));
-}
-
 afterAll(() => {
   process.chdir(originalCwd);
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
@@ -210,7 +223,8 @@ const isEntryList = (v: Json): boolean => isList(v) && v.every(isStringPairs);
 /** The validator's table, as the JSON side sees it: a field and the shapes it takes. */
 const SHAPE_OF: Record<string, (v: Json) => boolean> = {
   id: isString, "context-dir": isString, backend: isString, "session-id": isString, "runtime-mode": isString,
-  worktree: isString, "worktree-base": isString, interaction: isString, workflow: isString, status: isString,
+  worktree: isString, "worktree-base": isString, interaction: isString, workflow: isString,
+  status: (v) => isString(v) && ["idle", "running", "error", "interrupted", "confirming"].includes(v as string),
   "turn-count": isNumber, "last-at": isNumber, archived: isFlag, "merged-via-patch": isFlag,
   trust: isStringList, "approval-allow-list": isEntryList,
 };
@@ -227,16 +241,13 @@ const handed = (field: string, shape: unknown): unknown => {
 /** The shapes every field is run against: the wrong ones and the right ones. */
 const SHAPES: unknown[] = [
   null, false, true, "true", "false", 0, 1.5, -3, "", "x",
+  "idle", "running", "error", "interrupted", "confirming", // the five states of the status field
   [], [1], ["a"], [[]], [{}],
   ["a", 1], [["a", 1]], [[["a", 1]]], // a pair, a list of one pair, a list of one list of one pair
   {}, { k: 1 }, { k: "v" }, { k: [1, { j: 2 }] }, { tool: "t", scope: "s" }, { tool: 5, scope: "s" }, [["tool", 5]],
 ];
 /** A record like the controls, with FIELD set to SHAPE. */
 const withField = (field: string, shape: unknown): Record<string, unknown> => ({ ...CONTROLS, [field]: shape });
-
-/** THE DOOR, on a record file, through its exported name. */
-const validateFile = (editor: Editor, path: string): TLisp =>
-  e(editor, `(fikra/thread/fikra-thread-record-validate (json-read-from-string (read-file-content "${path}")))`);
 
 /** THE DOOR as the loader and the row loader call it: the TEXT of the record file goes
  *  in (fikra-thread-record-open). */
@@ -248,41 +259,51 @@ const verdictOf = (editor: Editor, path: string): "usable" | "unusable" | null =
   const opened = openFile(editor, path);
   return opened.type === "nil" ? null : ((opened.value as TLisp[])[0]!.value as "usable" | "unusable");
 };
+/** The fields the door hands on for a record file, as the JSON side reads them (an absent
+ *  or null field is null). One read of the file for all of them. */
+const doorFields = (editor: Editor, path: string): Record<string, unknown> => {
+  const text = str(editor, `(json-encode (fikra/thread/fikra-thread-record-fields-of (fikra/thread/fikra-thread-record-open (read-file-content "${path}"))))`);
+  const value = read(JSON.parse(text));
+  return Array.isArray(value) ? Object.fromEntries(value as [string, Json][]) : {};
+};
 
-/** Calls that READ a thread's fields — the editor's own readers, each through its exported name. */
-const READERS: [string, string][] = [
-  ["the status", "(require-module fikra/thread) (fikra/thread/fikra-thread-status)"],
-  ["the turn count", "(require-module fikra/thread) (fikra/thread/fikra-thread-turn-count)"],
-  ["the session id", "(require-module fikra/thread) (fikra/thread/fikra-thread-session-id)"],
-  ["the log path", "(require-module fikra/thread) (fikra/thread/fikra-thread-log-path)"],
-  ["the working dir", "(require-module fikra/thread) (fikra/thread/fikra-thread-working-dir)"],
-  ["the last turn", "(require-module fikra/thread) (fikra/thread/fikra-thread-compute-changes)"],
-  ["the row of another thread", '(require-module fikra/thread) (fikra/thread/fikra-thread-load-row "other")'],
-  ["the working dir of another thread", '(require-module fikra/thread) (fikra/thread/fikra-thread-working-dir-of "other")'],
-  ["the thread list", "(require-module fikra/threads) (fikra/threads/fikra-threads-render)"],
-  ["the workflow lookup", '(require-module fikra/workflow) (fikra/workflow/fikra-workflow-thread-for "fix")'],
-  ["the trust query", '(require-module fikra/modes) (fikra/modes/fikra-trust-has-p "x")'],
-  ["the runtime mode", "(require-module fikra/modes) (fikra/modes/fikra-runtime-mode)"],
-  ["the effective mode", "(require-module fikra/modes) (fikra/modes/fikra-effective-mode)"],
-  ["the mode lighter", "(require-module fikra/modes) (fikra/modes/fikra-refresh-mode-lighter)"],
-  ["the allow list", '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "t" "s")'],
-  ["the worktree", "(require-module fikra/worktree) (fikra/worktree/fikra-worktree-path) (fikra/worktree/fikra-worktree-active-p)"],
+/** Calls that READ a thread's fields — the editor's own readers of the FOCUSED thread,
+ *  each through its exported name. `{ID}` is the thread under test. */
+const READERS = [
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-status)",
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-turn-count)",
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-session-id)",
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-log-path)",
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-working-dir)",
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-compute-changes)",
+  '(require-module fikra/thread) (fikra/thread/fikra-thread-working-dir-of "{ID}")',
+  '(require-module fikra/thread) (fikra/thread/fikra-thread-session-id-for "{ID}")',
+  '(require-module fikra/thread) (fikra/thread/fikra-thread-load-row "other")',
+  '(require-module fikra/thread) (fikra/thread/fikra-thread-working-dir-of "other")',
+  '(require-module fikra/workflow) (fikra/workflow/fikra-workflow-thread-for "fix")',
+  '(require-module fikra/modes) (fikra/modes/fikra-trust-has-p "x")',
+  "(require-module fikra/modes) (fikra/modes/fikra-runtime-mode)",
+  "(require-module fikra/modes) (fikra/modes/fikra-effective-mode)",
+  "(require-module fikra/modes) (fikra/modes/fikra-refresh-mode-lighter)",
+  '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "t" "s")',
+  "(require-module fikra/worktree) (fikra/worktree/fikra-worktree-path) (fikra/worktree/fikra-worktree-active-p)",
 ];
-/** The writers of a record — the save and the session-id writer — and what leads to them. */
+/** Every writer of a record — the save, the session-id writer, the archive — and what
+ *  leads to them. */
 const WRITERS = [
   "(require-module fikra/thread) (fikra/thread/fikra-thread-save)",
   '(require-module fikra/thread) (fikra/thread/fikra-thread-set-session-id "sess-9")',
-  '(require-module fikra/thread) (fikra/thread/fikra-thread-set-session-id-for "main" "sess-8")',
+  '(require-module fikra/thread) (fikra/thread/fikra-thread-set-session-id-for "{ID}" "sess-8")',
   '(require-module fikra/thread) (fikra/thread/fikra-thread-set-field "backend" "codex") (fikra/thread/fikra-thread-save)',
   '(require-module fikra/thread) (fikra/thread/fikra-thread-turn-begin) (fikra/thread/fikra-thread-turn-end "completed") (fikra/thread/fikra-thread-save)',
-  '(require-module fikra/thread) (fikra/thread/fikra-thread-archive)',
+  "(require-module fikra/thread) (fikra/thread/fikra-thread-archive)",
 ];
 
 const UNUSABLE = /cannot be read and was left as it is/;
 /** A refused thread's state: the fresh record (its id, under the root it was found at). */
 const FRESH: Record<string, string> = {
   backend: "nil:null", "session-id": "nil:null", "runtime-mode": "nil:null",
-  trust: 'list:[]', worktree: "nil:null", "merged-via-patch": "nil:null", "worktree-base": "nil:null", archived: "nil:null",
+  trust: "list:[]", worktree: "nil:null", "merged-via-patch": "nil:null", "worktree-base": "nil:null", archived: "nil:null",
   interaction: "nil:null", workflow: "nil:null", "turn-count": "number:0", "last-at": "nil:null", status: 'string:"idle"',
 };
 
@@ -294,6 +315,156 @@ function expectRefusedState(editor: Editor, root: string, id: string, context: s
   for (const [field, value] of Object.entries(FRESH)) expect(shown(editor, field), field).toBe(value);
 }
 
+/** One record to run through every door. */
+type Case = {
+  /** The thread's id: each case is a thread of its own, so one editor runs many. */
+  id: string;
+  /** The project the record lies in: A (the client's) or B (another one the session established). */
+  project: "a" | "b";
+  /** The record as a JSON text, as a file holds it. */
+  text: string;
+  /** "usable": the door takes the record. "unusable": the door refuses it and the file is
+   *  left as it is. null: the text is no object at all — the thread recovers in place. */
+  expect: "usable" | "unusable" | null;
+  /** For a usable record: what the thread's state must then hold, field by field, as the
+   *  JSON side reads it (a flag as true or null). */
+  fields?: Record<string, unknown>;
+};
+
+/** THE MATRIX'S ENGINE. Every case is one record; each passes through every door a record
+ *  enters by, ALONE (no other field of the record is wrong, so nothing else can cause the
+ *  answer): the door on the text; the row loader (the thread list and the workflow lookup
+ *  read a thread that is not loaded); the lazy load (a thread focused for the first time),
+ *  under the client's root and under a root the session established; every reader; the
+ *  thread list, which the archive lookup filters; every writer. Then the files: a refused
+ *  record is byte for byte as it was, a taken one reads back from the file what the editor
+ *  holds, and no other file changed. */
+async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
+  const daemon = makeRepo("fikra-rec-daemon");
+  const a = makeRepo("fikra-rec-a");
+  const b = makeRepo("fikra-rec-b");
+  process.chdir(daemon);
+  const rootOf = (project: "a" | "b"): string => (project === "a" ? a : b);
+  const fileOf = (c: Case): string => record(rootOf(c.project), c.id);
+  const label = (c: Case, what: string): string => `${title} › ${c.id} (${JSON.stringify(c.text).slice(0, 110)}): ${what}`;
+  const live = (editor: Editor, field: string): unknown => json(e(editor, `(fikra/thread/fikra-thread-field "${field}")`));
+
+  // Each project has a sound thread of its own (an "anchor"), loaded before any case is:
+  // B is established by its thread, and the row loader and the thread list read a project
+  // through the thread that is FOCUSED — so one of that project is focused first.
+  const anchor = { a: "anchor", b: "seed" } as const;
+  const anchorFields: Record<"a" | "b", Record<string, unknown>> = { a: { ...CONTROLS, id: "anchor", "context-dir": a }, b: { ...CONTROLS, id: "seed", "context-dir": b } };
+  writeText(record(b, "seed"), JSON.stringify(anchorFields.b));
+  writeText(record(a, "anchor"), JSON.stringify(anchorFields.a));
+  const editor = await editorFor(b);
+  e(editor, "(require-module fikra/threads)");
+  e(editor, '(fikra/thread/fikra-thread-focus "seed")');
+  editor.setClientLaunchDir(a);
+  e(editor, '(fikra/thread/fikra-thread-focus "anchor")');
+
+  // Every record is written first: what each file holds now is the reference.
+  for (const c of cases) writeText(fileOf(c), c.text);
+  const before = new Map(cases.map((c) => [c.id, readFileSync(fileOf(c), "utf8")] as const));
+  const treeA = snapshot(a);
+  const treeB = snapshot(b);
+  const treeDaemon = snapshot(daemon);
+
+  for (const c of cases) {
+    const root = rootOf(c.project);
+    // 1. THE DOOR on the text.
+    expect(verdictOf(editor, fileOf(c)), label(c, "the door")).toBe(c.expect);
+    // 2. THE ROW LOADER, with a thread of the record's project focused (that is how the
+    //    editor picks the project): the thread is not loaded — a row only for a taken record.
+    e(editor, `(fikra/thread/fikra-thread-focus "${anchor[c.project]}")`);
+    expect(e(editor, `(fikra/thread/fikra-thread-load-row "${c.id}")`).type, label(c, "the row loader")).toBe(c.expect === "usable" ? "list" : "nil");
+    // 3. THE LAZY LOAD: focused for the first time.
+    e(editor, `(fikra/thread/fikra-thread-focus "${c.id}")`);
+    if (c.expect === "usable") {
+      expect(e(editor, '(fikra/thread/fikra-thread-field "unusable")').type, label(c, "taken: not marked")).toBe("nil");
+      expect(str(editor, '(fikra/thread/fikra-thread-field "root")'), label(c, "taken: root")).toBe(root);
+      for (const [field, value] of Object.entries(c.fields!)) expect(live(editor, field), label(c, `taken: ${field}`)).toEqual(value);
+    } else if (c.expect === "unusable") {
+      // Its context is the root it was found under (root and context agree).
+      expectRefusedState(editor, root, c.id, c.project === "a" ? a : root);
+      expect(editor.getState().statusMessage ?? "", label(c, "the message")).toMatch(UNUSABLE);
+    } else {
+      // Not an object at all: a fresh record in its place, NOT marked (it recovers on save).
+      expect(e(editor, '(fikra/thread/fikra-thread-field "unusable")').type, label(c, "no record: not marked")).toBe("nil");
+      expect(str(editor, '(fikra/thread/fikra-thread-field "root")'), label(c, "no record: root")).toBe(root);
+      for (const [field, value] of Object.entries(FRESH)) expect(shown(editor, field), label(c, `no record: ${field}`)).toBe(value);
+    }
+    // 4. EVERY READER. A throw fails the test with the form in its message.
+    for (const form of READERS) e(editor, form.replace("{ID}", c.id));
+  }
+
+  // 5. THE THREAD LIST — and so the archive lookup — once per project, over every case
+  //    in it: each row is the live state of a loaded thread.
+  e(editor, "(fikra/threads/fikra-threads-list-open)");
+  for (const project of ["a", "b"] as const) {
+    const inProject = cases.filter((c) => c.project === project);
+    if (inProject.length === 0) continue;
+    e(editor, `(fikra/thread/fikra-thread-focus "${anchor[project]}")`);
+    e(editor, "(fikra/threads/fikra-threads-render)");
+    const text = str(editor, "(buffer-text)");
+    // A row: the marker, the status dot, a space, then the id.
+    for (const c of inProject) {
+      // An archived thread is not in the list (that is the archive lookup at work).
+      expect(new RegExp(`(?:^|\n).{3}${c.id}\\s`).test(text), label(c, c.fields?.archived === true ? "the thread list hides it: archived" : "the thread list names it")).toBe(c.fields?.archived !== true);
+    }
+  }
+
+  // 6. EVERY WRITER.
+  for (const c of cases) {
+    e(editor, `(fikra/thread/fikra-thread-focus "${c.id}")`);
+    for (const writer of WRITERS) e(editor, writer.replace("{ID}", c.id));
+  }
+
+  // 7. THE FILES.
+  for (const c of cases) {
+    if (c.expect === "unusable") {
+      expect(readFileSync(fileOf(c), "utf8"), label(c, "the file after every writer")).toBe(before.get(c.id)!);
+    } else {
+      // Taken, or no record at all: the editor wrote it in its own form — and what it
+      // wrote reads back, field for field, as what the editor holds.
+      expect(verdictOf(editor, fileOf(c)), label(c, "the file after the save")).toBe("usable");
+      e(editor, `(fikra/thread/fikra-thread-focus "${c.id}")`);
+      const written = doorFields(editor, fileOf(c));
+      for (const field of FIELDS) {
+        const writtenField: unknown = written[field] ?? null;
+        expect(writtenField, label(c, `${field}: the file reads back as the editor holds it`)).toEqual(live(editor, field));
+      }
+    }
+  }
+  // The anchors are sound threads the editor focused many times, and fikra mode started
+  // in the buffer of one of them (the allow-list reader loads a backend): the editor
+  // saves a sound thread's record in its own form then. So they are compared by what
+  // they hold, not by their bytes — a round trip of a sound record through the editor.
+  for (const project of ["a", "b"] as const) {
+    const path = record(rootOf(project), anchor[project]);
+    expect(verdictOf(editor, path), `${title}: the anchor of ${project} is still a sound record`).toBe("usable");
+    const written = doorFields(editor, path);
+    for (const field of FIELDS) {
+      // What the editor holds for it: a flag written false is held as nil.
+      const held: unknown = written[field] ?? null;
+      const wanted: unknown = handed(field, anchorFields[project][field]);
+      expect(held, `${title}: the anchor of ${project}, ${field}`).toEqual(wanted);
+    }
+  }
+  // Nothing else changed or is gone, and nothing was added. Not compared: the records
+  // under test and the anchors' (each was compared on its own above), the event logs
+  // (the editor's own files, which it appends to while a thread is focused) and git's
+  // index (git rewrites it when asked for the root).
+  const ownRecord = new RegExp(`\\.tmax/fikra/threads/(${[...cases.map((c) => c.id), ...Object.values(anchor)].join("|")})/state\\.json `);
+  const notOwn = (line: string): boolean => !ownRecord.test(line) && !line.startsWith(".git/index") && !/\.tmax\/fikra\/threads\/[^/]+\/events\.jsonl /.test(line);
+  for (const [root, tree, name] of [[a, treeA, "project A"], [b, treeB, "project B"], [daemon, treeDaemon, "the daemon's folder"]] as const) {
+    const now = snapshot(root).split("\n");
+    const changedOrGone = tree.split("\n").filter((line) => notOwn(line) && !now.includes(line));
+    expect(changedOrGone, `${title}: ${name}: changed or gone`).toEqual([]);
+    const added = now.filter((line) => !tree.includes(line) && notOwn(line));
+    expect(added, `${title}: ${name}: added`).toEqual([]);
+  }
+}
+
 describe("#298: THE DOOR — the validator on every field and every shape", () => {
   t("guard: every field, every shape — one value of another shape refuses the WHOLE record; a value of its shape is handed on with the controls", 180_000, async () => {
     const daemon = makeRepo("fikra-rec-daemon");
@@ -301,136 +472,98 @@ describe("#298: THE DOOR — the validator on every field and every shape", () =
     const editor = await createStartedEditor("");
     e(editor, "(require-module fikra/thread)");
     const path = join(makeDir("fikra-rec-shape-"), "record.json");
+    const treeOf = (): TLisp => e(editor, `(fikra/thread/fikra-thread-record-validate (json-read-keeping-duplicates (read-file-content "${path}")))`);
+    const handedOn = (field: string): TLisp => e(editor, `(fikra/thread/fikra-alist-get "${field}" (fikra/thread/fikra-thread-record-validate (json-read-keeping-duplicates (read-file-content "${path}"))))`);
     for (const field of FIELDS) {
       for (const shape of SHAPES) {
         const label = `${field} = ${JSON.stringify(shape)}`;
         writeRecord(path, withField(field, shape));
-        const checked = validateFile(editor, path);
         if (taken(field, shape)) {
-          expect(checked.type, `${label} is of the field's shape: taken`).toBe("list");
-          // …with the field's value (a flag written as a string is the flag; null is no value) and the controls.
-          expect(json(e(editor, `(fikra/thread/fikra-alist-get "${field}" (fikra/thread/fikra-thread-record-validate (json-read-from-string (read-file-content "${path}"))))`)), label).toEqual(handed(field, shape));
+          expect(treeOf().type, `${label} is of the field's shape: taken`).toBe("list");
+          // …with the field's value (a flag written as a string is the flag; null is no value)…
+          expect(json(handedOn(field)), label).toEqual(handed(field, shape));
+          // …and the controls.
           const control = field === "workflow" ? "backend" : "workflow";
-          expect(str(editor, `(fikra/thread/fikra-alist-get "${control}" (fikra/thread/fikra-thread-record-validate (json-read-from-string (read-file-content "${path}"))))`), label).toBe(String(CONTROLS[control]));
+          expect(String(handedOn(control).value), label).toBe(String(CONTROLS[control]));
         } else {
-          expect(checked.type, `${label} is of another shape: the record is refused`).toBe("nil");
+          expect(treeOf().type, `${label} is of another shape: the record is refused`).toBe("nil");
         }
         // …and THE DOOR on the file itself says the same (fikra-thread-record-open).
         expect(verdictOf(editor, path), `${label}: the door`).toBe(taken(field, shape) ? "usable" : "unusable");
       }
-      // JSON null is no value: the field is absent, the record stands.
-      const without = { ...CONTROLS };
-      delete without[field];
-      writeRecord(path, without);
-      expect(validateFile(editor, path).type, `${field} absent`).toBe("list");
     }
   });
 });
 
-describe("#298: the doors — a refused record is not read, not moved, not written", () => {
-  // THE DOORS, end to end, for one bad record. Each case gets three fresh repositories;
-  // BAD(root) is the record as a JSON text for a thread under that root. It is written
-  // as the main thread's record (A), as its sibling "other", and as "later" under project
-  // B, which a usable thread of its own establishes. Every door is passed, every reader
-  // and writer is called, and then nothing may have moved or changed.
-  async function throughTheDoors(bad: (root: string) => string): Promise<void> {
-    const daemon = makeRepo("fikra-rec-daemon");
-    const a = makeRepo("fikra-rec-a");
-    const b = makeRepo("fikra-rec-b");
-    process.chdir(daemon);
-    const mainText = bad(a);
-    const otherText = bad(a);
-    const laterText = bad(b);
-    writeText(record(a), mainText);
-    writeText(record(a, "other"), otherText);
-    writeText(record(b, "seed"), JSON.stringify({ ...CONTROLS, id: "seed", "context-dir": b }));
-    writeText(record(b, "later"), laterText);
-    const beforeMain = readFileSync(record(a), "utf8");
-    const beforeOther = readFileSync(record(a, "other"), "utf8");
-    const beforeLater = readFileSync(record(b, "later"), "utf8");
-    const treeA = snapshot(a);
-    const treeDaemon = snapshot(daemon);
-    const treeB = snapshot(b);
+describe("#298: the doors — every field against every shape, ALONE, through every door", () => {
+  let n = 0;
+  /** A folder as it goes into a JSON text. */
+  const inJson = (root: string): string => JSON.stringify(root).slice(1, -1);
 
-    // B is established by a thread of its own (a record the session loaded from there).
-    const editor = await editorFor(b);
-    e(editor, '(fikra/thread/fikra-thread-focus "seed")');
-    editor.setClientLaunchDir(a);
-    // THE LOADER: the main thread's record is refused; the thread is a fresh one, marked.
-    expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
-    expectRefusedState(editor, a, "main", a);
-    expect(editor.getState().statusMessage ?? "").toMatch(UNUSABLE);
-    // THE LAZY LOAD, under a root the session established (B): found there, refused, left there.
-    e(editor, '(fikra/thread/fikra-thread-focus "later")');
-    // Its context is B — the root it was found under (root and context agree) — not the client's.
-    expectRefusedState(editor, b, "later", b);
-    // THE ROW LOADER (the other thread's record, not loaded): no row.
-    expect(e(editor, '(require-module fikra/thread) (fikra/thread/fikra-thread-load-row "other")').type).toBe("nil");
-    // Every reader, on all of it: a throw fails the test with the form in its message.
-    for (const [_what, form] of READERS) e(editor, form);
-    // BOTH WRITERS, and what leads to them.
-    for (const id of ["later", "main"]) {
-      e(editor, `(require-module fikra/thread) (fikra/thread/fikra-thread-focus "${id}")`);
-      for (const form of WRITERS) e(editor, form);
+  // ── EVERY FIELD × EVERY SHAPE ────────────────────────────────────────
+  /** What a fresh thread holds for a field it was given no value for. */
+  const DEFAULT: Record<string, unknown> = {
+    backend: null, "session-id": null, "runtime-mode": null, trust: [], worktree: null, "merged-via-patch": null,
+    "worktree-base": null, archived: null, interaction: null, workflow: null, "turn-count": 0, "last-at": null, status: "idle",
+    "approval-allow-list": null,
+  };
+  /** One case per shape for FIELD: a record like the controls with that one field set to
+   *  the shape and nothing else wrong; under A and under B in turn. */
+  const shapeCases = (field: string): Case[] => SHAPES.map((shape): Case => {
+    n += 1;
+    const id = `s${n}`;
+    const project: "a" | "b" = n % 2 === 1 ? "a" : "b";
+    const root = project === "a" ? "A" : "B";
+    const text = JSON.stringify({ ...CONTROLS, "context-dir": root, [field]: shape });
+    // What the editor must then hold, field by field.
+    const fields: Record<string, unknown> = {};
+    for (const f of FIELDS) {
+      if (f === "id") fields[f] = id; // the id is the one the file was found under
+      else if (f === "context-dir" && field === "context-dir" && (shape === null || shape === "")) fields[f] = null; // no context: a legacy record, its seeded context cleared
+      else if (f === field && shape === null) fields[f] = f === "context-dir" ? root : DEFAULT[f]!; // null is no value: the fresh default stands
+      else if (f === "status" && shape === "running") fields[f] = "idle"; // a persisted "running" is a crash artifact (#213): idle after the load
+      else fields[f] = handed(f, f === field ? shape : f === "context-dir" ? root : CONTROLS[f]);
     }
-    // Not read (no field of the controls is in a refused thread's state — expectRefusedState),
-    // not moved, not written: the three files are byte for byte as they were, and no
-    // project gained or lost a file (the daemon's and the thread's own included).
-    expect(readFileSync(record(a), "utf8")).toBe(beforeMain);
-    expect(readFileSync(record(a, "other"), "utf8")).toBe(beforeOther);
-    expect(readFileSync(record(b, "later"), "utf8")).toBe(beforeLater);
-    expect(snapshot(daemon)).toBe(treeDaemon);
-    // Nothing in a project is changed or gone. (git rewrites its own index file when asked
-    // for the root: git's doing, not the editor's.) The one thing the editor may add is
-    // the event log it points at a thread's folder when it focuses that thread — and a log
-    // that was there is never touched.
-    const gitted = (line: string): boolean => line.startsWith(".git/index");
-    const changedOrGoneIn = (root: string, before: string): string[] =>
-      before.split("\n").filter((line) => !gitted(line) && !snapshot(root).split("\n").includes(line));
-    const addedIn = (root: string, before: string): string[] =>
-      snapshot(root).split("\n").filter((line) => !gitted(line) && !before.split("\n").includes(line))
-        .filter((line) => !/\.tmax\/fikra\/threads\/[^/]+\/events\.jsonl /.test(line));
-    expect(changedOrGoneIn(a, treeA), "the thread's own project: changed or gone").toEqual([]);
-    expect(changedOrGoneIn(b, treeB), "the other project: changed or gone").toEqual([]);
-    expect(addedIn(a, treeA), "the thread's own project: added").toEqual([]);
-    expect(addedIn(b, treeB), "the other project: added").toEqual([]);
-  }
+    return { id, project, text, expect: taken(field, shape) ? "usable" : "unusable", fields };
+  });
 
-  // One record per shape with EVERY field for which the shape is wrong set to it (the
-  // other fields keep their controls): the refusal is never due to the first field only.
-  for (const shape of SHAPES) {
-    const wrongFields = FIELDS.filter((f) => !taken(f, shape));
-    if (wrongFields.length === 0) continue;
-    t(`guard: every wrong field = ${JSON.stringify(shape)} — the loader, the lazy load under another root, the row loader and both writers`, 180_000, async () => {
-      const fields = Object.fromEntries(wrongFields.map((f) => [f, shape]));
-      await throughTheDoors((root) => JSON.stringify({ ...CONTROLS, "context-dir": root, ...fields }));
+  for (const field of FIELDS) {
+    t(`${field} × every shape (${SHAPES.length}), alone: the door, the row loader, the lazy load under both roots, every reader, the thread list, every writer, the files`, 240_000, async () => {
+      await throughEveryDoor(shapeCases(field), field);
     });
   }
 
-  // A FIELD TWICE (the class of grading round 7). A hand-written array of pairs reads
-  // like an object and can hold a field twice; so can an object written by hand — though
-  // its tree then holds ONE value, the last (the TypeScript reader parses with
-  // JSON.parse). The door takes the TEXT: the record is refused as a whole, whatever the
-  // two values are — two good ones, a good one and a bad one, in either order, a null or
-  // a false first. (Before: the door asked a getter for each field, saw the first value
-  // only, took the record, and the next save dropped the second value.)
-  const GOOD_JSON: Record<string, string> = {
-    ...Object.fromEntries(FIELDS.map((f) => [f, JSON.stringify(CONTROLS[f])])),
-    "context-dir": '"x"',
+  // ── A FIELD TWICE (grading rounds 7 and 8) ───────────────────────────
+  // A hand-written array of pairs reads like an object, and an object written by hand can
+  // hold a key twice too. The door reads the text WHOLE (json-read-keeping-duplicates: a
+  // repeated key is two pairs) and checks that ONE tree — so the form of the text makes no
+  // difference, at the top or inside an entry. A key twice under a field the editor knows
+  // refuses the record, whatever the two values are; under a field it does not know,
+  // nothing changes. Every duplicate here is ISOLATED: its field is taken out of the
+  // controls before the two values go in. (Round 7 found the door reading one value per
+  // field; round 8 found the fix checking two descriptions of the record that disagreed:
+  // a repeated key inside an entry, in an array-of-pairs record, was missed, and the same
+  // under an unknown field was refused.)
+  const WITHOUT = (field: string): Record<string, unknown> => {
+    const base: Record<string, unknown> = { ...CONTROLS, "context-dir": "@ROOT@" };
+    delete base[field];
+    return base;
   };
-  const BAD_JSON: Record<string, string> = {
+  /** A JSON text with the folder put where the text has @ROOT@. */
+  const withRoot = (text: string, root: string): string => text.split("@ROOT@").join(inJson(root));
+  /** The controls as a JSON OBJECT, with the given members appended. */
+  const asObject = (base: Record<string, unknown>, ...members: string[]): string => `${JSON.stringify(base).slice(0, -1)}${members.length === 0 ? "" : ","}${members.join(",")}}`;
+  /** The controls as an ARRAY OF PAIRS, with the given pairs appended. */
+  const asPairs = (base: Record<string, unknown>, ...pairs: string[]): string => {
+    const head = Object.entries(base).map(([k, v]) => `[${JSON.stringify(k)},${JSON.stringify(v)}]`).join(",");
+    return `[${[head, ...pairs].join(",")}]`;
+  };
+  const GOOD: Record<string, string> = { ...Object.fromEntries(FIELDS.map((f) => [f, JSON.stringify(CONTROLS[f])])), "context-dir": '"@ROOT@"' };
+  const BAD: Record<string, string> = {
     id: "5", "context-dir": "42", "approval-allow-list": "7", backend: "7", "session-id": "7", "runtime-mode": "7", trust: '"x"',
     worktree: "7", "merged-via-patch": '"yes"', "worktree-base": "7", archived: '"yes"', interaction: "7", workflow: "42",
-    "turn-count": '"many"', "last-at": '"yesterday"', status: "42",
+    "turn-count": '"many"', "last-at": '"yesterday"', status: '"not-a-state"',
   };
-  /** A record as a JSON OBJECT whose field FIELD is written twice (raw text: a writer of
-   *  objects cannot produce it). */
-  const twiceAsObject = (field: string, v1: string, v2: string, base: Record<string, unknown> = CONTROLS): string =>
-    JSON.stringify(base).replace(/\}$/, `,"${field}":${v1},"${field}":${v2}}`);
-  /** A record as an ARRAY OF PAIRS (which reads like an object), FIELD twice. */
-  const twiceAsPairs = (field: string, v1: string, v2: string, base: Record<string, unknown> = CONTROLS): string =>
-    `[${[...Object.entries(base).map(([k, v]): [string, string] => [k, JSON.stringify(v)]), [field, v1], [field, v2]]
-      .map(([k, v]) => `[${JSON.stringify(k)},${v}]`).join(",")}]`;
   const TWICE: [string, string, string][] = [
     ["a good value twice", "G", "G"],
     ["a good value, then one of another shape", "G", "B"],
@@ -438,65 +571,103 @@ describe("#298: the doors — a refused record is not read, not moved, not writt
     ["null, then a good value", "null", "G"],
     ["false, then a good value", "false", "G"],
   ];
-  /** "G": a good JSON value for the field; "B": one of another shape; anything else is the
-   *  JSON text itself (null, false). */
-  const twiceValue = (field: string, which: string): string => (which === "G" ? GOOD_JSON[field]! : which === "B" ? BAD_JSON[field]! : which);
+  const valueFor = (field: string, which: string): string => (which === "G" ? GOOD[field]! : which === "B" ? BAD[field]! : which);
+  /** The next case: under A and under B in turn. */
+  const nextCase = (expect: Case["expect"], textOf: (root: string) => string, fieldsOf?: (id: string, root: string) => Record<string, unknown>): Case => {
+    n += 1;
+    const id = `x${n}`;
+    const project: "a" | "b" = n % 2 === 1 ? "a" : "b";
+    const root = project === "a" ? "A" : "B";
+    return { id, project, text: textOf(root), expect, fields: fieldsOf?.(id, root) };
+  };
+  /** What a taken record makes the editor hold: the controls, under ROOT, with the id it was found under. */
+  const controlsHeld = (id: string, root: string): Record<string, unknown> =>
+    Object.fromEntries(FIELDS.map((f) => [f, f === "id" ? id : f === "context-dir" ? root : handed(f, CONTROLS[f])]));
 
-  t("red first: a field TWICE — every field, five pairs of values, the object form and the array-of-pairs form: the whole record is refused at the door", 120_000, async () => {
-    const daemon = makeRepo("fikra-rec-daemon");
-    process.chdir(daemon);
-    const editor = await createStartedEditor("");
-    e(editor, "(require-module fikra/thread)");
-    const path = join(makeDir("fikra-rec-twice-"), "record.json");
-    for (const field of FIELDS) {
-      for (const [what, w1, w2] of TWICE) {
-        for (const form of [twiceAsObject, twiceAsPairs]) {
-          const text = form(field, twiceValue(field, w1), twiceValue(field, w2));
-          writeText(path, text);
-          // In the array-of-pairs form the tree holds both pairs and the walk sees them.
-          // In the object form the tree holds ONE value: the TypeScript reader keeps the
-          // last (JSON.parse). The door takes the text, so both forms are refused.
-          if (form === twiceAsPairs) expect(validateFile(editor, path).type, `${field} twice (${what}, ${form.name}): the tree`).toBe("nil");
-          expect(verdictOf(editor, path), `${field} twice (${what}, ${form.name}): the door`).toBe("unusable");
+  for (const form of ["object", "pairs"] as const) {
+    const twiceCases = (): Case[] => {
+      const out: Case[] = [];
+      for (const field of FIELDS) {
+        for (const [_what, w1, w2] of TWICE) {
+          out.push(nextCase("unusable", (root) => {
+            const v1 = withRoot(valueFor(field, w1), root);
+            const v2 = withRoot(valueFor(field, w2), root);
+            return form === "object"
+              ? withRoot(asObject(WITHOUT(field), `"${field}":${v1}`, `"${field}":${v2}`), root)
+              : `${withRoot(asPairs(WITHOUT(field)), root).slice(0, -1)},["${field}",${v1}],["${field}",${v2}]]`;
+          }));
         }
       }
-    }
-    // …and written three times, and with the field's own control value before the two.
-    writeText(path, twiceAsObject("backend", '"codex"', "7"));
-    expect(verdictOf(editor, path), "backend three times").toBe("unusable");
-    // A field the editor does not know is not read, so twice is nothing: the record stands.
-    writeText(path, twiceAsObject("a-field-it-does-not-know", "1", "2"));
-    expect(verdictOf(editor, path), "an unknown field twice: the record stands").toBe("usable");
-    // …and a key twice under a field the editor does not know is that field's business.
-    writeText(path, JSON.stringify(CONTROLS).replace(/\}$/, `,"a-field-it-does-not-know":{"x":1,"x":2}}`));
-    expect(verdictOf(editor, path), "a key twice under an unknown field: the record stands").toBe("usable");
-    // A key twice INSIDE an allow-list entry is the same thing one level down.
-    for (const entry of ['{"tool":"t","tool":"u","scope":"s"}', '[["tool","t"],["tool","u"],["scope","s"]]', '[["tool","t"],["scope","s"],["scope",""]]']) {
-      writeText(path, JSON.stringify(CONTROLS).replace(/\}$/, `,"approval-allow-list":[${entry}]}`));
-      expect(verdictOf(editor, path), `an entry with a key twice (${entry}): refused`).toBe("unusable");
-    }
-    writeText(path, JSON.stringify({ ...CONTROLS, "approval-allow-list": [[["tool", "t"], ["scope", "s"]], { tool: "u", scope: "" }] }));
-    expect(verdictOf(editor, path), "entries with unique keys: taken").toBe("usable");
-    // …and a text that is not an object at all is no record (the door answers nothing).
-    for (const text of ["", "  ", "42", '"x"', "[1,2]", "{", "not json", "null"]) {
-      writeText(path, text);
-      expect(verdictOf(editor, path), `${JSON.stringify(text)}: no record`).toBe(null);
-    }
-  });
-
-  for (const [what, w1, w2] of TWICE) {
-    t(`guard: backend twice (${what}) — the loader, the lazy load under another root, the row loader and both writers: refused, not read, not moved, not written`, 180_000, async () => {
-      await throughTheDoors((root) => twiceAsObject("backend", twiceValue("backend", w1), twiceValue("backend", w2), { ...CONTROLS, "context-dir": root }));
+      return out;
+    };
+    t(`a field TWICE, ${form === "object" ? "as an object" : "as an array of pairs"} — every field, five pairs of values, each isolated: refused through every door, the file left as it is`, 240_000, async () => {
+      await throughEveryDoor(twiceCases(), `a field twice, ${form}`);
     });
   }
 
-  t("guard: a whole record as an array of pairs with a field twice — through every door: refused, not read, not moved, not written", 180_000, async () => {
-    await throughTheDoors((root) => twiceAsPairs("backend", '"claude"', "42", { ...CONTROLS, "context-dir": root }));
+  // ── A KEY TWICE INSIDE A VALUE ───────────────────────────────────────
+  /** A record without FIELD, with FIELD set to VALUE — as an object, and as an array of
+   *  pairs (the whole record then is pairs). */
+  const withFieldSetTo = (field: string, value: string): ((root: string, form: "object" | "pairs") => string) => (root, form) => {
+    const v = withRoot(value, root);
+    return form === "object" ? withRoot(asObject(WITHOUT(field), `"${field}":${v}`), root) : `${withRoot(asPairs(WITHOUT(field)), root).slice(0, -1)},["${field}",${v}]]`;
+  };
+  const bothForms = (
+    expect: Case["expect"],
+    textOf: (root: string, form: "object" | "pairs") => string,
+    /** For a taken record: its fields that differ from the controls, as the JSON side reads the value. */
+    differs?: (form: "object" | "pairs") => Record<string, unknown>,
+  ): Case[] =>
+    (["object", "pairs"] as const).flatMap((form) => [0, 1].map(() => nextCase(
+      expect,
+      (root) => textOf(root, form),
+      expect === "usable" ? (id, root): Record<string, unknown> => ({ ...controlsHeld(id, root), ...differs?.(form) }) : undefined,
+    )));
+  /** A field holding a JSON value (as the JSON side reads it), the same in each form. */
+  const holds = (field: string, value: unknown): ((form: "object" | "pairs") => Record<string, unknown>) => () => ({ [field]: read(value) });
+
+  /** Texts that are no record at all: not an object. */
+  const NO_RECORD = ["", " ", "42", "\"x\"", "[1,2]", "{", "not json", "null"];
+
+  const structuralCases = (): Case[] => [
+    // Grading round 8, finding 1: a repeated key INSIDE an entry, in each form of the record.
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[{"tool":"a","tool":"b"}]')),
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[[["tool","a"],["tool","b"]]]')),
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[{"scope":"a","scope":"b"}]')),
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[[["scope","a"],["scope","b"]]]')),
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[{"tool":"a","tool":"b","scope":"s"}]')),
+    // …and the same entries with every key once: taken (one key is enough for an entry).
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{"tool":"a","scope":"s"}]'), holds("approval-allow-list", [{ tool: "a", scope: "s" }])),
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[[["tool","a"],["scope","s"]]]'), holds("approval-allow-list", [[["tool", "a"], ["scope", "s"]]])),
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{"tool":"a"}]'), holds("approval-allow-list", [{ tool: "a" }])),
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{},[["tool","b"]]]'), holds("approval-allow-list", [{}, [["tool", "b"]]])),
+    // The same key in TWO entries is not a key twice: each entry is its own object.
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{"tool":"a","scope":"s"},{"tool":"b","scope":"s"}]'), holds("approval-allow-list", [{ tool: "a", scope: "s" }, { tool: "b", scope: "s" }])),
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[[["tool","a"],["scope","s"]],[["tool","b"],["scope","s"]]]'), holds("approval-allow-list", [[["tool", "a"], ["scope", "s"]], [["tool", "b"], ["scope", "s"]]])),
+    // Grading round 8, finding 2: a repeated key UNDER A FIELD THE EDITOR DOES NOT KNOW — at
+    // the top of its value, one level down, in each form. The record stands.
+    ...bothForms("usable", withFieldSetTo("a-field-it-does-not-know", '{"backend":1,"backend":2}')),
+    ...bothForms("usable", withFieldSetTo("a-field-it-does-not-know", '[{"backend":1,"backend":2}]')),
+    ...bothForms("usable", withFieldSetTo("a-field-it-does-not-know", '[["backend",1],["backend",2]]')),
+    ...bothForms("usable", withFieldSetTo("a-field-it-does-not-know", '{"x":{"status":1,"status":2}}')),
+    ...bothForms("usable", withFieldSetTo("a-field-it-does-not-know", '{"approval-allow-list":[{"tool":"a","tool":"b"}]}')),
+    // An unknown field itself twice: the same.
+    ...bothForms("usable", (root, form) => withRoot(form === "object" ? asObject(WITHOUT("zzz"), '"zzz":1,"zzz":2') : `${asPairs(WITHOUT("zzz")).slice(0, -1)},["zzz",1],["zzz",2]]`, root)),
+    // A known field twice beside an unknown one twice: refused for the known one.
+    ...bothForms("unusable", (root, form) => withRoot(form === "object" ? asObject(WITHOUT("backend"), '"backend":"claude","zzz":1,"backend":42,"zzz":2') : `${asPairs(WITHOUT("backend")).slice(0, -1)},["backend","claude"],["zzz",1],["backend",42],["zzz",2]]`, root)),
+    // A repeated key one and two levels down INSIDE a field the editor knows: its value is
+    // of another shape anyway, and the record is refused.
+    ...bothForms("unusable", withFieldSetTo("backend", '{"x":1,"x":2}')),
+    ...bothForms("unusable", withFieldSetTo("trust", '[{"a":1,"a":2}]')),
+    ...bothForms("unusable", withFieldSetTo("turn-count", '{"x":{"y":1,"y":2}}')),
+    // Texts that are no record at all (each under A and under B).
+    ...NO_RECORD.flatMap((text) => [nextCase(null, () => text), nextCase(null, () => text)]),
+  ];
+
+  t("a key twice INSIDE a value — in an entry (each form), under an unknown field (each level, each form), under a known field; the same key in two entries; and texts that are no record", 300_000, async () => {
+    await throughEveryDoor(structuralCases(), "a key twice inside a value");
   });
 
-  t("guard: a key twice INSIDE an allow-list entry — through every door: refused, not read, not moved, not written", 180_000, async () => {
-    await throughTheDoors((root) => JSON.stringify({ ...CONTROLS, "context-dir": root, "approval-allow-list": [[["tool", "t"], ["tool", "u"], ["scope", "s"]]] }));
-  });
   // Every field on its own, end to end: the other fields are valid controls, so the
   // refusal is that field's.
   const ONE_WRONG: Record<string, unknown> = {
@@ -517,7 +688,7 @@ describe("#298: the doors — a refused record is not read, not moved, not writt
       e(editor, "(fikra/thread/fikra-thread-init)");
       expectRefusedState(editor, a, "main", a);
       expect(e(editor, '(require-module fikra/thread) (fikra/thread/fikra-thread-load-row "other")').type, "load-row").toBe("nil");
-      for (const form of WRITERS) e(editor, form);
+      for (const form of WRITERS) e(editor, form.replace("{ID}", "main"));
       expect(readFileSync(record(a), "utf8")).toBe(before);
       expect(existsSync(join(daemon, ".tmax"))).toBe(false);
     });
@@ -689,7 +860,7 @@ describe("#298: R2 — the accessors are total", () => {
         const before = shown(editor, field);
         e(editor, `(fikra/thread/fikra-thread-set-field "${field}" ${literal})`);
         expect(shown(editor, field), `${field} <- ${literal}`).toBe(before); // not written
-        for (const [_what, form] of READERS) e(editor, form); // …and no reader throws
+        for (const form of READERS) e(editor, form.replace("{ID}", "main")); // …and no reader throws
       }
     }
     // …and a value of the field's shape is written.
