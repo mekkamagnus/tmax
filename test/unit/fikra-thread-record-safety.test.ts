@@ -20,7 +20,7 @@
  */
 import { describe, expect, test, afterAll } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -102,6 +102,37 @@ describe("#298: a record whose context points at another project is not moved th
     expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
     expect(String(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value)).toBe("3");
     expect(e(editor, '(fikra/thread/fikra-thread-field "legacy")').type).toBe("nil");
+  });
+});
+
+describe("#298: a child created as the first operation, over a legacy main", () => {
+  test("guard: it is born under the parent's root with the legacy flag, and reads back so after a reload; the legacy main stays as it was", async () => {
+    // Codex, grading round 1, test gap 3: the branch's own test checks this in memory only.
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    const legacyMain = JSON.stringify({ id: "main", "turn-count": 4 }); // a record from before the fix: no context-dir
+    writeRecord(record(a), JSON.parse(legacyMain));
+
+    const editor = await editorFor(a);
+    const id = str(editor, "(fikra/thread/fikra-thread-new)").trim(); // the very first fikra operation
+    expect(id).not.toBe("");
+    expect(id).not.toBe("main");
+    expect(existsSync(record(a, id))).toBe(true); // born where its parent lives: not under the daemon's cwd
+    expect(existsSync(join(daemon, ".tmax"))).toBe(false);
+    // The record carries no context (the flag itself is not a persisted field: a thread
+    // without a context-dir IS a legacy thread, on every load).
+    const child = JSON.parse(readFileSync(record(a, id), "utf8"));
+    expect(child["context-dir"] ?? null).toBe(null);
+    expect(child.id).toBe(id);
+
+    // A restart: the child reads back as the same legacy thread, under the same root.
+    const again = await editorFor(a);
+    expect(str(again, `(fikra/thread/fikra-thread-focus "${id}")`).trim()).toBe(id);
+    expect(str(again, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
+    expect(e(again, '(fikra/thread/fikra-thread-field "legacy")').value).toBe(true);
+    // …and the legacy main was neither moved nor rewritten.
+    expect(readFileSync(record(a), "utf8")).toBe(legacyMain);
   });
 });
 
