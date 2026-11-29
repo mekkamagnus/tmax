@@ -49,22 +49,31 @@
  *   THE MATRIX (R3), `throughEveryDoor`. Every case is ONE record, with nothing else
  *   wrong in it, so no other field can cause the answer. Each passes through every door a
  *   record enters by: the door on the text (`fikra-thread-record-open`); the row loader
- *   (the thread list and the workflow lookup read a thread that is not loaded); the lazy
- *   load, under the client's root and under a root the session established; 17 reader
- *   calls; the thread list, which the archive lookup filters; six writer calls (the save,
+ *   (the thread list and the workflow lookup read a thread that is not loaded); the thread
+ *   list while the thread is still not loaded (the archive lookup reads the record); the
+ *   lazy load, under the client's root and under a root the session established; 17 reader
+ *   calls; the thread list again, now from the live state; six writer calls (the save,
  *   the session-id writer, a field set and saved, a turn, the archive). Then the files: a
  *   refused record is byte for byte as it was; a taken one reads back from the file,
  *   field for field, what the editor holds; and no other file changed, is gone or was
  *   added. The cases:
- *   - every field against every shape, ALONE: 16 fields × 30 shapes (null, both
+ *   - every field against every shape, ALONE: 16 fields × 34 shapes (null, both
  *     booleans, their strings, three numbers, ten strings — the five states
-   *     among them — fifteen lists and objects);
+ *     among them — fifteen lists and objects, and four values given as raw text,
+ *     because no writer of values can write them: two numbers out of range, the
+ *     other zero, a string with a lone surrogate);
  *   - every field written twice, with five pairs of values (two good ones, a good one and
  *     a bad one in either order, a null or a false first), as an object and as an array of
  *     pairs — each duplicate isolated from its field's control value;
  *   - a key twice inside a value: in an entry in each form, under an unknown field at
  *     each level in each form, under a known field; the same key in two entries; texts
- *     that are no record at all.
+ *     that are no record at all;
+ *   - every outcome of reading a file: a file whose text could not be obtained (bytes
+ *     that are not UTF-8, a file the editor may not read, a directory in its place) is
+ *     KEPT; a sound record nested deeper than the readers convert is KEPT, and a depth
+ *     they convert is judged by the table; a value the writer cannot carry back is
+ *     refused; an entry with a `__proto__` key, a lone surrogate, or the empty string
+ *     is taken and read back as it was held.
  *   The loader of the main thread (init) has its own test per field below.
  *
  *   RED FIRST. At the commit before the door (5e644950) 45 of the first 50 tests of this
@@ -73,7 +82,11 @@
  *   legacy main, and the lookup order. At the commit round 7 graded (d5d73ad1) the 12
  *   tests of that round fail. At the commit round 8 graded (66aa8647) 20 of the 49 fail;
  *   among them, at the door itself: a repeated key inside an entry of an array-of-pairs
- *   record is taken there, and so is a status that is no state of the machine.
+ *   record is taken there, and so is a status that is no state of the machine. At the
+ *   commit round 9 graded (d17c67a8) the 5 tests of that round fail: the door answers
+ *   "no record" for a sound record nested too deep, "usable" for a number out of range
+ *   and for a file whose text could not be obtained, and the setter writes what the
+ *   writer cannot carry back.
  *
  *   And what this Lisp does (read from the interpreter): `string=` throws on anything
  *   but two strings; `car`, `cdr` and `length` throw on a non-list (`length` on nil
@@ -86,7 +99,7 @@
 import { describe, expect, test, afterAll } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -165,7 +178,14 @@ function snapshot(root: string): string {
       } else if (entry.isSymbolicLink()) {
         out.push(`${prefix}${entry.name} -> ${readlinkSync(join(dir, entry.name))}`);
       } else {
-        out.push(`${prefix}${entry.name} ${createHash("sha1").update(readFileSync(join(dir, entry.name))).digest("hex")}`);
+        // A file the test itself cannot read (mode 0) is named so, not read.
+        let digest: string;
+        try {
+          digest = createHash("sha1").update(readFileSync(join(dir, entry.name))).digest("hex");
+        } catch {
+          digest = "<unreadable>";
+        }
+        out.push(`${prefix}${entry.name} ${digest}`);
       }
     }
   };
@@ -207,13 +227,22 @@ type Json = null | boolean | number | string | Json[] | [string, Json][];
 
 /** What the T-Lisp JSON reader makes of a JSON value: null → nil; an object → a list of
  *  (key value) pairs; an array → a list (src/editor/tlisp-api.ts). */
+/** A value given as RAW JSON TEXT: no writer of values can write it as it is (a number out
+ *  of range becomes null, a negative zero becomes zero, a lone surrogate is escaped). */
+type RawShape = { raw: string };
+const isRaw = (shape: unknown): shape is RawShape => typeof shape === "object" && shape !== null && "raw" in shape;
+/** A shape as the JSON side reads it — a raw shape is read from its text. */
+const shapeValue = (shape: unknown): unknown => (isRaw(shape) ? JSON.parse(shape.raw) : shape);
+
 function read(v: unknown): Json {
   if (v === null || typeof v !== "object") return v as Json;
   if (Array.isArray(v)) return v.map(read);
   return Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, read(x)]);
 }
 const isString = (v: Json): boolean => typeof v === "string";
-const isNumber = (v: Json): boolean => typeof v === "number";
+// A number the editor's writer carries back: a finite one (one too large for the format
+// reads as infinity and is written back as null).
+const isNumber = (v: Json): boolean => typeof v === "number" && Number.isFinite(v);
 const isFlag = (v: Json): boolean => v === true || v === false || v === "true" || v === "false";
 const isList = (v: Json): v is Json[] => Array.isArray(v);
 const isStringPairs = (v: Json): boolean => isList(v) && v.every((p) => isList(p) && p.length === 2 && isString(p[0] as Json) && isString(p[1] as Json));
@@ -230,12 +259,15 @@ const SHAPE_OF: Record<string, (v: Json) => boolean> = {
 };
 /** The validator's answer for a field of this shape: taken. JSON null reads as nil, like an
  *  absent field: no value, so the record stands with the field absent. */
-const taken = (field: string, shape: unknown): boolean => shape === null || SHAPE_OF[field]!(read(shape));
-/** What the validator hands on for a taken value. A flag is handed on as the editor holds
- *  flags: t or nil (JSON null here) — so `false`, and the string "false", both read as no. */
+const taken = (field: string, shape: unknown): boolean => isRaw(shape) || shape !== null ? SHAPE_OF[field]!(read(shapeValue(shape))) : true;
+/** What the validator hands on for a taken value, in the form the editor holds it. A flag
+ *  is held as t or nil (JSON null here) — so `false`, and the string "false", both read as
+ *  no; the two zeros are one zero. */
 const handed = (field: string, shape: unknown): unknown => {
-  const v = read(shape);
-  return SHAPE_OF[field] === isFlag ? (v === true || v === "true" ? true : null) : v;
+  const v = read(shapeValue(shape));
+  if (SHAPE_OF[field] === isFlag) return v === true || v === "true" ? true : null;
+  if (SHAPE_OF[field] === isNumber && v === 0) return 0;
+  return v;
 };
 
 /** The shapes every field is run against: the wrong ones and the right ones. */
@@ -245,9 +277,19 @@ const SHAPES: unknown[] = [
   [], [1], ["a"], [[]], [{}],
   ["a", 1], [["a", 1]], [[["a", 1]]], // a pair, a list of one pair, a list of one list of one pair
   {}, { k: 1 }, { k: "v" }, { k: [1, { j: 2 }] }, { tool: "t", scope: "s" }, { tool: 5, scope: "s" }, [["tool", 5]],
+  { raw: "1e400" }, { raw: "-1e400" }, // numbers out of range: infinity
+  { raw: "-0" }, // the other zero
+  { raw: '"\\ud800"' }, // a string with a lone surrogate
 ];
-/** A record like the controls, with FIELD set to SHAPE. */
-const withField = (field: string, shape: unknown): Record<string, unknown> => ({ ...CONTROLS, [field]: shape });
+/** A record like the controls, with FIELD set to SHAPE, as a JSON text — the controls'
+ *  context being ROOT when one is given. A raw shape is spliced in as it is. */
+function recordText(field: string, shape: unknown, root?: string): string {
+  const base: Record<string, unknown> = { ...CONTROLS, ...(root === undefined ? {} : { "context-dir": root }) };
+  if (!isRaw(shape)) return JSON.stringify({ ...base, [field]: shape });
+  delete base[field];
+  const member = `${JSON.stringify(field)}:${shape.raw}`;
+  return Object.keys(base).length === 0 ? `{${member}}` : `${JSON.stringify(base).slice(0, -1)},${member}}`;
+}
 
 /** THE DOOR as the loader and the row loader call it: the TEXT of the record file goes
  *  in (fikra-thread-record-open). */
@@ -326,6 +368,10 @@ type Case = {
   /** "usable": the door takes the record. "unusable": the door refuses it and the file is
    *  left as it is. null: the text is no object at all — the thread recovers in place. */
   expect: "usable" | "unusable" | null;
+  /** A file that is there but is not a text the editor can obtain: bytes that are not
+   *  UTF-8, a file it may not read (mode 0), a directory in the file's place. */
+  file?: "bytes" | "unreadable" | "directory";
+  bytes?: Uint8Array;
   /** For a usable record: what the thread's state must then hold, field by field, as the
    *  JSON side reads it (a flag as true or null). */
   fields?: Record<string, unknown>;
@@ -348,6 +394,13 @@ async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
   const fileOf = (c: Case): string => record(rootOf(c.project), c.id);
   const label = (c: Case, what: string): string => `${title} › ${c.id} (${JSON.stringify(c.text).slice(0, 110)}): ${what}`;
   const live = (editor: Editor, field: string): unknown => json(e(editor, `(fikra/thread/fikra-thread-field "${field}")`));
+  /** The thread list is in its buffer: what it says about one thread. An archived thread is
+   *  not in it — that is the archive lookup at work. */
+  const inTheList = (c: Case): boolean => new RegExp(`(?:^|\\n).{3}${c.id}\\s`).test(str(editor, "(buffer-text)"));
+  const expectListed = (c: Case, when: string): void => {
+    const archived = c.expect === "usable" && c.fields?.archived === true;
+    expect(inTheList(c), label(c, `${when}: ${archived ? "the thread list hides it: archived" : "the thread list names it"}`)).toBe(!archived);
+  };
 
   // Each project has a sound thread of its own (an "anchor"), loaded before any case is:
   // B is established by its thread, and the row loader and the thread list read a project
@@ -361,10 +414,29 @@ async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
   e(editor, '(fikra/thread/fikra-thread-focus "seed")');
   editor.setClientLaunchDir(a);
   e(editor, '(fikra/thread/fikra-thread-focus "anchor")');
+  // The thread list's buffer is the one shown from here on (the list is rendered into the
+  // buffer that is current).
+  e(editor, "(fikra/threads/fikra-threads-list-open)");
 
-  // Every record is written first: what each file holds now is the reference.
-  for (const c of cases) writeText(fileOf(c), c.text);
-  const before = new Map(cases.map((c) => [c.id, readFileSync(fileOf(c), "utf8")] as const));
+  // Every record is written first: what each file holds now is the reference. (A file the
+  // test cannot read is known by that fact; a directory by being one.)
+  for (const c of cases) {
+    if (c.file === "directory") mkdirSync(fileOf(c), { recursive: true });
+    else if (c.file !== undefined && c.bytes !== undefined) {
+      writeText(fileOf(c), "");
+      writeFileSync(fileOf(c), c.bytes);
+      if (c.file === "unreadable") chmodSync(fileOf(c), 0o000);
+    } else writeText(fileOf(c), c.text);
+  }
+  const fingerprint = (c: Case): string => {
+    if (statSync(fileOf(c)).isDirectory()) return "<a directory>";
+    try {
+      return readFileSync(fileOf(c), "utf8");
+    } catch {
+      return "<unreadable>";
+    }
+  };
+  const before = new Map(cases.map((c) => [c.id, fingerprint(c)] as const));
   const treeA = snapshot(a);
   const treeB = snapshot(b);
   const treeDaemon = snapshot(daemon);
@@ -377,6 +449,10 @@ async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
     //    editor picks the project): the thread is not loaded — a row only for a taken record.
     e(editor, `(fikra/thread/fikra-thread-focus "${anchor[c.project]}")`);
     expect(e(editor, `(fikra/thread/fikra-thread-load-row "${c.id}")`).type, label(c, "the row loader")).toBe(c.expect === "usable" ? "list" : "nil");
+    //    And the THREAD LIST while the thread is still not loaded: its row, and whether the
+    //    archive lookup hides it, are read from the record.
+    e(editor, "(fikra/threads/fikra-threads-render)");
+    expectListed(c, "not loaded");
     // 3. THE LAZY LOAD: focused for the first time.
     e(editor, `(fikra/thread/fikra-thread-focus "${c.id}")`);
     if (c.expect === "usable") {
@@ -405,12 +481,7 @@ async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
     if (inProject.length === 0) continue;
     e(editor, `(fikra/thread/fikra-thread-focus "${anchor[project]}")`);
     e(editor, "(fikra/threads/fikra-threads-render)");
-    const text = str(editor, "(buffer-text)");
-    // A row: the marker, the status dot, a space, then the id.
-    for (const c of inProject) {
-      // An archived thread is not in the list (that is the archive lookup at work).
-      expect(new RegExp(`(?:^|\n).{3}${c.id}\\s`).test(text), label(c, c.fields?.archived === true ? "the thread list hides it: archived" : "the thread list names it")).toBe(c.fields?.archived !== true);
-    }
+    for (const c of inProject) expectListed(c, "loaded");
   }
 
   // 6. EVERY WRITER.
@@ -422,10 +493,11 @@ async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
   // 7. THE FILES.
   for (const c of cases) {
     if (c.expect === "unusable") {
-      expect(readFileSync(fileOf(c), "utf8"), label(c, "the file after every writer")).toBe(before.get(c.id)!);
+      expect(fingerprint(c), label(c, "the file after every writer")).toBe(before.get(c.id)!);
     } else {
-      // Taken, or no record at all: the editor wrote it in its own form — and what it
-      // wrote reads back, field for field, as what the editor holds.
+      // Taken, or NO RECORD AT ALL (a text that was read and holds no object): the editor
+      // wrote it in its own form — and what it wrote reads back, field for field, as what
+      // the editor holds. Only that outcome, and a text that is not JSON, may replace a file.
       expect(verdictOf(editor, fileOf(c)), label(c, "the file after the save")).toBe("usable");
       e(editor, `(fikra/thread/fikra-thread-focus "${c.id}")`);
       const written = doorFields(editor, fileOf(c));
@@ -454,7 +526,7 @@ async function throughEveryDoor(cases: Case[], title: string): Promise<void> {
   // under test and the anchors' (each was compared on its own above), the event logs
   // (the editor's own files, which it appends to while a thread is focused) and git's
   // index (git rewrites it when asked for the root).
-  const ownRecord = new RegExp(`\\.tmax/fikra/threads/(${[...cases.map((c) => c.id), ...Object.values(anchor)].join("|")})/state\\.json `);
+  const ownRecord = new RegExp(`\\.tmax/fikra/threads/(${[...cases.map((c) => c.id), ...Object.values(anchor)].join("|")})/state\\.json[ /]`);
   const notOwn = (line: string): boolean => !ownRecord.test(line) && !line.startsWith(".git/index") && !/\.tmax\/fikra\/threads\/[^/]+\/events\.jsonl /.test(line);
   for (const [root, tree, name] of [[a, treeA, "project A"], [b, treeB, "project B"], [daemon, treeDaemon, "the daemon's folder"]] as const) {
     const now = snapshot(root).split("\n");
@@ -477,7 +549,7 @@ describe("#298: THE DOOR — the validator on every field and every shape", () =
     for (const field of FIELDS) {
       for (const shape of SHAPES) {
         const label = `${field} = ${JSON.stringify(shape)}`;
-        writeRecord(path, withField(field, shape));
+        writeText(path, recordText(field, shape));
         if (taken(field, shape)) {
           expect(treeOf().type, `${label} is of the field's shape: taken`).toBe("list");
           // …with the field's value (a flag written as a string is the flag; null is no value)…
@@ -514,7 +586,7 @@ describe("#298: the doors — every field against every shape, ALONE, through ev
     const id = `s${n}`;
     const project: "a" | "b" = n % 2 === 1 ? "a" : "b";
     const root = project === "a" ? "A" : "B";
-    const text = JSON.stringify({ ...CONTROLS, "context-dir": root, [field]: shape });
+    const text = recordText(field, shape, root);
     // What the editor must then hold, field by field.
     const fields: Record<string, unknown> = {};
     for (const f of FIELDS) {
@@ -666,6 +738,61 @@ describe("#298: the doors — every field against every shape, ALONE, through ev
 
   t("a key twice INSIDE a value — in an entry (each form), under an unknown field (each level, each form), under a known field; the same key in two entries; and texts that are no record", 300_000, async () => {
     await throughEveryDoor(structuralCases(), "a key twice inside a value");
+  });
+  /** An array nested so deep that the readers cannot convert it (the JSON parser accepts
+   *  it), and one nested deep enough to show that the readers convert what they can. */
+  const DEEP_BEYOND = `${"[".repeat(100_000)}${"]".repeat(100_000)}`;
+  const DEEP_WITHIN = `${"[".repeat(200)}${"]".repeat(200)}`;
+  /** The cases of grading round 9, through every door. */
+  const roundNineCases = (): Case[] => [
+    // A value the WRITER cannot carry back is not a value of the field. A number out of
+    // range is among the shapes of every field above (a raw text: no writer of values can
+    // write it). Here the allow list, whose entries have keys and values of their own: a
+    // key such as __proto__, a lone surrogate, the empty string — all taken, and all read
+    // back as they were held.
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{"__proto__":"x","tool":"t","scope":"s"}]'), holds("approval-allow-list", JSON.parse('[{"__proto__":"x","tool":"t","scope":"s"}]'))),
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{"tool":"\\ud800","scope":"s"}]'), holds("approval-allow-list", [{ tool: "\ud800", scope: "s" }])),
+    ...bothForms("usable", withFieldSetTo("approval-allow-list", '[{"":""}]'), holds("approval-allow-list", [{ "": "" }])),
+    // …and an entry whose __proto__ holds an object, or that gives a key twice: refused.
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[{"__proto__":{"a":1},"tool":"t"}]')),
+    ...bothForms("unusable", withFieldSetTo("approval-allow-list", '[{"tool":"a","tool":"b","scope":"s","__proto__":"x","__proto__":"y"}]')),
+
+    // THE MAJOR FINDING: a SOUND record nested deeper than the readers convert. JSON.parse
+    // accepts it; the reading fails; the file is KEPT. (Before: the door answered "no
+    // record" for it, and the next save replaced it.) The same depth under a field the
+    // editor knows — wrongly shaped, and past converting: kept. A depth the readers do
+    // convert is judged by the table: sound under an unknown field, refused under a known one.
+    ...bothForms("unusable", withFieldSetTo("a-field-it-does-not-know", DEEP_BEYOND)),
+    ...bothForms("unusable", withFieldSetTo("trust", DEEP_BEYOND)),
+    ...bothForms("usable", withFieldSetTo("a-field-it-does-not-know", DEEP_WITHIN)),
+    ...bothForms("unusable", withFieldSetTo("trust", DEEP_WITHIN)),
+
+    // THE SAME CLASS — THE OUTCOMES OF READING A FILE, each through every door. A file
+    // that is there and whose text cannot be obtained is KEPT: it is not "no record".
+    // (Before: it was replaced on the next save.) Only a text that is not JSON, or one
+    // that holds no object, may be replaced — those are the NO_RECORD texts above.
+    ...([
+      ["bytes that are not UTF-8", Buffer.from([0xff, 0xfe, 0x7b])],
+      ["JSON cut inside a multibyte character", Buffer.concat([Buffer.from('{"id":"x","backend":"claud'), Buffer.from([0xc3])])],
+    ] as const).flatMap(([_what, bytes]) => [
+      { ...nextCase("unusable", () => "<not UTF-8>"), file: "bytes" as const, bytes },
+      { ...nextCase("unusable", () => "<not UTF-8>"), file: "bytes" as const, bytes },
+    ]),
+    // A sound record, in a file the editor may not read: kept unreadable — not replaced by a fresh one.
+    { ...nextCase("unusable", () => "<mode 0>"), file: "unreadable" as const, bytes: Buffer.from(JSON.stringify({ ...CONTROLS, id: "main" })) },
+    // A sound record, in a file the editor may not read: kept unreadable — not replaced by a fresh one.
+    { ...nextCase("unusable", () => "<mode 0>"), file: "unreadable" as const, bytes: Buffer.from(JSON.stringify({ ...CONTROLS, id: "main" })) },
+    { ...nextCase("unusable", () => "<a directory>"), file: "directory" as const },
+    { ...nextCase("unusable", () => "<a directory>"), file: "directory" as const },
+
+    // A sound record saved with a BYTE-ORDER MARK at its start (as editors on Windows
+    // write): the mark is the encoding's, not the record's — taken like the same text
+    // without it.
+    ...bothForms("usable", (root, form) => `\ufeff${withRoot(form === "object" ? asObject({ ...CONTROLS, "context-dir": "@ROOT@" }) : asPairs({ ...CONTROLS, "context-dir": "@ROOT@" }), root)}`),
+  ];
+
+  t("grading round 9 — values the writer cannot carry back, deep nesting on both sides of the conversion, and every outcome of reading a file: kept or replaced", 300_000, async () => {
+    await throughEveryDoor(roundNineCases(), "round 9");
   });
 
   // Every field on its own, end to end: the other fields are valid controls, so the
@@ -949,6 +1076,39 @@ describe("#298: R2 — the accessors are total", () => {
     expect(e(editor, '(fikra/thread/fikra-alist-get "k" (list (list "k" nil) (list "k" "later")))').type).toBe("nil");
     expect(e(editor, '(fikra/thread/fikra-alist-get "k" (list (list "k" false) (list "k" "later")))').value).toBe(false);
     expect(str(editor, '(fikra/thread/fikra-alist-get "k" (list (list "k" "first") (list "k" "later")))')).toBe("first");
+  });
+
+  t("red first: the setter does not write a number the writer cannot carry back, makes the two zeros one, and holds an entry in the form the record holds it", 180_000, async () => {
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { ...CONTROLS, "context-dir": a, "turn-count": 3 });
+    const editor = await editorFor(a);
+    e(editor, "(require-module fikra/backend-pausing)");
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    const fieldJson = (name: string): unknown => json(e(editor, `(fikra/thread/fikra-thread-field "${name}")`));
+    // A number out of range (infinity) is a number — and the writer would write null for it.
+    for (const field of ["turn-count", "last-at"]) {
+      for (const literal of ['(string-to-number "1e400")', '(string-to-number "-1e400")']) {
+        e(editor, `(fikra/thread/fikra-thread-set-field "${field}" 5)`);
+        e(editor, `(fikra/thread/fikra-thread-set-field "${field}" ${literal})`);
+        expect(fieldJson(field), `${field} <- ${literal}`).toBe(5); // not written
+      }
+    }
+    // The other zero is the same number: it is held as the zero the writer writes.
+    e(editor, '(fikra/thread/fikra-thread-set-field "turn-count" (string-to-number "-0"))');
+    expect(Object.is(e(editor, '(fikra/thread/fikra-thread-field "turn-count")').value, 0), "the zero held is the zero written").toBe(true);
+    // An entry given as a hash-map (as the editor makes a fresh one) is held as the pairs a
+    // reload gives: what the editor holds is what its file holds.
+    e(editor, '(fikra/thread/fikra-thread-set-field "approval-allow-list" (list (hashmap "tool" "hammer" "scope" "s1")))');
+    expect(JSON.stringify(fieldJson("approval-allow-list"))).toBe(JSON.stringify([[["tool", "hammer"], ["scope", "s1"]]]));
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    expect(JSON.parse(readFileSync(record(a), "utf8"))["approval-allow-list"]).toEqual([{ tool: "hammer", scope: "s1" }]);
+    const again = await editorFor(a);
+    e(again, "(require-module fikra/backend-pausing)");
+    e(again, "(fikra/thread/fikra-thread-init)");
+    expect(e(again, '(require-module fikra/backend-pausing) (fikra/backend-pausing/fikra-pausing-allow-matches-p "hammer" "s1")').value).toBe(true);
+    expect(JSON.stringify(json(e(again, '(fikra/thread/fikra-thread-field "approval-allow-list")')))).toBe(JSON.stringify([[["tool", "hammer"], ["scope", "s1"]]]));
   });
 
   t("guard: a thread loaded this session is archived or not by its LIVE state, focused or not — its record is read only while it is not loaded", 180_000, async () => {

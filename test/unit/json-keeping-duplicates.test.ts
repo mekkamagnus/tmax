@@ -220,6 +220,15 @@ describe("#298: parseJsonKeepingDuplicates keeps every member", () => {
     expect(toPlain(parseJsonKeepingDuplicates('[["id","main"],["backend","claude"]]'))).toEqual([["id", "main"], ["backend", "claude"]]);
   });
 
+  test("a value nested deeper than a conversion can walk throws (the primitive answers a marker for it); a depth it can walk reads like JSON.parse", () => {
+    const within = `${"[".repeat(200)}${"]".repeat(200)}`;
+    expect(readsTheSame(within)).toBe(true);
+    expect(readsTheSame(`{"a":${within}}`)).toBe(true);
+    const beyond = `${"[".repeat(100_000)}${"]".repeat(100_000)}`;
+    JSON.parse(beyond); // the parser accepts it
+    expect(() => parseJsonKeepingDuplicates(beyond)).toThrow();
+  });
+
   test("the order of the text is kept", () => {
     expect(membersOf('{"z":1,"a":2,"m":3}')).toEqual(["z=1", "a=2", "m=3"]);
   });
