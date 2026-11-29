@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach, beforeAll, afterAll, afterEach } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync, readlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -4848,6 +4848,23 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(readFileSync(join(nested, "inner.txt"), "utf8")).toContain("EDITED");
   }, 90000);
 
+  test("an edit UNDER A NESTED .tmax is not held either — said, and not 'revertable' (r163)", async () => {
+    const ed = await armed();
+    const nested = join(process.cwd(), "sub163", ".tmax");
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(nested, "inner.txt"), "INNER\n");
+    e(ed, '(fikra/chat/fikra-turn-send "edit under a nested tmax folder")');
+    fireEdit(ed, 802, "sub163/.tmax/inner.txt", "EDITED\n");
+    await until(ed, "(buffer-text)", "not held", 120);
+    await settleRefireFrom(ed, "802", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    const row = rowOf(ed, "sub163/.tmax/inner.txt");
+    expect(row).toContain("[ckpt main/1-a2 — not held]");
+    expect(row).not.toContain("✓]");
+    expect(noPairRecorded()).toBe("");
+    expect(readFileSync(join(nested, "inner.txt"), "utf8")).toContain("EDITED");
+  }, 90000);
+
   // …and "held" must not depend on how the model SPELT the path. An edit
   // through a symlinked directory lands under the link's real name; asked
   // for the model's spelling, git says no — and the first cut of this
@@ -4876,6 +4893,60 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
       expect(existsSync(join(process.cwd(), "real163/via-link.txt"))).toBe(false);
       expect(readFileSync(join(process.cwd(), "foreign163b.txt"), "utf8")).toContain("FOREIGN-163");
     });
+  }, 90000);
+
+  // …and "the edited file" is the file the WRITE changed, not the name the
+  // model gave it. A FILE symlink that points inside the working dir passes
+  // the containment check, and the write goes through it: the link itself is
+  // unchanged, its target is what changed. Asked for the model's spelling,
+  // git says the tree holds the link — so the first cut of r163 gave this
+  // edit its check mark and a pair naming the link, and the "revert"
+  // restored the link: the target kept the edit.
+  test("an edit made THROUGH A FILE SYMLINK is held by the file it changed — the link's target (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163c.txt", async () => {
+      const ed = await armed();
+      writeFileSync(join(process.cwd(), "target163.txt"), "OLD\n");
+      execFileSync("ln", ["-s", "target163.txt", "link163f.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a file link")');
+      fireEdit(ed, 799, "link163f.txt", "VIA-LINK\n");
+      await until(ed, "(buffer-text)", "[ckpt main/1-a2", 120);
+      await settleRefireFrom(ed, "799", "done");
+      expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+      // The write went through the link.
+      expect(readFileSync(join(process.cwd(), "target163.txt"), "utf8")).toBe("VIA-LINK\n");
+      expect(readlinkSync(join(process.cwd(), "link163f.txt"))).toBe("target163.txt");
+      const row = rowOf(ed, "link163f.txt");
+      expect(row).toContain("[ckpt main/1-a2 ✓]");
+      expect(row).not.toContain("not held");
+      // The pair names the file that changed, so the revert undoes the edit…
+      e(ed, "(fikra/backend-ollama/fikra-ollama-revert-latest-action)");
+      expect(String(e(ed, "(editor-status)").value)).toContain("action reverted");
+      expect(readFileSync(join(process.cwd(), "target163.txt"), "utf8")).toBe("OLD\n");
+      expect(readlinkSync(join(process.cwd(), "link163f.txt"))).toBe("target163.txt");
+      // …and nothing else.
+      expect(readFileSync(join(process.cwd(), "foreign163c.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
+  // The same by another road: on a folder system that does not care about
+  // case, a spelling that differs in case from the tracked name writes the
+  // tracked file. Git is asked for a name it does not have.
+  test("an edit whose spelling differs in CASE from the tracked name is held — by the file's real name (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(join(process.cwd(), "Case163.txt"), "OLD\n");
+    execFileSync("git", ["add", "Case163.txt"]);
+    e(ed, '(fikra/chat/fikra-turn-send "edit with another case")');
+    fireEdit(ed, 801, "case163.txt", "NEW-CASE\n");
+    await until(ed, "(buffer-text)", "[ckpt main/1-a2", 120);
+    await settleRefireFrom(ed, "801", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(readFileSync(join(process.cwd(), "Case163.txt"), "utf8")).toBe("NEW-CASE\n");
+    const row = rowOf(ed, "case163.txt");
+    expect(row).toContain("[ckpt main/1-a2 ✓]");
+    expect(row).not.toContain("not held");
+    e(ed, "(fikra/backend-ollama/fikra-ollama-revert-latest-action)");
+    expect(String(e(ed, "(editor-status)").value)).toContain("action reverted");
+    expect(readFileSync(join(process.cwd(), "Case163.txt"), "utf8")).toBe("OLD\n");
   }, 90000);
 
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
