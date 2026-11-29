@@ -1,6 +1,6 @@
 # SPEC-DBG-SCHEDULER-DESIGN: the scheduler and the cooperative wait (RFC-043, phase 1, item 2)
 
-**Status:** A design, written 2026-11-29 and 2026-11-30 for the user to read. Nothing of it is built. Every file and line was checked against the code of main at `2667461b` (the landing of phase 1), except where the text says otherwise.
+**Status:** A design, written 2026-11-29 and 2026-11-30 for the user to read. Nothing of it is built. Every file and line was checked against the code of main at `2667461b` (the landing of phase 1), except where the text says otherwise. Main has moved since; the line numbers are those of that commit. **The design was graded 10/10 by codex at round 10 of ten (2026-11-30).** The twelve questions of part 9 wait for the user.
 
 **Why this document exists.** The user decided on 2026-11-29, through a question with options: "The scheduler (phase 1, item 2) is designed first: the design is written and reviewed, the user reads it, and only then the code is built." This is that design.
 
@@ -599,4 +599,23 @@ None of these is answered in this document. Each has its options.
 
 ## 11. Review record
 
-The review by codex is recorded here, round by round, as it ends.
+**How the review ran.** Codex reviewed this document read-only, against a plan of 40 items: 21 facts about the code of today (part F of the plan), 14 on the design's own structure, and 5 searches. Between the reviewer and the fix of every round below the grade 9, codex ran a second time, as the coach: it put the findings into classes, named the one door of each class, and named the members of the class that the reviewer had not reported. The fix closed each class at its door, in one commit. The records of the reviewer and the nine coach documents are in the worktree `tmax.wt-p1`, under `DESIGN-REVIEW/`. They are not in this branch.
+
+| Round | The grade | Defects | What they were | The commit |
+|---|---|---|---|---|
+| 1 | 4/10, provisional: 30 items were not checked | 7 | the inventory of the waits (seven for nine, in five parts); a helper of today described as it was meant to be; the summary against the table of the requests; a test assigned to a step before the step that builds it; a call that RFC-047 proposes shown as one of today; the proof of a wait without its rejection; tests without a step | "review round 1: seven classes closed" |
+| 2 | 0/10, provisional | 9 | a frame said to be single for a connection; the workspace builtins described all alike; the handshake outside the door; an owner without a frame, undefined; a builtin's wait released before the step that splits it; a decision quoted without its condition; a promise said to be added nowhere; one RFC-043 check (13) not covered whole; a publication rule against its own exception | "review round 2: nine classes closed" |
+| 3 | 6/10, provisional | 3 | the handshake changes the editor outside the scheduler; the layout of an owner without a frame; the contract of the callbacks, half covered | "review round 3: three classes closed" |
+| 4 | 5/10, provisional | 3 | a copy that is conditional; "four handlers" for seven and eleven places; the identity of each entry | "review round 4: three classes closed; the baseline is the one that exists" |
+| 5 | 7/10, provisional | 3 | what the copy into every frame keeps; two call sites swapped; a rounding and a statistic without a name | "review round 5: three classes closed" |
+| 6 | 7/10 | 2 | a row of the table of the search named "a hook" | "review round 6: two classes closed" |
+| 7 | 5/10 | 5 | a decision RFC-044 records, written as the user's; the quit paths outside rule 3; the cases of check 42; lines of the search in a row that "evaluates nothing" | "review round 7: four classes closed" |
+| 8 | 5/10 | 4 | the owner and the load of a request that names another workspace; the limit against check 42, not stated; a row named by a result two lines drop; a question with two lists | "review round 8: four classes closed" |
+| 9 | 9/10 | 1 | two conditions for an owner without a frame, in conflict | "review round 9: one class closed" |
+| 10 | **10/10** | none | every item verified on the text as it stands | none |
+
+**What the thirty-seven defects were, in kind.** Most were in what the document said about the code of today: counts taken from a search that was cut short; a helper described as it was meant to be; fields a copy was said to keep. The rest were in the design's own structure: a test assigned to the step before the one that builds it; a rule with an exception that other parts did not repeat; a decision attributed to the user that the user had not made where the design could see it, or quoted without its condition.
+
+**What the last grade rests on.** Round 9 verified every item of the plan and found one defect. Round 10 verified the places that changed after round 9 and carried the rest forward. Every item is verified on the text as it stands, with one exception: this record and the sentence on the grade in the status, which were written after round 10 and were not reviewed.
+
+**What the review does not settle.** The twelve questions of part 9: they are the user's. And one limit of the design, which the review found and rule 3 of part 3.2 now states: with rule 3 as it stands, check 42 of RFC-043 holds only for a frame that is not in the workspace that a request names. Option (c) of Question 11 would make it hold for every frame.
