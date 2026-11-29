@@ -235,3 +235,6 @@ this ADR states:
   nil, so one read as absent; the loader tells nil (`nilp`) from a value.
   The reader gives the empty list for an empty object too, so that one
   is written back as an empty array.
+  The kind of a list is the kind of its entries: the trust list is a
+  list of strings, the allow list a list of pair lists. With "a list"
+  alone, a number in either threw later, in the reader of the field.

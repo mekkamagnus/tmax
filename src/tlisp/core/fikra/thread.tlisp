@@ -301,7 +301,12 @@ field — the load never throws on a record. \"any\" for a field this
 module does not know: it is overlaid as it is (forward-compatible)."
   (cond
     ((member key (list "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "status" "context-dir" "workflow")) "string")
-    ((member key (list "trust" "approval-allow-list")) "list")
+    ;; The kind of a list is the kind of its entries too: each is read as a string
+    ;; (the trust list: string= on every entry) or as a list of pairs (the allow list:
+    ;; a hash-map in memory, a list of pairs after a reload). Anything else in the
+    ;; list would throw later, outside the load.
+    ((string= key "trust") "string-list")
+    ((string= key "approval-allow-list") "pair-list-list")
     ((member key (list "turn-count" "last-at")) "number")
     ((member key (list "archived" "merged-via-patch")) "flag")
     (t "any")))
@@ -311,9 +316,20 @@ module does not know: it is overlaid as it is (forward-compatible)."
   (cond
     ((string= kind "string") (stringp v))
     ((string= kind "list") (listp v))
+    ((string= kind "string-list") (fikra-thread-list-of-p v t))
+    ((string= kind "pair-list-list") (fikra-thread-list-of-p v nil))
     ((string= kind "number") (numberp v))
     ((string= kind "flag") (eq v t))
     (t t)))
+
+(defun fikra-thread-list-of-p (v strings)
+  "Whether V is a list whose every entry is of one kind: a string when
+STRINGS is t, a list (of pairs) otherwise. The empty list is one."
+  (if (null v)
+    (listp v)
+    (if (and (listp v) (if strings (stringp (car v)) (listp (car v))))
+      (fikra-thread-list-of-p (cdr v) strings)
+      nil)))
 
 (defun fikra-alist-object-p (parsed)
   "t when PARSED (a json-read result) is an OBJECT: a list whose every
