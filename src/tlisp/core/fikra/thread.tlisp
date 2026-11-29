@@ -222,7 +222,8 @@ table, and the fields the writer writes."
 (defun fikra-thread-field-shape (key)
   "THE TABLE: the shape a value of the field KEY may have, besides absent
 and JSON null. string | status (one of the five states of a thread) |
-number | flag | string-list | entry-list — and \"any\" for a field this
+number (a finite one: a value the writer carries back) | flag |
+string-list | entry-list — and \"any\" for a field this
 editor does not know (it is never read, and never refused)."
   (cond
     ((string= key "status") "status")
@@ -238,11 +239,22 @@ editor does not know (it is never read, and never refused)."
   (cond
     ((string= shape "string") (stringp v))
     ((string= shape "status") (fikra-thread-status-p v))
-    ((string= shape "number") (numberp v))
+    ((string= shape "number") (fikra-thread-finite-number-p v))
     ((string= shape "flag") (fikra-thread-flag-p v))
     ((string= shape "string-list") (fikra-thread-list-of-p v t))
     ((string= shape "entry-list") (fikra-thread-list-of-p v nil))
     (t t)))
+
+(defun fikra-thread-finite-number-p (v)
+  "Whether V is a number the editor's writer carries back as it is: a
+finite one. A number too large for the format reads as infinity, and the
+writer writes null for it — the value would not survive a save (grading
+round 9). The one exception inside the finite numbers, the two zeros, is
+one value after fikra-thread-value-normalize."
+  (if (numberp v)
+    ;; Infinity divided by itself is not 1.
+    (if (= v 0) t (= (/ v v) 1))
+    nil))
 
 (defun fikra-thread-status-p (v)
   "Whether V is a state of a thread: one of the five the state machine
@@ -372,49 +384,82 @@ is never read (the door refuses a record with a key twice)."
 (defun fikra-thread-value-normalize (shape v)
   "V in the form the editor holds a value of SHAPE — the ONE conversion
 of an accepted value, used by the door and by the setter alike, so the
-two cannot differ. A flag comes as t, as the boolean false, or as the
-string \"true\" / \"false\": it is held as t or nil. Every other shape is
-held as it comes."
-  (if (string= shape "flag")
-    (fikra-thread-flag-value v)
-    v))
+two cannot differ, and the form is the one the writer carries back:
+a flag comes as t, as the boolean false, or as the string \"true\" /
+\"false\", and is held as t or nil; the two zeros are one zero; an
+allow-list entry comes as a hash-map (a fresh one) or as a list of
+(key value) pairs (one that was read), and is held as the pairs — the
+form a reload gives. Every other shape is held as it comes."
+  (cond
+    ((string= shape "flag") (fikra-thread-flag-value v))
+    ((string= shape "number") (if (= v 0) 0 v))
+    ((string= shape "entry-list") (fikra-thread-entries-normalize v (list)))
+    (t v)))
+
+(defun fikra-thread-entries-normalize (entries out)
+  "The allow list with every entry as a list of (key value) pairs."
+  (if (null entries)
+    (reverse out)
+    (let ((entry (car entries)))
+      (fikra-thread-entries-normalize (cdr entries)
+        (cons (if (fikra-hashmap-p entry)
+                (fikra-thread-hashmap-pairs entry (hashmap-keys entry) (list))
+                entry)
+              out)))))
+
+(defun fikra-thread-hashmap-pairs (h keys out)
+  "The hash-map H as a list of (key value) pairs, in the order of KEYS."
+  (if (null keys)
+    (reverse out)
+    (fikra-thread-hashmap-pairs h (cdr keys)
+      (cons (list (car keys) (hashmap-get h (car keys))) out))))
 
 (defun fikra-thread-record-open (raw)
   "THE DOOR through which a thread record enters the editor: the loader
 (fikra-thread-load), the row loader (fikra-thread-load-row, and so the
 archive lookup) come here, and nothing else reads a record. RAW is the
-TEXT of the state.json, as read-file-content gives it. The text is read
-WHOLE — with json-read-keeping-duplicates, which gives every member of
-an object as its pair and a key that is written twice as two pairs (the
+TEXT of the state.json, as read-file-content gives it — or nil, when the
+file is there and its text could not be obtained. The text is read WHOLE
+— with json-read-keeping-duplicates, which gives every member of an
+object as its pair and a key that is written twice as two pairs (the
 plain reader keeps the last only: it parses with JSON.parse) — and the
 whole tree is then checked against the table
 (fikra-thread-record-validate). The door stands on ONE description of the
 record, whatever form the text has: an object or an array of pairs, at
-the top and inside an entry. Returns
+the top and inside an entry.
+
+THE OUTCOMES OF READING A FILE, and what becomes of the file (grading
+round 9: a record whose reading failed was taken for a file without a
+record, and the next save replaced it — a read that is not certain is
+never a proof that there is nothing to keep):
+  the text was not obtained        kept (unusable)
+  the text is not JSON             nil: nothing to keep; a save replaces it
+  JSON, but the reading failed     kept (unusable)
+  read, and holds no record object nil: nothing to keep; a save replaces it
+  a known field twice, or of       kept (unusable)
+    another shape
+  sound                            usable: the editor may save its state
+Returns
   (list \"usable\" <the record's known fields, checked>) — the thread
       can use the record;
-  (list \"unusable\") — the record is REFUSED as a whole: a field of
-      another shape than its row in the table, or a field the editor
-      knows twice, in the record or inside one of its entries. Nothing
-      is read from it and nothing is saved to it: it is left as it is.
-      Also when the whole reader could not read a text that the plain
-      reader reads as an object: the door does not guess — the record is
-      kept;
-  nil — the text cannot be read as an object at all (empty, torn, not
-      JSON, a bare value, an array with entries): there is nothing in it
-      to keep."
-  (if (stringp raw)
-    (let ((tree (json-read-keeping-duplicates raw)))
-      (if (fikra-alist-object-p tree)
-        (let ((checked (fikra-thread-record-validate tree)))
-          (if checked (list "usable" checked) (list "unusable")))
-        ;; Nothing was read as an object. When the plain reader sees one
-        ;; here, the whole reader failed on this text: refused, never
-        ;; replaced.
-        (if (fikra-alist-object-p (json-read-from-string raw))
-          (list "unusable")
-          nil)))
-    nil))
+  (list \"unusable\") — the record is REFUSED as a whole. Nothing is read
+      from it and nothing is saved to it: it is left as it is;
+  nil — a text that was read and holds no object at all (empty, torn,
+      not JSON, a bare value, an array with entries)."
+  (cond
+    ;; The file is there and its text was not obtained (not UTF-8,
+    ;; unreadable, a directory in its place). It is kept.
+    ((not (stringp raw)) (list "unusable"))
+    (t
+      (let ((tree (json-read-keeping-duplicates raw)))
+        (cond
+          ;; JSON, but the reading failed: the reader says so with a
+          ;; hash-map, which no JSON text reads as.
+          ((fikra-hashmap-p tree) (list "unusable"))
+          ((fikra-alist-object-p tree)
+            (let ((checked (fikra-thread-record-validate tree)))
+              (if checked (list "usable" checked) (list "unusable"))))
+          (t nil))))))
 
 (defun fikra-thread-record-fields-of (opened)
   "The checked fields of a record the door took (fikra-thread-record-open
@@ -482,9 +527,12 @@ OUT the fields taken so far."
 ;;   field the editor knows twice): the thread gets
 ;;   the fresh record, marked "unusable". The file is left as it is, and
 ;;   nothing is written to it (fikra-thread-write-record).
-;; - UNREADABLE (not an object: empty, torn, a bare number, not text at
-;;   all): the fresh record in its place, which recovers in place on the
-;;   next save — the rule of the spec. Such a file holds nothing to keep.
+;; - NO RECORD (the door answers nil: a text that was read and holds no
+;;   object — empty, torn, a bare number, an array): the fresh record in
+;;   its place, which recovers in place on the next save — the rule of the
+;;   spec. Such a text holds nothing to keep. A file whose TEXT could not
+;;   be obtained, and a JSON text whose reading failed, are not that: the
+;;   door answers "unusable" for them and the file is kept.
 (defun fikra-thread-load (root id ctxdir)
   (let* ((dir (concat root "/.tmax/fikra/threads/" id))
          (path (concat dir "/state.json"))
@@ -510,8 +558,7 @@ OUT the fields taken so far."
                          "status" "idle"
                          "turn-count" 0)))
     (if (file-exists-p path)
-      (let* ((raw (read-file-content path))
-             (opened (if raw (fikra-thread-record-open raw) nil))
+      (let* ((opened (fikra-thread-record-open (read-file-content path)))
              (checked (fikra-thread-record-fields-of opened)))
         (if checked
           ;; USABLE: every field was checked at the door.
@@ -548,12 +595,14 @@ OUT the fields taken so far."
           ;; Not usable.
           (if opened
             ;; REFUSED (the door answered "unusable"): a field of another
-            ;; shape, or a key twice. The record is left as it is.
+            ;; shape, a key twice, a text that could not be obtained or a
+            ;; reading that failed. The record is left as it is.
             (progn
               (fikra-thread-state-set! fresh "unusable" t)
               (editor-set-status (concat "Fikra: the record of thread " id " cannot be read and was left as it is; nothing is saved to it"))
               fresh)
-            ;; UNREADABLE: not an object. A fresh record in its place.
+            ;; NO RECORD (the door answered nil): a text that was read and
+            ;; holds no object. A fresh record in its place.
             fresh)))
       fresh)))
 
@@ -948,10 +997,10 @@ cannot be read, and when it was REFUSED: a record with a field of
 another shape is no row."
   (let ((path (fikra-thread-archived-path id)))
     (if (if path (file-exists-p path) nil)
-      (let ((raw (read-file-content path)))
-        ;; read-file-content answers nil for invalid UTF-8, an unreadable
-        ;; file and a directory. The text goes through THE DOOR.
-        (if raw (fikra-thread-record-fields-of (fikra-thread-record-open raw)) nil))
+      ;; read-file-content answers nil for invalid UTF-8, an unreadable
+      ;; file and a directory: the door hears of it (the record is kept,
+      ;; and is no row).
+      (fikra-thread-record-fields-of (fikra-thread-record-open (read-file-content path)))
       nil)))
 
 (defun fikra-shq2 (s)

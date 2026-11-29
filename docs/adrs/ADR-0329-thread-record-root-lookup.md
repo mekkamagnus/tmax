@@ -277,12 +277,36 @@ gone.
   record otherwise. A thread loaded this session is known by its live
   state, focused or not — as the thread list reads every other field of
   its row. The record is read only while the thread is not loaded.
+- **An uncertain read is not a proof that there is nothing to keep**
+  (round 9 of the grading). The reader answers nil both for a text that
+  is not JSON and for a JSON text its conversion failed on — a value
+  nested a hundred thousand deep, which `JSON.parse` accepts. The door
+  took nil for "no record", and the next save replaced a sound record.
+  The same answer was given for a file that exists and whose text could
+  not be obtained. Reading a file now has named outcomes, and only two
+  of them may replace it: a text that is not JSON, and a text that holds
+  no object. The reader has three answers (a reading; nil; a hash-map
+  with the key `reader-failed`, which no JSON text reads as), the door
+  keeps them apart, and it no longer asks a second reader for evidence.
+  The rule of the issue — a text with no object recovers in place — stands
+  for what the editor could read and found empty; everything it could not
+  inspect is kept. Of the same kind: a byte-order mark at the start of a
+  text makes it "not JSON" to the parser, though the record under it is
+  sound; the door's reader looks past it.
+- **Every accepted value survives the editor's own writer** (round 9). A
+  number out of range passed the door and came back as null. A value of a
+  field's shape that the writer cannot carry back is not a value of the
+  field: the number row says finite. What is held is the form the file
+  carries — one zero, an entry as the pairs a reload gives — through the
+  one conversion both paths use. And the writer was losing a key such as
+  `__proto__` (an object with a prototype swallows it): it builds its
+  objects without one now.
 - **The matrix as a test, before the grader.**
   `test/unit/fikra-thread-record-safety.test.ts` runs about 700 records,
   each with ONE thing wrong in it, through every door. Every field against
   every shape — null, the two booleans and their strings, three numbers,
   ten strings (the five states among them), and fifteen lists and
-  objects: 16 fields × 30 shapes,
+  objects: 16 fields × 34 shapes,
   ALONE (the coach of round 8 pointed out that the end-to-end cases set
   every wrong field at once, so one refusal could hide a missed field).
   Every field written twice, as an object and as an array of pairs,
@@ -296,7 +320,10 @@ gone.
   changed, is gone or was added. At the commit before the door, 45 of the
   first 50 tests fail. At the commit round 7 graded, the 12 of that round.
   At the commit round 8 graded, 20 of the 49 — the two findings of that
-  round at the door itself.
+  round at the door itself. Round 9 added its own rows: every outcome of
+  reading a file through every door (kept or replaced), the values the
+  writer cannot carry back, nesting on both sides of the conversion
+  limit, and the archive lookup while a thread is still unloaded.
 - **Why per-field filtering was dropped.** The six rounds applied a kind
   check per field, at the load: a value of another kind was dropped, the
   default stood in, and the value was kept on the record and written back
