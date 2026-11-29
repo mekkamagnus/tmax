@@ -5501,6 +5501,77 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(readFileSync(inRepo("Name163.txt"), "utf8")).toBe("KEEP\n");
   }, 90000);
 
+  // ── grading round 4 of this review: a condition is said on EVERY path ──
+  test("the saved actions cannot be read while the thread HAS an action in memory: the action is reverted — and the attempt says what it could not read, in the transcript and in the status, on every attempt (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("base163r.txt"), "OLD\n");
+    e(ed, '(fikra/chat/fikra-turn-send "an edit, then an unreadable history")');
+    await editAndWait(ed, 840, "base163r.txt", "NEW\n", "[ckpt main/1-a2");
+    chmodSync(actionsFile(), 0o000);
+    const warnings = (): number => eventsOf().split("\n").filter((l) => l.includes("saved actions of this thread could not be read")).length;
+    // An action is in memory: it is reverted — and the status says both things.
+    e(ed, REVERT);
+    const first = statusOf(ed);
+    expect(first).toContain("action reverted");
+    expect(first).toContain("saved actions of this thread could not be read");
+    expect(readFileSync(inRepo("base163r.txt"), "utf8")).toBe("OLD\n");
+    // Nothing in memory now: said again.
+    e(ed, REVERT);
+    expect(statusOf(ed)).toMatch(/^Fikra: no action to revert in this thread — AND the saved actions/);
+    // Said in the transcript on each of the two attempts.
+    expect(warnings()).toBe(2);
+    expect(strip(String(e(ed, "(buffer-text)").value))).toContain("saved actions of this thread could not be read");
+    // Readable again: the attempt reads it, and says no more. What it finds is the older
+    // limit of a bookkeeping line that cannot be written: the action's REVERTED line
+    // could not be appended while the file was unreadable, so the file still holds the
+    // pair, and the action is offered once more (to be reverted again, harmlessly).
+    chmodSync(actionsFile(), 0o644);
+    e(ed, REVERT);
+    expect(statusOf(ed)).not.toContain("could not be read");
+    expect(warnings()).toBe(2);
+    expect(readFileSync(inRepo("base163r.txt"), "utf8")).toBe("OLD\n");
+  }, 90000);
+
+  test("a BASH action on a file git would read as a pattern: a bystander the user writes after the capture keeps that write when the action is reverted (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("axb.txt"), "KEEP\n");
+    e(ed, '(fikra/chat/fikra-turn-send "a command that makes a file git would read as a pattern")');
+    const before = callBash(ed, 841, "cp axb.txt ':(glob)*' ; cp axb.txt plain163.txt");
+    await until(ed, "(buffer-text)", "[ckpt main/1-a2", 120);
+    await settleRefireFrom(ed, before, "written");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    // The capture is taken; the user writes a file the pattern would match.
+    writeFileSync(inRepo("axb.txt"), "USER\n");
+    writeFileSync(inRepo("Name163.txt"), "USER\n");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo(":(glob)*"))).toBe(false);
+    expect(existsSync(inRepo("plain163.txt"))).toBe(false);
+    expect(readFileSync(inRepo("axb.txt"), "utf8")).toBe("USER\n");
+    expect(readFileSync(inRepo("Name163.txt"), "utf8")).toBe("USER\n");
+  }, 90000);
+
+  test("a bash action through the approval gate whose record cannot be saved: its row is qualified, and it reverts in this session (r163)", async () => {
+    const ed = await armed();
+    blockActionsFile();
+    e(ed, '(fikra/chat/fikra-turn-send "an approved command whose record cannot be saved")');
+    const before = String(e(ed, "(fikra/backend-ollama/fikra-ollama-latest-id-get)").value);
+    fireBash(ed, 842, "rm base.txt");
+    await until(ed, "(fikra/thread/fikra-thread-status)", "confirming", 120);
+    e(ed, "(fikra/approvals/fikra-approval-answer-allow)");
+    await until(ed, "(buffer-text)", "not saved for restart", 120);
+    await settleRefireFrom(ed, before, "removed");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(existsSync(inRepo("base.txt"))).toBe(false);
+    const row = strip(String(e(ed, "(buffer-text)").value)).split("\n").find((l) => l.includes("⚙ bash") && l.includes("[ckpt")) ?? "";
+    expect(row).toContain("[ckpt main/1-a2 — not saved for restart]");
+    expect(row).not.toContain("✓]");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(readFileSync(inRepo("base.txt"), "utf8")).toBe("base\n");
+    rmSync(actionsFile(), { recursive: true, force: true });
+  }, 90000);
+
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
   // own git tree — DELAYED (an async bash holds the round between two
   // edits, so its marker lands after the first edit's and before the
