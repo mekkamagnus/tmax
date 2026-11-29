@@ -14,9 +14,9 @@ A statement with a file and a line was read in the code on 2026-11-29. A stateme
 
 ## 0. The design in twelve statements
 
-1. Today the daemon has one editor state, and every request copies the view of its own frame into it, works, and copies the result back. A request that waits lets the next request in, and the two overwrite each other's state (part 2).
+1. Today the daemon has one editor state. A request that works on a window copies the view of that window's frame into it, works, and copies the result back. A request that waits lets the next request in, and the two overwrite each other's state (part 2).
 2. The scheduler makes that copy-in and copy-back one operation with a rule: **one slice at a time**. A slice is the time during which one piece of work holds the editor (part 3).
-3. Every request and every callback enters through one of **two doors** (one for the requests, one for the callbacks) and runs as a slice for its **owner**: a frame, its workspace and its layout tab (part 3).
+3. Every request passes through **one door**, which sorts it. A request that changes the editor for a frame, a request that works on a workspace, and every callback run as a **slice** for an **owner**: a frame, its workspace and its layout tab. A request that only reads a state that was published takes no slice. Every callback passes through a second door (part 3).
 4. A slice **loads** the view of its owner when it begins and **publishes** it when it ends. Today's two copies are those two steps. The scheduler adds no promise and no turn of the event loop to a key that does not wait (part 3, part 8).
 5. A key that arrives for another window while a slice runs **waits in a queue** and runs when the slice ends or releases the editor (part 3).
 6. A piece of work that waits for something outside (a file, a process, a promise) **releases the editor before it waits and takes a new slice after**. That is the cooperative wait (part 3).
@@ -132,7 +132,7 @@ The rule of RFC-043 section 5.6: for an evaluation that the scheduler manages, t
 | the evaluation without a wait | it stays a boundary until the yield point of phase 2 | none: it blocks until it returns |
 | the synchronous work of the editor on a key | it is measured with the keys (part 8) | the time of a key |
 
-A test pins each row to the code: for each builtin of the first three rows, a test that another owner's key is answered while it waits; for each boundary, a test that it is still a boundary (so that a change cannot make it block without the table changing). This is check 50 of section 6.4.
+A test pins each row to the code. For each builtin of the first three rows, T11 of part 7: another owner's key is answered while it waits, with a fulfillment and with a rejection, and the builtin keeps its return, its error and its timeout. For each boundary, T19 of part 7: it is still a boundary, so that a change cannot make it block without the table changing. This is check 50 of section 6.4.
 
 ---
 
@@ -197,9 +197,9 @@ An evaluation owns its context: its stack and its ID (phase 1), and since phase 
 2. **A slice loads the view of its owner when it begins.** If the workspace of the owner is not the active one, the slice makes it active first, as the key press of today does.
 3. **A slice publishes the view of its owner when it ends.** It publishes to that owner only.
 4. **A slice never holds the editor while it waits.** Before a wait it publishes and releases. After the wait it takes a new slice and loads the current view of its owner: what another slice published in between, if that was the same frame, and never a copy from before the wait.
-5. **A request is answered exactly once.** The answer carries the state that was published last.
+5. **A request that changes the editor is answered exactly once.** The answer carries the state that was published last. A request of the two other classes is answered as today.
 
-Rules 1 to 3 are what the key press of today already does. Rule 4 is new, and it is what stops the mixing of part 2. Rule 5 follows from rule 4.
+Rules 1 to 3 are what the key press of today already does. Rule 4 is new, and it is what stops the mixing of part 2; it comes with step 4 of part 4, and before that step a job holds its slice across a wait, as today. Rule 5 follows from rule 4.
 
 ### 3.3 What a slice loads and publishes
 
@@ -214,7 +214,7 @@ Rules 1 to 3 are what the key press of today already does. Rule 4 is new, and it
 
 ### 3.4 Where the switches are
 
-There are two doors. Everything passes through one of them.
+There are two doors. Every request passes through the first, which sorts it: the jobs of the first two classes take a slice there, and a request of the other two classes goes on without one. Every callback passes through the second.
 
 **The door of the requests.** Every request of a client goes through `processRequest` (`server.ts:1496`) to the router (`:1505`, `src/server/rpc/router.ts:354`). The scheduler wraps the router there. It sorts the methods into four classes, with the inventory of the router (`server.ts:1388-1414`, 25 methods):
 
@@ -253,17 +253,27 @@ A job that is about to wait for something outside does three things:
 2. it waits;
 3. it takes a new slice and loads the current view of its owner.
 
-Only after the third step does it go on and change the interpreter, the editor, the frame or the workspace.
+Only after the third step does it go on and change the interpreter, the editor, the frame or the workspace. A rejection keeps the error of the operation, as today.
 
-**Where the evaluator waits.** The async evaluator awaits in seven places: the seven openings of a promise (`src/tlisp/evaluator.ts:549`, `:1210`, `:2077`, `:2128`, `:2135`, `:2699`, through `awaitIfPromise`, `src/tlisp/async.ts:40`) and the call of an async builtin (`evaluator.ts:2111`). These seven are the places of the cooperative wait.
+**Where an evaluation can wait.** An evaluation waits for something outside in nine places, and nowhere else. This is the inventory; the other parts of this design point at it.
 
-**No promise more on the path of a key.** `awaitIfPromise` returns at once when the value is not a promise. The cooperative wait does the same: it releases and takes a slice again only when there is a real wait. When no other job waits, releasing and taking again is a change of two fields, with no promise and no turn of the event loop. The conversion of the runtime (design A: a promise from every form) is not part of this design and is not started by it.
+- **Eight openings of a promise of T-Lisp** in the async evaluator. Each goes through `awaitIfPromise` (`src/tlisp/async.ts:40`): the final result of the evaluation (`src/tlisp/evaluator.ts:549`), the value of a binding of a `let` (`:1210`), an argument of a call (`:2077`), the result of a builtin inside `Either.right` (`:2128`), the direct result of a builtin (`:2135`), the test of a `while` (`:2699`), an expression of a `progn` that is not the last (`:2822`) and the last expression of a `progn` (`:2835`). These are the eight boundaries of RFC-043 section 5.6, and its rule for each of them stands: what is retained before the opening, and what is captured on a rejection.
+- **The call of an async builtin** (`evaluator.ts:2111`).
 
-**Where a builtin waits.** An async builtin can await inside itself. The workspace builtins do (`server.ts:1100-1125`): each awaits the workspace file and then changes the workspaces. The rule of RFC-043 section 5.6 is that the state changes after the wait, in a slice. So an async builtin that awaits outside work does it through the evaluation context: `await context.wait(() => the external part)`, and what changes the state comes after. A builtin that awaits directly, without the door, keeps its slice across its wait. That blocks the other windows for that time: it is today's behavior, and it is safe. A table test makes it visible: for each async builtin, another owner's key is answered while it waits.
+The async path has seventeen other `await`s (`grep -n "await " src/tlisp/evaluator.ts` lists twenty-six lines in all): for example `evaluator.ts:2813` awaits the evaluation of an expression of a `progn`. They await a part of the same evaluation. They add no wait of their own: when that part waits for something outside, it does so at one of the nine places above. The nine places are those of the cooperative wait. T11 and T12 of part 7 check each of them, with a fulfillment and with a rejection.
 
-**A report is written in a slice. An error is reported in the slice of the evaluation that failed: at the end of a command, in the slice of its request; after a wait, in the slice that the continuation took. A request that has ended never copies a state again.
+**No promise more on the path of a key: a target of the design, not a fact of today.** Today `awaitIfPromise` is an `async` function (`src/tlisp/async.ts:40-45`). When the value is not a promise it waits for nothing, but it returns a promise, and the evaluator awaits it (`evaluator.ts:549`). So each of the eight openings costs a turn of the microtasks today, promise or not. The proposal is this: the cooperative wait looks at the value before the `await`, with a test that allocates nothing (`isPromise`, `src/tlisp/async.ts:41`).
 
-**A continuation enters through a scheduled call.**** The code that runs after a wait is a new job: it takes its number in the queue. A promise that rejects gives the error of today, in the slice that the continuation took.
+- The value is not a promise: nothing is released and nothing is taken again. The path is the one of today, and the scheduler adds nothing to it.
+- The value is a promise: the slice is released before the wait and taken again after it. When no other job waits, releasing and taking again changes two fields, and adds no promise and no turn.
+
+**What this does not do.** It does not remove the promise that `awaitIfPromise` returns today for a value that is not one. That is a change of the helper on its own; part 8.2 names it as a proposal and gives its test. The conversion of the runtime (design A: a promise from every form) is not part of this design and is not started by it.
+
+**Where a builtin waits.** An async builtin can await inside itself. The workspace builtins do (`server.ts:1100-1125`): each awaits the workspace file and then changes the workspaces. The rule of RFC-043 section 5.6 is that the state changes after the wait, in a slice. So an async builtin that awaits outside work does it through the evaluation context: `await context.wait(() => the external part)`, and what changes the state comes after. A builtin that awaits directly, without the door, keeps its slice across its wait. That blocks the other windows for that time: it is today's behavior, and it is safe. T11 of part 7 is a table test: for each async builtin, with a fulfillment and with a rejection, another owner's key is answered while it waits, and the state changes only after the slice was taken again.
+
+**A report is written in a slice.** An error is reported in the slice of the evaluation that failed: at the end of a command, in the slice of its request; after a wait, in the slice that the continuation took. A request that has ended never copies a state again.
+
+**A continuation enters through a scheduled call.** The code that runs after a wait is a new job: it takes its number in the queue. A promise that rejects gives the error of today, in the slice that the continuation took.
 
 ### 3.7 How a paused program waits without stopping the other windows
 
@@ -305,7 +315,7 @@ The rule of the project (RFC-043 section 5.9): TypeScript provides facts and pri
 | `src/server/server.ts` | `processRequest` is the door of the requests; `syncFrameToEditor`, `syncEditorToFrame` and `activateFrameWorkspace` become the load and the publish of a slice; `frameToEditorState` reads the frame and the workspace; `deleteFrame` drops the owner |
 | `src/server/rpc/handlers/editing.ts` | the handlers stop copying the state themselves; `open` is split in the read of the file and the making of the buffer |
 | `src/tlisp/types.ts`, `src/tlisp/async.ts` | the evaluation context gets the slice it runs in and `wait`, the cooperative wait for a builtin |
-| `src/tlisp/evaluator.ts` | the seven places where it awaits go through the slice |
+| `src/tlisp/evaluator.ts` | the nine places where an evaluation can wait (part 3.6) go through the cooperative wait |
 | `src/editor/tlisp-api.ts`, `src/editor/api/confirmation-ops.ts` | a callback enters as a job with the view of its process |
 | `src/editor/editor.ts`, `src/steep/assam.ts`, `src/main.ts` | the local owner; a key takes a slice |
 | the client | **no change** in this design |
@@ -316,15 +326,15 @@ Each step lands on its own. Each one keeps `tmax file` working for a user who ty
 
 | Step | What it builds | What keeps working | What proves the change |
 |---|---|---|---|
-| 1. The owner of each request | a pure function that gives the owner and the class of a request, for the 25 methods | everything: no handler changes | T1: a table test of the 25 methods |
-| 2. The scheduler at the door | the queue and the slice; `processRequest` runs each job of the first two classes in a slice; the handlers of the first class stop copying by themselves | a key does what it did: load, work, publish | T2, T4, T5, T7, T15, T19: two owners that overlap (check 51); an error during the publication releases the slice (check 53); the queue keeps its order; a key that does not wait answers in the same turn as before; a slice that never ends is a boundary that the test shows and does not hide |
-| 3. The windows of a frame | the window list, the split tree and the index of the current window move from the workspace to the frame; `frameToEditorState` reads the frame and the workspace | a window shows the buffers it showed | T8, T9: two frames in one workspace with two splits: each has its own, in the stored state and in the rendered state (check 38); the report of an error opens in the window of its frame and `q` puts back the split of that frame (checks 12 and 38) |
-| 4. The cooperative wait | the seven places of the evaluator release and take a slice; the key whose command begins to wait is answered then, once (Question 2) | a key that does not wait answers as today | T3, T6, T11, T14, T16: a delayed file operation: owner A waits, owner B edits and publishes, A goes on with the state of A (check 25); one answer for each request and no late overwrite (checks 42 and 54); an owner that goes away during a wait; a wait that never ends |
-| 5. The async builtins | each builtin that awaits outside work does it through `context.wait`; its change of state comes after | the workspaces work as today | T10, with T6: a table test: for each async builtin, a key of another owner is answered while it waits (check 24); the `open` request of one owner waits for a large file while another edits, and each request that is still connected gets exactly one answer (check 42) |
-| 6. The callbacks | each callback that starts on its own is a job with the view of its process: the workspace and the current buffer at the moment of the `make-process`, of the HTTP request, of the timer (Question 7) | the output of a process reaches its buffer as today | T12: the filter of a process runs in its view: it does not read the buffer of the debugger and it does not change the current buffer of a window (checks 27, 28 and 29) |
-| 7. The hooks | a hook that fails is reported once, at the end of the command, in a slice of its owner | a command that activates a mode works as today | T13: checks 22 and 40 of section 6.4, which phase 1 left unbuilt |
-| 8. The single-process editor | the local owner; a key and a callback take a slice (Question 9) | the window of `tmax file` without a daemon | T17, with the tests of RFC-047 §4.9 for the local frame |
-| 9. The audit | the calls that Question 5 makes suspendable | each builtin keeps its return, its error and its timeout | T18, T19: check 50 |
+| 1. The owner of each request | a pure function that gives the owner and the class of a request, for the 25 methods | everything: no handler changes | T1 |
+| 2. The scheduler at the door | the queue and the slice; `processRequest` runs each job of the first two classes in a slice; the handlers of the first class stop copying by themselves. A job holds its slice across a wait in this step: nothing is released at a wait before step 4 | a key does what it did: load, work, publish | T2: two requests that overlap do not mix their state, because the second waits for the first. T5: an error during the publication releases the slice (check 53). T6: the queue keeps its order. T8: a key that does not wait is answered in the same turn as before. T16: a slice that never ends is a boundary, which the test shows and does not hide. T20: the cost of this step |
+| 3. The windows of a frame | the window list, the split tree and the index of the current window move from the workspace to the frame; `frameToEditorState` reads the frame and the workspace | a window shows the buffers it showed | T9: two frames in one workspace with two splits, each with its own, in the stored state and in the rendered state (check 38); the report of an error opens in the window of its frame and `q` puts back the split of that frame (checks 12 and 38). T10: `render-state` answers without a slice. T20 |
+| 4. The cooperative wait | the nine places of part 3.6 release and take a slice; the key whose command begins to wait is answered then, once (Question 2) | a key that does not wait answers as today | T3: two owners that overlap across a wait; neither overwrites the state of the other (check 51). T4: after the wait the continuation loads the latest state of its owner (check 52). T7: one answer for each key, and no late overwrite (check 54). T8, again. T12: each of the nine places, with a fulfillment and with a rejection (checks 24 and 25). T15: an owner that goes away during a wait. T17: a wait that never ends. T20 |
+| 5. The async builtins | each builtin that awaits outside work does it through `context.wait`; its change of state comes after | the workspaces work as today | T11: a table test of every async builtin, with a fulfillment and with a rejection (check 24); the `open` request of one owner waits for a large file while another edits and publishes, and each request that is still connected gets exactly one answer (check 42). T20 |
+| 6. The callbacks | each callback that starts on its own is a job with the view of its process: the workspace and the current buffer at the moment of the `make-process`, of the HTTP request, of the timer (Question 7) | the output of a process reaches its buffer as today | T13: the filter of a process runs in its view: it does not read the buffer of the debugger and it does not change the current buffer of a window (checks 27, 28 and 29). T20 |
+| 7. The hooks | a hook that fails is reported once, at the end of the command, in a slice of its owner | a command that activates a mode works as today | T14: checks 22 and 40 of section 6.4, which phase 1 left unbuilt. T20 |
+| 8. The single-process editor | the local owner; a key and a callback take a slice (Question 9) | the window of `tmax file` without a daemon | T18, with the tests of RFC-047 §4.9 for the local frame. T20 |
+| 9. The audit | the calls that Question 5 makes suspendable | each builtin keeps its return, its error and its timeout | T11 for each one that is made suspendable; T19: the boundaries that stay are listed (check 50). T20 |
 
 Steps 1 and 2 change no behavior that a user sees. Step 4 changes one: a key is answered when its command begins to wait. Steps 3 to 9 each change what the code does inside, and what the user sees is the same window with the right state in it.
 
@@ -355,12 +365,15 @@ The user decided the eight rules of §4.9 on 2026-11-29. The goal, in the words 
 | a frame belongs to its client; a `keypress` on the frame of another connection is refused | the scheduler does not decide that. It gives the fact that RFC-047 step 13 needs: the owner of a request is the frame of its connection or a frame it names (part 3.4) |
 | sharing a buffer is the goal: the agent has a frame of its own on that buffer, with its own cursor | the cursor, the viewport and the mode are in the view of a frame. Two frames on one buffer each load their own view and publish their own. **This holds across a wait with the scheduler; today it holds only until one of them waits** (part 2) |
 | an edit made through one frame appears in the other | the buffers are in the workspace, by name. A slice publishes the buffer objects of the editor into the workspace at its end. After step 3, `frameToEditorState` looks a buffer up by name in the workspace each time it builds the state of a frame: that is step 14 of RFC-047, and the scheduler is where it goes |
-| undo is one history for the buffer | the history stays in the editor and is shared by every frame, as the decision says. Nothing moves |
-| one visual selection for each frame | the selection is in the editor today (`src/editor/api/visual-ops.ts:60`). It becomes a field of the view, loaded and published with the cursor. Step 15 of RFC-047 owns the rule; the load and the publish of a slice each have one place where it goes |
-| any key of the human takes the permission back | when the permission is taken back, the scheduler drops the jobs that the agent queued for that frame: one function, `dropQueued(owner, client)`. A slice of the agent that runs at that moment ends first: the daemon is one thread |
-| a save tells every other window on the buffer | at the end of the slice of a save, the scheduler publishes the view of the owner as always, and the note of RFC-047 step 15 rides in the state of each frame on that buffer at its next `render-state` |
-| the window of the human is the local frame in the one-process mode | part 3.8 |
-| `request-frame` waits under an id | a request that waits for a key of another frame takes no slice while it waits. It is in the fourth class of part 3.4 |
+| undo is one history for the buffer (Question 14) | the history stays in the editor and is shared by every frame, as the decision says. Nothing moves |
+| one visual selection for each frame (Question 15) | the selection is in the editor today (`src/editor/api/visual-ops.ts:60`). It becomes a field of the view, loaded and published with the cursor. Step 15 of RFC-047 owns the rule; the load and the publish of a slice each have one place where it goes |
+| any key of the human takes the permission back (Question 16) | when the permission is taken back, the scheduler drops the jobs that the agent queued for that frame: one function, `dropQueued(owner, client)`. A slice of the agent that runs at that moment ends first: the daemon is one thread |
+| a save tells every other window on the buffer (Question 20) | at the end of the slice of a save, the scheduler publishes the view of the owner as always, and the note of RFC-047 step 15 rides in the state of each frame on that buffer at its next `render-state` |
+| the window of the human is the local frame in the one-process mode (Question 21) | part 3.8 |
+| `request-frame` waits under an id | `request-frame` is a call that RFC-047 proposes (its part 3, `docs/rfcs/RFC-047-daemon-as-agent-control-surface.md:721-725`). It is not in the inventory of today. When it exists, it waits for a key of another frame and takes no slice while it waits: it belongs to the fourth class of part 3.4 |
+| an agent is active in the buffer: the status line of every window on the buffer says so, and the lines of the last edit of an agent are marked for a moment (Question 17) | the scheduler gives two facts and owns no rule: which owners have a frame on a buffer, and when each of them was last active. The time is on the frame today (`src/core/contracts/workspace.ts:194`, `server.ts:675`). What the window shows is RFC-047's rule (its part 4) |
+| no limit on the agents that work in one buffer (Question 18) | the scheduler counts nothing: each agent is an owner with a frame of its own, and the queue holds any number |
+| the human can close the connection of an agent (Question 19) | to close the connection is a disconnect: `deleteFrame` (`server.ts:820`) drops the owner, its jobs in the queue, its report and its buffer. The call `client-drop` is RFC-047's (its step 15) |
 
 **One fact that the scheduler adds to §4.9 (5).** RFC-047 says: a key and a call never run at the same moment, and a call that waits lets the next one start. With the scheduler the second half changes: a call that waits releases the editor **and takes it back with its own view**. So "what can go wrong when two write at once" loses the case of the state that is mixed at a wait.
 
@@ -385,27 +398,28 @@ The user decided the eight rules of §4.9 on 2026-11-29. The goal, in the words 
 
 Each test is named with what it proves. The ones that need a real client under a pseudo-terminal say so. The technique is the one of `test/unit/reconnect-tui.test.ts` and `src/core/pty.ts`: the real TUI client, an in-process daemon on a private socket.
 
-| # | The test | What it proves | A real client |
-|---|---|---|---|
-| T1 | The table of the 25 methods | each method has one owner and one class (step 1) | no |
-| T2 | Two owners that overlap (check 51) | A's `eval` waits; B's key is answered meanwhile; when A goes on, the editor holds the view of A; neither overwrites the state of the other | no |
-| T3 | A wait and then a new entry (check 52) | after the wait the continuation loads the latest state of its owner: what B published in between, and not a copy from before the wait | no |
-| T4 | An error during the publication (check 53) | the error is reported, the slice is released, and no job stays with the editor | no |
-| T5 | The queue | three keys of two owners that arrive while a slice runs run in their order; a job waits no longer than the slice before it | no |
-| T6 | One answer for each key (check 54) | a key whose command begins to wait is answered once, at the wait; nothing is written to that request later; the state that follows comes by the poll | **yes**: the client shows no error line, and the later state appears |
-| T7 | A key that does not wait | it is answered in the same turn of the event loop as before the scheduler: no promise and no turn was added on its path | no |
-| T8 | The windows of a frame (checks 12 and 38) | two frames of one workspace, each with another split; both reports are open; `q` in A puts back the split of A and leaves B as it was; in the stored state and in the rendered state | **yes**: for the rendered state |
-| T9 | `render-state` needs no slice | it answers while a slice runs, from the published state | no |
-| T10 | The table of the async builtins (check 24) | for each async builtin, a key of another owner is answered while it waits; each keeps its return, its error and its timeout | no |
-| T11 | The seven places of the evaluator (check 25) | at each opening of a promise the slice is released and taken again; a promise that is not there releases nothing | no |
-| T12 | The callbacks (checks 27, 28 and 29) | a filter runs in the view of its process: it does not see the buffer of the debugger, it does not change the current buffer of a window; two filters in a row run one after the other; the sentinel runs after the last filter | no |
-| T13 | The hooks (checks 22 and 40) | a hook that fails makes one report, at the end of the command; the next hook runs; `run-hooks` keeps its result | no |
-| T14 | An owner that goes away | during a wait, during a pause (phase 2): its continuation is not run, nothing of it is left, another owner is not touched | no |
-| T15 | A slice that never ends | with a loop that is bounded (300 ms): the key of another owner waits for it, and is answered after it. The test says that the boundary is real; it does not hide it | no |
-| T16 | A wait that never ends | the other owner keeps working; the waiting job is dropped when its owner goes away | no |
-| T17 | The single-process editor | a key takes a slice for the local owner; a callback takes a slice with its view and the window shows the view of the human afterwards | **yes** |
-| T18 | The boundaries of the audit (check 50) | each builtin that stays a boundary is still one: the table of part 1.6 is read by the test, and a builtin that becomes suspendable must leave the table | no |
-| T19 | The cost | part 8 | no |
+| # | The step | The test | What it proves | A real client |
+|---|---|---|---|---|
+| T1 | 1 | The table of the 25 methods | each method has one owner and one class | no |
+| T2 | 2 | Two requests that overlap | A's command awaits inside its slice. B's key, which arrives meanwhile, is answered only after A's command ended. When it runs, the editor holds the view of B. No state is mixed: before step 4 a second slice never starts while the first holds the editor | no |
+| T3 | 4 | Two owners that overlap across a wait (check 51) | A's `eval` waits for something outside: its slice is published and released. B's key is answered meanwhile. When A goes on, it has taken a slice again and the editor holds the view of A. Neither overwrites the state of the other | no |
+| T4 | 4 | A wait and then a new entry (check 52) | after the wait the continuation loads the latest state of its owner: what B published in between, and not a copy from before the wait | no |
+| T5 | 2 | An error during the publication (check 53) | the error is reported, the slice is released, and no job stays with the editor | no |
+| T6 | 2 | The queue | three keys of two owners that arrive while a slice runs run in their order; a job waits no longer than the slice before it | no |
+| T7 | 4 | One answer for each key (check 54) | a key whose command begins to wait is answered once, at the wait; nothing is written to that request later; the state that follows comes by the poll | **yes**: the client shows no error line, and the later state appears |
+| T8 | 2, and again at 4 | A key that does not wait | at step 2: it is answered in the same turn of the event loop as before the scheduler, so the scheduler added no promise and no turn on its path. At step 4: the same for a command that reaches the nine places of part 3.6 with a value that is not a promise | no |
+| T9 | 3 | The windows of a frame (checks 12 and 38) | two frames of one workspace, each with another split; both reports are open; `q` in A puts back the split of A and leaves B as it was; in the stored state and in the rendered state | **yes**: for the rendered state |
+| T10 | 3 | `render-state` needs no slice | it answers while a slice runs, from the published state of its frame, and it shows no buffer and no window of another frame | no |
+| T11 | 5, and 9 for each call made suspendable | The table of the async builtins (checks 24 and 42) | for each async builtin, with a fulfillment and with a rejection: another owner's key is answered while it waits; the state changes only after the slice was taken again; it keeps its return, its error and its timeout. A read that fails gives nil and a write that fails is an error, as today. The `open` request of one owner waits for a large file while another edits and publishes: it publishes to its target only, and each request that is still connected gets exactly one answer | no |
+| T12 | 4 | The nine places where an evaluation can wait (checks 24 and 25) | at each of the eight openings of a promise and at the call of an async builtin, with a fulfillment and with a rejection: the slice is released before the wait, and taken again before anything is read or changed; a rejection keeps the error of the operation. A value that is not a promise releases nothing. Check 25: a delayed file operation; owner B edits and publishes meanwhile; when it ends, the evaluation of A takes its own slice and loads the state of A | no |
+| T13 | 6 | The callbacks (checks 27, 28 and 29) | a filter runs in the view of its process: it does not see the buffer of the debugger, it does not change the current buffer of a window; two filters in a row run one after the other; the sentinel runs after the last filter | no |
+| T14 | 7 | The hooks (checks 22 and 40) | a hook that fails makes one report, at the end of the command; the next hook runs; `run-hooks` keeps its result | no |
+| T15 | 4 | An owner that goes away during a wait | the continuation of that owner is not run when its wait ends; nothing of it is left; another owner is not touched. The case of a pause belongs to phase 2 | no |
+| T16 | 2 | A slice that never ends | with a loop that is bounded (300 ms): the key of another owner waits for it, and is answered after it. The test says that the boundary is real; it does not hide it | no |
+| T17 | 4 | A wait that never ends | the other owner keeps working; the waiting job is dropped when its owner goes away | no |
+| T18 | 8 | The single-process editor | a key takes a slice for the local owner; a callback takes a slice with its view and the window shows the view of the human afterwards | **yes** |
+| T19 | 9 | The boundaries of the audit (check 50) | each call that stays a boundary is still one: the table of part 1.6 is read by the test, and a call that becomes suspendable must leave the table and be in T11 | no |
+| T20 | every step | The cost of that step | part 8: the keys of the five modes (B1) before and after the step, against the limit of part 8.2; at step 4 and later, the programs of B3 that have no promise | no |
 
 The tests that exist and change: `test/unit/server-frame-sync.test.ts` pins which calls copy what. It changes with steps 2 and 3.
 
@@ -430,7 +444,7 @@ With M1 at about seven times on call-heavy code, the rule of RFC-044 §4 says th
 
 ### 8.2 Where this design adds work on the path of a key
 
-The scheduler must not cost what the conversion costs. It adds no promise and no turn of the event loop to a key that does not wait (T7). What it adds is synchronous work, and it must be measured with B1 before and after each step.
+The scheduler must not cost what the conversion costs. It adds no promise and no turn of the event loop to a key that does not wait (T8). What it adds is synchronous work, and it must be measured with B1 before and after each step.
 
 | What a key does | Today | With the scheduler | What is added |
 |---|---|---|---|
@@ -446,7 +460,7 @@ The scheduler must not cost what the conversion costs. It adds no promise and no
 **The two places where the scheduler can cost more than that:**
 
 1. **A callback.** Each callback takes a slice: a load and a publish. A filter runs for each piece of output of its process. The load of today copies the minibuffer with `cloneJsonValue` and `structuredClone` (`server.ts:645-646`, `:672-673`). A callback has no minibuffer to load: its view is its workspace, its current buffer and its cursor. The scheduler must have a lighter load for a callback. **Proposed limit:** at most 50 microseconds a callback, measured with a process that writes a thousand pieces of output.
-2. **A wait that is not one.** The seven places of the evaluator call the cooperative wait each time a value could be a promise. When the value is not a promise, the call must return before anything is allocated. The cost is measured with B3 on the programs that have no promise.
+2. **A wait that is not one.** The cooperative wait looks at the value at each of the nine places of part 3.6. When the value is not a promise, that look must return before anything is allocated: it is a proposed test on the value, and T8 measures that it adds nothing. **Today the path is not free there:** `awaitIfPromise` is an `async` function, so each of the eight openings costs a turn of the microtasks, promise or not (`src/tlisp/async.ts:40-45`). **A proposal on its own:** to give `awaitIfPromise` a synchronous return for a value that is not a promise. It is not part of the scheduler, it changes no rule of the language, and it is measured with B3 on the programs that have no promise, before and after. Whether it is built is a question for the user (Question 10 in part 9).
 
 **What the scheduler removes:** `syncEditorToAllFrames` (`server.ts:682-701`) copies the state of the editor into every frame of the workspace, with a copy of the minibuffer of each frame that has one open. The scheduler publishes to one owner. The four handlers that call it stop doing so, except for a request that names another workspace than the one of its frame, which RFC-047 keeps as it is today.
 
@@ -499,11 +513,16 @@ None of these is answered in this document. Each has its options.
 - (a) It gets the scheduler in this phase, with its local owner (step 8).
 - (b) Only the local owner in this phase: the scheduler itself waits until a callback or a pause needs it there.
 
+**Question 10. The helper `awaitIfPromise`.** Today it is an `async` function, so each of the eight openings of a promise costs a turn of the microtasks even when the value is not a promise (part 3.6, part 8.2).
+- (a) Leave it as it is: the scheduler adds nothing to that path and does not remove what is there.
+- (b) Give it a synchronous return for a value that is not a promise, measured with B3 before and after. It changes no rule of the language.
+- (c) Decide it with the change of the runtime, since that change makes every form return a promise.
+
 ---
 
 ## 10. What was not checked
 
-- **No window was opened.** The mixing of the state at a wait (part 2.2) was read in the code, in the order of the steps of the key press and of the `eval` request. A test with two clients reproduces it before step 2 is built (T2, seen to fail first).
+- **No window was opened.** The mixing of the state at a wait (part 2.2) was read in the code, in the order of the steps of the key press and of the `eval` request. A test with two clients reproduces it before step 4 is built (T3, seen to fail first).
 - **No duration was measured for the audit.** The limits of part 1.6 are what the code allows. A measurement of each class on this machine comes with step 9.
 - **The load of a view was not measured.** Part 8.2 proposes limits; the numbers come with step 2.
 - **RFC-047 steps 12 to 15 are proposals.** The scheduler meets them as they are written today (part 5.2). If one changes, the row that names it changes.
