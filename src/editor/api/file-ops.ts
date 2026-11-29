@@ -61,6 +61,8 @@ function resolveThroughLinks(path: string): string | null {
     if (part === "" || part === ".") continue;
     if (part === "..") {
       if (missing) return null;
+      // The kernel refuses `..` after anything but a folder (ENOTDIR).
+      if (!isFolder(current)) return null;
       current = dirname(current);
       continue;
     }
@@ -85,6 +87,15 @@ function resolveThroughLinks(path: string): string | null {
     }
   }
   return current;
+}
+
+/** Is there a FOLDER at `path`? (Follows links; false for a file, a dead link, nothing.) */
+function isFolder(path: string): boolean {
+  try {
+    return fs.statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -131,6 +142,27 @@ function undoFoldersFrom(folder: string, until: string): void {
   }
 }
 
+/**
+ * Remove a tree THIS MODULE made (the staging folder of a copy) — even
+ * when the copy gave its folders no write permission (a read-only source
+ * folder): the owner's write bit is put back on every folder of the tree
+ * first. Nothing outside the tree is touched. When even that fails the
+ * error is thrown: a staging folder left behind must not pass for none.
+ */
+function removeOwnTree(root: string): void {
+  const open = (path: string): void => {
+    let entry: fs.Stats;
+    try { entry = fs.lstatSync(path); } catch { return; /* gone */ }
+    if (!entry.isDirectory()) return;
+    try {
+      if ((entry.mode & 0o200) === 0) fs.chmodSync(path, entry.mode | 0o200);
+    } catch { /* try the children all the same */ }
+    for (const name of fs.readdirSync(path)) open(join(path, name));
+  };
+  open(root);
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
 /** #369: is there an entry at `path` — a file, a folder, or a link that leads nowhere? (lstat.) */
 function destinationIsTaken(path: string): boolean {
   try {
@@ -149,18 +181,28 @@ function destinationIsTaken(path: string): boolean {
  * - a FILE is published with `link`: one step, and it fails when the
  *   name is taken. The staged file is then removed (it is ours).
  * - a FOLDER is published by claiming the name with `mkdir` (it fails
- *   when the name is taken) and moving the copy over that claim: `rename`
+ *   the name is taken) and moving the copy over that claim: `rename`
  *   replaces an empty folder, and the empty folder it replaces is the
- *   claim this function made. Should anything be put into the claimed
- *   folder in the meantime, the move fails and the claim is removed.
+ *   claim this function made — its identity is checked right before the
+ *   move. Should anything be put into the claimed folder in the
+ *   meantime, the move fails and the claim (the same file, still empty)
+ *   is removed.
+ *
+ * One window stays, and no call Node gives closes it: an empty folder
+ * put at the name by somebody else in the instant between the check and
+ * the move (one system call) would be replaced by the move.
  */
 function publishSync(staged: string, target: string, sourceIsFolder: boolean): void {
   if (sourceIsFolder) {
     fs.mkdirSync(target);
+    const claim = fs.lstatSync(target).ino;
     try {
+      // The claim must still be the empty folder this function made.
+      const now = fs.lstatSync(target);
+      if (!now.isDirectory() || now.ino !== claim || fs.readdirSync(target).length > 0) throw new Error("the destination exists");
       fs.renameSync(staged, target);
     } catch (error) {
-      try { fs.rmdirSync(target); } catch { /* the claim is gone or not ours to judge: leave it */ }
+      removeClaim(target, claim);
       throw error;
     }
     return;
@@ -169,13 +211,25 @@ function publishSync(staged: string, target: string, sourceIsFolder: boolean): v
   fs.unlinkSync(staged);
 }
 
+/** Remove the folder claimed at `target`, only while it is still THAT claim (the same file) and empty. */
+function removeClaim(target: string, claim: number): void {
+  try {
+    const now = fs.lstatSync(target);
+    if (now.isDirectory() && now.ino === claim && fs.readdirSync(target).length === 0) fs.rmdirSync(target);
+  } catch { /* gone, or not ours to judge: leave it */ }
+}
+
 /** The asynchronous twin of `publishSync`. */
 async function publish(staged: string, target: string, sourceIsFolder: boolean): Promise<void> {
   if (sourceIsFolder) {
     await fs.promises.mkdir(target);
+    const claim = (await fs.promises.lstat(target)).ino;
     try {
+      const now = await fs.promises.lstat(target);
+      if (!now.isDirectory() || now.ino !== claim || (await fs.promises.readdir(target)).length > 0) throw new Error("the destination exists");
       await fs.promises.rename(staged, target);
     } catch (error) {
+      // rmdir removes only an EMPTY folder: a folder somebody filled is left alone.
       await fs.promises.rmdir(target).catch(() => undefined);
       throw error;
     }
@@ -199,12 +253,16 @@ function makeTheCopySync(realSource: string, target: string, sourceIsFolder: boo
     const staged = join(staging, "the copy");
     if (sourceIsFolder) fs.cpSync(realSource, staged, COPY_A_TREE);
     else fs.copyFileSync(realSource, staged);
-    // The copy's own mode is the source's (a folder copied as a tree keeps the mode of its root).
-    fs.chmodSync(staged, fs.statSync(realSource).mode & 0o7777);
+    // The copy's own mode is the source's. A folder is moved first with the
+    // owner's write bit on (a move that changes its parent needs it, and a
+    // read-only source folder would fail), and gets the source's mode after.
+    const finalMode = fs.statSync(realSource).mode & 0o7777;
+    fs.chmodSync(staged, sourceIsFolder ? finalMode | 0o300 : finalMode);
     publishSync(staged, target, sourceIsFolder);
+    if (sourceIsFolder) fs.chmodSync(target, finalMode);
   } finally {
-    // Ours alone: the folder mkdtemp made.
-    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* already gone */ }
+    // Ours alone: the folder mkdtemp made, with the copy it holds.
+    removeOwnTree(staging);
   }
 }
 
@@ -215,10 +273,12 @@ async function makeTheCopy(realSource: string, target: string, sourceIsFolder: b
     const staged = join(staging, "the copy");
     if (sourceIsFolder) await fs.promises.cp(realSource, staged, COPY_A_TREE);
     else await fs.promises.copyFile(realSource, staged);
-    fs.chmodSync(staged, fs.statSync(realSource).mode & 0o7777);
+    const finalMode = fs.statSync(realSource).mode & 0o7777;
+    fs.chmodSync(staged, sourceIsFolder ? finalMode | 0o300 : finalMode);
     await publish(staged, target, sourceIsFolder);
+    if (sourceIsFolder) fs.chmodSync(target, finalMode);
   } finally {
-    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    removeOwnTree(staging);
   }
 }
 

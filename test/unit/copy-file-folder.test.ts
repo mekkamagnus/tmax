@@ -377,6 +377,36 @@ describe("#369 — what the copy leaves behind", () => {
   });
 });
 
+describe("#369 — after the last grade: a file in the way of a dot-dot, and a read-only source", () => {
+  test("a `..` after an ordinary FILE is no path (the kernel answers ENOTDIR): nothing is copied", async () => {
+    const root = tree();
+    writeFileSync(join(root, "ordinary"), "a file");
+    expect(await copy(join(root, "src"), `${root}/ordinary/../copy`)).toContain("copy-file: failed to copy");
+    expect(existsSync(join(root, "copy"))).toBe(false);
+  });
+
+  test("a read-only source folder: the copy succeeds, and a refused copy leaves no staging folder behind", async () => {
+    const root = tree();
+    const src = join(root, "src");
+    chmodSync(src, 0o555);
+    const ed = await createStartedEditor("");
+    const call = (dest: string) => (ed.getInterpreter().execute(`(file-copy "${src}" "${dest}")`) as { right?: { value: unknown } }).right?.value;
+    try {
+      // To a free name: copied.
+      expect(call(join(root, "ro-copy"))).toBe(true);
+      expect(existsSync(join(root, "ro-copy", "inner", "deep.txt"))).toBe(true);
+      // To a name that is taken: refused, and nothing is left next to it.
+      expect(call(join(root, "ro-copy"))).toBe(false);
+      expect(readdirSync(root).filter((name) => name.includes("tmax-copy"))).toEqual([]);
+      expect(readdirSync(join(root, "ro-copy")).sort()).toEqual(["abs-link.txt", "inner", "link.txt", "note.txt"]);
+    } finally {
+      // Let the test's cleanup remove the trees.
+      chmodSync(src, 0o755);
+      chmodSync(join(root, "ro-copy"), 0o755);
+    }
+  });
+});
+
 describe("#369 — the last copy is published without a window, and keeps the source's mode", () => {
   test("a destination that only LOOKS inside the source on paper is not refused: `src/link/../copy` is another folder", async () => {
     const root = tree();

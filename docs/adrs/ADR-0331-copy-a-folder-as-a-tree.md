@@ -32,7 +32,8 @@ The issue asks for a recursive copy and for two rules to be written down
 5. **The destination is written where its path really leads**, read
    component by component as the kernel reads it: a link is resolved as
    soon as the path reaches it, a later `..` is the parent of what the
-   path has reached, and the last name is kept as written. (Bun's
+   path has reached (after anything but a folder it is ENOTDIR: no
+   path), and the last name is kept as written. (Bun's
    folder copy reads `link/..` on the written characters and wrote into
    another folder; `path.resolve` folds `..` and named another folder.)
    A `..` after a missing or dead component is ENOENT: the copy fails.
@@ -42,10 +43,14 @@ The issue asks for a recursive copy and for two rules to be written down
    fails when the name is taken); a folder by claiming the name with
    `mkdir` and moving the copy over that claim. So a copy that fails
    half-way can remove only what it made itself, the primitive writes
-   over no existing destination, and there is no moment between a look
-   and a move. The copy keeps the mode of its source. The asynchronous
-   path does the same. The inside-test (rule 4) is made on where the two
-   paths really lead, never on the written characters.
+   over no existing destination. For a file there is no moment between a
+   look and a move (`link` is one call). For a folder one window stays,
+   and no call Node gives closes it: an empty folder put at the name by
+   somebody else in the instant between the check and the move (one
+   system call) would be replaced by the move. The copy keeps the mode
+   of its source. The asynchronous path does the same. The inside-test
+   (rule 4) is made on where the two paths really lead, never on the
+   written characters.
 7. **A path names what the kernel names** (the rule of #376): a link is
    read before a later `..`, so `a/link/..` is the parent of the folder
    the link leads to. The source is read that way (`realpathSync.native`
