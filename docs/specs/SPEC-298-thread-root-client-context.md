@@ -83,7 +83,12 @@ ADR-0292.)
   (kept where the editor cannot use it, used where the field is a list)
   — the JSON reader gives the empty list for `[]`, and for `{}` too,
   which it cannot tell from it: an empty object is written back as an
-  empty array. "The editor did not write the field" is
+  empty array. And the kind of a list is the kind of its entries: the
+  trust list is a list of strings (its reader compares every entry with
+  `string=`), the allow list a list of pair lists (its reader takes a
+  hash-map or a reloaded list of pairs) — a list of another shape is
+  not used, and would have thrown later, outside the load. "The editor
+  did not write the field" is
   judged against the value the LOAD left there, after its own
   adjustments: the clearing of a legacy record's context is the load's
   doing, so a context of the wrong kind stays on disk as it was found
