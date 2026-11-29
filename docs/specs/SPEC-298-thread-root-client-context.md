@@ -62,31 +62,44 @@ ADR-0292.)
   for init and for the lazy load), the row loader
   (`fikra-thread-load-row`, for the thread list and the workflow lookup)
   and the archive lookup (`fikra-thread-archived-p`) — and nothing else
-  reads a record. It takes the TEXT of the record, not only what the JSON
-  reader makes of it (see "a field twice" below). It checks the whole
-  record against ONE table, `fikra-thread-field-shape` (the check of the
-  tree is `fikra-thread-record-validate`): each field the editor knows,
-  with the shapes its value may have.
+  reads a record. It reads the TEXT of the record with one reader that
+  loses nothing (see "a field twice" below) and checks the whole record —
+  that one tree — against ONE table, `fikra-thread-field-shape` (the
+  check of the tree is `fikra-thread-record-validate`): each field the
+  editor knows, with the shapes its value may have.
 
   | Shape of the value | Fields |
   |---|---|
   | a string | `id`, `context-dir`, `backend`, `session-id`, `runtime-mode`, `worktree`, `worktree-base`, `interaction`, `workflow`, `status` |
   | a number | `turn-count`, `last-at` |
   | a flag: `true`, `false`, or the string `"true"` / `"false"` | `archived`, `merged-via-patch` |
+  | one of the five states of a thread: `idle`, `running`, `error`, `interrupted`, `confirming` | `status` |
   | a list of strings | `trust` |
   | a list of entries, each a hash-map or a list of (key value) pairs, every key and every value a string, no key twice | `approval-allow-list` |
 
   Absent and JSON null are no value, for every field. A field the editor
-  does not know is neither read nor refused.
-- **A field twice is refused.** A key that is written twice under a field
-  the editor knows — in the record, or inside one of its entries — makes
+  does not know is neither read nor refused. The status is not any string:
+  the state machine knows five states and refuses a transition from any
+  other, so a record with another status is refused, and the setter does
+  not write one.
+- **A field twice is refused.** A field the editor knows that is written
+  twice — in the record, or a key twice inside one of its entries — makes
   the record unusable, whatever the two values are: two good ones, a good
   one and a bad one, in either order, a null first. The editor cannot say
-  which of two values the file means, so it reads neither. The text is
-  asked first, with `json-duplicate-keys` (a new primitive): the JSON
-  reader keeps the last value of a repeated key and cannot show the
-  other. Then every pair of the tree is walked. A key twice under a field
-  the editor does not know is that field's business: the record stands.
+  which of two values the file means, so it reads neither. This holds
+  whatever form the text has: an object or an array of pairs, at the top
+  and inside an entry. A key twice under a field the editor does not know
+  is that field's business: the record stands.
+- **The door reads the text with one reader and checks one tree.** The
+  plain JSON reader parses with `JSON.parse`, which keeps the last member
+  of a repeated key; it cannot show the other. The door therefore reads
+  with `json-read-keeping-duplicates` (a new primitive): the same reading,
+  with every member of an object as its (key value) pair and a repeated
+  key as two pairs. The door stands on that one tree. It does not stand on
+  two descriptions of the record at once (the text's keys beside the
+  tree's pairs): the two disagree about where a key sits when the record,
+  or a value, is an array of pairs — an array is not an object and has no
+  key of its own.
 - **A record with one field of another shape is unusable as a whole.** No
   reader sees any field of it — not the fields of the right shape either.
   For that session the thread is a fresh one, marked `unusable`, and the
@@ -139,10 +152,12 @@ ADR-0292.)
     but the flag fields, where it reads as no (the editor holds a flag as
     t or nil; the strings "true" and "false" are a flag in a record
     written by hand, and read as one);
-  - a key that is written twice never reaches the tree: the reader (which
-    parses with `JSON.parse`) keeps the last value. The door therefore
-    takes the text and asks `json-duplicate-keys` for the keys that are
-    written twice, with the keys that lead to them.
+  - a key that is written twice reads as its last value, because the
+    reader parses with `JSON.parse`. The door's own reader
+    (`json-read-keeping-duplicates`) reads the text again without that
+    loss and gives every member as a pair. If it could not read a text
+    that the plain reader reads as an object, the door refuses the record
+    rather than replace it.
   A value on disk after a save is what the editor's own JSON writer makes
   of what it read.
 - A child thread inherits its parent's project: the parent's context, or
@@ -237,9 +252,17 @@ is one function, and its rules do not depend on how the record was found.
       are byte for byte as they were and no project file changed, was
       removed or was added
 - [x] A FIELD TWICE: every field with five pairs of values, as an object
-      and as an array of pairs, is refused at the door; through the doors
+      and as an array of pairs, is refused at the door; through every door
       the record is left as it is. A key twice inside an allow-list entry
-      is refused too. A key twice under an unknown field is not
+      is refused too, in each form of the record. A key twice under an
+      unknown field is not, at any level and in each form
+- [x] THE WHOLE MATRIX: every field against every shape, ALONE, through
+      every door — 16 fields × 30 shapes; then every reader, the thread
+      list and every writer are called; a refused record is byte for byte
+      as it was, a taken one reads back as what the editor holds, and no
+      other file changed
+- [x] THE STATUS IS A STATE: a status outside the five states is refused
+      at the door and not written by the setter
 - [x] ONE CONVERSION: each flag field set to each of its accepted forms
       means the same live, in the file and after a reload; the setter
       refuses a value of another shape and leaves the field as it was
@@ -257,10 +280,11 @@ load context, the one setter and the one writer), the total readers in
 `workflow.tlisp`, `modes.tlisp`, `threads.tlisp`, `backend-claude.tlisp`
 and `backend-pausing.tlisp`; the regressions in
 `test/unit/fikra-thread-context.test.ts` (27 tests) and the matrix in
-`test/unit/fikra-thread-record-safety.test.ts` (62 tests); the primitive
-`json-duplicate-keys` (`src/core/json-duplicate-keys.ts`,
-`test/unit/json-duplicate-keys.test.ts`; the API inventory is re-baselined
-for it, 454 → 455).
+`test/unit/fikra-thread-record-safety.test.ts` (49 tests; about 700
+records through every door); the primitive `json-read-keeping-duplicates`
+(`src/core/json-keeping-duplicates.ts`,
+`test/unit/json-keeping-duplicates.test.ts`; the API inventory is
+re-baselined for it, 454 → 455).
 OUT: daemon-restart recovery of in-flight turns; moving or upgrading
 legacy records to carry a context; the threads-list UI; fields the editor
 does not know (they are not read, and the writer does not write them

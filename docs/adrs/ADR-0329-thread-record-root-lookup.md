@@ -223,24 +223,37 @@ gone.
   for that session, the file is left as it is, and nothing is saved to
   it. A record that is not an object at all is still replaced in place,
   as before: it holds nothing to keep.
-- **The door takes the text, and a field twice is refused** (round 7 of
-  the grading, on the door itself). The door first asked a getter for each
-  field, so it saw one value of a field that a hand-written array of
-  pairs gave twice, took the record, and the next save dropped the other
-  value. Two limits were behind that, and they are different:
-  - in the tree, one value per field was looked at. The door now walks
-    every pair, and refuses the record when a field it knows is met
-    twice — whatever the values are. The rule holds one level down too: a
-    key twice inside an allow-list entry is refused;
-  - an OBJECT written with a key twice never reaches the tree as two
-    values: the reader parses with `JSON.parse`, which keeps the last. No
-    check of the tree can see that. So the door takes the text and asks a
-    new primitive, `json-duplicate-keys`, which answers the keys that are
-    written twice, each with the keys that lead to it. The door refuses
-    when the first key of such a path is a field the editor knows; under
-    a field it never reads, a key twice is not its business.
+- **The door reads one tree, and a field twice is refused** (rounds 7 and
+  8 of the grading, on the door itself). The door first asked a getter for
+  each field, so it saw one value of a field that was written twice, took
+  the record, and the next save dropped the other value. The first fix
+  checked two things: the keys of the text, then the pairs of the tree.
+  Round 8 found the two disagreeing. A record — and a value of a field —
+  can be an object or an array of pairs; a key of the text belongs to an
+  object only, so an array of pairs gave the repeated key no field, and
+  the two checks answered differently: a repeated key inside an entry of
+  an array-of-pairs record was missed, and the same under an unknown field
+  was refused.
+  One record has to have one description. The plain reader cannot give
+  it: it parses with `JSON.parse`, which keeps the last member of a
+  repeated key. So the door reads with a second reader,
+  `json-read-keeping-duplicates` — the same reading, with every member of
+  an object as its pair and a repeated key as two pairs — and the whole
+  check stands on that tree: the walk meets the field twice and refuses
+  the record, at the top or inside an entry, in either form; a field the
+  editor does not know is skipped with its whole value. The reader is
+  tested against `JSON.parse` on a corpus and on five hundred generated
+  texts. If it could not read a text that the plain reader reads as an
+  object, the door refuses the record; it never replaces it on a guess.
   The getter (`fikra-alist-get`) is total and stops at the first pair
   whose key matches, whatever its value: a later pair is never read.
+- **A field with a set of values is not a string** (the matrix of round
+  8). The table called `status` a string. The state machine knows five
+  states and refuses a transition from any other, so a thread loaded with
+  the status "true" could never start a turn: a throw for the user, from
+  a value the door had "checked". The table says what the readers need:
+  the status is one of the five states, a record with another is refused,
+  and the setter writes none.
 - **Total accessors.** A function that reads a field returns no value for
   a wrong kind instead of throwing. The readers use `fikra-thread-field-typed`
   and the total `fikra-alist-get`, or check the kind themselves. The reader
@@ -265,19 +278,25 @@ gone.
   state, focused or not — as the thread list reads every other field of
   its row. The record is read only while the thread is not loaded.
 - **The matrix as a test, before the grader.**
-  `test/unit/fikra-thread-record-safety.test.ts` runs every field against
+  `test/unit/fikra-thread-record-safety.test.ts` runs about 700 records,
+  each with ONE thing wrong in it, through every door. Every field against
   every shape — null, the two booleans and their strings, three numbers,
-  two strings, and fifteen lists and objects, nested ones included —
-  through the validator alone and through the door on the file, then
-  through each door with every wrong field set at once and with one
-  field wrong at a time; then every field written twice, as an object and
-  as an array of pairs, against five pairs of values, and a key twice
-  inside an entry. At each door it calls every reader and both writers,
-  then compares the three record files byte for byte and both project
-  trees file by file. Each flag field is set to each of its accepted forms
-  and followed live, into the file, and through a reload. At the commit
-  before the door, 45 of the first 50 tests fail; with the door, all 62
-  pass.
+  ten strings (the five states among them), and fifteen lists and
+  objects: 16 fields × 30 shapes,
+  ALONE (the coach of round 8 pointed out that the end-to-end cases set
+  every wrong field at once, so one refusal could hide a missed field).
+  Every field written twice, as an object and as an array of pairs,
+  against five pairs of values, each duplicate isolated. A key twice
+  inside a value: in an entry in each form, under an unknown field at
+  each level in each form, under a known field. For each record: the door
+  on the text; the row loader; the lazy load under the client's root and
+  under an established one; 17 reader calls; the thread list; 6 writer
+  calls. Then a refused record is byte for byte as it was, a taken one
+  reads back from the file as what the editor holds, and no other file
+  changed, is gone or was added. At the commit before the door, 45 of the
+  first 50 tests fail. At the commit round 7 graded, the 12 of that round.
+  At the commit round 8 graded, 20 of the 49 — the two findings of that
+  round at the door itself.
 - **Why per-field filtering was dropped.** The six rounds applied a kind
   check per field, at the load: a value of another kind was dropped, the
   default stood in, and the value was kept on the record and written back
@@ -299,5 +318,6 @@ gone.
   no. These limits are written in the test file's header, with the
   behaviours of the Lisp they rest on (`string=` throws unless both
   arguments are strings; `car`, `cdr` and `length` throw on a non-list;
-  `dolist` throws on nil), and the limit of the TypeScript reader: a key
-  written twice reads as its last value.
+  `dolist` throws on nil), and the limit of the plain TypeScript reader: a
+  key written twice reads as its last value — which is why the door has a
+  reader of its own.
