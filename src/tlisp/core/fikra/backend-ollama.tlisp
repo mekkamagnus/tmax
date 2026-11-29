@@ -1960,11 +1960,14 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                 "HELD")))
 
 ;; r163: the file's path relative to the working dir by its REAL name
-;; ("" when it cannot be had). The model may spell an edit's path through
-;; a symlinked directory — git records the file under the link's real
-;; name, and asked for the model's spelling it says no. (macOS realpath
-;; has no -m: this needs the file to exist. It does — the edit wrote it;
-;; a failed write never reaches this.)
+;; ("" when it cannot be had). The file an edit CHANGED is not always the
+;; name the model gave: a path through a symlinked directory (git records
+;; the file under the link's real name), a FILE symlink inside the working
+;; dir (the containment check lets it through, the write goes through it
+;; and changes the target — the link itself is unchanged), a spelling that
+;; differs in case from the tracked name on a folder system that does not
+;; care about case. (macOS realpath has no -m: this needs the file to
+;; exist. It does — the edit wrote it; a failed write never reaches this.)
 (defun fikra-ollama-real-rel-path (path)
   (let* ((root (string-trim (shell-command
               (concat "realpath " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
@@ -1981,16 +1984,22 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
       (substring file (+ root-len 1) (length file))
       "")))
 
-;; r163: the name under which the post tree HOLDS the edited file — the
-;; model's spelling (a leading "./" dropped), else the file's real name —
-;; or nil: an ignored path, one inside a nested repository, one under a
-;; nested .tmax. The checkpoint's view cannot hold those: the capture
-;; succeeds, the trees just do not contain the edit.
+;; r163: the name under which the post tree HOLDS the edited FILE — the
+;; file the write changed — or nil: an ignored path, one inside a nested
+;; repository, one under a nested .tmax. The checkpoint's view cannot hold
+;; those: the capture succeeds, the trees just do not contain the edit.
+;;
+;; The REAL name is asked first, and the model's spelling (a leading "./"
+;; dropped) only when the real name cannot be had. The first cut asked the
+;; other way round, and for an edit made through a file symlink the tree
+;; "held" the link — which the write had not changed: the pair named the
+;; link, the link was not in the difference, and r162's fallback restored
+;; the WHOLE difference, a file that had appeared in the window included.
 (defun fikra-ollama-edit-held-name (path post-name)
   (let* ((rel (fikra-ollama-git-rel-path path))
          (real (fikra-ollama-real-rel-path path)))
-    (cond ((fikra-ollama-tree-has-p post-name rel) rel)
-          ((and (> (length real) 0) (fikra-ollama-tree-has-p post-name real)) real)
+    (cond ((and (> (length real) 0) (fikra-ollama-tree-has-p post-name real)) real)
+          ((fikra-ollama-tree-has-p post-name rel) rel)
           (t nil))))
 
 ;; r163: the edit is kept, and said to be what it is — not revertable.
