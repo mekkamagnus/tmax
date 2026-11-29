@@ -231,3 +231,7 @@ this ADR states:
   the load left there, after the load's own adjustments (the next round:
   a context of the wrong kind was erased, because the legacy branch
   clears the seeded context).
+  An empty array is a value: this Lisp's `null` calls the empty list
+  nil, so one read as absent; the loader tells nil (`nilp`) from a value.
+  The reader gives the empty list for an empty object too, so that one
+  is written back as an empty array.

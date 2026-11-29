@@ -79,7 +79,11 @@ ADR-0292.)
   ONE way (`fikra-thread-state-set!`), and that write forgets the kept
   value — a field the editor clears is cleared; and ONE function writes
   a record (`fikra-thread-write-record`), for the save and for the
-  session-id writer alike. "The editor did not write the field" is
+  session-id writer alike. An empty array is a value like any other
+  (kept where the editor cannot use it, used where the field is a list)
+  — the JSON reader gives the empty list for `[]`, and for `{}` too,
+  which it cannot tell from it: an empty object is written back as an
+  empty array. "The editor did not write the field" is
   judged against the value the LOAD left there, after its own
   adjustments: the clearing of a legacy record's context is the load's
   doing, so a context of the wrong kind stays on disk as it was found
