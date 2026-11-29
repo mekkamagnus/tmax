@@ -495,3 +495,28 @@ describe("#298: an unusable value of any JSON shape survives a save as it was fo
     expect(saved.trust).toEqual([]);
   });
 });
+
+describe("#298: the kind of a list is the kind of its entries too", () => {
+  test("red first: a trust list whose entries are not strings is not used — the trust query does not throw — and stays on disk", async () => {
+    // The trust list is read with string= on every entry: a number in it would throw later,
+    // outside the load. Its kind is "a list of strings", not "a list".
+    const daemon = makeRepo("fikra-rec-daemon");
+    const a = makeRepo("fikra-rec-a");
+    process.chdir(daemon);
+    writeRecord(record(a), { id: "main", "context-dir": a, trust: [1, 2], "approval-allow-list": [1, { tool: 3 }] });
+    const editor = await editorFor(a);
+    e(editor, "(require-module fikra/modes)");
+    e(editor, "(require-module fikra/backend-pausing)");
+    e(editor, "(fikra/thread/fikra-thread-init)");
+    expect(e(editor, '(fikra/modes/fikra-trust-has-p "x")').type).toBe("nil"); // not used, and no throw
+    // …and the editor can still add to the trust list, on the default.
+    e(editor, '(fikra/modes/fikra-trust-add "edit")');
+    expect(e(editor, '(fikra/modes/fikra-trust-has-p "edit")').value).toBe(true);
+    // The allow list reads its entries tolerantly by design (a hash-map or a reloaded pair list).
+    expect(e(editor, '(fikra/backend-pausing/fikra-pausing-allow-matches-p "t" "s")').type).toBe("nil");
+    e(editor, "(fikra/thread/fikra-thread-save)");
+    const saved = JSON.parse(readFileSync(record(a), "utf8"));
+    expect(saved.trust).toEqual(["edit"]); // the editor wrote the field: its value now
+    expect(saved["approval-allow-list"]).toEqual([1, { tool: 3 }]); // used as it is, saved as it was
+  });
+});
