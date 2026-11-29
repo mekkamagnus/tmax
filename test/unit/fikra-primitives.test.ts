@@ -62,6 +62,33 @@ describe("json-read-keeping-duplicates", () => {
     expect(JSON.stringify(entries.value)).toBe(JSON.stringify(both('{"approval-allow-list":[[["tool","t"],["tool","u"],["scope","s"]]]}').whole.value));
   });
 
+  test("three answers, which a door keeps apart: a reading; nil for a text that is not JSON; a hash-map for a JSON text the reading failed on", () => {
+    // Not JSON: there is no record in the text.
+    expect(both("{").whole.type).toBe("nil");
+    expect(both("not json").whole.type).toBe("nil");
+    // JSON — the parser accepts it — but nested deeper than the reading can convert
+    // (grading round 9: this was taken for "no record", and a file was replaced for it).
+    const deep = `${"[".repeat(100_000)}${"]".repeat(100_000)}`;
+    expect(() => JSON.parse(deep)).not.toThrow();
+    const failed = both(deep).whole;
+    expect(failed.type).toBe("hashmap");
+    expect((failed.value as Map<string, TLispValue>).get("reader-failed")?.value).toBe(true);
+    // …and a depth the reading converts is read like any other.
+    expect(both(`${"[".repeat(200)}${"]".repeat(200)}`).whole.type).toBe("list");
+  });
+
+  test("a byte-order mark at the start of the text is not content: the reading is the same", () => {
+    expect(() => JSON.parse("\ufeff{\"id\":\"main\"}")).toThrow(SyntaxError);
+    expect(JSON.stringify(both("\ufeff{\"id\":\"main\"}").whole.value)).toBe(JSON.stringify(both('{"id":"main"}').whole.value));
+  });
+
+  test("json-encode keeps a key such as __proto__, which an object with a prototype would lose", () => {
+    const encode = expectDefined(api.get("json-encode"));
+    const asPairs = (pairs: [string, string][]): TLispValue => createList(pairs.map(([k, v]) => createList([createString(k), createString(v)])));
+    expect(JSON.stringify(JSON.parse(String(expectRight(encode([asPairs([["__proto__", "x"], ["tool", "t"]])])).value)))).toBe('{"__proto__":"x","tool":"t"}');
+    expect(String(expectRight(encode([asPairs([["constructor", "c"]])])).value)).toBe('{"constructor":"c"}');
+  });
+
   test("nil — never an error — for a text that is not JSON, and for no string", () => {
     for (const text of ["", "{", "not json", '{"a":1,"a":2']) {
       expect(expectRight(whole([createString(text)])).type, text).toBe("nil");
