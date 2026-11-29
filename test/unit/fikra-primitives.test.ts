@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { TextBufferImpl } from "../../src/core/buffer";
 import { createEditorAPI } from "../../src/editor/tlisp-api";
 import { createString, createNumber, createBoolean, createList, createSymbol } from "../../src/tlisp/values";
+import type { TLispValue } from "../../src/tlisp/types";
 import { Either } from "../../src/utils/task-either";
 import { expectDefined, expectRight, createTestAPIContext } from "../helpers/editor-fixture.ts";
 
@@ -13,52 +14,59 @@ function createState() {
   });
 }
 
-// ── json-duplicate-keys (#298) ─────────────────────────────────────────
-// JSON.parse keeps the last value of a key that is written twice, so json-read-from-string
-// cannot show the other. The door of a thread record asks the text first.
+// ── json-read-keeping-duplicates (#298) ────────────────────────────────
+// JSON.parse keeps the last member of a key that is written twice, so json-read-from-string
+// shows one value where the text has two. This reader gives every member of an object as its
+// pair. The door of a thread record reads with it.
 
-describe("json-duplicate-keys", () => {
+describe("json-read-keeping-duplicates", () => {
   const api = createEditorAPI(createState());
-  const duplicateKeys = expectDefined(api.get("json-duplicate-keys"));
+  const whole = expectDefined(api.get("json-read-keeping-duplicates"));
+  const plain = expectDefined(api.get("json-read-from-string"));
 
-  /** The paths the primitive answers for a JSON text: each a list of the keys that lead
-   *  to a key that is written twice. */
-  const pathsOf = (text: string): string[][] => {
-    const answer = expectRight(duplicateKeys([createString(text)]));
-    return answer.type === "nil" ? [] : (answer.value as any[]).map((path) => (path.value as any[]).map((key) => String(key.value)));
-  };
+  /** Both readers' answers for a JSON text, as T-Lisp values. */
+  const both = (text: string): { plain: TLispValue; whole: TLispValue } => ({
+    plain: expectRight(plain([createString(text)])),
+    whole: expectRight(whole([createString(text)])),
+  });
+  /** A T-Lisp list of (key value) pairs as "key=value" rows. */
+  const rows = (value: TLispValue): string[] =>
+    (value.value as TLispValue[]).map((pair) => {
+      const [key, member] = pair.value as [TLispValue, TLispValue];
+      return `${String(key.value)}=${member.type}:${JSON.stringify(member.value)}`;
+    });
 
-  test("the path of a key that is written twice, in either order of the values", () => {
-    expect(pathsOf('{"backend":"claude","backend":42}')).toEqual([["backend"]]);
-    expect(pathsOf('{"backend":42,"backend":"claude"}')).toEqual([["backend"]]);
-    expect(pathsOf('{"a":1,"b":2,"a":3,"a":4}')).toEqual([["a"], ["a"]]);
-    expect(pathsOf('{"a":{"b":1,"b":2}}')).toEqual([["a", "b"]]);
-    // An array adds nothing to the path.
-    expect(pathsOf('{"approval-allow-list":[{"tool":"t","tool":"u","scope":"s"}]}')).toEqual([["approval-allow-list", "tool"]]);
-    expect(pathsOf('{"x":[[{"a":1,"a":2}]]}')).toEqual([["x", "a"]]);
+  test("the same reading as json-read-from-string where no key is written twice", () => {
+    for (const text of [
+      '{"type":"text","content":"hello"}',
+      '{"a":1,"b":[1,2],"c":{"d":null,"e":true,"f":false,"g":"x"}}',
+      "{}",
+      "[]",
+      '[["a",1],["b",2]]',
+      '{"a":"\u4e2d\n\"q\"","b":-1.5e3}',
+      '[{"a":{"a":1},"b":[{"a":1},{"a":2}]}]',
+    ]) {
+      const read = both(text);
+      expect(read.whole.type, text).toBe(read.plain.type);
+      expect(JSON.stringify(read.whole.value), text).toBe(JSON.stringify(read.plain.value));
+    }
   });
 
-  test("nothing for a text without a key twice", () => {
-    expect(pathsOf('{"type":"text","content":"hello"}')).toEqual([]);
-    expect(pathsOf('{"a":{"a":1},"b":[{"a":1},{"a":2}]}')).toEqual([]);
-    expect(pathsOf('[["a",1],["a",2]]')).toEqual([]); // an array of pairs is not an object
-    expect(pathsOf('"a": 1')).toEqual([]);
+  test("a key written twice is two pairs — in an object, and in an array of pairs", () => {
+    expect(rows(both('{"backend":"claude","backend":42}').whole)).toEqual(["backend=string:\"claude\"", "backend=number:42"]);
+    expect(rows(both('{"backend":42,"backend":"claude"}').whole)).toEqual(["backend=number:42", "backend=string:\"claude\""]);
+    expect(rows(both('{"backend":42,"backend":"claude"}').plain)).toEqual(["backend=string:\"claude\""]);
+    expect(rows(both('{"a":null,"a":"x"}').whole)).toEqual(["a=nil:null", "a=string:\"x\""]);
+    // One level down, in each form of the entry.
+    const entries = both('{"approval-allow-list":[{"tool":"t","tool":"u","scope":"s"}]}').whole;
+    expect(JSON.stringify(entries.value)).toBe(JSON.stringify(both('{"approval-allow-list":[[["tool","t"],["tool","u"],["scope","s"]]]}').whole.value));
   });
 
-  test("nothing — never an error — for a text that is not JSON, and for no string", () => {
-    expect(pathsOf("")).toEqual([]);
-    expect(pathsOf("{")).toEqual([]);
-    expect(pathsOf("not json")).toEqual([]);
-    expect(expectRight(duplicateKeys([createNumber(42)])).type).toBe("nil");
-  });
-
-  test("the reader keeps the last value: the tree alone takes a record the text refuses", () => {
-    const jsonParse = expectDefined(api.get("json-read-from-string"));
-    const parsed = expectRight(jsonParse([createString('{"backend":42,"backend":"claude"}')]));
-    // The tree shows ONE value for the key, and it is a good one.
-    const backend = (parsed.value as any[]).find((pair: any) => String(pair.value[0].value) === "backend");
-    expect(String(backend.value[1].value)).toBe("claude");
-    expect(pathsOf('{"backend":42,"backend":"claude"}')).toEqual([["backend"]]);
+  test("nil — never an error — for a text that is not JSON, and for no string", () => {
+    for (const text of ["", "{", "not json", '{"a":1,"a":2']) {
+      expect(expectRight(whole([createString(text)])).type, text).toBe("nil");
+    }
+    expect(expectRight(whole([createNumber(42)])).type).toBe("nil");
   });
 });
 
