@@ -29,17 +29,24 @@ The issue asks for a recursive copy and for two rules to be written down
    the message "the destination is inside the source". It is judged on
    the real paths (the links of the existing part resolved), so a link on
    the way cannot hide it.
-5. **The destination is written where its path really leads**, read as
-   the kernel reads it: the links of its parent folders are resolved and
-   its own last name is kept as written. (Bun's folder copy reads
-   `link/..` on the written characters and wrote into another folder.)
-   A copy that fails half-way removes what it made.
-6. **A path names what the kernel names** (the rule of #376): a link is
+5. **The destination is written where its path really leads**, read
+   component by component as the kernel reads it: a link is resolved as
+   soon as the path reaches it, a later `..` is the parent of what the
+   path has reached, and the last name is kept as written. (Bun's
+   folder copy reads `link/..` on the written characters and wrote into
+   another folder; `path.resolve` folds `..` and named another folder.)
+   A `..` after a missing or dead component is ENOENT: the copy fails.
+6. **The copy is made under a name of its own and moved into place.** A
+   folder `mkdtemp` makes next to the destination holds the copy, and
+   the move happens only when the destination's name is free. So a copy
+   that fails half-way can remove only what it made itself, and the
+   primitive writes over no existing destination. The asynchronous path
+   does the same.
+7. **A path names what the kernel names** (the rule of #376): a link is
    read before a later `..`, so `a/link/..` is the parent of the folder
-   the link leads to. Both the source and the inside-test are read that
-   way (`realpathSync.native`); the JavaScript `realpathSync` folds `..`
-   on the written characters and names another folder.
-7. **The three protected folders are refused as a source.** `/`,
+   the link leads to. The source is read that way (`realpathSync.native`
+   on the whole, existing source) and the destination as rule 5 says.
+8. **The three protected folders are refused as a source.** `/`,
    `$HOME` and the working folder, judged by what the path names as
    `delete-directory` judges it (`file-ops-destructive-p`), are not
    copied: "a protected folder is not copied".
@@ -64,3 +71,6 @@ The issue asks for a recursive copy and for two rules to be written down
   allowed is a rule for the user (the report names it).
 - The inside-test of rule 4 and the write use the same reading of the
   destination, so a destination that passes the test is the one written.
+- `file-copy` no longer writes over an existing destination when it is
+  called directly (before, `copyFileSync` replaced a file). The command
+  already refused such a destination.

@@ -4,7 +4,7 @@
  */
 
 import * as fs from 'fs';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'path';
+import { basename, dirname, isAbsolute, join, parse, relative, sep } from 'path';
 import type { EvalContext, TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createNil, createNumber, createString, createBoolean, createList, createSymbol, createHashmap, createPromise } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
@@ -39,50 +39,144 @@ function fsRuntimeError(operation: string, path: string, error: unknown): AppErr
  * is untouched — only the LEADING tilde is a home reference.
  */
 /**
- * The real path of `path` (#369): the links of the part that exists are
- * resolved, and the part that does not exist yet is appended as written.
- * `realpathSync` alone fails when the last components are missing.
+ * Where `path` really leads (#369), read component by component as the
+ * kernel reads it: a link is resolved as soon as the path reaches it, and
+ * a later `..` is the parent of what the path has reached by then. That
+ * is the rule of #376 for what a path names (`a/link/..` is the parent
+ * of the folder the link leads to).
  *
- * The NATIVE `realpath` is used on purpose: it reads a link before a
- * later `..`, as the kernel does. That is the rule of #376 for what a
- * path names (`a/link/..` is the parent of the folder the link leads
- * to). The JavaScript one folds `..` on the written characters and
- * would name another folder.
+ * From the first component that does not exist, the rest is kept as
+ * written. A `..` after such a component, or after a link that leads
+ * nowhere, is a path the kernel answers with ENOENT: the result is null.
+ *
+ * `path.resolve` and `path.join` are not used on the whole path: both
+ * fold `..` on the written characters and would name another folder.
  */
-function resolveThroughLinks(path: string): string {
-  let existing = path;
-  const missing: string[] = [];
-  for (;;) {
-    try {
-      const real = fs.realpathSync.native(existing);
-      return missing.length === 0 ? real : join(real, ...missing);
-    } catch {
-      /* not there (yet): try the parent */
+function resolveThroughLinks(path: string): string | null {
+  const absolute = isAbsolute(path) ? path : `${process.cwd()}${sep}${path}`;
+  const root = parse(absolute).root;
+  let current = root;
+  let missing = false;
+  for (const part of absolute.slice(root.length).split(sep)) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (missing) return null;
+      current = dirname(current);
+      continue;
     }
-    const parent = dirname(existing);
-    if (parent === existing) return missing.length === 0 ? existing : join(existing, ...missing);
-    missing.unshift(basename(existing));
-    existing = parent;
+    // No `..` can follow a missing component here, so `join` folds nothing.
+    const next: string = join(current, part);
+    if (missing) {
+      current = next;
+      continue;
+    }
+    try {
+      current = fs.realpathSync.native(next);
+    } catch {
+      // Not resolvable: an entry that is there but leads nowhere is a dead end;
+      // an entry that is not there starts the written part.
+      try {
+        fs.lstatSync(next);
+        return null;
+      } catch {
+        missing = true;
+      }
+      current = next;
+    }
   }
-}
-
-/** #369: is `dest` the source itself or inside it — judged on the real paths, so a link on the way is seen? */
-function destinationInsideSource(source: string, dest: string): boolean {
-  const rel = relative(resolveThroughLinks(source), resolveThroughLinks(dest));
-  // `..` and `../x` leave the source; a folder merely NAMED `..hidden` is inside it.
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+  return current;
 }
 
 /**
- * How a folder is copied (#369): with everything inside it (the missing
- * parent folders of the destination are made), never over an existing
- * name, and a link INSIDE it is copied as a link — it is not followed
- * (no loop, and nothing outside the folder is pulled in). The target
- * text of the link is copied as it is, as `cp -R` does: a link to
- * something inside the folder leads to the COPY of it, so the copy does
- * not depend on the original.
+ * #369: is `dest` the source itself or inside it — judged on where both
+ * really lead, so a link on the way is seen. `..` and `../x` leave the
+ * source; a folder merely NAMED `..hidden` is inside it.
  */
-const COPY_A_TREE = { recursive: true, force: false, errorOnExist: true, verbatimSymlinks: true } as const;
+function destinationInsideSource(source: string, dest: string): boolean {
+  const rel = relative(source, dest);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/** The deepest folder of `dir`'s path that exists (to undo the folders a failed copy made). */
+function deepestExistingFolder(dir: string): string {
+  let current = dir;
+  for (;;) {
+    if (fs.existsSync(current)) return current;
+    const parent = dirname(current);
+    if (parent === current) return current;
+    current = parent;
+  }
+}
+
+/**
+ * How a folder is copied (#369) INTO THE EMPTY STAGING FOLDER (so `force`
+ * is off and nothing can be written over anything): with everything
+ * inside it, and a link INSIDE it is copied as a link — it is not followed (no loop, and
+ * nothing outside the folder is pulled in). The target text of the link
+ * is copied as it is, as `cp -R` does. A link written with a relative
+ * target to something inside the folder leads to the copy of it; a link
+ * written with an absolute target keeps naming the file it named.
+ */
+const COPY_A_TREE = { recursive: true, force: false, verbatimSymlinks: true } as const;
+
+/** The name of the staging folder starts with this: hidden, and never a name a copy would have. */
+const STAGING_PREFIX = ".";
+
+/** Undo the parent folders a failed copy of a folder made: each one it created, while it is still empty. */
+function undoFoldersFrom(folder: string, until: string): void {
+  let current = folder;
+  while (current !== until) {
+    try { fs.rmdirSync(current); } catch { return; /* not empty: somebody else's */ }
+    current = dirname(current);
+  }
+}
+
+/**
+ * Make the copy of `realSource` at `target` (#369). The copy is made
+ * under a name this function makes next to the destination (a folder
+ * `mkdtemp` gives: this function's and nobody else's), and moved to the
+ * destination's name at the end. So a copy that fails half-way removes
+ * only what it made itself — never an entry of the user's that appeared
+ * at the destination meanwhile — and nothing is written over an existing
+ * destination: the name must be free just before the move.
+ */
+function makeTheCopySync(realSource: string, target: string, sourceIsFolder: boolean): void {
+  const folder = dirname(target);
+  const staging = fs.mkdtempSync(join(folder, STAGING_PREFIX + basename(target) + ".tmax-copy-"));
+  try {
+    if (sourceIsFolder) fs.cpSync(realSource, staging, COPY_A_TREE);
+    else fs.copyFileSync(realSource, join(staging, "the copy"));
+    if (destinationIsTaken(target)) throw new Error("the destination exists");
+    fs.renameSync(sourceIsFolder ? staging : join(staging, "the copy"), target);
+  } finally {
+    // Ours alone: the folder mkdtemp made (empty after the move of a file).
+    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* already gone */ }
+  }
+}
+
+/** The asynchronous twin of `makeTheCopySync`: the same steps, with the promise functions. */
+async function makeTheCopy(realSource: string, target: string, sourceIsFolder: boolean): Promise<void> {
+  const folder = dirname(target);
+  const staging = await fs.promises.mkdtemp(join(folder, STAGING_PREFIX + basename(target) + ".tmax-copy-"));
+  try {
+    if (sourceIsFolder) await fs.promises.cp(realSource, staging, COPY_A_TREE);
+    else await fs.promises.copyFile(realSource, join(staging, "the copy"));
+    if (destinationIsTaken(target)) throw new Error("the destination exists");
+    await fs.promises.rename(sourceIsFolder ? staging : join(staging, "the copy"), target);
+  } finally {
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/** #369: is there an entry at `path` — a file, a folder, or a link that leads nowhere? (lstat.) */
+function destinationIsTaken(path: string): boolean {
+  try {
+    fs.lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function expandHomePath(path: string): string {
   return path.replace(/^~/, process.env.HOME ?? '~');
@@ -379,12 +473,13 @@ export function createFileOps(
       return Either.right(createBoolean(false));
     }
     const sourceIsFolder = fs.statSync(realSource).isDirectory();
-    // Where the destination really leads, read as the kernel reads it: the
-    // links of its parent folders are resolved, and its own last name is
-    // kept as written (a link of that name is never followed). The copy
-    // is written THERE: Bun's folder copy reads `link/..` on the written
+    // Where the destination really leads (the links of its parent folders are
+    // read; its own last name is kept as written, so a link of that name is
+    // never followed). Bun's folder copy reads `link/..` on the written
     // characters and would write into another folder (round 2 of #369).
-    const target = join(resolveThroughLinks(dirname(dest)), basename(dest));
+    const realFolder = resolveThroughLinks(dirname(dest));
+    if (realFolder === null) return Either.right(createBoolean(false));
+    const target = join(realFolder, basename(dest));
     if (destinationInsideSource(realSource, target)) {
       return Either.left(createValidationError(
         'ConstraintViolation',
@@ -394,35 +489,39 @@ export function createFileOps(
         'a path outside the source',
       ));
     }
-    // lstat, not exists: a link that leads nowhere is an entry of the user's too.
-    let wasThere = true;
-    try { fs.lstatSync(target); } catch { wasThere = false; }
+    // The missing parent folders of a FOLDER destination are made; a plain
+    // file needs its folder, as before.
+    const folderWasThere = fs.existsSync(realFolder);
+    // Asked BEFORE anything is made: the line a failed copy undoes down to.
+    const foldersExistedBelow = folderWasThere ? realFolder : deepestExistingFolder(realFolder);
+    if (sourceIsFolder && !folderWasThere) {
+      try { fs.mkdirSync(realFolder, { recursive: true }); } catch { return Either.right(createBoolean(false)); }
+    } else if (!sourceIsFolder && !folderWasThere) {
+      return Either.right(createBoolean(false));
+    }
+    const undoFolders = (): void => {
+      if (sourceIsFolder && !folderWasThere) undoFoldersFrom(realFolder, foldersExistedBelow);
+    };
 
     if (isAsyncMode(context)) {
-      return Either.right(createPromise((async () => {
-        try {
-          if (sourceIsFolder) await fs.promises.cp(realSource, target, COPY_A_TREE);
-          else await fs.promises.copyFile(realSource, target);
-          return true;
-        } catch {
-          // A copy that failed half-way leaves nothing behind that it made.
-          if (!wasThere) await fs.promises.rm(target, { recursive: true, force: true }).catch(() => undefined);
-          return false;
-        }
-      })().then(createBoolean)));
+      return Either.right(createPromise(makeTheCopy(realSource, target, sourceIsFolder)
+        .then(() => true, () => false)
+        .then((made) => {
+          if (!made) undoFolders();
+          return made;
+        })
+        .then(createBoolean)));
     }
 
     try {
-      if (sourceIsFolder) fs.cpSync(realSource, target, COPY_A_TREE);
-      else fs.copyFileSync(realSource, target);
+      makeTheCopySync(realSource, target, sourceIsFolder);
       // #361: honest boolean (the sync path swallowed failures — nil both
       // ways — same defect class as file-remove).
       return Either.right(createBoolean(true));
     } catch {
-      // A copy that failed half-way leaves nothing behind that it made.
-      if (!wasThere) {
-        try { fs.rmSync(target, { recursive: true, force: true }); } catch { /* nothing to remove */ }
-      }
+      // A copy that failed half-way leaves nothing behind that it made: the
+      // staging folder is gone (above); the parent folders it created go too.
+      undoFolders();
       return Either.right(createBoolean(false));
     }
   });

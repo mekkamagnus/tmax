@@ -25,8 +25,15 @@ More rules of the copy, taken because the issue left them open:
   of the user's that leads nowhere is not removed). The missing parent
   folders of a FOLDER destination are made (a plain file still needs its
   folder). The destination is written where its path really leads, read
-  as the kernel reads it (the links of its parent folders; its own last
-  name is kept as written).
+  component by component as the kernel reads it (a link is read before a
+  later `..`; its own last name is kept as written). A `..` after a
+  missing component or a link that leads nowhere is a path the kernel
+  answers with ENOENT: the copy fails and nothing is made.
+- The copy is made under a name of its own next to the destination and
+  moved into place at the end. So a failed copy removes only what it
+  made (never an entry that appeared at the destination meanwhile), and
+  the primitive writes over no existing destination — a plain file
+  neither. The asynchronous path does the same.
 - What a path NAMES follows the kernel, the rule of #376: a link is read
   before a later `..`, so `a/link/..` is the parent of the folder the
   link leads to. The source is read that way; the destination is written
@@ -64,6 +71,13 @@ More rules of the copy, taken because the issue left them open:
       destination spelled with another case is seen as inside too.
 - [ ] `file-copy` does not remove a destination link that leads nowhere
       when it refuses.
+- [ ] A destination whose path goes up through a missing or a dead
+      component (`missing/../copy`, `dangling/../copy`) fails and makes
+      nothing.
+- [ ] No staging name is left next to the destination; a copy that fails
+      half-way removes the parent folders it made; the primitive writes
+      over no existing destination (a file, a link to a folder); the
+      asynchronous path copies a folder and refuses a taken destination.
 - [ ] `file-copy` itself answers the refusal as an error (the message
       says "inside the source") and still answers a plain `false` for a
       missing source.

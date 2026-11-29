@@ -18,7 +18,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -68,6 +68,15 @@ function filesOf(folder: string): Record<string, string> {
   walk(folder, "");
   return out;
 }
+
+/** Whether this disk tells `PROBE` from `probe` (macOS: it does not). Measured once, on a folder of this file. */
+const CASE_INSENSITIVE_DISK = (() => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "tmax-369-case-")));
+  mkdirSync(join(dir, "probe"));
+  const insensitive = existsSync(join(dir, "PROBE"));
+  rmSync(dir, { recursive: true, force: true });
+  return insensitive;
+})();
 
 describe("#369 — copy-file copies a folder", () => {
   test("the folder arrives at the destination with everything inside it, and the original stays", async () => {
@@ -281,15 +290,90 @@ describe("#369 — what a half-way failure and an odd destination leave behind",
     expect(readdirSync(join(src, "..hidden"))).toEqual([]);
   });
 
-  test("a destination spelled with another case than the source is still inside it on a case-insensitive disk", async () => {
+  test.skipIf(!CASE_INSENSITIVE_DISK)("a destination spelled with another case than the source is still inside it on a case-insensitive disk", async () => {
     const root = tree();
-    // The source is `src`; the destination is written `SRC/nested`.
-    const upper = join(root, "SRC", "nested");
-    if (upper === join(root, "src", "nested")) return; // a case-sensitive disk: nothing to test
+    // The source is `src`; the destination is written `SRC/nested`, which is the same folder here.
     expect(existsSync(join(root, "SRC"))).toBe(true);
-    const message = await copy(join(root, "src"), upper);
+    const message = await copy(join(root, "src"), join(root, "SRC", "nested"));
     expect(message).toContain("inside the source");
     expect(readdirSync(join(root, "src")).sort()).toEqual(["abs-link.txt", "inner", "link.txt", "note.txt"]);
+  });});
+
+describe("#369 — what the copy leaves behind", () => {
+  test("a destination whose path goes up through a missing or a dead component is refused: the kernel answers ENOENT", async () => {
+    const root = tree();
+    const src = join(root, "src");
+    symlinkSync(join(root, "no-such-target"), join(root, "dangling"));
+    // Written characters: root/copy. The kernel: no such path.
+    for (const dest of [`${root}/missing/../copy`, `${root}/dangling/../copy`]) {
+      expect(await copy(src, dest), dest).toContain("copy-file: failed to copy");
+    }
+    expect(existsSync(join(root, "copy"))).toBe(false);
+    expect(readdirSync(root).sort()).toEqual(["dangling", "outside.txt", "src"]);
+  });
+
+  test("nothing is staged next to the destination: a copy leaves only the copy", async () => {
+    const root = tree();
+    const place = join(root, "place");
+    mkdirSync(place);
+    expect(await copy(join(root, "src"), join(place, "the-copy"))).toContain("Copied");
+    expect(readdirSync(place)).toEqual(["the-copy"]);
+    // A refused copy (the name is taken) leaves nothing behind either.
+    writeFileSync(join(place, "the-copy", "kept.txt"), "kept");
+    expect(await copy(join(root, "src"), join(place, "the-copy"))).toContain("destination exists");
+    expect(readdirSync(place)).toEqual(["the-copy"]);
+    expect(existsSync(join(place, "the-copy", "kept.txt"))).toBe(true);
+    expect(readdirSync(join(place, "the-copy")).sort()).toEqual(["abs-link.txt", "inner", "kept.txt", "link.txt", "note.txt"]);
+  });
+
+  test("a copy that fails half-way leaves nothing: not its staging folder, not the parent folders it made", async () => {
+    const root = tree();
+    const src = join(root, "src");
+    // A file the copy cannot read.
+    const unreadable = join(src, "secret.txt");
+    writeFileSync(unreadable, "secret");
+    chmodSync(unreadable, 0o000);
+    try {
+      const dest = join(root, "new-place", "deeper", "copy-of-src");
+      expect(await copy(src, dest)).toContain("copy-file: failed to copy");
+      expect(existsSync(join(root, "new-place"))).toBe(false);
+      expect(existsSync(join(root, "src", "note.txt"))).toBe(true);
+    } finally {
+      chmodSync(unreadable, 0o600);
+    }
+  });
+
+  test("the primitive does not write over an existing destination either: a file and a link to a folder stay as they were", async () => {
+    const root = tree();
+    writeFileSync(join(root, "kept.txt"), "keep me");
+    mkdirSync(join(root, "real-folder"));
+    symlinkSync(join(root, "real-folder"), join(root, "to-a-folder"));
+    const ed = await createStartedEditor("");
+    const call = (dest: string) => (ed.getInterpreter().execute(`(file-copy "${join(root, "src")}" "${dest}")`) as { right?: { value: unknown } }).right?.value;
+    expect(call(join(root, "kept.txt"))).toBe(false);
+    expect(readFileSync(join(root, "kept.txt"), "utf8")).toBe("keep me");
+    // A plain FILE as the source, on an existing file: not replaced either.
+    const fileTo = (dest: string) => (ed.getInterpreter().execute(`(file-copy "${join(root, "outside.txt")}" "${dest}")`) as { right?: { value: unknown } }).right?.value;
+    expect(fileTo(join(root, "kept.txt"))).toBe(false);
+    expect(readFileSync(join(root, "kept.txt"), "utf8")).toBe("keep me");
+    expect(fileTo(join(root, "fresh.txt"))).toBe(true);
+    expect(readFileSync(join(root, "fresh.txt"), "utf8")).toBe("outside");
+    expect(call(join(root, "to-a-folder"))).toBe(false);
+    expect(lstatSync(join(root, "to-a-folder")).isSymbolicLink()).toBe(true);
+    expect(readdirSync(join(root, "real-folder"))).toEqual([]);
+    expect(readdirSync(root).filter((name) => name.includes("tmax-copy"))).toEqual([]);
+  });
+
+  test("the asynchronous path of the primitive copies a folder too, and refuses a taken destination", async () => {
+    const root = tree();
+    const ed = await createStartedEditor("");
+    const run = (dest: string) => ed.getInterpreter().executeAsync!(`(file-copy "${join(root, "src")}" "${dest}")`);
+    const made = await run(join(root, "async-copy"));
+    expect((made as { right?: { value: unknown } }).right?.value).toBe(true);
+    expect(existsSync(join(root, "async-copy", "inner", "deep.txt"))).toBe(true);
+    const refused = await run(join(root, "async-copy"));
+    expect((refused as { right?: { value: unknown } }).right?.value).toBe(false);
+    expect(readdirSync(root).filter((name) => name.includes("tmax-copy"))).toEqual([]);
   });
 });
 
