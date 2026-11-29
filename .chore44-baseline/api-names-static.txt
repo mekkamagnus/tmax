@@ -23,6 +23,10 @@
 # #374: 453 -> 454 — file-canonical-path (the path the SYSTEM says a path names: a link is
 # followed before `..` is taken; fs.realpathSync behind file-realpath folds `..` by hand. For
 # the folder dired lists.)
+# #298: 454 -> 455 — json-duplicate-keys (the keys a JSON text writes twice, each with
+# the keys that lead to it: JSON.parse keeps the last value, so json-read-from-string
+# cannot show the other. For the door of a fikra thread record, which refuses the record
+# when it happens under a field the editor knows.)
 add-hook
 append-file
 aref
@@ -250,6 +254,7 @@ indent-apply-region
 indent-calculate-column
 indent-get-rules
 indent-set-rules
+json-duplicate-keys
 json-encode
 json-read-from-string
 jump-to-first-line
