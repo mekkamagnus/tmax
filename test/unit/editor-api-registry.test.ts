@@ -75,8 +75,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // char-joins-before (the character scans of the editing layer).
     // #374: 453 -> 454 — file-canonical-path (the path the system says a
     // path names: realpath(3), which follows a link before `..`).
-    // #298: 454 -> 455 — json-duplicate-keys (the keys a JSON text writes twice,
-    // with their paths: the door of a thread record reads the text before the tree).
+    // #298: 454 -> 455 — json-read-keeping-duplicates (json-read-from-string whole:
+    // the door of a thread record reads a record with a field twice as two pairs).
     expect(live.length).toBe(455);
     expect(live).toEqual(expected);
   });
