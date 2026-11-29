@@ -81,6 +81,7 @@ import { createOccurOps } from "./api/occur-ops.ts";
 import { createProjectOps } from "./api/project-ops.ts";
 import { createShellOps } from "./api/shell-ops.ts";
 import { TerminalManager } from "../core/terminal-manager.ts";
+import { jsonDuplicateKeys } from "../core/json-duplicate-keys.ts";
 import { createComintOps, ComintManager } from "./api/comint-ops.ts";
 import { createSnippetOps, SnippetManager } from "./api/snippet-ops.ts";
 import { reportCallbackResult } from "./error-report.ts";
@@ -2156,6 +2157,26 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           try {
             const parsed = JSON.parse(String(args[0]!.value));
             return Either.right(toTlisp(parsed));
+          } catch {
+            return Either.right(createNil());
+          }
+        });
+
+        // #298: the keys a JSON text writes twice, each as the list of keys that lead
+        // to it from the root (an array adds nothing: ("approval-allow-list" "tool")).
+        // JSON.parse keeps the last value of a repeated key, so json-read-from-string
+        // cannot show the others. A reader that must see the whole of a text (a thread
+        // record at its door) asks this first. nil when no key is twice, and for
+        // anything that is not a string or not JSON; never a throw.
+        ops.set('json-duplicate-keys', (args: TLispValue[]): Either<AppError, TLispValue> => {
+          if (args.length !== 1 || args[0]!.type !== 'string') return Either.right(createNil());
+          const text = String(args[0]!.value);
+          try {
+            JSON.parse(text);
+            const paths = jsonDuplicateKeys(text);
+            return Either.right(paths.length === 0
+              ? createNil()
+              : createList(paths.map((path) => createList(path.map((key) => createString(key))))));
           } catch {
             return Either.right(createNil());
           }

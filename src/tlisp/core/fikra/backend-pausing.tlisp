@@ -4,7 +4,7 @@
           fikra-backend-pausing-abort
           fikra-backend-pausing-pending-p fikra-backend-pausing-decide
           fikra-pausing-pump fikra-pausing-decide
-          fikra-pausing-pending-p fikra-pausing-allow-list-get fikra-pausing-allow-matches-p
+          fikra-pausing-pending-p fikra-pausing-allow-list-get fikra-pausing-allow-matches-p fikra-pausing-pair-field
           fikra-pausing-stream-until-pause-or-end)
 
 ;; #303 — the PAUSING FIXTURE BACKEND (replay's sibling): streams a
@@ -99,11 +99,21 @@ empty list — never a throw."
 (defun fikra-pausing-pair-field (entry key)
   ;; Tolerant pair getter: fresh entries are hashmaps; a RELOADED list
   ;; comes back from json as alists of (("tool" v) ("scope" v)).
-  ;; TOTAL: the value when it is a string; nil when the entry is neither,
-  ;; the key is missing, or the value is of another kind. (nil, not "":
-  ;; a missing value must not match an empty request.)
-  (let ((v (condition-case nil (hashmap-get entry key) (error () nil))))
-    (if (stringp v) v (fikra-alist-get key entry))))
+  ;; TOTAL: the value when it is a string; nil when the entry is of
+  ;; another kind, the key is missing, or the value is of another kind.
+  ;; (nil, not "": a missing value must not match an empty request.)
+  ;; Nothing here throws on any ENTRY: a hash-map is asked, a list is read
+  ;; with the total getter, anything else is no entry.
+  (let ((v (if (fikra-pausing-hashmap-p entry)
+             (condition-case nil (hashmap-get entry key) (error () nil))
+             (if (listp entry) (fikra/thread/fikra-alist-get key entry) nil))))
+    (if (stringp v) v nil)))
+
+(defun fikra-pausing-hashmap-p (entry)
+  ;; hashmap-keys throws on anything that is not a hash-map.
+  (condition-case nil
+    (progn (hashmap-keys entry) t)
+    (error () nil)))
 
 
 (defun fikra-pausing-allow-matches-p (tool scope)

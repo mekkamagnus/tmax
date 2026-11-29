@@ -212,34 +212,72 @@ gone.
 - **One validator at one door** (the user's decision of 2026-11-29,
   after six grading rounds at 5 of 10). Every thread record passes
   through one function when it enters the editor,
-  `fikra-thread-record-validate`: the loader, the row loader and the
-  archive lookup come there, and nothing else reads a record. It checks
-  the whole record against one table, `fikra-thread-field-shape` — each
-  field the editor knows, with the shapes its value may have: strings,
-  numbers, flags, a list of strings, a list of entries whose keys and
-  values are all strings (SPEC-298 has the table). A record with one
-  field of another shape is **unusable as a whole**: no reader sees any
-  field of it. The thread is a fresh one for that session, the file is
-  left as it is, and nothing is saved to it. A record that is not an
-  object at all is still replaced in place, as before: it holds nothing
-  to keep.
+  `fikra-thread-record-open`: the loader, the row loader and the
+  archive lookup come there, and nothing else reads a record. It takes
+  the text of the record and checks the whole of it against one table,
+  `fikra-thread-field-shape` — each field the editor knows, with the
+  shapes its value may have: strings, numbers, flags, a list of strings,
+  a list of entries whose keys and values are all strings (SPEC-298 has
+  the table). A record with one field of another shape is **unusable as
+  a whole**: no reader sees any field of it. The thread is a fresh one
+  for that session, the file is left as it is, and nothing is saved to
+  it. A record that is not an object at all is still replaced in place,
+  as before: it holds nothing to keep.
+- **The door takes the text, and a field twice is refused** (round 7 of
+  the grading, on the door itself). The door first asked a getter for each
+  field, so it saw one value of a field that a hand-written array of
+  pairs gave twice, took the record, and the next save dropped the other
+  value. Two limits were behind that, and they are different:
+  - in the tree, one value per field was looked at. The door now walks
+    every pair, and refuses the record when a field it knows is met
+    twice — whatever the values are. The rule holds one level down too: a
+    key twice inside an allow-list entry is refused;
+  - an OBJECT written with a key twice never reaches the tree as two
+    values: the reader parses with `JSON.parse`, which keeps the last. No
+    check of the tree can see that. So the door takes the text and asks a
+    new primitive, `json-duplicate-keys`, which answers the keys that are
+    written twice, each with the keys that lead to it. The door refuses
+    when the first key of such a path is a field the editor knows; under
+    a field it never reads, a key twice is not its business.
+  The getter (`fikra-alist-get`) is total and stops at the first pair
+  whose key matches, whatever its value: a later pair is never read.
 - **Total accessors.** A function that reads a field returns no value for
   a wrong kind instead of throwing. The readers use `fikra-thread-field-typed`
-  and the total `fikra-alist-get`, or check the kind themselves.
+  and the total `fikra-alist-get`, or check the kind themselves. The reader
+  of one allow-list entry (`fikra-pausing-pair-field`) is total on any
+  value: a hash-map is asked, a list is read with the total getter, and
+  anything else is no entry.
 - **The same table where the editor writes.** The one setter of a live
   state (`fikra-thread-state-set!`) refuses a value of another shape than
   the field's row, and one function writes a record
   (`fikra-thread-write-record`). A reader of a live state sees only
-  checked values too.
+  checked values too. Every write of a field of a thread's state goes
+  through the setter — the loader's and the child creator's included.
+- **One conversion.** A flag has more than one accepted form, and round 7
+  found the loader converting it while the setter stored it as it came: a
+  flag set to the string "false" in a live state read as yes until the
+  next load. `fikra-thread-value-normalize` is the one conversion, and the
+  door and the setter both call it. Two paths that accept the same forms
+  hand them on through the same function.
+- **A loaded thread is read from its live state.** The archive lookup
+  used the live flag only while the thread was focused, and read the
+  record otherwise. A thread loaded this session is known by its live
+  state, focused or not — as the thread list reads every other field of
+  its row. The record is read only while the thread is not loaded.
 - **The matrix as a test, before the grader.**
   `test/unit/fikra-thread-record-safety.test.ts` runs every field against
   every shape — null, the two booleans and their strings, three numbers,
   two strings, and fifteen lists and objects, nested ones included —
-  through the validator alone, then through each door with every wrong
-  field set at once and with one field wrong at a time. At each door it
-  calls every reader and both writers, then compares the three record
-  files byte for byte and both project trees file by file. At the commit
-  before the door, 45 of its 50 tests fail; with the door, all pass.
+  through the validator alone and through the door on the file, then
+  through each door with every wrong field set at once and with one
+  field wrong at a time; then every field written twice, as an object and
+  as an array of pairs, against five pairs of values, and a key twice
+  inside an entry. At each door it calls every reader and both writers,
+  then compares the three record files byte for byte and both project
+  trees file by file. Each flag field is set to each of its accepted forms
+  and followed live, into the file, and through a reload. At the commit
+  before the door, 45 of the first 50 tests fail; with the door, all 62
+  pass.
 - **Why per-field filtering was dropped.** The six rounds applied a kind
   check per field, at the load: a value of another kind was dropped, the
   default stood in, and the value was kept on the record and written back
@@ -261,4 +299,5 @@ gone.
   no. These limits are written in the test file's header, with the
   behaviours of the Lisp they rest on (`string=` throws unless both
   arguments are strings; `car`, `cdr` and `length` throw on a non-list;
-  `dolist` throws on nil).
+  `dolist` throws on nil), and the limit of the TypeScript reader: a key
+  written twice reads as its last value.

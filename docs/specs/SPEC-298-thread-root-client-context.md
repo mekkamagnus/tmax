@@ -58,13 +58,15 @@ ADR-0292.)
   alike: both are an object with no fields.)
 - **ONE VALIDATOR AT ONE DOOR** (the user's decision of 2026-11-29).
   Every thread record passes through one function when it enters the
-  editor, `fikra-thread-record-validate` — the loader (`fikra-thread-load`,
+  editor, `fikra-thread-record-open` — the loader (`fikra-thread-load`,
   for init and for the lazy load), the row loader
   (`fikra-thread-load-row`, for the thread list and the workflow lookup)
   and the archive lookup (`fikra-thread-archived-p`) — and nothing else
-  reads a record. It checks the whole record against ONE table,
-  `fikra-thread-field-shape`: each field the editor knows, with the shapes
-  its value may have.
+  reads a record. It takes the TEXT of the record, not only what the JSON
+  reader makes of it (see "a field twice" below). It checks the whole
+  record against ONE table, `fikra-thread-field-shape` (the check of the
+  tree is `fikra-thread-record-validate`): each field the editor knows,
+  with the shapes its value may have.
 
   | Shape of the value | Fields |
   |---|---|
@@ -72,10 +74,19 @@ ADR-0292.)
   | a number | `turn-count`, `last-at` |
   | a flag: `true`, `false`, or the string `"true"` / `"false"` | `archived`, `merged-via-patch` |
   | a list of strings | `trust` |
-  | a list of entries, each a hash-map or a list of (key value) pairs, every key and every value a string | `approval-allow-list` |
+  | a list of entries, each a hash-map or a list of (key value) pairs, every key and every value a string, no key twice | `approval-allow-list` |
 
   Absent and JSON null are no value, for every field. A field the editor
   does not know is neither read nor refused.
+- **A field twice is refused.** A key that is written twice under a field
+  the editor knows — in the record, or inside one of its entries — makes
+  the record unusable, whatever the two values are: two good ones, a good
+  one and a bad one, in either order, a null first. The editor cannot say
+  which of two values the file means, so it reads neither. The text is
+  asked first, with `json-duplicate-keys` (a new primitive): the JSON
+  reader keeps the last value of a repeated key and cannot show the
+  other. Then every pair of the tree is walked. A key twice under a field
+  the editor does not know is that field's business: the record stands.
 - **A record with one field of another shape is unusable as a whole.** No
   reader sees any field of it — not the fields of the right shape either.
   For that session the thread is a fresh one, marked `unusable`, and the
@@ -84,6 +95,9 @@ ADR-0292.)
   is: the save and the session-id writer write nothing to it. The record
   is read again the next time the editor loads the thread. A record is
   never moved, whatever its shape.
+  (The archive lookup reads the live state of a thread loaded this
+  session, focused or not, as the thread list does for its other fields;
+  it reads the record only while the thread is not loaded.)
   Six grading rounds before this decision each found the next field of
   the wrong kind that reached a reader and made it throw. Each round
   checked one more field and left the other readers as they were. One
@@ -91,10 +105,16 @@ ADR-0292.)
   has not checked.
 - **The same table where the editor writes.** A field of a thread's live
   state is written in one way (`fikra-thread-state-set!`), which refuses
-  a value of another shape than the field's row. So a reader of a live
-  state sees only checked values, like a reader of a record. A record is
-  written by one function (`fikra-thread-write-record`), for the save and
-  for the session-id writer alike, with the fields of the table.
+  a value of another shape than the field's row. Every write goes through
+  it: the loader's, the child creator's, and the callers of
+  `fikra-thread-set-field`. So a reader of a live state sees only checked
+  values, like a reader of a record. An accepted value is stored in the
+  editor's form by the ONE conversion the door uses too
+  (`fikra-thread-value-normalize`): a flag set to `false`, to `"false"` or
+  to `"true"` in a live state means at once what the same value means in a
+  record. A record is written by one function (`fikra-thread-write-record`),
+  for the save and for the session-id writer alike, with the fields of the
+  table.
 - **TOTAL ACCESSORS.** A function that reads a field of a record, of a
   row or of a live state returns no value for a wrong kind instead of
   throwing. `fikra-thread-field-typed` and `fikra-alist-get` are the total
@@ -117,7 +137,12 @@ ADR-0292.)
     refused;
   - JSON false is a value of its own, not nil. It is refused everywhere
     but the flag fields, where it reads as no (the editor holds a flag as
-    t or nil).
+    t or nil; the strings "true" and "false" are a flag in a record
+    written by hand, and read as one);
+  - a key that is written twice never reaches the tree: the reader (which
+    parses with `JSON.parse`) keeps the last value. The door therefore
+    takes the text and asks `json-duplicate-keys` for the keys that are
+    written twice, with the keys that lead to them.
   A value on disk after a save is what the editor's own JSON writer makes
   of what it read.
 - A child thread inherits its parent's project: the parent's context, or
@@ -211,20 +236,31 @@ is one function, and its rules do not depend on how the record was found.
       and both writers are then called and none throws; the record files
       are byte for byte as they were and no project file changed, was
       removed or was added
+- [x] A FIELD TWICE: every field with five pairs of values, as an object
+      and as an array of pairs, is refused at the door; through the doors
+      the record is left as it is. A key twice inside an allow-list entry
+      is refused too. A key twice under an unknown field is not
+- [x] ONE CONVERSION: each flag field set to each of its accepted forms
+      means the same live, in the file and after a reload; the setter
+      refuses a value of another shape and leaves the field as it was
 - [x] TOTAL ACCESSORS: the readers answer no value for a wrong kind, and
       the setter does not write a value of another shape than the field's
       row of the table
 
 ## Boundary
 
-IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-record-validate`
+IN: `src/tlisp/core/fikra/thread.tlisp` (`fikra-thread-record-open`,
+`fikra-thread-record-validate`
 and its table, `fikra-thread-load`, `fikra-thread-load-row`,
 `fikra-thread-new`, `fikra-thread-state` + the record-root lookup and its
 load context, the one setter and the one writer), the total readers in
 `workflow.tlisp`, `modes.tlisp`, `threads.tlisp`, `backend-claude.tlisp`
 and `backend-pausing.tlisp`; the regressions in
 `test/unit/fikra-thread-context.test.ts` (27 tests) and the matrix in
-`test/unit/fikra-thread-record-safety.test.ts` (50 tests).
+`test/unit/fikra-thread-record-safety.test.ts` (62 tests); the primitive
+`json-duplicate-keys` (`src/core/json-duplicate-keys.ts`,
+`test/unit/json-duplicate-keys.test.ts`; the API inventory is re-baselined
+for it, 454 → 455).
 OUT: daemon-restart recovery of in-flight turns; moving or upgrading
 legacy records to carry a context; the threads-list UI; fields the editor
 does not know (they are not read, and the writer does not write them
