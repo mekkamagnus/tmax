@@ -9,7 +9,8 @@
           fikra-thread-set-session-id fikra-thread-save fikra-thread-field
           fikra-thread-set-field
           fikra-thread-context-dir fikra-root-from-context fikra-thread-dirname
-          fikra-thread-field-typed fikra-thread-record-validate fikra-thread-value-shape-p fikra-thread-field-shape
+          fikra-thread-field-typed fikra-thread-record-open fikra-thread-record-validate fikra-thread-value-shape-p fikra-thread-field-shape
+          fikra-thread-value-normalize fikra-thread-entry-p
           fikra-alist-get
           fikra-thread-working-dir-of
           fikra-thread-root-shell fikra-thread-shq)
@@ -176,10 +177,11 @@ history into it (daemon-restart reopen path), focus it."
 
 ;; ── THE DOOR: one validator, one table (#298) ────────────────────────
 ;; Every thread record (a state.json) enters the editor through
-;; fikra-thread-record-validate — the loader, the row loader and the
-;; archive lookup — and through nothing else. It checks the WHOLE record
-;; against ONE table (fikra-thread-field-shape): each field this editor
-;; knows, with the shapes its value may have. A record with one field of
+;; fikra-thread-record-open — the loader, the row loader and the archive
+;; lookup — and through nothing else. It takes the TEXT of the record and
+;; checks the WHOLE record against ONE table (fikra-thread-field-shape):
+;; each field this editor knows, with the shapes its value may have
+;; (fikra-thread-record-validate is the check of the tree). A record with one field of
 ;; another shape is UNUSABLE as a whole: no reader sees any field of it,
 ;; and the file is left as it is. (Six grading rounds before this each
 ;; found the next field of the wrong kind that reached a reader and made
@@ -199,6 +201,13 @@ history into it (daemon-restart reopen path), focus it."
 ;;   array: both are taken;
 ;; - JSON null reads as nil, the same as an absent field: no value.
 ;;   JSON false is a value of its own (false, not nil).
+;; - a hand-written ARRAY of pairs reads like an object. It can hold a
+;;   field twice, and so can an object written by hand: the TypeScript
+;;   reader keeps the LAST value of a key that is written twice (JSON.parse)
+;;   and the tree cannot show the other. So the door takes the text, asks
+;;   it first (json-duplicate-keys), then walks every pair of the tree,
+;;   and refuses a record with a field twice, whatever the values (the
+;;   same for a key twice inside an allow-list entry).
 
 (defun fikra-thread-record-fields ()
   "Every field of a thread record this editor knows: the rows of the
@@ -267,17 +276,23 @@ allow list (fikra-thread-entry-p). The empty list is one."
 
 (defun fikra-thread-string-pairs-p (v)
   "Whether V is a list whose every entry is a (key value) pair with a
-STRING key and a STRING value — an entry of the allow list as a record
-holds it (the reader gives an object as a list of pairs). The empty list
-is one."
+STRING key and a STRING value, and no key twice — an entry of the allow
+list as a record holds it (the reader gives an object as a list of
+pairs). The empty list is one."
+  (fikra-thread-string-pairs-scan v (list)))
+
+(defun fikra-thread-string-pairs-scan (v seen)
   (if (null v)
     (listp v)
-    (if (and (listp v)
-             (listp (car v))
-             (= (length (car v)) 2)
-             (stringp (car (car v)))
-             (stringp (car (cdr (car v)))))
-      (fikra-thread-string-pairs-p (cdr v))
+    (if (listp v)
+      (let ((pair (car v)))
+        (if (and (listp pair)
+                 (= (length pair) 2)
+                 (stringp (car pair))
+                 (stringp (car (cdr pair)))
+                 (not (member (car pair) seen)))
+          (fikra-thread-string-pairs-scan (cdr v) (cons (car pair) seen))
+          nil))
       nil)))
 
 (defun fikra-thread-hashmap-strings-p (v)
@@ -292,11 +307,11 @@ is one."
 
 (defun fikra-thread-entry-p (v)
   "Whether V is one entry of the allow list: every key and every value a
-string — a hash-map (as the editor holds a fresh one in memory) or a
-list of (key value) pairs (as a record holds it; the reader gives an
-object and an array of pairs the same). A value of another kind inside
-an entry is refused at the door, like any other field: no reader of the
-allow list sees it."
+string, and no key twice — a hash-map (as the editor holds a fresh one in
+memory) or a list of (key value) pairs (as a record holds it; the reader
+gives an object and an array of pairs the same). A value of another kind
+inside an entry, or a key twice, is refused at the door, like any other
+field: no reader of the allow list sees it."
   (if (fikra-hashmap-p v)
     (fikra-thread-hashmap-strings-p v)
     (fikra-thread-string-pairs-p v)))
@@ -317,47 +332,128 @@ here (the reader cannot tell them apart)."
     nil))
 
 (defun fikra-alist-get (key alist)
-  "The value of KEY in ALIST, or nil. TOTAL: nil, never a throw, unless
-ALIST is a list, KEY a string and the entry a (key value) pair with a
-string key."
+  "The value of the FIRST pair of ALIST whose key is KEY, or nil. TOTAL:
+nil, never a throw, unless ALIST is a list, KEY a string and the pair a
+(key value) pair with a string key. The value is taken as it is — nil
+when it is nil — and the scan stops there: a later pair with the same key
+is never read (the door refuses a record with a key twice)."
   (if (and (stringp key) (listp alist))
-    (let ((found nil))
-      (dolist (entry alist)
-        (if (and (not found)
-                 (listp entry)
-                 (= (length entry) 2)
-                 (stringp (car entry))
-                 (string= (car entry) key))
-          (setq found (car (cdr entry)))))
-      found)
+    (fikra-alist-get-scan key alist)
+    nil))
+
+(defun fikra-alist-get-scan (key alist)
+  (if (null alist)
+    nil
+    (let ((pair (car alist)))
+      (if (and (listp pair)
+               (= (length pair) 2)
+               (stringp (car pair))
+               (string= (car pair) key))
+        (car (cdr pair))
+        (fikra-alist-get-scan key (cdr alist))))))
+
+(defun fikra-thread-value-normalize (shape v)
+  "V in the form the editor holds a value of SHAPE — the ONE conversion
+of an accepted value, used by the door and by the setter alike, so the
+two cannot differ. A flag comes as t, as the boolean false, or as the
+string \"true\" / \"false\": it is held as t or nil. Every other shape is
+held as it comes."
+  (if (string= shape "flag")
+    (fikra-thread-flag-value v)
+    v))
+
+(defun fikra-thread-record-open (raw)
+  "THE DOOR through which a thread record enters the editor: the loader
+(fikra-thread-load), the row loader (fikra-thread-load-row, and so the
+archive lookup) come here, and nothing else reads a record. RAW is the
+TEXT of the state.json, as read-file-content gives it — the text, not
+what the JSON reader makes of it: the reader keeps the LAST value of a
+key that is written twice and cannot show the other, so the text is asked
+first (json-duplicate-keys). Returns
+  (list \"usable\" <the record's known fields, checked>) — the thread
+      can use the record: fikra-thread-record-validate on its tree;
+  (list \"unusable\") — the record is REFUSED as a whole: an object
+      with a field of another shape than its row in the table, or a text
+      with a key twice under a field the editor knows (in the record, or
+      inside one of its entries). Nothing is read from it and nothing is
+      saved to it: it is left as it is;
+  nil — it cannot be read as an object at all (empty, torn, not JSON, a
+      bare value): there is nothing in it to keep."
+  (if (stringp raw)
+    (if (fikra-thread-known-key-twice-p (json-duplicate-keys raw))
+      (list "unusable")
+      (let ((parsed (json-read-from-string raw)))
+        (if (fikra-alist-object-p parsed)
+          (let ((checked (fikra-thread-record-validate parsed)))
+            (if checked (list "usable" checked) (list "unusable")))
+          nil)))
+    nil))
+
+(defun fikra-thread-known-key-twice-p (paths)
+  "Whether a key is written twice UNDER A FIELD THE EDITOR KNOWS. PATHS is
+what json-duplicate-keys answers for a text: one list of keys per key
+that is written twice, the keys that lead from the root to it
+((\"backend\"), (\"approval-allow-list\" \"tool\")). The first key of a
+path is the field; what is written twice under a field the editor never
+reads is not its business (such a field is neither read nor refused)."
+  (let ((hit nil))
+    (if (listp paths)
+      (dolist (path paths)
+        (if (and (not hit)
+                 (listp path)
+                 (stringp (car path))
+                 (member (car path) (fikra-thread-record-fields)))
+          (setq hit t))))
+    hit))
+
+(defun fikra-thread-record-fields-of (opened)
+  "The checked fields of a record the door took (fikra-thread-record-open
+answered \"usable\"); nil for every other answer of the door."
+  (if (and opened (string= (car opened) "usable"))
+    (car (cdr opened))
     nil))
 
 (defun fikra-thread-record-validate (parsed)
-  "THE DOOR through which a thread record enters the editor: the loader,
-the row loader and the archive lookup come here, and nothing else reads a
-record. PARSED is what the JSON reader makes of a state.json. Returns the
+  "The heart of the door (fikra-thread-record-open): the check of a whole
+record against the table. PARSED is what the JSON reader makes of a
+state.json. Returns the
 record's known fields as an alist — each field of the table that is
-present with a value of its shape (a flag written as \"true\" or
-\"false\" is read as the flag) — or nil when the record is UNUSABLE: not
-an object, or holding a field of another shape than its row in the
-table. One field of the wrong shape refuses the WHOLE record."
+present with a value of its shape, in the editor's form
+(fikra-thread-value-normalize) — or nil when the record is UNUSABLE: not
+an object; holding a field of another shape than its row in the table; or
+holding a field the editor knows TWICE (whatever the values: the reader
+gives a hand-written list of pairs like an object, and two values for one
+field have one meaning). Every pair of the record is looked at, in the
+record itself; nothing is read through a getter that stops at the first
+match. One bad pair refuses the WHOLE record."
   (if (fikra-alist-object-p parsed)
-    (fikra-thread-record-validate-fields parsed (fikra-thread-record-fields) (list))
+    (fikra-thread-record-validate-entries parsed (list) (list))
     nil))
 
-(defun fikra-thread-record-validate-fields (parsed keys out)
-  (if (null keys)
+(defun fikra-thread-record-validate-entries (parsed seen out)
+  "The door's walk over every pair of PARSED: SEEN the fields met so far,
+OUT the fields taken so far."
+  (if (null parsed)
     (reverse out)
-    (let* ((key (car keys))
-           (v (fikra-alist-get key parsed)))
+    (let* ((pair (car parsed))
+           (key (car pair))
+           (v (car (cdr pair)))
+           (shape (fikra-thread-field-shape key)))
       (cond
+        ;; A field the editor does not know: not read, not refused.
+        ((string= shape "any")
+        (fikra-thread-record-validate-entries (cdr parsed) seen out))
+        ;; The field twice: refused, whatever either value is.
+        ((member key seen)
+        nil)
+        ;; No value (absent, or JSON null).
         ((nilp v)
-          (fikra-thread-record-validate-fields parsed (cdr keys) out))
-        ((not (fikra-thread-value-shape-p (fikra-thread-field-shape key) v))
-          nil)
+        (fikra-thread-record-validate-entries (cdr parsed) (cons key seen) out))
+        ((not (fikra-thread-value-shape-p shape v))
+        nil)
         (t
-          (fikra-thread-record-validate-fields parsed (cdr keys)
-            (cons (list key (if (string= (fikra-thread-field-shape key) "flag") (fikra-thread-flag-value v) v)) out)))))))
+        (fikra-thread-record-validate-entries (cdr parsed) (cons key seen)
+          (cons (list key (fikra-thread-value-normalize shape v)) out)))))))
 
 ;; Load state.json for ID under ROOT; an absent file → a fresh record.
 ;; CTXDIR is the client-context dir (#298) seeded onto a FRESH record.
@@ -372,7 +468,8 @@ table. One field of the wrong shape refuses the WHOLE record."
 ;;   keeps the root it was read from: never re-resolved against the
 ;;   current daemon cwd, where its next save would overwrite that
 ;;   project's own same-named record (every project has a "main").
-;; - REFUSED (an object with a field of another shape): the thread gets
+;; - REFUSED (an object with a field of another shape, or a text with a
+;;   field the editor knows twice): the thread gets
 ;;   the fresh record, marked "unusable". The file is left as it is, and
 ;;   nothing is written to it (fikra-thread-write-record).
 ;; - UNREADABLE (not an object: empty, torn, a bare number, not text at
@@ -404,19 +501,19 @@ table. One field of the wrong shape refuses the WHOLE record."
                          "turn-count" 0)))
     (if (file-exists-p path)
       (let* ((raw (read-file-content path))
-             (parsed (if raw (json-read-from-string raw) nil))
-             (checked (fikra-thread-record-validate parsed)))
+             (opened (if raw (fikra-thread-record-open raw) nil))
+             (checked (fikra-thread-record-fields-of opened)))
         (if checked
           ;; USABLE: every field was checked at the door.
           (let ((state fresh))
             (dolist (entry checked)
               (if (string= (car entry) "id")
                 nil
-                (editor/keymaps/keymap-mutable-set! state (car entry) (car (cdr entry)))))
+                (fikra-thread-state-set! state (car entry) (car (cdr entry)))))
             ;; A persisted "running" is a CRASH artifact — the process died
             ;; with the daemon (#213: status is runtime-only on load).
             (if (string= (if (hashmap-get state "status") (hashmap-get state "status") "") "running")
-              (editor/keymaps/keymap-mutable-set! state "status" "idle"))
+              (fikra-thread-state-set! state "status" "idle"))
             (let ((persisted-ctx (fikra-alist-get "context-dir" checked)))
               (if (and (stringp persisted-ctx) (> (length persisted-ctx) 0))
                 ;; The context is the authority while it points at the project
@@ -429,20 +526,21 @@ table. One field of the wrong shape refuses the WHOLE record."
                   (condition-case nil
                     (let ((resolved (fikra-root-from-context persisted-ctx)))
                       (if (and (stringp resolved) (string= resolved root))
-                        (editor/keymaps/keymap-mutable-set! state "root" resolved)
+                        (fikra-thread-state-set! state "root" resolved)
                         nil))
                     (error () nil))
                   nil)
                 ;; No context: a record from before the fix.
                 (progn
-                  (editor/keymaps/keymap-mutable-set! state "legacy" t)
-                  (editor/keymaps/keymap-mutable-set! state "context-dir" nil))))
+                  (fikra-thread-state-set! state "legacy" t)
+                  (fikra-thread-state-set! state "context-dir" nil))))
             state)
           ;; Not usable.
-          (if (fikra-alist-object-p parsed)
-            ;; REFUSED: a field of another shape. The record is left as it is.
+          (if opened
+            ;; REFUSED (the door answered "unusable"): a field of another
+            ;; shape, or a key twice. The record is left as it is.
             (progn
-              (editor/keymaps/keymap-mutable-set! fresh "unusable" t)
+              (fikra-thread-state-set! fresh "unusable" t)
               (editor-set-status (concat "Fikra: the record of thread " id " cannot be read and was left as it is; nothing is saved to it"))
               fresh)
             ;; UNREADABLE: not an object. A fresh record in its place.
@@ -480,15 +578,22 @@ must have the field's shape in the table (fikra-thread-field-shape) — the
 validator's table — so a reader of a live state sees only checked
 values, as a reader of a record does. A value of another shape is not
 written (nil is always allowed); a field the table does not know is
-written as it is."
+written as it is. An accepted value is stored in the editor's form
+(fikra-thread-value-normalize), the form the door hands on: a flag is t
+or nil. Returns what it stored, nil when it stored nothing. EVERY write
+of a field of a thread's state comes through here — the loader's, the
+child creator's and the callers of fikra-thread-set-field."
   (let ((shape (fikra-thread-field-shape key)))
     (if (and (not (nilp value))
              (not (string= shape "any"))
              (not (fikra-thread-value-shape-p shape value)))
       nil
-      (progn
-        (editor/keymaps/keymap-mutable-set! state key value)
-        value))))
+      ;; The value in the editor's form (fikra-thread-value-normalize: the
+      ;; door's one conversion) — a flag set to the string "false" is nil,
+      ;; in a live state as in a record.
+      (let ((stored (if (nilp value) nil (fikra-thread-value-normalize shape value))))
+        (editor/keymaps/keymap-mutable-set! state key stored)
+        stored))))
 
 (defun fikra-thread-current ()
   "Current thread id (nil before init)."
@@ -643,24 +748,25 @@ it and opens its chat buffer. Returns the id."
     ;; re-targeted child. The child inherits the parent's project.
     (let ((state (fikra-thread-load root id parent-ctx)))
       (editor/keymaps/keymap-mutable-set! fikra-threads id state)
-      (editor/keymaps/keymap-mutable-set! state "id" id)
-      (editor/keymaps/keymap-mutable-set! state "root" root)
+      ;; Through the ONE setter, like every other write of a field.
+      (fikra-thread-state-set! state "id" id)
+      (fikra-thread-state-set! state "root" root)
       ;; A LEGACY parent (no context) births a LEGACY child on the same
       ;; root — never a re-targeted one via today's context.
       (if (and (null parent-ctx) parent-legacy)
         (progn
-          (editor/keymaps/keymap-mutable-set! state "context-dir" nil)
-          (editor/keymaps/keymap-mutable-set! state "legacy" t)))
+          (fikra-thread-state-set! state "context-dir" nil)
+          (fikra-thread-state-set! state "legacy" t)))
       ;; Child threads inherit the parent's runtime mode (#219) AND its
       ;; backend (the r46 isolation reset otherwise blanks a fresh
       ;; thread's adapter — the workflow suites' replay turns died with
       ;; no backend the moment the labeled thread opened).
       (if parent-mode
-        (editor/keymaps/keymap-mutable-set! state "runtime-mode" parent-mode))
+        (fikra-thread-state-set! state "runtime-mode" parent-mode))
       (if (and parent-backend
                (not (string= parent-backend "none"))
                (not (string= parent-backend "")))
-        (editor/keymaps/keymap-mutable-set! state "backend" parent-backend)))
+        (fikra-thread-state-set! state "backend" parent-backend)))
     ;; mkdir + FAEP wiring under the PARENT root (the state's own source).
     (let ((dir (concat root "/.tmax/fikra/threads/" id)))
       (file-mkdir dir)
@@ -730,13 +836,14 @@ preserved (the retention policy owns real deletion). Cannot archive main."
 
 
 (defun fikra-thread-archived-p (id)
-  "Whether thread ID is archived: from the live state of the focused
-thread, otherwise from its record — read through THE DOOR. A record that
-was refused, or cannot be read, is not an archived record."
-  (let ((current (fikra-thread-current)))
-    (if (and (stringp current) (string= id current)
-             (hashmap-get (fikra-thread-state) "archived"))
-      t
+  "Whether thread ID is archived: from the LIVE state of a thread loaded
+this session (focused or not — the registry is the truth for a loaded
+thread, as it is for its row), otherwise from its record — read through
+THE DOOR. A record that was refused, or cannot be read, is not an
+archived record."
+  (let ((live (if (stringp id) (hashmap-get fikra-threads id) nil)))
+    (if live
+      (eq (hashmap-get live "archived") t)
       (eq (fikra-alist-get "archived" (fikra-thread-load-row id)) t))))
 
 
@@ -825,7 +932,7 @@ list row is built from: every value was checked at the door."
 (defun fikra-thread-load-row (id)
   "Thread ID's record as the workflow lookup and the thread list read it:
 the VALIDATED fields of its state.json — read through THE DOOR
-(fikra-thread-record-validate) — as an alist of (field value) pairs,
+(fikra-thread-record-open) — as an alist of (field value) pairs,
 which workflow.tlisp iterates. nil when there is no record, when it
 cannot be read, and when it was REFUSED: a record with a field of
 another shape is no row."
@@ -833,8 +940,8 @@ another shape is no row."
     (if (if path (file-exists-p path) nil)
       (let ((raw (read-file-content path)))
         ;; read-file-content answers nil for invalid UTF-8, an unreadable
-        ;; file and a directory; the JSON reader throws on nil.
-        (if raw (fikra-thread-record-validate (json-read-from-string raw)) nil))
+        ;; file and a directory. The text goes through THE DOOR.
+        (if raw (fikra-thread-record-fields-of (fikra-thread-record-open raw)) nil))
       nil)))
 
 (defun fikra-shq2 (s)
