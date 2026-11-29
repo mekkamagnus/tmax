@@ -193,3 +193,23 @@ then found three more defects, each reproduced by execution:
   overloaded API. The template turned "no result" into "no gaps". The
   round was discarded and re-run; the re-run found the two defects above.
   Read the notification's failures before its verdict.
+
+## Amendment (the review before landing, 2026-11-29)
+
+Two findings of the grading of the replayed branch, both against rules
+this ADR states:
+
+- **A context that points at another project does not move the record.**
+  A readable record read under project A whose `context-dir` resolved to
+  project B took B as its root, and its next save overwrote B's own
+  same-named record — what the legacy rule above forbids. The context is
+  now the authority only while it resolves to the root the record was
+  read from; otherwise the record keeps that root. The persisted context
+  is left as it is. This holds for any record, whatever its shape: it is
+  never moved.
+- **A persisted value overlays the default only when it has the field's
+  kind.** `"status": 42` made `fikra-thread-init` throw, against "the
+  load never throws on a record". The kind of each field the module
+  knows is written in one place (`fikra-thread-field-kind`); the loader
+  and the row loader both apply it. A field the module does not know is
+  overlaid as it is, as before.

@@ -31,6 +31,15 @@ ADR-0292.)
   directory no longer exists, or the path is not a directory — the
   record keeps the root it was read from. It is never moved, and the
   load never throws.
+- **The context is the authority only while it points at the project the
+  record lives in** (the review before landing, 2026-11-29). When it
+  resolves to ANOTHER root than the one the record was read from — a
+  project folder copied with its `.tmax`, a record an earlier bug left
+  behind — the record keeps the root it was read from, exactly like a
+  legacy one. Before, the load took that other root, and the thread's
+  next save overwrote the other project's own same-named record. The
+  persisted context is left as it is: nothing is rewritten that the
+  editor does not understand.
 - A record **without** `context-dir` is a pre-#298 record: it is flagged
   legacy, its seeded context is cleared so a save can never re-target
   it, and it **keeps the root it was read from**. The pre-fix code filed
@@ -49,6 +58,15 @@ ADR-0292.)
   it follows the same rule and answers nil for anything that is not an
   object. (json-read reads an empty array as an empty object; harmless —
   both are a record with no fields.)
+- **Readable is not trustworthy field by field.** A persisted value is
+  overlaid onto the fresh defaults only when it has the field's own kind
+  — a string for `status`, a number for `turn-count`, a list for
+  `trust`, t for `archived` — in the loader and in the row loader alike.
+  One of another kind is ignored like an unknown field: the default
+  stays and nothing throws. (The review before landing: a record with
+  `"status": 42` made `fikra-thread-init` throw.) What the editor writes
+  is of its field's kind, so a round trip through its own save loses no
+  field.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 

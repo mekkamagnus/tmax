@@ -219,8 +219,12 @@ history into it (daemon-restart reopen path), focus it."
             ;; keep defaults).
             (dolist (key (list "backend" "session-id" "runtime-mode" "trust" "worktree" "worktree-base" "archived" "interaction" "workflow" "turn-count" "context-dir" "approval-allow-list" "last-at" "merged-via-patch" "status"))
               (let ((v (fikra-alist-get key parsed)))
-                (if (not (null v))
-                  (editor/keymaps/keymap-mutable-set! state key v))))
+                ;; A value of the field's own kind only (grading before landing: a
+                ;; record with "status": 42 made the load throw on the string=
+                ;; below). One of another kind is ignored like an unknown field.
+                (if (and (not (null v)) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
+                  (editor/keymaps/keymap-mutable-set! state key v)
+                  nil)))
             ;; A persisted "running" is a CRASH artifact — the process died
             ;; with the daemon (#213: status is runtime-only on load).
             (if (string= (if (hashmap-get state "status") (hashmap-get state "status") "") "running")
@@ -235,8 +239,17 @@ history into it (daemon-restart reopen path), focus it."
                 ;; the root it was READ from: never a throw, never a move (verify-gate r2).
                 (if (file-exists-p persisted-ctx)
                   (condition-case nil
-                    (editor/keymaps/keymap-mutable-set! state "root"
-                      (fikra-root-from-context persisted-ctx))
+                    (let ((resolved (fikra-root-from-context persisted-ctx)))
+                      ;; The context is the authority while it points at the project the
+                      ;; record LIVES in. When it resolves to ANOTHER root, the record keeps
+                      ;; the root it was READ from (grading before landing): re-resolving
+                      ;; moved the thread to that other project, and the next save
+                      ;; overwrote ITS same-named record — what the legacy rule below
+                      ;; forbids. The persisted context is left as it is: nothing is
+                      ;; rewritten that the editor does not understand.
+                      (if (and (stringp resolved) (string= resolved root))
+                        (editor/keymaps/keymap-mutable-set! state "root" resolved)
+                        nil))
                     (error () nil))
                   nil)
                 ;; context-dir absent: a PRE-#298 record. Flagged legacy, and its seeded
@@ -255,6 +268,27 @@ history into it (daemon-restart reopen path), focus it."
             state)
           fresh))
       fresh)))
+
+(defun fikra-thread-field-kind (key)
+  "The kind of value a persisted field must have to be overlaid onto a
+fresh record (#298): a value of another kind is ignored like an unknown
+field — the load never throws on a record. \"any\" for a field this
+module does not know: it is overlaid as it is (forward-compatible)."
+  (cond
+    ((member key (list "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "status" "context-dir")) "string")
+    ((member key (list "trust" "workflow" "approval-allow-list")) "list")
+    ((member key (list "turn-count" "last-at")) "number")
+    ((member key (list "archived" "merged-via-patch")) "flag")
+    (t "any")))
+
+(defun fikra-thread-value-kind-p (kind v)
+  "Whether V is a value of KIND (fikra-thread-field-kind)."
+  (cond
+    ((string= kind "string") (stringp v))
+    ((string= kind "list") (listp v))
+    ((string= kind "number") (numberp v))
+    ((string= kind "flag") (eq v t))
+    (t t)))
 
 (defun fikra-alist-object-p (parsed)
   "t when PARSED (a json-read result) is an OBJECT: a list whose every
@@ -588,8 +622,11 @@ current project's NON-archived threads."
                        "turn-count" "context-dir" "last-at" "status"
                        "merged-via-patch"))
       (let ((v (fikra-alist-get key alist)))
-        (if (not (null v))
-          (editor/keymaps/keymap-mutable-set! row key v))))
+        ;; The same rule as the loader: a value of another kind is left out, so a
+        ;; record on disk cannot make the thread list throw.
+        (if (and (not (null v)) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
+          (editor/keymaps/keymap-mutable-set! row key v)
+          nil)))
     row))
 
 (defun fikra-thread-row-for (id)

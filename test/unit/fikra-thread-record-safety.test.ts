@@ -106,13 +106,17 @@ describe("#298: a record whose context points at another project is not moved th
 });
 
 describe("#298: the load never throws on a readable record with a field of the wrong type", () => {
-  const wrong: [string, unknown, string, string][] = [
-    // field, the wrong value on disk, the default that must stay (type:value)
-    ["status", 42, "string", "idle"],
-    ["turn-count", "many", "number", "0"],
-    ["backend", 7, "nil", "null"],
-    ["archived", "yes", "nil", "null"],
-    ["trust", "x", "list", "[]"],
+  // Each field with a value of the wrong kind on disk.
+  const wrong: [string, unknown][] = [
+    ["status", 42],
+    ["turn-count", "many"],
+    ["backend", 7],
+    ["archived", "yes"],
+    ["trust", "x"],
+    ["workflow", 3],
+    ["last-at", "yesterday"],
+    ["merged-via-patch", "true"],
+    ["session-id", ["a", "b"]],
   ];
 
   test("red first: every field of the wrong type is ignored — the default stays, and nothing throws", async () => {
@@ -124,9 +128,11 @@ describe("#298: the load never throws on a readable record with a field of the w
     writeRecord(record(a), fields);
     const editor = await editorFor(a);
     expect(str(editor, "(fikra/thread/fikra-thread-init)").trim()).toBe("main");
-    for (const [field, , type, value] of wrong) {
-      const v = e(editor, `(fikra/thread/fikra-thread-field "${field}")`);
-      expect(`${v.type}:${JSON.stringify(v.value)}`, field).toBe(`${type}:${value}`);
+    // …and every field keeps the default a FRESH thread has.
+    const fresh = await editorFor(makeRepo("fikra-rec-fresh"));
+    e(fresh, "(fikra/thread/fikra-thread-init)");
+    for (const [field] of wrong) {
+      expect(shown(editor, field), field).toBe(shown(fresh, field));
     }
     expect(str(editor, '(fikra/thread/fikra-thread-field "root")')).toBe(a);
     // The editor goes on working on that thread.
