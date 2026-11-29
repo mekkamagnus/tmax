@@ -18,7 +18,9 @@
           fikra-ollama-scan-paths
           ;; r159: the examination is probed by the tests.
           fikra-ollama-outside-scan fikra-ollama-list-hash
-          fikra-ollama-report-outside-checkpoint)
+          fikra-ollama-report-outside-checkpoint
+          ;; r163: the decision after an edit's captures is probed by the tests.
+          fikra-ollama-edit-decide)
 
 ;; RFC-029 §8.1's RAW-API NATIVE LOOP (r108): a fikra-owned chat turn —
 ;; no CLI wrapper. The adapter hands the user's message here; this module
@@ -1830,11 +1832,11 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
         ;; overwrote this row's marker).
         (let ((act (fikra-ollama-act-mint))
               (pre-name nil)
-              ;; The file this edit will CHANGE, by its real name, taken
-              ;; BEFORE the write (the folder exists now): what the pair
-              ;; may name. nil when it cannot be known — the edit then
-              ;; gets no pair (below).
-              (identity (fikra-ollama-real-rel-path abs)))
+              ;; The file this edit CHANGES, by its real name — taken right
+              ;; before the write (set below) and asked for again after
+              ;; the capture. nil when it cannot be known: the edit then
+              ;; gets no pair.
+              (identity nil))
           ;; r161: the PRE capture — the revert target. One throw-safe
           ;; call; a failure leaves an event naming this action and the
           ;; stage, so the row can never show an unqualified ✓ for an
@@ -1842,6 +1844,11 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
           (setq pre-name (fikra-ollama-action-capture nil act "pre"))
           (if (not pre-name)
             (editor-set-status "Fikra: action checkpoint FAILED — the edit proceeds without a revert ref"))
+          ;; Right before the write, after the pre capture: the file the
+          ;; write will change. (Taken earlier, a link turned elsewhere
+          ;; between then and the write and turned back before the check
+          ;; made two equal answers name a file the write never touched.)
+          (setq identity (fikra-ollama-real-rel-path abs))
           (let ((written (condition-case nil
                           (progn (write-file-content abs content) t)
                           (error () nil))))
@@ -1871,25 +1878,14 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                   ;; the pair recorded the pre with itself.
                   ;; r162: an edit can account for exactly its own file —
                   ;; in git's form (no leading "./").
-                  ;; r163: …when the post tree HOLDS the file the write
-                  ;; changed. An ignored path, one inside a nested
-                  ;; repository, one under a nested .tmax; a link whose
-                  ;; target is any of those; a file gone before the check:
-                  ;; the captures succeed, the trees do not contain the
-                  ;; edit. It used to get a pair and an unqualified ✓ — and
-                  ;; its "revert" restored nothing of its own while
-                  ;; removing whatever else changed in the window.
-                  (let ((held-name (if post-name
-                                     (fikra-ollama-edit-held-name identity abs post-name)
-                                     nil)))
-                    (cond
-                      ((not post-name) nil)
-                      ((not held-name) (fikra-ollama-edit-not-held act path))
-                      ;; …under the file's real name, so the revert is the
-                      ;; precise one however the path was spelt — and with
-                      ;; the post that was checked, not one read from a
-                      ;; stash afterwards.
-                      (t (fikra-ollama-record-action-pair pre-name (list held-name) post-name)))))
+                  ;; r163: the pair only when BOTH captures succeeded (a
+                  ;; failed pre leaves nothing to revert to: its own
+                  ;; failure already qualified the row — r161), and then
+                  ;; by what the two trees hold: fikra-ollama-edit-decide.
+                  (cond
+                    ((not post-name) nil)
+                    ((not pre-name) nil)
+                    (t (fikra-ollama-edit-decide act path abs identity pre-name post-name))))
                 (fikra/event/fikra-event-emit
                   (list (list "kind" "tool-result") (list "ok" t)
                         (list "summary" (concat "wrote " path))))
@@ -1988,16 +1984,6 @@ existence the editor could not make sure of is never taken for good."
       (cdr posts)
       (cons (car posts) (fikra-ollama-remove-post post (cdr posts))))))
 
-;; r163: is the named path IN the tree, under git's own name for it?
-(defun fikra-ollama-tree-has-p (post-name rel)
-  (and (stringp rel) (> (length rel) 0)
-       (string= (string-trim (shell-command
-                (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
-                        " cat-file -e "
-                        (fikra/thread/fikra-thread-shq (concat post-name ":" rel))
-                        " >/dev/null 2>&1 && echo HELD || echo UNHELD")))
-                "HELD")))
-
 ;; r163: the file an edit of ABS (a path inside the working dir) CHANGES,
 ;; relative to the working dir by its real name — or nil when that cannot
 ;; be known. The file the write changes is not always the one the model
@@ -2041,20 +2027,111 @@ existence the editor could not make sure of is never taken for good."
       (substring real (length prefix) (length real))
       nil)))
 
-;; r163: the name under which the post tree HOLDS the edited FILE — or nil.
-;; IDENTITY is what the edit was to change (fikra-ollama-real-rel-path,
-;; taken before the write). It is the answer, and nothing else is: it is
-;; asked for again now — a file removed or a link turned elsewhere between
-;; the write and this check no longer is that file — and the post tree must
-;; hold it. An ignored path, one inside a nested repository, one under a
-;; nested .tmax, an identity that could not be known: nil. The checkpoint's
-;; view cannot hold those: the capture succeeds, the tree just does not
-;; contain the edit.
-(defun fikra-ollama-edit-held-name (identity abs post-name)
-  (cond ((not identity) nil)
-        ((not (string= identity (fikra-ollama-real-rel-path abs))) nil)
-        ((fikra-ollama-tree-has-p post-name identity) identity)
-        (t nil)))
+;; r163: one entry of a tree as git lists it — "<mode> <type> <sha>",
+;; before the tab — "" when the tree has no such path, and nil when git
+;; could not be asked (the probe did not run through). A probe that
+;; failed is unknown: it is never taken for a file that is there, nor for
+;; one that is absent.
+(defun fikra-ollama-tree-probed-p (lines)
+  "Whether PROBED is one of LINES (the command's last word)."
+  (if (and (listp lines) (> (length lines) 0))
+    (if (and (stringp (car lines)) (string= (string-trim (car lines)) "PROBED"))
+      t
+      (fikra-ollama-tree-probed-p (cdr lines)))
+    nil))
+
+(defun fikra-ollama-tree-entry (ref rel)
+  (let* ((out (shell-command
+                (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
+                        " ls-tree " (fikra/thread/fikra-thread-shq ref)
+                        " -- " (fikra/thread/fikra-thread-shq rel)
+                        " 2>/dev/null && echo PROBED")))
+         (lines (if (stringp out) (string-split out (hex-decode "0a")) nil)))
+    (if (and (listp lines)
+             (> (length lines) 0)
+             (fikra-ollama-tree-probed-p lines))
+      ;; Everything before the tab of the first line — "" when the first
+      ;; line is the probe's own word: there is no entry.
+      (let ((first (car lines)))
+        (if (and (stringp first)
+                 (> (length first) 0)
+                 (not (string= (string-trim first) "PROBED")))
+          (let ((tab (string-match (hex-decode "09") first)))
+            (if (and (numberp tab) (> tab 0))
+              (substring first 0 tab)
+              (string-trim first)))
+          ""))
+      nil)))
+
+;; r163: THE VERDICT on an edit, from the two trees — (list "held" <file>)
+;; | "unchanged" | "not-held":
+;;   held       the identity taken before the write is the file's real
+;;              name still; the post tree holds it; and its entry DIFFERS
+;;              between the two trees (a new file, other content, another
+;;              mode). The pair will name it, and its revert restores
+;;              exactly it;
+;;   unchanged  all of that, but the entry is the same in both trees: the
+;;              edit changed nothing a tree can see. There is nothing to
+;;              revert — and a pair would have had its revert fall back to
+;;              the whole window (grading round 2: an edit that wrote a
+;;              file's existing content undid a foreign file);
+;;   not-held   anything else: the file cannot be named now (gone, a link
+;;              turned elsewhere); the post tree does not hold it (an
+;;              ignored path, a nested repository, a nested .tmax, a link
+;;              to any of those); or git could not be asked about a tree —
+;;              what is not known is never held, and never "unchanged".
+;; TOTAL: no answer here is passed to a function that needs another kind
+;; (grading round 2: a nil identity reached string=, a throw).
+(defun fikra-ollama-edit-verdict (identity abs pre post)
+  (let ((now (if identity (fikra-ollama-real-rel-path abs) nil)))
+    (if (not (and (stringp identity) (stringp now) (string= identity now)))
+      "not-held"
+      (let ((after (fikra-ollama-tree-entry post identity))
+            (before (if pre (fikra-ollama-tree-entry pre identity) nil)))
+        (cond
+          ((not (stringp after)) "not-held")
+          ((= (length after) 0) "not-held")
+          ((not (stringp before)) "not-held")
+          ((string= after before) "unchanged")
+          (t (list "held" identity)))))))
+
+;; r163: the edit changed nothing a tree can see: said on the row and on
+;; the status line; no pair (there is nothing its revert could restore).
+(defun fikra-ollama-edit-unchanged (act path)
+  (fikra/event/fikra-event-emit
+    (list (list "kind" "checkpoint-error")
+          (list "reason"
+            (concat "this edit changed nothing — the file holds what it held: " path))
+          (list "qual" "changed nothing")
+          (list "act" act)))
+  (editor-set-status
+    (concat "Fikra: this edit changed nothing — there is nothing to revert (" path ")")))
+
+;; r163: the checkpoint could not be verified for this edit: said, and
+;; nothing is recorded.
+(defun fikra-ollama-edit-unverified (act path)
+  (fikra/event/fikra-event-emit
+    (list (list "kind" "checkpoint-error")
+          (list "reason"
+            (concat "the checkpoint of this edit could not be verified — it is not revertable: " path))
+          (list "qual" "not verified")
+          (list "act" act)))
+  (editor-set-status
+    (concat "Fikra: this edit's checkpoint could NOT be verified — it is not revertable (" path ")")))
+
+;; r163: THE DECISION, after both captures: the verdict, and what follows
+;; from it. TOTAL: the post capture has been taken when this runs — its
+;; marker is on the row — so whatever fails from here on is SAID on the
+;; action; it never throws past it, and never leaves the mark unqualified.
+(defun fikra-ollama-edit-decide (act path abs identity pre post)
+  (condition-case nil
+    (let ((verdict (fikra-ollama-edit-verdict identity abs pre post)))
+      (cond
+        ((and (listp verdict) (> (length verdict) 1) (string= (car verdict) "held"))
+          (fikra-ollama-record-action-pair pre (list (car (cdr verdict))) post))
+        ((string= verdict "unchanged") (fikra-ollama-edit-unchanged act path))
+        (t (fikra-ollama-edit-not-held act path))))
+    (error () (fikra-ollama-edit-unverified act path))))
 
 ;; r163: the edit is kept, and said to be what it is — not revertable.
 ;; No pair is recorded: there is nothing its revert could restore, and a
