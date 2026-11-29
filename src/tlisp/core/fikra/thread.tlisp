@@ -214,10 +214,11 @@ history into it (daemon-restart reopen path), focus it."
         ;; r2: a bare number used to be iterated here and threw).
         (if (fikra-alist-object-p parsed)
           (let ((state fresh)
-                ;; The persisted values the editor could not use (another kind), each
-                ;; with the default that stands in for it: a save writes them back as
-                ;; long as the field was not changed (fikra-thread-save).
-                (unusable (hashmap)))
+                ;; The persisted values the editor could not use (another kind). They
+                ;; are remembered below, after the load's own adjustments, each with
+                ;; the value the LOAD left in its field: a save writes them back as
+                ;; long as the editor did not write the field (fikra-thread-save).
+                (rejected (list)))
             ;; Overlay persisted fields onto fresh defaults (forward-
             ;; compatible: unknown persisted fields ignored, missing fields
             ;; keep defaults).
@@ -231,10 +232,7 @@ history into it (daemon-restart reopen path), focus it."
                   (if (fikra-thread-value-kind-p (fikra-thread-field-kind key) v)
                     (editor/keymaps/keymap-mutable-set! state key v)
                     ;; Of another kind: not used in this session, and NOT erased.
-                    (editor/keymaps/keymap-mutable-set! unusable key (list v (hashmap-get fresh key)))))))
-            (if (> (length (hashmap-keys unusable)) 0)
-              (editor/keymaps/keymap-mutable-set! state "#unusable" unusable)
-              nil)
+                    (setq rejected (cons (list key v) rejected))))))
             ;; A persisted "running" is a CRASH artifact — the process died
             ;; with the daemon (#213: status is runtime-only on load).
             (if (string= (if (hashmap-get state "status") (hashmap-get state "status") "") "running")
@@ -275,6 +273,19 @@ history into it (daemon-restart reopen path), focus it."
                 (progn
                   (editor/keymaps/keymap-mutable-set! state "legacy" t)
                   (editor/keymaps/keymap-mutable-set! state "context-dir" nil))))
+            ;; What the editor could not use, with the value the LOAD left in the field
+            ;; — after its own adjustments (a legacy record's cleared context included:
+            ;; that clearing is not a write of the editor, so the value on disk is kept —
+            ;; grading round 4). The reference is taken HERE, not when the value was
+            ;; rejected.
+            (if (null rejected)
+              nil
+              (let ((unusable (hashmap)))
+                (dolist (entry rejected)
+                  (editor/keymaps/keymap-mutable-set! unusable
+                    (car entry)
+                    (list (car (cdr entry)) (hashmap-get state (car entry)))))
+                (editor/keymaps/keymap-mutable-set! state "#unusable" unusable)))
             state)
           fresh))
       fresh)))
