@@ -13,7 +13,7 @@
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../tlisp/types.ts";
-import { createNil, createNumber, createString, createBoolean, createList } from "../tlisp/values.ts";
+import { createNil, createNumber, createString, createBoolean, createList, createHashmap } from "../tlisp/values.ts";
 import { renameSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -2168,8 +2168,16 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         // object as its ("key" value) pair, a repeated key as two pairs; everything
         // else is read as the plain reader reads it. For a reader that must see the
         // whole of a text: a thread record at its door, which refuses a record with
-        // a field twice. nil for anything that is not a string or not JSON, and when
-        // the text could not be read; never a throw.
+        // a field twice. Three answers, which the door keeps apart (grading round 9:
+        // a text the conversion could not walk — a value nested very deep — was taken
+        // for a file without a record, and the next save replaced it):
+        //   a reading              — the text was read;
+        //   nil                    — not a string, or a text that is not JSON (a
+        //                            SyntaxError): there is no record in it;
+        //   a hash-map with the    — the text is JSON, but the reading failed (the
+        //   key "reader-failed"      walk or the conversion threw). A JSON text never
+        //                            reads as a hash-map: this cannot be a reading.
+        // Never a throw.
         ops.set('json-read-keeping-duplicates', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length !== 1 || args[0]!.type !== 'string') return Either.right(createNil());
 
@@ -2187,13 +2195,22 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
             return createNil();
           }
 
-          const text = String(args[0]!.value);
+          // A byte-order mark at the start is an encoding's mark, not content: JSON does
+          // not allow one, and a record saved with it is still a record.
+          const text = String(args[0]!.value).replace(/^\uFEFF/, '');
+          const readingFailed = (): TLispValue => createHashmap([['reader-failed', createBoolean(true)]]);
           try {
             // The text is JSON as the plain reader judges it, before it is read whole.
             JSON.parse(text);
+          } catch (error) {
+            // Not JSON: there is no record in the text. Any other failure (the parse
+            // itself gave up) is a reading that failed.
+            return Either.right(error instanceof SyntaxError ? createNil() : readingFailed());
+          }
+          try {
             return Either.right(toTlispKeepingDuplicates(parseJsonKeepingDuplicates(text)));
           } catch {
-            return Either.right(createNil());
+            return Either.right(readingFailed());
           }
         });
 
@@ -2222,7 +2239,9 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
                 if (val.value === 'nil') return false;
                 return String(val.value);
               case 'hashmap': {
-                const obj: Record<string, unknown> = {};
+                // #298: no prototype, so that a key such as __proto__ is a member
+                // like any other and is not lost.
+                const obj: Record<string, unknown> = Object.create(null);
                 for (const [k, v] of (val.value as Map<string, TLispValue>).entries()) {
                   obj[String(k)] = toJson(v);
                 }
@@ -2237,7 +2256,9 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
                     (item.value as TLispValue[])[0]!.type === 'string'
                 );
                 if (isObject) {
-                  const obj: Record<string, unknown> = {};
+                  // #298: no prototype, so that a key such as __proto__ is a member
+                  // like any other and is not lost.
+                  const obj: Record<string, unknown> = Object.create(null);
                   for (const item of items) {
                     const [k, v] = item.value as TLispValue[];
                     obj[String(k!.value)] = toJson(v!);

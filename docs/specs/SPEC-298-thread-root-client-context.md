@@ -49,13 +49,24 @@ ADR-0292.)
   daemon started in A serving a client in B, where B has pre-fix
   threads), the old rule moved B's thread onto A's root, and the next
   save overwrote A's own same-named record — every project has a `main`.
-- A record is **an object or nothing**. One that did not parse to a JSON
-  object is unreadable and becomes a fresh default in place: empty, not
-  JSON, a bare number, an array with entries, or not text at all (invalid
-  UTF-8, an unreadable file, a directory in its place). It recovers in
-  place on the next save — the rule of the issue. The load never throws on
-  a record. (The JSON reader gives the empty list for `[]` and for `{}`
-  alike: both are an object with no fields.)
+- **The outcomes of reading a file, and what becomes of the file** (the
+  review of 2026-11-29, round 9). The load never throws on a record. A
+  read that is not certain is never a proof that there is nothing to keep:
+
+  | What was found | What the door answers | The file |
+  |---|---|---|
+  | no file | — | a fresh record may be written |
+  | a text that is not JSON | no record | replaced by the next save |
+  | a text that was read and holds no object: empty, a bare value, an array with entries | no record | replaced by the next save |
+  | the text could not be obtained: not UTF-8, a file the editor may not read, a directory in its place | unusable | **kept** |
+  | JSON, but the reading failed (a value nested deeper than the reader converts) | unusable | **kept** |
+  | a known field twice, or of another shape | unusable | **kept** |
+  | sound | usable | the editor saves its state there |
+
+  "No record" is the rule of the issue: such a text holds nothing to keep,
+  and the thread recovers in place. Everything the editor could not
+  inspect is kept as it is. (The JSON reader gives the empty list for `[]`
+  and for `{}` alike: both are an object with no fields.)
 - **ONE VALIDATOR AT ONE DOOR** (the user's decision of 2026-11-29).
   Every thread record passes through one function when it enters the
   editor, `fikra-thread-record-open` — the loader (`fikra-thread-load`,
@@ -70,8 +81,8 @@ ADR-0292.)
 
   | Shape of the value | Fields |
   |---|---|
-  | a string | `id`, `context-dir`, `backend`, `session-id`, `runtime-mode`, `worktree`, `worktree-base`, `interaction`, `workflow`, `status` |
-  | a number | `turn-count`, `last-at` |
+  | a string | `id`, `context-dir`, `backend`, `session-id`, `runtime-mode`, `worktree`, `worktree-base`, `interaction`, `workflow` |
+  | a finite number | `turn-count`, `last-at` |
   | a flag: `true`, `false`, or the string `"true"` / `"false"` | `archived`, `merged-via-patch` |
   | one of the five states of a thread: `idle`, `running`, `error`, `interrupted`, `confirming` | `status` |
   | a list of strings | `trust` |
@@ -82,6 +93,16 @@ ADR-0292.)
   the state machine knows five states and refuses a transition from any
   other, so a record with another status is refused, and the setter does
   not write one.
+- **Every accepted value survives the editor's own writer.** A value of a
+  field's shape that the writer cannot carry back is not a value of the
+  field: a number out of range (`1e400`) reads as infinity and would be
+  written back as null, so the row says a finite number. What is held is
+  the form the file carries: the two zeros are one zero; an allow-list
+  entry is held as the list of (key value) pairs a reload gives, whether
+  it came from a record or was made as a hash-map; a flag is held as t or
+  nil. One function converts (`fikra-thread-value-normalize`), and the
+  door and the setter both call it. The writer (`json-encode`) builds its
+  objects without a prototype, so a key such as `__proto__` is written.
 - **A field twice is refused.** A field the editor knows that is written
   twice — in the record, or a key twice inside one of its entries — makes
   the record unusable, whatever the two values are: two good ones, a good
@@ -95,7 +116,12 @@ ADR-0292.)
   of a repeated key; it cannot show the other. The door therefore reads
   with `json-read-keeping-duplicates` (a new primitive): the same reading,
   with every member of an object as its (key value) pair and a repeated
-  key as two pairs. The door stands on that one tree. It does not stand on
+  key as two pairs. That reader has three answers, and the door keeps them
+  apart: a reading; nil for a text that is not JSON; and a hash-map with
+  the key `reader-failed` for a JSON text the reading failed on — no JSON
+  text reads as a hash-map. A byte-order mark at the start of the text is
+  the encoding's, not the record's: the door's reader looks past it, so a
+  record saved with one is a record. The door stands on that one tree. It does not stand on
   two descriptions of the record at once (the text's keys beside the
   tree's pairs): the two disagree about where a key sits when the record,
   or a value, is an array of pairs — an array is not an object and has no
@@ -196,7 +222,7 @@ fresh under the new context.
 **A record's context always resolves to the record's own root.** When the
 record is found under another project's root, the load is seeded with a
 context that resolves to that root, never the current one. A readable
-record carries its own `context-dir`, which wins. An **unreadable** one
+record carries its own `context-dir`, which wins. One with **no record**
 falls back to a fresh default: it recovers in place, under the root it was
 found at — and an **unusable** one gets the fresh record the same way,
 with that root for its context; nothing is saved to it. Seeding the
@@ -207,8 +233,9 @@ current context, as before.
 
 Whatever its shape, a record reached this way is never moved and never
 throws: a legacy one stays under the root it was found at, one whose
-context directory is gone stays there too, one that is not an object
-recovers in place, and one with a field of another shape is left as it
+context directory is gone stays there too, one with no record in its text
+recovers in place, and one that is unusable — a field of another shape, a
+text that could not be obtained, a reading that failed — is left as it
 is. The same holds on the current-root path — the loader
 is one function, and its rules do not depend on how the record was found.
 
@@ -233,7 +260,7 @@ is one function, and its rules do not depend on how the record was found.
       nothing minted under the new context); a genuinely new thread is
       still born in the current context; the current project's own
       same-named thread takes precedence
-- [x] Residual 2, unreadable record: a record that cannot be read, found
+- [x] Residual 2, no record: a record whose text holds no object, found
       under an established root, recovers with a context that resolves to
       that root — in memory, after a save, and after a restart; nothing is
       minted under the current context. The same record under the current
@@ -244,7 +271,19 @@ is one function, and its rules do not depend on how the record was found.
 - [x] The thread list, the row loader and the workflow lookup survive
       records that are not objects and records that cannot be read as
       text (invalid UTF-8, unreadable, a directory in place of the file),
-      on the current root and after a switch to another project's thread
+      on the current root and after a switch to another project's thread —
+      and such a file is KEPT: nothing is saved over it
+- [x] THE OUTCOMES OF READING A FILE: each one through every door — a
+      text that is not JSON and one that holds no object are replaced; a
+      file whose text could not be obtained, a JSON text whose reading
+      failed (a value nested deeper than the reader converts, under an
+      unknown field and under a known one) and a record with a bad field
+      are kept byte for byte
+- [x] VALUES THE WRITER CANNOT CARRY BACK: a number out of range, in both
+      directions, is refused for every field at the door and by the
+      setter; the two zeros are one; an entry with a `__proto__` key, a
+      lone surrogate, or the empty string for key and value is taken and
+      read back as it was held; an entry is held in one form
 - [x] ONE DOOR: every field against every shape, through the validator
       alone and through each door (the loader, the lazy load under an
       established root, the row loader, the archive lookup); every reader
@@ -257,7 +296,7 @@ is one function, and its rules do not depend on how the record was found.
       is refused too, in each form of the record. A key twice under an
       unknown field is not, at any level and in each form
 - [x] THE WHOLE MATRIX: every field against every shape, ALONE, through
-      every door — 16 fields × 30 shapes; then every reader, the thread
+      every door — 16 fields × 34 shapes; then every reader, the thread
       list and every writer are called; a refused record is byte for byte
       as it was, a taken one reads back as what the editor holds, and no
       other file changed
