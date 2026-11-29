@@ -4949,6 +4949,240 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(readFileSync(join(process.cwd(), "Case163.txt"), "utf8")).toBe("OLD\n");
   }, 90000);
 
+  // ── grading round 1 of this review: a KNOWN real name is the answer ──
+  // The first cut of this review asked for the real name first and then,
+  // when the tree did not hold it, for the model's spelling anyway. For a
+  // link whose TARGET the checkpoint cannot hold, git "holds" the link.
+  const REVERT = "(fikra/backend-ollama/fikra-ollama-revert-latest-action)";
+  const statusOf = (ed2: Editor) => String(e(ed2, "(editor-status)").value);
+  const inRepo = (...parts: string[]): string => join(process.cwd(), ...parts);
+  /** An edit as the model makes it, waited for until its row carries MARKER. */
+  const editAndWait = async (ed2: Editor, id: number, path: string, content: string, marker: string): Promise<void> => {
+    fireEdit(ed2, id, path, content);
+    await until(ed2, "(buffer-text)", marker, 120);
+    await settleRefireFrom(ed2, String(id), "done");
+    expect(await untilStatus(ed2, "idle", 80)).toBe("idle");
+  };
+  /** The rule for one edit the checkpoint cannot hold: said, not recorded, nothing reverted. */
+  const expectNotHeld = (ed2: Editor, spelled: string): void => {
+    const row = rowOf(ed2, spelled);
+    expect(row, spelled).toContain("— not held]");
+    expect(row, spelled).not.toContain("✓]");
+    expect(noPairRecorded()).toBe("");
+    e(ed2, REVERT);
+    expect(statusOf(ed2)).toContain("no action");
+  };
+
+  test("an edit through a link whose TARGET is ignored: not held — no pair, and the foreign file of the window survives (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163d.txt", async () => {
+      const ed = await armed();
+      appendFileSync(inRepo(".gitignore"), "secret163b.txt\n");
+      writeFileSync(inRepo("secret163b.txt"), "OLD\n");
+      execFileSync("ln", ["-s", "secret163b.txt", "link163i.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a link to an ignored file")');
+      await editAndWait(ed, 805, "link163i.txt", "VIA-LINK\n", "not held");
+      expect(readFileSync(inRepo("secret163b.txt"), "utf8")).toBe("VIA-LINK\n");
+      expectNotHeld(ed, "link163i.txt");
+      // The edit stands, the link is intact — and so does the file that appeared in the window.
+      expect(readFileSync(inRepo("secret163b.txt"), "utf8")).toBe("VIA-LINK\n");
+      expect(readlinkSync(inRepo("link163i.txt"))).toBe("secret163b.txt");
+      expect(readFileSync(inRepo("foreign163d.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
+  test("through a link to a file inside a nested repository, under a nested .tmax, and down a chain of links to an ignored file: not held (r163)", async () => {
+    const ed = await armed();
+    appendFileSync(inRepo(".gitignore"), "secret163c.txt\n");
+    // A link to a file inside a nested repository.
+    const nested = inRepo("nested163r");
+    mkdirSync(nested);
+    execFileSync("git", ["init", "-q"], { cwd: nested });
+    writeFileSync(inRepo("nested163r", "inner.txt"), "INNER\n");
+    execFileSync("git", ["add", "-A"], { cwd: nested });
+    execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: nested });
+    execFileSync("ln", ["-s", "nested163r/inner.txt", "link163n.txt"]);
+    e(ed, '(fikra/chat/fikra-turn-send "edit through a link into a nested repo")');
+    await editAndWait(ed, 806, "link163n.txt", "EDITED\n", "not held");
+    expect(rowOf(ed, "link163n.txt")).toContain("— not held]");
+    expect(readFileSync(inRepo("nested163r", "inner.txt"), "utf8")).toBe("EDITED\n");
+    // A link to a file under a nested .tmax. (The target exists: an edit through a
+    // link whose target is not there is refused before anything is written.)
+    mkdirSync(inRepo("sub163r", ".tmax"), { recursive: true });
+    writeFileSync(inRepo("sub163r", ".tmax", "in.txt"), "IN\n");
+    execFileSync("ln", ["-s", "sub163r/.tmax/in.txt", "link163t.txt"]);
+    e(ed, '(fikra/chat/fikra-turn-send "edit through a link under a nested tmax")');
+    await editAndWait(ed, 807, "link163t.txt", "UNDER\n", "[ckpt main/2");
+    expect(rowOf(ed, "link163t.txt")).toContain("— not held]");
+    expect(readFileSync(inRepo("sub163r/.tmax/in.txt"), "utf8")).toBe("UNDER\n");
+    // A chain of two links to an ignored file.
+    writeFileSync(inRepo("secret163c.txt"), "OLD\n");
+    execFileSync("ln", ["-s", "secret163c.txt", "link163c1.txt"]);
+    execFileSync("ln", ["-s", "link163c1.txt", "link163c2.txt"]);
+    e(ed, '(fikra/chat/fikra-turn-send "edit down a chain of links")');
+    await editAndWait(ed, 808, "link163c2.txt", "CHAINED\n", "[ckpt main/3-a2");
+    expect(rowOf(ed, "link163c2.txt")).toContain("— not held]");
+    // None of the three is recorded, and nothing is reverted.
+    expect(noPairRecorded()).toBe("");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("no action");
+    expect(readFileSync(inRepo("nested163r", "inner.txt"), "utf8")).toBe("EDITED\n");
+    expect(readFileSync(inRepo("sub163r/.tmax/in.txt"), "utf8")).toBe("UNDER\n");
+    expect(readFileSync(inRepo("secret163c.txt"), "utf8")).toBe("CHAINED\n");
+  }, 120000);
+
+  test("through a folder link and two file links to a HELD file: held by that file, reverted precisely, the foreign file survives (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163e.txt", async () => {
+      const ed = await armed();
+      mkdirSync(inRepo("reald163"));
+      writeFileSync(inRepo("reald163", "target.txt"), "OLD\n");
+      // The path the model spells: a folder link, then a file link, then another.
+      execFileSync("ln", ["-s", "target.txt", inRepo("reald163", "step1.txt")]);
+      execFileSync("ln", ["-s", "reald163/step1.txt", "linkd163d.txt"]);
+      execFileSync("ln", ["-s", "reald163", "linkd163"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit down links to a held file")');
+      await editAndWait(ed, 809, "linkd163/step1.txt", "NEW\n", "[ckpt main/1-a2");
+      expect(readFileSync(inRepo("reald163", "target.txt"), "utf8")).toBe("NEW\n");
+      const row = rowOf(ed, "linkd163/step1.txt");
+      expect(row).toContain("[ckpt main/1-a2 ✓]");
+      expect(row).not.toContain("not held");
+      // The pair names the file that changed.
+      expect(noPairRecorded()).toMatch(/ [0-9a-f]+$/);
+      expect(Buffer.from(noPairRecorded().trim().split(" ")[2]!, "hex").toString("utf8")).toBe("reald163/target.txt");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("action reverted");
+      expect(readFileSync(inRepo("reald163", "target.txt"), "utf8")).toBe("OLD\n");
+      expect(readlinkSync(inRepo("reald163", "step1.txt"))).toBe("target.txt");
+      expect(readlinkSync(inRepo("linkd163d.txt"))).toBe("reald163/step1.txt");
+      expect(readlinkSync(inRepo("linkd163"))).toBe("reald163");
+      expect(readFileSync(inRepo("foreign163e.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
+  test("an edit whose spelling differs in case from the tracked name: held by the real name, reverted precisely, the foreign file survives (r163)", async () => {
+    await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163f.txt", async () => {
+      const ed = await armed();
+      writeFileSync(inRepo("Tracked163.txt"), "OLD\n");
+      execFileSync("git", ["add", "Tracked163.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit with another case")');
+      await editAndWait(ed, 810, "tracked163.txt", "NEW-CASE\n", "[ckpt main/1-a2");
+      expect(readFileSync(inRepo("Tracked163.txt"), "utf8")).toBe("NEW-CASE\n");
+      expect(rowOf(ed, "tracked163.txt")).toContain("[ckpt main/1-a2 ✓]");
+      expect(Buffer.from(noPairRecorded().trim().split(" ")[2]!, "hex").toString("utf8")).toBe("Tracked163.txt");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("action reverted");
+      expect(readFileSync(inRepo("Tracked163.txt"), "utf8")).toBe("OLD\n");
+      expect(readFileSync(inRepo("foreign163f.txt"), "utf8")).toContain("FOREIGN-163");
+    });
+  }, 90000);
+
+  test("a link turned elsewhere between the write and the check: the edit is not held — the file first written is never named by a guess (r163)", async () => {
+    // The post capture's own hook runs after the tree was taken and before the
+    // check: the link now points at ANOTHER file, which the tree holds unchanged.
+    await withRefHook("refs/fikra/main/1-a2", "ln -sfn b163.txt link163r.txt", async () => {
+      const ed = await armed();
+      writeFileSync(inRepo("a163.txt"), "A\n");
+      writeFileSync(inRepo("b163.txt"), "B\n");
+      execFileSync("ln", ["-s", "a163.txt", "link163r.txt"]);
+      e(ed, '(fikra/chat/fikra-turn-send "edit through a link that moves")');
+      await editAndWait(ed, 811, "link163r.txt", "NEW\n", "not held");
+      expect(rowOf(ed, "link163r.txt")).toContain("— not held]");
+      // The write went to the file the link named when it was made.
+      expect(readFileSync(inRepo("a163.txt"), "utf8")).toBe("NEW\n");
+      expect(readFileSync(inRepo("b163.txt"), "utf8")).toBe("B\n");
+      expect(readlinkSync(inRepo("link163r.txt"))).toBe("b163.txt");
+      expect(noPairRecorded()).toBe("");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("no action");
+    });
+  }, 90000);
+
+  test("guard: an edit through a link whose target is not there is REFUSED before anything is written — nothing is made, nothing is recorded (r163)", async () => {
+    // The containment check stops it (round 133): there is no write to hold. The rule of
+    // this review has no case here, and that is the point: no file appears behind a
+    // dangling link, and no action is offered.
+    const ed = await armed();
+    execFileSync("ln", ["-s", "made163.txt", "dangling163.txt"]);
+    e(ed, '(fikra/chat/fikra-turn-send "edit through a link to a file that is not there")');
+    fireEdit(ed, 812, "dangling163.txt", "MADE\n");
+    await until(ed, "(buffer-text)", "REFUSED", 120);
+    await settleRefireFrom(ed, "812", "done");
+    expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+    expect(existsSync(inRepo("made163.txt"))).toBe(false);
+    expect(readlinkSync(inRepo("dangling163.txt"))).toBe("made163.txt");
+    expect(noPairRecorded()).toBe("");
+  }, 90000);
+
+  // ── grading round 1 of this review: a thread's saved actions are read when THAT
+  // thread is first asked — never only when the whole shared stack is empty ──
+  /** A second thread's saved action, by the module's own recipe: two trees (the
+   *  working dir without and with the file), a pre and a post ref under the thread's
+   *  name, and the pair line in the thread's actions.jsonl. */
+  const savedActionOf = (ed2: Editor, thread: string, path: string, content: string): void => {
+    const index = join(mkdtempSync(join(tmpdir(), "p163-index-")), "index");
+    const withIndex = (args: string[]): string => execFileSync("git", args, { encoding: "utf8", env: { ...process.env, GIT_INDEX_FILE: index } }).trim();
+    const tree = (): string => {
+      withIndex(["read-tree", "HEAD"]);
+      withIndex(["add", "-A", "--", "."]);
+      return withIndex(["write-tree"]);
+    };
+    const preTree = tree();
+    const preCommit = execFileSync("git", ["commit-tree", preTree, "-m", "pre"], { encoding: "utf8" }).trim();
+    writeFileSync(inRepo(path), content);
+    const postTree = tree();
+    const postCommit = execFileSync("git", ["commit-tree", postTree, "-m", "post"], { encoding: "utf8" }).trim();
+    execFileSync("git", ["update-ref", `refs/fikra/${thread}/1-a1`, preCommit]);
+    execFileSync("git", ["update-ref", `refs/fikra/${thread}/1-a2`, postCommit]);
+    mkdirSync(inRepo(".tmax", "fikra", "threads", thread), { recursive: true });
+    writeFileSync(inRepo(".tmax", "fikra", "threads", thread, "actions.jsonl"), `refs/fikra/${thread}/1-a2 refs/fikra/${thread}/1-a1 ${hex(path)}\n`);
+  };
+
+  test("after a restart, a thread finds its own saved action although another thread's is still in memory (r163)", async () => {
+    const ed = await armed();
+    // An action on main (a real one)…
+    e(ed, '(fikra/chat/fikra-turn-send "an edit on main, then a restart")');
+    await editAndWait(ed, 813, "h163-main.txt", "MAIN\n", "[ckpt main/1-a2");
+    // …and one saved for fix-1.
+    savedActionOf(ed, "fix-1", "h163-fix.txt", "FIX\n");
+    // A later write on main's own file: its revert will refuse, and the action stays pending.
+    writeFileSync(inRepo("h163-main.txt"), "LATER\n");
+    // The restart.
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+    e(ed, '(fikra/thread/fikra-thread-focus "main")');
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("REFUSED");
+    // fix-1's first attempt finds fix-1's action, and reverts it.
+    e(ed, '(fikra/thread/fikra-thread-focus "fix-1")');
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo("h163-fix.txt"))).toBe(false);
+    // …and main's is still pending: with the later write gone, it reverts.
+    rmSync(inRepo("h163-main.txt"));
+    e(ed, '(fikra/thread/fikra-thread-focus "main")');
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo("h163-main.txt"))).toBe(false);
+    // Neither is offered twice.
+    e(ed, '(fikra/thread/fikra-thread-focus "fix-1")');
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("no action");
+  }, 90000);
+
+  test("a saved-actions file that cannot be read is not taken for empty: it is said, and read again once it can be (r163)", async () => {
+    const ed = await armed();
+    e(ed, '(fikra/chat/fikra-turn-send "an edit, a restart, an unreadable history")');
+    await editAndWait(ed, 814, "h163-unread.txt", "UNREAD\n", "[ckpt main/1-a2");
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+    const file = inRepo(".tmax", "fikra", "threads", "main", "actions.jsonl");
+    chmodSync(file, 0o000);
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("could not be read");
+    expect(existsSync(inRepo("h163-unread.txt"))).toBe(true);
+    chmodSync(file, 0o644);
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
+    expect(existsSync(inRepo("h163-unread.txt"))).toBe(false);
+  }, 90000);
+
   // ── FOR_9 item 2: every DISPLAYED action ref is checked against its
   // own git tree — DELAYED (an async bash holds the round between two
   // edits, so its marker lands after the first edit's and before the
