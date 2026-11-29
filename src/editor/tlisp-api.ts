@@ -81,7 +81,7 @@ import { createOccurOps } from "./api/occur-ops.ts";
 import { createProjectOps } from "./api/project-ops.ts";
 import { createShellOps } from "./api/shell-ops.ts";
 import { TerminalManager } from "../core/terminal-manager.ts";
-import { jsonDuplicateKeys } from "../core/json-duplicate-keys.ts";
+import { JsonMembers, parseJsonKeepingDuplicates } from "../core/json-keeping-duplicates.ts";
 import { createComintOps, ComintManager } from "./api/comint-ops.ts";
 import { createSnippetOps, SnippetManager } from "./api/snippet-ops.ts";
 import { reportCallbackResult } from "./error-report.ts";
@@ -2162,21 +2162,36 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           }
         });
 
-        // #298: the keys a JSON text writes twice, each as the list of keys that lead
-        // to it from the root (an array adds nothing: ("approval-allow-list" "tool")).
-        // JSON.parse keeps the last value of a repeated key, so json-read-from-string
-        // cannot show the others. A reader that must see the whole of a text (a thread
-        // record at its door) asks this first. nil when no key is twice, and for
-        // anything that is not a string or not JSON; never a throw.
-        ops.set('json-duplicate-keys', (args: TLispValue[]): Either<AppError, TLispValue> => {
+        // #298: the same reading as json-read-from-string, whole. JSON.parse keeps
+        // the LAST member of a key that is written twice, so the plain reader shows
+        // one value where the text has two. This reader gives every member of an
+        // object as its ("key" value) pair, a repeated key as two pairs; everything
+        // else is read as the plain reader reads it. For a reader that must see the
+        // whole of a text: a thread record at its door, which refuses a record with
+        // a field twice. nil for anything that is not a string or not JSON, and when
+        // the text could not be read; never a throw.
+        ops.set('json-read-keeping-duplicates', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length !== 1 || args[0]!.type !== 'string') return Either.right(createNil());
+
+          function toTlispKeepingDuplicates(val: unknown): TLispValue {
+            if (val instanceof JsonMembers) {
+              const pairs = val.members.map(([key, member]) =>
+                createList([createString(key), toTlispKeepingDuplicates(member)]));
+              return createList(pairs);
+            }
+            if (Array.isArray(val)) return createList(val.map(toTlispKeepingDuplicates));
+            if (val === null || val === undefined) return createNil();
+            if (typeof val === 'boolean') return createBoolean(val);
+            if (typeof val === 'number') return createNumber(val);
+            if (typeof val === 'string') return createString(val);
+            return createNil();
+          }
+
           const text = String(args[0]!.value);
           try {
+            // The text is JSON as the plain reader judges it, before it is read whole.
             JSON.parse(text);
-            const paths = jsonDuplicateKeys(text);
-            return Either.right(paths.length === 0
-              ? createNil()
-              : createList(paths.map((path) => createList(path.map((key) => createString(key))))));
+            return Either.right(toTlispKeepingDuplicates(parseJsonKeepingDuplicates(text)));
           } catch {
             return Either.right(createNil());
           }

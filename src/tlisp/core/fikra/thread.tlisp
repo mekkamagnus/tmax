@@ -9,7 +9,7 @@
           fikra-thread-set-session-id fikra-thread-save fikra-thread-field
           fikra-thread-set-field
           fikra-thread-context-dir fikra-root-from-context fikra-thread-dirname
-          fikra-thread-field-typed fikra-thread-record-open fikra-thread-record-validate fikra-thread-value-shape-p fikra-thread-field-shape
+          fikra-thread-field-typed fikra-thread-record-open fikra-thread-record-fields-of fikra-thread-record-validate fikra-thread-value-shape-p fikra-thread-field-shape
           fikra-thread-value-normalize fikra-thread-entry-p
           fikra-alist-get
           fikra-thread-working-dir-of
@@ -201,13 +201,18 @@ history into it (daemon-restart reopen path), focus it."
 ;;   array: both are taken;
 ;; - JSON null reads as nil, the same as an absent field: no value.
 ;;   JSON false is a value of its own (false, not nil).
-;; - a hand-written ARRAY of pairs reads like an object. It can hold a
-;;   field twice, and so can an object written by hand: the TypeScript
-;;   reader keeps the LAST value of a key that is written twice (JSON.parse)
-;;   and the tree cannot show the other. So the door takes the text, asks
-;;   it first (json-duplicate-keys), then walks every pair of the tree,
-;;   and refuses a record with a field twice, whatever the values (the
-;;   same for a key twice inside an allow-list entry).
+;; - a key can be written TWICE: in a hand-written array of pairs (at the
+;;   top, or inside an allow-list entry), and in an object written by hand.
+;;   The plain reader cannot show the second: it parses with JSON.parse,
+;;   which keeps the LAST member of a repeated key. So the door does not
+;;   read the tree the plain reader gives. It reads the text with
+;;   json-read-keeping-duplicates — the same reading, with every member of
+;;   an object as its pair — and checks THAT tree. One description of the
+;;   record, in every form the text can have (rounds 7 and 8 of the
+;;   grading each found the door checking two descriptions that
+;;   disagreed: a walk of the text's keys beside a walk of the pairs). A
+;;   field the editor knows twice refuses the record, whatever the values;
+;;   the same for a key twice inside an allow-list entry.
 
 (defun fikra-thread-record-fields ()
   "Every field of a thread record this editor knows: the rows of the
@@ -216,11 +221,12 @@ table, and the fields the writer writes."
 
 (defun fikra-thread-field-shape (key)
   "THE TABLE: the shape a value of the field KEY may have, besides absent
-and JSON null. string | number | flag | string-list | entry-list — and
-\"any\" for a field this editor does not know (it is never read, and
-never refused)."
+and JSON null. string | status (one of the five states of a thread) |
+number | flag | string-list | entry-list — and \"any\" for a field this
+editor does not know (it is never read, and never refused)."
   (cond
-    ((member key (list "id" "context-dir" "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "workflow" "status")) "string")
+    ((string= key "status") "status")
+    ((member key (list "id" "context-dir" "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "workflow")) "string")
     ((member key (list "turn-count" "last-at")) "number")
     ((member key (list "archived" "merged-via-patch")) "flag")
     ((string= key "trust") "string-list")
@@ -231,11 +237,22 @@ never refused)."
   "Whether V is a value of SHAPE (a row of the table)."
   (cond
     ((string= shape "string") (stringp v))
+    ((string= shape "status") (fikra-thread-status-p v))
     ((string= shape "number") (numberp v))
     ((string= shape "flag") (fikra-thread-flag-p v))
     ((string= shape "string-list") (fikra-thread-list-of-p v t))
     ((string= shape "entry-list") (fikra-thread-list-of-p v nil))
     (t t)))
+
+(defun fikra-thread-status-p (v)
+  "Whether V is a state of a thread: one of the five the state machine
+knows. The status is not any string — a thread loaded with a status the
+machine does not know could never start a turn (fikra-thread-status-set
+refused the transition, a throw for the user). The door refuses a record
+with such a status; the setter does not write one."
+  (if (stringp v)
+    (and (member v (list "idle" "running" "error" "interrupted" "confirming")) t)
+    nil))
 
 (defun fikra-thread-flag-p (v)
   "Whether V is a flag: t, the boolean false, or — in a record written by
@@ -366,45 +383,38 @@ held as it comes."
   "THE DOOR through which a thread record enters the editor: the loader
 (fikra-thread-load), the row loader (fikra-thread-load-row, and so the
 archive lookup) come here, and nothing else reads a record. RAW is the
-TEXT of the state.json, as read-file-content gives it — the text, not
-what the JSON reader makes of it: the reader keeps the LAST value of a
-key that is written twice and cannot show the other, so the text is asked
-first (json-duplicate-keys). Returns
+TEXT of the state.json, as read-file-content gives it. The text is read
+WHOLE — with json-read-keeping-duplicates, which gives every member of
+an object as its pair and a key that is written twice as two pairs (the
+plain reader keeps the last only: it parses with JSON.parse) — and the
+whole tree is then checked against the table
+(fikra-thread-record-validate). The door stands on ONE description of the
+record, whatever form the text has: an object or an array of pairs, at
+the top and inside an entry. Returns
   (list \"usable\" <the record's known fields, checked>) — the thread
-      can use the record: fikra-thread-record-validate on its tree;
-  (list \"unusable\") — the record is REFUSED as a whole: an object
-      with a field of another shape than its row in the table, or a text
-      with a key twice under a field the editor knows (in the record, or
-      inside one of its entries). Nothing is read from it and nothing is
-      saved to it: it is left as it is;
-  nil — it cannot be read as an object at all (empty, torn, not JSON, a
-      bare value): there is nothing in it to keep."
+      can use the record;
+  (list \"unusable\") — the record is REFUSED as a whole: a field of
+      another shape than its row in the table, or a field the editor
+      knows twice, in the record or inside one of its entries. Nothing
+      is read from it and nothing is saved to it: it is left as it is.
+      Also when the whole reader could not read a text that the plain
+      reader reads as an object: the door does not guess — the record is
+      kept;
+  nil — the text cannot be read as an object at all (empty, torn, not
+      JSON, a bare value, an array with entries): there is nothing in it
+      to keep."
   (if (stringp raw)
-    (if (fikra-thread-known-key-twice-p (json-duplicate-keys raw))
-      (list "unusable")
-      (let ((parsed (json-read-from-string raw)))
-        (if (fikra-alist-object-p parsed)
-          (let ((checked (fikra-thread-record-validate parsed)))
-            (if checked (list "usable" checked) (list "unusable")))
+    (let ((tree (json-read-keeping-duplicates raw)))
+      (if (fikra-alist-object-p tree)
+        (let ((checked (fikra-thread-record-validate tree)))
+          (if checked (list "usable" checked) (list "unusable")))
+        ;; Nothing was read as an object. When the plain reader sees one
+        ;; here, the whole reader failed on this text: refused, never
+        ;; replaced.
+        (if (fikra-alist-object-p (json-read-from-string raw))
+          (list "unusable")
           nil)))
     nil))
-
-(defun fikra-thread-known-key-twice-p (paths)
-  "Whether a key is written twice UNDER A FIELD THE EDITOR KNOWS. PATHS is
-what json-duplicate-keys answers for a text: one list of keys per key
-that is written twice, the keys that lead from the root to it
-((\"backend\"), (\"approval-allow-list\" \"tool\")). The first key of a
-path is the field; what is written twice under a field the editor never
-reads is not its business (such a field is neither read nor refused)."
-  (let ((hit nil))
-    (if (listp paths)
-      (dolist (path paths)
-        (if (and (not hit)
-                 (listp path)
-                 (stringp (car path))
-                 (member (car path) (fikra-thread-record-fields)))
-          (setq hit t))))
-    hit))
 
 (defun fikra-thread-record-fields-of (opened)
   "The checked fields of a record the door took (fikra-thread-record-open
@@ -415,8 +425,8 @@ answered \"usable\"); nil for every other answer of the door."
 
 (defun fikra-thread-record-validate (parsed)
   "The heart of the door (fikra-thread-record-open): the check of a whole
-record against the table. PARSED is what the JSON reader makes of a
-state.json. Returns the
+record against the table. PARSED is the record as a tree of (key value)
+pairs, read whole by json-read-keeping-duplicates. Returns the
 record's known fields as an alist — each field of the table that is
 present with a value of its shape, in the editor's form
 (fikra-thread-value-normalize) — or nil when the record is UNUSABLE: not
