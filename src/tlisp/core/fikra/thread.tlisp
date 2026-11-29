@@ -213,7 +213,11 @@ history into it (daemon-restart reopen path), focus it."
         ;; UNREADABLE record: the fresh default, recovered in place under ROOT (verify-gate
         ;; r2: a bare number used to be iterated here and threw).
         (if (fikra-alist-object-p parsed)
-          (let ((state fresh))
+          (let ((state fresh)
+                ;; The persisted values the editor could not use (another kind), each
+                ;; with the default that stands in for it: a save writes them back as
+                ;; long as the field was not changed (fikra-thread-save).
+                (unusable (hashmap)))
             ;; Overlay persisted fields onto fresh defaults (forward-
             ;; compatible: unknown persisted fields ignored, missing fields
             ;; keep defaults).
@@ -222,9 +226,15 @@ history into it (daemon-restart reopen path), focus it."
                 ;; A value of the field's own kind only (grading before landing: a
                 ;; record with "status": 42 made the load throw on the string=
                 ;; below). One of another kind is ignored like an unknown field.
-                (if (and (not (null v)) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
-                  (editor/keymaps/keymap-mutable-set! state key v)
-                  nil)))
+                (if (null v)
+                  nil
+                  (if (fikra-thread-value-kind-p (fikra-thread-field-kind key) v)
+                    (editor/keymaps/keymap-mutable-set! state key v)
+                    ;; Of another kind: not used in this session, and NOT erased.
+                    (editor/keymaps/keymap-mutable-set! unusable key (list v (hashmap-get fresh key)))))))
+            (if (> (length (hashmap-keys unusable)) 0)
+              (editor/keymaps/keymap-mutable-set! state "#unusable" unusable)
+              nil)
             ;; A persisted "running" is a CRASH artifact — the process died
             ;; with the daemon (#213: status is runtime-only on load).
             (if (string= (if (hashmap-get state "status") (hashmap-get state "status") "") "running")
@@ -275,8 +285,8 @@ fresh record (#298): a value of another kind is ignored like an unknown
 field — the load never throws on a record. \"any\" for a field this
 module does not know: it is overlaid as it is (forward-compatible)."
   (cond
-    ((member key (list "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "status" "context-dir")) "string")
-    ((member key (list "trust" "workflow" "approval-allow-list")) "list")
+    ((member key (list "backend" "session-id" "runtime-mode" "worktree" "worktree-base" "interaction" "status" "context-dir" "workflow")) "string")
+    ((member key (list "trust" "approval-allow-list")) "list")
     ((member key (list "turn-count" "last-at")) "number")
     ((member key (list "archived" "merged-via-patch")) "flag")
     (t "any")))
@@ -322,23 +332,47 @@ both read as records here."
     (write-file-content
       (concat (fikra-thread-field "root") "/.tmax/fikra/threads/"
               (fikra-thread-field "id") "/state.json")
-      (json-encode (list
-                     (list "id" (fikra-thread-field "id"))
-                     (list "context-dir" (fikra-thread-field "context-dir"))
-                     (list "approval-allow-list" (fikra-thread-field "approval-allow-list"))
-                     (list "backend" (fikra-thread-field "backend"))
-                     (list "session-id" (fikra-thread-field "session-id"))
-                     (list "runtime-mode" (fikra-thread-field "runtime-mode"))
-                     (list "trust" (fikra-thread-field "trust"))
-                     (list "worktree" (fikra-thread-field "worktree"))
-                     (list "merged-via-patch" (fikra-thread-field "merged-via-patch"))
-                     (list "worktree-base" (fikra-thread-field "worktree-base"))
-                     (list "archived" (fikra-thread-field "archived"))
-                     (list "interaction" (fikra-thread-field "interaction"))
-                     (list "workflow" (fikra-thread-field "workflow"))
-                     (list "turn-count" (fikra-thread-field "turn-count"))
-                     (list "last-at" (fikra-thread-field "last-at"))
-                     (list "status" (fikra-thread-field "status")))))))
+      (json-encode (fikra-thread-saved-fields state (list "id" "context-dir" "approval-allow-list" "backend" "session-id" "runtime-mode" "trust" "worktree" "merged-via-patch" "worktree-base" "archived" "interaction" "workflow" "turn-count" "last-at" "status"))))))
+
+(defun fikra-thread-saved-fields (state keys)
+  "KEYS and their values to persist for STATE (fikra-thread-save)."
+  (if (null keys)
+    (list)
+    (cons (list (car keys) (fikra-thread-saved-value state (car keys)))
+          (fikra-thread-saved-fields state (cdr keys)))))
+
+(defun fikra-thread-saved-value (state key)
+  "The value to persist for KEY: the thread's own. Except for a value the
+editor could not use at the load (another kind than its field's): as long
+as the field still holds the default that stood in for it, THAT value is
+written back, as it was found. What the editor does not understand is
+never erased by a save (grading round 2: a wrong entry in the kind table
+erased workflow labels)."
+  ;; hashmap-get throws on nil: a state without the field has no such value.
+  (let* ((unusable (hashmap-get state "#unusable"))
+         (kept (if unusable (hashmap-get unusable key) nil)))
+    (if (and kept
+             (fikra-thread-unchanged-p (hashmap-get state key) (car (cdr kept))))
+      (car kept)
+      (hashmap-get state key))))
+
+(defun fikra-thread-unchanged-p (v d)
+  "Whether V is the value D, field for field (a string, a number, a list
+of those, the same object)."
+  (cond
+    ((and (null v) (null d)) t)
+    ((and (stringp v) (stringp d)) (string= v d))
+    ((and (numberp v) (numberp d)) (= v d))
+    ((and (listp v) (listp d) (= (length v) (length d))) (fikra-thread-lists-same-p v d))
+    (t (eq v d))))
+
+(defun fikra-thread-lists-same-p (a b)
+  (if (null a)
+    t
+    (if (fikra-thread-unchanged-p (car a) (car b))
+      (fikra-thread-lists-same-p (cdr a) (cdr b))
+      nil)))
+
 
 (defun fikra-thread-current ()
   "Current thread id (nil before init)."
@@ -676,8 +710,22 @@ current project's NON-archived threads."
     (if (file-exists-p path)
       (let* ((raw (read-file-content path))
              (parsed (if raw (json-read-from-string raw) nil)))
-        (if (fikra-alist-object-p parsed) parsed nil))
+        ;; …and an entry whose value is of another kind than its field's is left
+        ;; out, exactly as the loader ignores it (grading round 2: a `workflow`
+        ;; of 42 in an unloaded record made the workflow lookup throw).
+        (if (fikra-alist-object-p parsed) (fikra-thread-row-filter parsed) nil))
       nil)))
+
+(defun fikra-thread-row-filter (parsed)
+  "The entries of a parsed record whose value is of its field's kind (or
+nil): what a row hands on. One of another kind is left out."
+  (if (null parsed)
+    (list)
+    (let ((key (car (car parsed)))
+          (v (car (cdr (car parsed)))))
+      (if (or (null v) (fikra-thread-value-kind-p (fikra-thread-field-kind key) v))
+        (cons (car parsed) (fikra-thread-row-filter (cdr parsed)))
+        (fikra-thread-row-filter (cdr parsed))))))
 
 (defun fikra-shq2 (s)
   ;; #298 (codex r4): delegates to the family-safe quoting helper.

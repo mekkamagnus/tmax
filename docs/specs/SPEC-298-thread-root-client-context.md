@@ -64,9 +64,18 @@ ADR-0292.)
   `trust`, t for `archived` — in the loader and in the row loader alike.
   One of another kind is ignored like an unknown field: the default
   stays and nothing throws. (The review before landing: a record with
-  `"status": 42` made `fikra-thread-init` throw.) What the editor writes
-  is of its field's kind, so a round trip through its own save loses no
-  field.
+  `"status": 42` made `fikra-thread-init` throw.) The row loader hands on
+  only values of their field's kind, so the thread list and the workflow
+  lookup cannot throw on a record either.
+- **What the editor cannot use is not erased.** A value of another kind
+  is not used in that session — and a save writes it back as it was
+  found, for as long as the editor has not changed that field. (The
+  review before landing, round 2: the kind table first called `workflow`
+  a list; the editor stores a workflow LABEL there, a string, and the
+  next save erased the label. A wrong entry in the table costs the use
+  of a value for one session now, never the value.) The kinds are the
+  editor's own; a round trip through its own save, every field, is
+  tested.
 - A child thread inherits its parent's project: the parent's context, or
   — for a legacy parent — the legacy flag on the parent's root.
 

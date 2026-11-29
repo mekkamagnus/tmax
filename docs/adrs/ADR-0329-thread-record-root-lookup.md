@@ -213,3 +213,11 @@ this ADR states:
   knows is written in one place (`fikra-thread-field-kind`); the loader
   and the row loader both apply it. A field the module does not know is
   overlaid as it is, as before.
+- **A save does not erase what the editor could not use.** The first
+  form of the kind table called `workflow` a list; the editor stores a
+  label there, and the next save erased it. A value of another kind is
+  kept on the record, with the default that stands in for it, and is
+  written back for as long as the field is unchanged. A wrong entry in
+  the table costs the use of a value for one session, never the value.
+  The row loader applies the same rule, so the workflow lookup cannot
+  throw on a record.
