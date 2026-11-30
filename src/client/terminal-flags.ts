@@ -19,6 +19,7 @@
  */
 
 import type { TerminalInfo, TerminalReadResult, TerminalSendResult, TerminalStartResult, TerminalWaitResult } from "../server/rpc/types.ts";
+import { parseSingleKey } from "./rpc-client.ts";
 
 /** One terminal command, as the flags said it. */
 export type TerminalOp =
@@ -66,31 +67,33 @@ const without = (args: readonly string[], flag: string, count: number): string[]
 /**
  * Read the terminal flags of an argv.
  *
- * The values of a terminal flag are taken by their place, whatever they look
- * like: a text may begin with a dash (`--help` is a text when it stands where
- * the text stands). So the other flags of tmaxclient (`--json`, `--frame`,
- * `-s`) come BEFORE the terminal flag: everything after it is the terminal's
- * own. Two flags belong to `--terminal-wait` and may stand anywhere after its
- * values: `--timeout MS` and `--regex`.
+ * The FIRST terminal flag in the arguments is the command. Its values are
+ * the tokens right after it, taken by their place, whatever they look like:
+ * a text, a pattern, a key or a folder may begin with a dash, and may be
+ * the spelling of another flag (`--help` is a text where the text stands,
+ * `--terminal-read` is a text where the text stands). So the other flags of
+ * tmaxclient (`--json`, `--frame`, `-s`, and `--help` itself) come BEFORE
+ * the terminal flag. A terminal flag that is left over after the values of
+ * the command is a second command: that is an error.
+ *
+ * Two options belong to `--terminal-wait` and are read only AFTER its two
+ * values: `--timeout MS` and `--regex`. Everything after `--terminal-start`
+ * is the command and its arguments.
  *
  * @param argv - The arguments of the command, without the program
  * @returns The arguments that are not terminal flags, with the command; or an error
  */
 export function parseTerminalFlags(argv: readonly string[]): ParsedTerminalFlags {
-  // Everything after `--terminal-start` is the command and its arguments: a
-  // terminal flag there is an argument (a terminal that runs tmaxclient).
-  const startAt = argv.indexOf("--terminal-start");
-  const before = startAt === -1 ? argv : argv.slice(0, startAt);
-  const present = before.filter((arg) => TERMINAL_FLAGS.has(arg));
-  if (startAt === -1 && present.length === 0) return { rest: argv, op: undefined };
-  if (present.length > 1) return { error: "Error: one terminal flag at a time" };
-  const flag = present[0] ?? "--terminal-start";
+  // 1. The command is the first terminal flag, in the order of the arguments.
+  const at = argv.findIndex((arg) => TERMINAL_FLAGS.has(arg));
+  if (at === -1) return { rest: argv, op: undefined };
+  const flag = argv[at]!;
+  const before = argv.slice(0, at);
 
-  // --terminal-start [-C DIR] [--] COMMAND ARG...: everything after the flag
-  // is the command and its arguments.
+  // 2. --terminal-start [-C DIR] [--] COMMAND ARG...: everything after the
+  // flag is the folder, the command and its arguments.
   if (flag === "--terminal-start") {
-    const tail = argv.slice(startAt + 1);
-    const rest = argv.slice(0, startAt);
+    const tail = argv.slice(at + 1);
     let cwd: string | undefined;
     if (tail[0] === "-C") {
       cwd = tail[1];
@@ -103,49 +106,52 @@ export function parseTerminalFlags(argv: readonly string[]): ParsedTerminalFlags
     if (tail.length === 0 || (!afterSeparator && tail[0]!.startsWith("-"))) {
       return { error: "Error: --terminal-start requires a command" };
     }
-    return { rest, op: { op: "start", cwd, command: tail } };
+    return { rest: before, op: { op: "start", cwd, command: tail } };
   }
 
-  // The values stand right after the flag, by their place.
+  // 3. The values stand right after the flag, by their place: whatever they
+  // look like, the spelling of a flag included.
   const { count, what } = VALUES_OF[flag]!;
-  const at = argv.indexOf(flag);
   const values = argv.slice(at + 1, at + 1 + count);
   if (values.length < count) {
     return { error: `Error: ${flag} requires ${what}` };
   }
-  if (flag === "--terminal-wait" && values.includes("--timeout")) {
-    // `--terminal-wait ID --timeout 5000`: the text to wait for is missing.
-    return { error: `Error: ${flag} requires ${what}` };
-  }
-  let rest = without(argv, flag, count);
+  let after = argv.slice(at + 1 + count);
 
-  // --timeout MS and --regex belong to --terminal-wait, wherever they stand.
+  // 4. The options of a wait are read only after its values, in what is left.
   let timeoutMs: number | undefined;
   let regex = false;
   if (flag === "--terminal-wait") {
-    if (rest.includes("--regex")) {
+    if (after.includes("--regex")) {
       regex = true;
-      rest = without(rest, "--regex", 0);
+      after = without(after, "--regex", 0);
     }
-    if (rest.includes("--timeout")) {
-      const time = rest[rest.indexOf("--timeout") + 1];
+    if (after.includes("--timeout")) {
+      const time = after[after.indexOf("--timeout") + 1];
       if (!/^[0-9]+$/.test(time ?? "")) return { error: "Error: --timeout requires a number of milliseconds" };
       timeoutMs = Number(time);
-      rest = without(rest, "--timeout", 1);
+      after = without(after, "--timeout", 1);
     }
+  }
+
+  // 5. A terminal flag left over is a second command.
+  const leftover = after.find((arg) => TERMINAL_FLAGS.has(arg));
+  if (leftover !== undefined) {
+    return { error: `Error: one terminal flag at a time (${flag} and ${leftover})` };
   }
 
   const [id, second] = values as [string, string?];
   const op: TerminalOp =
     flag === "--terminal-list" ? { op: "list" }
     : flag === "--terminal-send" ? { op: "send", id, text: second! }
-    // As for --key: `<Enter>` and `Enter` are the same key.
-    : flag === "--terminal-send-key" ? { op: "key", id, key: second!.replace(/^<|>$/g, "") }
+    // As for --key: `<Enter>`, `Enter`, `RET` and `Space` are keys by their
+    // name, and a chord keeps its name (`<C-c>` is `C-c`).
+    : flag === "--terminal-send-key" ? { op: "key", id, key: parseSingleKey(second!).replace(/^<|>$/g, "") }
     : flag === "--terminal-read" ? { op: "read", id }
     : flag === "--terminal-wait" ? { op: "wait", id, pattern: second!, timeoutMs, regex }
     : flag === "--terminal-show" ? { op: "show", id }
     : { op: "close", id };
-  return { rest, op };
+  return { rest: [...before, ...after], op };
 }
 
 /** A client that can send a request: the shape `TmaxClient` has. */

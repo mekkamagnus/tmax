@@ -181,7 +181,14 @@ describe("SPEC-365 — the terminal flags", () => {
 
     // What is missing is still missing: an operand, the text of a wait, the number of a time, a command.
     expect((await client(["--terminal-send", id])).code).toBe(1);
-    expect((await client(["--terminal-wait", id, "--timeout", "5000"])).err).toContain("requires a terminal id and a text");
+    // `--timeout` where the text to wait for stands is that text (the finding of round 2).
+    const timeoutAsText = await client(["--terminal-send", id, "--timeout"]);
+    expect(timeoutAsText.err).toBe("");
+    await client(["--terminal-send-key", id, "Enter"]);
+    const waitedForIt = await client(["--terminal-wait", id, "--timeout", "--timeout", "500"]);
+    expect(waitedForIt.err).toBe("");
+    expect(waitedForIt.code).toBe(0);
+    expect(waitedForIt.out).toContain("row ");
     expect((await client(["--terminal-wait", id, "x", "--timeout", "soon"])).err).toContain("--timeout requires a number");
     expect((await client(["--terminal-start", "-C"])).err).toContain("-C requires a folder");
     expect((await client(["--terminal-start", "--json"])).err).toContain("requires a command");

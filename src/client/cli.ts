@@ -83,7 +83,7 @@ Options:
   --terminal-close ID    End a terminal and remove it
   --frame FRAME_ID       Target a specific frame for key/command operations
   --json                 Print raw JSON for status-like commands
-  The flags above come BEFORE a terminal flag: everything after it is the terminal's own.
+  The flags above come BEFORE a terminal flag: its values are whatever follows it.
   --messages             Show *Messages* buffer
   --ping                 Check if server running
   --stop                 Stop the running daemon

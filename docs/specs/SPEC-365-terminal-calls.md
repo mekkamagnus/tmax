@@ -2,7 +2,7 @@
 
 **Part A of the hosting layer.** Branch `issue-365`, from `origin/main` at `972d04ef` (2026-11-30). Order: `HOST-ORDER.md`.
 
-**The record.** 2026-11-30, after the first grade (6/10): the user took the four proposals of this spec, each through a question with options; they are decided and in a comment on #365 (§4). The five findings of round 1 are closed in their classes (§10).
+**The record.** 2026-11-30, after the grades (6/10, then 8/10): the user took the four proposals of this spec, each through a question with options; they are decided and in a comment on #365 (§4). The five findings of round 1 are closed in their classes (§10).
 
 **Related:** [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (§2 what exists, §6 the control surface), [RFC-047](../rfcs/RFC-047-daemon-as-agent-control-surface.md) (§2.8 the calls, §4.9 the window policy), [ADR-0195](../adrs/ADR-0195-workspace-shell-project.md) (the shell mode; it allows `$SHELL` only), #365, #394, #395, #396, #397 (the four terminal faults of the trial; the burn-down), #351 (the exit status of a terminal; the burn-down)
 
@@ -110,7 +110,7 @@ A terminal that does not exist is an error (`-32010`): "No terminal …". A para
 | `terminal-start` | `command` (string), `args` (strings, optional), `cwd` (optional), `frameId` | `{ terminal: info }`. The frame of the call shows the new terminal |
 | `terminal-list` | `frameId` | `{ terminals: info[] }` |
 | `terminal-send` | `id`, `text` | `{ id, shown: true, frameId? }`. The frame of the call shows the terminal |
-| `terminal-send-key` | `id`, `key` (one key, named as `keypress` names it: `Enter`, `C-c`, `Up`, `y`) | the same as `terminal-send` |
+| `terminal-send-key` | `id`, `key` (one key, named as `keypress` names it: `Enter`, `C-c`, `Up`, `y`; or the character `keypress` takes for it: `\r` is `Enter`, `\x1b` is `Escape`) | the same as `terminal-send` |
 | `terminal-read` | `id` | `{ id, lines, width, height, alive }`: the rows as plain text, no escape code, the blanks at the end of a row cut |
 | `terminal-wait` | `id`, `pattern`, `timeoutMs` (optional), `regex` (optional, `true` or `false`) | on a match `{ id, met: true, row, column, waitedMs }`; else `{ id, met: false, reason, waitedMs }` with reason `timeout` or `exited` |
 | `terminal-show` | `id` | `{ id, shown: true, frameId? }` |
@@ -139,7 +139,16 @@ tmaxclient --terminal-show ID
 tmaxclient --terminal-close ID
 ```
 
-**How the arguments are read.** The values of a terminal flag are taken by their place, whatever they look like: a text, a pattern, a key or a folder may begin with a dash, and `--help` is a text when it stands where the text stands. So the other flags of `tmaxclient` (`--json`, `--frame`, `-s`, and `--help` itself) come BEFORE the terminal flag: everything after it belongs to the terminal command. Two flags belong to `--terminal-wait` and may stand anywhere after its values: `--timeout MS` and `--regex`. Everything after `--terminal-start` is the command and its arguments.
+**How the arguments are read** (`parseTerminalFlags` in `src/client/terminal-flags.ts`, a pure function).
+
+1. The FIRST terminal flag in the arguments is the command. Everything before it comes back to tmaxclient (`--json`, `--frame`, `-s`, `--help`): so the flags of tmaxclient come BEFORE the terminal flag.
+2. The values of the command are the tokens right after its flag, taken by their place, whatever they look like: a text, a pattern, a key, an id or a folder may begin with a dash, and may be the spelling of another flag or of an option (`--terminal-send ID --terminal-read` sends the text `--terminal-read`; `--terminal-wait ID --timeout` waits for the text `--timeout`).
+3. A terminal flag that is left over after the values is a second command: an error ("one terminal flag at a time").
+4. The two options of `--terminal-wait`, `--timeout MS` and `--regex`, are read only AFTER its two values, in any order.
+5. Everything after `--terminal-start` is the folder of `-C` (when the first token is `-C`), then the command and its arguments; after `--` the command may begin with a dash.
+6. A key is read as `--key` reads it: `<Enter>`, `Enter` and `RET` are one key, `Space` is the space, `<C-c>` is `C-c`.
+
+What is missing is still an error: a value that is not there, a `--timeout` without a number of milliseconds, a `-C` without a folder, a `--terminal-start` without a command.
 
 `--frame` goes to the call as its `frameId`. Exit codes: 0 when the call succeeded; `--terminal-wait` exits 1 when the wait ended without a match, and prints `{ … }` with `--json` and one line without; every other failure exits 1 with the error of the daemon.
 
@@ -157,7 +166,7 @@ Each one is checked by a test of §7.
 - **C8.** `terminal-close` ends the process, the terminal is gone from the list, and a frame that showed it is back in the normal mode.
 - **C9.** A terminal of a frame: a call does not send into it and does not close it, by the call, by `eval` of `(shell-send …)`, and by a `keypress` that names the frame from another connection; each is refused with a sentence that names the owner. A key of the frame itself feeds it. A terminal of the calls takes the calls and the keys of a frame.
 - **C10.** A `frameId` that names a frame of another connection is refused for every call of the family.
-- **C11.** The eight flags exist on `tmaxclient` and on `tmax`, each with the name of its call; `--terminal-wait` exits 1 without a match and 0 with one, and `--regex` makes its pattern a regular expression; a flag without its argument is an error; a value that begins with a dash is a value; `--help` after `--terminal-start` is an argument of the command, and outside a terminal command it prints the help.
+- **C11.** The eight flags exist on `tmaxclient` and on `tmax`, each with the name of its call; `--terminal-wait` exits 1 without a match and 0 with one, and `--regex` makes its pattern a regular expression; a flag without its argument is an error. The arguments are read as section 5.5 says, for every member: a value is taken by its place, whatever it looks like (a dash, `--help`, the spelling of another terminal flag, `--timeout`, `--regex`, in every place of a value: the id, the text, the key, the pattern, the folder and the command of `--terminal-start`); a terminal flag left over is a second command; `--help` after `--terminal-start` is an argument of the command, and outside a terminal command it prints the help.
 - **C12.** `tmax file`: with no terminal the frame is the one of before; `SPC !` and `C-\` do what they did; the two terminals of a test of `shell-integration.test.ts` behave as before.
 - **C13.** `bun run typecheck` (the four projects) is clean, and the tests of the part pass.
 
@@ -171,6 +180,7 @@ Each one is checked by a test of §7.
 | `test/unit/terminal-owner.test.ts` (new) | C9: `mayControlTerminal`, every pair of owner and caller |
 | `test/unit/shell-integration.test.ts` | `shell-show` and `shell-close`; the frame shows the terminal that `shell-show` names (the memo of the editor) |
 | `test/unit/cli-terminal-flags.test.ts` (new) | C11: the flags, the exit code, the parameters sent |
+| `test/unit/terminal-flags.test.ts` (new) | C11, the reading of the arguments as a pure function (no editor, no socket): every spelling of a terminal flag and of an option in every place of a value; the options of a wait; what is missing; two commands |
 | `test/unit/chore44-baseline-inventory.test.ts`, `editor-api-registry.test.ts`, `server-rpc-router.test.ts` | the inventories: 25 calls to 33, the primitives |
 
 Every test is seen to fail before the change for the reason this spec gives, and the failure is kept in the report of the part.
@@ -213,3 +223,11 @@ This part depends on none of them and fixes none.
 | A test checked that `FROM-` was absent after it sent `z` | a negative assertion on a text that was never sent | the text that was sent is the text checked absent, and the same text typed by the frame itself is checked present |
 
 In the same round the four proposals became decisions (§4): the call `terminal-focus` is `terminal-show`, the flag `--terminal-key` is `--terminal-send-key`, and `regex` / `--regex` is new.
+
+**Round 2: 8/10.** The four other classes of round 1 were found closed. One finding, one class (`GRADE/365/COACH-2.md`):
+
+| Finding of round 2 | Class | The change |
+|---|---|---|
+| `--terminal-send ID --terminal-read` was refused as two commands, and `--terminal-wait ID --timeout` was refused instead of waiting for that text | a value is read as an option before its place is counted (`parseTerminalFlags`) | the command is the first terminal flag in the arguments; its values are the tokens right after it, by their place, whatever they look like; the options of a wait are read only after its two values; a terminal flag left over is a second command. The members the grader did not report are in the table test of the parser: every terminal flag in the place of an id, a text, a key, a pattern, a folder and a command; `--timeout` as an id and as a pattern; `--regex` as a pattern |
+
+With the same rule, a key is read as `--key` reads it (`<Enter>`, `Enter`, `RET`, `Space`, `<C-c>`), and the call takes the character `keypress` takes for a key.

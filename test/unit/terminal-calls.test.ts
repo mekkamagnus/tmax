@@ -279,6 +279,23 @@ describe("SPEC-365 — the calls for terminals", () => {
     await pressAndSee("Escape", "^[$");
     await pressAndSee("Tab", "^I$");
     await pressAndSee("C-c", "^C$");
+
+    /** Wait until the process has printed the row. */
+    const seen = async (row: string): Promise<void> => {
+      const lines = await readUntil(caller, id, (rows) => rows.includes(row));
+      expect(lines.filter((line) => line !== "").join(" | ")).toContain(row);
+    };
+    // A key may come as `keypress` takes it from `--key`: Enter and Escape as
+    // their characters, the space as itself.
+    await press("x");
+    await press("\r");
+    await seen("x$");
+    await press("\x1b");
+    await press("Enter");
+    await seen("^[$");
+    await press(" ");
+    await press("Enter");
+    await seen(" $");
   }, LIMIT);
 
   test("C4: a key nobody knows is an error, and nothing reaches the process", async () => {

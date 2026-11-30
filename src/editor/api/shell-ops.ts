@@ -47,9 +47,22 @@ export const sendToTerminal = (terminalManager: TerminalManager, id: string, dat
   return Either.right(createNil());
 };
 
+/** The names of the keys the input layer gives as control characters (as `keypress` takes them). */
+const KEY_OF_CONTROL: Readonly<Record<number, string>> = { 9: "Tab", 10: "Enter", 13: "Enter", 27: "Escape", 127: "Backspace" };
+
+/** The name of a key as the table knows it: a control character is a name (`\r` is `Enter`). */
+export const keyName = (key: string): string => {
+  if (key.length !== 1) return key;
+  const code = key.charCodeAt(0);
+  if (KEY_OF_CONTROL[code] !== undefined) return KEY_OF_CONTROL[code]!;
+  // A control character 1 to 26 is the chord C-a to C-z.
+  if (code >= 1 && code <= 26) return `C-${String.fromCharCode(96 + code)}`;
+  return key;
+};
+
 /** The bytes of one key, as the keyboard sends them; an error for a key nobody knows. */
 export const keyBytesOrError = (key: string): Either<AppError, string> => {
-  const bytes = keyToPtyBytes(key, key);
+  const bytes = keyToPtyBytes(keyName(key), key);
   return bytes === null
     ? Either.left(createValidationError("ConstraintViolation", `No bytes for the key "${key}": nothing was sent`, "key", key))
     : Either.right(bytes);
