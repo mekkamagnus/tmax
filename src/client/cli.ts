@@ -12,6 +12,27 @@ import { readFileSync } from 'fs';
 import { TmaxClient, parseKeySequence, parseSingleKey } from './rpc-client.ts';
 import { defaultSocketPath } from '../core/socket-path.ts';
 import { tuiSpawnTarget } from '../cli/exec-target.ts';
+import type { ClientKind } from '../core/contracts/workspace.ts';
+
+/**
+ * The arguments the client CLI hands to the TUI child: the socket, the
+ * workspace, and `--as` when the flag was given (the TUI says human by itself).
+ * @param target - The socket and the workspace the child connects to
+ * @returns The arguments, after the ones that name the program
+ */
+export const tuiChildArgs = (target: { socketPath?: string; workspaceTarget?: string; clientKind?: ClientKind }): string[] => {
+  const args: string[] = [];
+  if (target.socketPath) {
+    args.push('-s', target.socketPath);
+  }
+  if (target.workspaceTarget) {
+    args.push('--workspace', target.workspaceTarget);
+  }
+  if (target.clientKind !== undefined) {
+    args.push('--as', target.clientKind);
+  }
+  return args;
+};
 
 /**
  * The tmaxclient CLI. Invoked in-process by the tmax launcher (#250) and by
@@ -57,6 +78,7 @@ Options:
   --workspace-new NAME   Create workspace
   --workspace-kill NAME  Delete workspace
   --frame FRAME_ID       Target a specific frame for key/command operations
+  --as human|agent       Say who runs this command: a human or an agent (default: agent)
   --json                 Print raw JSON for status-like commands
   --messages             Show *Messages* buffer
   --ping                 Check if server running
@@ -116,6 +138,10 @@ Examples:
   let workspaceNew: string | undefined;
   let workspaceKill: string | undefined;
   let sinceRequestId: string | number | undefined;
+  // --as: who runs this command. A one-shot command is an agent unless the
+  // flag says a human (decision 17 of the scheduler design).
+  let asKind: ClientKind = 'agent';
+  let asArg: string | undefined;
 
   // Parse socket path
   const socketIndex = args.indexOf('-s');
@@ -270,6 +296,18 @@ Examples:
     }
   }
 
+  // Parse --as: a value that is neither word stops the command before any request.
+  const asIndex = args.indexOf('--as');
+  if (asIndex !== -1) {
+    const value = args[asIndex + 1];
+    if (value !== 'human' && value !== 'agent') {
+      console.error("Error: --as requires 'human' or 'agent'");
+      process.exit(1);
+    }
+    asKind = value;
+    asArg = value;
+  }
+
   // Get non-option arguments (filenames)
   const filenames = args.filter(arg =>
     !arg.startsWith('-') &&
@@ -284,7 +322,8 @@ Examples:
     arg !== frameTarget &&
     arg !== workspaceTarget &&
     arg !== workspaceNew &&
-    arg !== workspaceKill
+    arg !== workspaceKill &&
+    arg !== asArg
   );
 
   // Handle TUI mode by spawning the TUI client process
@@ -295,7 +334,7 @@ Examples:
     // single unreadable/bad file logs + is skipped; the TUI still attaches with
     // the files that did open (openFile throws, caught here). #52 / BUG-34.
     if (filenames.length > 0) {
-      const openClient = new TmaxClient(socketPath);
+      const openClient = new TmaxClient(socketPath, asKind);
       try {
         await openClient.connect();
         for (const filename of filenames) {
@@ -311,13 +350,7 @@ Examples:
         // below will surface its own connection error.
       }
     }
-    const tuiArgs = [];
-    if (socketPath) {
-      tuiArgs.push('-s', socketPath);
-    }
-    if (workspaceTarget) {
-      tuiArgs.push('--workspace', workspaceTarget);
-    }
+    const tuiArgs = tuiChildArgs({ socketPath, workspaceTarget, clientKind: asArg === undefined ? undefined : asKind });
     // #250: spawn the TUI as a child (process isolation for raw-mode/SIGINT
     // cleanup is part of the TUI design). Source runs spawn the .ts entry;
     // the compiled binary re-execs itself with the internal --tui-client flag
@@ -351,7 +384,7 @@ Examples:
   // Special handling for ping - don't require server connection
   if (ping) {
     // Try to connect to test if server is running
-    const client = new TmaxClient(socketPath);
+    const client = new TmaxClient(socketPath, asKind);
     try {
       await client.connect();
       const isRunning = await client.ping();
@@ -368,7 +401,7 @@ Examples:
   }
 
   // Create client
-  const client = new TmaxClient(socketPath);
+  const client = new TmaxClient(socketPath, asKind);
 
   try {
     await client.connect();

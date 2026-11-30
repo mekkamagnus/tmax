@@ -48,7 +48,8 @@ import { FileSystemImpl } from '../core/filesystem.ts';
 import { TextBufferImpl } from '../core/buffer.ts';
 import type { TextBuffer } from '../core/contracts/buffer.ts';
 import type { EditorState } from '../core/contracts/editor.ts';
-import type { Frame, WorkspaceState } from '../core/contracts/workspace.ts';
+import { readClientKind } from '../core/contracts/workspace.ts';
+import type { ClientKind, Frame, WorkspaceState } from '../core/contracts/workspace.ts';
 import { WorkspaceManager, resolveLastWorkspaceFile } from '../core/workspace.ts';
 import { Either } from '../utils/task-either.ts';
 import { loadTrtFrameworkSync } from '../tlisp/trt/bootstrap.ts';
@@ -261,18 +262,26 @@ export class TmaxServer {
   /**
    * Create a new frame (independent viewport)
    */
-  createFrame(clientId?: string, clientType: string = 'tui'): string {
-    return this.createFrameForWorkspace(clientId, clientType, this.activeWorkspaceId);
+  createFrame(clientId?: string, clientType: string = 'tui', clientKind: ClientKind = 'agent'): string {
+    return this.createFrameForWorkspace(clientId, clientType, this.activeWorkspaceId, clientKind);
   }
 
   /**
-   * Create a new frame bound to a workspace.
+   * Create a new frame bound to a workspace. The frame keeps the mark of its
+   * connection, a human or an agent (decision 17 of the scheduler design): a
+   * frame made by code that declares nothing counts as an agent.
    */
-  createFrameForWorkspace(clientId?: string, clientType: string = 'tui', workspaceId: string = this.activeWorkspaceId): string {
+  createFrameForWorkspace(
+    clientId?: string,
+    clientType: string = 'tui',
+    workspaceId: string = this.activeWorkspaceId,
+    clientKind: ClientKind = 'agent',
+  ): string {
     const id = `frame-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const state = this.editor.getState();
     const frame: Frame = {
       id,
+      clientKind,
       cursorPosition: { ...state.cursorPosition },
       viewportTop: state.viewportTop,
       viewportLeft: state.viewportLeft ?? 0,
@@ -746,6 +755,7 @@ export class TmaxServer {
       id: frame.id,
       clientId: obs?.clientId,
       clientType: obs?.clientType ?? 'unknown',
+      clientKind: frame.clientKind,
       ready: obs?.ready ?? false,
       mode: frame.mode,
       currentFilename: frame.currentFilename ?? null,
@@ -1270,7 +1280,10 @@ export class TmaxServer {
 	              this.launchDirCounts.set(clientCwd, (this.launchDirCounts.get(clientCwd) ?? 0) + 1);
 	            }
 	            if (explicitWorkspace) await this.updateLastWorkspace(requestedWorkspace);
-	            clientFrameId = this.createFrameForWorkspace(clientId, client.clientType, requestedWorkspace);
+	            // The connection says what it is: a human or an agent. A value that
+	            // is neither declares nothing, and that counts as an agent.
+	            const clientKind = readClientKind(params.clientKind) ?? 'agent';
+	            clientFrameId = this.createFrameForWorkspace(clientId, client.clientType, requestedWorkspace, clientKind);
             client.frameId = clientFrameId;
             if (conn.writable) {
               conn.write(JSON.stringify({

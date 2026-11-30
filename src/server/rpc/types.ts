@@ -30,6 +30,7 @@ import type {
   Tab,
 } from "../../core/contracts/editor.ts";
 import type { Position, TerminalSize } from "../../core/contracts/primitives.ts";
+import type { ClientKind } from "../../core/contracts/workspace.ts";
 
 export type { JsonValue } from "../../core/contracts/editor.ts";
 
@@ -342,6 +343,8 @@ export interface FrameStatusResult {
   id: string;
   clientId?: string;
   clientType: string;
+  /** Who the connection that made the frame said it was: a human or an agent. */
+  clientKind: ClientKind;
   ready: boolean;
   mode: EditorState["mode"];
   currentFilename: string | null;

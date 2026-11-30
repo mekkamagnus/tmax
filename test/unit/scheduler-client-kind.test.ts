@@ -1,0 +1,181 @@
+import { describe, expect, test } from "bun:test";
+import { createServer, type Server, type Socket } from "net";
+import { readFileSync } from "fs";
+import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { RemoteEditor } from "../../src/editor/remote-editor.ts";
+import { TmaxClient } from "../../src/client/rpc-client.ts";
+import { parseTuiArgs } from "../../src/client/tui-client.ts";
+import { tuiChildArgs } from "../../src/client/cli.ts";
+import { __internals } from "../../src/cli/launcher.ts";
+
+/**
+ * SPEC-DBG-SCHEDULER-S1-OWNER, CC8 and CC9: every connection says what it is
+ * (decision 17 of the scheduler design). The TUI client says human, a one-shot
+ * command says agent, and `--as human` or `--as agent` overrides it.
+ */
+
+const REPO = `${import.meta.dir}/../..`;
+const BUN = process.execPath;
+
+// ── a server that only records what it is asked ───────────────────────────
+
+type Asked = { method: string; params: Record<string, unknown> };
+
+/** A stand-in for the daemon: it records every request and answers each with a result. */
+const recordingServer = async (): Promise<{ socketPath: string; asked: Asked[]; kindOn: (method: string) => unknown; close: () => Promise<void> }> => {
+  const socketPath = testSocketPath("sched-owner-record");
+  const asked: Asked[] = [];
+  const sockets = new Set<Socket>();
+  const server: Server = createServer((socket) => {
+    sockets.add(socket);
+    let buffer = "";
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString();
+      let end = buffer.indexOf("\n");
+      while (end >= 0) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        end = buffer.indexOf("\n");
+        let request: { id: number; method: string; params: Record<string, unknown> };
+        try {
+          request = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        asked.push({ method: request.method, params: request.params });
+        socket.write(`${JSON.stringify({ jsonrpc: "2.0", id: request.id, result: request.method === "ping" ? true : 42 })}\n`);
+      }
+    });
+    socket.on("close", () => sockets.delete(socket));
+  });
+  await new Promise<void>((resolve) => server.listen(socketPath, resolve));
+  return {
+    socketPath,
+    asked,
+    kindOn: (method) => asked.find((request) => request.method === method)?.params.clientKind,
+    close: async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+};
+
+/** Run the real `tmax` entry against a socket, with the private things of the run, under a cap. */
+const runTmax = async (args: string[], socketPath: string): Promise<{ code: number; stderr: string }> => {
+  const child = Bun.spawn([BUN, "src/main.ts", ...args], {
+    cwd: REPO,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, TMAX_SOCKET: socketPath },
+  });
+  const timer = setTimeout(() => child.kill(), 30_000);
+  const [stderr, code] = await Promise.all([new Response(child.stderr).text(), child.exited]);
+  clearTimeout(timer);
+  return { code, stderr };
+};
+
+describe("T1: the clients say what they are (CC8, CC9)", () => {
+  test("CC11: the manual names the flag, for tmax and for tmaxclient", () => {
+    const manual = readFileSync(`${import.meta.dir}/../../docs/tmax/tmax.texinfo`, "utf8");
+    // Under the commands of tmax, and under those of tmaxclient.
+    expect(manual).toContain("@item tmax --as human\n@itemx tmax --as agent");
+    expect(manual).toContain("@item tmaxclient --as human\n@itemx tmaxclient --as agent");
+    // The two usage texts that the commands print name it the same way.
+    const launcher = readFileSync(`${import.meta.dir}/../../src/cli/launcher.ts`, "utf8");
+    const client = readFileSync(`${import.meta.dir}/../../src/client/cli.ts`, "utf8");
+    expect(launcher).toContain("--as human|agent");
+    expect(client).toContain("--as human|agent");
+  });
+
+  test("CC8: the TUI client says human in connect-frame, at the start and at a reconnect", async () => {
+    const record = async (clientKind?: "human" | "agent"): Promise<{ method: string; params: Record<string, unknown> }[]> => {
+      const remote = new RemoteEditor("/nowhere/s.sock", undefined, clientKind);
+      const calls: { method: string; params: Record<string, unknown> }[] = [];
+      const stub = remote as unknown as { connect: () => Promise<void>; sendRequest: (method: string, params: Record<string, unknown>) => Promise<unknown> };
+      stub.connect = async () => undefined;
+      stub.sendRequest = async (method, params) => {
+        calls.push({ method, params });
+        throw new Error("no daemon behind this test");
+      };
+      await remote.start().catch(() => undefined);
+      await remote.reconnect().catch(() => undefined);
+      return calls.filter((call) => call.method === "connect-frame");
+    };
+    const declared = await record();
+    expect(declared).toHaveLength(2);
+    for (const call of declared) expect(call.params.clientKind).toBe("human");
+    // The flag can override it.
+    for (const call of await record("agent")) expect(call.params.clientKind).toBe("agent");
+  });
+
+  test("CC8: a TmaxClient says agent on each request, or what it was given; a caller's own field stays", async () => {
+    const standIn = await recordingServer();
+    try {
+      const agent = new TmaxClient(standIn.socketPath);
+      await agent.connect();
+      await agent.sendRequest("eval", { code: "(+ 1 2)" });
+      await agent.sendRequest("ping", {});
+      agent.close();
+      const human = new TmaxClient(standIn.socketPath, "human");
+      await human.connect();
+      await human.sendRequest("eval", { code: "1" });
+      await human.sendRequest("eval", { code: "2", clientKind: "agent" });
+      human.close();
+      expect(standIn.asked.map((request) => [request.method, request.params.clientKind])).toEqual([
+        ["eval", "agent"], ["ping", "agent"], ["eval", "human"], ["eval", "agent"],
+      ]);
+    } finally {
+      await standIn.close();
+    }
+  });
+
+  test("CC9: --as reaches the request through tmax (--ping and -e) and through its TUI child", async () => {
+    const standIn = await recordingServer();
+    try {
+      const ping = await runTmax(["--as", "human", "--ping"], standIn.socketPath);
+      expect(ping.code).toBe(0);
+      expect(standIn.kindOn("ping")).toBe("human");
+
+      const agent = await runTmax(["--ping"], standIn.socketPath);
+      expect(agent.code).toBe(0);
+      // No flag: a one-shot command says agent.
+      expect(standIn.asked.filter((request) => request.method === "ping").at(-1)?.params.clientKind).toBe("agent");
+
+      const evaluation = await runTmax(["--as", "agent", "-e", "(+ 1 2)"], standIn.socketPath);
+      expect(evaluation.code).toBe(0);
+      expect(standIn.kindOn("eval")).toBe("agent");
+
+      const evaluationHuman = await runTmax(["--as", "human", "-e", "(+ 1 2)"], standIn.socketPath);
+      expect(evaluationHuman.code).toBe(0);
+      expect(standIn.asked.filter((request) => request.method === "eval").at(-1)?.params.clientKind).toBe("human");
+
+      // What tmaxclient --tui hands to the TUI child.
+      expect(tuiChildArgs({ socketPath: "/s", workspaceTarget: "ws", clientKind: "agent" })).toEqual(["-s", "/s", "--workspace", "ws", "--as", "agent"]);
+      expect(tuiChildArgs({ socketPath: "/s", workspaceTarget: undefined, clientKind: "human" })).toEqual(["-s", "/s", "--as", "human"]);
+      // And what the TUI child reads from it.
+      expect(parseTuiArgs(["-s", "/s", "--as", "agent"])).toEqual({ socketPath: "/s", workspaceId: undefined, clientKind: "agent" });
+      expect(parseTuiArgs(["--workspace", "ws"])).toEqual({ socketPath: undefined, workspaceId: "ws", clientKind: "human" });
+    } finally {
+      await standIn.close();
+    }
+  }, 120_000);
+
+  test("CC9: the launcher keeps the flag, and a value that is neither stops the command before any request", async () => {
+    expect(__internals.parseArgs(["--as", "human", "-e", "(+ 1 2)"]).clientKind).toBe("human");
+    expect(__internals.parseArgs(["--as", "agent", "file.txt"]).clientKind).toBe("agent");
+    expect(__internals.parseArgs(["-e", "(+ 1 2)"]).clientKind).toBeUndefined();
+    // The value of the flag is not a file.
+    expect(__internals.parseArgs(["--as", "human", "file.txt"]).files).toEqual(["file.txt"]);
+
+    const standIn = await recordingServer();
+    try {
+      for (const args of [["--as", "dog", "--ping"], ["--as", "dog", "-e", "(+ 1 2)"], ["--as"]]) {
+        const run = await runTmax(args, standIn.socketPath);
+        expect([run.code, /--as/.test(run.stderr)]).toEqual([1, true]);
+      }
+      expect(standIn.asked).toHaveLength(0);
+    } finally {
+      await standIn.close();
+    }
+  }, 120_000);
+});

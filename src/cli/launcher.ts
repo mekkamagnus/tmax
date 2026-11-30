@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultSocketPath } from '../core/socket-path.ts';
 import { TmaxClient } from '../client/rpc-client.ts';
+import type { ClientKind } from '../core/contracts/workspace.ts';
 import { runTmaxClient } from '../client/cli.ts';
 import { daemonSpawnTarget } from './exec-target.ts';
 import { runStopSequence } from './stop-sequence.ts';
@@ -41,6 +42,7 @@ Options:
   --workspaces   List workspaces
   --workspace-kill NAME  Delete workspace NAME
   -e EXPR        Evaluate T-Lisp expression (like emacsclient -e)
+  --as human|agent  Say who runs this command: a human or an agent (default: agent)
   --init-file FILE  Use custom init file (default: ~/.config/tmax/init.tlisp)
   --clean           Start with a fresh *scratch* (skip workspace restore)
   --stop         Stop the running daemon
@@ -168,6 +170,8 @@ interface ParsedArgs {
   initFile: string;
   cleanStart: boolean;
   files: string[];
+  /** Who runs the command, when `--as` says it. */
+  clientKind?: ClientKind;
 }
 
 function parseArgs(argv: string[]): ParsedArgs {
@@ -175,9 +179,9 @@ function parseArgs(argv: string[]): ParsedArgs {
     daemonOnly: false, evalExpr: '', stop: false, sweep: false, sweepApply: false,
     sweepForce: false, capture: '', workspace: '', workspaces: false, workspaceKill: '',
     testMode: false, testJson: false, testTarget: '', initFile: '', cleanStart: false,
-    files: [],
+    files: [], clientKind: undefined,
   };
-  let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | '' = '';
+  let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | 'as' | '' = '';
   let endOfOpts = false;
 
   for (const arg of argv) {
@@ -192,6 +196,7 @@ function parseArgs(argv: string[]): ParsedArgs {
       case '--workspace-kill': shiftMode = 'workspace_kill'; break;
       case '-e': shiftMode = 'eval'; break;
       case '--init-file': shiftMode = 'init_file'; break;
+      case '--as': shiftMode = 'as'; break; // who runs the command: a human or an agent
       case '--clean': p.cleanStart = true; break;
       case '--stop': p.stop = true; break;
       case '--sweep': p.sweep = true; break;
@@ -209,6 +214,12 @@ function parseArgs(argv: string[]): ParsedArgs {
         else if (shiftMode === 'workspace') { p.workspace = arg; shiftMode = ''; }
         else if (shiftMode === 'workspace_kill') { p.workspaceKill = arg; shiftMode = ''; }
         else if (shiftMode === 'init_file') { p.initFile = arg; shiftMode = ''; }
+        else if (shiftMode === 'as') {
+          // A value that is neither word stops the command before any request.
+          if (arg !== 'human' && arg !== 'agent') asRequires();
+          p.clientKind = arg;
+          shiftMode = '';
+        }
         else if (p.testMode && p.testTarget === '') { p.testTarget = arg; }
         else if (arg.startsWith('-')) {
           // Unknown flag: error loudly instead of silently dropping it /
@@ -231,8 +242,18 @@ function parseArgs(argv: string[]): ParsedArgs {
   if (shiftMode === 'workspace_kill') { console.error('Error: --workspace-kill requires a workspace name argument'); process.exit(1); }
   if (shiftMode === 'eval') { console.error('Error: -e requires an expression argument'); process.exit(1); }
   if (shiftMode === 'init_file') { console.error('Error: --init-file requires a file path argument'); process.exit(1); }
+  if (shiftMode === 'as') asRequires();
   return p;
 }
+
+/** `--as` with no value, or with a value that is neither word. Never returns. */
+function asRequires(): never {
+  console.error("Error: --as requires 'human' or 'agent'");
+  process.exit(1);
+}
+
+/** The arguments of the client CLI, with the flag of the kind in front when it was given. */
+const withKind = (args: string[], kind: ClientKind | undefined): string[] => kind === undefined ? args : ['--as', kind, ...args];
 
 /** Diagnostic one-shot client flags: dispatch straight to tmaxclient with the
  *  ORIGINAL argv (pass-through preserves modifiers --json/--frame/-n). No
@@ -284,8 +305,8 @@ async function runTrtSuite(p: ParsedArgs): Promise<never> {
  *  files through the daemon BEFORE spawning the TUI child (#52/BUG-34), and
  *  its TUI spawn is exec-target aware (source: bun tui-client.ts; binary:
  *  self-exec --tui-client). */
-async function attachTui(args: string[]): Promise<never> {
-  await runTmaxClient(['-s', SOCKET, '--tui', ...args]);
+async function attachTui(args: string[], kind: ClientKind | undefined): Promise<never> {
+  await runTmaxClient(['-s', SOCKET, '--tui', ...withKind(args, kind)]);
   process.exit(0);
 }
 
@@ -328,9 +349,9 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   if (p.evalExpr) {
     await ensureDaemon(p);
     if (p.workspace) {
-      await runTmaxClient(['--workspace', p.workspace, '--eval', p.evalExpr]);
+      await runTmaxClient(withKind(['--workspace', p.workspace, '--eval', p.evalExpr], p.clientKind));
     } else {
-      await runTmaxClient(['--eval', p.evalExpr]);
+      await runTmaxClient(withKind(['--eval', p.evalExpr], p.clientKind));
     }
     process.exit(0);
   }
@@ -338,19 +359,19 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   // Workspace management.
   if (p.workspaces) {
     await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, '--workspaces']);
+    await runTmaxClient(withKind(['-s', SOCKET, '--workspaces'], p.clientKind));
     process.exit(0);
   }
   if (p.workspaceKill) {
     await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, '--workspace-kill', p.workspaceKill]);
+    await runTmaxClient(withKind(['-s', SOCKET, '--workspace-kill', p.workspaceKill], p.clientKind));
     process.exit(0);
   }
 
   // --capture / --capture-html.
   if (p.capture) {
     await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture']);
+    await runTmaxClient(withKind(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture'], p.clientKind));
     process.exit(0);
   }
 
@@ -381,7 +402,7 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
         process.exit(1);
       }
     }
-    await attachTui(['--workspace', ws]);
+    await attachTui(['--workspace', ws], p.clientKind);
   }
 
   // Last-workspace persistence, only for the bare `tmax` case (SPEC-040,
@@ -389,14 +410,14 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   if (!p.workspace && p.files.length === 0 && existsSync(LAST_WS_FILE) && await isRunning()) {
     const lastWs = readFileSync(LAST_WS_FILE, 'utf8').trim();
     if (lastWs) {
-      await attachTui(['--workspace', lastWs]);
+      await attachTui(['--workspace', lastWs], p.clientKind);
     }
   }
 
   // Files + a running daemon: route the files THROUGH the daemon and attach
   // the TUI (the embedded editor cannot share the daemon's state). #52/BUG-34.
   if (p.files.length > 0 && await isRunning()) {
-    await attachTui([...p.files]);
+    await attachTui([...p.files], p.clientKind);
   }
 
   // No daemon: the single-process embedded editor (emacs-style — the editor
