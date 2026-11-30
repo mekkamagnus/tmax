@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach, beforeAll, afterAll, afterEach } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync, readlinkSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync, readlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -5609,11 +5609,20 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(readFileSync(file, "utf8")).toBe("S\n");
     expect(answerOf(ed, '"new163x.txt"', join(process.cwd(), "new163x.txt"), "N\n")[0]).toBe("written");
     expect(readFileSync(inRepo("new163x.txt"), "utf8")).toBe("N\n");
-    // Without an identity the write follows links, as every write did before.
+    // Without an identity the write goes through the SAME door, at the model's
+    // path (SPEC-345: no other write of the gate remains). A link there is not
+    // written through — before the door it was.
     execFileSync("rm", ["-f", file]);
     execFileSync("ln", ["-s", "b163x.txt", "a163x.txt"]);
-    expect(answerOf(ed, "nil", file, "THROUGH\n")).toEqual(["written"]);
-    expect(readFileSync(inRepo("b163x.txt"), "utf8")).toBe("THROUGH\n");
+    expect(answerOf(ed, "nil", file, "THROUGH\n")).toEqual(["not-written"]);
+    expect(readFileSync(inRepo("b163x.txt"), "utf8")).toBe("B\n");
+    expect(readlinkSync(file)).toBe("b163x.txt");
+    // …and a file there is written in place. Nothing is recorded for it: the
+    // answer carries no object.
+    execFileSync("rm", ["-f", file]);
+    writeFileSync(file, "A\n");
+    expect(answerOf(ed, "nil", file, "PLAIN\n")).toEqual(["written"]);
+    expect(readFileSync(file, "utf8")).toBe("PLAIN\n");
   }, 90000);
 
   test("a folder of the target is replaced by a link before the write: nothing is written — it would have landed in the other folder; said on the action, no pair, a revert writes back nothing (r163)", async () => {
@@ -5710,8 +5719,12 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     renameSync(inRepo("moved163z"), inRepo("real163z"));
     writeFileSync(file, "NEW\n");
     expect(inModule(`(fikra/backend-ollama/fikra-ollama-edit-judge "${identity}" "${where}" "${made}")`)).toBe("elsewhere");
-    // The reading after the capture says the same: not held.
-    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-newelse" "real163z/new.txt" "${file}" "${identity}" "refs/fikra/main/none-c1" "refs/fikra/main/none-c2" "${made}")`);
+    // The reading after the capture says the same: not held. (With the blob the
+    // write would have read: the object is asked only of a write that says what
+    // it wrote.)
+    const blobOfWritten = inModule(`(fikra/backend-ollama/fikra-ollama-edit-blob "${file}")`);
+    expect(blobOfWritten).toMatch(/^[0-9a-f]{40}$/);
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-newelse" "real163z/new.txt" "${file}" "${identity}" "refs/fikra/main/none-c1" "refs/fikra/main/none-c2" "${made}" "${blobOfWritten}")`);
     expect(eventsFor("act-163-newelse")).toContain('"qual":"not held"');
     expect(noPairRecorded()).toBe("");
     // Said on the action; a revert writes back nothing — the other hand's file stands.
@@ -5849,6 +5862,23 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     for (const [n, bad] of bads.entries()) {
       e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-blob-bad${n}" "v163c.txt" "${file}" "v163c.txt" "${PRE}" "${POST}" "${object}" ${bad.trim()})`);
       expect(eventsFor(`act-163-blob-bad${n}`), bad).toContain('"qual":"not verified"');
+    }
+    expect(noPairRecorded()).toBe("");
+    // A missing blob TOGETHER with a failed object reading (grading round 10):
+    // still not verified — a write that cannot say what it wrote is not
+    // verified, whatever the object reads. With the blob and another object
+    // at the path: not held.
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-blob-bad-object" "v163c.txt" "${file}" "v163c.txt" "${PRE}" "${POST}" "1:1" nil)`);
+    expect(eventsFor("act-163-blob-bad-object")).toContain('"qual":"not verified"');
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-blob-bad-object2" "v163c.txt" "${file}" "v163c.txt" "${PRE}" "${POST}" "1:1" "")`);
+    expect(eventsFor("act-163-blob-bad-object2")).toContain('"qual":"not verified"');
+    // The file gone from its name, with the blob: not held.
+    renameSync(file, `${file}.aside`);
+    try {
+      e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-blob-gone" "v163c.txt" "${file}" "v163c.txt" "${PRE}" "${POST}" "${object}" "${blob}")`);
+      expect(eventsFor("act-163-blob-gone")).toContain('"qual":"not held"');
+    } finally {
+      renameSync(`${file}.aside`, file);
     }
     expect(noPairRecorded()).toBe("");
     // The blob, and only the blob: held — the trees hold what the write wrote.

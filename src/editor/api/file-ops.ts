@@ -616,32 +616,18 @@ export type ByteWrite = (buffer: Buffer, offset: number, length: number) => numb
 /**
  * Which file OBJECT a path names: its device and inode number, "<dev>:<ino>" —
  * the same string for the same object under another name (a hard link), another
- * string for another object, even one that takes the first one's name (r163, the
- * race of the edit's write: a file or a folder replaced between two readings).
- * null when the path cannot be stat'ed (not there, or not to be asked about).
+ * string for another object, even one that takes the first one's name (SPEC-345:
+ * the door asks for this identity, and writes through the file it read it from).
  * @param stat - A stat of the file, with big integers
- * @returns "<dev>:<ino>"
+ * @returns "<dev>:<ino>", or "" when the file system gives the file no inode number
  */
 export function objectIdOf(stat: { dev: bigint; ino: bigint }): string {
-  // r163: a file system that answers 0 for every file's inode number gives
-  // no identity: "" (a write then succeeds, and its caller records nothing).
+  // A file system that answers 0 for every file's inode number gives no
+  // identity: "" (the door then compares nothing, and nothing is recorded).
   if (stat.ino === 0n) {
     return "";
   }
   return `${stat.dev}:${stat.ino}`;
-}
-
-/**
- * The identity of the file object a path names now, as `file-stat` gives it.
- * @param path - The path
- * @returns "<dev>:<ino>", or null when the path cannot be stat'ed
- */
-export function fileObjectId(path: string): string | null {
-  try {
-    return objectIdOf(fs.statSync(path, { bigint: true }));
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -663,6 +649,361 @@ export function writeBytesWhole(bytes: Buffer, write: ByteWrite): void {
     }
     offset += written;
   }
+}
+
+
+/** One change asked of the door (SPEC-345). */
+type FileChange = { kind: "bytes"; bytes: Buffer } | { kind: "remove" };
+
+/**
+ * Why the door changed NOTHING (SPEC-345):
+ *   no-such-file      nothing is at the path (or a folder of the path is not a folder);
+ *   link              a link stands at the last segment of the path — never followed;
+ *   exists            "new" was asked for, and something is at the path;
+ *   not-the-same-file another object is at the path than the identity names;
+ *   not-a-file        the path names a folder, a pipe, a socket or a device;
+ *   cannot-open       the path could not be opened, for another reason (said).
+ */
+type NotWrittenReason =
+  | "no-such-file"
+  | "link"
+  | "exists"
+  | "not-the-same-file"
+  | "not-a-file"
+  | "cannot-open";
+
+/**
+ * What the door answers about the file system (SPEC-345). A wrong ARGUMENT is
+ * not an answer: it is an error, thrown before any file is touched.
+ *   written      every byte is in the file asked for, and its mode is as asked;
+ *   not-written  the door changed nothing, and says why;
+ *   failed       the door began the change and could not end it — the file may
+ *                hold part of the change, or (a removal) stand under the
+ *                private name the detail gives.
+ */
+type DoorAnswer =
+  | { kind: "written"; id: string }
+  | { kind: "not-written"; reason: NotWrittenReason; detail: string }
+  | { kind: "failed"; reason: "write-failed" | "mode-failed" | "remove-failed"; detail: string };
+
+/** The door changed nothing. */
+const notWritten = (reason: NotWrittenReason, detail = ""): DoorAnswer => ({ kind: "not-written", reason, detail });
+
+/** The door began a change and could not end it; the system's own words ride along. */
+const failed = (reason: "write-failed" | "mode-failed" | "remove-failed", error: unknown): DoorAnswer =>
+  ({ kind: "failed", reason, detail: errorText(error) });
+
+/** The words of an error of the file system, as the door repeats them. */
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The code an error of the file system carries, or "" when it carries none. */
+function errorCode(error: unknown): string {
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : "";
+}
+
+/**
+ * What a failed open of the door says about the path (SPEC-345).
+ * @param error - The error of the open
+ * @returns Why nothing was written
+ */
+function openRefusal(error: unknown): DoorAnswer {
+  const code = errorCode(error);
+  if (code === "ENOENT" || code === "ENOTDIR") {
+    return notWritten("no-such-file");
+  }
+  if (code === "ELOOP") {
+    return notWritten("link");
+  }
+  if (code === "EEXIST") {
+    return notWritten("exists");
+  }
+  // A folder cannot be opened for writing (EISDIR), nor a pipe that nobody
+  // reads (ENXIO, because the open never waits for one).
+  if (code === "EISDIR" || code === "ENXIO") {
+    return notWritten("not-a-file");
+  }
+  return notWritten("cannot-open", errorText(error));
+}
+
+/**
+ * Whether the file that was OPENED is the one the identity asks for (SPEC-345).
+ * Read from the open file itself, never from the path.
+ * @param stat - The stat of the OPEN file, with big integers
+ * @param identity - The identity asked for: "<dev>:<ino>", "" (the file system gives none), or "new"
+ * @returns The identity of the file opened, and the refusal when it may not be changed
+ */
+function askedFile(stat: { isFile(): boolean; dev: bigint; ino: bigint }, identity: string): { id: string; refusal: DoorAnswer | null } {
+  if (!stat.isFile()) {
+    return { id: "", refusal: notWritten("not-a-file") };
+  }
+  const id = objectIdOf(stat);
+  // "new" asks nothing of the object opened: it was just made, because nothing
+  // was there. "" is the identity of a file on a file system that gives none.
+  if (identity === "new" || identity === id) {
+    return { id, refusal: null };
+  }
+  return { id, refusal: notWritten("not-the-same-file") };
+}
+
+/**
+ * The permission bits to give a file that was written when a MODE is asked
+ * (SPEC-345): the executable bit of MODE — 420 (100644) takes it, 493 (100755)
+ * gives it where the file may be read — and every other bit as the file has it.
+ * @param now - The mode bits of the file, with big integers
+ * @param mode - The mode asked for
+ * @returns The bits to set, or null when the file already has them
+ */
+function executableBitAsked(now: bigint, mode: number): number | null {
+  const low = Number(now & 0o777n);
+  const next = (mode & 0o100) !== 0 ? (low | ((low & 0o444) >>> 2)) : (low & ~0o111);
+  return next === low ? null : (Number(now & ~0o777n) | next);
+}
+
+/** The door's ways of opening a path: never through a link in its last segment, never waiting for a pipe. */
+const WRITE_NOFOLLOW = fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+const MAKE_NEW = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW;
+const READ_NOFOLLOW = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+
+let asideCounter = 0;
+
+/**
+ * Claim the private name under which the door moves an entry aside before it
+ * deletes it: in the entry's own folder, so that the move is one rename. The
+ * name is CLAIMED — made empty, and only because nothing was there: whatever
+ * stands under a taken name is never written over.
+ * @param path - The entry to be moved aside
+ * @returns The private name
+ */
+function claimAsideName(path: string): string {
+  const cut = path.lastIndexOf("/");
+  // The folder WITH its slash: "/a.txt" has the root for its folder, and a
+  // name without a slash has the working folder.
+  const folder = cut < 0 ? "./" : path.slice(0, cut + 1);
+  for (;;) {
+    asideCounter += 1;
+    const aside = `${folder}.tmax-door-aside-${process.pid}-${asideCounter}`;
+    try {
+      fs.closeSync(fs.openSync(aside, "wx"));
+      return aside;
+    } catch (error) {
+      if (errorCode(error) !== "EEXIST") {
+        throw error;
+      }
+    }
+  }
+}
+
+/**
+ * The identity of the ENTRY at a path — the entry itself, a link is not
+ * followed (SPEC-345: a link is an object of its own, with its own identity).
+ * @param path - The path
+ * @returns "<dev>:<ino>", "" when the file system gives none, null when the path cannot be asked about the object
+ */
+export function fileEntryObjectId(path: string): string | null {
+  try {
+    return objectIdOf(fs.lstatSync(path, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
+/** Drop the private name of a removal that did not happen; nothing is under it. */
+function dropAside(aside: string): void {
+  try {
+    fs.unlinkSync(aside);
+  } catch {
+    /* an empty private name */
+  }
+}
+
+/**
+ * Write a file through the file that is OPENED, in one call (SPEC-345). The
+ * path is opened without following a link in its last segment; the identity is
+ * read from THAT open file; nothing is truncated or written before it is the
+ * one asked for; then every byte, or an error.
+ * @param path - The path
+ * @param bytes - The bytes that replace the file's
+ * @param identity - The identity asked for
+ * @param mode - The mode asked for, or null
+ * @returns What the door answers
+ */
+function writeThrough(path: string, bytes: Buffer, identity: string, mode: number | null): DoorAnswer {
+  let handle: number;
+  try {
+    handle = fs.openSync(path, identity === "new" ? MAKE_NEW : WRITE_NOFOLLOW);
+  } catch (error) {
+    return openRefusal(error);
+  }
+  let answer: DoorAnswer;
+  try {
+    const stat = fs.fstatSync(handle, { bigint: true });
+    const opened = askedFile(stat, identity);
+    answer = opened.refusal === null ? changeOpened(handle, opened.id, bytes, mode, stat.mode) : opened.refusal;
+  } catch (error) {
+    // Only the question about the open file can end here: nothing was changed.
+    answer = notWritten("cannot-open", errorText(error));
+  }
+  try {
+    fs.closeSync(handle);
+  } catch (error) {
+    if (answer.kind === "written") {
+      answer = failed("write-failed", error);
+    }
+  }
+  return answer;
+}
+
+/**
+ * The change of a file that was opened as asked: truncate, write every byte,
+ * give the executable bit asked for. Nothing here escapes: a change that began
+ * and failed is said, never reported as written.
+ * @param handle - The open file
+ * @param id - Its identity
+ * @param bytes - The bytes that replace the file's
+ * @param mode - The mode asked for, or null
+ * @param modeNow - The mode bits of the file, with big integers
+ * @returns What the door answers
+ */
+function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | null, modeNow: bigint): DoorAnswer {
+  try {
+    fs.ftruncateSync(handle, 0);
+    writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
+  } catch (error) {
+    return failed("write-failed", error);
+  }
+  const wanted = mode === null ? null : executableBitAsked(modeNow, mode);
+  if (wanted !== null) {
+    try {
+      fs.fchmodSync(handle, wanted);
+    } catch (error) {
+      return failed("mode-failed", error);
+    }
+  }
+  return { kind: "written", id };
+}
+
+/**
+ * Remove the entry at a path only when it is the object the identity names
+ * (SPEC-345). The entry is moved aside, what was moved is proved to be that
+ * object, and only then it is deleted. When another object stood at the path
+ * at the moment of the move, it goes back — an exclusive link, so only if
+ * nothing stands there now — and nothing is deleted.
+ * A LINK cannot be opened without following it: its identity is read before
+ * the move and proved after it.
+ * @param path - The path
+ * @param identity - The object that must be there
+ * @returns What the door answers
+ */
+function removeThrough(path: string, identity: string): DoorAnswer {
+  let handle: number;
+  try {
+    handle = fs.openSync(path, READ_NOFOLLOW);
+  } catch (error) {
+    if (errorCode(error) !== "ELOOP") {
+      return openRefusal(error);
+    }
+    if (fileEntryObjectId(path) !== identity) {
+      return notWritten("not-the-same-file");
+    }
+    return removeMoved(path, identity);
+  }
+  let answer: DoorAnswer;
+  try {
+    const opened = askedFile(fs.fstatSync(handle, { bigint: true }), identity);
+    answer = opened.refusal === null ? removeMoved(path, opened.id) : opened.refusal;
+  } catch (error) {
+    answer = failed("remove-failed", error);
+  }
+  try {
+    fs.closeSync(handle);
+  } catch {
+    /* a handle that only read has nothing to lose */
+  }
+  return answer;
+}
+
+/**
+ * The half of a removal after the object is known: claim a private name, move
+ * the entry there, prove that what was moved is that object, delete it.
+ * @param path - The path
+ * @param id - The identity of the object that must be moved
+ * @returns What the door answers
+ */
+function removeMoved(path: string, id: string): DoorAnswer {
+  let aside: string;
+  try {
+    aside = claimAsideName(path);
+  } catch (error) {
+    return failed("remove-failed", error);
+  }
+  try {
+    fs.renameSync(path, aside);
+  } catch (error) {
+    dropAside(aside);
+    return errorCode(error) === "ENOENT" ? notWritten("no-such-file") : failed("remove-failed", error);
+  }
+  if (fileEntryObjectId(aside) !== id) {
+    // Another object stood at the path at the moment of the move: it goes back.
+    try {
+      fs.linkSync(aside, path);
+    } catch (error) {
+      return failed("remove-failed", new Error(`another object stood at the path and could not be put back; it stands under ${aside}: ${errorText(error)}`));
+    }
+    dropAside(aside);
+    return notWritten("not-the-same-file");
+  }
+  try {
+    fs.unlinkSync(aside);
+  } catch (error) {
+    return failed("remove-failed", new Error(`the file was moved aside and could not be deleted; it stands under ${aside}: ${errorText(error)}`));
+  }
+  return { kind: "written", id };
+}
+
+/**
+ * Read the change asked of the door from its T-Lisp argument.
+ * A string is the content; (list "file" <path>) is the bytes of that file;
+ * (list "remove") removes the file.
+ * @param change - The argument
+ * @returns The change, or the error of a change that is not one
+ */
+function readChange(change: TLispValue): Either<AppError, FileChange> {
+  const notAChange = (): AppError =>
+    createValidationError('TypeError', 'file-write-as: the change is a string (the content), (list "file" <path>), or (list "remove")', 'args', change.type, 'a string, or a list');
+  if (change.type === "string") {
+    return Either.right({ kind: "bytes", bytes: Buffer.from(withoutLoneHalves(change.value as string), "utf-8") });
+  }
+  if (change.type !== "list" || !Array.isArray(change.value)) {
+    return Either.left(notAChange());
+  }
+  const items = change.value as TLispValue[];
+  const tag = items[0];
+  const tagged = (name: string): boolean => tag !== undefined && tag.type === "string" && tag.value === name;
+  if (items.length === 1 && tagged("remove")) {
+    return Either.right({ kind: "remove" });
+  }
+  if (items.length === 2 && tagged("file") && items[1]!.type === "string") {
+    const source = expandHomePath(items[1]!.value as string);
+    try {
+      return Either.right({ kind: "bytes", bytes: fs.readFileSync(source) });
+    } catch (error) {
+      return Either.left(fsRuntimeError("file-write-as", source, error));
+    }
+  }
+  return Either.left(notAChange());
+}
+
+/** The door's answer as T-Lisp reads it: (list <kind> <identity | reason> [<the system's words>]). */
+function answerValue(answer: DoorAnswer): TLispValue {
+  const detail = answer.kind === "written" ? "" : answer.detail;
+  return createList([
+    createString(answer.kind),
+    createString(answer.kind === "written" ? answer.id : answer.reason),
+    ...(detail.length === 0 ? [] : [createString(detail)]),
+  ]);
 }
 
 /**
@@ -690,33 +1031,10 @@ export function createFileOps(
 
   // --- Async fire-and-forget ---
 
-  // r163 (fikra gate, grading rounds 7 and 9): an optional third argument, the
-  // ANCHOR — the write is then tied to ONE file object:
-  //   "<dev>:<ino>"  the identity of the file as `file-stat` gives it: the file
-  //                  is opened, and BEFORE anything is truncated or written the
-  //                  object opened must be that one — otherwise the write fails.
-  //                  The file is then truncated and written;
-  //   "new"          the file must not be there: it is made. A file that is
-  //                  there makes the write fail.
-  // In both forms a link in the path's LAST segment makes the write FAIL
-  // (O_NOFOLLOW) instead of writing through it. With the third argument the
-  // primitive answers the identity of the object it wrote, as a string, so that
-  // a caller can ask later whether the path still names that object. Without
-  // the argument the write follows links and truncates, as it always did, and
-  // answers nil.
-  // What the anchor does not say: that the object lies under any particular
-  // folder (a folder of the path that is itself a link is followed — and then
-  // the object opened is another one, which the anchor refuses); a file system
-  // that gives every file the number 0 makes every anchor match every file.
   api.set("write-file-content", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
-    if (args.length < 2 || args.length > 3) {
-      return Either.left(createValidationError(
-        'ConstraintViolation',
-        'write-file-content requires 2-3 arguments: path, content, [anchor]',
-        'args',
-        args.length,
-        '2-3 arguments',
-      ));
+    const argsValidation = validateArgsCount(args, 2, "write-file-content");
+    if (Either.isLeft(argsValidation)) {
+      return Either.left(argsValidation.left);
     }
 
     const pathArg = args[0]!
@@ -731,38 +1049,11 @@ export function createFileOps(
       return Either.left(contentTypeValidation.left);
     }
 
-    const anchorArg = args.length === 3 ? args[2]! : undefined;
-    if (anchorArg !== undefined && anchorArg.type !== "string" && anchorArg.type !== "nil") {
-      return Either.left(createValidationError(
-        'TypeError',
-        'write-file-content: the third argument is the identity of the file as file-stat gives it ("<dev>:<ino>"), or "new"',
-        'args',
-        anchorArg.type,
-        'a string, or nil',
-      ));
-    }
-
     const path = expandHomePath(pathArg.value as string);
     // #381: a file never receives half a character (a lone surrogate half
     // becomes U+FFFD, the visible replacement character) — the same rule as
     // the editor's save.
     const content = withoutLoneHalves(contentArg.value as string);
-    // r163: nil, or no third argument — the write as it always was.
-    const anchor = anchorArg === undefined || anchorArg.type === "nil" ? null : String(anchorArg.value);
-    const noFollow = fs.constants.O_NOFOLLOW;
-    const writeOnly = fs.constants.O_WRONLY;
-    // "new": made, and only because nothing is there. An identity: opened, and
-    // nothing is truncated or written before the object opened is known to be
-    // that one.
-    const flags = anchor === null
-      ? 0
-      : anchor === "new"
-        ? writeOnly | fs.constants.O_CREAT | fs.constants.O_EXCL | noFollow
-        : writeOnly | noFollow;
-    // What the object opened must be; "new" asks nothing of it.
-    // r163: an anchor without an identity (the file system gives none) asks
-    // nothing of the object opened — and the answer says so ("").
-    const mustBe = anchor === "new" || anchor === "" ? null : anchor;
 
     if (isAsyncMode(context)) {
       // Async write goes through the REAL fs (fs.promises), consistent with
@@ -772,35 +1063,7 @@ export function createFileOps(
       // mock/real mismatch under test fixtures (write→mock, read→real→nil).
       // In production ctx.filesystem is the real FileSystemImpl, so this is
       // behavior-preserving there. BUG-33 / #45 / #121.
-      // r163: an anchored write needs a handle; it is closed on every path, and
-      // a close that fails never hides the write's own error.
-      const written = anchor === null
-        ? fs.promises.writeFile(path, content, "utf-8").then((): string => "")
-        : fs.promises.open(path, flags).then(async (handle): Promise<string> => {
-          let writeFailed = false;
-          try {
-            const opened = objectIdOf(await handle.stat({ bigint: true }));
-            if (mustBe !== null && opened === "") {
-              throw new Error(`the file has no identity on this file system, and the anchor named one (${mustBe})`);
-            }
-            if (mustBe !== null && opened !== mustBe) {
-              throw new Error(`the file is another object now (${opened}), not the one it was read to be (${mustBe})`);
-            }
-            await handle.truncate(0);
-            await handle.writeFile(content, "utf8");
-            return opened;
-          } catch (error) {
-            writeFailed = true;
-            throw error;
-          } finally {
-            try {
-              await handle.close();
-            } catch (closeError) {
-              if (!writeFailed) throw closeError;
-            }
-          }
-        });
-      return Either.right(createPromise(written.then((id) => (anchor === null ? createNil() : createString(id))).catch((error) => {
+      return Either.right(createPromise(fs.promises.writeFile(path, content, "utf-8").then(() => createNil()).catch((error) => {
         throw fsRuntimeError("write-file-content", path, error);
       })));
     }
@@ -810,44 +1073,137 @@ export function createFileOps(
     // async write made an immediate `cat <path>` racy (the file did not exist
     // yet) — silent data loss for the T-Lisp save path. BUG-33 / #45.
     try {
-      if (anchor === null) {
-        fs.writeFileSync(path, content, "utf-8");
-        return Either.right(createNil());
-      }
-      // An open handle; the object opened is asked for before anything is
-      // truncated; the whole write in as many calls as it takes
-      // (writeBytesWhole); a close on every path. When the write fails the
-      // file may hold part of the content — as with any write that fails
-      // midway; the error is the caller's.
-      const bytes = Buffer.from(content, "utf-8");
-      const handle = fs.openSync(path, flags);
-      let opened = "";
-      let writeFailed = false;
-      try {
-        opened = objectIdOf(fs.fstatSync(handle, { bigint: true }));
-        if (mustBe !== null && opened === "") {
-          throw new Error(`the file has no identity on this file system, and the anchor named one (${mustBe})`);
-        }
-        if (mustBe !== null && opened !== mustBe) {
-          throw new Error(`the file is another object now (${opened}), not the one it was read to be (${mustBe})`);
-        }
-        fs.ftruncateSync(handle, 0);
-        writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
-      } catch (error) {
-        writeFailed = true;
-        throw error;
-      } finally {
-        try {
-          fs.closeSync(handle);
-        } catch (closeError) {
-          if (!writeFailed) throw closeError;
-        }
-      }
-      // The object written, as it is after the write (a write in place keeps it).
-      return Either.right(createString(opened));
+      fs.writeFileSync(path, content, "utf-8");
     } catch (error) {
       return Either.left(fsRuntimeError("write-file-content", path, error));
     }
+    return Either.right(createNil());
+  });
+
+  // r163 — THE DOOR (SPEC-345). A file of the fikra gate is changed only
+  // through the file it is: whoever a file is read to be, and the change of
+  // it, are ONE call. Until this door the edit and the revert each read who a
+  // file was and then wrote it in another step — another file could stand at
+  // the path in between and be written over.
+  //   (file-write-as <path> <change> <identity> [<mode>])
+  //   <identity>  "<dev>:<ino>" — the object the path must name, as file-stat
+  //               gives it ("id", its fifth pair); "" — the file system gives
+  //               its files no identity, so none is compared; or "new" —
+  //               nothing may be at the path, and the file is made.
+  //   <change>    a string — its bytes replace the file's;
+  //               (list "file" <path>) — the bytes of that file replace them;
+  //               (list "remove") — the file is removed (never with "new").
+  //   <mode>      a whole number from 0 to 511, asked of a write alone: the
+  //               executable bit of it (420 = 100644, 493 = 100755) is given
+  //               to the file through the open file; every other bit stays.
+  // The path is opened WITHOUT following a link in its last segment, the
+  // identity is read from THAT open file, it is compared with the identity
+  // asked for, and the change is made THROUGH THAT OPEN FILE only when they
+  // are the same. The door never: follows a link; writes a file that is not
+  // the one asked for; answers "written" for a file that holds fewer bytes
+  // than the change.
+  // The answer is a list whose first element says what happened:
+  //   ("written" <identity>)            the identity of the file changed;
+  //   ("not-written" <reason> [<text>]) nothing changed — no-such-file, link,
+  //                                     exists, not-the-same-file,
+  //                                     not-a-file, cannot-open;
+  //   ("failed" <reason> <text>)        the change began and did not end —
+  //                                     write-failed, mode-failed,
+  //                                     remove-failed: the file may hold
+  //                                     part of the change, or stand under
+  //                                     the private name the text gives.
+  // A wrong ARGUMENT is not an answer: it is an error, before any file is
+  // touched. A removal cannot go through an open file (a name is removed, not
+  // a file): the entry is moved aside under a claimed private name in its own
+  // folder, what was moved is proved to be the object asked for, and only then
+  // deleted; another object goes back, and nothing is deleted.
+  // What the door does not say: that the object lies under any particular
+  // folder (a folder of the path that is itself a link is followed — the object
+  // opened is then another one, and it is refused); that two files of a file
+  // system without inode numbers are two files ("" compares nothing); that an
+  // inode number is never used again once its file is gone. A write that fails
+  // after the truncation leaves part of the change in the file — said as
+  // "failed", never as "written". The door is synchronous on every path: one
+  // implementation, one answer.
+  api.set("file-write-as", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length < 3 || args.length > 4) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'file-write-as requires 3-4 arguments: path, change, identity, [mode]',
+        'args',
+        args.length,
+        '3-4 arguments',
+      ));
+    }
+    const pathType = validateArgType(args[0]!, "string", 0, "file-write-as");
+    if (Either.isLeft(pathType)) {
+      return Either.left(pathType.left);
+    }
+    const identityType = validateArgType(args[2]!, "string", 2, "file-write-as");
+    if (Either.isLeft(identityType)) {
+      return Either.left(identityType.left);
+    }
+
+    const path = expandHomePath(args[0]!.value as string);
+    const identity = String(args[2]!.value);
+    if (path.length === 0) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'file-write-as: a path that is not empty',
+        'args',
+        'an empty path',
+        'a path that is not empty',
+      ));
+    }
+    if (identity !== "new" && identity !== "" && !/^[0-9]+:[0-9]+$/.test(identity)) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'file-write-as: an identity as file-stat gives it ("<dev>:<ino>"), "" when the file system gives none, or "new"',
+        'args',
+        identity,
+        '"<dev>:<ino>", "", or "new"',
+      ));
+    }
+    const change = readChange(args[1]!);
+    if (Either.isLeft(change)) {
+      return Either.left(change.left);
+    }
+    if (change.right.kind === "remove" && identity === "new") {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'file-write-as: nothing can be removed under the identity "new"',
+        'args',
+        identity,
+        'the identity of the entry that is there',
+      ));
+    }
+    let mode: number | null = null;
+    if (args.length === 4) {
+      const asked = args[3]!;
+      const value = typeof asked.value === "number" ? asked.value : Number.NaN;
+      if (asked.type !== "number" || !Number.isInteger(value) || value < 0 || value > 0o777) {
+        return Either.left(createValidationError(
+          'TypeError',
+          'file-write-as: the fourth argument is a mode, a whole number from 0 to 511',
+          'args',
+          asked.type,
+          'a whole number from 0 to 511',
+        ));
+      }
+      if (change.right.kind === "remove") {
+        return Either.left(createValidationError(
+          'ConstraintViolation',
+          'file-write-as: a mode is asked only of a write',
+          'args',
+          value,
+          'no mode with (list "remove")',
+        ));
+      }
+      mode = value;
+    }
+    return Either.right(answerValue(change.right.kind === "remove"
+      ? removeThrough(path, identity)
+      : writeThrough(path, change.right.bytes, identity, mode)));
   });
 
   // #209 (RFC-018 Tier 1 / RFC-027 §D2): append counterpart to
@@ -989,9 +1345,14 @@ export function createFileOps(
   });
 
   api.set("file-stat", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
-    const argsValidation = validateArgsCount(args, 1, "file-stat");
-    if (Either.isLeft(argsValidation)) {
-      return Either.left(argsValidation.left);
+    if (args.length < 1 || args.length > 2) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'file-stat requires 1-2 arguments: path, [t]',
+        'args',
+        args.length,
+        '1-2 arguments',
+      ));
     }
 
     const pathArg = args[0]!
@@ -999,10 +1360,24 @@ export function createFileOps(
     if (Either.isLeft(typeValidation)) {
       return Either.left(typeValidation.left);
     }
+    const entryItself = args.length === 2 && args[1]!.type === "boolean" && args[1]!.value === true;
+    if (args.length === 2 && !entryItself) {
+      return Either.left(createValidationError(
+        'TypeError',
+        'file-stat: the second argument is t — the entry itself is read, a link is not followed',
+        'args',
+        args[1]!.type,
+        't',
+      ));
+    }
 
     const path = expandHomePath(pathArg.value as string);
-    // r163 (the race of the edit's write): the last pair is the identity of
-    // the file OBJECT — "<dev>:<ino>" — the anchor write-file-content takes.
+    // r163 (SPEC-345, the door): the last pair is the identity of the file
+    // OBJECT — "<dev>:<ino>" — the identity file-write-as is asked for.
+    // With a second argument t, the ENTRY itself is read: a link is not
+    // followed, so the identity is the link's own (a link is an object of its
+    // own, and the door removes it only under that identity). Without it, as
+    // always: the file a link names.
     const statToValue = (stat: { size: bigint; mtime: Date; isFile(): boolean; isDirectory(): boolean; dev: bigint; ino: bigint }) => createList([
       createSymbol("size"),
       createNumber(Number(stat.size)),
@@ -1017,13 +1392,14 @@ export function createFileOps(
     ]);
 
     if (isAsyncMode(context)) {
-      return Either.right(createPromise(fs.promises.stat(path, { bigint: true })
+      const asked = entryItself ? fs.promises.lstat(path, { bigint: true }) : fs.promises.stat(path, { bigint: true });
+      return Either.right(createPromise(asked
         .then((stat) => statToValue(stat))
         .catch(() => createNil())));
     }
 
     try {
-      const stat = fs.statSync(path, { bigint: true });
+      const stat = entryItself ? fs.lstatSync(path, { bigint: true }) : fs.statSync(path, { bigint: true });
       return Either.right(statToValue(stat));
     } catch {
       return Either.right(createNil());

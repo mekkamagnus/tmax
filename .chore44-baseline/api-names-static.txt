@@ -23,6 +23,9 @@
 # #374: 453 -> 454 — file-canonical-path (the path the SYSTEM says a path names: a link is
 # followed before `..` is taken; fs.realpathSync behind file-realpath folds `..` by hand. For
 # the folder dired lists.)
+# SPEC-345 (the fikra gate r163): 454 -> 455 — file-write-as (the door: a file is changed only
+# through the file its identity was read from — opened without following a link, compared
+# through that open file, written through it, in one call).
 add-hook
 append-file
 aref
@@ -218,6 +221,7 @@ file-rename
 file-rmdir
 file-stat
 file-symlink-p
+file-write-as
 find-char-position
 find-heading-ranges
 find-references

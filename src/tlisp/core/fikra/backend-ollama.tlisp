@@ -2158,10 +2158,10 @@ history (grading round 5 of this review)."
 ;; pair will name, whatever the spelling does. When the identity is not
 ;; known the write goes where it always went (the model's path, inside the
 ;; containment check), and the decision says the edit is not held.
-;; The identity and the write are still two acts. What stands against the
-;; file changing between them is written above fikra-ollama-edit-write:
-;; the write is tied to the file object (readings of the name alone were
-;; not enough — gradings 7 and 9).
+;; The identity and the anchor are two readings of a name; what stands
+;; against the file changing between them and the write is the door
+;; (SPEC-345), written above fikra-ollama-edit-write: the write goes
+;; through the file the anchor was read from, or not at all.
 (defun fikra-ollama-edit-target (abs identity)
   (if (and (stringp identity) (> (length identity) 0))
     (concat (fikra/thread/fikra-thread-working-dir) "/" identity)
@@ -2174,7 +2174,7 @@ history (grading round 5 of this review)."
     (concat "wrote " path " — the file " identity)
     (concat "wrote " path)))
 
-;; r163 (grading rounds 6, 7 and 9): THE WRITE OF AN EDIT. A pair may be
+;; r163 (SPEC-345): THE WRITE OF AN EDIT GOES THROUGH THE DOOR. A pair may be
 ;; recorded only for the file object the write changed — and so a revert may
 ;; write back only such a file (the user's decision of 2026-11-30: the gate
 ;; does not land while a revert can write back a file the edit did not
@@ -2182,37 +2182,40 @@ history (grading round 5 of this review)."
 ;;
 ;; A NAME is not a file: between two readings of a path another hand can
 ;; replace the file, or a folder of it, and put it back — and every reading
-;; of the name passes. What a name cannot do, the file OBJECT can: its device
-;; and inode number (file-stat's "id", "<dev>:<ino>") names one object under
-;; every name it has, and no other — not even one that takes its name. THE
-;; WRITE IS TIED TO THE OBJECT:
+;; of the name passes. Until the door, the edit (and the revert) read who a
+;; file was and then wrote it in ANOTHER step: each fix of ten grading rounds
+;; narrowed one place, and another remained. The class is closed by ONE
+;; primitive, file-write-as (SPEC-345): the path is opened without following
+;; a link, the identity is read from THAT open file, it is compared with the
+;; identity asked for, and the bytes go THROUGH THAT OPEN FILE only when they
+;; are the same. A file replaced between the reading and the write is refused
+;; by the door itself — there is no step left in which it could be written.
+;; THE WRITE OF AN EDIT:
 ;;   1. THE IDENTITY names the file (its real name, relative to the working
-;;      dir). The ANCHOR names the object at that name as it is then
-;;      (fikra-ollama-edit-anchor): its id, or "new" when nothing is there.
-;;   2. THE OPEN: write-file-content's third argument is the anchor. The file
-;;      is opened without following a link in its last segment (O_NOFOLLOW),
-;;      and BEFORE anything is truncated or written the object opened must be
-;;      the anchored one — with "new" nothing may be there, and the file is
-;;      made. Otherwise the write FAILS: a file or a folder replaced before
-;;      the open is never written through. The primitive answers the id of
-;;      the object it wrote.
-;;   3. RIGHT AFTER THE WRITE — the same synchronous evaluation, before the
+;;      dir; nil when it cannot be known — the write then goes to the model's
+;;      path, and nothing is recorded for it).
+;;   2. THE ANCHOR is the object at the target as it is read right before the
+;;      write (fikra-ollama-edit-anchor): its id, or "new" when nothing is
+;;      there.
+;;   3. THE DOOR is asked with that anchor (fikra-ollama-edit-perform). It
+;;      answers "written" with the identity of the file it changed, or why it
+;;      changed nothing — among those: not-the-same-file, when another object
+;;      stands at the path than the anchor named; link, never written through.
+;;      A write that began and failed is "failed": the file may hold part of
+;;      the content, and it is never reported as written.
+;;   4. RIGHT AFTER THE WRITE — the same synchronous evaluation, before the
 ;;      capture that awaits — the target must still have the identity as its
 ;;      real name, and the object at it must be the one written
-;;      (fikra-ollama-edit-holds-p). A file made in a folder that was a link
-;;      at the open, and a folder put back after the write, are seen here:
-;;      the object at the name is another one, or none.
-;;   4. AFTER THE CAPTURE (fikra-ollama-edit-verdict) the same two questions
-;;      once more: the pair is recorded only if the path still names the
-;;      object the write changed.
+;;      (fikra-ollama-edit-holds-p).
+;;   5. AFTER THE CAPTURE (fikra-ollama-edit-verdict) the same two questions
+;;      once more, and the post tree's entry must be the blob read right after
+;;      the write: the pair is recorded only then, with the object.
 ;; Four answers of fikra-ollama-edit-write — (list <answer> <object>):
-;;   "failed"      the write did not COMPLETE — its failure is the caller's
-;;                 to say. The file may hold part of the content: it is
-;;                 truncated before the write, as with any write that fails
-;;                 midway. A refused anchor is a failure too: nothing was
-;;                 truncated or written;
-;;   "not-written" the target was not the identity's file any more when the
-;;                 write was about to be made: nothing was written;
+;;   "failed"      the change began and did not end — the file may hold part of
+;;                 the content;
+;;   "not-written" the door changed nothing: another object, a link, or
+;;                 nothing was at the target when the write was about to be
+;;                 made;
 ;;   "elsewhere"   the write happened, but at the reading right after it the
 ;;                 target was not the identity's file any more, or did not
 ;;                 name the object written: nothing may be recorded for it;
@@ -2220,50 +2223,32 @@ history (grading round 5 of this review)."
 ;;                 The object is the second element.
 ;; "not-written" and "elsewhere" are said on the action
 ;; (fikra-ollama-edit-elsewhere); no pair is recorded for either.
-;; AFTER THE GRADING OF ROUND 9: a reading that did not answer is never
-;; permission — the blob is a full object id or nil, and an anchored write
-;; without one is "not verified" (the trees are not asked); at the revert,
-;; a path that is not SURELY absent and whose object cannot be read is
-;; refused.
-;; AFTER THE COACH READ OF THIS FIX (round 9), three more readings and one
-;; refusal: (a) the identity and the anchor are read in one step, nothing
-;; between them — a file or a folder replaced BEFORE the anchor is read is
-;; this edit's file (the write changes it; put back before the reading
-;; after the write, the edit is "elsewhere" and nothing is recorded);
-;; (b) what the write wrote, as git names it (fikra-ollama-edit-blob), is
-;; read at once after the write, and the post tree's entry for the path must
-;; be it — the capture is made by PATH, and a file that stands at the path
-;; only while the post tree is taken is not held; (c) a file system that
-;; gives the file no identity answers "": the write happens and NOTHING is
-;; recorded for it; (d) the object is kept with the pair (the fourth token
-;; of its line), and a revert writes a pair's file back only while the path
-;; still names that object — else it refuses and the action stays
-;; revertable (fikra-ollama-revert-object-moved-p).
 ;; What remains, and is not claimed:
-;;   - a file system that gives every file the number 0 (some network file
-;;     systems) gives no identity: an edit there is written and NOT recorded
-;;     (not held);
-;;   - an inode number can be used again once its file is gone: a file made
-;;     after the written one was removed can, on some file systems, carry
-;;     its number — nothing here tells the two apart;
-;;   - a change by another hand to the same file between the write and the
-;;     post capture is not held (the tree's entry is not what the write
-;;     wrote); the edit is then not revertable — safer than a pair that
-;;     would undo that change with the edit (it was, before this round);
+;;   - the identity and the anchor are READINGS of a name: a file, or a folder
+;;     of it, replaced BEFORE the anchor is read is this edit's file — the
+;;     anchor reads the replacement, and the write changes it (put back before
+;;     the reading after the write, the edit is "elsewhere", nothing recorded;
+;;     put back after it, the fourth reading refuses, and so does a revert
+;;     of a recorded pair);
+;;   - a file system that gives every file the number 0 gives no identity: the
+;;     door compares nothing there, an edit is written and NOT recorded;
+;;   - an inode number can be used again once its file is gone;
+;;   - a hard link to the written object names the same object;
+;;   - the blob is read by path right after the write (git's answer), and the
+;;     capture is made by path: a change by another hand to the same file
+;;     between the write and the post capture is not held (the tree's entry is
+;;     not what the write wrote) — the edit is then not revertable, which is
+;;     safer than a pair that would undo that change with the edit;
 ;;   - a revert's reading of the object and its restore are two acts: a file
-;;     replaced between them is written over (the restore is git's, by path);
-;;   - a regular file replaced by a regular file of the same name BEFORE the
-;;     anchor is read is this edit's file: the anchor reads the replacement,
-;;     and the write changes it;
-;;   - without an identity the target is the model's path: the write follows
-;;     links, as every write does, and nothing is recorded for it.
-;; The interval between the identity and the write is one synchronous
-;; evaluation — no hook fires in it. The steps are separate functions so that
-;; a witness can take the identity and the anchor, THEN change the file or a
-;; folder of it, THEN write and read.
+;;     replaced between them is written over (the restore is git's, by path;
+;;     the second piece of SPEC-345 closes it with this door).
+;; The interval between the anchor and the door is one synchronous evaluation
+;; — no hook fires in it. The steps are separate functions so that a witness
+;; can take the anchor, THEN change the file or a folder of it, THEN ask the
+;; door.
 
-;; The id of the file object a path names now (file-stat's last pair), or nil
-;; when the path cannot be asked about the object — a file that is not there
+;; The id of the file object a path names now (file-stat's "id"), or nil when
+;; the path cannot be asked about the object — a file that is not there
 ;; included.
 (defun fikra-ollama-edit-object-id (target)
   (condition-case nil
@@ -2280,24 +2265,31 @@ history (grading round 5 of this review)."
     (and (stringp identity) (string= identity (fikra-ollama-real-rel-path target)))
     (error () nil)))
 
-;; r163: THE ANCHOR of an edit's write — the object at the target as it is
-;; when the identity is read, or "new" when nothing can be asked about it.
-;; nil without an identity (the write is then not anchored).
+;; r163: THE ANCHOR of an edit's write — the identity the door is asked for
+;; at the target: the object there as it is read right before the write, or
+;; "new" when nothing can be asked about it. Read for an edit without an
+;; identity too: its write goes through the same door, at the model's path.
 (defun fikra-ollama-edit-anchor (identity target)
-  (if (stringp identity)
-    (let ((id (fikra-ollama-edit-object-id target)))
-      (if (stringp id) id "new"))
-    nil))
+  (let ((id (fikra-ollama-edit-object-id target)))
+    (if (stringp id) id "new")))
 
-;; r163: THE WRITE. Answers the id of the object written; "unanchored" when
-;; no anchor was given (the model's path, links followed); nil when the write
-;; failed or was refused.
+;; r163 (SPEC-345): THE DOOR'S ANSWER — a list whose first element is
+;; "written", "not-written" or "failed".
+(defun fikra-ollama-door-says-p (answer word)
+  (and (listp answer) (> (length answer) 0) (stringp (car answer)) (string= (car answer) word)))
+
+;; r163 (SPEC-345): THE WRITE, through the door — the identity asked for and
+;; the bytes, in one call. Answers the identity of the file written; "failed"
+;; when the change began and did not end (the file may hold part of the
+;; content); nil when nothing was written.
 (defun fikra-ollama-edit-perform (anchor target content)
   (condition-case nil
-    (if (stringp anchor)
-      (write-file-content target content anchor)
-      (progn (write-file-content target content) "unanchored"))
-    (error () nil)))
+    (let ((answer (file-write-as target content anchor)))
+      (cond
+        ((fikra-ollama-door-says-p answer "written") (nth 1 answer))
+        ((fikra-ollama-door-says-p answer "failed") "failed")
+        (t nil)))
+    (error () "failed")))
 
 ;; r163: THE READING right after the write — t when the target still has the
 ;; identity as its real name and names the object that was written.
@@ -2320,9 +2312,11 @@ history (grading round 5 of this review)."
   (if (and (stringp identity) (not (fikra-ollama-edit-named-p identity target)))
     (list "not-written")
     (let* ((as-written (fikra-ollama-edit-perform anchor target content))
-           (object (if (and (stringp as-written) (not (string= as-written "unanchored"))) as-written nil)))
+           (object (if (and (stringp as-written) (not (string= as-written "failed"))) as-written nil)))
       (cond
-        ((not (stringp as-written)) (list "failed"))
+        ;; The door changed nothing.
+        ((not (stringp as-written)) (list "not-written"))
+        ((string= as-written "failed") (list "failed"))
         ((not (stringp identity)) (list "written"))
         ;; Written, and the file system gives the file no identity: nothing
         ;; may be recorded for it (the empty object makes the verdict say so).
@@ -2461,17 +2455,20 @@ history (grading round 5 of this review)."
       ;; …and when the write said which object it changed, the path must
       ;; still name that object (grading round 9: a file or a folder put
       ;; back before a reading of the NAME alone passed).
-      (if (and (stringp object) (= (length object) 0))
-        "not-held" ; written, but the file system gives the file no identity
-        (if (and (stringp object) (not (string= object (fikra-ollama-edit-object-id abs))))
-          "not-held"
-          ;; …and an anchored write must SAY what it wrote: the blob, a full
-          ;; object id. Without it the trees are not even asked (grading
-          ;; round 9: a probe that did not answer was taken for permission
-          ;; to skip the comparison).
-          (if (and (stringp object) (> (length object) 0)
-                   (not (fikra-ollama-object-id-p blob)))
-            "not-verified"
+      ;; …and an anchored write must SAY what it wrote: the blob, a full
+      ;; object id. Without it the trees are not even asked (grading
+      ;; round 9: a probe that did not answer was taken for permission
+      ;; to skip the comparison) — and it is asked BEFORE the object:
+      ;; a write that cannot say what it wrote is not verified, whatever
+      ;; the object reads (grading round 10: with a failed object reading
+      ;; too, it answered "not held").
+      (if (and (stringp object) (> (length object) 0)
+               (not (fikra-ollama-object-id-p blob)))
+        "not-verified"
+        (if (and (stringp object) (= (length object) 0))
+          "not-held" ; written, but the file system gives the file no identity
+          (if (and (stringp object) (not (string= object (fikra-ollama-edit-object-id abs))))
+            "not-held"
       (let ((after (fikra-ollama-tree-entry post identity))
             (before (if pre (fikra-ollama-tree-entry pre identity) nil)))
         (cond
