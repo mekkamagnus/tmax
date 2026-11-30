@@ -2,6 +2,9 @@ import { describe, test, expect } from "bun:test";
 import { createStartedEditor } from "../helpers/editor-fixture.ts";
 import { runInScope } from "../../src/tlisp/evaluation-scope.ts";
 import type { Editor } from "../../src/editor/editor.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 describe("#164 shell integration — (shell) callable from interpreter", () => {
   test("(shell) creates a terminal and returns its ID", async () => {
@@ -204,16 +207,24 @@ describe("SPEC-365 — shell-show, shell-close, and the owner", () => {
     editor.getInterpreter().execute("(shell-exit)");
   }, 20000);
 
-  test("shell-spawn starts a command with arguments in a folder", async () => {
+  test("shell-spawn starts the command, with its arguments, in the folder: the frame shows what the process prints for them", async () => {
     const editor = await createStartedEditor("");
-    const result = editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "exec sleep 60") "/tmp")');
-    expect(result._tag).toBe("Right");
-    const id = value(result);
-    editor.getInterpreter().execute(`(shell-send "${id}" "echo SPAWN-OK\\n")`);
-    editor.getInterpreter().execute(`(shell-show "${id}")`);
-    expect(await shown(editor, (screen) => screen.includes("SPAWN-OK"))).toContain("SPAWN-OK");
-    editor.getInterpreter().execute("(shell-exit)");
-    editor.getInterpreter().execute(`(shell-close "${id}")`);
+    const dir = mkdtempSync(join(tmpdir(), "spec365-spawn-"));
+    writeFileSync(join(dir, "marker"), "");
+    try {
+      // The process prints the argument only when the marker is in ITS folder.
+      const result = editor.getInterpreter().execute(
+        `(shell-spawn "/bin/sh" (list "-c" "[ -f marker ] && printf 'SPAWN-%s' $1; exec sleep 60" "sh" "IN-FOLDER") "${dir}")`,
+      );
+      expect(result._tag).toBe("Right");
+      const id = value(result);
+      editor.getInterpreter().execute(`(shell-show "${id}")`);
+      expect(await shown(editor, (screen) => screen.includes("SPAWN-IN-FOLDER"))).toContain("SPAWN-IN-FOLDER");
+      editor.getInterpreter().execute("(shell-exit)");
+      editor.getInterpreter().execute(`(shell-close "${id}")`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 20000);
 
   test("the primitives and the functions exist", async () => {
@@ -230,7 +241,7 @@ describe("SPEC-365 — shell-show, shell-close, and the owner", () => {
     expect(message("(editor/commands/shell/shell-close)")).not.toMatch(/Undefined symbol/);
   }, 20000);
 
-  test("a terminal started by a key of a frame refuses a call, and takes a key of a frame", async () => {
+  test("a terminal started by a key of a frame refuses a call at the door of shell-send and shell-kill, and takes a shell-send from the keys of a frame", async () => {
     const editor = await createStartedEditor("");
     const id = value(runInScope({ origin: "command", owner: "frame-9", frameKey: true }, () => editor.getInterpreter().execute('(shell "/tmp")')));
 
@@ -344,4 +355,287 @@ describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
     expect(lisp(editor.getInterpreter().execute(`(shell-wait "${id}" "never-came" 20000)`))).toBeNull();
     editor.getInterpreter().execute(`(shell-close "${id}")`);
   }, 20000);
+});
+
+// SPEC-365, landing 1, round 1 (GRADE/365/p1/COACH-1.md): each result depends
+// on the input or the step it names. Two folders, two terminals or two
+// arguments give two answers, so ignoring one changes the result; a test
+// reads what the process PRINTS, never the echo of what was typed.
+describe("SPEC-365 — each result depends on its input", () => {
+  /** What a result that is right holds; a result that is left is thrown with its message. */
+  const lisp = (result: any): any => {
+    if (result?._tag !== "Right") throw new Error(`the evaluation is left: ${JSON.stringify(result?.left?.message ?? result)}`);
+    return result.right.value;
+  };
+  const message = (result: any): string => (result?._tag === "Left" ? result.left.message : "");
+  /** The ids of every terminal, as strings. */
+  const ids = (editor: Editor): string[] => lisp(editor.getInterpreter().execute("(shell-list)")).map((id: any) => id.value);
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** The rows of a terminal as plain text: the blanks at the end cut, the empty rows left out. */
+  const rows = (editor: Editor, id: string): string[] =>
+    lisp(editor.getInterpreter().execute(`(shell-get-lines "${id}")`)).map((row: any) => row.value.trimEnd()).filter((row: string) => row !== "");
+  /** Wait until the rows of a terminal satisfy `holds`; give them then, or when the time passes. */
+  async function until(editor: Editor, id: string, holds: (rows: string[]) => boolean, ms = 8000): Promise<string[]> {
+    const deadline = Date.now() + ms;
+    for (;;) {
+      const now = rows(editor, id);
+      if (holds(now) || Date.now() > deadline) return now;
+      await sleep(50);
+    }
+  }
+  /** The form that starts `sh -c ARGS...` in CWD: the command and its arguments as the call gives them. */
+  const spawnForm = (args: string[], cwd = "/tmp"): string =>
+    `(shell-spawn "/bin/sh" (list ${args.map((arg) => `"${arg}"`).join(" ")}) "${cwd}")`;
+  const spawn = (editor: Editor, args: string[], cwd = "/tmp"): string => lisp(editor.getInterpreter().execute(spawnForm(args, cwd)));
+  /** A process that prints what it receives, a row for a line, after it says READY. */
+  const echo = (editor: Editor): string => spawn(editor, ["-c", "stty -echo -isig; echo READY; exec cat -vet"]);
+  /** Two folders of this run; the first holds a file named `marker`. */
+  const folders = (): [string, string] => {
+    const a = mkdtempSync(join(tmpdir(), "spec365-a-"));
+    const b = mkdtempSync(join(tmpdir(), "spec365-b-"));
+    writeFileSync(join(a, "marker"), "");
+    return [a, b];
+  };
+  const remove = (...dirs: string[]): void => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); };
+  /** A key pressed in frame-9: by the connection of that frame, or by another connection. */
+  const keyOf = (editor: Editor, key: string, byTheFrame: boolean): Promise<void> =>
+    runInScope({ origin: "command", owner: "frame-9", ...(byTheFrame ? { frameKey: true } : {}) }, () => editor.handleKey(key));
+  const frameScope = { origin: "command" as const, owner: "frame-9", frameKey: true };
+
+  test("(shell \"folder\"): the shell runs in the folder it is given; another folder is another answer", async () => {
+    const editor = await createStartedEditor("");
+    const [a, b] = folders();
+    try {
+      const inA = lisp(editor.getInterpreter().execute(`(shell "${a}")`));
+      const inB = lisp(editor.getInterpreter().execute(`(shell "${b}")`));
+      // The shell of the user prints its prompt before it takes a command: wait for it.
+      const prompt = (r: string[]) => r.some((row) => /[%$#]\s*$/.test(row));
+      await until(editor, inA, prompt, 12000);
+      await until(editor, inB, prompt, 12000);
+      // The command spells neither answer: only the folder decides which one prints.
+      // (The shell of the user takes Enter as a carriage return.)
+      // Each answer is printed on a row of its own.
+      const command = "[ -f marker ] && printf 'IN-%s' FOLDER || printf 'NO-%s' MARKER; echo\r";
+      editor.getInterpreter().execute(`(shell-send "${inA}" "${command}")`);
+      editor.getInterpreter().execute(`(shell-send "${inB}" "${command}")`);
+      const printedA = await until(editor, inA, (r) => r.includes("IN-FOLDER") || r.includes("NO-MARKER"), 12000);
+      const printedB = await until(editor, inB, (r) => r.includes("IN-FOLDER") || r.includes("NO-MARKER"), 12000);
+      expect(printedA).toContain("IN-FOLDER");
+      expect(printedA).not.toContain("NO-MARKER");
+      expect(printedB).toContain("NO-MARKER");
+      expect(printedB).not.toContain("IN-FOLDER");
+      editor.getInterpreter().execute(`(shell-close "${inA}")`);
+      editor.getInterpreter().execute(`(shell-close "${inB}")`);
+    } finally {
+      remove(a, b);
+    }
+  }, 30000);
+
+  test("shell-spawn: the command, its arguments and its folder reach the process", async () => {
+    const editor = await createStartedEditor("");
+    const [a, b] = folders();
+    try {
+      // The command prints which folder it is in, then the arguments it was given back between colons.
+      const inFolder = "[ -f marker ] && printf 'IN-%s' FOLDER || printf 'NO-%s' MARKER; ";
+      const first = spawn(editor, ["-c", `${inFolder}printf ':%s:%s:' $1 $2`, "sh", "ONE-ARG", "TWO-ARG"], a);
+      const second = spawn(editor, ["-c", `${inFolder}printf ':%s:' $1`, "sh", "THREE-ARG"], b);
+      // The same folder and arguments, another command.
+      const third = spawn(editor, ["-c", "printf 'OTHER-%s' COMMAND", "sh", "ONE-ARG", "TWO-ARG"], a);
+      expect(await until(editor, first, (r) => r.includes("ARG"), 8000)).toContain("IN-FOLDER:ONE-ARG:TWO-ARG:");
+      const printedSecond = await until(editor, second, (r) => r.includes("ARG") || r.includes("MARKER"), 8000);
+      expect(printedSecond).toContain("NO-MARKER:THREE-ARG:");
+      expect(printedSecond.some((row) => row.includes("ONE-ARG"))).toBe(false);
+      expect(await until(editor, third, (r) => r.includes("COMMAND"), 8000)).toContain("OTHER-COMMAND");
+      for (const id of [first, second, third]) editor.getInterpreter().execute(`(shell-close "${id}")`);
+    } finally {
+      remove(a, b);
+    }
+  }, 30000);
+
+  test("shell-send sends to the terminal of its id and the process acts on the text; shell-get-lines reads the terminal of its id", async () => {
+    const editor = await createStartedEditor("");
+    const a = echo(editor);
+    const b = echo(editor);
+    await until(editor, a, (r) => r.includes("READY"));
+    await until(editor, b, (r) => r.includes("READY"));
+    editor.getInterpreter().execute(`(shell-send "${a}" "ONLY-A\\n")`);
+    editor.getInterpreter().execute(`(shell-send "${b}" "ONLY-B\\n")`);
+    // What the process prints is the row with the end mark; the echo of the terminal is off.
+    expect(await until(editor, a, (r) => r.includes("ONLY-A$"))).toContain("ONLY-A$");
+    expect(await until(editor, b, (r) => r.includes("ONLY-B$"))).toContain("ONLY-B$");
+    await sleep(200);
+    expect(rows(editor, a).some((row) => row.includes("ONLY-B"))).toBe(false);
+    expect(rows(editor, b).some((row) => row.includes("ONLY-A"))).toBe(false);
+    // A terminal that is not there: nothing is sent, and it is said.
+    const missing = editor.getInterpreter().execute(`(shell-send "term-00000000" "x")`);
+    expect(missing._tag).toBe("Left");
+    expect(message(missing)).toContain("No terminal term-00000000");
+    editor.getInterpreter().execute(`(shell-close "${a}")`);
+    editor.getInterpreter().execute(`(shell-close "${b}")`);
+  }, 30000);
+
+  test("shell-send-key: every key the terminal can show arrives as the table says; a refused key sends nothing", async () => {
+    const editor = await createStartedEditor("");
+    const id = echo(editor);
+    await until(editor, id, (r) => r.includes("READY"));
+    // What `cat -vet` prints for the bytes of each key, followed by Enter: written here,
+    // not taken from the table. (Enter is the end of the row; a tab is ^I; a control
+    // character is ^ and its letter; an escape sequence keeps its letters.) The keys the
+    // terminal itself consumes (Backspace and Delete erase, C-d ends a line, C-u erases a
+    // line, C-w a word, C-r reprints, C-v quotes, C-s stops the output, C-t prints a
+    // status, C-q resumes) are not put through a real terminal: they are proved by the
+    // test of the primitive with a stub, in terminal-keys.test.ts.
+    const visible: ReadonlyArray<readonly [key: string, row: string]> = [
+      ["Enter", "$"], ["Tab", "^I$"], ["Escape", "^[$"], ["Up", "^[[A$"], ["Down", "^[[B$"], ["Right", "^[[C$"], ["Left", "^[[D$"],
+      ["Home", "^[[H$"], ["End", "^[[F$"], ["PageUp", "^[[5~$"], ["PageDown", "^[[6~$"], ["Delete", "^[[3~$"],
+      ["C-a", "^A$"], ["C-b", "^B$"], ["C-e", "^E$"], ["C-f", "^F$"], ["C-g", "^G$"], ["C-k", "^K$"], ["C-l", "^L$"],
+      ["C-n", "^N$"], ["C-p", "^P$"], ["C-c", "^C$"], ["C-z", "^Z$"], ["y", "y$"], ["é", "é$"], [" ", " $"],
+    ];
+    for (const [key, row] of visible) {
+      expect(editor.getInterpreter().execute(`(shell-send-key "${id}" "${key}")`)._tag, key).toBe("Right");
+      editor.getInterpreter().execute(`(shell-send-key "${id}" "Enter")`);
+      const got = await until(editor, id, (r) => r.includes(row));
+      expect(got, key).toContain(row);
+    }
+    // A key that comes as `keypress` gives it: the character of Enter ends the row of the x.
+    editor.getInterpreter().execute(`(shell-send "${id}" "x")`);
+    expect(editor.getInterpreter().execute(`(shell-send-key "${id}" "\\r")`)._tag).toBe("Right");
+    expect(await until(editor, id, (r) => r.includes("x$"))).toContain("x$");
+
+    // A refused key sends nothing: the terminal of a frame, asked by a call.
+    const framed = lisp(runInScope(frameScope, () => editor.getInterpreter().execute(spawnForm(["-c", "stty -echo -isig; echo READY; exec cat -vet"]))));
+    await until(editor, framed, (r) => r.includes("READY"));
+    const before = rows(editor, framed);
+    const refused = editor.getInterpreter().execute(`(shell-send-key "${framed}" "x")`);
+    expect(refused._tag).toBe("Left");
+    expect(message(refused)).toContain("started from a keyboard");
+    expect(message(editor.getInterpreter().execute(`(shell-send "${framed}" "x")`))).toContain("started from a keyboard");
+    await sleep(300);
+    expect(rows(editor, framed)).toEqual(before);
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+    lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-close "${framed}")`)));
+  }, 60000);
+
+  test("shell-kill ends the process and keeps the terminal; shell-forget ends it and removes it; both are refused for the terminal of a frame", async () => {
+    const editor = await createStartedEditor("");
+    const killed = echo(editor);
+    const forgotten = echo(editor);
+    const framed = lisp(runInScope(frameScope, () => editor.getInterpreter().execute(spawnForm(["-c", "stty -echo -isig; echo READY; exec cat -vet"]))));
+    await until(editor, killed, (r) => r.includes("READY"));
+
+    lisp(editor.getInterpreter().execute(`(shell-kill "${killed}")`));
+    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${killed}")`))).toBe(false);
+    expect(ids(editor)).toContain(killed);
+    lisp(editor.getInterpreter().execute(`(shell-forget "${forgotten}")`));
+    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${forgotten}")`))).toBe(false);
+    expect(ids(editor)).not.toContain(forgotten);
+
+    // The terminal of the frame, asked by a call: refused, and nothing happens.
+    expect(message(editor.getInterpreter().execute(`(shell-kill "${framed}")`))).toContain("started from a keyboard");
+    expect(message(editor.getInterpreter().execute(`(shell-forget "${framed}")`))).toContain("started from a keyboard");
+    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${framed}")`))).toBe(true);
+    expect(ids(editor)).toContain(framed);
+    // Asked by the keys of its frame: done.
+    lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-kill "${framed}")`)));
+    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${framed}")`))).toBe(false);
+    lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-forget "${framed}")`)));
+    expect(ids(editor)).not.toContain(framed);
+    lisp(editor.getInterpreter().execute(`(shell-forget "${killed}")`));
+  }, 30000);
+
+  test("shell-wait takes its pattern as a plain text, and its time is waited", async () => {
+    const editor = await createStartedEditor("");
+    const id = echo(editor);
+    await until(editor, id, (r) => r.includes("READY"));
+    editor.getInterpreter().execute(`(shell-send "${id}" "abc\\na.c\\n")`);
+    expect(await until(editor, id, (r) => r.includes("a.c$"))).toEqual(["READY", "abc$", "a.c$"]);
+
+    // A plain text: `a.c` is the third row (the three characters), not the second (`abc`), which a regular expression would take first.
+    const dots = await editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${id}" "a.c" 3000))) row)`);
+    expect(lisp(dots).map((n: any) => n.value)).toEqual([2, 0]);
+    const letters = await editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${id}" "abc" 3000))) row)`);
+    expect(lisp(letters).map((n: any) => n.value)).toEqual([1, 0]);
+    const inside = await editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${id}" "bc" 3000))) row)`);
+    expect(lisp(inside).map((n: any) => n.value)).toEqual([1, 1]);
+    // The same question on the sync evaluator looks once.
+    expect(lisp(editor.getInterpreter().execute(`(shell-wait "${id}" "a.c" 3000)`)).map((n: any) => n.value)).toEqual([2, 0]);
+
+    // The time is waited: 300 ms is not 30.
+    const began = Date.now();
+    const timedOut = await editor.getInterpreter().executeAsync!(`(async-let ((none (shell-wait "${id}" "never-came" 300))) none)`);
+    expect(lisp(timedOut)).toBe("timeout");
+    expect(Date.now() - began).toBeGreaterThanOrEqual(250);
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+  }, 30000);
+
+  test("shell-show of a terminal that does not exist, while one is shown: the frame keeps its mode, its terminal and its screen", async () => {
+    const editor = await createStartedEditor("");
+    const shownId = spawn(editor, ["-c", "printf SHOWN-ONE; exec sleep 60"]);
+    lisp(editor.getInterpreter().execute(`(shell-show "${shownId}")`));
+    const text = (): string =>
+      ((editor.getEditorState() as unknown as { terminalLines?: string[] }).terminalLines ?? []).map((row) => row.replace(/\x1b\[[0-9;]*m/g, "").trimEnd()).join("\n");
+    await until(editor, shownId, (r) => r.includes("SHOWN-ONE"));
+    expect(text()).toContain("SHOWN-ONE");
+    // The memo of the editor is primed with the terminal shown.
+    expect(lisp(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBe(shownId);
+
+    const refused = editor.getInterpreter().execute('(shell-show "term-00000000")');
+    expect(refused._tag).toBe("Left");
+    expect(message(refused)).toBe("No terminal term-00000000");
+    expect(editor.getEditorState().mode).toBe("terminal");
+    expect(lisp(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBe(shownId);
+    expect(text()).toContain("SHOWN-ONE");
+
+    // Show the other one of two: the memo of the editor follows to that one, and back.
+    const other = spawn(editor, ["-c", "printf SHOWN-TWO; exec sleep 60"]);
+    lisp(editor.getInterpreter().execute(`(shell-show "${other}")`));
+    await until(editor, other, (r) => r.includes("SHOWN-TWO"));
+    expect(text()).toContain("SHOWN-TWO");
+    expect(text()).not.toContain("SHOWN-ONE");
+    lisp(editor.getInterpreter().execute(`(shell-show "${shownId}")`));
+    expect(text()).toContain("SHOWN-ONE");
+    expect(text()).not.toContain("SHOWN-TWO");
+    editor.getInterpreter().execute(`(shell-close "${other}")`);
+    expect(editor.getEditorState().mode).toBe("terminal");
+    expect(text()).toContain("SHOWN-ONE");
+    editor.getInterpreter().execute(`(shell-close "${shownId}")`);
+    expect(editor.getEditorState().mode).toBe("normal");
+  }, 30000);
+
+  test("the path of a key: the keys of a frame reach a terminal of the calls; a key of another connection is refused for the terminal of the frame", async () => {
+    const editor = await createStartedEditor("");
+    const ofTheCalls = echo(editor);
+    lisp(editor.getInterpreter().execute(`(shell-show "${ofTheCalls}")`));
+    await until(editor, ofTheCalls, (r) => r.includes("READY"));
+    // A key of the frame (the connection of the frame pressed it): the real path of a key.
+    await keyOf(editor, "k", true);
+    await keyOf(editor, "Enter", true);
+    expect(await until(editor, ofTheCalls, (r) => r.includes("k$"))).toContain("k$");
+    // A key of another connection feeds a terminal of the calls too.
+    await keyOf(editor, "z", false);
+    await keyOf(editor, "Enter", false);
+    expect(await until(editor, ofTheCalls, (r) => r.includes("z$"))).toContain("z$");
+
+    // A terminal the keyboard of the frame started.
+    const ofTheFrame = lisp(runInScope(frameScope, () => editor.getInterpreter().execute(spawnForm(["-c", "stty -echo -isig; echo READY; exec cat -vet"]))));
+    lisp(editor.getInterpreter().execute(`(shell-show "${ofTheFrame}")`));
+    await until(editor, ofTheFrame, (r) => r.includes("READY"));
+    const before = rows(editor, ofTheFrame);
+    await keyOf(editor, "x", false);
+    await keyOf(editor, "Enter", false);
+    await sleep(300);
+    expect(rows(editor, ofTheFrame)).toEqual(before);
+    const said = JSON.stringify(editor.getEditorState().statusMessage);
+    expect(said).toMatch(/started from a keyboard/);
+    expect(said).toContain(ofTheFrame);
+    // The same keys by the frame itself: they reach its terminal.
+    for (const key of [..."own", "Enter"]) await keyOf(editor, key, true);
+    expect(await until(editor, ofTheFrame, (r) => r.includes("own$"))).toContain("own$");
+    // Closing it: refused by a call, done by the frame.
+    expect(message(editor.getInterpreter().execute(`(shell-close "${ofTheFrame}")`))).toContain("started from a keyboard");
+    expect(ids(editor)).toContain(ofTheFrame);
+    lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-close "${ofTheFrame}")`)));
+    expect(ids(editor)).not.toContain(ofTheFrame);
+    editor.getInterpreter().execute(`(shell-close "${ofTheCalls}")`);
+  }, 30000);
 });
