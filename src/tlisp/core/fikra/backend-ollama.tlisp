@@ -33,7 +33,9 @@
           ;; r163 (grading round 9, the user's decision to close the race): the write is
           ;; anchored to the file object; its steps are probed by the tests.
           fikra-ollama-edit-anchor fikra-ollama-edit-perform fikra-ollama-edit-judge
-          fikra-ollama-edit-holds-p fikra-ollama-edit-object-id)
+          fikra-ollama-edit-holds-p fikra-ollama-edit-object-id
+          ;; …and what the capture must hold, and the revert's own question.
+          fikra-ollama-edit-blob fikra-ollama-revert-object-moved-p)
 
 ;; RFC-029 §8.1's RAW-API NATIVE LOOP (r108): a fikra-owned chat turn —
 ;; no CLI wrapper. The adapter hands the user's message here; this module
@@ -184,6 +186,11 @@ pre-to-post change — git-apply restores it).")
   writes the index (who staged what cannot be told apart after the
   fact: an action that ran its own `git add` for one path must not
   cost the user an entry they staged for another).")
+(defvar fikra-ollama-action-object (hashmap)
+  "r163 (the user's decision): the file OBJECT an edit's pair was recorded for —
+  post-ref -> \"<dev>:<ino>\". A revert writes a pair's file back only while the
+  path still names that object. A pair without one (a bash action, a record
+  from before) is not asked.")
 (defvar fikra-ollama-action-posts (list)
   "r142: the action post-refs newest-first (the revert target picker).")
 (defvar fikra-ollama-actions-loaded (hashmap)
@@ -1863,13 +1870,17 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
           ;; (fikra-ollama-edit-target), and r135's old content is read from
           ;; that path, right before the write.
           (let* ((target (fikra-ollama-edit-target abs identity))
+                 ;; r163 (coach of round 9): the object at that name is read AT
+                 ;; ONCE — the identity names the file, the anchor names the
+                 ;; object; two readings, one step, nothing between them.
+                 (anchor (fikra-ollama-edit-anchor identity target))
                  (old-content (condition-case nil (read-file-content target) (error () nil)))
-                 ;; r163 (grading round 7): no-follow, and a second reading at once —
-                 ;; fikra-ollama-edit-write.
-                 (result (fikra-ollama-edit-write identity target content))
+                 (result (fikra-ollama-edit-write identity anchor target content))
                  (status (car result))
                  ;; The object the write changed, when it did.
                  (object (if (> (length result) 1) (nth 1 result) nil))
+                 ;; …and what it wrote, as git names it, read at once after it.
+                 (blob (if (and (stringp object) (> (length object) 0)) (fikra-ollama-edit-blob target) nil))
                  ;; Whether a write happened at all (the preview shows one).
                  (wrote (or (string= status "written") (string= status "elsewhere"))))
             ;; r135c: the GEAR row + preview emit AFTER the verified
@@ -1896,8 +1907,9 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                 ;; does not claim the file.
                 (let ((wrote-elsewhere (string= status "elsewhere")))
                   (fikra-ollama-edit-elsewhere act path wrote-elsewhere)
+                  ;; A write that was not made is not an ok result (coach of round 9).
                   (fikra/event/fikra-event-emit
-                    (list (list "kind" "tool-result") (list "ok" t)
+                    (list (list "kind" "tool-result") (list "ok" wrote-elsewhere)
                           (list "summary" (concat (if wrote-elsewhere "WROTE ELSEWHERE: " "NOT WRITTEN: ") path))))
                   (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (if wrote-elsewhere
                                                                                     (concat "wrote " path " — NOT as intended: its file was replaced while it was written; the edit is not revertable")
@@ -1919,7 +1931,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                   (cond
                     ((not post-name) nil)
                     ((not pre-name) nil)
-                    (t (fikra-ollama-edit-decide act path target identity pre-name post-name object))))
+                    (t (fikra-ollama-edit-decide act path target identity pre-name post-name object blob))))
                 (fikra/event/fikra-event-emit
                   (list (list "kind" "tool-result") (list "ok" t)
                         (list "summary" (fikra-ollama-wrote-summary path identity))))
@@ -2056,7 +2068,8 @@ history (grading round 5 of this review)."
   (setq fikra-ollama-action-pairs (hashmap))
   (setq fikra-ollama-action-own (hashmap))
   (setq fikra-ollama-action-posts (list))
-  (setq fikra-ollama-actions-loaded (hashmap)))
+  (setq fikra-ollama-actions-loaded (hashmap))
+  (setq fikra-ollama-action-object (hashmap)))
 
 ;; r162: an edit's path as git names it — every leading "./" dropped
 ;; (the model may spell one; the tree diff never has it).
@@ -2207,14 +2220,33 @@ history (grading round 5 of this review)."
 ;;                 The object is the second element.
 ;; "not-written" and "elsewhere" are said on the action
 ;; (fikra-ollama-edit-elsewhere); no pair is recorded for either.
+;; AFTER THE COACH READ OF THIS FIX (round 9), three more readings and one
+;; refusal: (a) the identity and the anchor are read in one step, nothing
+;; between them — a file or a folder replaced BEFORE the anchor is read is
+;; this edit's file (the write changes it; put back before the reading
+;; after the write, the edit is "elsewhere" and nothing is recorded);
+;; (b) what the write wrote, as git names it (fikra-ollama-edit-blob), is
+;; read at once after the write, and the post tree's entry for the path must
+;; be it — the capture is made by PATH, and a file that stands at the path
+;; only while the post tree is taken is not held; (c) a file system that
+;; gives the file no identity answers "": the write happens and NOTHING is
+;; recorded for it; (d) the object is kept with the pair (the fourth token
+;; of its line), and a revert writes a pair's file back only while the path
+;; still names that object — else it refuses and the action stays
+;; revertable (fikra-ollama-revert-object-moved-p).
 ;; What remains, and is not claimed:
 ;;   - a file system that gives every file the number 0 (some network file
-;;     systems) makes every anchor match every file: the readings of the NAME
-;;     still stand; the readings of the object do not;
-;;   - a file is not its CONTENT: a change by another hand to the same object
-;;     inside the capture window (a write in place) is in the pair — a tree
-;;     shows a state, not who wrote it. (An object REPLACED in the window is
-;;     not held: the fourth reading.)
+;;     systems) gives no identity: an edit there is written and NOT recorded
+;;     (not held);
+;;   - an inode number can be used again once its file is gone: a file made
+;;     after the written one was removed can, on some file systems, carry
+;;     its number — nothing here tells the two apart;
+;;   - a change by another hand to the same file between the write and the
+;;     post capture is not held (the tree's entry is not what the write
+;;     wrote); the edit is then not revertable — safer than a pair that
+;;     would undo that change with the edit (it was, before this round);
+;;   - a revert's reading of the object and its restore are two acts: a file
+;;     replaced between them is written over (the restore is git's, by path);
 ;;   - a regular file replaced by a regular file of the same name BEFORE the
 ;;     anchor is read is this edit's file: the anchor reads the replacement,
 ;;     and the write changes it;
@@ -2279,16 +2311,33 @@ history (grading round 5 of this review)."
 
 ;; r163: THE WRITE OF AN EDIT, in one function — the same in the tests as in
 ;; the edit. Answers (list <answer> [<object>]); the four answers above.
-(defun fikra-ollama-edit-write (identity target content)
+(defun fikra-ollama-edit-write (identity anchor target content)
   (if (and (stringp identity) (not (fikra-ollama-edit-named-p identity target)))
     (list "not-written")
-    (let* ((anchor (fikra-ollama-edit-anchor identity target))
-           (as-written (fikra-ollama-edit-perform anchor target content))
+    (let* ((as-written (fikra-ollama-edit-perform anchor target content))
            (object (if (and (stringp as-written) (not (string= as-written "unanchored"))) as-written nil)))
       (cond
         ((not (stringp as-written)) (list "failed"))
         ((not (stringp identity)) (list "written"))
+        ;; Written, and the file system gives the file no identity: nothing
+        ;; may be recorded for it (the empty object makes the verdict say so).
+        ((string= object "") (list "written" ""))
         (t (list (fikra-ollama-edit-judge identity target object) object))))))
+
+;; r163 (coach of round 9): what the write wrote, as git names it — the blob
+;; of the file at the target, read at once after the write (the path's
+;; filters applied, as the snapshot applies them). The post tree's entry for
+;; the path must be it: the capture is made by PATH, and between the write
+;; and the capture another file can stand at the path. nil when git could
+;; not be asked.
+(defun fikra-ollama-edit-blob (target)
+  (let* ((out (string-trim (shell-command
+                 (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
+                         " hash-object -- " (fikra/thread/fikra-thread-shq target) " 2>/dev/null && echo HASHED"))))
+         (cut (- (length out) 6)))
+    (if (and (> cut 0) (string= (substring out cut (length out)) "HASHED"))
+      (string-trim (substring out 0 cut))
+      nil)))
 
 ;; r163: the file or a folder of it was replaced — before the write (nothing
 ;; written), or between the write and the reading right after it (WRITTEN).
@@ -2374,7 +2423,7 @@ history (grading round 5 of this review)."
 ;;              FIRST, for both trees, before any answer is read.
 ;; TOTAL: no answer here is passed to a function that needs another kind
 ;; (grading round 2: a nil identity reached string=, a throw).
-(defun fikra-ollama-edit-verdict (identity abs pre post &optional (object nil))
+(defun fikra-ollama-edit-verdict (identity abs pre post &optional (object nil) (blob nil))
   "Answers (list \"held\" <file>) | \"unchanged\" | \"not-held\" | \"not-verified\"."
   ;; ABS is the path that was WRITTEN (not the model's spelling), and the
   ;; file must be there now: gone is not held.
@@ -2384,8 +2433,10 @@ history (grading round 5 of this review)."
       ;; …and when the write said which object it changed, the path must
       ;; still name that object (grading round 9: a file or a folder put
       ;; back before a reading of the NAME alone passed).
-      (if (and (stringp object) (not (string= object (fikra-ollama-edit-object-id abs))))
-        "not-held"
+      (if (and (stringp object) (= (length object) 0))
+        "not-held" ; written, but the file system gives the file no identity
+        (if (and (stringp object) (not (string= object (fikra-ollama-edit-object-id abs))))
+          "not-held"
       (let ((after (fikra-ollama-tree-entry post identity))
             (before (if pre (fikra-ollama-tree-entry pre identity) nil)))
         (cond
@@ -2396,8 +2447,15 @@ history (grading round 5 of this review)."
           ((not (stringp after)) "not-verified")
           ((not (stringp before)) "not-verified")
           ((= (length after) 0) "not-held")
+          ;; …and when the write said what it wrote, the post tree's entry for
+          ;; the path must be exactly that (coach of round 9: a folder swapped
+          ;; back only for the capture gave a pair whose entry was not the
+          ;; write's).
+          ((and (stringp blob) (> (length blob) 0)
+                (not (string= blob (nth 2 (string-split after " ")))))
+            "not-held")
           ((string= after before) "unchanged")
-          (t (list "held" identity))))))))
+          (t (list "held" identity)))))))))
 
 ;; r163: the edit changed nothing a tree can see: said on the row and on
 ;; the status line; no pair (there is nothing its revert could restore).
@@ -2430,15 +2488,17 @@ history (grading round 5 of this review)."
 ;; the thread's file, and a failure there is the recorder's to say, as
 ;; it does ("not saved for restart") — never "not verified", which
 ;; would be false of a pair that is in memory or on disk.
-(defun fikra-ollama-edit-decide (act path abs identity pre post &optional (object nil))
+(defun fikra-ollama-edit-decide (act path abs identity pre post &optional (object nil) (blob nil))
   ;; OBJECT is the file object the write changed (write-file-content's answer
-  ;; with an anchor). After the capture the path must still name it.
+  ;; with an anchor): after the capture the path must still name it. BLOB is
+  ;; what the write wrote as git names it: the post tree's entry for the path
+  ;; must be it (the capture is by path; the tree must hold the write).
   (let ((verdict (condition-case nil
-                   (fikra-ollama-edit-verdict identity abs pre post object)
+                   (fikra-ollama-edit-verdict identity abs pre post object blob)
                    (error () "not-verified"))))
     (cond
       ((and (listp verdict) (> (length verdict) 1) (string= (car verdict) "held"))
-        (fikra-ollama-record-action-pair pre (list (car (cdr verdict))) post act))
+        (fikra-ollama-record-action-pair pre (list (car (cdr verdict))) post act object))
       ((string= verdict "unchanged") (fikra-ollama-edit-unchanged act path))
       ((string= verdict "not-verified") (fikra-ollama-edit-unverified act path))
       (t (fikra-ollama-edit-not-held act path)))))
@@ -2522,6 +2582,8 @@ history (grading round 5 of this review)."
                (post (if (> (length toks) 0) (nth 0 toks) ""))
                (pre (if (> (length toks) 1) (nth 1 toks) ""))
                (own-hex (if (> (length toks) 2) (nth 2 toks) ""))
+               ;; r163: "<post> <pre> <own-hex> <object>" for an edit.
+               (object (if (> (length toks) 3) (nth 3 toks) ""))
                (own (if (and (> (length own-hex) 0) (not (string= own-hex "ix")))
                       (condition-case nil
                         (fikra-ollama-split-paths (hex-decode own-hex))
@@ -2540,6 +2602,9 @@ history (grading round 5 of this review)."
                   (progn
                     (keymap-mutable-set! fikra-ollama-action-pairs post pre)
                     (if own (keymap-mutable-set! fikra-ollama-action-own post own) nil)
+                    (if (and own (> (length object) 0))
+                      (keymap-mutable-set! fikra-ollama-action-object post object)
+                      nil)
                     ;; r150b: newest-first iteration + APPEND keeps the
                     ;; NEWEST at the head (prepend reversed the order).
                     (setq fikra-ollama-action-posts
@@ -2550,7 +2615,7 @@ history (grading round 5 of this review)."
 ;; r142: pair an action's post-ref with its pre-ref (called right
 ;; after the post capture; both names read from the checkpoint module's
 ;; last-ref-name stash).
-(defun fikra-ollama-record-action-pair (pre &optional (own nil) (post nil) (act nil))
+(defun fikra-ollama-record-action-pair (pre &optional (own nil) (post nil) (act nil) (object nil))
   ;; POST is the post ref the caller checked; the checkpoint module's
   ;; stash is read only for a caller that passes none. ACT is the
   ;; action's id: a caller that knows it passes it, so that a line that
@@ -2568,6 +2633,11 @@ history (grading round 5 of this review)."
         ;; command). The durable line carries them as a third, hex token
         ;; — NUL-joined, because a path may contain a space.
         (if own (keymap-mutable-set! fikra-ollama-action-own post own) nil)
+        ;; r163: the object an edit wrote, kept with its pair (the fourth token
+        ;; of its line; only an edit's line has one).
+        (if (and (stringp object) (> (length object) 0))
+          (keymap-mutable-set! fikra-ollama-action-object post object)
+          nil)
         (setq fikra-ollama-action-posts (append (list post) fikra-ollama-action-posts))
         ;; r150/r152: the durable line — a failure is VISIBLE (a
         ;; restart would lose this revertable action).
@@ -2577,6 +2647,9 @@ history (grading round 5 of this review)."
                         (append-file (fikra-ollama-actions-file)
                           (concat post " " pre-ref
                                   (if (> (length own-hex) 0) (concat " " own-hex) "")
+                                  (if (and (> (length own-hex) 0) (stringp object) (> (length object) 0))
+                                    (concat " " object)
+                                    "")
                                   (hex-decode "0a")))
                         "ok")
                       (error () "failed"))))
@@ -2830,6 +2903,14 @@ actions could not be read, that fact, whatever else the command did
             ;; against the EXPECTED END state (the pre-ref) — user
             ;; changes still refuse, but paths already restored by a
             ;; partial retry PASS.
+            ;; r163 (the user's decision): a revert may write back only a file
+            ;; whose pair belongs to the edit. The file an edit wrote must
+            ;; still be the object it wrote — read before anything is written
+            ;; back. (The reading and the restore are still two acts.)
+            ((fikra-ollama-revert-object-moved-p root post own)
+              (fikra-ollama-report known
+                (concat "Fikra: action revert REFUSED — " (car own)
+                        " is not the file the action wrote (it was replaced since the action)")))
             ((fikra-ollama-state-diverged-p root pre post paths)
               (fikra-ollama-report known
                 (concat "Fikra: action revert REFUSED — the working tree "
@@ -2892,6 +2973,20 @@ actions could not be read, that fact, whatever else the command did
                                               " path(s) still staged: a commit would record the action's content (review: git diff --cached)")
                                       "")))
                           'ok))))))))))))))))
+
+;; r163: whether ANOTHER object is at the path of the file an edit wrote now:
+;; t = refuse the revert. nil for a pair without an object (a bash action, a
+;; record from before this round), and for a path with nothing at it (nothing
+;; of anyone's can be written over there; the tree check below decides).
+(defun fikra-ollama-revert-object-moved-p (root post own)
+  (let ((object (hashmap-get fikra-ollama-action-object post)))
+    (if (and (stringp object) (> (length object) 0)
+             (listp own) (> (length own) 0))
+      (let ((now (fikra-ollama-edit-object-id (concat root "/" (car own)))))
+        ;; Another object is there now. A path with nothing at it is not
+        ;; "moved": nothing of anyone's can be written over.
+        (and (stringp now) (> (length now) 0) (not (string= now object))))
+      nil)))
 
 ;; Paths as sh-quoted argv text.
 (defun fikra-ollama-paths-args (paths)

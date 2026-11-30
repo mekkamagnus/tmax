@@ -7,7 +7,7 @@ import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
-import { createFileOps, writeBytesWhole, fileObjectId } from "../../src/editor/api/file-ops.ts";
+import { createFileOps, writeBytesWhole, fileObjectId, objectIdOf } from "../../src/editor/api/file-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { createString, createNumber, createBoolean, createNil } from "../../src/tlisp/values.ts";
 
@@ -424,6 +424,17 @@ describe("File Primitives", () => {
       const file = path.join(dir, "a.txt");
       expect(Either.isLeft(callEither("write-file-content", [createString(file), createString("NEW\n"), createBoolean(true)]))).toBe(true);
       expect(fs.existsSync(file)).toBe(false);
+    });
+
+    test("a file system that gives a file the inode number 0 gives it no identity: the empty string", () => {
+      expect(objectIdOf({ dev: 1n, ino: 0n })).toBe("");
+      expect(objectIdOf({ dev: 1n, ino: 42n })).toBe("1:42");
+      // file-stat carries it as "id": here the file system gives real numbers.
+      const dir = fresh("zero");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "X");
+      expect(fileObjectId(file)).not.toBe("");
+      expect(fileObjectId(path.join(dir, "not-there.txt"))).toBeNull();
     });
 
     test("a fourth argument is refused", () => {

@@ -623,6 +623,11 @@ export type ByteWrite = (buffer: Buffer, offset: number, length: number) => numb
  * @returns "<dev>:<ino>"
  */
 export function objectIdOf(stat: { dev: bigint; ino: bigint }): string {
+  // r163: a file system that answers 0 for every file's inode number gives
+  // no identity: "" (a write then succeeds, and its caller records nothing).
+  if (stat.ino === 0n) {
+    return "";
+  }
   return `${stat.dev}:${stat.ino}`;
 }
 
@@ -755,7 +760,9 @@ export function createFileOps(
         ? writeOnly | fs.constants.O_CREAT | fs.constants.O_EXCL | noFollow
         : writeOnly | noFollow;
     // What the object opened must be; "new" asks nothing of it.
-    const mustBe = anchor === "new" ? null : anchor;
+    // r163: an anchor without an identity (the file system gives none) asks
+    // nothing of the object opened — and the answer says so ("").
+    const mustBe = anchor === "new" || anchor === "" ? null : anchor;
 
     if (isAsyncMode(context)) {
       // Async write goes through the REAL fs (fs.promises), consistent with
@@ -773,6 +780,9 @@ export function createFileOps(
           let writeFailed = false;
           try {
             const opened = objectIdOf(await handle.stat({ bigint: true }));
+            if (mustBe !== null && opened === "") {
+              throw new Error(`the file has no identity on this file system, and the anchor named one (${mustBe})`);
+            }
             if (mustBe !== null && opened !== mustBe) {
               throw new Error(`the file is another object now (${opened}), not the one it was read to be (${mustBe})`);
             }
@@ -815,6 +825,9 @@ export function createFileOps(
       let writeFailed = false;
       try {
         opened = objectIdOf(fs.fstatSync(handle, { bigint: true }));
+        if (mustBe !== null && opened === "") {
+          throw new Error(`the file has no identity on this file system, and the anchor named one (${mustBe})`);
+        }
         if (mustBe !== null && opened !== mustBe) {
           throw new Error(`the file is another object now (${opened}), not the one it was read to be (${mustBe})`);
         }
