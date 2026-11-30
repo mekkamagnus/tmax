@@ -39,7 +39,7 @@ function uniformHandlers(handler: () => Promise<unknown> | unknown): RpcHandlers
     "workspace-kill", "workspace-rename", "workspace-load", "workspace-move-window",
     // SPEC-365 (#365 part A): the calls for terminals.
     "terminal-start", "terminal-list", "terminal-send", "terminal-send-key",
-    "terminal-read", "terminal-wait", "terminal-focus", "terminal-close",
+    "terminal-read", "terminal-wait", "terminal-show", "terminal-close",
   ];
   for (const m of methods) table[m] = (_p: unknown) => handler();
   return table as unknown as RpcHandlers;

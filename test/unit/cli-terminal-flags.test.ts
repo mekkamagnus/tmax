@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join, resolve } from "path";
 import { connectWithTimeout, forceShutdown, testSocketPath } from "../fixtures/server-test-helpers.ts";
@@ -89,12 +89,12 @@ describe("SPEC-365 — the terminal flags", () => {
     expect(notMet.out.trim().split("\n")).toHaveLength(1);
     expect(notMet.out).toContain("timeout");
 
-    // --terminal-send and --terminal-key
+    // --terminal-send and --terminal-send-key
     // The process reads the terminal by lines: the text, then the key Enter.
     const sent = await client(["--terminal-send", id, "hello from the flag"]);
     expect(sent.err).toBe("");
     expect(sent.code).toBe(0);
-    const pressed = await client(["--terminal-key", id, "<Enter>"]);
+    const pressed = await client(["--terminal-send-key", id, "<Enter>"]);
     expect(pressed.err).toBe("");
     expect(pressed.code).toBe(0);
     const after = await client(["--terminal-wait", id, "hello from the flag", "--timeout", "5000"]);
@@ -103,8 +103,8 @@ describe("SPEC-365 — the terminal flags", () => {
     // The marker of the folder is on row 0; the text sent is on row 1.
     expect(after.out).toContain("row 1, column 0");
 
-    // --terminal-focus
-    const focused = await client(["--terminal-focus", id]);
+    // --terminal-show
+    const focused = await client(["--terminal-show", id]);
     expect(focused.err).toBe("");
     expect(focused.code).toBe(0);
 
@@ -115,8 +115,110 @@ describe("SPEC-365 — the terminal flags", () => {
     expect((await client(["--terminal-list"])).out).not.toContain(id);
   }, LIMIT);
 
+  test("C11: --help and -h after --terminal-start are arguments of the command; outside it they still print the help", async () => {
+    const started = await client([
+      "--terminal-start", "-C", dir, "--", "/bin/sh", "-c", 'printf "%s\\n" "$@"; exec sleep 60', "sh", "--help", "-h",
+    ]);
+    expect(started.err).toBe("");
+    expect(started.code).toBe(0);
+    const id = started.out.trim();
+    expect(id).toMatch(/^term-[0-9a-f]{8}$/);
+
+    const read = await client(["--terminal-read", id]);
+    expect(read.out).toContain("--help");
+    expect(read.out).toContain("-h");
+    expect(read.out).not.toContain("tmaxclient - Client for tmax server");
+
+    // Outside a terminal command the help is the help.
+    const help = await client(["--help"]);
+    expect(help.code).toBe(0);
+    expect(help.out).toContain("tmaxclient - Client for tmax server");
+    const short = await client(["-h"]);
+    expect(short.out).toContain("tmaxclient - Client for tmax server");
+    // And before the terminal flag, as every flag of tmaxclient comes.
+    const before = await client(["--terminal-list", "--help"]);
+    expect(before.out).toContain("tmaxclient - Client for tmax server");
+  }, LIMIT);
+
+  test("C11: a value that begins with a dash is a value: a text, a pattern, a key, a folder", async () => {
+    const started = await client(["--terminal-start", "-C", dir, "--", "/bin/sh", "-c", "stty -echo -isig; echo READY; exec cat -vet"]);
+    expect(started.err).toBe("");
+    const id = started.out.trim();
+    await client(["--terminal-wait", id, "READY", "--timeout", "5000"]);
+
+    // A text that begins with a dash, even the help flag.
+    for (const text of ["--help", "-h", "--json", "-n", "--"]) {
+      const sent = await client(["--terminal-send", id, text]);
+      expect(sent.err).toBe("");
+      expect(sent.code).toBe(0);
+      const pressed = await client(["--terminal-send-key", id, "Enter"]);
+      expect(pressed.err).toBe("");
+      const waited = await client(["--terminal-wait", id, `${text}$`, "--timeout", "5000"]);
+      expect(waited.code).toBe(0);
+    }
+
+    // A pattern that begins with a dash.
+    const dashed = await client(["--terminal-wait", id, "--help$", "--timeout", "5000"]);
+    expect(dashed.code).toBe(0);
+    expect(dashed.out).toContain("row ");
+
+    // A key that begins with a dash is a character of text.
+    const key = await client(["--terminal-send-key", id, "-", "--timeout"]);
+    expect(key.err).toBe("");
+    await client(["--terminal-send-key", id, "Enter"]);
+
+    // A folder that begins with a dash.
+    const dashedFolder = join(tmpdir(), "-spec365-folder");
+    mkdirSync(dashedFolder, { recursive: true });
+    try {
+      const inFolder = await client(["--terminal-start", "-C", dashedFolder, "--", "/bin/sh", "-c", "exec sleep 60"]);
+      expect(inFolder.err).toBe("");
+      const list = await client(["--terminal-list", "--json"]);
+      expect(JSON.parse(list.out).terminals.find((t: { cwd: string }) => t.cwd === dashedFolder)).toBeTruthy();
+    } finally {
+      rmSync(dashedFolder, { recursive: true, force: true });
+    }
+
+    // What is missing is still missing: an operand, the text of a wait, the number of a time, a command.
+    expect((await client(["--terminal-send", id])).code).toBe(1);
+    expect((await client(["--terminal-wait", id, "--timeout", "5000"])).err).toContain("requires a terminal id and a text");
+    expect((await client(["--terminal-wait", id, "x", "--timeout", "soon"])).err).toContain("--timeout requires a number");
+    expect((await client(["--terminal-start", "-C"])).err).toContain("-C requires a folder");
+    expect((await client(["--terminal-start", "--json"])).err).toContain("requires a command");
+    expect((await client(["--terminal-start", "--", "--json"])).code).toBe(1); // started, then failed: no such command
+  }, LIMIT);
+
+  test("C11: --regex makes the pattern of a wait a regular expression", async () => {
+    const started = await client(["--terminal-start", "-C", dir, "--", "/bin/sh", "-c", "printf 'answer (y/n) row 42\\n'; exec sleep 60"]);
+    expect(started.err).toBe("");
+    const id = started.out.trim();
+
+    // Without the flag the pattern is a plain text: a bracket is a bracket.
+    const plain = await client(["--terminal-wait", id, "row [0-9]+", "--timeout", "400"]);
+    expect(plain.code).toBe(1);
+    expect(plain.out).toContain("timeout");
+
+    const asText = await client(["--terminal-wait", id, "answer (y/n)", "--timeout", "5000"]);
+    expect(asText.code).toBe(0);
+    expect(asText.out).toContain("row 0, column 0");
+
+    const expression = await client(["--terminal-wait", id, "row [0-9]+", "--regex", "--timeout", "5000"]);
+    expect(expression.err).toBe("");
+    expect(expression.code).toBe(0);
+    expect(expression.out).toContain(`row 0, column ${"answer (y/n) ".length}`);
+    expect((await client(["--terminal-wait", id, "^row", "--regex", "--timeout", "400"])).code).toBe(1);
+
+    const json = await client(["--terminal-wait", id, "row [0-9]+", "--timeout", "5000", "--regex", "--json"]);
+    expect(JSON.parse(json.out)).toMatchObject({ id, met: true, row: 0 });
+
+    // A regular expression that does not compile is refused by the guard of the call.
+    const broken = await client(["--terminal-wait", id, "row [", "--regex"]);
+    expect(broken.code).toBe(1);
+    expect(broken.err).toContain("regular expression that compiles");
+  }, LIMIT);
+
   test("C11: a flag without its argument is an error", async () => {
-    for (const flag of ["--terminal-send", "--terminal-key", "--terminal-read", "--terminal-wait", "--terminal-focus", "--terminal-close"]) {
+    for (const flag of ["--terminal-send", "--terminal-send-key", "--terminal-read", "--terminal-wait", "--terminal-show", "--terminal-close"]) {
       const result = await client([flag]);
       expect(result.code).toBe(1);
       expect(result.err).toContain("requires");

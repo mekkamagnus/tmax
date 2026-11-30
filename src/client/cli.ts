@@ -30,9 +30,12 @@ export async function runTmaxClient(argv: string[]): Promise<void> {
     process.exit(1);
   }
   const terminalOp = terminal.op;
+  // The arguments the rest of this CLI reads: the terminal flags and their values are out.
+  const args = terminal.rest;
 
-  // Show help if requested
-  if (argv.includes('--help') || argv.includes('-h')) {
+  // Show help if requested. The help is asked outside a terminal command:
+  // after its flag, `--help` is a value of it.
+  if (args.includes('--help') || args.includes('-h')) {
     console.log(`
 tmaxclient - Client for tmax server
 
@@ -70,14 +73,17 @@ Options:
                          Start a terminal with a command in a folder; prints its id
   --terminal-send ID TEXT
                          Send text to a terminal
-  --terminal-key ID KEY  Send one key to a terminal (<Enter>, <C-c>, <Up>, y)
+  --terminal-send-key ID KEY
+                         Send one key to a terminal (<Enter>, <C-c>, <Up>, y)
   --terminal-read ID     Print the screen of a terminal as plain text
-  --terminal-wait ID TEXT [--timeout MS]
-                         Wait for a row of the screen to hold TEXT (exit 1 when it does not)
-  --terminal-focus ID    Make a terminal the one the frame shows
+  --terminal-wait ID TEXT [--regex] [--timeout MS]
+                         Wait for a row of the screen to hold TEXT (exit 1 when it does not);
+                         --regex makes TEXT a regular expression
+  --terminal-show ID     Make a terminal the one the frame shows
   --terminal-close ID    End a terminal and remove it
   --frame FRAME_ID       Target a specific frame for key/command operations
   --json                 Print raw JSON for status-like commands
+  The flags above come BEFORE a terminal flag: everything after it is the terminal's own.
   --messages             Show *Messages* buffer
   --ping                 Check if server running
   --stop                 Stop the running daemon
@@ -102,12 +108,12 @@ Examples:
   tmaxclient --terminal-start -- claude   # Start a terminal; prints its id
   tmaxclient --terminal-read term-1a2b3c4d        # Read the screen as text
   tmaxclient --terminal-wait term-1a2b3c4d '1. Yes'  # Wait for a row (exit 1 on timeout)
+  tmaxclient --json --terminal-list    # --json before the terminal flag
     `);
     process.exit(0);
   }
 
   // Parse arguments
-  const args = terminal.rest;
   let socketPath: string | undefined;
   let noWait = args.includes('-n') || args.includes('--no-wait');
   let newFrame = args.includes('-c');  // Open in new frame/buffer

@@ -1419,7 +1419,7 @@ export class TmaxServer {
       'terminal-send-key': terminals['terminal-send-key'],
       'terminal-read': terminals['terminal-read'],
       'terminal-wait': terminals['terminal-wait'],
-      'terminal-focus': terminals['terminal-focus'],
+      'terminal-show': terminals['terminal-show'],
       'terminal-close': terminals['terminal-close'],
     };
   }

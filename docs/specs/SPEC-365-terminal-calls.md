@@ -2,6 +2,8 @@
 
 **Part A of the hosting layer.** Branch `issue-365`, from `origin/main` at `972d04ef` (2026-11-30). Order: `HOST-ORDER.md`.
 
+**The record.** 2026-11-30, after the first grade (6/10): the user took the four proposals of this spec, each through a question with options; they are decided and in a comment on #365 (§4). The five findings of round 1 are closed in their classes (§10).
+
 **Related:** [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (§2 what exists, §6 the control surface), [RFC-047](../rfcs/RFC-047-daemon-as-agent-control-surface.md) (§2.8 the calls, §4.9 the window policy), [ADR-0195](../adrs/ADR-0195-workspace-shell-project.md) (the shell mode; it allows `$SHELL` only), #365, #394, #395, #396, #397 (the four terminal faults of the trial; the burn-down), #351 (the exit status of a terminal; the burn-down)
 
 ## 1. Goal
@@ -38,6 +40,13 @@ Quoted from the order; this part writes no other decision.
 5. "The exit status of a terminal is not reliable today (#351): do not build on it."
 6. Nothing of the mark of decision 6 (`--as human`, `--as agent`) is on main at `972d04ef`.
 
+**The decisions of the user on the four proposals (2026-11-30, in a comment on #365).**
+
+1. A terminal started by a call belongs to the calls as ONE owner. Reading is free for everybody. A terminal opened by `SPC !` belongs to its window, and a call does not type into it.
+2. The names are those proposed: the calls `terminal-list`, `terminal-start`, `terminal-send`, `terminal-send-key`, `terminal-read`, `terminal-wait`, `terminal-show`, `terminal-close`, and the same as flags on `tmaxclient` and on `tmax`. (`terminal-focus` was proposed first; the call and its flag are `terminal-show`.)
+3. The wait is 10 seconds by default and 30 at most.
+4. One change to the proposal: the pattern of a wait is plain text by default, and a flag makes the pattern a regular expression. The name of the flag was left to this part: **`regex`** on the call and **`--regex`** on the command line. It is the one name this part chose.
+
 **On decision 6.** This part does not need the mark, so it does not wait for it. No call of this part allows a non-owner to feed a terminal: every feed that is not the owner's is refused (§5.1). The day the permission of the window policy exists, one function decides (`mayControlTerminal`, §5.1), and that function is where the mark is read.
 
 **On ADR-0195.** It removed a `command` parameter of the terminal for a security review. Decision 1 above brings a command back. Who can call can already run any command (`make-process`, `shell-exec`), so a terminal with a command gives no new power to a caller; it gives the power a screen. Recorded in [ADR-0331](../adrs/ADR-0331-terminal-command.md).
@@ -54,7 +63,7 @@ Quoted from the order; this part writes no other decision.
 - Keys pressed in a frame by the connection of that frame feed and close any terminal. That is "a frame belongs to its client" and "any key of the human takes the window back": the window of a human is never a dead window.
 - Reading is free for everybody: list, read, wait, and the making of a terminal the one a frame shows. "Reading is not typing" (RFC-047 §4.9 (1)).
 
-**PROPOSED** (the lead brings it to the user; one function changes if it is overruled): a terminal started by a call belongs to *the calls* as one owner, not to the one connection that made the call. Reason: each `tmaxclient` command is a new connection, so with an owner per connection the second command of a program could never reach the terminal the first one started. The connection that started a terminal is not kept.
+**Decided by the user (2026-11-30, §4):** a terminal started by a call belongs to *the calls* as one owner, not to the one connection that made the call. Reason: each `tmaxclient` command is a new connection, so with an owner per connection the second command of a program could never reach the terminal the first one started. The connection that started a terminal is not kept.
 
 One function holds the rule, `mayControlTerminal` in `src/core/terminal-owner.ts`, and the three ways bytes reach a terminal go through it: a key of a frame, `eval` of `(shell-send …)`, and the calls of this part. The function reads the scope of the evaluation (`src/tlisp/evaluation-scope.ts`), which gains one fact: `frameKey`, true for a key pressed in a frame by the connection of that frame.
 
@@ -76,7 +85,7 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 | `shell-kill` `(ID)` | as before, behind `mayControlTerminal` | changed |
 | `shell-forget` `(ID)` | ends the terminal and removes it from the list | new |
 | `shell-get-lines` `(ID)` | as before | — |
-| `shell-wait` `(ID PATTERN TIMEOUT-MS)` | waits for a row; gives `(row column)`, or the reason as a string (`timeout`, `exited`). On the sync evaluator the screen is looked at once and nothing is waited for | new, async |
+| `shell-wait` `(ID PATTERN TIMEOUT-MS)` | waits for a row that holds PATTERN as plain text; gives `(row column)`, or the reason as a string (`timeout`, `exited`). It waits in an `async-let` binding, as every primitive that waits; anywhere else the screen is looked at once and nothing is waited for. The screen is looked at before the question "has the process ended?": a row that an ended process left is found | new, async |
 | `shell-mark-active` | tells the editor that the active terminal changed, so its memo is dropped | new |
 
 `spawn` of `src/core/pty.ts` takes a command and arguments already; it changes only by what the manager passes.
@@ -90,7 +99,7 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 
 `shell-start` is not changed: #396 is its issue.
 
-### 5.4 The calls (PROPOSED names and shapes; through the router and its guards like the calls that exist)
+### 5.4 The calls (the names are decided, §4; the shapes are as proposed; through the router and its guards like the calls that exist)
 
 Every call takes the optional `frameId`. It names the frame that shows the terminal: it must be a frame of the calling connection, else the call is refused with "frame … belongs to another client". The rule is asked by all eight, the calls that only read included, so that one rule holds for the family. Without it the frame is the active one, as for every call that names none.
 
@@ -103,15 +112,19 @@ A terminal that does not exist is an error (`-32010`): "No terminal …". A para
 | `terminal-send` | `id`, `text` | `{ id, shown: true, frameId? }`. The frame of the call shows the terminal |
 | `terminal-send-key` | `id`, `key` (one key, named as `keypress` names it: `Enter`, `C-c`, `Up`, `y`) | the same as `terminal-send` |
 | `terminal-read` | `id` | `{ id, lines, width, height, alive }`: the rows as plain text, no escape code, the blanks at the end of a row cut |
-| `terminal-wait` | `id`, `pattern`, `timeoutMs` (optional) | on a match `{ id, met: true, row, column, waitedMs }`; else `{ id, met: false, reason, waitedMs }` with reason `timeout` or `exited` |
-| `terminal-focus` | `id` | `{ id, shown: true, frameId? }` |
+| `terminal-wait` | `id`, `pattern`, `timeoutMs` (optional), `regex` (optional, `true` or `false`) | on a match `{ id, met: true, row, column, waitedMs }`; else `{ id, met: false, reason, waitedMs }` with reason `timeout` or `exited` |
+| `terminal-show` | `id` | `{ id, shown: true, frameId? }` |
 | `terminal-close` | `id` | `{ id, closed: true }`. When the frame showed that terminal, the frame leaves the terminal mode |
 
 `info` is `{ id, pid, alive, command, args, cwd, cols, rows, owner, frameId?, shown }`; `owner` is `"frame"` or `"call"`, `frameId` is there for `"frame"`, and `shown` says whether the terminal is the one the editor shows now.
 
-**The wait.** `pattern` is plain text, not a regular expression, that must be in one row of the screen read as `terminal-read` reads it. The screen is looked at when the call comes and at every piece of output after; the daemon serves its other requests meanwhile. The time: **10,000 ms by default, 30,000 ms at most** (the client of today gives up on a request after 30 s, `src/client/rpc-client.ts:87`); a longer wait is several calls. A wait that ends by its time, or because the process ended, is an answer and not an error. Row and column count from 0. Nothing in the wait reads an exit status (#351): only that the process ended, which `alive` tells today.
+**The wait.** `pattern` is **plain text by default**: it must be in one row of the screen read as `terminal-read` reads it, and every character of it is a character (`(` is a parenthesis, `[` a bracket). With `regex: true` the pattern is a **regular expression** (that of JavaScript, with no flag): each row is tested on its own, and the column is where the match starts. A regular expression that does not compile is `-32602`, with `pattern` as the field, as is a `regex` that is not `true` or `false`.
 
-### 5.5 The commands (PROPOSED)
+The screen is looked at when the call comes and at every piece of output after; the daemon serves its other requests meanwhile. The screen is looked at **before** the wait asks whether the process ended: the last output of a process is on its screen, and a wait that comes after the end finds a row that is there.
+
+The time: **10,000 ms by default, 30,000 ms at most** (decided, §4; the client of today gives up on a request after 30 s, `src/client/rpc-client.ts:87`); a longer wait is several calls. A wait that ends by its time, or because the process ended with no match on the screen, is an answer and not an error. Row and column count from 0. Nothing in the wait reads an exit status (#351): only that the process ended, which `alive` tells today.
+
+### 5.5 The commands (the names are decided, §4)
 
 `tmaxclient`, and the same flags on `tmax` (the launcher passes them to the client and starts no editor, like `--capture`):
 
@@ -119,12 +132,14 @@ A terminal that does not exist is an error (`-32010`): "No terminal …". A para
 tmaxclient --terminal-list [--json]
 tmaxclient --terminal-start [-C DIR] -- COMMAND [ARG...]     prints the id
 tmaxclient --terminal-send ID TEXT
-tmaxclient --terminal-key ID KEY          KEY as for --key: y, <Enter>, <C-c>, <Up>
+tmaxclient --terminal-send-key ID KEY     KEY as for --key: y, <Enter>, <C-c>, <Up>
 tmaxclient --terminal-read ID             prints the screen
-tmaxclient --terminal-wait ID PATTERN [--timeout MS]
-tmaxclient --terminal-focus ID
+tmaxclient --terminal-wait ID TEXT [--regex] [--timeout MS]
+tmaxclient --terminal-show ID
 tmaxclient --terminal-close ID
 ```
+
+**How the arguments are read.** The values of a terminal flag are taken by their place, whatever they look like: a text, a pattern, a key or a folder may begin with a dash, and `--help` is a text when it stands where the text stands. So the other flags of `tmaxclient` (`--json`, `--frame`, `-s`, and `--help` itself) come BEFORE the terminal flag: everything after it belongs to the terminal command. Two flags belong to `--terminal-wait` and may stand anywhere after its values: `--timeout MS` and `--regex`. Everything after `--terminal-start` is the command and its arguments.
 
 `--frame` goes to the call as its `frameId`. Exit codes: 0 when the call succeeded; `--terminal-wait` exits 1 when the wait ended without a match, and prints `{ … }` with `--json` and one line without; every other failure exits 1 with the error of the daemon.
 
@@ -137,12 +152,12 @@ Each one is checked by a test of §7.
 - **C3.** `terminal-send` brings the text to the process. After it the frame of the call is in the terminal mode and shows that terminal.
 - **C4.** `terminal-send-key` brings the key to the process as the keyboard would: `Enter`, `C-c`, `Escape`, `Up`, and a letter. A key nobody knows is an error.
 - **C5.** `terminal-read` gives the rows as plain text: no escape code, and the blanks at the end of a row cut.
-- **C6.** `terminal-wait` gives the row and the column of the first row that holds the pattern, also when the line comes after the call; it gives `met: false` and `timeout` when the time passes, and `exited` when the process ends; another request is answered while one waits. `timeoutMs` above 30,000 or not a positive number is `-32602`.
-- **C7.** `terminal-focus` makes the terminal the one the frame shows.
+- **C6.** `terminal-wait` gives the row and the column of the first row that holds the pattern, also when the line comes after the call; it gives `met: false` and `timeout` when the time passes, and `exited` when the process ends with no match; another request is answered while one waits. A wait that comes after the process ended finds the row the screen keeps, and says `exited` for a row that is not there, by the call and by the primitive. The pattern is a plain text by default; with `regex: true` it is a regular expression, and the column is where the match starts. `timeoutMs` above 30,000 or not a positive number is `-32602`; so are a `regex` that is not a flag and a regular expression that does not compile.
+- **C7.** `terminal-show` makes the terminal the one the frame shows.
 - **C8.** `terminal-close` ends the process, the terminal is gone from the list, and a frame that showed it is back in the normal mode.
 - **C9.** A terminal of a frame: a call does not send into it and does not close it, by the call, by `eval` of `(shell-send …)`, and by a `keypress` that names the frame from another connection; each is refused with a sentence that names the owner. A key of the frame itself feeds it. A terminal of the calls takes the calls and the keys of a frame.
-- **C10.** A `frameId` that names a frame of another connection is refused for `terminal-start`, `-send`, `-send-key`, `-focus` and `-close`.
-- **C11.** The eight flags exist on `tmaxclient` and on `tmax`; `--terminal-wait` exits 1 without a match and 0 with one; a flag without its argument is an error.
+- **C10.** A `frameId` that names a frame of another connection is refused for every call of the family.
+- **C11.** The eight flags exist on `tmaxclient` and on `tmax`, each with the name of its call; `--terminal-wait` exits 1 without a match and 0 with one, and `--regex` makes its pattern a regular expression; a flag without its argument is an error; a value that begins with a dash is a value; `--help` after `--terminal-start` is an argument of the command, and outside a terminal command it prints the help.
 - **C12.** `tmax file`: with no terminal the frame is the one of before; `SPC !` and `C-\` do what they did; the two terminals of a test of `shell-integration.test.ts` behave as before.
 - **C13.** `bun run typecheck` (the four projects) is clean, and the tests of the part pass.
 
@@ -150,7 +165,7 @@ Each one is checked by a test of §7.
 
 | File | What it proves |
 |---|---|
-| `test/unit/terminal-calls.test.ts` (new) | C1 to C10: an editor in the process of the test on a private socket, the calls over the socket, two connections for C9 and C10 |
+| `test/unit/terminal-calls.test.ts` (new) | C1 to C10: an editor in the process of the test on a private socket, the calls over the socket, two connections for C9 and C10. Its helper answers each request by its id, so two requests may be open on one connection |
 | `test/unit/terminal-manager.test.ts` | the owner is recorded; `shell-wait` at the level of the manager |
 | `test/unit/terminal-keys.test.ts` (new) | C4: the table, the same for the keyboard and for the call |
 | `test/unit/terminal-owner.test.ts` (new) | C9: `mayControlTerminal`, every pair of owner and caller |
@@ -182,5 +197,19 @@ This part depends on none of them and fixes none.
 - A read of the scrollback (#365; part E reads it).
 - A terminal per frame or per tab: one terminal is active in an editor (part B).
 - The state of an agent (#362; part C) and a wait for it (part D).
-- A regular expression in `terminal-wait`, and a wait longer than the 30 s of the client.
+- A wait longer than the 30 s of the client; flags for the regular expression of a wait (none: the expression is used as it is given).
 - The launcher starts no editor for these flags: on a socket with no editor the call fails with the error of today. RFC-047 §4.1 asks whether `-e` should do the same.
+
+## 10. The record of the grades
+
+**Round 1: 6/10.** Five findings, and five classes in the document of the coach (`GRADE/365/COACH-1.md`). What closed each:
+
+| Finding of round 1 | Class | The change |
+|---|---|---|
+| A wait on a terminal whose process ended answered `exited` before it looked at the screen | the screen is skipped before "has the process ended?" (`TerminalManager.wait`) | the screen is looked at first, for a terminal that exists; `exited` only when no row matches and the process ended |
+| `--help` among the arguments of `--terminal-start` printed the help of tmaxclient | a value of a terminal command read again as a flag of the client | the help is asked outside a terminal command (the arguments without the terminal command) |
+| A value that begins with a dash was refused | a value judged by its first character | values are taken by their place; the flags of tmaxclient come before the terminal flag |
+| A test sent a wait and a close together on a connection whose helper lost one answer | the helper of the tests gave each answer to every open request | one listener; each answer goes to the request of its id; a test keeps both open on one connection |
+| A test checked that `FROM-` was absent after it sent `z` | a negative assertion on a text that was never sent | the text that was sent is the text checked absent, and the same text typed by the frame itself is checked present |
+
+In the same round the four proposals became decisions (§4): the call `terminal-focus` is `terminal-show`, the flag `--terminal-key` is `--terminal-send-key`, and `regex` / `--regex` is new.

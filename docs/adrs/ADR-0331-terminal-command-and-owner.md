@@ -1,7 +1,7 @@
 # ADR-0331 — A terminal takes a command, and has an owner
 
 **Issue:** #365 · **Spec:** [SPEC-365](../specs/SPEC-365-terminal-calls.md)
-Status: proposed · **Date:** 2026-11-30 · **Part of:** the hosting layer of [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (part A)
+Status: accepted (items 1 to 6 with the spec; item 7 by the user, 2026-11-30) · **Date:** 2026-11-30 · **Part of:** the hosting layer of [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (part A)
 
 ## Context
 
@@ -51,8 +51,8 @@ the shell a human had opened with `SPC !`.
    that the connection of a frame pressed in that frame. A `keypress`
    that names the frame of another connection is a call.
 7. **A terminal started by a call belongs to the calls as one owner**,
-   not to the connection that made the call. This is a proposal of the
-   spec, for the lead to bring to the user. Reason: every `tmaxclient`
+   not to the connection that made the call. Decided by the user on
+   2026-11-30 (the comment on #365). Reason: every `tmaxclient`
    command is a new connection; with an owner per connection, the
    second command of a program could never reach the terminal the first
    one started.

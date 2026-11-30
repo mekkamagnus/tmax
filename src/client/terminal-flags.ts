@@ -1,20 +1,21 @@
 /**
  * @file terminal-flags.ts
- * @description SPEC-365 (#365, part A) — the terminal flags of tmaxclient:
+ * @description SPEC-365 (#365, part A) — the terminal flags of tmaxclient,
+ *   one for each call:
  *
  *   --terminal-list [--json]
  *   --terminal-start [-C DIR] -- COMMAND [ARG...]     prints the id
  *   --terminal-send ID TEXT
- *   --terminal-key ID KEY          KEY as for --key: y, <Enter>, <C-c>, <Up>
- *   --terminal-read ID             prints the screen
- *   --terminal-wait ID PATTERN [--timeout MS]
- *   --terminal-focus ID
+ *   --terminal-send-key ID KEY   KEY as for --key: y, <Enter>, <C-c>, <Up>
+ *   --terminal-read ID           prints the screen
+ *   --terminal-wait ID TEXT [--regex] [--timeout MS]
+ *   --terminal-show ID
  *   --terminal-close ID
  *
  * The parsing is pure: it takes an argv and gives the other arguments back,
  * so the rest of the CLI never sees the values of a terminal flag (a text
  * that looks like a file name, an argument of the command that looks like a
- * flag of tmaxclient).
+ * flag of tmaxclient, a `--help` that is a text).
  */
 
 import type { TerminalInfo, TerminalReadResult, TerminalSendResult, TerminalStartResult, TerminalWaitResult } from "../server/rpc/types.ts";
@@ -26,8 +27,15 @@ export type TerminalOp =
   | { readonly op: "send"; readonly id: string; readonly text: string }
   | { readonly op: "key"; readonly id: string; readonly key: string }
   | { readonly op: "read"; readonly id: string }
-  | { readonly op: "wait"; readonly id: string; readonly pattern: string; readonly timeoutMs?: number }
-  | { readonly op: "focus"; readonly id: string }
+  | {
+      readonly op: "wait";
+      readonly id: string;
+      /** A plain text, or a regular expression when `regex` is true. */
+      readonly pattern: string;
+      readonly timeoutMs?: number;
+      readonly regex: boolean;
+    }
+  | { readonly op: "show"; readonly id: string }
   | { readonly op: "close"; readonly id: string };
 
 /** The result of the parsing: the other arguments and the command, or an error. */
@@ -39,20 +47,17 @@ export type ParsedTerminalFlags =
 const VALUES_OF: Readonly<Record<string, { readonly count: number; readonly what: string }>> = {
   "--terminal-list": { count: 0, what: "" },
   "--terminal-send": { count: 2, what: "a terminal id and a text" },
-  "--terminal-key": { count: 2, what: "a terminal id and a key" },
+  "--terminal-send-key": { count: 2, what: "a terminal id and a key" },
   "--terminal-read": { count: 1, what: "a terminal id" },
   "--terminal-wait": { count: 2, what: "a terminal id and a text to wait for" },
-  "--terminal-focus": { count: 1, what: "a terminal id" },
+  "--terminal-show": { count: 1, what: "a terminal id" },
   "--terminal-close": { count: 1, what: "a terminal id" },
 };
 
 /** Every flag of the terminal family. */
 export const TERMINAL_FLAGS: ReadonlySet<string> = new Set(["--terminal-start", ...Object.keys(VALUES_OF)]);
 
-/** Is the argument a value of a flag (there, and not a flag itself)? */
-const isValue = (arg: string | undefined): arg is string => arg !== undefined && !arg.startsWith("-");
-
-/** The arguments of an argv, without the flag and its values. */
+/** The arguments of an argv, without the flag and the values after it. */
 const without = (args: readonly string[], flag: string, count: number): string[] => {
   const at = args.indexOf(flag);
   return [...args.slice(0, at), ...args.slice(at + 1 + count)];
@@ -60,6 +65,14 @@ const without = (args: readonly string[], flag: string, count: number): string[]
 
 /**
  * Read the terminal flags of an argv.
+ *
+ * The values of a terminal flag are taken by their place, whatever they look
+ * like: a text may begin with a dash (`--help` is a text when it stands where
+ * the text stands). So the other flags of tmaxclient (`--json`, `--frame`,
+ * `-s`) come BEFORE the terminal flag: everything after it is the terminal's
+ * own. Two flags belong to `--terminal-wait` and may stand anywhere after its
+ * values: `--timeout MS` and `--regex`.
+ *
  * @param argv - The arguments of the command, without the program
  * @returns The arguments that are not terminal flags, with the command; or an error
  */
@@ -74,41 +87,52 @@ export function parseTerminalFlags(argv: readonly string[]): ParsedTerminalFlags
   const flag = present[0] ?? "--terminal-start";
 
   // --terminal-start [-C DIR] [--] COMMAND ARG...: everything after the flag
-  // is the command and its arguments. The other flags come before it.
+  // is the command and its arguments.
   if (flag === "--terminal-start") {
-    const tail = argv.slice(argv.indexOf(flag) + 1);
-    const rest = argv.slice(0, argv.indexOf(flag));
+    const tail = argv.slice(startAt + 1);
+    const rest = argv.slice(0, startAt);
     let cwd: string | undefined;
     if (tail[0] === "-C") {
-      if (!isValue(tail[1])) return { error: "Error: -C requires a folder argument" };
       cwd = tail[1];
+      if (cwd === undefined) return { error: "Error: -C requires a folder argument" };
       tail.splice(0, 2);
     }
-    if (tail[0] === "--") tail.splice(0, 1);
-    // The command and everything after it is the command: a flag of its own
-    // (after `--`) is an argument, not a flag of tmaxclient.
-    const command = tail;
-    if (command.length === 0 || command[0]!.startsWith("-")) {
+    // After `--` the command may begin with a dash: it is the command, not a flag.
+    const afterSeparator = tail[0] === "--";
+    if (afterSeparator) tail.splice(0, 1);
+    if (tail.length === 0 || (!afterSeparator && tail[0]!.startsWith("-"))) {
       return { error: "Error: --terminal-start requires a command" };
     }
-    return { rest, op: { op: "start", cwd, command } };
+    return { rest, op: { op: "start", cwd, command: tail } };
   }
 
+  // The values stand right after the flag, by their place.
   const { count, what } = VALUES_OF[flag]!;
   const at = argv.indexOf(flag);
   const values = argv.slice(at + 1, at + 1 + count);
-  if (values.length < count || values.some((value) => !isValue(value))) {
+  if (values.length < count) {
+    return { error: `Error: ${flag} requires ${what}` };
+  }
+  if (flag === "--terminal-wait" && values.includes("--timeout")) {
+    // `--terminal-wait ID --timeout 5000`: the text to wait for is missing.
     return { error: `Error: ${flag} requires ${what}` };
   }
   let rest = without(argv, flag, count);
 
-  // --timeout MS belongs to --terminal-wait, wherever it stands.
+  // --timeout MS and --regex belong to --terminal-wait, wherever they stand.
   let timeoutMs: number | undefined;
-  if (flag === "--terminal-wait" && rest.includes("--timeout")) {
-    const time = rest[rest.indexOf("--timeout") + 1];
-    if (!/^[0-9]+$/.test(time ?? "")) return { error: "Error: --timeout requires a number of milliseconds" };
-    timeoutMs = Number(time);
-    rest = without(rest, "--timeout", 1);
+  let regex = false;
+  if (flag === "--terminal-wait") {
+    if (rest.includes("--regex")) {
+      regex = true;
+      rest = without(rest, "--regex", 0);
+    }
+    if (rest.includes("--timeout")) {
+      const time = rest[rest.indexOf("--timeout") + 1];
+      if (!/^[0-9]+$/.test(time ?? "")) return { error: "Error: --timeout requires a number of milliseconds" };
+      timeoutMs = Number(time);
+      rest = without(rest, "--timeout", 1);
+    }
   }
 
   const [id, second] = values as [string, string?];
@@ -116,10 +140,10 @@ export function parseTerminalFlags(argv: readonly string[]): ParsedTerminalFlags
     flag === "--terminal-list" ? { op: "list" }
     : flag === "--terminal-send" ? { op: "send", id, text: second! }
     // As for --key: `<Enter>` and `Enter` are the same key.
-    : flag === "--terminal-key" ? { op: "key", id, key: second!.replace(/^<|>$/g, "") }
+    : flag === "--terminal-send-key" ? { op: "key", id, key: second!.replace(/^<|>$/g, "") }
     : flag === "--terminal-read" ? { op: "read", id }
-    : flag === "--terminal-wait" ? { op: "wait", id, pattern: second!, timeoutMs }
-    : flag === "--terminal-focus" ? { op: "focus", id }
+    : flag === "--terminal-wait" ? { op: "wait", id, pattern: second!, timeoutMs, regex }
+    : flag === "--terminal-show" ? { op: "show", id }
     : { op: "close", id };
   return { rest, op };
 }
@@ -196,6 +220,7 @@ export async function runTerminalOp(
       const result: TerminalWaitResult = await client.sendRequest("terminal-wait", {
         id: op.id,
         pattern: op.pattern,
+        regex: op.regex,
         timeoutMs: op.timeoutMs,
         ...frame,
       });
@@ -203,8 +228,8 @@ export async function runTerminalOp(
       if (!result.met) process.exit(1);
       return;
     }
-    case "focus": {
-      const result: TerminalSendResult = await client.sendRequest("terminal-focus", { id: op.id, ...frame });
+    case "show": {
+      const result: TerminalSendResult = await client.sendRequest("terminal-show", { id: op.id, ...frame });
       print(result, `the frame shows ${result.id}`);
       return;
     }

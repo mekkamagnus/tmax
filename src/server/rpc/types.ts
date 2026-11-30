@@ -527,18 +527,20 @@ export interface TerminalReadResult {
 
 export interface TerminalWaitParams extends TerminalTarget {
   id: string;
-  /** A plain text that must be in one row of the screen. */
+  /** A plain text that must be in one row of the screen; a regular expression when `regex` is true. */
   pattern: string;
   /** 10,000 by default; 30,000 at most. */
   timeoutMs?: number;
+  /** True when `pattern` is a regular expression (a row is tested against it; the column is where the match starts). */
+  regex?: boolean;
 }
 /** The end of a wait. A wait that ends without a match is an answer, not an error. */
 export type TerminalWaitResult =
   | { id: string; met: true; row: number; column: number; waitedMs: number }
   | { id: string; met: false; reason: "timeout" | "exited"; waitedMs: number };
 
-export interface TerminalFocusParams extends TerminalTarget { id: string }
-export type TerminalFocusResult = TerminalSendResult;
+export interface TerminalShowParams extends TerminalTarget { id: string }
+export type TerminalShowResult = TerminalSendResult;
 
 export interface TerminalCloseParams extends TerminalTarget { id: string }
 export interface TerminalCloseResult { id: string; closed: true; frameId?: string }
@@ -551,7 +553,7 @@ export interface TerminalHandlers {
   "terminal-send-key": (params: TerminalSendKeyParams) => Promise<TerminalSendResult>;
   "terminal-read": (params: TerminalReadParams) => TerminalReadResult;
   "terminal-wait": (params: TerminalWaitParams) => Promise<TerminalWaitResult>;
-  "terminal-focus": (params: TerminalFocusParams) => Promise<TerminalFocusResult>;
+  "terminal-show": (params: TerminalShowParams) => Promise<TerminalShowResult>;
   "terminal-close": (params: TerminalCloseParams) => Promise<TerminalCloseResult>;
 }
 
@@ -587,7 +589,7 @@ export interface RpcMethodMap {
   "terminal-send-key": { params: TerminalSendKeyParams; result: TerminalSendResult };
   "terminal-read": { params: TerminalReadParams; result: TerminalReadResult };
   "terminal-wait": { params: TerminalWaitParams; result: TerminalWaitResult };
-  "terminal-focus": { params: TerminalFocusParams; result: TerminalFocusResult };
+  "terminal-show": { params: TerminalShowParams; result: TerminalShowResult };
   "terminal-close": { params: TerminalCloseParams; result: TerminalCloseResult };
 }
 

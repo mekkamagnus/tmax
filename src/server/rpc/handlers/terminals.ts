@@ -25,7 +25,7 @@ import type {
   TerminalSendParams, TerminalSendResult, TerminalSendKeyParams,
   TerminalReadParams, TerminalReadResult,
   TerminalWaitParams, TerminalWaitResult,
-  TerminalFocusParams, TerminalFocusResult,
+  TerminalShowParams, TerminalShowResult,
   TerminalCloseParams, TerminalCloseResult,
   TerminalInfo, TerminalTarget, TerminalHandlers,
 } from "../types.ts";
@@ -173,7 +173,7 @@ export function createTerminalHandlers(ctx: ServerContext): TerminalHandlers {
     return shownResult(params.id, frame);
   };
 
-  const focus = async (params: TerminalFocusParams): Promise<TerminalFocusResult> => {
+  const show = async (params: TerminalShowParams): Promise<TerminalShowResult> => {
     const frame = frameOfCall(ctx, params);
     if (frame) ctx.syncFrameToEditor(frame);
     terminalOf(terminals(), params.id);
@@ -225,7 +225,14 @@ export function createTerminalHandlers(ctx: ServerContext): TerminalHandlers {
     const started = Date.now();
     // The daemon serves its other requests while this one waits: the screen
     // is looked at when the call comes and at every piece of output after.
-    const found = await terminals().wait(params.id, params.pattern, params.timeoutMs ?? TERMINAL_WAIT_DEFAULT_MS);
+    // A plain text by default; a regular expression when the call says so
+    // (the guard made sure that it compiles). A row is tested on its own, and
+    // the column is where the match starts.
+    const expression = params.regex ? new RegExp(params.pattern) : undefined;
+    const find = expression
+      ? (row: string): number => expression.exec(row)?.index ?? -1
+      : (row: string): number => row.indexOf(params.pattern);
+    const found = await terminals().waitWith(params.id, find, params.timeoutMs ?? TERMINAL_WAIT_DEFAULT_MS);
     const waitedMs = Date.now() - started;
     return found.met
       ? { id: params.id, met: true, row: found.row!, column: found.column!, waitedMs }
@@ -239,7 +246,7 @@ export function createTerminalHandlers(ctx: ServerContext): TerminalHandlers {
     "terminal-send-key": sendKey,
     "terminal-read": read,
     "terminal-wait": wait,
-    "terminal-focus": focus,
+    "terminal-show": show,
     "terminal-close": close,
   };
 }

@@ -52,10 +52,10 @@ Options:
   --capture-html Capture current frame as standalone HTML
   --terminal-list        List the terminals of the editor (start no editor)
   --terminal-start [-C DIR] -- COMMAND [ARG...]  Start a terminal; prints its id
-  --terminal-send ID TEXT, --terminal-key ID KEY  Feed a terminal
+  --terminal-send ID TEXT, --terminal-send-key ID KEY  Feed a terminal
   --terminal-read ID     Print the screen of a terminal as plain text
-  --terminal-wait ID TEXT [--timeout MS]  Wait for a row (exit 1 when it does not come)
-  --terminal-focus ID, --terminal-close ID
+  --terminal-wait ID TEXT [--regex] [--timeout MS]  Wait for a row (exit 1 when it does not come)
+  --terminal-show ID, --terminal-close ID
   --test         Run the trt native test suite (exit 0 pass / 1 fail / 2 no-tests)
   --json         With --test: emit JSON results (parseable by jq)
   -t             Open a new terminal frame
@@ -248,8 +248,8 @@ const DIAGNOSTIC_FLAGS = new Set([
   '--frames', '--clients', '--list-buffers', '--server-info', '--capture', '--capture-html',
   // SPEC-365 (#365): the terminal flags. They read and drive the terminals of
   // the editor that answers; they start no editor.
-  '--terminal-list', '--terminal-start', '--terminal-send', '--terminal-key',
-  '--terminal-read', '--terminal-wait', '--terminal-focus', '--terminal-close',
+  '--terminal-list', '--terminal-start', '--terminal-send', '--terminal-send-key',
+  '--terminal-read', '--terminal-wait', '--terminal-show', '--terminal-close',
 ]);
 
 /** Run the trt native suite on the daemon and exit with its code

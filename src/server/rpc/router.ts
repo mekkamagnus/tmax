@@ -238,9 +238,24 @@ const terminalWaitGuard: ParamGuard = (p) => {
   if (r.timeoutMs !== undefined && !(typeof r.timeoutMs === 'number' && Number.isFinite(r.timeoutMs) && r.timeoutMs > 0 && r.timeoutMs <= TERMINAL_WAIT_MAX_MS)) {
     throw new ParamError('timeoutMs', `a positive number up to ${TERMINAL_WAIT_MAX_MS}`);
   }
+  // `regex` makes the pattern a regular expression: it must be a flag, and it must compile.
+  if (r.regex !== undefined && typeof r.regex !== 'boolean') throw new ParamError('regex', 'true or false');
+  if (r.regex === true && !compiles(r.pattern as string)) {
+    throw new ParamError('pattern', 'a regular expression that compiles');
+  }
 };
-const terminalFocusGuard: ParamGuard = (p) => { terminalCall(p); };
+const terminalShowGuard: ParamGuard = (p) => { terminalCall(p); };
 const terminalCloseGuard: ParamGuard = (p) => { terminalCall(p); };
+
+/** Does the regular expression compile? */
+function compiles(pattern: string): boolean {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const noParamsGuard: ParamGuard = (_p) => { /* methods that take no params */ };
 
@@ -334,7 +349,7 @@ const PARAM_GUARDS: Readonly<Record<RpcMethodName, ParamGuard>> = {
   "terminal-send-key": terminalSendKeyGuard,
   "terminal-read": terminalReadGuard,
   "terminal-wait": terminalWaitGuard,
-  "terminal-focus": terminalFocusGuard,
+  "terminal-show": terminalShowGuard,
   "terminal-close": terminalCloseGuard,
 };
 
@@ -393,7 +408,7 @@ export const SYNC_POLICY: Readonly<Record<RpcMethodName, SyncPolicy>> = {
   "terminal-send-key": "stateless",
   "terminal-read": "readonly",
   "terminal-wait": "readonly",
-  "terminal-focus": "stateless",
+  "terminal-show": "stateless",
   "terminal-close": "stateless",
 };
 
@@ -406,7 +421,7 @@ const HANDLES: ReadonlySet<RpcMethodName> = new Set<RpcMethodName>([
   "workspace-kill", "workspace-rename", "workspace-load", "workspace-move-window",
   "confirmation/mediate",
   "terminal-start", "terminal-list", "terminal-send", "terminal-send-key",
-  "terminal-read", "terminal-wait", "terminal-focus", "terminal-close",
+  "terminal-read", "terminal-wait", "terminal-show", "terminal-close",
 ]);
 
 /** True if `method` is a recognized RPC method name. */
