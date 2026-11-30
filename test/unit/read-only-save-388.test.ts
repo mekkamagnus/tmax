@@ -216,6 +216,23 @@ describe("#388 part 1 — what stays as it was", () => {
     expect(disk(file)).toBe(" first secondold");
   });
 
+  test("red first: a save-as that names the buffer's OWN file is :w — refused on a read-only buffer, by either spelling; with force it writes", async () => {
+    const { ed, file, folder } = await opened("old");
+    readOnlyWith(ed, "new");
+    executeTlisp(ed, '(require-module editor/commands/save)');
+    // The path the buffer has, and the same file spelled with a `.` folder.
+    const own = str(ed, "(buffer-filename)");
+    const dotted = join(folder, ".", "note.txt");
+    expect(str(ed, `(save-file ${JSON.stringify(own)})`)).toBe("nil");
+    expect(disk(file)).toBe("old");
+    expect(status(ed)).toBe(WHY);
+    expect(str(ed, `(write-file ${JSON.stringify(dotted)})`)).toBe("nil");
+    expect(disk(file)).toBe("old");
+    expect(status(ed)).toBe(WHY);
+    expect(str(ed, `(save-buffer ${JSON.stringify(dotted)} t)`)).toBe("true");
+    expect(disk(file)).toBe("new");
+  });
+
   test("guard: a save-as from a read-only buffer writes the OTHER file (as in Vim: :w <other> is not :w)", async () => {
     const { ed, file, folder } = await opened("old");
     const other = join(folder, "other.txt");

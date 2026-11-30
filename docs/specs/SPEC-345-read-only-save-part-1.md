@@ -37,7 +37,9 @@ ten rounds), it is landed in two parts:
    The flag stays: the next `:w` refuses again. It lifts the check of a
    file that changed on disk too, as it did.
 3. A save-as (a FILENAME given) writes that other file and is not concerned
-   by the flag — as in Vim, where `:w <other>` is not `:w`.
+   by the flag — as in Vim, where `:w <other>` is not `:w`. A FILENAME that
+   names the file the buffer already has, by any spelling (a `.` folder, a
+   link), IS `:w`: it is refused the same way.
 4. `save-buffer` answers whether it wrote: `t` when the file was written,
    `nil` when the save was refused or the buffer has no file. Before this
    change it answered its last message.
@@ -59,11 +61,14 @@ ten rounds), it is landed in two parts:
 - [x] `:wq` does not quit when the save is refused for the other two
       reasons (a file that changed on disk; no file).
 - [x] A save-as from a read-only buffer writes the other file.
+- [x] A save-as that names the buffer's own file is refused like `:w`;
+      with force it writes.
 - [x] What stays as it was: `:w` on a writable buffer writes; `:w!` lifts
       the check of a changed file.
 - [x] Seen to fail first: every row named "red first" fails on main
-      `e54a1f93` (11 of the 14 rows; the three that pass there are named
-      "guard").
+      `e54a1f93` (12 of the 15 rows; the three that pass there are named
+      "guard"). The own-file row was written after the first change and
+      seen red on that change (`a55de1af`).
 - [x] Typecheck passes for the four projects.
 - [ ] Full unit suite: the failures are exactly the known set of #345
       (16 tests); `tmax-use`: 60 passed, 2 failed (#343, #344). Run once
@@ -71,7 +76,7 @@ ten rounds), it is landed in two parts:
 
 ## Tests
 
-`test/unit/read-only-save-388.test.ts` (14 rows). Every row reads the file
+`test/unit/read-only-save-388.test.ts` (15 rows). Every row reads the file
 on disk. `editor-quit` is replaced in the test's own editor by a counter, so
 "does not quit" is a fact. The files are made under the private temp folder
 of the test.
