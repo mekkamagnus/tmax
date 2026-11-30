@@ -239,6 +239,105 @@ text that could not be obtained, a reading that failed — is left as it
 is. The same holds on the current-root path — the loader
 is one function, and its rules do not depend on how the record was found.
 
+## The end: the door takes the path, and one reading tells absence from an unreadable record
+
+THE USER'S DECISION (2026-11-30, at the cap of the second count of rounds), in
+the words the lead gave it: "298 WAITS for the door of the gate: the open
+question of 298, to tell a record that is not there from one that could not be
+read, is the same class the gate is closing with one atomic write." And: "the
+validator takes the path itself and one reading tells absence from an
+unreadable record".
+
+Why this part exists. Round 10 of the first count found the last open defect
+of the issue: `fikra-thread-load` asked `file-exists-p` whether a record was
+there before it handed the text to the door. That question answers false for a
+record that is not there AND for one the editor cannot see (a folder it may
+not search, a file where a folder should be, a dangling link). With a sound
+record inside a folder set to mode 0, focusing the thread made fresh state,
+and the next save replaced the record. The door was one validator for the
+text; the question that stood before it was not asked at the door, and it
+collapsed two different answers into one. The coach of that round named the
+class: an uncertain answer of the file system is taken for a proof of absence.
+
+### The validator takes the path
+
+- **E1.** `fikra-thread-record-open` takes the PATH of the record, and makes
+  the whole decision: what the file system says of that path, the reading of
+  the text, the check of the tree against the table. It answers one of five:
+  - `(list "usable" <fields>)`: an entry is there, its text was read, and the
+    record is sound. `<fields>` is the record as the editor holds it;
+  - `(list "unusable")`: an entry is there, the text could not be obtained or
+    the reading failed or the record fails the table. Nothing of it is read;
+  - nil: an entry is there, its text was read, and it holds no record (it is
+    not JSON, or it holds no object). The rule of the issue: the thread
+    recovers in place, and the next save replaces the text;
+  - `(list "absent")`: the file system says SURELY that nothing is at the path;
+  - `(list "unreadable")`: the file system says an entry is there, or the
+    editor cannot tell whether one is, and the text could not be read.
+- **E2.** No caller asks a question of the file system above the door. Not
+  `file-exists-p`, not `read-file-content`, not `file-stat`: the loader
+  (`fikra-thread-load`, for init and for the lazy load), the row loader
+  (`fikra-thread-load-row`), the archive lookup, the root lookup under the
+  current root and under an established root (`fikra-thread-record-p`), and
+  `fikra-thread-free-id` use the door's answer and nothing else.
+- **E3.** The door stands on ONE reading. The text is read once, inside the
+  door, from the path; the tree it checks is the tree of that text; the
+  fields it answers are read from that tree. A caller never hands the door a
+  text. (Grading rounds 7 and 8 each found the door standing on two
+  descriptions of the record that disagreed; with the path as the only thing
+  that crosses the door there is one.)
+
+### One reading tells absence from an unreadable record
+
+- **E4. "Surely absent" is an answer of its own**, and only this one permits a
+  fresh record: the folder that would hold the record was listed, and the
+  name of the record is not one of its entries — or that folder is itself
+  surely absent, asked the same way up to the root. Every other answer of the
+  file system — a folder that cannot be listed, an entry whose name cannot be
+  read, a file where a folder should be, a link that cannot be followed — is
+  "the editor cannot tell", and the door answers "unreadable".
+- **E5. What follows from each answer:**
+
+  | The door answers | The thread | A writer |
+  |---|---|---|
+  | usable | is loaded whole | saves there |
+  | nil (no record) | recovers in place, a fresh record | replaces the text |
+  | absent | is new | writes a fresh record there |
+  | unusable, unreadable | is **unusable**: no field, not archived, no workflow match; the root lookup STOPS at that root and does not fall through to another; a new thread is not given that id | neither the save nor the session-id writer writes it; the file is kept byte for byte, and so is whatever stands in the way |
+
+- **E6. A candidate id whose record or event log the editor cannot tell about
+  is not free.** `fikra-thread-free-id` skips it; `fikra-thread-new` never
+  loads an uncertain record, never wires an event log over an uncertain one,
+  and never saves there.
+- **E7. The primitive.** The reading that tells absence from an unreadable
+  entry is THE DOOR OF THE CLASS the gate builds (one TypeScript primitive
+  on main). 298 waits for it: it is used as it is, and nothing of this part is
+  built until the lead says the primitive is on main. Until then this branch
+  holds the failing tests of this part and nothing else of it.
+
+### The witnesses of this part
+
+`test/unit/fikra-thread-record-path.test.ts`. Each test of the end says in its
+title that it is red first; each is seen to fail for its reason before the
+primitive is used:
+
+- THE DOOR TAKES THE PATH: a sound record at a path → usable; a record whose
+  status is no state of the machine → unusable (the status is not any string:
+  round 8 found such a status taken); a repeated key inside an entry of an
+  array-of-pairs record → unusable, and a key twice under an unknown field →
+  usable (the two descriptions that disagreed in round 8; they must agree at
+  the one door that reads the file itself); a text that holds no record → nil.
+- ONE READING: surely nothing at the path → absent; a folder that cannot be
+  searched → unreadable; a file where a folder should be → unreadable; a
+  dangling link at the record's name → unreadable; a file the editor may not
+  read → unusable.
+- THE FINDING OF ROUND 10, on the real paths: a sound record in a folder set
+  to mode 0, under the current root and under an established root — the thread
+  is unusable, the root lookup does not fall through, and after the access is
+  restored neither writer has changed the record, byte for byte.
+- A CANDIDATE THAT IS NOT FREE: `fikra-thread-new` over a candidate whose
+  record, or whose event log, is behind a folder that cannot be searched.
+
 ## Completion criteria
 
 - [x] Repro: daemon cwd = A, client context = B → thread root, log and
@@ -308,6 +407,17 @@ is one function, and its rules do not depend on how the record was found.
 - [x] TOTAL ACCESSORS: the readers answer no value for a wrong kind, and
       the setter does not write a value of another shape than the field's
       row of the table
+- [ ] THE END, E1: `fikra-thread-record-open` takes the path and answers
+      usable, unusable, nil, absent or unreadable — each seen at the door
+- [ ] THE END, E2: no question of the file system above the door — the
+      loader, the row loader, the archive lookup, the root lookup under
+      either root and the free id use the door's answer only
+- [ ] THE END, E4 and E5: a record behind a folder that cannot be searched is
+      unreadable and kept, under either root; the root lookup does not fall
+      through; neither writer writes it — byte for byte, after the access
+      is restored
+- [ ] THE END, E6: a candidate whose record or event log cannot be told
+      about is not given to a new thread
 
 ## Boundary
 
