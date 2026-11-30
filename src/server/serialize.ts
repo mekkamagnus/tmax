@@ -374,6 +374,15 @@ class ViewportBuffer implements TextBuffer {
     const words = text.length === 0 ? 0 : text.split(/\s+/).filter(Boolean).length;
     return Either.right({ lines: this.count, characters, words });
   }
+
+  /** #393, piece 1a: a view of rows has no fixed lines of its own (the buffer it shows has them). */
+  getFixedLines(): number {
+    return 0;
+  }
+
+  withFixedLines(): Either<string, TextBuffer> {
+    return Either.left("ViewportBuffer is read-only: edits must round-trip through the daemon (issue #46).");
+  }
 }
 
 export function jsonToEditorState(json: SerializedEditorState): EditorState;
@@ -471,7 +480,9 @@ export function workspaceToData(workspace: WorkspaceState): WorkspaceData {
       cursorLine: meta?.cursorLine ?? 0,
       cursorColumn: meta?.cursorColumn ?? 0,
       minorModes: modeState?.minorModes,
-      lighters: modeState?.lighters
+      lighters: modeState?.lighters,
+      // #393: the fixed lines go with the text (TextBufferImpl.withFixedLines).
+      fixedLines: buffer.getFixedLines(),
     });
   }
 
@@ -543,7 +554,7 @@ export function dataToWorkspace(data: WorkspaceData): WorkspaceState {
   const bufferModeStates = new Map<string, BufferModeState>();
 
   for (const bufferData of data.buffers ?? []) {
-    const buffer = TextBufferImpl.create(bufferData.content);
+    const buffer = TextBufferImpl.create(bufferData.content, bufferData.fixedLines ?? 0);
     buffers.set(bufferData.name, buffer);
     bufferMetadata.set(bufferData.name, {
       name: bufferData.name,
@@ -658,7 +669,7 @@ export function deserializeBufferList(raw: unknown[]): Map<string, ReturnType<ty
     const record = item as Record<string, unknown>;
 
     if (typeof record.name === "string" && typeof record.content === "string") {
-      buffers.set(record.name, TextBufferImpl.create(record.content));
+      buffers.set(record.name, TextBufferImpl.create(record.content, typeof record.fixedLines === "number" ? record.fixedLines : 0));
     }
   }
 

@@ -974,6 +974,80 @@ export function createBufferOps(
     }
   });
 
+  // buffer-set-fixed-lines (count [name]) → number (#393, piece 1a)
+  //
+  // Makes the first COUNT lines of the buffer fixed: no change of text can touch
+  // them (the rule is the buffer's own — TextBufferImpl.withFixedLines says it).
+  // COUNT is a whole number from 0 to the number of lines of the buffer. The
+  // decision of how many lines a mode fixes is the mode's (T-Lisp); this only
+  // answers "make it so" and refuses what cannot be. Returns the number set.
+  api.set("buffer-set-fixed-lines", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length < 1 || args.length > 2) {
+      return Either.left(createValidationError('ConstraintViolation', 'buffer-set-fixed-lines requires 1-2 arguments: count, [name]', 'args', args.length, '1-2 args'));
+    }
+
+    const countArg = args[0]!;
+    if (countArg.type !== "number" || !Number.isInteger(countArg.value)) {
+      return Either.left(createValidationError('TypeError', 'buffer-set-fixed-lines requires a whole number of lines', 'count', String(countArg.value), 'a whole number from 0'));
+    }
+    const count = countArg.value as number;
+
+    // A buffer by name (SPEC-110/SPEC-112, as buffer-set-read-only takes it).
+    if (args.length === 2) {
+      const nameArg = args[1]!;
+      if (nameArg.type !== "string") {
+        return Either.left(createValidationError('TypeError', 'buffer-set-fixed-lines requires a buffer name as its second argument', 'name', String(nameArg.value), 'a buffer name'));
+      }
+      const named = buffers.get(nameArg.value as string);
+      if (!named) {
+        return Either.left(createBufferError('InvalidOperation', `No buffer named ${nameArg.value as string}`));
+      }
+      const renamed = named.withFixedLines(count);
+      if (Either.isLeft(renamed)) {
+        return Either.left(createBufferError('InvalidOperation', renamed.left));
+      }
+      if (named === getCurrentBuffer()) setCurrentBuffer(renamed.right);
+      else buffers.set(nameArg.value as string, renamed.right);
+      return Either.right(createNumber(count));
+    }
+
+    const currentBuffer = getCurrentBuffer();
+    const bufferValidation = validateBufferExists(currentBuffer);
+    if (Either.isLeft(bufferValidation)) {
+      return Either.left(bufferValidation.left);
+    }
+    const fixed = currentBuffer!.withFixedLines(count);
+    if (Either.isLeft(fixed)) {
+      return Either.left(createBufferError('InvalidOperation', fixed.left));
+    }
+    setCurrentBuffer(fixed.right);
+    return Either.right(createNumber(count));
+  });
+
+  // buffer-fixed-lines ([name]) → number: how many lines at the top of the buffer are fixed.
+  api.set("buffer-fixed-lines", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length > 1) {
+      return Either.left(createValidationError('ConstraintViolation', 'buffer-fixed-lines takes at most 1 argument: [name]', 'args', args.length, '0-1 args'));
+    }
+    let buffer: TextBuffer | null | undefined;
+    if (args.length === 1) {
+      if (args[0]!.type !== "string") {
+        return Either.left(createValidationError('TypeError', 'buffer-fixed-lines requires a buffer name', 'name', String(args[0]!.value), 'a buffer name'));
+      }
+      buffer = buffers.get(args[0]!.value as string);
+      if (!buffer) {
+        return Either.left(createBufferError('InvalidOperation', `No buffer named ${args[0]!.value as string}`));
+      }
+    } else {
+      buffer = getCurrentBuffer();
+    }
+    const bufferValidation = validateBufferExists(buffer ?? null);
+    if (Either.isLeft(bufferValidation)) {
+      return Either.left(bufferValidation.left);
+    }
+    return Either.right(createNumber(buffer!.getFixedLines()));
+  });
+
   // buffer-set-read-only: toggle buffer read-only state at runtime
   api.set("buffer-set-read-only", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length < 1 || args.length > 2) {

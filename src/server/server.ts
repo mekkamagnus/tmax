@@ -420,7 +420,8 @@ export class TmaxServer {
     const buffers = new Map<string, TextBuffer>();
     for (const [name, buffer] of workspace.buffers.entries()) {
       const content = buffer.getContent();
-      buffers.set(name, TextBufferImpl.create(Either.isRight(content) ? content.right : ''));
+      // #393: the fixed lines go with the text.
+      buffers.set(name, TextBufferImpl.create(Either.isRight(content) ? content.right : '', buffer.getFixedLines()));
     }
 
     const resolveBuffer = (bufferName: string | undefined, fallback?: TextBuffer) => {

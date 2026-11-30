@@ -50,4 +50,22 @@ export interface TextBuffer {
 
   /** Get buffer statistics. */
   getStats(): Either<BufferError, { lines: number; characters: number; words: number }>;
+
+  /**
+   * How many lines at the top of this buffer are fixed (#393, piece 1a):
+   * they keep their text and the line breaks between them. 0 for every
+   * buffer but those a mode fixes — the REPL buffer, whose text above its
+   * prompt stays as it was.
+   * @returns The number of fixed lines
+   */
+  getFixedLines(): number;
+
+  /**
+   * The same buffer with COUNT lines at its top fixed (#393, piece 1a).
+   * COUNT is a whole number from 0 to the number of lines of the buffer; any
+   * other is an error and this buffer is not changed.
+   * @param count - The number of fixed lines
+   * @returns The buffer with that many fixed lines
+   */
+  withFixedLines(count: number): Either<BufferError, TextBuffer>;
 }

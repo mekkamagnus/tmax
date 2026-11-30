@@ -64,7 +64,8 @@ export class WorkspaceRuntime {
     for (const [name, buffer] of workspace.buffers.entries()) {
       const contentResult = buffer.getContent();
       const content = Either.isRight(contentResult) ? contentResult.right : "";
-      buffers.set(name, TextBufferImpl.create(content));
+      // #393: the fixed lines go with the text.
+      buffers.set(name, TextBufferImpl.create(content, buffer.getFixedLines()));
     }
     buffers.set("*Messages*", TextBufferImpl.create(messagesRender));
 
