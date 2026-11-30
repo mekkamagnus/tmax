@@ -608,6 +608,33 @@ function expandHomePath(path: string): string {
 export { expandHomePath };
 
 /**
+ * The kind of write the no-follow open gives: a buffer, an offset and a length,
+ * and the number of bytes it wrote — which can be fewer than asked (a short write).
+ */
+export type ByteWrite = (buffer: Buffer, offset: number, length: number) => number;
+
+/**
+ * Write every byte of BYTES through WRITE, which may write short (r163, grading
+ * round 8: one call that wrote fewer bytes than asked left the file truncated
+ * and was taken for success).
+ * - WRITE is called with the bytes still to write, from their byte offset.
+ * - A call that writes nothing is an error: this never spins.
+ * - An error of WRITE is the caller's; the bytes written before it stay written.
+ * @param bytes - The bytes to write, whole
+ * @param write - One write; it answers how many bytes it wrote
+ */
+export function writeBytesWhole(bytes: Buffer, write: ByteWrite): void {
+  let offset = 0;
+  while (offset < bytes.length) {
+    const written = write(bytes, offset, bytes.length - offset);
+    if (written <= 0) {
+      throw new Error(`the file took no more bytes (${offset} of ${bytes.length} written)`);
+    }
+    offset += written;
+  }
+}
+
+/**
  * Create file operations API functions
  * @param operations - Editor operations reference
  * @param setStatusMessage - Function to set status message
@@ -680,13 +707,22 @@ export function createFileOps(
       // mock/real mismatch under test fixtures (write→mock, read→real→nil).
       // In production ctx.filesystem is the real FileSystemImpl, so this is
       // behavior-preserving there. BUG-33 / #45 / #121.
-      // r163: the no-follow open needs a handle; it is closed on every path.
+      // r163: the no-follow open needs a handle; it is closed on every path, and
+      // a close that fails never hides the write's own error.
       const written = noFollow
         ? fs.promises.open(path, noFollowFlags).then(async (handle): Promise<void> => {
+          let writeFailed = false;
           try {
             await handle.writeFile(content, "utf8");
+          } catch (error) {
+            writeFailed = true;
+            throw error;
           } finally {
-            await handle.close();
+            try {
+              await handle.close();
+            } catch (closeError) {
+              if (!writeFailed) throw closeError;
+            }
           }
         })
         : fs.promises.writeFile(path, content, "utf-8");
@@ -701,12 +737,24 @@ export function createFileOps(
     // yet) — silent data loss for the T-Lisp save path. BUG-33 / #45.
     try {
       if (noFollow) {
-        // An open handle, a write, a close — on every path.
+        // An open handle (the file is truncated by the open), the whole write
+        // in as many calls as it takes (writeBytesWhole), a close on every path.
+        // When the write fails the file may hold part of the content — as with
+        // any write that fails midway; the error is the caller's.
+        const bytes = Buffer.from(content, "utf-8");
         const handle = fs.openSync(path, noFollowFlags);
+        let writeFailed = false;
         try {
-          fs.writeSync(handle, content, null, "utf-8");
+          writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
+        } catch (error) {
+          writeFailed = true;
+          throw error;
         } finally {
-          fs.closeSync(handle);
+          try {
+            fs.closeSync(handle);
+          } catch (closeError) {
+            if (!writeFailed) throw closeError;
+          }
         }
       } else {
         fs.writeFileSync(path, content, "utf-8");

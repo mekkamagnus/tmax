@@ -1879,8 +1879,8 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
               (progn
                 (fikra/event/fikra-event-emit
                   (list (list "kind" "tool-result") (list "ok" nil)
-                        (list "summary" (concat "WRITE FAILED: " path))))
-                (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (concat "write failed: " path)) "},"))
+                        (list "summary" (concat "WRITE FAILED (the file may be truncated or partly written): " path))))
+                (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (concat "write failed: " path " — the file may be truncated or partly written")) "},"))
               (if (string= result "elsewhere")
                 ;; The write happened, but not to the file the identity named —
                 ;; or its file cannot be named now: said on the action, no
@@ -2152,8 +2152,9 @@ history (grading round 5 of this review)."
 ;; r163 (grading rounds 6 and 7): THE WRITE of an edit, in one function — so
 ;; that what stands around the write is the same in the tests as in the
 ;; edit. Three answers:
-;;   "failed"     the write did not happen (its failure is the caller's to
-;;                say);
+;;   "failed"     the write did not COMPLETE — its failure is the caller's to
+;;                say. The file may hold part of the content: the open
+;;                truncates it first, as with any write that fails midway;
 ;;   "elsewhere"  the write happened, but the target's real name is not the
 ;;                identity any more, or cannot be had: the write went to
 ;;                another file, or its file cannot be named now — nothing
