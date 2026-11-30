@@ -398,18 +398,29 @@ describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
   });
 });
 
-// SPEC-365, landing 1, round b1 (GRADE/365/p1/COACH-b1.md): no signal follows
-// a process that is gone. A process keeps its number until it is reaped, and
-// the reaping is what Bun records; from then on the number may be another's.
-// Every signal goes through one door (PTYHandle.kill), which asks that record
-// at the moment of the signal. These tests put a process handle of their own
-// in place of the real one: the whole path of a terminal is the manager's,
-// and every signal is seen.
-describe("SPEC-365 — no signal follows a process that is gone", () => {
+// SPEC-365, landing 1, rounds b1 and b2 (GRADE/365/p1/COACH-b1.md,
+// COACH-b2.md): no signal follows a process that is gone, and no request
+// reaches the door while a graceful end is under way.
+//
+// A process keeps its number until it is reaped, and the reaping is what Bun
+// records; from then on the number may be another's. Every signal goes through
+// one door (PTYHandle.kill), which asks that record at the moment of the
+// signal. The manager asks nothing for a process that is gone.
+//
+// These tests put a process handle of their own in place of the real one: the
+// whole path of a terminal is the manager's. The handle writes down EVERY
+// signal the manager asks for (the attempts), before it looks at anything,
+// and separately the ones it accepts (the sent): a refusal downstream must
+// not hide a request upstream.
+describe("SPEC-365 — no signal follows a process that is gone; one request while an end is under way", () => {
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  /** A handle that remembers every signal and whose exit the test decides. */
+  /** Longer than the grace after which a process is made to end. */
+  const PAST_THE_GRACE = 1300;
+
+  /** A handle that writes down every signal it is asked for, and whose exit the test decides. */
   function fakeProcess() {
-    const signals: string[] = [];
+    const attempts: string[] = [];
+    const sent: string[] = [];
     let output: (data: string) => void = () => {};
     let recordedExit = false;
     let resolveExit!: (code: number) => void;
@@ -419,12 +430,15 @@ describe("SPEC-365 — no signal follows a process that is gone", () => {
       write() {},
       resize() {},
       setRawMode() {},
-      // The door of the real handle: a process whose exit is recorded is not signalled.
       kill(signal?: string): void {
+        const asked = signal ?? "SIGTERM";
+        // Written down first, whatever happens next: this is what the manager asked for.
+        attempts.push(asked);
+        // The door of the real handle: a process whose exit is recorded is not signalled.
         if (recordedExit) return;
-        signals.push(signal ?? "SIGTERM");
+        sent.push(asked);
         // As a shell does when a terminal closes: it says goodbye as it goes.
-        if (signal === "SIGHUP") output("BYE\r\n");
+        if (asked === "SIGHUP") output("BYE\r\n");
       },
       hasExited: (): boolean => recordedExit,
       exited,
@@ -434,9 +448,8 @@ describe("SPEC-365 — no signal follows a process that is gone", () => {
     };
     return {
       handle,
-      signals,
-      /** The process prints (through the path of the manager). */
-      print: (text: string): void => output(text),
+      attempts,
+      sent,
       /** Bun records the exit of the process. */
       exit: (code = 0): void => {
         recordedExit = true;
@@ -444,76 +457,143 @@ describe("SPEC-365 — no signal follows a process that is gone", () => {
       },
     };
   }
-  const managerOf = (process: ReturnType<typeof fakeProcess>): TerminalManager =>
+  type Fake = ReturnType<typeof fakeProcess>;
+  const managerOf = (process: Fake): TerminalManager =>
     new TerminalManager(undefined, (() => process.handle) as unknown as typeof import("../../src/core/pty.ts").spawn);
 
-  test("a request to end asks the process (SIGHUP); one that has not exited a second later is made to end (SIGKILL), once", async () => {
+  test("a request to end asks the process (SIGHUP); one that has not exited a second later is made to end (SIGKILL), and only once", async () => {
     const process = fakeProcess();
     const mgr = managerOf(process);
     const id = mgr.createTerminal({ owner: "call" });
     mgr.kill(id);
-    expect(process.signals).toEqual(["SIGHUP"]);
+    expect(process.attempts).toEqual(["SIGHUP"]);
     expect(mgr.isAlive(id)).toBe(false);
-    await sleep(1300);
-    expect(process.signals).toEqual(["SIGHUP", "SIGKILL"]);
+    await sleep(PAST_THE_GRACE);
+    expect(process.attempts).toEqual(["SIGHUP", "SIGKILL"]);
+    expect(process.sent).toEqual(["SIGHUP", "SIGKILL"]);
+    await sleep(PAST_THE_GRACE);
+    // The making-to-end does not repeat.
+    expect(process.attempts).toEqual(["SIGHUP", "SIGKILL"]);
     expect(mgr.list()).toEqual([id]);
   });
 
-  test("the exit of the process during the grace: nothing follows a process that is gone (the making-to-end is cancelled, and the door would refuse it anyway)", async () => {
+  test("while a graceful end is under way, during the grace, no request signals anything more, with or without a signal", async () => {
     const process = fakeProcess();
     const mgr = managerOf(process);
     const id = mgr.createTerminal({ owner: "call" });
     mgr.kill(id);
-    await sleep(150);
-    process.exit(0);
-    await sleep(1300);
-    expect(process.signals).toEqual(["SIGHUP"]);
-    // And nothing more is sent to it, by any of the three ways.
     mgr.kill(id);
-    process.handle.kill("SIGKILL");
-    mgr.forget(id);
-    expect(process.signals).toEqual(["SIGHUP"]);
-    expect(mgr.list()).toEqual([]);
+    mgr.kill(id, "SIGKILL");
+    mgr.kill(id, "SIGTERM");
+    expect(process.attempts).toEqual(["SIGHUP"]);
+    await sleep(PAST_THE_GRACE);
+    expect(process.attempts).toEqual(["SIGHUP", "SIGKILL"]);
   });
 
-  test("a process whose exit Bun has recorded is never signalled: not by kill, not by forget, not by destroy, not by the door itself", async () => {
+  test("after the making-to-end has gone out and before the exit, no request signals anything more either", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const id = mgr.createTerminal({ owner: "call" });
+    mgr.kill(id);
+    await sleep(PAST_THE_GRACE);
+    expect(process.attempts).toEqual(["SIGHUP", "SIGKILL"]);
+    // The process has been made to end, and Bun has not recorded its exit yet.
+    expect(process.handle.hasExited()).toBe(false);
+    mgr.kill(id);
+    mgr.kill(id, "SIGKILL");
+    expect(process.attempts).toEqual(["SIGHUP", "SIGKILL"]);
+    await sleep(PAST_THE_GRACE);
+    expect(process.attempts).toEqual(["SIGHUP", "SIGKILL"]);
+  });
+
+  test("the exit of the process during the grace cancels the making-to-end: nothing more is asked, by any way, and the terminal may stay, be forgotten or be destroyed", async () => {
+    for (const way of ["kept", "forgotten", "destroyed"] as const) {
+      const process = fakeProcess();
+      const mgr = managerOf(process);
+      const id = mgr.createTerminal({ owner: "call" });
+      mgr.kill(id);
+      expect(process.attempts).toEqual(["SIGHUP"]);
+      await sleep(150);
+      process.exit(0);
+      if (way === "forgotten") mgr.forget(id);
+      if (way === "destroyed") mgr.destroy(id);
+      // Long past the time the making-to-end would have gone out.
+      await sleep(PAST_THE_GRACE);
+      expect(process.attempts, way).toEqual(["SIGHUP"]);
+      // The terminal is still there when it was kept, and gone when it was not.
+      expect(mgr.list(), way).toEqual(way === "kept" ? [id] : []);
+      // And nothing is asked of a process that is gone after that, by any way.
+      mgr.kill(id);
+      mgr.kill(id, "SIGKILL");
+      mgr.forget(id);
+      mgr.destroy(id);
+      expect(process.attempts, way).toEqual(["SIGHUP"]);
+      expect(mgr.list(), way).toEqual([]);
+    }
+  });
+
+  test("a process whose exit Bun has recorded is asked nothing: not by kill with or without a signal, not by forget, not by destroy, and no making-to-end starts", async () => {
     const process = fakeProcess();
     const mgr = managerOf(process);
     const first = mgr.createTerminal({ owner: "call" });
     const second = mgr.createTerminal({ owner: "call" });
     process.exit(0);
     await sleep(50);
-    process.handle.kill("SIGKILL");
     mgr.kill(first);
     mgr.kill(first, "SIGKILL");
     mgr.forget(first);
     mgr.destroy(second);
     mgr.destroyAll();
-    await sleep(1300);
-    expect(process.signals).toEqual([]);
+    expect(process.attempts).toEqual([]);
+    // Past the grace: no making-to-end was started behind the refusals.
+    await sleep(PAST_THE_GRACE);
+    expect(process.attempts).toEqual([]);
     expect(mgr.list()).toEqual([]);
   });
 
-  test("a second request while an end is under way signals nothing more; the terminal may leave the list and the end still comes", async () => {
-    const process = fakeProcess();
-    const mgr = managerOf(process);
-    const id = mgr.createTerminal({ owner: "call" });
-    mgr.kill(id);
-    mgr.kill(id);
-    mgr.destroy(id);
-    expect(process.signals).toEqual(["SIGHUP"]);
-    expect(mgr.list()).toEqual([]);
-    await sleep(1300);
-    expect(process.signals).toEqual(["SIGHUP", "SIGKILL"]);
+  test("a terminal that leaves the list while an end is under way: the end still comes, once", async () => {
+    for (const way of ["forgotten", "destroyed"] as const) {
+      const process = fakeProcess();
+      const mgr = managerOf(process);
+      const id = mgr.createTerminal({ owner: "call" });
+      mgr.kill(id);
+      if (way === "forgotten") mgr.forget(id);
+      else mgr.destroy(id);
+      expect(process.attempts, way).toEqual(["SIGHUP"]);
+      expect(mgr.list(), way).toEqual([]);
+      await sleep(PAST_THE_GRACE);
+      expect(process.attempts, way).toEqual(["SIGHUP", "SIGKILL"]);
+    }
   });
 
-  test("with a signal named, that signal alone is sent and nothing follows it", async () => {
-    const process = fakeProcess();
-    const mgr = managerOf(process);
+  test("a request with a signal named is one request: that signal alone, nothing after it; it starts no graceful end, so a request without a signal after it starts one", async () => {
+    const named = fakeProcess();
+    const mgr = managerOf(named);
     const id = mgr.createTerminal({ owner: "call" });
-    mgr.kill(id, "SIGKILL");
-    await sleep(1300);
-    expect(process.signals).toEqual(["SIGKILL"]);
+    mgr.kill(id, "SIGTERM");
+    await sleep(PAST_THE_GRACE);
+    expect(named.attempts).toEqual(["SIGTERM"]);
+    // No end is under way: a request without a signal starts one.
+    mgr.kill(id);
+    expect(named.attempts).toEqual(["SIGTERM", "SIGHUP"]);
+    await sleep(PAST_THE_GRACE);
+    expect(named.attempts).toEqual(["SIGTERM", "SIGHUP", "SIGKILL"]);
+  });
+
+  test("forget and destroy after a request with a signal named end the process the graceful way", async () => {
+    const forgotten = fakeProcess();
+    const mgrOfForgotten = managerOf(forgotten);
+    mgrOfForgotten.kill(mgrOfForgotten.createTerminal({ owner: "call" }), "SIGUSR1");
+    mgrOfForgotten.forget(mgrOfForgotten.list()[0]!);
+    expect(forgotten.attempts).toEqual(["SIGUSR1", "SIGHUP"]);
+    const destroyed = fakeProcess();
+    const mgrOfDestroyed = managerOf(destroyed);
+    mgrOfDestroyed.kill(mgrOfDestroyed.createTerminal({ owner: "call" }), "SIGUSR1");
+    mgrOfDestroyed.destroy(mgrOfDestroyed.list()[0]!);
+    expect(destroyed.attempts).toEqual(["SIGUSR1", "SIGHUP"]);
+    await sleep(PAST_THE_GRACE);
+    expect(forgotten.attempts).toEqual(["SIGUSR1", "SIGHUP", "SIGKILL"]);
+    expect(destroyed.attempts).toEqual(["SIGUSR1", "SIGHUP", "SIGKILL"]);
   });
 
   test("a wait open on a terminal ends with exited at the request, and a row the process prints as it ends is found", async () => {
