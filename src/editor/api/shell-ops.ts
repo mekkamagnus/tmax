@@ -185,7 +185,9 @@ export function createShellOps(
    * Gives (row column) when the text is on the screen, else the reason as a
    * string: "timeout" or "exited". The wait happens in an `async-let`
    * binding, as for every primitive that waits; anywhere else the screen is
-   * looked at once and nothing is waited for.
+   * looked at once and nothing is waited for, and the answer is the same one
+   * of the two: the row and the column, or "exited" when the process has
+   * ended and "timeout" when it has not.
    */
   api.set("shell-wait", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
     const valCount = validateArgsCount(args, 3, "shell-wait");
@@ -207,8 +209,14 @@ export function createShellOps(
         ? createList([createNumber(found.row!), createNumber(found.column!)])
         : createString(found.reason ?? "timeout");
     if (!isAsyncMode(context)) {
+      // Outside an `async-let` nothing is waited for: the screen is looked at
+      // once, and the answer is one of the two the wait gives: the row and the
+      // column, or the reason. The screen is looked at before the question
+      // "has the process ended?", as in the wait: the row an ended process left
+      // is found.
       const now = terminalManager.findOnScreen(id.right, text.right);
-      return Either.right(now ? createList([createNumber(now.row), createNumber(now.column)]) : createNil());
+      if (now) return Either.right(createList([createNumber(now.row), createNumber(now.column)]));
+      return Either.right(createString(terminalManager.isAlive(id.right) ? "timeout" : "exited"));
     }
     return Either.right(createPromise(terminalManager.wait(id.right, text.right, time).then(asValue)));
   });

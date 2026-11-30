@@ -310,6 +310,15 @@ describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
     expect(message(refused)).toContain("Not-A-Key");
     // A text is one character: two are no key.
     expect(message(editor.getInterpreter().execute(`(shell-send-key "${id}" "ab")`))).toContain("No bytes");
+    // Nothing was written for either: the line the process prints next holds
+    // the marker alone (a byte written wrongly would be in front of it).
+    const printed = (): string[] =>
+      lisp(editor.getInterpreter().execute(`(shell-get-lines "${id}")`)).map((row: any) => row.value.trimEnd()).filter((row: string) => row !== "");
+    const at = printed().length;
+    editor.getInterpreter().execute(`(shell-send "${id}" "MARK-NO-KEY\\n")`);
+    const markerDeadline = Date.now() + 8000;
+    while (!printed().includes("MARK-NO-KEY$") && Date.now() < markerDeadline) await sleep(50);
+    expect(printed().slice(at)).toEqual(["MARK-NO-KEY$"]);
     editor.getInterpreter().execute(`(shell-close "${id}")`);
   }, 20000);
 
@@ -348,13 +357,33 @@ describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
     editor.getInterpreter().execute(`(shell-close "${id}")`);
   }, 20000);
 
-  test("outside an async-let the screen is looked at once and nothing is waited for", async () => {
+  test("outside an async-let the screen is looked at once and nothing is waited for: the same two answers as the wait", async () => {
     const editor = await createStartedEditor("");
     const id = await echo(editor);
+    // A row that is there: the row and the column, at once.
+    const began = Date.now();
     expect(numbers(editor.getInterpreter().execute(`(shell-wait "${id}" "READY" 20000)`))).toEqual([0, 0]);
-    expect(lisp(editor.getInterpreter().execute(`(shell-wait "${id}" "never-came" 20000)`))).toBeNull();
+    // A row that is not there, on a process that runs: "timeout", at once (20 s were asked).
+    expect(lisp(editor.getInterpreter().execute(`(shell-wait "${id}" "never-came" 20000)`))).toBe("timeout");
+    expect(Date.now() - began).toBeLessThan(2000);
+    // A row that is not there, on a process that ended: "exited"; a row it left: found.
+    const ended = lisp(editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "printf LAST-WORDS") "/tmp")'));
+    await sleep(700);
+    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${ended}")`))).toBe(false);
+    const atOnce = Date.now();
+    expect(numbers(editor.getInterpreter().execute(`(shell-wait "${ended}" "LAST-WORDS" 20000)`))).toEqual([0, 0]);
+    expect(lisp(editor.getInterpreter().execute(`(shell-wait "${ended}" "never-came" 20000)`))).toBe("exited");
+    expect(Date.now() - atOnce).toBeLessThan(2000);
+    // The same four answers from the wait that waits, on the same two terminals.
+    const same = async (terminal: string, text: string): Promise<any> =>
+      lisp(await editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${terminal}" "${text}" 20000))) row)`));
+    expect((await same(id, "READY")).map((n: any) => n.value)).toEqual([0, 0]);
+    expect(await same(id, "never-came")).toBe("timeout");
+    expect((await same(ended, "LAST-WORDS")).map((n: any) => n.value)).toEqual([0, 0]);
+    expect(await same(ended, "never-came")).toBe("exited");
     editor.getInterpreter().execute(`(shell-close "${id}")`);
-  }, 20000);
+    editor.getInterpreter().execute(`(shell-close "${ended}")`);
+  }, 30000);
 });
 
 // SPEC-365, landing 1, round 1 (GRADE/365/p1/COACH-1.md): each result depends
@@ -505,13 +534,34 @@ describe("SPEC-365 — each result depends on its input", () => {
     // A refused key sends nothing: the terminal of a frame, asked by a call.
     const framed = lisp(runInScope(frameScope, () => editor.getInterpreter().execute(spawnForm(["-c", "stty -echo -isig; echo READY; exec cat -vet"]))));
     await until(editor, framed, (r) => r.includes("READY"));
-    const before = rows(editor, framed);
-    const refused = editor.getInterpreter().execute(`(shell-send-key "${framed}" "x")`);
-    expect(refused._tag).toBe("Left");
-    expect(message(refused)).toContain("started from a keyboard");
-    expect(message(editor.getInterpreter().execute(`(shell-send "${framed}" "x")`))).toContain("started from a keyboard");
-    await sleep(300);
-    expect(rows(editor, framed)).toEqual(before);
+    const at = rows(editor, framed).length;
+    // The terminal holds a line that has no Enter yet: a byte written wrongly
+    // would sit in it and show only when the line is ended. So each refused
+    // input is followed by a marker and an Enter that the frame itself sends:
+    // the row the process prints must be exactly that marker.
+    const byTheFrame = (text: string): void => {
+      lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-send "${framed}" "${text}")`)));
+    };
+    const printedSince = async (marker: string): Promise<string[]> => {
+      await until(editor, framed, (r) => r.includes(`${marker}$`));
+      return rows(editor, framed).slice(at);
+    };
+
+    const refusedKey = editor.getInterpreter().execute(`(shell-send-key "${framed}" "x")`);
+    expect(refusedKey._tag).toBe("Left");
+    expect(message(refusedKey)).toContain("started from a keyboard");
+    byTheFrame("MARK-AFTER-KEY\n");
+    expect(await printedSince("MARK-AFTER-KEY")).toEqual(["MARK-AFTER-KEY$"]);
+
+    expect(message(editor.getInterpreter().execute(`(shell-send "${framed}" "y")`))).toContain("started from a keyboard");
+    byTheFrame("MARK-AFTER-SEND\n");
+    expect(await printedSince("MARK-AFTER-SEND")).toEqual(["MARK-AFTER-KEY$", "MARK-AFTER-SEND$"]);
+
+    // A refused Enter would print an empty row.
+    expect(message(editor.getInterpreter().execute(`(shell-send-key "${framed}" "Enter")`))).toContain("started from a keyboard");
+    await sleep(200);
+    byTheFrame("MARK-AFTER-ENTER\n");
+    expect(await printedSince("MARK-AFTER-ENTER")).toEqual(["MARK-AFTER-KEY$", "MARK-AFTER-SEND$", "MARK-AFTER-ENTER$"]);
     editor.getInterpreter().execute(`(shell-close "${id}")`);
     lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-close "${framed}")`)));
   }, 60000);
@@ -620,14 +670,17 @@ describe("SPEC-365 — each result depends on its input", () => {
     const ofTheFrame = lisp(runInScope(frameScope, () => editor.getInterpreter().execute(spawnForm(["-c", "stty -echo -isig; echo READY; exec cat -vet"]))));
     lisp(editor.getInterpreter().execute(`(shell-show "${ofTheFrame}")`));
     await until(editor, ofTheFrame, (r) => r.includes("READY"));
-    const before = rows(editor, ofTheFrame);
+    const at = rows(editor, ofTheFrame).length;
+    // Another connection presses x and Enter in the terminal of the frame: both
+    // are refused. A marker and an Enter sent by the frame itself then end the
+    // line: the row printed is exactly the marker, and no row came before it.
     await keyOf(editor, "x", false);
     await keyOf(editor, "Enter", false);
-    await sleep(300);
-    expect(rows(editor, ofTheFrame)).toEqual(before);
     const said = JSON.stringify(editor.getEditorState().statusMessage);
     expect(said).toMatch(/started from a keyboard/);
     expect(said).toContain(ofTheFrame);
+    lisp(runInScope(frameScope, () => editor.getInterpreter().execute(`(shell-send "${ofTheFrame}" "MARK-AFTER-FOREIGN\n")`)));
+    expect((await until(editor, ofTheFrame, (r) => r.includes("MARK-AFTER-FOREIGN$"))).slice(at)).toEqual(["MARK-AFTER-FOREIGN$"]);
     // The same keys by the frame itself: they reach its terminal.
     for (const key of [..."own", "Enter"]) await keyOf(editor, key, true);
     expect(await until(editor, ofTheFrame, (r) => r.includes("own$"))).toContain("own$");
