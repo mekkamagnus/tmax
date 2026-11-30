@@ -114,25 +114,35 @@ say it is. What the door does, in `removeThrough`:
 
 1. The object is read through the open file — of a link, before the move,
    since a link cannot be opened without following it.
-2. A private folder is MADE in the entry's own folder — only because nothing
-   is there, readable by the owner alone, with a name of random characters
-   that no one can know before it exists.
-3. The entry is MOVED into it. A move relocates: whatever stood at the path
-   at that moment goes, and nothing is overwritten.
-4. What was moved is proved to be the object asked for. Another object — or
-   one that cannot be read — goes back, an exclusive link, so only if nothing
-   stands at the path now, and nothing is deleted. Its change time and its
-   folder's were touched by the move; the answer says so.
-5. Only then the entry is deleted, by its name inside that folder.
+2. The entry is MOVED, in one `rename`, to a name in its own folder made of
+   16 random bytes drawn in the same call. **The move cannot land on anyone's
+   entry:** before the move makes that name, nothing stands at it — there is
+   no placeholder and no folder whose name could be taken. The door asks the
+   system that nothing is there; any other answer (a folder it may not ask
+   about) moves nothing and is `failed`. Whatever stood at the path at the
+   moment of the move goes.
+3. What was moved is read at the new name and compared with the object asked
+   for. If it is another object, or cannot be read, it goes back by an
+   exclusive link — so only if nothing stands at the path now — and the
+   door's own name is then unlinked. Its change time and its folder's were
+   touched by the move; the answer says so.
+4. Only if it is the object asked for, the entry is deleted: one `unlink` at
+   the door's name.
 
-**What this does not close:** steps 4 and 5 are two calls on a name. A process
-of the same user that reads the private folder's name from a listing and
-writes into it within the door's own few calls can have its entry deleted.
-There is no implementation from Node, on macOS or Linux, that makes the last
-delete one act on the open file. A witness shows this limit (`THE LIMIT of a
-removal, shown`); the spec claims no more than the witness pins. Every
-failure of every call is an answer that says where the entry stands, and the
-door never empties the private folder by force.
+**What this does not close.** The reading of step 3 and the delete of step 4
+are two calls on a name. A process of the same user that finds the door's
+name in a listing of the folder and replaces the entry at it between those
+two calls has its own entry deleted. After a put-back the same holds twice:
+the link back takes whatever stands at the door's name at that moment, and
+whatever stands there when the door's name is unlinked is deleted. There is
+no implementation from Node, on macOS or Linux, that makes a delete one act
+on the open file. Two witnesses show this limit (`THE LIMIT of a removal,
+shown`; `THE LIMIT after a put-back, shown`); the spec claims no more than
+they pin.
+
+Every failure of every call is an answer that says where THE DOOR left the
+entry. What another process does with it after that is not the door's to
+know.
 
 **`file-stat` with a second argument `t`** reads the entry itself — a link is
 not followed, and the identity is the link's own. Without it `file-stat` is
@@ -205,10 +215,11 @@ rounds (the rule of the user of 2026-11-30):
   It is said like every failure, and the action stays revertable.
 - A folder of the path that is itself a link is followed: the object opened
   is then another one, and it is refused by its identity.
-- A removal's last two steps are calls on a name (above, "A removal — and
-  its limit"). If the editor dies between the move and the delete, the entry
-  stays inside the private folder `.tmax-door-<pid>-<random>` beside its
-  path: nothing is lost, and nothing removes it.
+- A removal's reading and its delete are calls on a name (above, "A removal
+  — and its limit"). If the editor dies between the move and the delete, the
+  entry stays beside its path under `.tmax-door-<pid>-<random>` — unless
+  another process moves or removes it; the door itself removes nothing by
+  force.
 
 ## What changes for a user
 
@@ -232,7 +243,8 @@ rounds (the rule of the user of 2026-11-30):
 - **MATRIX 1 with a change that names a file**: 28 of those shapes with a
   file-valued change — each an error, and the named file not read (a spy).
   A pipe as the named file is an error, asked in a child process that is
-  ended if the door ever waits for it.
+  ended if the door ever waits for it; the child's exit code, the absence of
+  a signal and its printed word are asserted.
 - **MATRIX 2a** (18 rows) and **2b** (10 rows): a write and a removal against
   the answers of the file system — a file by its identity, by `"new"`, by
   another file's identity, replaced after its identity was read (THE RACE in
@@ -246,12 +258,16 @@ rounds (the rule of the user of 2026-11-30):
   failure is `not-written`.
 - The mode (seven cases); a write that fails, writes short, is refused; a
   mode that cannot be set; a close that fails.
-- **The removal**: the private folder (the owner's, of a name not to be known
-  before, gone after); another object moved — put back; a moved entry that
-  cannot be read — put back and said; a put-back that cannot be — `failed`,
-  with where the entry stands; every call failing (eight steps, each said,
-  nothing left that the answer does not name); a folder that may not be
-  written; **THE LIMIT of a removal, shown**.
+- **The removal**: the name of the move (nothing stands at it before the
+  move makes it; another removal draws another name; nothing is left after);
+  another object — a REAL one, put at the path before the move — goes back
+  and nothing is deleted; a moved entry that cannot be read — put back and
+  said; a name that cannot be asked about — nothing moves; every call
+  failing (six steps: each spy is shown to have thrown, each answer is
+  checked, the path an answer names is the one on disk and holds the entry,
+  and nothing else is left); a folder that may not be written (skipped, not
+  passed, as root); **THE LIMIT of a removal, shown**, and **THE LIMIT after
+  a put-back, shown**.
 - `file-stat` with `t`.
 
 `test/unit/tlisp-async.test.ts`: the door in asynchronous mode.

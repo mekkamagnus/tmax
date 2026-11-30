@@ -4,6 +4,7 @@
  */
 
 import * as fs from 'fs';
+import { randomBytes } from 'node:crypto';
 import { dirname, isAbsolute, join, parse, relative, sep } from 'path';
 import type { EvalContext, TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createNil, createNumber, createString, createBoolean, createList, createSymbol, createHashmap, createPromise } from "../../tlisp/values.ts";
@@ -858,23 +859,24 @@ function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | 
 /**
  * Remove the entry at a path only when it is the object the identity names
  * (SPEC-345). A NAME is removed, not a file, and no system call removes a
- * name through the file it names: so the removal is a MOVE, which cannot lose
- * an entry, and then a delete inside a folder the door made for it alone.
+ * name through the file it names: so the removal is a MOVE that cannot land
+ * on anyone's entry, and then a delete at the name the move made.
  *   1. The object is read through the open file (a link: its own identity,
  *      read before the move — a link cannot be opened without following it).
- *   2. A private folder is MADE in the entry's own folder (exclusive, with a
- *      name of random characters: nothing can be in it before it exists).
- *   3. The entry is MOVED into it. Whatever stood at the path at that moment
- *      goes — nothing is overwritten.
- *   4. What was moved is proved to be the object asked for. Another object
- *      goes back — an exclusive link, so only if nothing stands at the path
- *      now — and nothing is deleted.
- *   5. Only then the entry is deleted, by its name INSIDE that folder.
- * What this does not close (and the spec says so): steps 4 and 5 are two
- * calls on a name. A process of the same user that reads the private folder's
- * name from a listing and writes into it within these few calls can have its
- * entry deleted. No implementation from Node on macOS or Linux can make the
- * last delete one act on the open file; this is as close as the system allows.
+ *   2. The entry is MOVED to a name of 16 random bytes made in this call.
+ *      Nothing stands at that name before the move makes it: there is no
+ *      placeholder and no folder, so there is no name to take, and the move
+ *      overwrites nothing. Whatever stood at the path at that moment goes.
+ *   3. What was moved is proved to be the object asked for. Another object
+ *      — or one that cannot be read — goes back by an exclusive link, so only
+ *      if nothing stands at the path now.
+ *   4. Only then the entry is deleted, by that name.
+ * What this does not close (and the spec says so): steps 3 and 4 are two
+ * calls on a name. A process of the same user that finds the name in a
+ * listing and replaces the entry within these few calls can have its entry
+ * deleted; and the same holds for the copy that goes after a put-back. No
+ * implementation from Node on macOS or Linux makes the last delete one act
+ * on the open file; this is as close as the system allows.
  * @param path - The path
  * @param identity - The object that must be there
  * @returns What the door answers
@@ -907,30 +909,10 @@ function removeThrough(path: string, identity: string): DoorAnswer {
   return answer;
 }
 
-/** The entry's name inside the private folder of a removal. */
-/** The entry's name inside the private folder of a removal. */
-const HELD = "entry";
-
 /**
- * Leave a private folder that is empty; say whether it is gone. One that is
- * not empty is never emptied by force, and one that cannot be removed is
- * said by the caller: it is never dropped from the answer.
- * @param held - The private folder
- * @returns Whether the folder is gone
- */
-function leaveFolder(held: string): boolean {
-  try {
-    fs.rmdirSync(held);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The half of a removal after the object is known: make a private folder,
- * move the entry into it, prove that what was moved is that object, delete
- * it there. Nothing here overwrites an entry.
+ * The half of a removal after the object is known: move the entry to a name
+ * nothing can stand at, prove that what was moved is that object, delete it
+ * there.
  * @param path - The path
  * @param id - The identity of the object that must be moved
  * @returns What the door answers
@@ -940,53 +922,54 @@ function removeMoved(path: string, id: string): DoorAnswer {
   // The folder WITH its slash: "/a.txt" has the root for its folder, and a
   // name without a slash has the working folder.
   const folder = cut < 0 ? "./" : path.slice(0, cut + 1);
-  let held: string;
-  try {
-    // Made only because nothing was there (exclusive), readable by the owner
-    // alone, with a name no one can know before it exists.
-    held = fs.mkdtempSync(`${folder}.tmax-door-${process.pid}-`);
-  } catch (error) {
-    return failed("remove-failed", error);
-  }
-  const entry = `${held}/${HELD}`;
-  try {
-    fs.renameSync(path, entry);
-  } catch (error) {
-    if (!leaveFolder(held)) {
-      return failed("remove-failed", new Error(`nothing was moved (${errorText(error)}); the private folder could not be removed and is still there: ${held}`));
+  // The destination of the move: 16 random bytes, made here, in the same
+  // call as the move. Nothing stands at that name before the move makes it —
+  // no placeholder, no folder: there is no name to take. (If the name were
+  // taken all the same, another is drawn: the move never lands on an entry.)
+  let held = "";
+  for (;;) {
+    held = `${folder}.tmax-door-${process.pid}-${randomBytes(16).toString("hex")}`;
+    try {
+      fs.lstatSync(held);
+    } catch (error) {
+      // Nothing is at that name. Any other answer (a folder that may not be
+      // asked) is not permission to move: it is said.
+      if (errorCode(error) !== "ENOENT") {
+        return failed("remove-failed", error);
+      }
+      break;
     }
+  }
+  try {
+    fs.renameSync(path, held);
+  } catch (error) {
     return errorCode(error) === "ENOENT" ? notWritten("no-such-file") : failed("remove-failed", error);
   }
-  const moved = fileEntryObjectId(entry);
+  const moved = fileEntryObjectId(held);
   if (moved === id) {
     try {
-      fs.unlinkSync(entry);
+      fs.unlinkSync(held);
     } catch (error) {
-      return failed("remove-failed", new Error(`the file was moved and could not be deleted; it stands under ${entry}: ${errorText(error)}`));
+      return failed("remove-failed", new Error(`the file was moved and could not be deleted; it stands under ${held}: ${errorText(error)}`));
     }
-    return leaveFolder(held)
-      ? { kind: "written", id }
-      : failed("remove-failed", new Error(`the file is deleted; its private folder could not be removed and is still there: ${held}`));
+    return { kind: "written", id };
   }
   // Not the object asked for — or not to be read: it goes back, and only if
   // nothing stands at the path now.
   try {
-    fs.linkSync(entry, path);
+    fs.linkSync(held, path);
   } catch (error) {
-    return failed("remove-failed", new Error(`what stood at the path was moved and could not be put back; it stands under ${entry}: ${errorText(error)}`));
+    return failed("remove-failed", new Error(`what stood at the path was moved and could not be put back; the door left it under ${held}: ${errorText(error)}`));
   }
   // The entry is where it was, with its bytes and its identity; its change
   // time, and its folder's, were touched by the move — said in the detail.
-  let answer: DoorAnswer = moved === null
+  const answer: DoorAnswer = moved === null
     ? failed("remove-failed", new Error("the entry that was moved could not be asked about; it was put back"))
     : notWritten("not-the-same-file", "another object stood at the path: it was moved away and linked back; its change time and its folder's were touched");
   try {
-    fs.unlinkSync(entry);
+    fs.unlinkSync(held);
   } catch (error) {
-    return failed("remove-failed", new Error(`the entry was put back, and its copy under ${entry} could not be removed: ${errorText(error)}`));
-  }
-  if (!leaveFolder(held)) {
-    answer = failed("remove-failed", new Error(`the entry is back at its path; the private folder could not be removed and is still there: ${held}`));
+    return failed("remove-failed", new Error(`the entry was put back, and its copy could not be removed; it stands under ${held}: ${errorText(error)}`));
   }
   return answer;
 }
@@ -1153,11 +1136,12 @@ export function createFileOps(
   // identity asked for, and the bytes go THROUGH THAT OPEN FILE only when
   // they are the same. The name can be replaced after the open; the bytes
   // still go to the file that was opened, never to the replacement.
-  // A REMOVAL is a move into a folder the door makes for the entry alone, a
-  // proof of what was moved, and a delete inside that folder (removeThrough;
-  // its last two steps are calls on a name — the limit is written there).
+  // A REMOVAL is a move to a name of random bytes made in the same call (so
+  // the move cannot land on an entry), a proof of what was moved, and a
+  // delete at that name (removeThrough; its last two steps are calls on a
+  // name — the limit is written there).
   // The door never: follows a link; writes a file that is not the one asked
-  // for; overwrites an entry of a removal; answers "written" for a file that
+  // for; moves an entry ONTO another; answers "written" for a file that
   // holds fewer bytes than the change.
   // The answer is a list whose first element says what happened:
   //   ("written" <identity>)            every byte is in the file asked for,
