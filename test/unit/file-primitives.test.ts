@@ -9,7 +9,7 @@ import * as path from "path";
 import * as os from "os";
 import { createFileOps } from "../../src/editor/api/file-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
-import { createString, createNumber, createBoolean } from "../../src/tlisp/values.ts";
+import { createString, createNumber, createBoolean, createNil } from "../../src/tlisp/values.ts";
 
 describe("File Primitives", () => {
   let tmpDir: string;
@@ -236,6 +236,101 @@ describe("File Primitives", () => {
     test("rejects non-string arguments", () => {
       const result = callEither("write-file-content", [createNumber(1), createNumber(2)]);
       expect(Either.isLeft(result)).toBe(true);
+    });
+  });
+
+  // --- write-file-content, the third argument (r163, fikra gate grading round 7) ---
+  // With it the file is opened with O_NOFOLLOW: a link in the path's LAST
+  // segment makes the write fail instead of writing through it. Without it the
+  // write follows links, as it always did.
+  describe("write-file-content with the third argument (no follow)", () => {
+    let n = 0;
+    const fresh = (name: string): string => {
+      const dir = path.join(tmpDir, `nofollow-${name}-${n++}`);
+      fs.mkdirSync(dir, { recursive: true });
+      return dir;
+    };
+
+    test("a regular file is written, and a file that is not there is made", () => {
+      const dir = fresh("regular");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "OLD\n");
+      call("write-file-content", [createString(file), createString("NEW\n"), createBoolean(true)]);
+      expect(fs.readFileSync(file, "utf-8")).toBe("NEW\n");
+      const made = path.join(dir, "made.txt");
+      call("write-file-content", [createString(made), createString("MADE\n"), createBoolean(true)]);
+      expect(fs.readFileSync(made, "utf-8")).toBe("MADE\n");
+    });
+
+    test("a link to a file in the last segment makes the write FAIL; its target is untouched", () => {
+      const dir = fresh("link");
+      const target = path.join(dir, "target.txt");
+      fs.writeFileSync(target, "TARGET\n");
+      const link = path.join(dir, "link.txt");
+      fs.symlinkSync("target.txt", link);
+      const result = callEither("write-file-content", [createString(link), createString("NEW\n"), createBoolean(true)]);
+      expect(Either.isLeft(result)).toBe(true);
+      expect(fs.readFileSync(target, "utf-8")).toBe("TARGET\n");
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+    });
+
+    test("a dangling link in the last segment makes the write FAIL; its target is not made", () => {
+      const dir = fresh("dangling");
+      const link = path.join(dir, "link.txt");
+      fs.symlinkSync("not-there.txt", link);
+      const result = callEither("write-file-content", [createString(link), createString("NEW\n"), createBoolean(true)]);
+      expect(Either.isLeft(result)).toBe(true);
+      expect(fs.existsSync(path.join(dir, "not-there.txt"))).toBe(false);
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+    });
+
+    test("a link to a folder in the last segment makes the write FAIL", () => {
+      const dir = fresh("to-folder");
+      const inner = path.join(dir, "inner");
+      fs.mkdirSync(inner);
+      const link = path.join(dir, "link.txt");
+      fs.symlinkSync("inner", link);
+      const result = callEither("write-file-content", [createString(link), createString("NEW\n"), createBoolean(true)]);
+      expect(Either.isLeft(result)).toBe(true);
+      expect(fs.readdirSync(inner)).toEqual([]);
+    });
+
+    test("without the third argument the write follows a link, as it always did", () => {
+      const dir = fresh("plain");
+      const target = path.join(dir, "target.txt");
+      fs.writeFileSync(target, "TARGET\n");
+      const link = path.join(dir, "link.txt");
+      fs.symlinkSync("target.txt", link);
+      call("write-file-content", [createString(link), createString("THROUGH\n")]);
+      expect(fs.readFileSync(target, "utf-8")).toBe("THROUGH\n");
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+    });
+
+    test("a nil third argument follows the link too", () => {
+      const dir = fresh("nil");
+      const target = path.join(dir, "target.txt");
+      fs.writeFileSync(target, "TARGET\n");
+      const link = path.join(dir, "link.txt");
+      fs.symlinkSync("target.txt", link);
+      call("write-file-content", [createString(link), createString("THROUGH\n"), createNil()]);
+      expect(fs.readFileSync(target, "utf-8")).toBe("THROUGH\n");
+    });
+
+    test("a FOLDER of the path that is a link is followed, with the third argument", () => {
+      const dir = fresh("folder-link");
+      const real = path.join(dir, "real");
+      fs.mkdirSync(real);
+      const folderLink = path.join(dir, "folder-link");
+      fs.symlinkSync("real", folderLink);
+      call("write-file-content", [createString(path.join(folderLink, "new.txt")), createString("NEW\n"), createBoolean(true)]);
+      expect(fs.readFileSync(path.join(real, "new.txt"), "utf-8")).toBe("NEW\n");
+    });
+
+    test("a fourth argument is refused", () => {
+      const dir = fresh("four");
+      const result = callEither("write-file-content", [createString(path.join(dir, "a.txt")), createString("x"), createBoolean(true), createBoolean(true)]);
+      expect(Either.isLeft(result)).toBe(true);
+      expect(fs.existsSync(path.join(dir, "a.txt"))).toBe(false);
     });
   });
 
