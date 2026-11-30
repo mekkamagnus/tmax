@@ -67,7 +67,7 @@ ten rounds), it is landed in two parts:
 - [x] What stays as it was: `:w` on a writable buffer writes; `:w!` lifts
       the check of a changed file.
 - [x] Seen to fail first: every row named "red first" fails on main
-      `e54a1f93` (12 of the 15 rows; the three that pass there are named
+      `e54a1f93` (11 of the 16 rows; the five that pass there are named
       "guard"). The own-file row was written after the first change and
       seen red on that change (`a55de1af`).
 - [x] Typecheck passes for the four projects.
@@ -77,11 +77,12 @@ ten rounds), it is landed in two parts:
 
 ## Tests
 
-`test/unit/read-only-save-388.test.ts` (16 rows). The two rows that change
-a file on disk after a save wait two milliseconds first: the check of the
+`test/unit/read-only-save-388.test.ts` (16 rows: 11 named "red first",
+5 named "guard"). The two rows that change a file on disk after a save
+wait two milliseconds first: the check of the
 editor compares modification times to the millisecond, and a change in
 the same millisecond as the save is not seen — a limit of that check
-(from #65), there before this change and not touched by it. Every row reads the file
+(from #65), there before this change and not touched by it (#413). Every row reads the file
 on disk. `editor-quit` is replaced in the test's own editor by a counter, so
 "does not quit" is a fact. The files are made under the private temp folder
 of the test.
