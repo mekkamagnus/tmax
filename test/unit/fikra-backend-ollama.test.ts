@@ -5218,6 +5218,11 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     return existsSync(file) ? readFileSync(file, "utf8") : "";
   };
 
+  // The lines of the transcript that name ONE action, by its id: what a call said is read on
+  // ITS lines, not anywhere in the file (coach r5: the guard witness matched a qualifier that
+  // an earlier call had written).
+  const eventsFor = (act: string): string => eventsOf().split("\n").filter((l) => l.includes('"act":"' + act + '"')).join("\n");
+
   // CLASS 1 — total: no answer reaches a function that needs another kind.
   test("the link's target is removed between the capture and the check: no throw, the edit is not held, nothing is recorded (r163)", async () => {
     // The post tree was taken when the hook runs; the check comes after it.
@@ -5277,15 +5282,145 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     // …and the same failure made to throw by hand is a throw: the guard is what catches it.
     expect(() => e(ed, '(file-symlink-p nil)')).toThrow();
     expect(statusOf(ed)).toContain("could NOT be verified");
-    expect(eventsOf()).toContain('"qual":"not verified"');
-    expect(eventsOf()).toContain("act-163-probe");
+    expect(eventsFor("act-163-probe")).toContain('"qual":"not verified"');
     // A tree git cannot be asked about is neither held nor known absent: "not
     // verified" — never "not held" (which claims to know), never "unchanged".
     e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-probe2" "x163.txt" "${join(process.cwd(), "x163.txt")}" "x163.txt" "refs/fikra/main/1-a1" "refs/fikra/main/no-such-ref")`);
     expect(statusOf(ed)).toContain("could NOT be verified");
-    expect(eventsOf()).toContain('"qual":"not verified"');
-    expect(eventsOf()).not.toContain('"qual":"changed nothing"');
-    expect(eventsOf()).not.toContain('"qual":"not held"');
+    expect(eventsFor("act-163-probe2")).toContain('"qual":"not verified"');
+    expect(eventsFor("act-163-probe2")).not.toContain('"qual":"changed nothing"');
+    expect(eventsFor("act-163-probe2")).not.toContain('"qual":"not held"');
+  }, 90000);
+
+  // ── grading round 5 of this review ──
+  // A tree git could not be asked about is "not verified" whatever the other tree
+  // said. The first cut read an empty post entry as "not held" BEFORE it looked at
+  // the pre tree's probe (coach r5, member 1 of the class).
+  test("the PRE tree cannot be asked while the post tree holds no entry: not verified — never 'not held'; said on the row, nothing recorded, nothing reverted (r163)", async () => {
+    // The post tree was taken when the hook runs; it deletes the PRE ref before
+    // the decision asks about it.
+    await withRefHook("refs/fikra/main/1-a2", "git update-ref -d refs/fikra/main/1-a1", async () => {
+      const ed = await armed();
+      const nested = join(process.cwd(), "sub163", ".tmax");
+      mkdirSync(nested, { recursive: true });
+      writeFileSync(join(nested, "inner.txt"), "INNER\n");
+      e(ed, '(fikra/chat/fikra-turn-send "edit under a nested tmax folder whose pre tree then disappears")');
+      fireEdit(ed, 843, "sub163/.tmax/inner.txt", "EDITED\n");
+      await until(ed, "(buffer-text)", "not verified", 120);
+      const said = statusOf(ed);
+      await settleRefireFrom(ed, "843", "done");
+      expect(await untilStatus(ed, "idle", 80)).toBe("idle");
+      const row = rowOf(ed, "sub163/.tmax/inner.txt");
+      expect(row).toContain("— not verified]");
+      expect(row).not.toContain("not held]");
+      expect(row).not.toContain("✓]");
+      expect(said).toContain("could NOT be verified");
+      expect(eventsOf()).toContain("the checkpoint of this edit could not be verified — it is not revertable: sub163/.tmax/inner.txt");
+      expect(noPairRecorded()).toBe("");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("no action");
+    });
+  }, 90000);
+
+  // The same verdict, every combination of what the two trees answer: an entry,
+  // no entry, or no answer at all. Each case is ONE action, and what it said is
+  // read on ITS lines of the transcript — not anywhere in the accumulated file.
+  test("the verdict from the two trees, every combination: a tree git could not be asked about is 'not verified' whatever the other says; held, unchanged and not-held only when both answered (r163)", async () => {
+    const ed = await armed();
+    const blob = (content: string): string => execFileSync("git", ["hash-object", "-w", "--stdin"], { input: content, encoding: "utf8" }).trim();
+    // A ref whose tree holds v163.txt with CONTENT, or holds nothing (null).
+    const refWith = (ref: string, content: string | null): string => {
+      const tree = execFileSync("git", ["mktree"], {
+        input: content === null ? "" : `100644 blob ${blob(content)}\tv163.txt\n`,
+        encoding: "utf8",
+      }).trim();
+      const commit = execFileSync("git", ["commit-tree", tree, "-m", "w"], { encoding: "utf8" }).trim();
+      execFileSync("git", ["update-ref", ref, commit]);
+      return ref;
+    };
+    const PRE = "refs/fikra/main/v163-pre";
+    const POST = "refs/fikra/main/v163-post";
+    const GONE = "refs/fikra/main/v163-gone"; // never made: git cannot be asked about it
+    const posts = (): number =>
+      String(e(ed, "(fikra/backend-ollama/fikra-ollama-action-posts-get)").value).split(POST).length - 1;
+    const quals: Record<string, string> = { held: "", unchanged: "changed nothing", "not-held": "not held", "not-verified": "not verified" };
+    const statuses: Record<string, string> = {
+      held: "Fikra: this edit is NOT",
+      unchanged: "this edit changed nothing",
+      "not-held": "this edit is NOT revertable — its path is not held",
+      "not-verified": "could NOT be verified",
+    };
+    const cases: Array<[string, string | null, string | null, string]> = [
+      ["a new file: no entry before, one after", null, "NEW", "held"],
+      ["the same path, other content", "OLD", "NEW", "held"],
+      ["the same entry in both trees", "SAME", "SAME", "unchanged"],
+      ["an entry before, none after", "OLD", null, "not-held"],
+      ["no entry in either tree", null, null, "not-held"],
+      ["the PRE tree cannot be asked; the post tree has no entry", GONE, null, "not-verified"],
+      ["the PRE tree cannot be asked; the post tree holds the path", GONE, "NEW", "not-verified"],
+      ["the POST tree cannot be asked; the pre tree has no entry", null, GONE, "not-verified"],
+      ["the POST tree cannot be asked; the pre tree holds the path", "OLD", GONE, "not-verified"],
+      ["neither tree can be asked", GONE, GONE, "not-verified"],
+    ];
+    for (const [n, c] of cases.entries()) {
+      const [what, before, after, expected] = c as [string, string | null, string | null, string];
+      if (before !== GONE) refWith(PRE, before);
+      if (after !== GONE) refWith(POST, after);
+      const pairs = posts();
+      e(ed, `(require-module fikra/backend-ollama) (fikra/backend-ollama/fikra-ollama-edit-decide "v163-${n}" "v163.txt" "${join(process.cwd(), "v163.txt")}" "v163.txt" "${before === GONE ? GONE : PRE}" "${after === GONE ? GONE : POST}")`);
+      const mine = eventsFor(`v163-${n}`);
+      const status = statusOf(ed);
+      if (expected === "held") {
+        expect(mine, what).not.toContain('"qual":');
+        expect(mine, what).not.toContain("checkpoint-error");
+        expect(posts(), what).toBe(pairs + 1);
+        expect(status, what).not.toContain("Fikra: this edit");
+        expect(status, what).not.toContain("could NOT be verified");
+      } else {
+        expect(mine, what).toContain('"kind":"checkpoint-error"');
+        expect(mine, what).toContain(`"qual":"${quals[expected]}"`);
+        for (const other of ["changed nothing", "not held", "not verified", "not saved for restart"]) {
+          if (other !== quals[expected]) expect(mine, what).not.toContain(`"qual":"${other}"`);
+        }
+        expect(posts(), what).toBe(pairs);
+        expect(status, what).toContain(statuses[expected] ?? "");
+      }
+    }
+  }, 90000);
+
+  // The same class at the loader: file-exists-p answers false for a file that is
+  // not there AND for one whose folder cannot be asked about. The first cut read
+  // that false as "nothing saved" — a known, empty history (coach r5, member 3).
+  test("a saved-actions FOLDER that cannot be asked about is not taken for an empty history: said on every attempt, and read again once it can be (r163)", async () => {
+    const ed = await armed();
+    // The predicate itself, before anything is recorded.
+    const absent = (p: string): string => String(e(ed, `(require-module fikra/backend-ollama) (if (fikra/backend-ollama/fikra-ollama-file-absent-p "${p}") "ABSENT" "THERE-OR-UNKNOWN")`).value);
+    expect(absent(join(inRepo(".tmax", "fikra", "threads", "main"), "actions.jsonl"))).toBe("ABSENT");
+    expect(absent(inRepo("no-such-folder-163", "x.jsonl"))).toBe("ABSENT");
+    writeFileSync(inRepo("base163s.txt"), "OLD\n");
+    expect(absent(inRepo("base163s.txt"))).toBe("THERE-OR-UNKNOWN");
+    e(ed, '(fikra/chat/fikra-turn-send "an edit, then a folder that cannot be asked")');
+    await editAndWait(ed, 844, "base163s.txt", "NEW\n", "[ckpt main/1-a2");
+    const folder = inRepo(".tmax", "fikra", "threads", "main");
+    try {
+      chmodSync(folder, 0o000);
+      expect(absent(join(folder, "actions.jsonl"))).toBe("THERE-OR-UNKNOWN");
+      // An action is in memory: it is reverted — and the status says both things.
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("action reverted");
+      expect(statusOf(ed)).toContain("saved actions of this thread could not be read");
+      expect(readFileSync(inRepo("base163s.txt"), "utf8")).toBe("OLD\n");
+      // Nothing in memory now: said again.
+      e(ed, REVERT);
+      expect(statusOf(ed)).toMatch(/^Fikra: no action to revert in this thread — AND the saved actions/);
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+    // Readable again: the attempt reads it, and says no more. (The REVERTED line
+    // could not be written while the folder was closed, so the action is offered
+    // once more — the known limit of a bookkeeping line that cannot be written.)
+    e(ed, REVERT);
+    expect(statusOf(ed)).not.toContain("could not be read");
   }, 90000);
 
   // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
