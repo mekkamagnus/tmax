@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TerminalManager } from "../../src/core/terminal-manager.ts";
+import { spawn } from "../../src/core/pty.ts";
 import { createShellOps } from "../../src/editor/api/shell-ops.ts";
 
 /** Is the process of this pid still there? (A signal of 0 asks; it throws when the process is gone.) */
@@ -394,5 +395,171 @@ describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
     expect(await mgr.wait(id, "x", 100)).toEqual({ met: false, reason: "exited" });
     await new Promise((r) => setTimeout(r, 200));
     expect(() => process.kill(pid, 0)).toThrow();
+  });
+});
+
+// SPEC-365, landing 1, round b1 (GRADE/365/p1/COACH-b1.md): no signal follows
+// a process that is gone. A process keeps its number until it is reaped, and
+// the reaping is what Bun records; from then on the number may be another's.
+// Every signal goes through one door (PTYHandle.kill), which asks that record
+// at the moment of the signal. These tests put a process handle of their own
+// in place of the real one: the whole path of a terminal is the manager's,
+// and every signal is seen.
+describe("SPEC-365 — no signal follows a process that is gone", () => {
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** A handle that remembers every signal and whose exit the test decides. */
+  function fakeProcess() {
+    const signals: string[] = [];
+    let output: (data: string) => void = () => {};
+    let recordedExit = false;
+    let resolveExit!: (code: number) => void;
+    const exited = new Promise<number>((resolve) => { resolveExit = resolve; });
+    const handle = {
+      pid: 99999999,
+      write() {},
+      resize() {},
+      setRawMode() {},
+      // The door of the real handle: a process whose exit is recorded is not signalled.
+      kill(signal?: string): void {
+        if (recordedExit) return;
+        signals.push(signal ?? "SIGTERM");
+        // As a shell does when a terminal closes: it says goodbye as it goes.
+        if (signal === "SIGHUP") output("BYE\r\n");
+      },
+      hasExited: (): boolean => recordedExit,
+      exited,
+      signalsSent: 0,
+      onOutput(cb: (data: string) => void): void { output = cb; },
+      onExit() {},
+    };
+    return {
+      handle,
+      signals,
+      /** The process prints (through the path of the manager). */
+      print: (text: string): void => output(text),
+      /** Bun records the exit of the process. */
+      exit: (code = 0): void => {
+        recordedExit = true;
+        resolveExit(code);
+      },
+    };
+  }
+  const managerOf = (process: ReturnType<typeof fakeProcess>): TerminalManager =>
+    new TerminalManager(undefined, (() => process.handle) as unknown as typeof import("../../src/core/pty.ts").spawn);
+
+  test("a request to end asks the process (SIGHUP); one that has not exited a second later is made to end (SIGKILL), once", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const id = mgr.createTerminal({ owner: "call" });
+    mgr.kill(id);
+    expect(process.signals).toEqual(["SIGHUP"]);
+    expect(mgr.isAlive(id)).toBe(false);
+    await sleep(1300);
+    expect(process.signals).toEqual(["SIGHUP", "SIGKILL"]);
+    expect(mgr.list()).toEqual([id]);
+  });
+
+  test("the exit of the process during the grace: nothing follows a process that is gone (the making-to-end is cancelled, and the door would refuse it anyway)", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const id = mgr.createTerminal({ owner: "call" });
+    mgr.kill(id);
+    await sleep(150);
+    process.exit(0);
+    await sleep(1300);
+    expect(process.signals).toEqual(["SIGHUP"]);
+    // And nothing more is sent to it, by any of the three ways.
+    mgr.kill(id);
+    process.handle.kill("SIGKILL");
+    mgr.forget(id);
+    expect(process.signals).toEqual(["SIGHUP"]);
+    expect(mgr.list()).toEqual([]);
+  });
+
+  test("a process whose exit Bun has recorded is never signalled: not by kill, not by forget, not by destroy, not by the door itself", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const first = mgr.createTerminal({ owner: "call" });
+    const second = mgr.createTerminal({ owner: "call" });
+    process.exit(0);
+    await sleep(50);
+    process.handle.kill("SIGKILL");
+    mgr.kill(first);
+    mgr.kill(first, "SIGKILL");
+    mgr.forget(first);
+    mgr.destroy(second);
+    mgr.destroyAll();
+    await sleep(1300);
+    expect(process.signals).toEqual([]);
+    expect(mgr.list()).toEqual([]);
+  });
+
+  test("a second request while an end is under way signals nothing more; the terminal may leave the list and the end still comes", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const id = mgr.createTerminal({ owner: "call" });
+    mgr.kill(id);
+    mgr.kill(id);
+    mgr.destroy(id);
+    expect(process.signals).toEqual(["SIGHUP"]);
+    expect(mgr.list()).toEqual([]);
+    await sleep(1300);
+    expect(process.signals).toEqual(["SIGHUP", "SIGKILL"]);
+  });
+
+  test("with a signal named, that signal alone is sent and nothing follows it", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const id = mgr.createTerminal({ owner: "call" });
+    mgr.kill(id, "SIGKILL");
+    await sleep(1300);
+    expect(process.signals).toEqual(["SIGKILL"]);
+  });
+
+  test("a wait open on a terminal ends with exited at the request, and a row the process prints as it ends is found", async () => {
+    const process = fakeProcess();
+    const mgr = managerOf(process);
+    const id = mgr.createTerminal({ owner: "call" });
+    const never = mgr.wait(id, "NEVER", 20000);
+    const bye = mgr.wait(id, "BYE", 20000);
+    mgr.kill(id);
+    // The process says goodbye as it goes: that row is found, and the other wait ends.
+    expect(await never).toEqual({ met: false, reason: "exited" });
+    expect(await bye).toMatchObject({ met: true, row: 0, column: 0 });
+    process.exit(0);
+  });
+});
+
+// The door itself, on a real process: src/core/pty.ts.
+describe("SPEC-365 — the door of every signal, on a process Bun started", () => {
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  test("a process whose exit Bun recorded is not signalled: the count of the signals sent does not move", async () => {
+    // The process may be gone before the first line can look at it: only what
+    // holds after its exit is asserted here (that the record is empty while
+    // the process runs is the test that follows).
+    const ended = spawn({ command: "/bin/sh", args: ["-c", "exit 0"], cols: 40, rows: 5 });
+    await ended.exited;
+    expect(ended.hasExited()).toBe(true);
+    ended.kill("SIGKILL");
+    ended.kill();
+    expect(ended.signalsSent).toBe(0);
+  });
+
+  test("a process that runs is signalled through the door, and counted; one that holds the first signal is made to end", async () => {
+    const holding = spawn({ command: "/bin/sh", args: ["-c", "trap '' HUP; printf READY; sleep 30"], cols: 40, rows: 5 });
+    await sleep(300);
+    expect(holding.hasExited()).toBe(false);
+    holding.kill("SIGHUP");
+    expect(holding.signalsSent).toBe(1);
+    await sleep(200);
+    // It holds SIGHUP: Bun has no exit recorded, and it is still ours to signal.
+    expect(holding.hasExited()).toBe(false);
+    holding.kill("SIGKILL");
+    expect(holding.signalsSent).toBe(2);
+    await holding.exited;
+    expect(holding.hasExited()).toBe(true);
+    holding.kill("SIGKILL");
+    expect(holding.signalsSent).toBe(2);
   });
 });

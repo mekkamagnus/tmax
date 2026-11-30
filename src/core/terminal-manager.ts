@@ -30,16 +30,6 @@ export interface TerminalInfo {
 /** How long a process that was asked to end keeps the chance to end by itself. */
 const END_GRACE_MS = 1000;
 
-/** Is the process of a pid still there? (A signal of 0 asks; it throws when the process is gone.) */
-const isProcessThere = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** Is the path a folder that is there? Anything else is not a folder to run in. */
 const isDirectory = (path: string): boolean => {
   try {
@@ -95,6 +85,10 @@ export interface TerminalInstance {
   readonly owner: TerminalOwner;
   /** #365: the waits open on this terminal. */
   readonly waits: Set<OpenWait>;
+  /** #365: Bun recorded the exit of the process. From then on its number may be another's: it is never signalled again. */
+  exited: boolean;
+  /** #365: the making-to-end that follows a request to end, while the process holds the first signal. One to a terminal. */
+  endTimer?: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -109,8 +103,15 @@ export class TerminalManager {
    * @param defaultSize - The size of the editor, for a terminal that names none.
    *  A terminal takes the whole frame under the status line, so it is one row
    *  shorter than the editor.
+   * @param startProcess - What starts a process on a terminal. The real one
+   *  (`spawn` of pty.ts) unless a test puts a handle of its own in its place:
+   *  the whole path of a terminal is the same then, only the process is
+   *  replaced.
    */
-  constructor(private readonly defaultSize: () => { width: number; height: number } = () => ({ width: 80, height: 24 })) {}
+  constructor(
+    private readonly defaultSize: () => { width: number; height: number } = () => ({ width: 80, height: 24 }),
+    private readonly startProcess: typeof spawn = spawn,
+  ) {}
 
   /** Create a new terminal (spawns $SHELL, or the command given, in a PTY). Returns the terminal ID. */
   createTerminal(opts?: CreateTerminalOptions): string {
@@ -152,7 +153,7 @@ export class TerminalManager {
       screen.apply(op);
     });
 
-    const pty = spawn({
+    const pty = this.startProcess({
       command,
       args: args as string[],
       cwd: opts?.cwd,
@@ -172,6 +173,7 @@ export class TerminalManager {
       cwd: opts?.cwd ?? process.cwd(),
       owner,
       waits: new Set(),
+      exited: false,
     };
 
     // Wire PTY output → ANSI parser → screen buffer
@@ -187,10 +189,23 @@ export class TerminalManager {
     });
 
     pty.onExit((_code) => {
-      // #365: nothing more can come. The flag says that the process ended;
-      // it does not say how (#351), and no wait reads a status.
+      // The terminal reports the end of its output. It is not the record of
+      // the exit of the process (#351: its code is a status of the terminal).
       this.markEnded(instance);
     });
+    // The process itself: Bun's record of its exit is what says that its
+    // number can be another's from now on. It ends the making-to-end, so that
+    // no signal follows a process that is gone (#365).
+    void pty.exited.then(
+      () => {
+        instance.exited = true;
+        this.clearEndTimer(instance);
+        this.markEnded(instance);
+      },
+      () => {
+        // The promise of the exit itself failed: nothing more is known here.
+      },
+    );
 
     this.terminals.set(id, instance);
     return id;
@@ -214,32 +229,54 @@ export class TerminalManager {
   /**
    * End a terminal's process. The terminal is marked ended at once.
    *
+   * Every signal goes through one door, `PTYHandle.kill`: nothing is sent to
+   * a process whose exit Bun has recorded, because its number may be
+   * another's from then on. While Bun has not, the number is still the one
+   * of the process started here (a process keeps its number until it is
+   * reaped, and the reaping is what Bun records).
+   *
    * Without a signal, the process is asked to end the way a terminal that
    * closes asks (SIGHUP: a shell saves its history and goes). A process that
-   * holds that signal (a shell that ignores it) is made to end SIGKILL when
-   * it is still there `END_GRACE_MS` later: the end is sure (#365, the
-   * closing of a terminal). With a signal, that signal alone is sent.
+   * holds that signal is made to end (SIGKILL) when it has not exited
+   * `END_GRACE_MS` later: the end is sure. There is one such making-to-end to
+   * a terminal, and the exit of the process cancels it. A second request
+   * while one is under way signals nothing more. With a signal, that signal
+   * alone is sent, and nothing follows it.
    * @param id - The terminal
    * @param signal - The signal to send, when the caller names one
    */
   kill(id: string, signal?: string): void {
     const term = this.terminals.get(id);
     if (!term) return;
-    const pid = term.pty.pid;
+    // An end is already under way: let it finish.
+    if (signal === undefined && term.endTimer !== undefined) return;
+    // Through the one door of every signal: a process whose exit Bun has
+    // recorded is not signalled, whatever number it had.
     term.pty.kill(signal ?? "SIGHUP");
     this.markEnded(term);
     if (signal === undefined) {
-      // The timer does not keep the editor alive.
       const timer = setTimeout(() => {
-        if (isProcessThere(pid)) process.kill(pid, "SIGKILL");
+        term.endTimer = undefined;
+        // The door asks Bun's record again, at the moment of the signal.
+        term.pty.kill("SIGKILL");
       }, END_GRACE_MS);
+      // The timer does not keep the editor alive.
       timer.unref?.();
+      term.endTimer = timer;
     }
   }
 
-  /** The process ended: no key reaches it and no wait stays open. */
+  /** The making-to-end of a terminal is dropped: its process exited. */
+  private clearEndTimer(term: TerminalInstance): void {
+    if (term.endTimer === undefined) return;
+    clearTimeout(term.endTimer);
+    term.endTimer = undefined;
+  }
+
+  /** The end of a terminal: no key reaches it, and no wait stays open. The screen is looked at once more first: the last row an ending process printed is found. */
   private markEnded(term: TerminalInstance): void {
     term.alive = false;
+    this.settleWaits(term);
     this.endWaits(term);
   }
 
@@ -365,7 +402,12 @@ export class TerminalManager {
     term.waits.clear();
   }
 
-  /** End a terminal and remove it from the list (#365). A terminal that is not there is nothing to do. */
+  /**
+   * End a terminal and remove it from the list (#365). The process is ended
+   * as `kill` ends it, and sure: the making-to-end, when there is one, goes
+   * on after the terminal left the list, and the exit of the process cancels
+   * it. A terminal that is not there is nothing to do.
+   */
   forget(id: string): void {
     const term = this.terminals.get(id);
     if (!term) return;
