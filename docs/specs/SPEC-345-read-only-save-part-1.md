@@ -48,12 +48,16 @@ ten rounds), it is landed in two parts:
    - both on disk (links followed): the file decides (device and inode):
      a hard link, a symbolic link, a `..` behind a link and a difference
      of case on a disk that ignores case are one file;
-   - otherwise the place the write would make: the longest part of the
-     path that exists, read as the system reads it, and the rest as
-     written; a link that leads nowhere is its target;
-   - `unknown` when a name cannot be read (a slash after a file, no
-     permission, a link to itself) or two names in one folder differ only
-     by case.
+   - otherwise the place the write would make: the path is read name by
+     name, in the order the system reads it, and nothing is folded by
+     hand — a link is read where it stands and `..` comes after it; a
+     link that leads nowhere is followed to the name a write would make;
+   - `unknown` when the write reaches nothing (a missing folder, a slash
+     after a missing name, a file where a folder is needed, an empty
+     name), when a name cannot be read (a slash after a file, no
+     permission, a link to itself, too many links), when a fact changes
+     while it is read — or when two names in one folder differ only by
+     case, on any disk.
    `save-buffer` refuses on `same` AND on `unknown`: what cannot be told
    apart is not written without force. Only `different` is another file.
 4. `save-buffer` answers whether it wrote: `t` when the file was written,
@@ -86,6 +90,14 @@ ten rounds), it is landed in two parts:
       difference of case.
 - [x] A name that cannot be told from the buffer's own file is refused the
       same way: a slash after the file's name, a link to itself.
+- [x] A link that leads nowhere is read where it stands — also behind
+      `link/..` and with a relative target: the place a write would make
+      is the buffer's own file, and the save-as is refused.
+- [x] A write that reaches nothing (a missing folder, `missing/..`, a slash
+      after a missing name, a file where a folder is needed) is `unknown`,
+      not a place.
+- [x] Each path is read once: a second read that fails cannot escape the
+      primitive, in either evaluation.
 - [x] The read-only flag follows a renamed buffer; the flag of the renamed
       buffer wins over a flag left under the new name; a rename onto
       another buffer's name changes nothing.
@@ -105,7 +117,9 @@ ten rounds), it is landed in two parts:
 
 ## Tests
 
-`test/unit/read-only-save-388.test.ts` (35 rows). The two rows that change a file on disk after a save
+`test/unit/read-only-save-388.test.ts` (48 rows). A row that names two
+cases is two rows: a combined row is red on old code only at its first
+assertion, and so proves nothing about the second. The two rows that change a file on disk after a save
 wait two milliseconds first: the check of the
 editor compares modification times to the millisecond, and a change in
 the same millisecond as the save is not seen — a limit of that check
@@ -135,6 +149,26 @@ class of each:
    own-file row built its "other spelling" with `path.join`, which folds the
    `.` away: it had tested one spelling twice. Such paths are written as
    strings now, and the row asserts that the two differ.
+
+## How the criteria changed (grading round 2)
+
+The grader of round 2 (5/10) found three things; the coach named the class
+of each:
+
+1. **A path is read in the order the system reads it, or not at all.** The
+   resolver of round 1 peeled a path from its back and folded by hand: a
+   link that leads nowhere, reached behind `link/..` and with a relative
+   target, was placed in the wrong folder, and a save-as was allowed that
+   made the buffer's own file. `walkPlace` reads a path name by name from
+   the root (or the working folder); no `resolve`, `join` or `dirname`
+   touches a part that is not read yet.
+2. **A fact is read once.** Each path was read with `stat` and then read
+   again; a file that vanished between the two made the primitive throw.
+   The facts of the one read are kept.
+3. **A row asserts what the spec says wherever it runs, and a combined
+   row proves only its first case on old code.** The case row of the
+   primitive asserted `different` on a disk that tells case apart; the
+   rows that named two cases were split.
 
 ## Not in this part
 

@@ -14,8 +14,9 @@
  *   counter, so "does not quit" is a fact and not a guess. The files are made
  *   under the private temp folder of the test and removed after each row.
  */
-import { describe, test, expect, afterEach } from "bun:test";
+import { describe, test, expect, afterEach, spyOn } from "bun:test";
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import * as nodeFs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -236,24 +237,29 @@ describe("#388 part 1 — what stays as it was", () => {
     expect(disk(file)).toBe(" first secondold");
   });
 
-  test("red first: a save-as that names the buffer's OWN file is :w — refused by another spelling (a literal `.` folder); with force it writes", async () => {
-    const { ed, file, folder } = await opened("old");
+  test("red first: a save-as that names the buffer's OWN file, by the very path the buffer has, is :w — refused; with force it writes", async () => {
+    const { ed, file } = await opened("old");
     readOnlyWith(ed, "new");
     executeTlisp(ed, '(require-module editor/commands/save)');
-    // The path the buffer has, and the same file spelled with a `.` folder — written as a
-    // string, because path.join folds the `.` away (the first form of this row did, and so
-    // tested one spelling twice).
     const own = str(ed, "(buffer-filename)");
-    const dotted = `${folder}/./note.txt`;
-    expect(dotted).not.toBe(own);
     expect(str(ed, `(save-file ${JSON.stringify(own)})`)).toBe("nil");
     expect(disk(file)).toBe("old");
     expect(status(ed)).toBe(WHY);
+    expect(str(ed, `(save-buffer ${JSON.stringify(own)} t)`)).toBe("true");
+    expect(disk(file)).toBe("new");
+  });
+
+  test("red first: a save-as that names the buffer's OWN file by a literal `.` folder is :w — refused", async () => {
+    const { ed, file, folder } = await opened("old");
+    readOnlyWith(ed, "new");
+    executeTlisp(ed, '(require-module editor/commands/save)');
+    // Written as a string: path.join folds the `.` away, and the first form of this row
+    // tested one spelling twice.
+    const dotted = `${folder}/./note.txt`;
+    expect(dotted).not.toBe(file);
     expect(str(ed, `(write-file ${JSON.stringify(dotted)})`)).toBe("nil");
     expect(disk(file)).toBe("old");
     expect(status(ed)).toBe(WHY);
-    expect(str(ed, `(save-buffer ${JSON.stringify(dotted)} t)`)).toBe("true");
-    expect(disk(file)).toBe("new");
   });
 
   test("guard: a save-as from a read-only buffer writes the OTHER file (as in Vim: :w <other> is not :w)", async () => {
@@ -347,21 +353,33 @@ describe("#388 part 1 — a flag travels with its buffer, and a file is known by
     expect(lstatSync(alias).isSymbolicLink()).toBe(true);
   });
 
-  test("guard: the own file through `..` behind a link is refused (the link is read before the `..`); the lexically folded path is another file, and a save-as to it is allowed", async () => {
+  test("guard: the own file through `..` behind a link is refused (the link is read before the `..`)", async () => {
     const { ed, file } = await opened("old");
     readOnlyWith(ed, "new");
     executeTlisp(ed, '(require-module editor/commands/save)');
     // The file is <b>/note.txt; <holder>/link leads to <b>/nested; so <holder>/link/../note.txt
-    // is <b>/note.txt — while the same path folded by hand, <holder>/note.txt, is another file.
+    // is <b>/note.txt — the system reads the link before it takes the `..`.
     const b = dirname(file);
     mkdirSync(join(b, "nested"));
     const holder = privateFolder(mkdtempSync(join(tmpdir(), "tmax-388-holder-")));
     symlinkSync(join(b, "nested"), join(holder, "link"));
-    const throughLink = raw(holder, "/link/../note.txt");
+    const throughLink = `${holder}/link/../note.txt`;
     expect(throughLink).not.toBe(file);
     refusedAs(ed, throughLink);
     expect(disk(file)).toBe("old");
+  });
+
+  test("guard: the same path folded by hand is ANOTHER file, and a save-as to it is allowed", async () => {
+    const { ed, file } = await opened("old");
+    readOnlyWith(ed, "new");
+    executeTlisp(ed, '(require-module editor/commands/save)');
+    const b = dirname(file);
+    mkdirSync(join(b, "nested"));
+    const holder = privateFolder(mkdtempSync(join(tmpdir(), "tmax-388-holder-")));
+    symlinkSync(join(b, "nested"), join(holder, "link"));
+    // <holder>/link/../note.txt folded by hand is <holder>/note.txt — a file of its own.
     const folded = join(holder, "note.txt");
+    expect(existsSync(folded)).toBe(false);
     expect(str(ed, `(save-file ${JSON.stringify(folded)})`)).toBe("true");
     expect(disk(folded)).toBe("new");
     expect(disk(file)).toBe("old");
@@ -378,6 +396,25 @@ describe("#388 part 1 — a flag travels with its buffer, and a file is known by
     refusedAs(ed, hard);
     expect(disk(file)).toBe("old");
   });
+  test("red first: the own file that is not on disk yet, through a link that leads nowhere BEHIND `link/..`, is refused — the write would have made the buffer's own file", async () => {
+    const { folder: b } = await blank();
+    // <b>/dangling leads to new.txt, relative to <b>. <holder>/link leads to <b>/nested, so
+    // <holder>/link/../dangling is <b>/dangling on the system — and a write through it
+    // makes <b>/new.txt. (The resolver of round 2 folded link/.. by hand, answered
+    // <holder>/new.txt — another file — and the write was allowed.)
+    const holder = privateFolder(mkdtempSync(join(tmpdir(), "tmax-388-holder-")));
+    mkdirSync(join(b, "nested"));
+    symlinkSync(join(b, "nested"), join(holder, "link"));
+    symlinkSync("new.txt", join(b, "dangling"));
+    const own = join(b, "new.txt");
+    const ro = await readOnlyNewFile(own);
+    const through = `${holder}/link/../dangling`;
+    expect(through).not.toBe(own);
+    refusedAs(ro, through);
+    expect(existsSync(own)).toBe(false);
+    expect(existsSync(join(holder, "new.txt"))).toBe(false);
+  });
+
 
   test("red first: the own file that is not on disk yet, by a literal `.` folder, is refused — neither spelling is made", async () => {
     const { folder } = await blank();
@@ -414,24 +451,26 @@ describe("#388 part 1 — a flag travels with its buffer, and a file is known by
     expect(readlinkSync(dangling)).toBe(own);
   });
 
-  test("red first: the own file that is not on disk yet, by a relative spelling, is refused; the own file on disk by a relative spelling too", async () => {
+  test("guard: the own file on disk by a relative spelling is refused (a path passed by code counts from the working folder, #374)", async () => {
     const { ed, file } = await opened("old");
     readOnlyWith(ed, "new");
     executeTlisp(ed, '(require-module editor/commands/save)');
-    // Relative to the working folder of the process, as a path passed by code is read (#374).
     const relativePath = relative(process.cwd(), file);
     expect(relativePath.startsWith(".")).toBe(true);
     expect(relativePath).not.toBe(file);
     refusedAs(ed, relativePath);
     expect(disk(file)).toBe("old");
-    const missing = join(dirname(file), "new.txt");
-    executeTlisp(ed, '(buffer-create "second")');
-    executeTlisp(ed, '(buffer-switch "second")');
-    executeTlisp(ed, '(buffer-insert "new")');
-    executeTlisp(ed, `(set-buffer-filename ${JSON.stringify(missing)})`);
-    executeTlisp(ed, '(buffer-set-read-only t)');
-    refusedAs(ed, `${dirname(relativePath)}/./new.txt`);
-    expect(existsSync(missing)).toBe(false);
+  });
+
+  test("red first: the own file that is not on disk yet, by a relative spelling with a `.` folder, is refused", async () => {
+    const { folder } = await blank();
+    const own = join(folder, "new.txt");
+    const ro = await readOnlyNewFile(own);
+    const relativePlace = `${dirname(relative(process.cwd(), own))}/./new.txt`;
+    expect(relativePlace.startsWith(".")).toBe(true);
+    expect(relativePlace).not.toBe(own);
+    refusedAs(ro, relativePlace);
+    expect(existsSync(own)).toBe(false);
   });
 
   test("red first: the own file that is not on disk yet, by its name in another case, is refused where the disk ignores case", async () => {
@@ -514,15 +553,24 @@ describe("#388 part 1 — a flag travels with its buffer, and a file is known by
       expect(relation(ed, join(folder, "new.txt"), `${folder}/./new.txt`)).toBe("same");
       expect(relation(ed, join(folder, "new.txt"), join(holder, "folder-link", "new.txt"))).toBe("same");
       expect(relation(ed, join(folder, "new.txt"), dangling)).toBe("same");
-      expect(relation(ed, join(folder, "a", "b"), join(folder, "a", "b", "c"))).toBe("different");
+      // Two places in folders that exist are different.
+      mkdirSync(join(folder, "a"));
+      mkdirSync(join(folder, "b"));
+      expect(relation(ed, join(folder, "a", "new.txt"), join(folder, "b", "new.txt"))).toBe("different");
       expect(relation(ed, join(folder, "new.txt"), join(folder, "newer.txt"))).toBe("different");
     });
 
-    test("a name in another case in one folder may be the same place where the disk ignores case: unknown", async () => {
+    test("two names in one folder that differ only by case, for a place that is not on disk, are unknown — on every disk", async () => {
       const { ed, folder } = await blank();
-      writeFileSync(join(folder, "probe"), "x");
-      const ignoresCase = existsSync(join(folder, "PROBE"));
-      expect(relation(ed, join(folder, "NEW.TXT"), join(folder, "new.txt"))).toBe(ignoresCase ? "unknown" : "different");
+      // The spec says unknown regardless of the disk: two such names may be one place
+      // where the disk ignores case, and the primitive does not ask the disk which it is.
+      expect(existsSync(join(folder, "new.txt"))).toBe(false);
+      expect(relation(ed, join(folder, "NEW.TXT"), join(folder, "new.txt"))).toBe("unknown");
+      // Two other names in that folder are two places; so are these two names in two folders that exist.
+      expect(relation(ed, join(folder, "newer.txt"), join(folder, "new.txt"))).toBe("different");
+      mkdirSync(join(folder, "a"));
+      mkdirSync(join(folder, "b"));
+      expect(relation(ed, join(folder, "a", "NEW.TXT"), join(folder, "b", "new.txt"))).toBe("different");
     });
 
     test("what cannot be read is unknown — never a proof that the places differ", async () => {
@@ -559,6 +607,113 @@ describe("#388 part 1 — a flag travels with its buffer, and a file is known by
       expect(await ask(hard, file)).toBe("same");
       expect(await ask(join(folder, "new.txt"), `${folder}/./new.txt`)).toBe("same");
       expect(await ask(`${file}/`, file)).toBe("unknown");
+    });
+
+    // ── grading round 2: a path is read in the order the system reads it, or not at all ──
+
+    test("red first: a relative link that leads nowhere, reached behind link/.., is read from the folder the system is in then", async () => {
+      const { ed, folder: b } = await blank();
+      // <holder>/link leads to <b>/nested, so <holder>/link/../dangling is <b>/dangling;
+      // <b>/dangling leads to new.txt, relative to <b>. A write makes <b>/new.txt.
+      const holder = privateFolder(mkdtempSync(join(tmpdir(), "tmax-388-holder-")));
+      mkdirSync(join(b, "nested"));
+      symlinkSync(join(b, "nested"), join(holder, "link"));
+      symlinkSync("new.txt", join(b, "dangling"));
+      const through = `${holder}/link/../dangling`;
+      expect(existsSync(join(b, "new.txt"))).toBe(false);
+      expect(relation(ed, through, join(b, "new.txt"))).toBe("same");
+      expect(relation(ed, through, join(holder, "new.txt"))).toBe("different");
+    });
+
+    test("red first: a link that leads nowhere to a target with `..` behind ANOTHER link is read in the system's order", async () => {
+      const { ed, folder: b } = await blank();
+      // <b>/up leads to <c>/deep. The target of <b>/dangling is up/../x: the system reads
+      // up, then `..` — <c> — and a write makes <c>/x. Folded by hand it would be <b>/x.
+      const c = privateFolder(mkdtempSync(join(tmpdir(), "tmax-388-c-")));
+      mkdirSync(join(c, "deep"));
+      symlinkSync(join(c, "deep"), join(b, "up"));
+      symlinkSync("up/../x", join(b, "dangling"));
+      const dangling = join(b, "dangling");
+      expect(relation(ed, dangling, join(c, "x"))).toBe("same");
+      expect(relation(ed, dangling, join(b, "x"))).toBe("different");
+    });
+
+    test("guard: a chain of two links that leads nowhere, and a link to an absolute name that is not there, are followed to the place", async () => {
+      const { ed, folder } = await blank();
+      symlinkSync("two", join(folder, "one"));
+      symlinkSync("new.txt", join(folder, "two"));
+      expect(relation(ed, join(folder, "one"), join(folder, "new.txt"))).toBe("same");
+      mkdirSync(join(folder, "elsewhere"));
+      symlinkSync(join(folder, "elsewhere", "new.txt"), join(folder, "absolute"));
+      expect(relation(ed, join(folder, "absolute"), join(folder, "elsewhere", "new.txt"))).toBe("same");
+    });
+
+    test("red first: a missing folder is not folded away — `missing/..` is not the folder: the write reaches nothing, and the answer is unknown", async () => {
+      const { ed, folder } = await blank();
+      const through = `${folder}/missing/../new.txt`;
+      expect(existsSync(join(folder, "missing"))).toBe(false);
+      expect(relation(ed, through, join(folder, "new.txt"))).toBe("unknown");
+      expect(relation(ed, through, through)).toBe("unknown");
+    });
+
+    test("red first: a slash after a name that is not there — the write reaches nothing: unknown", async () => {
+      const { ed, folder } = await blank();
+      expect(relation(ed, `${folder}/new.txt/`, join(folder, "new.txt"))).toBe("unknown");
+      expect(relation(ed, `${folder}/new.txt/`, `${folder}/new.txt/`)).toBe("unknown");
+    });
+
+    test("red first: an empty name is not a place: unknown", async () => {
+      const { ed, file } = await opened("old");
+      expect(relation(ed, "", file)).toBe("unknown");
+      expect(relation(ed, file, "")).toBe("unknown");
+      expect(relation(ed, "", "")).toBe("unknown");
+    });
+
+    test("guard: a file where a folder is needed — the write reaches nothing: unknown", async () => {
+      const { ed, file } = await opened("old");
+      expect(relation(ed, `${file}/x`, file)).toBe("unknown");
+      expect(relation(ed, join(file, "x"), join(file, "x"))).toBe("unknown");
+    });
+
+    test("red first: each path is read once — a second read that fails cannot escape", async () => {
+      const { ed, file, folder } = await opened("old");
+      const hard = join(folder, "hard.txt");
+      linkSync(file, hard);
+      const real = nodeFs.statSync;
+      const reads: string[] = [];
+      const spy = spyOn(nodeFs, "statSync").mockImplementation(((path: unknown, ...rest: unknown[]) => {
+        reads.push(String(path));
+        if (reads.filter((read) => read === String(path)).length > 1) throw Object.assign(new Error("gone between two reads"), { code: "ENOENT" });
+        return (real as (p: unknown, ...more: unknown[]) => unknown)(path, ...rest);
+      }) as unknown as typeof nodeFs.statSync);
+      try {
+        expect(relation(ed, hard, file)).toBe("same");
+        expect(reads).toEqual([hard, file]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    test("guard: in the asynchronous evaluation too, a name that cannot be read is unknown — the answer is a value, not a rejection", async () => {
+      const { ed, file, folder } = await opened("old");
+      const loop = join(folder, "loop");
+      symlinkSync(loop, loop);
+      const locked = join(folder, "locked");
+      mkdirSync(locked);
+      chmodSync(locked, 0o000);
+      try {
+        const ask = async (a: string, b: string): Promise<unknown> =>
+          runInScope({ origin: "command", owner: "file-target-relation-row" }, () =>
+            ed.executeCommandAsync(`(file-target-relation ${JSON.stringify(a)} ${JSON.stringify(b)})`));
+        const loopAnswer = (await ask(loop, file)) as { _tag: string; right?: { value?: unknown } };
+        const lockedAnswer = (await ask(join(locked, "x"), file)) as { _tag: string; right?: { value?: unknown } };
+        expect(loopAnswer._tag).toBe("Right");
+        expect(loopAnswer.right?.value).toBe("unknown");
+        expect(lockedAnswer._tag).toBe("Right");
+        expect(lockedAnswer.right?.value).toBe("unknown");
+      } finally {
+        chmodSync(locked, 0o700);
+      }
     });
   });
 });

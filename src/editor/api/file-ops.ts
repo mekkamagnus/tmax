@@ -608,81 +608,163 @@ export function residueMessage(residue: string[]): string {
  * - Both lead to a file that is on disk (links followed): the file decides —
  *   device and inode — so a hard link, a symbolic link, a `..` behind a link
  *   and a difference of case on a disk that ignores case are one file.
- * - Otherwise: the place each write would make. The longest part of the path
- *   that exists is read as the system reads it (`writePlaceOf`), and what is
- *   not there is appended as written.
- * - `unknown`: a name that cannot be read (a slash after a file, no
- *   permission, a link to itself), or two names in one folder that differ
- *   only by case — one place where the disk ignores case. A caller that must
- *   not write to one of the two refuses on `unknown`: it is never a proof
- *   that the places differ.
+ * - Otherwise: the place each write would make, found by reading the path
+ *   component by component, in the order the system reads it (`walkPlace`).
+ *   Nothing is folded by hand: a link is read where it stands, and `..`
+ *   comes after it.
+ * - `unknown`: a write that reaches nothing (a file where a folder is
+ *   needed, a missing folder, a slash after a missing name, an empty name),
+ *   a name that cannot be read (no permission, a link to itself, too many
+ *   links), a fact that changed while it was read — or two places that
+ *   differ only by case, which may be one where the disk ignores case.
+ *   A caller that must not write to one of the two refuses on `unknown`:
+ *   it is never a proof that the places differ.
+ *
+ * Each path is read once per fact. The reads of the two paths are not one
+ * operation with the write that follows: a name can change in between. This
+ * tells two names apart; it does not make the write safe against a change
+ * after the answer.
  */
 export type WriteTargetRelation = "same" | "different" | "unknown";
+
+/** What a path is as it stands, links followed: a file is there (and which); nothing is there; or it cannot be read. */
+type Standing = { readonly kind: "there"; readonly stat: fs.Stats } | { readonly kind: "missing" } | { readonly kind: "unknown" };
+
+/** The place a write would make, or that it cannot be known. */
+type Place = { readonly kind: "place"; readonly path: string } | { readonly kind: "unknown" };
+
+/** The most links one walk follows: a loop of links is "unknown", never a guess. */
+const WALK_LINK_LIMIT = 40;
+/** The most names one walk reads (a link's target brings its own). */
+const WALK_STEP_LIMIT = 256;
+
+const UNKNOWN_PLACE: Place = { kind: "unknown" };
 
 export function writeTargetRelation(first: string, second: string): WriteTargetRelation {
   const firstStanding = standingOf(first);
   const secondStanding = standingOf(second);
-  if (firstStanding === "unreadable" || secondStanding === "unreadable") return "unknown";
-  if (firstStanding === "there" && secondStanding === "there") {
-    const left = fs.statSync(first);
-    const right = fs.statSync(second);
+  if (firstStanding.kind === "unknown" || secondStanding.kind === "unknown") return "unknown";
+  if (firstStanding.kind === "there" && secondStanding.kind === "there") {
+    const left = firstStanding.stat;
+    const right = secondStanding.stat;
     return left.dev === right.dev && left.ino === right.ino ? "same" : "different";
   }
-  const firstPlace = writePlaceOf(first);
-  const secondPlace = writePlaceOf(second);
-  if (firstPlace === null || secondPlace === null) return "unknown";
-  if (firstPlace === secondPlace) return "same";
-  const fold = (place: string): string => place.toLowerCase();
-  return dirname(firstPlace) === dirname(secondPlace) && fold(basename(firstPlace)) === fold(basename(secondPlace))
-    ? "unknown"
-    : "different";
+  const firstPlace = placeOf(first, firstStanding);
+  const secondPlace = placeOf(second, secondStanding);
+  if (firstPlace.kind === "unknown" || secondPlace.kind === "unknown") return "unknown";
+  if (firstPlace.path === secondPlace.path) return "same";
+  // Two places that differ only by case may be one where the disk ignores case.
+  return firstPlace.path.toLowerCase() === secondPlace.path.toLowerCase() ? "unknown" : "different";
 }
 
-/** What PATH is as it stands, links followed: a file is there; nothing is there (ENOENT); or it cannot be read. */
-function standingOf(path: string): "there" | "missing" | "unreadable" {
+/** The path is read once: what it is, with the file's facts when it is there. */
+function standingOf(path: string): Standing {
   try {
-    fs.statSync(path);
-    return "there";
+    return { kind: "there", stat: fs.statSync(path) };
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable";
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? { kind: "missing" } : { kind: "unknown" };
+  }
+}
+
+function placeOf(path: string, standing: Standing): Place {
+  if (standing.kind === "there") return canonicalPlace(path);
+  return walkPlace(path);
+}
+
+/** The name the system gives a path that is there; "unknown" when it no longer is. */
+function canonicalPlace(path: string): Place {
+  try {
+    return { kind: "place", path: fs.realpathSync.native(path) };
+  } catch {
+    return UNKNOWN_PLACE;
   }
 }
 
 /**
- * The place a write to PATH would reach (#388), or null when it cannot be
- * known. The longest part of the path that exists is read as the system reads
- * it — `realpath(3)`: a link before a later `..` — and the rest is appended as
- * written. A link that leads nowhere is replaced by its target: that is where
- * the write goes.
+ * The place a write to a MISSING path would make (#388): the path is read
+ * name by name, in the order the system reads it. `resolved` is the name
+ * the system gives the part read so far (the root, or the working folder
+ * for a relative path); `pending` is what is still to read, as written.
+ * - `.` is nothing; `..` is the parent of what was read — AFTER any link;
+ * - a link is read where it stands: its target takes its place in `pending`
+ *   (an absolute target starts again at the root), so a link that leads
+ *   nowhere is followed to the name a write would make;
+ * - the first name that is not there ends the walk: a write makes it when
+ *   it is the last name and no slash follows; with more to read the write
+ *   reaches nothing.
+ * Every read is guarded: what cannot be read, or changes while it is read,
+ * is "unknown".
  */
-function writePlaceOf(path: string): string | null {
-  let current = path;
-  const rest: string[] = [];
-  for (let step = 0; step < 128; step += 1) {
-    const standing = standingOf(current);
-    if (standing === "unreadable") return null;
-    if (standing === "there") {
-      try {
-        const real = fs.realpathSync.native(current);
-        return rest.length === 0 ? real : join(real, ...rest);
-      } catch {
-        return null;
+function walkPlace(path: string): Place {
+  const trailingSlash = path.endsWith("/");
+  let pending: string[] = path.split("/").filter((component) => component.length > 0);
+  let resolved: string;
+  try {
+    resolved = path.startsWith("/") ? "/" : fs.realpathSync.native(process.cwd());
+  } catch {
+    return UNKNOWN_PLACE;
+  }
+  let steps = 0;
+  let links = 0;
+  while (pending.length > 0) {
+    steps += 1;
+    if (steps > WALK_STEP_LIMIT) return UNKNOWN_PLACE;
+    const head = pending[0]!;
+    if (head === ".") {
+      pending = pending.slice(1);
+      continue;
+    }
+    if (head === "..") {
+      // The parent of what was read so far; of the root, the root.
+      if (resolved !== "/") {
+        const parent = dirname(resolved);
+        try {
+          resolved = fs.realpathSync.native(parent);
+        } catch {
+          return UNKNOWN_PLACE;
+        }
       }
+      pending = pending.slice(1);
+      continue;
+    }
+    const candidate = resolved === "/" ? `/${head}` : `${resolved}/${head}`;
+    let entry: fs.Stats;
+    try {
+      entry = fs.lstatSync(candidate);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return UNKNOWN_PLACE;
+      // Nothing is there: the write makes this name only when it is the last and no slash follows.
+      return pending.length === 1 && !trailingSlash ? { kind: "place", path: candidate } : UNKNOWN_PLACE;
+    }
+    if (entry.isSymbolicLink()) {
+      links += 1;
+      if (links > WALK_LINK_LIMIT) return UNKNOWN_PLACE;
+      let target: string;
+      try {
+        target = fs.readlinkSync(candidate);
+      } catch {
+        return UNKNOWN_PLACE;
+      }
+      const targetNames = target.split("/").filter((component) => component.length > 0);
+      pending = [...targetNames, ...pending.slice(1)];
+      if (target.startsWith("/")) resolved = "/";
+      continue;
+    }
+    if (!entry.isDirectory()) {
+      // A file where a folder is needed: the write reaches nothing. (That the whole
+      // path is a file now, when it was missing a moment ago, is a change: unknown.)
+      return UNKNOWN_PLACE;
     }
     try {
-      if (fs.lstatSync(current).isSymbolicLink()) {
-        current = resolve(dirname(current), fs.readlinkSync(current));
-        continue;
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null;
+      resolved = fs.realpathSync.native(candidate);
+    } catch {
+      return UNKNOWN_PLACE;
     }
-    const parent = dirname(current);
-    if (parent === current) return null;
-    rest.unshift(basename(current));
-    current = parent;
+    pending = pending.slice(1);
   }
-  return null;
+  // Every name is read and no missing name was met: the path is there now —
+  // it changed since it was read. Its name as the system gives it.
+  return canonicalPlace(path);
 }
 
 function expandHomePath(path: string): string {
