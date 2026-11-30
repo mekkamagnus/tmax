@@ -214,6 +214,28 @@ describe("shell-ops (T-Lisp primitives)", () => {
     mgr.destroyAll();
   });
 
+  test("shell-wait refuses an empty pattern: an empty text is in the first row at once and would say nothing; no wait is left open", async () => {
+    const mgr = new TerminalManager();
+    const ops = createShellOps(mgr);
+    const id = (ops.get("shell")!([]) as { right: { value: string } }).right.value;
+    const empty = (pattern: string) => ops.get("shell-wait")!([
+      { type: "string", value: id },
+      { type: "string", value: pattern },
+      { type: "number", value: 20000 },
+    ]);
+    // The screen has rows: an empty text would be found at row 0, column 0.
+    await mgr.wait(id, "%", 8000).catch(() => undefined);
+    const refused = empty("");
+    expect(refused._tag).toBe("Left");
+    expect((refused as { left: { message: string } }).left.message).toContain("not empty");
+    // Nothing was waited for and nothing is left open.
+    expect((mgr as unknown as { terminals: Map<string, { waits: Set<unknown> }> }).terminals.get(id)!.waits.size).toBe(0);
+    // A pattern that is not empty is waited for, on the same terminal.
+    const found = empty("%");
+    expect(found._tag, "the prompt of the shell holds %").toBe("Right");
+    mgr.destroyAll();
+  });
+
   test("shell-list returns all terminal IDs", () => {
     const { ops, mgr } = setupShellOps();
     ops.get("shell")!([]);
