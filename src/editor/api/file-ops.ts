@@ -614,6 +614,32 @@ export { expandHomePath };
 export type ByteWrite = (buffer: Buffer, offset: number, length: number) => number;
 
 /**
+ * Which file OBJECT a path names: its device and inode number, "<dev>:<ino>" —
+ * the same string for the same object under another name (a hard link), another
+ * string for another object, even one that takes the first one's name (r163, the
+ * race of the edit's write: a file or a folder replaced between two readings).
+ * null when the path cannot be stat'ed (not there, or not to be asked about).
+ * @param stat - A stat of the file, with big integers
+ * @returns "<dev>:<ino>"
+ */
+export function objectIdOf(stat: { dev: bigint; ino: bigint }): string {
+  return `${stat.dev}:${stat.ino}`;
+}
+
+/**
+ * The identity of the file object a path names now, as `file-stat` gives it.
+ * @param path - The path
+ * @returns "<dev>:<ino>", or null when the path cannot be stat'ed
+ */
+export function fileObjectId(path: string): string | null {
+  try {
+    return objectIdOf(fs.statSync(path, { bigint: true }));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Write every byte of BYTES through WRITE, which may write short (r163, grading
  * round 8: one call that wrote fewer bytes than asked left the file truncated
  * and was taken for success).
@@ -659,19 +685,29 @@ export function createFileOps(
 
   // --- Async fire-and-forget ---
 
-  // r163 (fikra gate, grading round 7): an optional third argument, NO-FOLLOW.
-  // With it the file is opened with O_NOFOLLOW: a symbolic link in the path's
-  // LAST segment makes the write FAIL (ELOOP) instead of writing through it.
-  // A file that is not there is created; a regular file is written as always.
-  // It does not say what was written is a regular file, the file an earlier
-  // reading named, or a file under any particular folder: a folder of the path
-  // that is itself a link is followed, as in every write. Without the argument
-  // the write follows links, as it always did.
+  // r163 (fikra gate, grading rounds 7 and 9): an optional third argument, the
+  // ANCHOR — the write is then tied to ONE file object:
+  //   "<dev>:<ino>"  the identity of the file as `file-stat` gives it: the file
+  //                  is opened, and BEFORE anything is truncated or written the
+  //                  object opened must be that one — otherwise the write fails.
+  //                  The file is then truncated and written;
+  //   "new"          the file must not be there: it is made. A file that is
+  //                  there makes the write fail.
+  // In both forms a link in the path's LAST segment makes the write FAIL
+  // (O_NOFOLLOW) instead of writing through it. With the third argument the
+  // primitive answers the identity of the object it wrote, as a string, so that
+  // a caller can ask later whether the path still names that object. Without
+  // the argument the write follows links and truncates, as it always did, and
+  // answers nil.
+  // What the anchor does not say: that the object lies under any particular
+  // folder (a folder of the path that is itself a link is followed — and then
+  // the object opened is another one, which the anchor refuses); a file system
+  // that gives every file the number 0 makes every anchor match every file.
   api.set("write-file-content", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
     if (args.length < 2 || args.length > 3) {
       return Either.left(createValidationError(
         'ConstraintViolation',
-        'write-file-content requires 2-3 arguments: path, content, [no-follow]',
+        'write-file-content requires 2-3 arguments: path, content, [anchor]',
         'args',
         args.length,
         '2-3 arguments',
@@ -690,14 +726,36 @@ export function createFileOps(
       return Either.left(contentTypeValidation.left);
     }
 
+    const anchorArg = args.length === 3 ? args[2]! : undefined;
+    if (anchorArg !== undefined && anchorArg.type !== "string" && anchorArg.type !== "nil") {
+      return Either.left(createValidationError(
+        'TypeError',
+        'write-file-content: the third argument is the identity of the file as file-stat gives it ("<dev>:<ino>"), or "new"',
+        'args',
+        anchorArg.type,
+        'a string, or nil',
+      ));
+    }
+
     const path = expandHomePath(pathArg.value as string);
     // #381: a file never receives half a character (a lone surrogate half
     // becomes U+FFFD, the visible replacement character) — the same rule as
     // the editor's save.
     const content = withoutLoneHalves(contentArg.value as string);
-    // r163: any third argument but nil asks for the no-follow open.
-    const noFollow = args.length === 3 && args[2]!.type !== "nil";
-    const noFollowFlags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW;
+    // r163: nil, or no third argument — the write as it always was.
+    const anchor = anchorArg === undefined || anchorArg.type === "nil" ? null : String(anchorArg.value);
+    const noFollow = fs.constants.O_NOFOLLOW;
+    const writeOnly = fs.constants.O_WRONLY;
+    // "new": made, and only because nothing is there. An identity: opened, and
+    // nothing is truncated or written before the object opened is known to be
+    // that one.
+    const flags = anchor === null
+      ? 0
+      : anchor === "new"
+        ? writeOnly | fs.constants.O_CREAT | fs.constants.O_EXCL | noFollow
+        : writeOnly | noFollow;
+    // What the object opened must be; "new" asks nothing of it.
+    const mustBe = anchor === "new" ? null : anchor;
 
     if (isAsyncMode(context)) {
       // Async write goes through the REAL fs (fs.promises), consistent with
@@ -707,13 +765,20 @@ export function createFileOps(
       // mock/real mismatch under test fixtures (write→mock, read→real→nil).
       // In production ctx.filesystem is the real FileSystemImpl, so this is
       // behavior-preserving there. BUG-33 / #45 / #121.
-      // r163: the no-follow open needs a handle; it is closed on every path, and
+      // r163: an anchored write needs a handle; it is closed on every path, and
       // a close that fails never hides the write's own error.
-      const written = noFollow
-        ? fs.promises.open(path, noFollowFlags).then(async (handle): Promise<void> => {
+      const written = anchor === null
+        ? fs.promises.writeFile(path, content, "utf-8").then((): string => "")
+        : fs.promises.open(path, flags).then(async (handle): Promise<string> => {
           let writeFailed = false;
           try {
+            const opened = objectIdOf(await handle.stat({ bigint: true }));
+            if (mustBe !== null && opened !== mustBe) {
+              throw new Error(`the file is another object now (${opened}), not the one it was read to be (${mustBe})`);
+            }
+            await handle.truncate(0);
             await handle.writeFile(content, "utf8");
+            return opened;
           } catch (error) {
             writeFailed = true;
             throw error;
@@ -724,9 +789,8 @@ export function createFileOps(
               if (!writeFailed) throw closeError;
             }
           }
-        })
-        : fs.promises.writeFile(path, content, "utf-8");
-      return Either.right(createPromise(written.then(() => createNil()).catch((error) => {
+        });
+      return Either.right(createPromise(written.then((id) => (anchor === null ? createNil() : createString(id))).catch((error) => {
         throw fsRuntimeError("write-file-content", path, error);
       })));
     }
@@ -736,33 +800,41 @@ export function createFileOps(
     // async write made an immediate `cat <path>` racy (the file did not exist
     // yet) — silent data loss for the T-Lisp save path. BUG-33 / #45.
     try {
-      if (noFollow) {
-        // An open handle (the file is truncated by the open), the whole write
-        // in as many calls as it takes (writeBytesWhole), a close on every path.
-        // When the write fails the file may hold part of the content — as with
-        // any write that fails midway; the error is the caller's.
-        const bytes = Buffer.from(content, "utf-8");
-        const handle = fs.openSync(path, noFollowFlags);
-        let writeFailed = false;
-        try {
-          writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
-        } catch (error) {
-          writeFailed = true;
-          throw error;
-        } finally {
-          try {
-            fs.closeSync(handle);
-          } catch (closeError) {
-            if (!writeFailed) throw closeError;
-          }
-        }
-      } else {
+      if (anchor === null) {
         fs.writeFileSync(path, content, "utf-8");
+        return Either.right(createNil());
       }
+      // An open handle; the object opened is asked for before anything is
+      // truncated; the whole write in as many calls as it takes
+      // (writeBytesWhole); a close on every path. When the write fails the
+      // file may hold part of the content — as with any write that fails
+      // midway; the error is the caller's.
+      const bytes = Buffer.from(content, "utf-8");
+      const handle = fs.openSync(path, flags);
+      let opened = "";
+      let writeFailed = false;
+      try {
+        opened = objectIdOf(fs.fstatSync(handle, { bigint: true }));
+        if (mustBe !== null && opened !== mustBe) {
+          throw new Error(`the file is another object now (${opened}), not the one it was read to be (${mustBe})`);
+        }
+        fs.ftruncateSync(handle, 0);
+        writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
+      } catch (error) {
+        writeFailed = true;
+        throw error;
+      } finally {
+        try {
+          fs.closeSync(handle);
+        } catch (closeError) {
+          if (!writeFailed) throw closeError;
+        }
+      }
+      // The object written, as it is after the write (a write in place keeps it).
+      return Either.right(createString(opened));
     } catch (error) {
       return Either.left(fsRuntimeError("write-file-content", path, error));
     }
-    return Either.right(createNil());
   });
 
   // #209 (RFC-018 Tier 1 / RFC-027 §D2): append counterpart to
@@ -916,25 +988,29 @@ export function createFileOps(
     }
 
     const path = expandHomePath(pathArg.value as string);
-    const statToValue = (stat: fs.Stats) => createList([
+    // r163 (the race of the edit's write): the last pair is the identity of
+    // the file OBJECT — "<dev>:<ino>" — the anchor write-file-content takes.
+    const statToValue = (stat: { size: bigint; mtime: Date; isFile(): boolean; isDirectory(): boolean; dev: bigint; ino: bigint }) => createList([
       createSymbol("size"),
-      createNumber(stat.size),
+      createNumber(Number(stat.size)),
       createSymbol("modified"),
       createString(stat.mtime.toISOString()),
       createSymbol("isFile"),
       createBoolean(stat.isFile()),
       createSymbol("isDirectory"),
       createBoolean(stat.isDirectory()),
+      createSymbol("id"),
+      createString(objectIdOf(stat)),
     ]);
 
     if (isAsyncMode(context)) {
-      return Either.right(createPromise(fs.promises.stat(path)
+      return Either.right(createPromise(fs.promises.stat(path, { bigint: true })
         .then((stat) => statToValue(stat))
         .catch(() => createNil())));
     }
 
     try {
-      const stat = fs.statSync(path);
+      const stat = fs.statSync(path, { bigint: true });
       return Either.right(statToValue(stat));
     } catch {
       return Either.right(createNil());
