@@ -87,8 +87,13 @@ export interface TerminalInstance {
   readonly waits: Set<OpenWait>;
   /** #365: Bun recorded the exit of the process. From then on its number may be another's: it is never signalled again. */
   exited: boolean;
-  /** #365: the making-to-end that follows a request to end, while the process holds the first signal. One to a terminal. */
-  endTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * #365: a graceful end is under way (the process was asked to end, and
+   * Bun has not recorded its exit). The handle of its making-to-end is the
+   * evidence, and it stays after the making-to-end has gone out: the exit of
+   * the process is what clears it. One to a terminal.
+   */
+  endUnderWay?: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -231,46 +236,53 @@ export class TerminalManager {
    *
    * Every signal goes through one door, `PTYHandle.kill`: nothing is sent to
    * a process whose exit Bun has recorded, because its number may be
-   * another's from then on. While Bun has not, the number is still the one
-   * of the process started here (a process keeps its number until it is
-   * reaped, and the reaping is what Bun records).
+   * another's from then on. Here, such a process is not even asked.
    *
    * Without a signal, the process is asked to end the way a terminal that
-   * closes asks (SIGHUP: a shell saves its history and goes). A process that
-   * holds that signal is made to end (SIGKILL) when it has not exited
-   * `END_GRACE_MS` later: the end is sure. There is one such making-to-end to
-   * a terminal, and the exit of the process cancels it. A second request
-   * while one is under way signals nothing more. With a signal, that signal
-   * alone is sent, and nothing follows it.
+   * closes asks (SIGHUP: a shell saves its history and goes): a GRACEFUL END
+   * is under way. A process that has not exited `END_GRACE_MS` later is made
+   * to end (SIGKILL). The end is sure. While a graceful end is under way, from
+   * the request until the exit of the process, no other request signals
+   * anything more, whether or not it names a signal: there is one
+   * making-to-end to a terminal, and the exit of the process cancels it.
+   * With a signal named when no end is under way, that signal alone is sent:
+   * it is one request, it starts no graceful end, and nothing follows it.
    * @param id - The terminal
    * @param signal - The signal to send, when the caller names one
    */
   kill(id: string, signal?: string): void {
     const term = this.terminals.get(id);
     if (!term) return;
-    // An end is already under way: let it finish.
-    if (signal === undefined && term.endTimer !== undefined) return;
-    // Through the one door of every signal: a process whose exit Bun has
-    // recorded is not signalled, whatever number it had.
+    // The process is gone: its number may be another's. Nothing is asked and nothing is scheduled.
+    if (term.pty.hasExited()) {
+      this.markEnded(term);
+      return;
+    }
+    // A graceful end is under way: let it finish.
+    if (term.endUnderWay !== undefined) {
+      this.markEnded(term);
+      return;
+    }
+    // Through the one door of every signal.
     term.pty.kill(signal ?? "SIGHUP");
     this.markEnded(term);
     if (signal === undefined) {
       const timer = setTimeout(() => {
-        term.endTimer = undefined;
-        // The door asks Bun's record again, at the moment of the signal.
+        // The door asks Bun's record again, at the moment of the signal. The
+        // handle is kept: it is the evidence that an end is under way.
         term.pty.kill("SIGKILL");
       }, END_GRACE_MS);
       // The timer does not keep the editor alive.
       timer.unref?.();
-      term.endTimer = timer;
+      term.endUnderWay = timer;
     }
   }
 
-  /** The making-to-end of a terminal is dropped: its process exited. */
+  /** No end is under way any more: the process exited. The making-to-end is dropped with it. */
   private clearEndTimer(term: TerminalInstance): void {
-    if (term.endTimer === undefined) return;
-    clearTimeout(term.endTimer);
-    term.endTimer = undefined;
+    if (term.endUnderWay === undefined) return;
+    clearTimeout(term.endUnderWay);
+    term.endUnderWay = undefined;
   }
 
   /** The end of a terminal: no key reaches it, and no wait stays open. The screen is looked at once more first: the last row an ending process printed is found. */
@@ -415,14 +427,16 @@ export class TerminalManager {
     this.terminals.delete(id);
   }
 
-  /** Destroy a terminal (kill + cleanup). */
+  /**
+   * Destroy a terminal: its process is ended as `kill` ends it (the same
+   * door, the same one request while an end is under way, nothing asked for a
+   * process that is gone), and the terminal is removed.
+   */
   destroy(id: string): void {
     const term = this.terminals.get(id);
-    if (term) {
-      if (term.alive) term.pty.kill();
-      this.markEnded(term);
-      this.terminals.delete(id);
-    }
+    if (!term) return;
+    this.kill(id);
+    this.terminals.delete(id);
   }
 
   /** Get a terminal instance. */
