@@ -11,6 +11,23 @@ import { join } from "node:path";
 import { TerminalManager } from "../../src/core/terminal-manager.ts";
 import { createShellOps } from "../../src/editor/api/shell-ops.ts";
 
+/** Is the process of this pid still there? (A signal of 0 asks; it throws when the process is gone.) */
+const processIsThere = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Wait until the process of a pid is gone; says whether it is. A flag that says "ended" is not enough: the process must be gone. */
+async function untilProcessIsGone(pid: number, ms = 5000): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  while (processIsThere(pid) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+  return !processIsThere(pid);
+}
+
 describe("TerminalManager", () => {
   test("createTerminal spawns a shell and produces output", async () => {
     const mgr = new TerminalManager();
@@ -60,11 +77,13 @@ describe("TerminalManager", () => {
     const id = mgr.createTerminal({ cols: 80, rows: 24, cwd: "/tmp" });
 
     expect(mgr.isAlive(id)).toBe(true);
+    const pid = mgr.info(id)!.pid;
+    expect(processIsThere(pid)).toBe(true);
     mgr.kill(id, "SIGKILL");
 
-    // Give it a moment to exit
-    await new Promise((r) => setTimeout(r, 500));
+    // The flag says ended, and the PROCESS is gone: asked by its pid.
     expect(mgr.isAlive(id)).toBe(false);
+    expect(await untilProcessIsGone(pid)).toBe(true);
 
     mgr.destroy(id);
   });
@@ -158,15 +177,39 @@ describe("shell-ops (T-Lisp primitives)", () => {
     const id = ops.get("shell")!([]) as { right: { value: string } };
     const killed = id.right.value;
     const other = (ops.get("shell")!([]) as { right: { value: string } }).right.value;
+    const pidOfKilled = mgr.info(killed)!.pid;
+    const pidOfOther = mgr.info(other)!.pid;
+    expect(processIsThere(pidOfKilled)).toBe(true);
     expect(ops.get("shell-kill")!([{ type: "string", value: killed }])._tag).toBe("Right");
     expect(mgr.isAlive(killed)).toBe(false);
+    // The process is gone (asked by its pid), and the terminal stays in the list.
+    expect(await untilProcessIsGone(pidOfKilled)).toBe(true);
     expect(mgr.list()).toEqual([killed, other]);
+    expect(processIsThere(pidOfOther)).toBe(true);
     expect(ops.get("shell-forget")!([{ type: "string", value: other }])._tag).toBe("Right");
     expect(mgr.isAlive(other)).toBe(false);
+    expect(await untilProcessIsGone(pidOfOther)).toBe(true);
     expect(mgr.list()).toEqual([killed]);
     // A terminal that is not there is nothing to do, not an error.
     expect(ops.get("shell-forget")!([{ type: "string", value: "term-00000000" }])._tag).toBe("Right");
     expect(ops.get("shell-kill")!([{ type: "string", value: "term-00000000" }])._tag).toBe("Right");
+    mgr.destroyAll();
+  });
+
+  test("a process that holds the signal a closing terminal sends is made to end all the same", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({
+      command: "/bin/sh",
+      args: ["-c", "trap '' HUP; printf HOLDING; while true; do sleep 1; done"],
+      owner: "call",
+    });
+    expect(await mgr.wait(id, "HOLDING", 8000)).toMatchObject({ met: true });
+    const pid = mgr.info(id)!.pid;
+    expect(processIsThere(pid)).toBe(true);
+    mgr.kill(id);
+    expect(mgr.isAlive(id)).toBe(false);
+    // The first signal is held: the process is made to end a moment later.
+    expect(await untilProcessIsGone(pid)).toBe(true);
     mgr.destroyAll();
   });
 
