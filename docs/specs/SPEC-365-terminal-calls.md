@@ -295,3 +295,5 @@ The rows are proved by six mutations on the final code (`GRADE/365/p1/mutation-d
 
 **A new count of ten rounds starts here (rounds c1 to c10).**
 
+**Landing 1, round c1 (the first of the third count): 9/10, no finding.** The grader read all 29 slices of the diff, the spec, the report, the record of the seven mutations and every log of the live evidence; it found the classes of the earlier rounds closed; it reran the tests of the owner and of the keys itself (43 passed); its notes say the recorded typecheck and live checks passed, and that the two inventory failures are on main. By the order the loop stops at the first round that gives 9.
+
