@@ -2,9 +2,23 @@
 
 **Part A of the hosting layer.** Branch `issue-365`, from `origin/main` at `972d04ef` (2026-11-30). Order: `HOST-ORDER.md`.
 
-**The record.** 2026-11-30, after the grades (6/10, then 8/10): the user took the four proposals of this spec, each through a question with options; they are decided and in a comment on #365 (§4). The five findings of round 1 are closed in their classes (§10).
+**This branch is LANDING 1 of 3** (section 0). The calls of section 5.4 and the commands of section 5.5 are the next two landings: they are described here, and they are not in this branch.
+
+**The record.** 2026-11-30: the user took the four proposals of this spec, each through a question with options; they are decided and in a comment on #365 (§4). The part was graded whole first (6, 8, 8 and 8 of 10 over four rounds; §10); then the user decided that a part too large for one reading is landed in pieces (section 0). Each piece is graded whole, from its own round 1.
 
 **Related:** [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (§2 what exists, §6 the control surface), [RFC-047](../rfcs/RFC-047-daemon-as-agent-control-surface.md) (§2.8 the calls, §4.9 the window policy), [ADR-0195](../adrs/ADR-0195-workspace-shell-project.md) (the shell mode; it allows `$SHELL` only), #365, #394, #395, #396, #397 (the four terminal faults of the trial; the burn-down), #351 (the exit status of a terminal; the burn-down)
+
+## 0. The three landings
+
+By the decision of the user of 2026-11-30 ("smaller pieces"): a part too large for one reading is landed in pieces that each mean something on their own. Each piece is graded whole against this spec, with its own count of ten rounds, and lands on its own at 9. The order keeps a user of `tmax file` working after each.
+
+| Landing | What it holds | Files | Its criteria |
+|---|---|---|---|
+| **1. The owner rule, the manager and the primitives** (this branch) | the key table; the owner of a terminal and who may feed it; the fact `frameKey` of the scope; the manager with the command, the owner and the wait; the primitives of section 5.2; the functions of section 5.3 | `src/core/terminal-manager.ts`, `src/core/terminal-owner.ts`, `src/editor/handlers/terminal-keys.ts`, `src/editor/handlers/terminal-handler.ts`, `src/tlisp/evaluation-scope.ts`, `src/server/rpc/handlers/editing.ts` (the keypress stamps `frameKey`), `src/editor/api/shell-ops.ts`, `src/tlisp/core/commands/shell.tlisp`, `src/editor/editor.ts`, `src/editor/runtime/editor-api-context.ts`, `src/editor/tlisp-api.ts` | C9 whole; the tables of sections 5.2 and 5.3; the key table of C4; the wait of C6 at the level of the manager and of the primitive; C12; C13 |
+| 2. The calls through the router | the eight calls of section 5.4, their guards, their sync | `src/server/rpc/types.ts`, `router.ts`, `handlers/terminals.ts`, `handlers/context.ts`, `src/server/server.ts` | C1 to C10 whole; C13 |
+| 3. The commands of the client | the flags of section 5.5 on `tmaxclient` and on `tmax` | `src/client/terminal-flags.ts`, `src/client/cli.ts`, `src/cli/launcher.ts` | C11; C13 |
+
+What a user of `tmax file` sees after landing 1: `SPC !` opens a terminal as before, and `C-\` leaves it as before. One thing changes, by the rule of the owner: a call, an `eval` of `(shell-send …)`, or a `keypress` that names the frame of another connection no longer sends keys into the terminal a frame opened at its keyboard; the frame says so in its status line. A terminal opened by a call belongs to the calls.
 
 ## 1. Goal
 
@@ -81,7 +95,7 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 | `(shell "cwd")` | as before; the terminal is owned by a frame or by the calls (§5.1) | changed: records the owner |
 | `shell-spawn` `(COMMAND ARGS CWD)` | starts COMMAND with ARGS in CWD, at the size the editor knows; gives the id | new |
 | `shell-send` `(ID TEXT)` | as before, behind `mayControlTerminal` | changed |
-| `shell-send-key` `(ID KEY)` | one key as the keyboard sends it: the table of `terminal-handler.ts`, moved to `src/editor/handlers/terminal-keys.ts`, beside the handler; a key it does not know is an error. A key of text is one character | new |
+| `shell-send-key` `(ID KEY)` | one key as the keyboard sends it: the table of `terminal-handler.ts`, moved to `src/editor/handlers/terminal-keys.ts`, beside the handler; a key it does not know is an error. A key of text is one character. A key comes by its name (`Enter`, `C-c`) or as `keypress` gives it (`\r` is `Enter`, `\x1b` is `Escape`): `keyName`, one place | new |
 | `shell-kill` `(ID)` | as before, behind `mayControlTerminal` | changed |
 | `shell-forget` `(ID)` | ends the terminal and removes it from the list | new |
 | `shell-get-lines` `(ID)` | as before | — |
@@ -99,7 +113,9 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 
 `shell-start` is not changed: #396 is its issue.
 
-### 5.4 The calls (the names are decided, §4; the shapes are as proposed; through the router and its guards like the calls that exist)
+### 5.4 The calls (LANDING 2: not in this branch)
+
+(The names are decided, §4; the shapes are as proposed; through the router and its guards like the calls that exist.)
 
 Every call takes the optional `frameId`. It names the frame that shows the terminal: it must be a frame of the calling connection, else the call is refused with "frame … belongs to another client". The rule is asked by all eight, the calls that only read included, so that one rule holds for the family. Without it the frame is the active one, as for every call that names none.
 
@@ -124,7 +140,7 @@ The screen is looked at when the call comes and at every piece of output after; 
 
 The time: **10,000 ms by default, 30,000 ms at most** (decided, §4; the client of today gives up on a request after 30 s, `src/client/rpc-client.ts:87`); a longer wait is several calls. A wait that ends by its time, or because the process ended with no match on the screen, is an answer and not an error. Row and column count from 0. Nothing in the wait reads an exit status (#351): only that the process ended, which `alive` tells today.
 
-### 5.5 The commands (the names are decided, §4)
+### 5.5 The commands (LANDING 3: not in this branch; the names are decided, §4)
 
 `tmaxclient`, and the same flags on `tmax` (the launcher passes them to the client and starts no editor, like `--capture`):
 
@@ -154,7 +170,7 @@ What is missing is still an error: a value that is not there, a `--timeout` with
 
 ## 6. Completion Criteria
 
-Each one is checked by a test of §7.
+Each one is checked by a test of §7. **In landing 1 the criteria are** (section 0): **C9 whole; the tables of sections 5.2 and 5.3, each row; the key table of C4 (`terminal-keys.test.ts`); the wait of C6 at the level of the manager and of the primitive (`terminal-manager.test.ts`, and the primitive `shell-wait` after the end of the process); C12; C13.** C1 to C3, C5, C7, C8, C10 and C11 are about the calls and the commands of landings 2 and 3: they are not graded in landing 1.
 
 - **C1.** `terminal-start` with a command, arguments and a folder starts that command in a pseudo-terminal in that folder and gives its id, its pid and its size. The command must be a string and the arguments must be strings (`-32602`).
 - **C2.** `terminal-list` gives every terminal with the fields of `info`, and `owner` is `call` for one started by a call and `frame` with its `frameId` for one started by a key of a frame.
@@ -174,14 +190,17 @@ Each one is checked by a test of §7.
 
 | File | What it proves |
 |---|---|
-| `test/unit/terminal-calls.test.ts` (new) | C1 to C10: an editor in the process of the test on a private socket, the calls over the socket, two connections for C9 and C10. Its helper answers each request by its id, so two requests may be open on one connection |
-| `test/unit/terminal-manager.test.ts` | the owner is recorded; `shell-wait` at the level of the manager |
-| `test/unit/terminal-keys.test.ts` (new) | C4: the table, the same for the keyboard and for the call |
+Landing 1 (this branch):
+
+| File | What it proves |
+|---|---|
 | `test/unit/terminal-owner.test.ts` (new) | C9: `mayControlTerminal`, every pair of owner and caller |
-| `test/unit/shell-integration.test.ts` | `shell-show` and `shell-close`; the frame shows the terminal that `shell-show` names (the memo of the editor) |
-| `test/unit/cli-terminal-flags.test.ts` (new) | C11: the flags, the exit code, the parameters sent |
-| `test/unit/terminal-flags.test.ts` (new) | C11, the reading of the arguments as a pure function (no editor, no socket): every spelling of a terminal flag and of an option in every place of a value; the options of a wait; what is missing; two commands |
-| `test/unit/chore44-baseline-inventory.test.ts`, `editor-api-registry.test.ts`, `server-rpc-router.test.ts` | the inventories: 25 calls to 33, the primitives |
+| `test/unit/terminal-keys.test.ts` (new) | C4, the table: the same for the keyboard and for the primitive |
+| `test/unit/terminal-manager.test.ts` | the command, the arguments, the folder and the owner are kept; a folder that is not a folder starts nothing; the wait: a match at once or when the output comes, the time, the end of the process, a terminal that is not there; a wait after the end of the process finds the row the screen keeps; a finder (a regular expression) reads the same screen; `forget` ends the process and removes the terminal |
+| `test/unit/shell-integration.test.ts` | the primitives and the functions exist; `shell-send-key` sends a key by its name; `shell-wait` waits in an `async-let`, finds a row that comes later while the editor is free, ends with `timeout`, and after the end of the process finds the row the screen keeps and says `exited` at once; outside an `async-let` it looks once; `shell-spawn` starts a command with arguments in a folder; `shell-show` makes a terminal the one the editor shows and the memo of the editor follows; `shell-show` of a terminal that does not exist is an error; `shell-close` ends a terminal and the editor leaves the terminal mode when it showed it; a terminal started by a key of a frame refuses a call and takes a key of a frame; the nine tests of before (C12) |
+| `test/unit/editor-api-registry.test.ts`, `test/unit/chore44-baseline-inventory.test.ts` | the inventory of the primitives: 454 to 459 |
+
+Landing 2: `test/unit/terminal-calls.test.ts` (new), `server-rpc-router.test.ts`, `chore44-baseline-inventory.test.ts`. Landing 3: `test/unit/cli-terminal-flags.test.ts` (new), `test/unit/terminal-flags.test.ts` (new).
 
 Every test is seen to fail before the change for the reason this spec gives, and the failure is kept in the report of the part.
 

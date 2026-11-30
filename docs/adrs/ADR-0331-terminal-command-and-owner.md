@@ -1,7 +1,9 @@
 # ADR-0331 — A terminal takes a command, and has an owner
 
 **Issue:** #365 · **Spec:** [SPEC-365](../specs/SPEC-365-terminal-calls.md)
-Status: accepted (items 1 to 6 with the spec; item 7 by the user, 2026-11-30) · **Date:** 2026-11-30 · **Part of:** the hosting layer of [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (part A)
+Status: accepted (items 1 to 6 with the spec; item 7 by the user, 2026-11-30) · **Date:** 2026-11-30
+
+**Landings.** This record comes with landing 1 of the spec (the owner rule, the manager and the primitives). The calls it names (`terminal-start`, `terminal-send`, `terminal-send-key`, `terminal-close`) are landing 2; the rule they follow is in landing 1. · **Part of:** the hosting layer of [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) (part A)
 
 ## Context
 
