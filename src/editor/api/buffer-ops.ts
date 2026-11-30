@@ -101,6 +101,17 @@ export function createBufferOps(
     if (moved !== undefined) bufferIdByName.set(newName, moved);
   };
 
+  /** The read-only flag of the buffer OLD follows it to NEW (a rename), #388. The
+   * flag is kept under the buffer's name, so without this a renamed buffer was
+   * writable again — and `:w` wrote it. The renamed buffer's own flag wins: a
+   * flag left under NEW by a buffer that is gone is replaced. */
+  const moveReadonly = (oldName: string, newName: string): void => {
+    const flag = readonly.has(oldName);
+    readonly.delete(oldName);
+    if (flag) readonly.add(newName);
+    else readonly.delete(newName);
+  };
+
   function isReadonly(): boolean {
     for (const [name, buf] of buffers) {
       if (buf === getCurrentBuffer() && readonly.has(name)) return true;
@@ -1177,8 +1188,9 @@ export function createBufferOps(
           `buffer-rename: failed to rename current buffer to "${newName}"`
         ));
       }
-      // The same buffer under a new name keeps its identity.
+      // The same buffer under a new name keeps its identity — and its read-only flag.
       moveBufferId(oldName, newName);
+      moveReadonly(oldName, newName);
       return Either.right(createString(result));
     }
 
@@ -1186,6 +1198,7 @@ export function createBufferOps(
     buffers.delete(oldName);
     buffers.set(newName, currentBuffer);
     moveBufferId(oldName, newName);
+    moveReadonly(oldName, newName);
     return Either.right(createString(newName));
   });
 

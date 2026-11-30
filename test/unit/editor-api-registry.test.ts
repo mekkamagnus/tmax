@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (454 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (455 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -75,7 +75,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // char-joins-before (the character scans of the editing layer).
     // #374: 453 -> 454 — file-canonical-path (the path the system says a
     // path names: realpath(3), which follows a link before `..`).
-    expect(live.length).toBe(454);
+    // #388: 454 -> 455 — file-target-relation (two names as places a write
+    // would reach: same / different / unknown).
+    expect(live.length).toBe(455);
     expect(live).toEqual(expected);
   });
 

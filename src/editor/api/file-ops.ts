@@ -4,7 +4,7 @@
  */
 
 import * as fs from 'fs';
-import { dirname, isAbsolute, join, parse, relative, sep } from 'path';
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'path';
 import type { EvalContext, TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createNil, createNumber, createString, createBoolean, createList, createSymbol, createHashmap, createPromise } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
@@ -602,6 +602,89 @@ export function residueMessage(residue: string[]): string {
   return `file-copy: the copy failed and could not be removed — left behind: ${residue.join(", ")}`;
 }
 
+/**
+ * #388 — how two names stand as places a write would reach.
+ *
+ * - Both lead to a file that is on disk (links followed): the file decides —
+ *   device and inode — so a hard link, a symbolic link, a `..` behind a link
+ *   and a difference of case on a disk that ignores case are one file.
+ * - Otherwise: the place each write would make. The longest part of the path
+ *   that exists is read as the system reads it (`writePlaceOf`), and what is
+ *   not there is appended as written.
+ * - `unknown`: a name that cannot be read (a slash after a file, no
+ *   permission, a link to itself), or two names in one folder that differ
+ *   only by case — one place where the disk ignores case. A caller that must
+ *   not write to one of the two refuses on `unknown`: it is never a proof
+ *   that the places differ.
+ */
+export type WriteTargetRelation = "same" | "different" | "unknown";
+
+export function writeTargetRelation(first: string, second: string): WriteTargetRelation {
+  const firstStanding = standingOf(first);
+  const secondStanding = standingOf(second);
+  if (firstStanding === "unreadable" || secondStanding === "unreadable") return "unknown";
+  if (firstStanding === "there" && secondStanding === "there") {
+    const left = fs.statSync(first);
+    const right = fs.statSync(second);
+    return left.dev === right.dev && left.ino === right.ino ? "same" : "different";
+  }
+  const firstPlace = writePlaceOf(first);
+  const secondPlace = writePlaceOf(second);
+  if (firstPlace === null || secondPlace === null) return "unknown";
+  if (firstPlace === secondPlace) return "same";
+  const fold = (place: string): string => place.toLowerCase();
+  return dirname(firstPlace) === dirname(secondPlace) && fold(basename(firstPlace)) === fold(basename(secondPlace))
+    ? "unknown"
+    : "different";
+}
+
+/** What PATH is as it stands, links followed: a file is there; nothing is there (ENOENT); or it cannot be read. */
+function standingOf(path: string): "there" | "missing" | "unreadable" {
+  try {
+    fs.statSync(path);
+    return "there";
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable";
+  }
+}
+
+/**
+ * The place a write to PATH would reach (#388), or null when it cannot be
+ * known. The longest part of the path that exists is read as the system reads
+ * it — `realpath(3)`: a link before a later `..` — and the rest is appended as
+ * written. A link that leads nowhere is replaced by its target: that is where
+ * the write goes.
+ */
+function writePlaceOf(path: string): string | null {
+  let current = path;
+  const rest: string[] = [];
+  for (let step = 0; step < 128; step += 1) {
+    const standing = standingOf(current);
+    if (standing === "unreadable") return null;
+    if (standing === "there") {
+      try {
+        const real = fs.realpathSync.native(current);
+        return rest.length === 0 ? real : join(real, ...rest);
+      } catch {
+        return null;
+      }
+    }
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) {
+        current = resolve(dirname(current), fs.readlinkSync(current));
+        continue;
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null;
+    }
+    const parent = dirname(current);
+    if (parent === current) return null;
+    rest.unshift(basename(current));
+    current = parent;
+  }
+  return null;
+}
+
 function expandHomePath(path: string): string {
   return path.replace(/^~/, process.env.HOME ?? '~');
 }
@@ -1192,6 +1275,35 @@ export function createFileOps(
     } catch {
       return Either.right(createString(""));
     }
+  });
+
+  // #388: whether two names are the same place a write would reach — "same",
+  // "different" or "unknown". T-Lisp cannot tell two spellings of one file
+  // apart (a hard link has another name; a missing leaf has no canonical name
+  // yet), and save-buffer must not write a read-only buffer's own file to it
+  // by another spelling.
+  api.set("file-target-relation", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
+    const argsValidation = validateArgsCount(args, 2, "file-target-relation");
+    if (Either.isLeft(argsValidation)) {
+      return Either.left(argsValidation.left);
+    }
+    const firstType = validateArgType(args[0]!, "string", 0, "file-target-relation");
+    if (Either.isLeft(firstType)) {
+      return Either.left(firstType.left);
+    }
+    const secondType = validateArgType(args[1]!, "string", 1, "file-target-relation");
+    if (Either.isLeft(secondType)) {
+      return Either.left(secondType.left);
+    }
+    const first = expandHomePath(args[0]!.value as string);
+    const second = expandHomePath(args[1]!.value as string);
+    // The same computation in both modes: the asynchronous evaluation answers
+    // on a later tick, from the same function.
+    if (isAsyncMode(context)) {
+      return Either.right(createPromise(new Promise<void>((ready) => setImmediate(ready))
+        .then(() => createString(writeTargetRelation(first, second)))));
+    }
+    return Either.right(createString(writeTargetRelation(first, second)));
   });
 
   api.set("file-mkdir", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {

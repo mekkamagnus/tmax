@@ -13,7 +13,8 @@
 (:w!), which also lifts the check of a file that changed on disk since
 open/last save. A save-as (FILENAME) writes another file and is not
 concerned by the flag — unless FILENAME names the file the buffer already
-has: that is :w by another spelling. FILENAME (save-as) is a path passed by code: a
+has, by any spelling (a hard link, a `.` folder, a link), or cannot be
+told from it: that is :w, and it is refused. FILENAME (save-as) is a path passed by code: a
 relative one counts from the process working folder, as it always did
 (#374, the user's decision on F9: only what the user types is resolved
 against the directory of the current buffer).
@@ -62,15 +63,15 @@ only when the answer is t."
 
 (defun save-own-file-p (filename)
   "Whether FILENAME names the file the current buffer already has (#388).
-Both are read as the files they name (a `.` folder, a link), so the same
-file is known by either spelling; a file that is not on disk is compared
-as written."
-  (let ((own (buffer-filename))
-        (named (file-canonical-path filename)))
+Asked of file-target-relation, which reads both names as the places a
+write would reach: the file itself when both are on disk (a hard link, a
+link, a `..` behind a link, a difference of case), else the place the
+write would make. Only \"different\" is another file: \"same\" and
+\"unknown\" both count as the buffer's own file — what cannot be told
+apart is not written without force."
+  (let ((own (buffer-filename)))
     (and own
-         (if (string= named "")
-           (string= filename own)
-           (string= named (file-canonical-path own))))))
+         (not (string= (file-target-relation filename own) "different")))))
 
 ;; quick-save / save-file — thin wrappers over save-buffer (SPC x s / M-x).
 ;; #49 / BUG-43.
