@@ -328,3 +328,18 @@ A grading loop is `grader → fix`, repeated. On one issue a tab fixed one examp
 2. **Close the class, not the example.** When two rounds name findings of the same class, the next fix closes the class: one validator at the one door where the data enters; accessors that return no value for a wrong kind instead of throwing; a test that runs every case of the class before the grader does.
 
 **Rule:** never run `grader → fix`. Run `grader → coach → fix`. Give the coach the findings of the round and of the rounds before, and ask it to name the one door of each class and the members the grader did not report. Before the next round, write the test that covers every case of each class and run it.
+
+## Testing: a terminal in a test reads by lines, and its rows are 80 columns
+
+Seen 2026-11-30 (SPEC-365, the calls for terminals), three times.
+
+1. **A process on a pseudo-terminal reads by lines.** `cat` holds what it received until an Enter comes, and with `stty -echo` the tty prints nothing by itself. A test that sends text and then reads the screen sees blank rows and reads it as "the text did not arrive". Send the Enter (in the text, or with the key `Enter`), and read again.
+2. **To see the bytes that came, use `stty -echo -isig; cat -vet`.** `-v` alone does not show a tab and the Enter is the end of the row; `-t` and `-e` show `^I` and `$`. `C-c` without `-isig` kills the `cat`.
+3. **A row is cut at the last column of the terminal** (80 for a daemon; #397). A private folder under `$TMPDIR` is longer than that on macOS: do not prove the folder of a process with `pwd`. Put a file in the folder and have the process look for it by its name.
+
+**Rule:** before a test reads the screen of a terminal, run the command once in a probe (a `TerminalManager` in a script of five lines) and look at the rows it gives.
+
+## Shell: `rm` asks before it removes in this shell
+
+`rm` is `rm -i` in the shell of the tab. In a command of one line it waits for an answer that never comes, and the command is moved to the background after its timeout. **Rule:** write `command rm -f` in every command of one line; a script of its own (`.sh`) does not load the alias.
+
