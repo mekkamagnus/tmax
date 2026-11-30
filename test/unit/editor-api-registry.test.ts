@@ -75,7 +75,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // char-joins-before (the character scans of the editing layer).
     // #374: 453 -> 454 — file-canonical-path (the path the system says a
     // path names: realpath(3), which follows a link before `..`).
-    expect(live.length).toBe(454);
+    // SPEC-365 (#365 part A): 454 -> 459 — shell-spawn, shell-send-key,
+    // shell-wait, shell-forget, shell-mark-active (the calls for terminals).
+    expect(live.length).toBe(459);
     expect(live).toEqual(expected);
   });
 
