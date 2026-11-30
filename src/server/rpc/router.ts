@@ -17,6 +17,7 @@
 import type { DiagnosticResult, RpcMethodMap, RpcMethodName, JsonValue } from "./types.ts";
 import { PROTOCOL_VERSION, ENFORCE_PROTOCOL_VERSION } from "./types.ts";
 import type { SyncPolicy } from "./handlers/context.ts";
+import { TERMINAL_WAIT_MAX_MS } from "../../core/terminal-manager.ts";
 
 // ── JSON-RPC wire shapes ─────────────────────────────────────────────────
 
@@ -193,6 +194,54 @@ const captureGuard: ParamGuard = (p) => {
   if ('width' in r && !isOptNumber(r.width)) throw new ParamError('width', 'number');
   if ('height' in r && !isOptNumber(r.height)) throw new ParamError('height', 'number');
 };
+// ── SPEC-365 (#365 part A): the calls for terminals ──────────────────────
+// Every call takes the optional frameId of the frame that shows the terminal.
+
+const terminalListGuard: ParamGuard = (p) => {
+  const r = asRecord(p, false);
+  validateFrameTargetFields(r);
+};
+
+/** The record of the parameters of a call that names a terminal by `id`. */
+function terminalCall(p: unknown): Record<string, unknown> {
+  const r = asRecord(p, true);
+  validateFrameTargetFields(r);
+  if (!isString(r.id)) throw new ParamError('id', 'string');
+  return r;
+}
+
+/** A parameter that must be a string with at least one character. */
+function requiresText(r: Record<string, unknown>, field: string): void {
+  if (!(isString(r[field]) && r[field] !== '')) throw new ParamError(field, 'a non-empty string');
+}
+
+const terminalStartGuard: ParamGuard = (p) => {
+  const r = asRecord(p, true);
+  validateFrameTargetFields(r);
+  if (!isString(r.command)) throw new ParamError('command', 'string');
+  if ('args' in r && !(Array.isArray(r.args) && r.args.every((arg) => typeof arg === 'string'))) {
+    throw new ParamError('args', 'an array of strings');
+  }
+  if ('cwd' in r && !isOptString(r.cwd)) throw new ParamError('cwd', 'string');
+};
+const terminalSendGuard: ParamGuard = (p) => {
+  const r = terminalCall(p);
+  if (!isString(r.text)) throw new ParamError('text', 'string');
+};
+const terminalSendKeyGuard: ParamGuard = (p) => {
+  requiresText(terminalCall(p), 'key');
+};
+const terminalReadGuard: ParamGuard = (p) => { terminalCall(p); };
+const terminalWaitGuard: ParamGuard = (p) => {
+  const r = terminalCall(p);
+  requiresText(r, 'pattern');
+  if (r.timeoutMs !== undefined && !(typeof r.timeoutMs === 'number' && Number.isFinite(r.timeoutMs) && r.timeoutMs > 0 && r.timeoutMs <= TERMINAL_WAIT_MAX_MS)) {
+    throw new ParamError('timeoutMs', `a positive number up to ${TERMINAL_WAIT_MAX_MS}`);
+  }
+};
+const terminalFocusGuard: ParamGuard = (p) => { terminalCall(p); };
+const terminalCloseGuard: ParamGuard = (p) => { terminalCall(p); };
+
 const noParamsGuard: ParamGuard = (_p) => { /* methods that take no params */ };
 
 const workspaceNewGuard: ParamGuard = (p) => {
@@ -279,6 +328,14 @@ const PARAM_GUARDS: Readonly<Record<RpcMethodName, ParamGuard>> = {
   "workspace-load": workspaceLoadGuard,
   "workspace-move-window": workspaceMoveWindowGuard,
   "confirmation/mediate": confirmationMediateGuard,
+  "terminal-start": terminalStartGuard,
+  "terminal-list": terminalListGuard,
+  "terminal-send": terminalSendGuard,
+  "terminal-send-key": terminalSendKeyGuard,
+  "terminal-read": terminalReadGuard,
+  "terminal-wait": terminalWaitGuard,
+  "terminal-focus": terminalFocusGuard,
+  "terminal-close": terminalCloseGuard,
 };
 
 // ── Sync policy table (AC5.3–AC5.5 + workspaceOverride exception) ─────────
@@ -328,6 +385,16 @@ export const SYNC_POLICY: Readonly<Record<RpcMethodName, SyncPolicy>> = {
   "workspace-load": "workspace-override",
   "workspace-move-window": "workspace-override",
   "confirmation/mediate": "stateless",
+  // SPEC-365: a call that changes what a frame shows syncs like `eval`
+  // (editor→frame, or editor→all frames); the calls that only read do not.
+  "terminal-start": "stateless",
+  "terminal-list": "readonly",
+  "terminal-send": "stateless",
+  "terminal-send-key": "stateless",
+  "terminal-read": "readonly",
+  "terminal-wait": "readonly",
+  "terminal-focus": "stateless",
+  "terminal-close": "stateless",
 };
 
 // ── Method inventory ─────────────────────────────────────────────────────
@@ -338,6 +405,8 @@ const HANDLES: ReadonlySet<RpcMethodName> = new Set<RpcMethodName>([
   "shutdown", "server-identity", "workspace-list", "workspace-new", "workspace-switch", "workspace-save",
   "workspace-kill", "workspace-rename", "workspace-load", "workspace-move-window",
   "confirmation/mediate",
+  "terminal-start", "terminal-list", "terminal-send", "terminal-send-key",
+  "terminal-read", "terminal-wait", "terminal-focus", "terminal-close",
 ]);
 
 /** True if `method` is a recognized RPC method name. */

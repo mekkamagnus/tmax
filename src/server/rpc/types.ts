@@ -473,6 +473,88 @@ export interface ConfirmationMediateResult {
   scope: string;
 }
 
+// ── Terminals (SPEC-365, #365 part A) ────────────────────────────────────
+
+/** The frame a terminal call names: the frame that shows the terminal. */
+export interface TerminalTarget {
+  frameId?: string;
+  clientId?: string;
+}
+
+/** A terminal, as a program reads it. `owner` is `"frame"` for a terminal
+ *  started by a key of that frame (with `frameId`), or `"call"` for a
+ *  terminal started by a call. `shown` says whether it is the terminal the
+ *  editor shows now. */
+export interface TerminalInfo {
+  id: string;
+  pid: number;
+  alive: boolean;
+  command: string;
+  args: string[];
+  cwd: string;
+  cols: number;
+  rows: number;
+  owner: "frame" | "call";
+  frameId?: string;
+  shown: boolean;
+}
+
+export interface TerminalStartParams extends TerminalTarget {
+  /** The command to run, as it is given: no shell reads it. */
+  command: string;
+  args?: string[];
+  cwd?: string;
+}
+export interface TerminalStartResult { terminal: TerminalInfo }
+
+export interface TerminalListParams extends TerminalTarget {}
+export interface TerminalListResult { terminals: TerminalInfo[] }
+
+export interface TerminalSendParams extends TerminalTarget { id: string; text: string }
+export interface TerminalSendKeyParams extends TerminalTarget { id: string; key: string }
+/** `frameId` is there when the call had a frame to show the terminal. */
+export interface TerminalSendResult { id: string; shown: true; frameId?: string }
+
+export interface TerminalReadParams extends TerminalTarget { id: string }
+export interface TerminalReadResult {
+  id: string;
+  /** The rows of the screen as plain text: no escape code, the blanks at the end of a row cut. */
+  lines: string[];
+  width: number;
+  height: number;
+  alive: boolean;
+}
+
+export interface TerminalWaitParams extends TerminalTarget {
+  id: string;
+  /** A plain text that must be in one row of the screen. */
+  pattern: string;
+  /** 10,000 by default; 30,000 at most. */
+  timeoutMs?: number;
+}
+/** The end of a wait. A wait that ends without a match is an answer, not an error. */
+export type TerminalWaitResult =
+  | { id: string; met: true; row: number; column: number; waitedMs: number }
+  | { id: string; met: false; reason: "timeout" | "exited"; waitedMs: number };
+
+export interface TerminalFocusParams extends TerminalTarget { id: string }
+export type TerminalFocusResult = TerminalSendResult;
+
+export interface TerminalCloseParams extends TerminalTarget { id: string }
+export interface TerminalCloseResult { id: string; closed: true; frameId?: string }
+
+/** The terminal-domain handlers (`handlers/terminals.ts`). */
+export interface TerminalHandlers {
+  "terminal-start": (params: TerminalStartParams) => Promise<TerminalStartResult>;
+  "terminal-list": (params: TerminalListParams) => TerminalListResult;
+  "terminal-send": (params: TerminalSendParams) => Promise<TerminalSendResult>;
+  "terminal-send-key": (params: TerminalSendKeyParams) => Promise<TerminalSendResult>;
+  "terminal-read": (params: TerminalReadParams) => TerminalReadResult;
+  "terminal-wait": (params: TerminalWaitParams) => Promise<TerminalWaitResult>;
+  "terminal-focus": (params: TerminalFocusParams) => Promise<TerminalFocusResult>;
+  "terminal-close": (params: TerminalCloseParams) => Promise<TerminalCloseResult>;
+}
+
 export interface RpcMethodMap {
   open: { params: OpenParams; result: OpenResult };
   eval: { params: EvalParams; result: EvalResult };
@@ -499,6 +581,14 @@ export interface RpcMethodMap {
   "workspace-load": { params: WorkspaceLoadParams; result: WorkspaceLoadResult };
   "workspace-move-window": { params: WorkspaceMoveWindowParams; result: WorkspaceMoveWindowResult };
   "confirmation/mediate": { params: ConfirmationMediateParams; result: ConfirmationMediateResult };
+  "terminal-start": { params: TerminalStartParams; result: TerminalStartResult };
+  "terminal-list": { params: TerminalListParams; result: TerminalListResult };
+  "terminal-send": { params: TerminalSendParams; result: TerminalSendResult };
+  "terminal-send-key": { params: TerminalSendKeyParams; result: TerminalSendResult };
+  "terminal-read": { params: TerminalReadParams; result: TerminalReadResult };
+  "terminal-wait": { params: TerminalWaitParams; result: TerminalWaitResult };
+  "terminal-focus": { params: TerminalFocusParams; result: TerminalFocusResult };
+  "terminal-close": { params: TerminalCloseParams; result: TerminalCloseResult };
 }
 
 /** Every recognized method name (the authoritative route inventory). */

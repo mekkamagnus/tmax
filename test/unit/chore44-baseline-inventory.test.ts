@@ -45,7 +45,8 @@ describe("CHORE-44 Step 0 — public inventory parity", () => {
     // authoritative count (23 methods today).
     expect(recognized.length).toBe(expected.length);
     // #276: 24 → 25 — server-identity (the identity RPC).
-    expect(expected.length).toBe(25);
+    // SPEC-365 (#365 part A): 25 → 33 — the eight calls for terminals.
+    expect(expected.length).toBe(33);
   });
 
   test("Editor public method surface matches the frozen Step 0 set (Change 3 anchor)", () => {

@@ -1,3 +1,4 @@
+# SPEC-365 (#365 part A): 25 -> 33 — the eight calls for terminals.
 # #276: +server-identity (the identity RPC — --stop verification).
 capture
 client-event
@@ -16,6 +17,14 @@ save-file
 server-identity
 shutdown
 status
+terminal-close
+terminal-focus
+terminal-list
+terminal-read
+terminal-send
+terminal-send-key
+terminal-start
+terminal-wait
 workspace-kill
 workspace-list
 workspace-load

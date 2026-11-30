@@ -44,6 +44,7 @@ import { createConfirmationHandlers } from './rpc/handlers/confirmation.ts';
 import { confirmationService } from '../editor/api/confirmation-service.ts';
 import { createWorkspaceHandlers } from './rpc/handlers/workspaces.ts';
 import { createLifecycleHandlers } from './rpc/handlers/lifecycle.ts';
+import { createTerminalHandlers } from './rpc/handlers/terminals.ts';
 import { FileSystemImpl } from '../core/filesystem.ts';
 import { TextBufferImpl } from '../core/buffer.ts';
 import type { TextBuffer } from '../core/contracts/buffer.ts';
@@ -1385,6 +1386,7 @@ export class TmaxServer {
     const lifecycle = createLifecycleHandlers(ctx);
     const serverIdentity = lifecycle["server-identity"];
     const confirmation = createConfirmationHandlers(ctx);
+    const terminals = createTerminalHandlers(ctx);
     return {
       open: editing.open,
       eval: editing.eval,
@@ -1411,6 +1413,14 @@ export class TmaxServer {
       'workspace-load': workspaces['workspace-load'],
       'workspace-move-window': workspaces['workspace-move-window'],
       'confirmation/mediate': confirmation['confirmation/mediate'],
+      'terminal-start': terminals['terminal-start'],
+      'terminal-list': terminals['terminal-list'],
+      'terminal-send': terminals['terminal-send'],
+      'terminal-send-key': terminals['terminal-send-key'],
+      'terminal-read': terminals['terminal-read'],
+      'terminal-wait': terminals['terminal-wait'],
+      'terminal-focus': terminals['terminal-focus'],
+      'terminal-close': terminals['terminal-close'],
     };
   }
 
@@ -1437,6 +1447,7 @@ export class TmaxServer {
       getServerMode: () => this.serverMode,
       getStartedAt: () => this.startedAt,
       getSocketPath: () => this.socketPath,
+      getTerminalManager: () => this.editor.shellTerminals(),
 
       getFrame: (id) => this.getFrame(id),
       resolveFrameOptional: (params) => this.resolveFrameOptional(params),

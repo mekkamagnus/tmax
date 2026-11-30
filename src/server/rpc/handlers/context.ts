@@ -93,6 +93,9 @@ export interface ServerContext {
   getStartedAt(): Date;
   /** Socket path (for status output). */
   getSocketPath(): string;
+  /** SPEC-365 (#365): the manager of the terminals of the editor; undefined
+   *  when the editor started no terminal API. */
+  getTerminalManager(): import("../../../core/terminal-manager.ts").TerminalManager | undefined;
 
   // ── Frame resolution + sync helpers (the centralized sync surface) ──────
   getFrame(id: string): Frame;
