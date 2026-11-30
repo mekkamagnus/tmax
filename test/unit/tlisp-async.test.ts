@@ -86,19 +86,22 @@ describe("T-Lisp async primitives", () => {
   });
 
 
-  // r163 (fikra gate grading round 7): the third argument does not follow a
-  // link in the last segment. In async mode the write is awaited, and the
-  // refusal is an error of the evaluation.
-  test("write-file-content with the third argument is awaited, and a link in the last segment fails the evaluation", async () => {
+  // r163 (fikra gate gradings 7 and 9): with the third argument the write is
+  // anchored to one file object ("new": the file must not be there) and does
+  // not follow a link in its last segment. In async mode the write is awaited,
+  // the answer is the identity of the object written, and a refusal is an
+  // error of the evaluation.
+  test("write-file-content with an anchor is awaited and answers the object; a link in the last segment fails the evaluation", async () => {
     const dir = makeTempDir();
-    const file = path.join(dir, "write-nofollow.txt");
+    const file = path.join(dir, "write-anchored.txt");
 
-    const value = await executeEditorAsync(`
-      (async-let ((_ (write-file-content "${escapePath(file)}" "written" t)))
-        (read-file-content "${escapePath(file)}"))
+    const answered = await executeEditorAsync(`
+      (async-let ((_ (write-file-content "${escapePath(file)}" "written" "new")))
+        (list (read-file-content "${escapePath(file)}") (nth 9 (file-stat "${escapePath(file)}"))))
     `);
-
-    expect(value).toEqual({ type: "string", value: "written" });
+    const parts = (answered.value as Array<{ value: unknown }>).map((one) => String(one.value));
+    expect(parts[0]).toBe("written");
+    expect(parts[1]).toMatch(/^[0-9]+:[0-9]+$/);
 
     const target = path.join(dir, "target.txt");
     fs.writeFileSync(target, "TARGET");
@@ -106,13 +109,26 @@ describe("T-Lisp async primitives", () => {
     fs.symlinkSync("target.txt", link);
     let failed = false;
     try {
-      await executeEditorAsync(`(write-file-content "${escapePath(link)}" "NEW" t)`);
+      await executeEditorAsync(`(write-file-content "${escapePath(link)}" "NEW" "new")`);
     } catch {
       failed = true;
     }
     expect(failed).toBe(true);
     expect(fs.readFileSync(target, "utf-8")).toBe("TARGET");
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+
+    // Awaited too: an anchor that names another object is refused, and the file is untouched.
+    const idBefore = String((await executeEditorAsync(`(nth 9 (file-stat "${escapePath(file)}"))`)).value);
+    fs.rmSync(file);
+    fs.writeFileSync(file, "another object");
+    let refused = false;
+    try {
+      await executeEditorAsync(`(write-file-content "${escapePath(file)}" "NEW" "${idBefore}")`);
+    } catch {
+      refused = true;
+    }
+    expect(refused).toBe(true);
+    expect(fs.readFileSync(file, "utf-8")).toBe("another object");
   });
   test("promise-value errors in sync evaluation", () => {
     const interpreter = new TLispInterpreterImpl();

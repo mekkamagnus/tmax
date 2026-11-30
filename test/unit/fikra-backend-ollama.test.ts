@@ -5554,24 +5554,25 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     }
   }, 90000);
 
-  // ── grading round 7 of this review ──
-  // THE FILE CHANGES BETWEEN THE IDENTITY AND THE WRITE. The grader of round 7:
-  // the identity names A; A is replaced by a link to B; the write follows the
-  // link to B; A is put back before the check with other content — a pair for
-  // A, whose revert undoes A's unrelated change. Two things stand against it
-  // now (fikra-ollama-edit-write): the write does not follow a link in its last
-  // segment, and the target's real name is asked for again right after the
-  // write. The interval is one synchronous evaluation — no hook fires in it —
-  // so the witness takes the identity and the target, THEN changes the file,
-  // THEN calls the write with them.
-  test("the identity file is replaced by a link BEFORE the write: the write is REFUSED — nothing is written anywhere, and a file put back before any check pairs nothing (r163)", async () => {
+  // ── the user's decision of 2026-11-30 (after grading round 8): CLOSE THE RACE ──
+  // A pair may be recorded only for the file object the write changed, and a
+  // revert may write back only such a file. The write is tied to the object
+  // (fikra-ollama-edit-write and the steps it is made of). The interval between
+  // the identity and the write is one synchronous evaluation — no hook fires
+  // in it — so a witness takes the identity and the anchor, THEN changes the
+  // file or a folder of it, THEN writes and reads.
+  const answerOf = (ed: Editor, identity: string, target: string, content: string): string[] => {
+    const answer = e(ed, `(require-module fikra/backend-ollama) (fikra/backend-ollama/fikra-ollama-edit-write ${identity} "${target}" "${content}")`).value;
+    return Array.isArray(answer) ? (answer as Array<{ value: unknown }>).map((one) => String(one.value)) : [String((answer as { value: unknown }).value)];
+  };
+
+  test("the identity file is replaced by a link BEFORE the write: nothing is written — neither through the link nor anywhere; and a write anchored before a replacement never writes the replacement (r163)", async () => {
     const ed = await armed();
     writeFileSync(inRepo("a163x.txt"), "A\n");
     writeFileSync(inRepo("b163x.txt"), "B\n");
     const file = join(process.cwd(), "a163x.txt");
     const inModule = (expr: string): string => String(e(ed, `(require-module fikra/backend-ollama) ${expr}`).value);
-    const write = (identity: string, target: string, content: string): string =>
-      inModule(`(fikra/backend-ollama/fikra-ollama-edit-write ${identity} "${target}" "${content}")`);
+    const perform = (anchor: string): string => inModule(`(if (fikra/backend-ollama/fikra-ollama-edit-perform "${anchor}" "${file}" "NEW\n") "WROTE" "REFUSED")`);
     const identity = inModule(`(fikra/backend-ollama/fikra-ollama-real-rel-path "${file}")`);
     expect(identity).toBe("a163x.txt");
     const where = inModule(`(fikra/backend-ollama/fikra-ollama-edit-target "${file}" "${identity}")`);
@@ -5579,34 +5580,41 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     // The identity file is replaced by a link to ANOTHER file, before the write.
     renameSync(inRepo("a163x.txt"), inRepo("saved163x.txt"));
     execFileSync("ln", ["-s", "b163x.txt", "a163x.txt"]);
-    expect(write(`"${identity}"`, where, "NEW\n")).toBe("failed");
+    expect(answerOf(ed, `"${identity}"`, where, "NEW\n")).toEqual(["not-written"]);
     expect(readFileSync(inRepo("b163x.txt"), "utf8")).toBe("B\n");
     expect(readFileSync(inRepo("saved163x.txt"), "utf8")).toBe("A\n");
-    expect(readlinkSync(inRepo("a163x.txt"))).toBe("b163x.txt");
-    // …and put back as a regular file with other content before any check:
-    // nothing was written, so there is nothing to pair.
-    execFileSync("rm", ["-f", file]);
-    writeFileSync(file, "UNRELATED\n");
-    expect(readFileSync(inRepo("b163x.txt"), "utf8")).toBe("B\n");
     expect(noPairRecorded()).toBe("");
-    // An ordinary edit: an existing file by its real name, and a new one.
-    expect(write('"saved163x.txt"', join(process.cwd(), "saved163x.txt"), "S\n")).toBe("written");
-    expect(write('"new163x.txt"', join(process.cwd(), "new163x.txt"), "N\n")).toBe("written");
-    expect(readFileSync(inRepo("saved163x.txt"), "utf8")).toBe("S\n");
-    expect(readFileSync(inRepo("new163x.txt"), "utf8")).toBe("N\n");
-    // Without an identity the write follows links, as every write did before:
-    // the model's path, and the edit is then not held.
+    // The anchor is read, THEN the file is replaced: a write anchored before
+    // the replacement never writes the replacement — nor a link put there.
+    execFileSync("rm", ["-f", file]);
+    renameSync(inRepo("saved163x.txt"), inRepo("a163x.txt"));
+    const anchor = inModule(`(fikra/backend-ollama/fikra-ollama-edit-anchor "${identity}" "${where}")`);
+    expect(anchor).toMatch(/^[0-9]+:[0-9]+$/);
+    writeFileSync(inRepo("replacement163x.txt"), "REPLACEMENT\n");
+    renameSync(inRepo("replacement163x.txt"), inRepo("a163x.txt"));
+    expect(perform(anchor)).toBe("REFUSED");
+    expect(readFileSync(file, "utf8")).toBe("REPLACEMENT\n");
     execFileSync("rm", ["-f", file]);
     execFileSync("ln", ["-s", "b163x.txt", "a163x.txt"]);
-    expect(write("nil", file, "THROUGH\n")).toBe("written");
+    expect(perform(anchor)).toBe("REFUSED");
+    expect(readFileSync(inRepo("b163x.txt"), "utf8")).toBe("B\n");
+    // An ordinary edit: the file as it is now, by a new anchor; and a new file.
+    execFileSync("rm", ["-f", file]);
+    writeFileSync(file, "A\n");
+    const written = answerOf(ed, `"${identity}"`, where, "S\n");
+    expect(written[0]).toBe("written");
+    expect(written[1]).toMatch(/^[0-9]+:[0-9]+$/);
+    expect(readFileSync(file, "utf8")).toBe("S\n");
+    expect(answerOf(ed, '"new163x.txt"', join(process.cwd(), "new163x.txt"), "N\n")[0]).toBe("written");
+    expect(readFileSync(inRepo("new163x.txt"), "utf8")).toBe("N\n");
+    // Without an identity the write follows links, as every write did before.
+    execFileSync("rm", ["-f", file]);
+    execFileSync("ln", ["-s", "b163x.txt", "a163x.txt"]);
+    expect(answerOf(ed, "nil", file, "THROUGH\n")).toEqual(["written"]);
     expect(readFileSync(inRepo("b163x.txt"), "utf8")).toBe("THROUGH\n");
   }, 90000);
 
-  // What the two things do not close: a FOLDER of the target replaced by a
-  // link before the open sends the write elsewhere — its last segment is then
-  // a regular file there. It is SEEN while the folder is still a link at the
-  // second reading; put back before it, it is not (the stated limit).
-  test("a folder of the target is replaced by a link before the write and not put back: the write lands elsewhere — said on the action, no pair (r163)", async () => {
+  test("a folder of the target is replaced by a link before the write: nothing is written — it would have landed in the other folder; said on the action, no pair, a revert writes back nothing (r163)", async () => {
     const ed = await armed();
     mkdirSync(inRepo("real163y"));
     writeFileSync(inRepo("real163y", "a.txt"), "A\n");
@@ -5614,34 +5622,109 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     writeFileSync(inRepo("other163y", "a.txt"), "OTHER\n");
     const file = join(process.cwd(), "real163y", "a.txt");
     const inModule = (expr: string): string => String(e(ed, `(require-module fikra/backend-ollama) ${expr}`).value);
-    const write = (identity: string, target: string, content: string): string =>
-      inModule(`(fikra/backend-ollama/fikra-ollama-edit-write ${identity} "${target}" "${content}")`);
     const identity = inModule(`(fikra/backend-ollama/fikra-ollama-real-rel-path "${file}")`);
     expect(identity).toBe("real163y/a.txt");
     const where = inModule(`(fikra/backend-ollama/fikra-ollama-edit-target "${file}" "${identity}")`);
-    expect(where).toBe(file);
     // The folder is replaced by a link to ANOTHER folder that holds a file of the same name.
     renameSync(inRepo("real163y"), inRepo("moved163y"));
     execFileSync("ln", ["-s", "other163y", "real163y"]);
-    expect(write(`"${identity}"`, where, "NEW\n")).toBe("elsewhere");
-    expect(readFileSync(inRepo("other163y", "a.txt"), "utf8")).toBe("NEW\n");
+    expect(answerOf(ed, `"${identity}"`, where, "NEW\n")).toEqual(["not-written"]);
+    expect(readFileSync(inRepo("other163y", "a.txt"), "utf8")).toBe("OTHER\n");
     expect(readFileSync(inRepo("moved163y", "a.txt"), "utf8")).toBe("A\n");
     // Said on the action — its row's qualifier and the status line — and no pair.
-    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-elsewhere "act-163-elsewhere" "real163y/a.txt")`);
-    expect(statusOf(ed)).toContain("NOT revertable");
-    expect(eventsFor("act-163-elsewhere")).toContain('"qual":"not as written"');
-    expect(eventsFor("act-163-elsewhere")).toContain("act-163-elsewhere");
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-elsewhere "act-163-notwritten" "real163y/a.txt" nil)`);
+    expect(statusOf(ed)).toContain("NOT written");
+    expect(eventsFor("act-163-notwritten")).toContain('"qual":"not written"');
     expect(noPairRecorded()).toBe("");
-    // The check after the capture says the same of that path: not held.
-    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-elsewhere2" "real163y/a.txt" "${file}" "${identity}" "refs/fikra/main/none-b1" "refs/fikra/main/none-b2")`);
-    expect(eventsFor("act-163-elsewhere2")).toContain('"qual":"not held"');
-    expect(noPairRecorded()).toBe("");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("no action");
+    expect(readFileSync(inRepo("other163y", "a.txt"), "utf8")).toBe("OTHER\n");
     // The folder as it was: the write is an ordinary one again.
     execFileSync("rm", ["-f", inRepo("real163y")]);
     renameSync(inRepo("moved163y"), inRepo("real163y"));
-    expect(write(`"${identity}"`, where, "BACK\n")).toBe("written");
+    expect(answerOf(ed, `"${identity}"`, where, "BACK\n")[0]).toBe("written");
     expect(readFileSync(inRepo("real163y", "a.txt"), "utf8")).toBe("BACK\n");
-    expect(readFileSync(inRepo("other163y", "a.txt"), "utf8")).toBe("NEW\n");
+  }, 90000);
+
+  // THE WITNESS THE DECISION ASKED FOR: the folder is replaced BETWEEN the two
+  // moments — after the identity and the anchor, before the write — and put
+  // back BEFORE the reading after the write. For a file that exists every
+  // reading of its name passes; the object does not: the write is refused,
+  // nothing is written anywhere, no pair, and a revert writes back nothing.
+  test("a folder of the target is replaced between the identity and the write AND PUT BACK before the reading after it: the write is refused — nothing is written anywhere, no pair, a revert writes back nothing (r163)", async () => {
+    const ed = await armed();
+    mkdirSync(inRepo("real163v"));
+    writeFileSync(inRepo("real163v", "a.txt"), "A\n");
+    mkdirSync(inRepo("other163v"));
+    writeFileSync(inRepo("other163v", "a.txt"), "OTHER\n");
+    const file = join(process.cwd(), "real163v", "a.txt");
+    const inModule = (expr: string): string => String(e(ed, `(require-module fikra/backend-ollama) ${expr}`).value);
+    const identity = inModule(`(fikra/backend-ollama/fikra-ollama-real-rel-path "${file}")`);
+    const where = inModule(`(fikra/backend-ollama/fikra-ollama-edit-target "${file}" "${identity}")`);
+    const anchor = inModule(`(fikra/backend-ollama/fikra-ollama-edit-anchor "${identity}" "${where}")`);
+    expect(anchor).toMatch(/^[0-9]+:[0-9]+$/);
+    // Between the two moments: the folder is replaced.
+    renameSync(inRepo("real163v"), inRepo("moved163v"));
+    execFileSync("ln", ["-s", "other163v", "real163v"]);
+    const made = inModule(`(if (fikra/backend-ollama/fikra-ollama-edit-perform "${anchor}" "${where}" "NEW\n") "WROTE" "REFUSED")`);
+    // …and put back before the reading.
+    execFileSync("rm", ["-f", inRepo("real163v")]);
+    renameSync(inRepo("moved163v"), inRepo("real163v"));
+    expect(made).toBe("REFUSED");
+    expect(readFileSync(inRepo("other163v", "a.txt"), "utf8")).toBe("OTHER\n");
+    expect(readFileSync(inRepo("real163v", "a.txt"), "utf8")).toBe("A\n");
+    expect(inModule(`(if (fikra/backend-ollama/fikra-ollama-edit-holds-p "${identity}" "${where}" "${anchor}") "HOLDS" "NOT")`)).toBe("HOLDS");
+    expect(noPairRecorded()).toBe("");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("no action");
+    expect(readFileSync(inRepo("real163v", "a.txt"), "utf8")).toBe("A\n");
+    expect(readFileSync(inRepo("other163v", "a.txt"), "utf8")).toBe("OTHER\n");
+  }, 90000);
+
+  // The one case in which a write can still LAND elsewhere: a NEW file made
+  // through a folder that is a link at the open. The object made is then not
+  // the one at the name after the folder is put back — and the reading says
+  // so, even when another hand has put the SAME content there; so does the
+  // reading after the capture. No pair: a revert writes back nothing.
+  test("a NEW file made through a folder that was replaced and put back before the reading: not recorded — the object at the name is not the one made, even with the same content there; a revert writes back nothing (r163)", async () => {
+    const ed = await armed();
+    mkdirSync(inRepo("real163z"));
+    mkdirSync(inRepo("other163z"));
+    const file = join(process.cwd(), "real163z", "new.txt");
+    const inModule = (expr: string): string => String(e(ed, `(require-module fikra/backend-ollama) ${expr}`).value);
+    const identity = inModule(`(fikra/backend-ollama/fikra-ollama-real-rel-path "${file}")`);
+    expect(identity).toBe("real163z/new.txt");
+    const where = inModule(`(fikra/backend-ollama/fikra-ollama-edit-target "${file}" "${identity}")`);
+    const anchor = inModule(`(fikra/backend-ollama/fikra-ollama-edit-anchor "${identity}" "${where}")`);
+    expect(anchor).toBe("new");
+    // Between the two moments: the folder is replaced; the file is made — in the other folder.
+    renameSync(inRepo("real163z"), inRepo("moved163z"));
+    execFileSync("ln", ["-s", "other163z", "real163z"]);
+    const made = inModule(`(fikra/backend-ollama/fikra-ollama-edit-perform "${anchor}" "${where}" "NEW\n")`);
+    expect(made).toMatch(/^[0-9]+:[0-9]+$/);
+    expect(readFileSync(inRepo("other163z", "new.txt"), "utf8")).toBe("NEW\n");
+    // …and put back before the reading; another hand puts the SAME content at the name.
+    execFileSync("rm", ["-f", inRepo("real163z")]);
+    renameSync(inRepo("moved163z"), inRepo("real163z"));
+    writeFileSync(file, "NEW\n");
+    expect(inModule(`(fikra/backend-ollama/fikra-ollama-edit-judge "${identity}" "${where}" "${made}")`)).toBe("elsewhere");
+    // The reading after the capture says the same: not held.
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-newelse" "real163z/new.txt" "${file}" "${identity}" "refs/fikra/main/none-c1" "refs/fikra/main/none-c2" "${made}")`);
+    expect(eventsFor("act-163-newelse")).toContain('"qual":"not held"');
+    expect(noPairRecorded()).toBe("");
+    // Said on the action; a revert writes back nothing — the other hand's file stands.
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-elsewhere "act-163-newelse2" "real163z/new.txt" t)`);
+    expect(eventsFor("act-163-newelse2")).toContain('"qual":"not as written"');
+    expect(statusOf(ed)).toContain("NOT revertable");
+    e(ed, REVERT);
+    expect(statusOf(ed)).toContain("no action");
+    expect(readFileSync(file, "utf8")).toBe("NEW\n");
+    // With the object that IS at the name, the reading holds.
+    const there = inModule(`(fikra/backend-ollama/fikra-ollama-edit-object-id "${file}")`);
+    expect(there).toMatch(/^[0-9]+:[0-9]+$/);
+    expect(there).not.toBe(made);
+    expect(inModule(`(fikra/backend-ollama/fikra-ollama-edit-judge "${identity}" "${where}" "${there}")`)).toBe("written");
+    expect(inModule(`(if (fikra/backend-ollama/fikra-ollama-edit-holds-p "${identity}" "${where}" "${made}") "HOLDS" "NOT")`)).toBe("NOT");
   }, 90000);
 
   // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
