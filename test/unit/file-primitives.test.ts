@@ -3,11 +3,11 @@
  * @description Tests for file primitive functions (SPEC-035)
  */
 
-import { describe, test, expect, beforeAll, afterAll } from "bun:test";
+import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
-import { createFileOps } from "../../src/editor/api/file-ops.ts";
+import { createFileOps, writeBytesWhole } from "../../src/editor/api/file-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { createString, createNumber, createBoolean, createNil } from "../../src/tlisp/values.ts";
 
@@ -324,6 +324,153 @@ describe("File Primitives", () => {
       fs.symlinkSync("real", folderLink);
       call("write-file-content", [createString(path.join(folderLink, "new.txt")), createString("NEW\n"), createBoolean(true)]);
       expect(fs.readFileSync(path.join(real, "new.txt"), "utf-8")).toBe("NEW\n");
+    });
+
+    // r163, grading round 8: one writeSync call that wrote fewer bytes than asked
+    // left the file truncated and was taken for success. The primitive writes
+    // through writeBytesWhole. The helper is witnessed with writers that write
+    // short, write nothing and fail; the primitive with spies on fs — a short
+    // write cannot be had from the filesystem on demand.
+    describe("the whole write (writeBytesWhole)", () => {
+      // 12 bytes: a(1) é(2) 漢(3) 😀(4) z(1) newline(1) — a character crosses every boundary of three.
+      const text = "aé漢😀z\n";
+      const bytes = Buffer.from(text, "utf-8");
+
+      test("a writer that takes at most a few bytes a time ends with every byte written, in order", () => {
+        expect(bytes.length).toBe(12);
+        const out = Buffer.alloc(bytes.length);
+        let calls = 0;
+        writeBytesWhole(bytes, (buffer, offset, length) => {
+          calls += 1;
+          const take = Math.min(3, length);
+          buffer.copy(out, offset, offset, offset + take);
+          return take;
+        });
+        expect(calls).toBe(4);
+        expect(out.equals(bytes)).toBe(true);
+      });
+
+      test("a writer that writes nothing is an error, after one call", () => {
+        let calls = 0;
+        expect(() => writeBytesWhole(bytes, () => {
+          calls += 1;
+          return 0;
+        })).toThrow("took no more bytes");
+        expect(calls).toBe(1);
+      });
+
+      test("a writer that fails is the caller's error; the bytes before it stay written", () => {
+        const out = Buffer.alloc(bytes.length);
+        const failure = new Error("disk full");
+        let calls = 0;
+        expect(() => writeBytesWhole(bytes, (buffer, offset) => {
+          calls += 1;
+          if (calls === 2) throw failure;
+          buffer.copy(out, offset, offset, offset + 3);
+          return 3;
+        })).toThrow(failure);
+        expect(calls).toBe(2);
+        expect(out.subarray(0, 3).equals(bytes.subarray(0, 3))).toBe(true);
+      });
+
+      test("nothing to write: no call", () => {
+        let calls = 0;
+        writeBytesWhole(Buffer.alloc(0), () => {
+          calls += 1;
+          return 0;
+        });
+        expect(calls).toBe(0);
+      });
+    });
+
+    describe("the primitive writes whole, and says what failed", () => {
+      const leftMessage = (result: ReturnType<typeof callEither>): string => (Either.isLeft(result) ? String(result.left.message) : "(Right)");
+      const content = "aé漢😀z\n";
+
+      test("a write that is short every time ends with the whole content on disk", () => {
+        const dir = fresh("short");
+        const file = path.join(dir, "a.txt");
+        const whole = fs.writeSync.bind(fs);
+        // Every call writes at most three bytes of what it is asked for.
+        const write = spyOn(fs, "writeSync").mockImplementation(((fd: number, buffer: Buffer, offset = 0, length = buffer.length) =>
+          whole(fd, buffer, offset, Math.min(3, length))) as unknown as typeof fs.writeSync);
+        try {
+          call("write-file-content", [createString(file), createString(content), createBoolean(true)]);
+          expect(write).toHaveBeenCalledTimes(4);
+        } finally {
+          write.mockRestore();
+        }
+        expect(fs.readFileSync(file, "utf-8")).toBe(content);
+      });
+
+      test("a write that fails after the open is the caller's error: the handle is closed, nothing is reported as written", () => {
+        const dir = fresh("fails");
+        const file = path.join(dir, "a.txt");
+        fs.writeFileSync(file, "OLD CONTENT\n");
+        const write = spyOn(fs, "writeSync").mockImplementation((() => {
+          throw new Error("disk full");
+        }) as unknown as typeof fs.writeSync);
+        const close = spyOn(fs, "closeSync");
+        try {
+          const result = callEither("write-file-content", [createString(file), createString("NEW\n"), createBoolean(true)]);
+          expect(leftMessage(result)).toContain("disk full");
+          expect(write).toHaveBeenCalledTimes(1);
+          expect(close).toHaveBeenCalledTimes(1);
+        } finally {
+          write.mockRestore();
+          close.mockRestore();
+        }
+        // The open truncated the file first: the old content is gone, as with any write that fails midway.
+        expect(fs.readFileSync(file, "utf-8")).toBe("");
+      });
+
+      test("a close that fails does not hide the write's own error", () => {
+        const dir = fresh("both-fail");
+        const file = path.join(dir, "a.txt");
+        const write = spyOn(fs, "writeSync").mockImplementation((() => {
+          throw new Error("disk full");
+        }) as unknown as typeof fs.writeSync);
+        const close = spyOn(fs, "closeSync").mockImplementation((() => {
+          throw new Error("close failed");
+        }) as unknown as typeof fs.closeSync);
+        try {
+          const result = callEither("write-file-content", [createString(file), createString("NEW\n"), createBoolean(true)]);
+          expect(leftMessage(result)).toContain("disk full");
+          expect(leftMessage(result)).not.toContain("close failed");
+        } finally {
+          write.mockRestore();
+          close.mockRestore();
+        }
+      });
+
+      test("a close that fails after a good write is an error too", () => {
+        const dir = fresh("close-fails");
+        const file = path.join(dir, "a.txt");
+        const close = spyOn(fs, "closeSync").mockImplementation((() => {
+          throw new Error("close failed");
+        }) as unknown as typeof fs.closeSync);
+        try {
+          const result = callEither("write-file-content", [createString(file), createString(content), createBoolean(true)]);
+          expect(leftMessage(result)).toContain("close failed");
+        } finally {
+          close.mockRestore();
+        }
+        expect(fs.readFileSync(file, "utf-8")).toBe(content);
+      });
+
+      test("an empty content over a file that has one: no write, and the file is empty", () => {
+        const dir = fresh("empty");
+        const file = path.join(dir, "a.txt");
+        fs.writeFileSync(file, "OLD CONTENT\n");
+        const write = spyOn(fs, "writeSync");
+        try {
+          call("write-file-content", [createString(file), createString(""), createBoolean(true)]);
+          expect(write).not.toHaveBeenCalled();
+        } finally {
+          write.mockRestore();
+        }
+        expect(fs.statSync(file).size).toBe(0);
+      });
     });
 
     test("a fourth argument is refused", () => {
