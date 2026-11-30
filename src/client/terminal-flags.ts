@@ -58,12 +58,6 @@ const VALUES_OF: Readonly<Record<string, { readonly count: number; readonly what
 /** Every flag of the terminal family. */
 export const TERMINAL_FLAGS: ReadonlySet<string> = new Set(["--terminal-start", ...Object.keys(VALUES_OF)]);
 
-/** The arguments of an argv, without the flag and the values after it. */
-const without = (args: readonly string[], flag: string, count: number): string[] => {
-  const at = args.indexOf(flag);
-  return [...args.slice(0, at), ...args.slice(at + 1 + count)];
-};
-
 /**
  * Read the terminal flags of an argv.
  *
@@ -118,21 +112,29 @@ export function parseTerminalFlags(argv: readonly string[]): ParsedTerminalFlags
   }
   let after = argv.slice(at + 1 + count);
 
-  // 4. The options of a wait are read only after its values, in what is left.
+  // 4. The options of a wait are read only after its values, in what is
+  // left, and IN ORDER: the number of `--timeout` is the token that stands
+  // right after it, before any other option is taken out. A token that is
+  // not an option stays for tmaxclient.
   let timeoutMs: number | undefined;
   let regex = false;
-  if (flag === "--terminal-wait") {
-    if (after.includes("--regex")) {
+  const kept: string[] = [];
+  for (let i = 0; i < after.length; i++) {
+    const arg = after[i]!;
+    if (flag === "--terminal-wait" && arg === "--regex") {
       regex = true;
-      after = without(after, "--regex", 0);
+      continue;
     }
-    if (after.includes("--timeout")) {
-      const time = after[after.indexOf("--timeout") + 1];
+    if (flag === "--terminal-wait" && arg === "--timeout") {
+      const time = after[i + 1];
       if (!/^[0-9]+$/.test(time ?? "")) return { error: "Error: --timeout requires a number of milliseconds" };
       timeoutMs = Number(time);
-      after = without(after, "--timeout", 1);
+      i++;
+      continue;
     }
+    kept.push(arg);
   }
+  after = kept;
 
   // 5. A terminal flag left over is a second command.
   const leftover = after.find((arg) => TERMINAL_FLAGS.has(arg));

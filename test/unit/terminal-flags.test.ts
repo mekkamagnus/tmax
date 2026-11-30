@@ -121,6 +121,19 @@ describe("SPEC-365 — the terminal flags are read by the place of their values"
     expect(parsed(["--terminal-wait", "--timeout", "--regex", "--regex", "--timeout", "500"]).op).toEqual({
       op: "wait", id: "--timeout", pattern: "--regex", timeoutMs: 500, regex: true,
     });
+    // The number of the time is the token right after `--timeout`, in the order of the arguments:
+    // an option taken out first must not move another token into its place.
+    expect(refused(["--terminal-wait", "ID", "TEXT", "--timeout", "--regex", "500"])).toBe("Error: --timeout requires a number of milliseconds");
+    expect(refused(["--terminal-wait", "ID", "TEXT", "--timeout", "--regex"])).toBe("Error: --timeout requires a number of milliseconds");
+    expect(refused(["--terminal-wait", "ID", "TEXT", "--timeout", "--timeout", "500"])).toBe("Error: --timeout requires a number of milliseconds");
+    expect(parsed(["--terminal-wait", "ID", "TEXT", "--timeout", "500", "--regex"]).op).toEqual({ op: "wait", id: "ID", pattern: "TEXT", timeoutMs: 500, regex: true });
+    expect(parsed(["--terminal-wait", "ID", "TEXT", "--regex", "--timeout", "500"]).op).toEqual({ op: "wait", id: "ID", pattern: "TEXT", timeoutMs: 500, regex: true });
+    expect(parsed(["--terminal-wait", "ID", "TEXT", "--regex", "--regex", "--timeout", "500"]).op).toEqual({ op: "wait", id: "ID", pattern: "TEXT", timeoutMs: 500, regex: true });
+    // A token that is not an option comes back with the other flags of tmaxclient.
+    expect(parsed(["--terminal-wait", "ID", "TEXT", "--json", "--timeout", "500"])).toEqual({
+      rest: ["--json"],
+      op: { op: "wait", id: "ID", pattern: "TEXT", timeoutMs: 500, regex: false },
+    });
     // Before the command, an option of a wait is not one: it comes back with the other flags.
     expect(parsed(["--regex", "--terminal-wait", "ID", "TEXT"]).op).toEqual({ op: "wait", id: "ID", pattern: "TEXT", timeoutMs: undefined, regex: false });
     expect(parsed(["--regex", "--terminal-wait", "ID", "TEXT"]).rest).toEqual(["--regex"]);
