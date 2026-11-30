@@ -7,7 +7,7 @@
  */
 
 import type { EditorDispatchPort } from "./editor-dispatch-port.ts";
-import { keyToPtyBytes } from "./terminal-keys.ts';
+import { keyToPtyBytes } from "./terminal-keys.ts";
 
 // The table from a key to the bytes a terminal takes lives in terminal-keys.ts
 // (#365: one table for the keyboard and for the primitive). It is exported

@@ -102,7 +102,7 @@ export class TerminalManager {
   /** Create a new terminal (spawns $SHELL, or the command given, in a PTY). Returns the terminal ID. */
   createTerminal(opts?: CreateTerminalOptions): string {
     // Security: use random ID (not predictable counter) — see ADR-0195. A
-    // command other than $SHELL is #365 (ADR-0331): the terminal takes the
+    // command other than $SHELL is #365 (ADR-0334): the terminal takes the
     // command as an array, never through a shell.
     const id = `term-${crypto.randomUUID().slice(0, 8)}`;
     const size = this.defaultSize();

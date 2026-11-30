@@ -1,6 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { createStartedEditor } from "../helpers/editor-fixture.ts";
 import { runInScope } from "../../src/tlisp/evaluation-scope.ts";
+import type { Editor } from "../../src/editor/editor.ts";
 
 describe("#164 shell integration — (shell) callable from interpreter", () => {
   test("(shell) creates a terminal and returns its ID", async () => {
@@ -247,5 +248,100 @@ describe("SPEC-365 — shell-show, shell-close, and the owner", () => {
     const foreign = runInScope({ origin: "command", owner: "frame-9" }, () =>
       editor.getInterpreter().execute(`(shell-send "${id}" "FROM-FOREIGN")`));
     expect(foreign._tag).toBe("Left");
+  }, 20000);
+});
+
+// SPEC-365, landing 1: the primitives that wait and send a key, at the level
+// of the editor (C4 for the table, C6 for the wait at the level of the primitive).
+describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
+  /** What a result that is right holds (the value inside the T-Lisp value: a string, a number, an array of T-Lisp values, null for nil); a result that is left is thrown with its message. */
+  const lisp = (result: any): any => {
+    if (result?._tag !== "Right") throw new Error(`the evaluation is left: ${JSON.stringify(result?.left?.message ?? result)}`);
+    return result.right.value;
+  };
+  const message = (result: any): string => (result?._tag === "Left" ? result.left.message : "");
+  const numbers = (result: any): number[] => lisp(result).map((n: any) => n.value);
+  const screen = (lines: string[] | undefined): string =>
+    (lines ?? []).map((l) => l.replace(/\x1b\[[0-9;]*m/g, "").trimEnd()).join("\n");
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const shown = (editor: Editor): string =>
+    screen((editor.getEditorState() as unknown as { terminalLines?: string[] }).terminalLines);
+
+  /** Start the echo process (it prints what it receives, a row for a line) and wait until it says READY. */
+  async function echo(editor: Editor): Promise<string> {
+    const id = lisp(editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "stty -echo -isig; echo READY; exec cat -vet") "/tmp")'));
+    editor.getInterpreter().execute(`(shell-show "${id}")`);
+    const deadline = Date.now() + 10000;
+    while (!shown(editor).includes("READY") && Date.now() < deadline) {
+      await sleep(50);
+    }
+    expect(shown(editor)).toContain("READY");
+    return id;
+  }
+
+  test("shell-send-key sends a key as the keyboard does; a key nobody knows is an error and sends nothing", async () => {
+    const editor = await createStartedEditor("");
+    const id = await echo(editor);
+    // The keys come one by one, each ended with Enter: the process prints a row for a line.
+    for (const key of ["y", "Up", "Tab", "Escape", "C-c"]) {
+      expect(editor.getInterpreter().execute(`(shell-send-key "${id}" "${key}")`)._tag, key).toBe("Right");
+      editor.getInterpreter().execute(`(shell-send-key "${id}" "Enter")`);
+    }
+    // The process prints each line a moment after it receives it.
+    const expected = ["y$", "^[[A$", "^I$", "^[$", "^C$"];
+    const rowsOf = (): string[] => lisp(editor.getInterpreter().execute(`(shell-get-lines "${id}")`)).map((row: any) => row.value.trimEnd());
+    const deadline = Date.now() + 8000;
+    while (!expected.every((row) => rowsOf().includes(row)) && Date.now() < deadline) await sleep(50);
+    for (const row of expected) expect(rowsOf()).toContain(row);
+
+    const refused = editor.getInterpreter().execute(`(shell-send-key "${id}" "Not-A-Key")`);
+    expect(refused._tag).toBe("Left");
+    expect(message(refused)).toContain("Not-A-Key");
+    // A text is one character: two are no key.
+    expect(message(editor.getInterpreter().execute(`(shell-send-key "${id}" "ab")`))).toContain("No bytes");
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+  }, 20000);
+
+  test("shell-wait waits in an async-let; after the process ended it finds the row the screen keeps and says exited at once", async () => {
+    const editor = await createStartedEditor("");
+    const id = lisp(editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "printf LAST-WORDS") "/tmp")'));
+    await sleep(700);
+    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${id}")`))).toBe(false);
+
+    const began = Date.now();
+    const found = await editor.getInterpreter().executeAsync!(
+      `(async-let ((row (shell-wait "${id}" "LAST-WORDS" 20000)) (none (shell-wait "${id}" "never-came" 20000))) (list row none))`,
+    );
+    const [row, none] = lisp(found);
+    expect(row.value.map((n: any) => n.value)).toEqual([0, 0]);
+    expect(none.value).toBe("exited");
+    expect(Date.now() - began).toBeLessThan(5000);
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+  }, 20000);
+
+  test("shell-wait finds a row that comes later while the editor is free, and ends with timeout by its time", async () => {
+    const editor = await createStartedEditor("");
+    const id = await echo(editor);
+    const began = Date.now();
+    const waiting = editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${id}" "LATER-ROW" 8000))) row)`);
+    await sleep(150);
+    // The editor is free while the wait is open.
+    expect(lisp(editor.getInterpreter().execute("(+ 1 2)"))).toBe(3);
+    editor.getInterpreter().execute(`(shell-send "${id}" "LATER-ROW\\n")`);
+    expect(numbers(await waiting)).toEqual([1, 0]);
+    expect(Date.now() - began).toBeLessThan(8000);
+
+    const timedOut = await editor.getInterpreter().executeAsync!(`(async-let ((none (shell-wait "${id}" "never-came" 300))) none)`);
+    expect(lisp(timedOut)).toBe("timeout");
+    expect(message(editor.getInterpreter().execute(`(shell-wait "term-00000000" "x" 10)`))).toContain("No terminal");
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+  }, 20000);
+
+  test("outside an async-let the screen is looked at once and nothing is waited for", async () => {
+    const editor = await createStartedEditor("");
+    const id = await echo(editor);
+    expect(numbers(editor.getInterpreter().execute(`(shell-wait "${id}" "READY" 20000)`))).toEqual([0, 0]);
+    expect(lisp(editor.getInterpreter().execute(`(shell-wait "${id}" "never-came" 20000)`))).toBeNull();
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
   }, 20000);
 });

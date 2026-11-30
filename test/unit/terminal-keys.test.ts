@@ -7,7 +7,9 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { Either } from "../../src/utils/task-either.ts";
 import { keyToPtyBytes } from "../../src/editor/handlers/terminal-keys.ts";
+import { keyBytesOrError, keyName } from "../../src/editor/api/shell-ops.ts";
 
 describe("SPEC-365 — the bytes of a key", () => {
   test("a named key gives the bytes a terminal expects", () => {
@@ -50,5 +52,40 @@ describe("SPEC-365 — the bytes of a key", () => {
     expect(keyToPtyBytes("y ", "y ")).toBeNull();
     expect(keyToPtyBytes("F5", "\x1b[15~")).toBeNull();
     expect(keyToPtyBytes("S-Tab", "\x1b[Z")).toBeNull();
+  });
+});
+
+describe("SPEC-365 — the bytes of a key for the primitive shell-send-key", () => {
+  test("a key comes by its name or as keypress gives it: a control character is a name", () => {
+    expect(keyName("\r")).toBe("Enter");
+    expect(keyName("\n")).toBe("Enter");
+    expect(keyName("\x1b")).toBe("Escape");
+    expect(keyName("\x7f")).toBe("Backspace");
+    expect(keyName("\t")).toBe("Tab");
+    expect(keyName("\x03")).toBe("C-c");
+    expect(keyName("\x1a")).toBe("C-z");
+    expect(keyName("y")).toBe("y");
+    expect(keyName("Enter")).toBe("Enter");
+    expect(keyName("C-c")).toBe("C-c");
+  });
+
+  test("the primitive gives the bytes for every key the table knows, and an error for the others", () => {
+    const bytes = (key: string): string | undefined => {
+      const result = keyBytesOrError(key);
+      return Either.isRight(result) ? result.right : undefined;
+    };
+    expect(bytes("Enter")).toBe("\r");
+    expect(bytes("\r")).toBe("\r");
+    expect(bytes("Escape")).toBe("\x1b");
+    expect(bytes("Space")).toBeUndefined();
+    expect(bytes(" ")).toBe(" ");
+    expect(bytes("C-c")).toBe("\x03");
+    expect(bytes("Up")).toBe("\x1b[A");
+    expect(bytes("😀")).toBe("😀");
+    // No key, no bytes: nothing is invented.
+    expect(bytes("Not-A-Key")).toBeUndefined();
+    expect(bytes("ab")).toBeUndefined();
+    expect(bytes("")).toBeUndefined();
+    expect(bytes("C-\\")).toBeUndefined();
   });
 });

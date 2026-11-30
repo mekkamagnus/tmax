@@ -23,6 +23,7 @@ Individual work items organized by type: SPEC (features), BUG (defects), CHORE (
 | [SPEC-016-messages-emacs-parity.md](SPEC-016-messages-emacs-parity.md) | Emacs-Parity *Messages* Buffer | [ADR-0057](../adrs/ADR-0057-messages-buffer-observability.md), [ADR-0072](../adrs/ADR-0072-message-buffer-observability.md) |
 | [SPEC-017-website-docs.md](SPEC-017-website-docs.md) | Website Documentation Section | [ADR-0054](../adrs/ADR-0054-documentation-website.md), [ADR-0070](../adrs/ADR-0070-marketing-website.md) |
 | [SPEC-018-markdown-major-mode.md](SPEC-018-markdown-major-mode.md) | Markdown Major Mode | — |
+| [SPEC-365-terminal-calls.md](SPEC-365-terminal-calls.md) | Terminals and their calls (#365, part A of the hosting layer of RFC-042) | [ADR-0334](../adrs/ADR-0334-terminal-command-and-owner.md), [RFC-042](../rfcs/RFC-042-agent-aware-workspaces.md) |
 | [SPEC-019-demo-playbook-runner.md](SPEC-019-demo-playbook-runner.md) | Demo Playbook Runner | — |
 | [SPEC-001-daemon-tmux-observability.md](SPEC-001-daemon-tmux-observability.md) | Daemon/Tmux Observability | [ADR-0067](../adrs/ADR-0067-daemon-tmux-observability.md) |
 | [SPEC-002-ui-test-suite-expansion.md](SPEC-002-ui-test-suite-expansion.md) | Expanded UI Test Suite | [ADR-0018](../adrs/ADR-0018-ui-test-automation-file-based-ipc.md) |
