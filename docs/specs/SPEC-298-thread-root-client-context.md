@@ -330,7 +330,9 @@ primitive is used:
 - ONE READING: surely nothing at the path → absent; a folder that cannot be
   searched → unreadable; a file where a folder should be → unreadable; a
   dangling link at the record's name → unreadable; a file the editor may not
-  read → unusable.
+  read → unusable. (One test of this part passes at the commit that writes it, for
+  the wrong reason, and says so in its title: a path is no JSON, so the door
+  answers nil today where a text that holds no record must answer nil.)
 - THE FINDING OF ROUND 10, on the real paths: a sound record in a folder set
   to mode 0, under the current root and under an established root — the thread
   is unusable, the root lookup does not fall through, and after the access is
