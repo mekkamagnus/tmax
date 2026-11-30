@@ -618,6 +618,24 @@ describe("SPEC-365 — each result depends on its input", () => {
     editor.getInterpreter().execute(`(shell-close "${id}")`);
   }, 30000);
 
+  test("shell-wait refuses an empty pattern on both evaluators: an empty text is in every row and would say nothing", async () => {
+    const editor = await createStartedEditor("");
+    const id = await echo(editor);
+    await until(editor, id, (r) => r.includes("READY"));
+    // The sync evaluator.
+    const sync = editor.getInterpreter().execute(`(shell-wait "${id}" "" 100)`);
+    expect(sync._tag).toBe("Left");
+    expect(message(sync)).toContain("not empty");
+    // The async evaluator, in an async-let.
+    const async = await editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${id}" "" 100))) row)`);
+    expect(async._tag).toBe("Left");
+    expect(message(async)).toContain("not empty");
+    // The same terminal still waits for a pattern that is not empty.
+    const found = await editor.getInterpreter().executeAsync!(`(async-let ((row (shell-wait "${id}" "READY" 3000))) row)`);
+    expect(lisp(found).map((n: any) => n.value)).toEqual([0, 0]);
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+  }, 20000);
+
   test("shell-show of a terminal that does not exist, while one is shown: the frame keeps its mode, its terminal and its screen", async () => {
     const editor = await createStartedEditor("");
     const shownId = spawn(editor, ["-c", "printf SHOWN-ONE; exec sleep 60"]);

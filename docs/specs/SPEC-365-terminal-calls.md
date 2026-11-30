@@ -99,7 +99,7 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 | `shell-kill` `(ID)` | ends the process, behind `mayControlTerminal`; the terminal stays in the list. The process is asked to end the way a terminal that closes asks (SIGHUP; a shell saves its history and goes); a process that has not exited a second later is made to end (SIGKILL). The end is sure, and no signal ever follows a process that is gone (the door of every signal, below). Before, SIGTERM alone, which the shell of a user ignores: the flag said ended and the process ran on | changed |
 | `shell-forget` `(ID)` | ends the process as `shell-kill` does, and removes the terminal from the list | new |
 | `shell-get-lines` `(ID)` | as before | — |
-| `shell-wait` `(ID PATTERN TIMEOUT-MS)` | waits for a row that holds PATTERN as plain text; gives `(row column)`, or the reason as a string (`timeout`, `exited`). It waits in an `async-let` binding, as every primitive that waits. Anywhere else the screen is looked at once and nothing is waited for, and the answer is one of the same two: `(row column)` when the row is there; else `exited` when the process has ended and `timeout` when it has not. The screen is looked at before the question "has the process ended?": a row that an ended process left is found | new, async |
+| `shell-wait` `(ID PATTERN TIMEOUT-MS)` | waits for a row that holds PATTERN as plain text; gives `(row column)`, or the reason as a string (`timeout`, `exited`). An empty PATTERN is refused (an error, on both evaluators), as the call `terminal-wait` refuses it: an empty text is in every row, and a wait for it says nothing. It waits in an `async-let` binding, as every primitive that waits. Anywhere else the screen is looked at once and nothing is waited for, and the answer is one of the same two: `(row column)` when the row is there; else `exited` when the process has ended and `timeout` when it has not. The screen is looked at before the question "has the process ended?": a row that an ended process left is found | new, async |
 | `shell-mark-active` | tells the editor that the active terminal changed, so its memo is dropped | new |
 
 `spawn` of `src/core/pty.ts` takes a command and arguments already.
@@ -288,4 +288,10 @@ Each landing is graded whole, from its own round 1.
 | The test could not see the cancellation of the making-to-end: the handle of the test refused the signal, so taking the cancellation out left it green | a test observes a refusal downstream and so cannot see a request upstream that should never have been made | the handle of the test writes down every signal the manager asks for, before it looks at anything, and separately the ones it accepts; the tests assert what was asked |
 
 The rows are proved by six mutations on the final code (`GRADE/365/p1/mutation-door.txt`): the signal itself (4 rows red), the making-to-end (7), the record no longer asked at the door (2), a request no longer refused while an end is under way (3), the exit no longer dropping the making-to-end (1), a process whose exit is recorded asked again (2).
+
+**The decision of the user on the second stop (2026-12-01): fix it, with a new count of ten rounds.**
+
+**Landing 1, round b3: 8/10.** One finding: `shell-wait` refused an empty pattern, and the row of the spec did not say so. Narrowed, as recommended: an empty PATTERN is refused, as the call refuses it (section 5.2), and the tests of both evaluators and of the primitive prove it.
+
+**A new count of ten rounds starts here (rounds c1 to c10).**
 
