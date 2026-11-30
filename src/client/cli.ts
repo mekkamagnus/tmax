@@ -61,6 +61,14 @@ export const tuiChildArgs = (target: { socketPath?: string; workspaceTarget?: st
 export async function runTmaxClient(argv: string[]): Promise<void> {
   const args = argv;
 
+  // --as is read before anything else, help included: a wrong one stops the
+  // command with the code 1, whatever else is on the command line.
+  const asFlag = parseAsFlag(args, VALUE_FLAGS);
+  if (!asFlag.ok) {
+    console.error(asFlag.message);
+    process.exit(1);
+  }
+
   // Show help if requested
   if (args.includes('--help') || args.includes('-h')) {
     console.log(`
@@ -315,13 +323,8 @@ Examples:
     }
   }
 
-  // Parse --as: every one of them must name a kind. A wrong one stops the
-  // command before any request. The last one wins.
-  const asFlag = parseAsFlag(args, VALUE_FLAGS);
-  if (!asFlag.ok) {
-    console.error(asFlag.message);
-    process.exit(1);
-  }
+  // What was read at the start: a one-shot command is an agent unless the flag
+  // says a human. The last of the flag wins.
   asKind = asFlag.kind ?? 'agent';
   asGiven = asFlag.kind;
   asConsumed = asFlag.consumed;

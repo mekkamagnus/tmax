@@ -239,6 +239,12 @@ export const parseTuiArgs = (args: string[]): TuiArgs => {
 // working.
 export async function main() {
   const args = process.argv.slice(2);
+  const parsed = parseTuiArgs(args);
+  // A wrong --as stops the TUI before anything else, help included: it does not connect.
+  if (parsed.error !== undefined) {
+    console.error(parsed.error);
+    process.exit(1);
+  }
 
   if (args.includes("--help") || args.includes("-h")) {
     console.log(`
@@ -258,11 +264,7 @@ Requires a running tmax daemon. Start one with:
     process.exit(0);
   }
 
-  const { socketPath, workspaceId, clientKind, error } = parseTuiArgs(args);
-  if (error !== undefined) {
-    console.error(error);
-    process.exit(1);
-  }
+  const { socketPath, workspaceId, clientKind } = parsed;
 
   const remote = new RemoteEditor(socketPath, workspaceId, clientKind);
 

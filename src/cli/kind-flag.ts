@@ -26,10 +26,14 @@ export type AsFlag =
   };
 
 /**
- * Read every `--as` of a command line. Each one must be followed by one of the
- * two words; the last one wins, as the last of a repeated flag wins elsewhere.
- * After `--` nothing is a flag. A `--as` that is the value of a flag which
- * takes one (`-e --as …`) is that value and not a flag.
+ * Read every `--as` of a command line, by the role of each argument. An
+ * option takes the argument after it as its value, whatever that argument is:
+ * an option, `--`, or a word. So the value of a flag is never taken for a
+ * flag, and a flag is never taken for the value of something that is itself a
+ * value (`-e -w --as dog`: `-w` is the value of `-e`, and `--as` is a flag).
+ * Each `--as` must be followed by one of the two words; the last one wins, as
+ * the last of a repeated flag wins elsewhere. A `--` that stands as an option
+ * ends the options: after it nothing is a flag.
  * @param args - The arguments after the program
  * @param valueFlags - The flags of this command line that take the next argument as their value
  * @returns The kind and the indexes read, or the message of the first wrong flag
@@ -37,17 +41,22 @@ export type AsFlag =
 export const parseAsFlag = (args: readonly string[], valueFlags: readonly string[]): AsFlag => {
   let kind: ClientKind | undefined;
   const consumed = new Set<number>();
+  // Every argument that is the value of an option: not an option itself.
+  const values = new Set<number>();
   for (let index = 0; index < args.length; index++) {
-    if (args[index] === "--") break;
-    if (index > 0 && valueFlags.includes(args[index - 1]!)) continue;
-    if (args[index] !== "--as") continue;
-    const value = args[index + 1];
-    const named = readClientKind(value);
-    if (named === undefined) return { ok: false, message: AS_FLAG_ERROR };
-    kind = named;
-    consumed.add(index);
-    consumed.add(index + 1);
-    index += 1;
+    if (values.has(index)) continue;
+    const argument = args[index]!;
+    if (argument === "--") break;
+    if (argument === "--as") {
+      const named = readClientKind(args[index + 1]);
+      if (named === undefined) return { ok: false, message: AS_FLAG_ERROR };
+      kind = named;
+      consumed.add(index);
+      consumed.add(index + 1);
+      values.add(index + 1);
+    } else if (valueFlags.includes(argument)) {
+      values.add(index + 1);
+    }
   }
   return { ok: true, kind, consumed };
 };

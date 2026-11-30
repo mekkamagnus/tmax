@@ -24,8 +24,8 @@ export interface FrameFact {
   readonly id: string;
   /** The workspace of the frame. A frame without one is in the active workspace. */
   readonly workspaceId?: string;
-  /** Who the connection that made the frame said it was (decision 17). */
-  readonly clientKind: ClientKind;
+  /** Who the connection that made the frame said it was (decision 17). A frame without a mark counts as an agent. */
+  readonly clientKind?: ClientKind;
 }
 
 /**
@@ -175,13 +175,20 @@ export const entryOfRequest = (method: string, params: EntryParams | undefined, 
   if (entryClass === undefined) return undefined;
   const frame = frameOf(params, facts);
   const workspaceOfFrame = frame?.workspaceId ?? facts.activeWorkspaceId;
+  // A frame without a mark counts as an agent.
+  const frameOwner = (known: FrameFact): Owner => ({
+    kind: "frame",
+    frameId: known.id,
+    workspaceId: workspaceOfFrame,
+    clientKind: known.clientKind ?? "agent",
+  });
   const namesWorkspace = named(params?.workspaceId);
   // A workspace the request names, other than the one of the frame (or than
   // the active one, when no frame is found), is the owner, with no frame.
   const owner: Owner = namesWorkspace !== undefined && namesWorkspace !== workspaceOfFrame
     ? { kind: "workspace", workspaceId: namesWorkspace }
     : frame !== undefined
-      ? { kind: "frame", frameId: frame.id, workspaceId: workspaceOfFrame, clientKind: frame.clientKind }
+      ? frameOwner(frame)
       // No frame is found: the workspace it names, which here is the active one.
       : { kind: "workspace", workspaceId: workspaceOfFrame };
   return {
@@ -206,8 +213,14 @@ const originOf = (method: string): EvaluationOrigin =>
  */
 const whoQueued = (params: EntryParams | undefined, facts: EntryFacts): ClientKind =>
   readClientKind(params?.clientKind)
-  ?? (facts.connectionFrameId !== undefined && facts.connectionFrameId !== null ? facts.frames.get(facts.connectionFrameId)?.clientKind : undefined)
+  ?? markOfConnection(facts)
   ?? "agent";
+
+/** The mark of the frame of the connection, when there is one and it has a mark. */
+const markOfConnection = (facts: EntryFacts): ClientKind | undefined =>
+  facts.connectionFrameId !== undefined && facts.connectionFrameId !== null
+    ? facts.frames.get(facts.connectionFrameId)?.clientKind
+    : undefined;
 
 /**
  * Give the handshake (`connect-frame`) its entry. It is not one of the 25
@@ -233,14 +246,18 @@ export const entryOfHandshake = (workspaceId: string, params: EntryParams | unde
  * @param activeWorkspaceId - The workspace that is active
  * @returns The entry
  */
-export const entryOfCleanup = (frame: FrameFact, activeWorkspaceId: string): Entry => ({
-  owner: {
-    kind: "frame",
-    frameId: frame.id,
-    workspaceId: frame.workspaceId ?? activeWorkspaceId,
-    clientKind: frame.clientKind,
-  },
-  entryClass: "workspace",
-  identity: { origin: "rpc", method: CLEANUP },
-  queuedBy: frame.clientKind,
-});
+export const entryOfCleanup = (frame: FrameFact, activeWorkspaceId: string): Entry => {
+  // A frame without a mark counts as an agent.
+  const clientKind = frame.clientKind ?? "agent";
+  return {
+    owner: {
+      kind: "frame",
+      frameId: frame.id,
+      workspaceId: frame.workspaceId ?? activeWorkspaceId,
+      clientKind,
+    },
+    entryClass: "workspace",
+    identity: { origin: "rpc", method: CLEANUP },
+    queuedBy: clientKind,
+  };
+};

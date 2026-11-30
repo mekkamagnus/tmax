@@ -174,6 +174,13 @@ describe("T1: the clients say what they are (CC8, CC9, CC11)", () => {
     expect(read(["--", "--as", "dog"])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
     // The value of a flag that takes one is that value, and not a flag.
     expect(read(["-e", "--as", "human"])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
+    // But the value of a flag is not a flag: what follows it is read as an option again.
+    expect(read(["-e", "-e", "--as", "dog"])).toEqual({ ok: false, message: AS_FLAG_ERROR });
+    expect(read(["-e", "--", "--as", "dog"])).toEqual({ ok: false, message: AS_FLAG_ERROR });
+    expect(read(["-e", "-e", "--as", "human"])).toEqual({ ok: true, kind: "human", consumed: new Set([2, 3]) });
+    expect(read(["-e", "--", "--as", "human"])).toEqual({ ok: true, kind: "human", consumed: new Set([2, 3]) });
+    // A `--` that is the value of a flag does not end the options.
+    expect(read(["-e", "--", "file.txt"])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
     // A wrong one, wherever it stands, is refused: none, a word that is no kind, another option in its place.
     for (const wrong of [
       ["--as"], ["--as", "dog"], ["--as", "--ping"], ["--as", "HUMAN"], ["--as", "-"],
@@ -252,4 +259,32 @@ describe("T1: the clients say what they are (CC8, CC9, CC11)", () => {
       await standIn.close();
     }
   }, 180_000);
+
+  test("CC9: help does not come before the flag: a wrong --as stops the command with the code 1, help included", async () => {
+    const standIn = await recordingServer();
+    try {
+      // The client CLI by itself, the TUI child by itself, and the launcher: in both orders.
+      for (const [entry, args] of [
+        ["bin/tmaxclient", ["--help", "--as", "dog"]],
+        ["bin/tmaxclient", ["--as", "dog", "--help"]],
+        ["bin/tmaxclient", ["-h", "--as", "dog"]],
+        ["src/client/tui-client.ts", ["--help", "--as", "dog"]],
+        ["src/client/tui-client.ts", ["--as", "dog", "-h"]],
+      ] as const) {
+        const run = await runProgram(entry, [...args], standIn.socketPath);
+        expect([entry, args.join(" "), run.code, /--as requires 'human' or 'agent'/.test(run.stderr)]).toEqual([entry, args.join(" "), 1, true]);
+      }
+      for (const args of [["--help", "--as", "dog"], ["--as", "dog", "--help"]]) {
+        const run = await runTmax(args, standIn.socketPath);
+        expect([args.join(" "), run.code]).toEqual([args.join(" "), 1]);
+      }
+      // Help by itself still exits with the code 0.
+      expect((await runProgram("bin/tmaxclient", ["--help"], standIn.socketPath)).code).toBe(0);
+      expect((await runProgram("src/client/tui-client.ts", ["--help"], standIn.socketPath)).code).toBe(0);
+      expect((await runTmax(["--help"], standIn.socketPath)).code).toBe(0);
+      expect(standIn.asked).toHaveLength(0);
+    } finally {
+      await standIn.close();
+    }
+  }, 240_000);
 });
