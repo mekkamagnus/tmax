@@ -41,8 +41,9 @@ A reading of a name can never settle it: between two readings another hand
 can replace the file, or a folder of it, and put it back. Every caller that
 reads, then writes, keeps the gap — however many readings are added. What
 removes the gap is a primitive in which the reading and the write are one
-call on one open file: the operating system hands back the object that was
-opened, and the bytes go into that object. **That is why the class has one
+call of the door on one open file — not one call of the operating system, but
+one call that nothing can come between: the operating system hands back the
+object that was opened, and the bytes go into that object. **That is why the class has one
 door: a caller can no longer write "after a check"; it can only ask the door,
 and the door checks.**
 
@@ -133,6 +134,30 @@ every byte written — through that open file.
   does not unlink it as a clean-up, because the name may be someone else's by
   then.
 
+**The table of the door's answers.** Every call that fails is said by name,
+with what the system answered. For each call of the door, the answer is:
+
+| The call, and what happened | The answer |
+|---|---|
+| The open fails: nothing is at the path; a link is at the last segment; with `"new"`, something is there; the path is a folder or a pipe | `not-written`: `no-such-file`, `link`, `exists`, `not-a-file` |
+| The open fails for any other reason | `not-written`: `cannot-open`, with the system's words |
+| A write: the reading of the open file fails, or it is another object or not a file | `not-written`: `not-done`, or `not-the-same-file`, or `not-a-file`. With `"new"` the file was made: `failed`, `write-failed` |
+| A write: the truncation or a write call fails | `failed`, `write-failed` — which call, and the system's words |
+| A write: the reading after the write, or the setting of the bits, fails | `failed`, `mode-failed` — which call, and the system's words |
+| A write: the bits are still not as they must be, or the length is not the change's | `failed`, `mode-failed` or `write-failed` — what was read, and what was wanted |
+| A write: the open file is closed, and the close fails | After `written`: `failed`, `write-failed`. After any other answer: that answer stands |
+| A removal: the entry is another object, or not a file | `not-written`: `not-the-same-file`, or `not-a-file` |
+| A removal: the reading of the link, of the open file, of the name of the move, or the drawing of the name fails; a name that is taken gets another | `not-written`: `not-done`, with the system's words |
+| A removal: the move fails — `ENOENT` too, which does not say which part of the path is absent | `not-written`: `not-done`, with the system's words |
+| A removal: what was moved is another object; the link back fails | `failed`, `remove-failed`: the door's name, and the system's words |
+| A removal: what was moved cannot be read | It goes back. Linked back: `failed`, `remove-failed` — the door's name and the reading's error. The link back, or the removal of the door's own name, fails: `failed` with that call too |
+| A removal: the delete at the door's name fails | `failed`, `remove-failed` — the door's name, and the system's words |
+| A change that names a file: its open, its reading, its close fails | an error of the evaluation, before anything is asked of the path; when its read and its close both fail, the read's error is the one said |
+| The handle a removal only read with is closed, and the close fails | not reported: nothing of the entry depends on it |
+
+When several calls fail on one way, every failure is said; the first is
+never hidden by the last.
+
 A wrong ARGUMENT is not an answer: it is an error of the evaluation. Every
 argument is checked — the count, the path, the shape of the change, the
 identity, the mode, and what they ask of each other — before any file is read
@@ -140,11 +165,6 @@ for the change. No failure of a call of the door escapes as an exception: a
 call that throws anything (an error, `null`, a bare word) is one of the three
 answers, or an error of the evaluation for a change that names a file that
 cannot be read or closed.
-
-A wrong ARGUMENT is not an answer: it is an error of the evaluation. Every
-argument is checked — the count, the path, the shape of the change, the
-identity, the mode, and what they ask of each other — before any file is read
-for the change.
 
 **A removal — a stated limit.** Decided by the user on 2026-12-01: the gate
 lands with this limit written down. A NAME is removed, not a file, and the
@@ -188,11 +208,12 @@ step. Witnesses show each window (`THE LIMIT BEFORE THE MOVE, shown`; `THE
 LIMIT of a removal, shown`; `THE LIMIT after a put-back, shown`; `THE LIMIT
 AT THE LINK OF A PUT-BACK, shown`); the spec claims no more than they pin.
 
-Every failure of a call is an answer. Before anything moved it is
-`not-written` with `not-done` (nothing of the entry was changed). After the
-move it is `failed`: the answer says which call failed and the name the door
-used. What stands at that name when the caller looks is not the door's to
-know.
+Every failure of a call is an answer, as the table above says. While nothing
+has moved it is `not-written` — `not-done` for a call that fails, nothing of
+the entry having been changed (the open keeps its own reasons). After the
+move it is `failed`: the answer says which call failed, what the system
+answered, and the name the door used. What stands at that name when the
+caller looks is not the door's to know.
 
 **`file-stat` with a second argument `t`** reads the entry itself — a link is
 not followed, and the identity is the link's own. Without it `file-stat` is
@@ -335,6 +356,17 @@ rounds (the rule of the user of 2026-11-30):
   else is left); the same for a link (the drawing of its name, its own
   identity that cannot be read: `not-done`, never another object); a folder
   that may not be written (skipped, not passed, as root).
+- **THE TABLE** (`THE TABLE, a write` — seven rows; `THE TABLE, a removal` —
+  four before the move and four after it): each row drives one branch with a
+  spy that throws at one call, is shown to have thrown, and asserts the
+  answer the table above gives, word for word — which call failed, what the
+  system answered, the door's name — and what stands on disk. Covered there
+  and nowhere else: the truncation failing; the reading after the setting
+  failing; a close that fails after a change that ended, and after a refusal;
+  a made file whose reading fails; a move that fails with `ENOENT`; a moved
+  entry that cannot be read AND whose link back fails, or whose door name
+  cannot be removed (both failures said); the read handle's close failing
+  after a refusal and after a change (not reported).
 - **The limits, shown** (each witness asserts that its intervention
   happened, where it happened, and what stands after): **THE LIMIT BEFORE
   THE MOVE, shown**; **THE LIMIT of a removal, shown**; **THE LIMIT after a

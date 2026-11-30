@@ -704,6 +704,9 @@ const notWritten = (reason: NotWrittenReason, detail = ""): Refusal => ({ kind: 
 const failed = (reason: "write-failed" | "mode-failed" | "remove-failed", error: unknown): Refusal =>
   ({ kind: "failed", reason, detail: errorText(error) });
 
+/** The words of a call of the door that failed: which call, and what the system answered. */
+const callFailed = (call: string, error: unknown): string => `${call} failed: ${errorText(error)}`;
+
 /** The words of an error of the file system, as the door repeats them. */
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -739,7 +742,7 @@ function openRefusal(error: unknown): Refusal {
   if (code === "EISDIR" || code === "ENXIO") {
     return notWritten("not-a-file");
   }
-  return notWritten("cannot-open", errorText(error));
+  return notWritten("cannot-open", callFailed("the open", error));
 }
 
 /**
@@ -793,24 +796,98 @@ const MAKE_NEW = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_E
 const READ_NOFOLLOW = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
 
 /**
- * The identity of the ENTRY at a path — the entry itself, a link is not
- * followed (SPEC-345: a link is an object of its own, with its own identity).
+ * The reading of the identity of the ENTRY at a path — the entry itself, a
+ * link is not followed (SPEC-345: a link is an object of its own, with its
+ * own identity). A reading that fails keeps its error: the door says which
+ * call failed, and never turns a failure into another answer.
  * @param path - The path
- * @returns "<dev>:<ino>", "" when the file system gives none, null when the path cannot be asked about the object
+ * @returns The identity ("" when the file system gives none), or the error
  */
-export function fileEntryObjectId(path: string): string | null {
+function readEntry(path: string): { id: string; error: null } | { id: null; error: unknown } {
   try {
-    return objectIdOf(fs.lstatSync(path, { bigint: true }));
-  } catch {
-    return null;
+    return { id: objectIdOf(fs.lstatSync(path, { bigint: true })), error: null };
+  } catch (error) {
+    return { id: null, error };
   }
 }
 
 /**
+ * The identity of the ENTRY at a path, or null when the path cannot be asked
+ * about the object.
+ * @param path - The path
+ * @returns "<dev>:<ino>", "" when the file system gives none, null when the path cannot be asked about the object
+ */
+export function fileEntryObjectId(path: string): string | null {
+  return readEntry(path).id;
+}
+
+
+
+/**
+ * The change of a file that was opened as asked: truncate, write every byte,
+ * and read the open file once more at the end — its permission bits and its
+ * length. Nothing here escapes: a change that began and failed is said —
+ * which call, and what the system answered — never reported as written.
+ * @param handle - The open file
+ * @param id - Its identity
+ * @param bytes - The bytes that replace the file's
+ * @param mode - The mode asked for, or null
+ * @param modeHad - The permission bits of the file before the write
+ * @returns What the door answers
+ */
+function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | null, modeHad: bigint): DoorAnswer {
+  try {
+    fs.ftruncateSync(handle, 0);
+  } catch (error) {
+    return failed("write-failed", new Error(callFailed("the truncation", error)));
+  }
+  try {
+    writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
+  } catch (error) {
+    return failed("write-failed", new Error(callFailed("the write", error)));
+  }
+  // A system takes the set-user-ID and set-group-ID bits from a file it saw
+  // written, and the write may have changed others. So the bits are read
+  // again THROUGH THE OPEN FILE after the last byte: what is not as it must
+  // be is set back through the same open file, and read once more. The last
+  // of these readings also gives the file's length. "written" is said only
+  // when both are as they must be at that reading.
+  const wanted = bitsWanted(modeHad, mode);
+  const seen = (): { bits: number; size: bigint } => {
+    const stat = fs.fstatSync(handle, { bigint: true });
+    return { bits: permissionBits(stat.mode), size: stat.size };
+  };
+  try {
+    let last = seen();
+    if (last.bits !== wanted) {
+      try {
+        fs.fchmodSync(handle, wanted);
+      } catch (error) {
+        return failed("mode-failed", new Error(callFailed("the setting of the permission bits", error)));
+      }
+      last = seen();
+      if (last.bits !== wanted) {
+        return failed("mode-failed", new Error(`the file's permission bits are ${octal(last.bits)} after the write, not ${octal(wanted)} as they must be`));
+      }
+    }
+    if (last.size !== BigInt(bytes.length)) {
+      return failed("write-failed", new Error(`the open file reports ${last.size} bytes after the write, not ${bytes.length} as the change asked`));
+    }
+  } catch (error) {
+    return failed("mode-failed", new Error(callFailed("the reading after the write", error)));
+  }
+  return { kind: "written", id };
+}
+
+
+
+
+/**
  * Write a file through the file that is OPENED, in one call (SPEC-345). The
- * path is opened without following a link in its last segment; the identity is
- * read from THAT open file; nothing is truncated or written before it is the
- * one asked for; then every byte, or an error.
+ * path is opened without following a link in its last segment; the identity
+ * is read from THAT open file; nothing is truncated or written before it is
+ * the one asked for; then every byte, or an error. Each call that fails is
+ * said by name, with what the system answered.
  * @param path - The path
  * @param bytes - The bytes that replace the file's
  * @param identity - The identity asked for
@@ -833,71 +910,24 @@ function writeThrough(path: string, bytes: Buffer, identity: string, mode: numbe
     const opened = askedFile(stat, identity);
     answer = opened.refusal === null
       ? changeOpened(handle, opened.id, bytes, mode, stat.mode)
-      : began ? failed("write-failed", new Error(`the file was made and may not be changed (${opened.refusal.reason})`)) : opened.refusal;
+      : began ? failed("write-failed", new Error(`the file was made, and may not be changed (${opened.refusal.reason})`)) : opened.refusal;
   } catch (error) {
-    // Only the question about the open file can end here.
-    answer = began ? failed("write-failed", new Error(`the file was made and could not be asked about: ${errorText(error)}`))
-      : notWritten("cannot-open", errorText(error));
+    // Only the question about the open file can end here: nothing of the file was changed.
+    answer = began
+      ? failed("write-failed", new Error(`the file was made, and ${callFailed("the reading of the open file", error)}`))
+      : notWritten("not-done", callFailed("the reading of the open file", error));
   }
   try {
     fs.closeSync(handle);
   } catch (error) {
+    // A close that fails after another answer does not replace it; after a
+    // change that ended it does — the file is not reported as written.
     if (answer.kind === "written") {
-      answer = failed("write-failed", error);
+      answer = failed("write-failed", new Error(callFailed("the close of the open file", error)));
     }
   }
   return answer;
 }
-
-/**
- * The change of a file that was opened as asked: truncate, write every byte,
- * and read the open file once more at the end — its permission bits and its
- * length. Nothing here escapes: a change that began and failed is said,
- * never reported as written.
- * @param handle - The open file
- * @param id - Its identity
- * @param bytes - The bytes that replace the file's
- * @param mode - The mode asked for, or null
- * @param modeHad - The permission bits of the file before the write
- * @returns What the door answers
- */
-function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | null, modeHad: bigint): DoorAnswer {
-  try {
-    fs.ftruncateSync(handle, 0);
-    writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
-  } catch (error) {
-    return failed("write-failed", error);
-  }
-  // A system takes the set-user-ID and set-group-ID bits from a file it saw
-  // written, and the write may have changed others. So the bits are read
-  // again THROUGH THE OPEN FILE after the last byte: what is not as it must
-  // be is set back through the same open file, and read once more. The last
-  // of these readings also gives the file's length. "written" is said only
-  // when both are as they must be at that reading.
-  const wanted = bitsWanted(modeHad, mode);
-  const seen = (): { bits: number; size: bigint } => {
-    const stat = fs.fstatSync(handle, { bigint: true });
-    return { bits: permissionBits(stat.mode), size: stat.size };
-  };
-  try {
-    let last = seen();
-    if (last.bits !== wanted) {
-      fs.fchmodSync(handle, wanted);
-      last = seen();
-      if (last.bits !== wanted) {
-        return failed("mode-failed", new Error(`the file's permission bits are ${octal(last.bits)} after the write, not ${octal(wanted)} as they must be`));
-      }
-    }
-    if (last.size !== BigInt(bytes.length)) {
-      return failed("write-failed", new Error(`the open file reports ${last.size} bytes after the write, not ${bytes.length} as the change asked`));
-    }
-  } catch (error) {
-    return failed("mode-failed", error);
-  }
-  return { kind: "written", id };
-}
-
-
 
 /**
  * Remove the entry at a path only when it is the object the identity names
@@ -927,8 +957,11 @@ function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | 
  * so finding it in time is hard — not impossible.
  * The answers: while nothing has moved, a call that fails is "not-done" —
  * nothing of the entry was changed. After the move, a call that fails is
- * "failed": the door says which call it made and at what name — what stands
- * there when the caller reads it is not the door's to know.
+ * "failed": the door says which call failed, what the system answered, and
+ * the name it used — and keeps every failure it met on the way. What stands
+ * at that name when the caller reads it is not the door's to know. The
+ * handle the door only read with is closed at the end; its close is not
+ * reported: nothing of the entry depends on it.
  * @param path - The path
  * @param identity - The object that must be there
  * @returns What the door answers
@@ -941,20 +974,20 @@ function removeThrough(path: string, identity: string): DoorAnswer {
     if (errorCode(error) !== "ELOOP") {
       return openRefusal(error);
     }
-    // A link: its own identity, read before the move. A reading that does
-    // not answer is no answer — never "another object".
-    const own = fileEntryObjectId(path);
-    if (own === null) {
-      return notWritten("not-done", "the entry cannot be asked about: nothing was moved");
+    // A link: its own identity, read before the move. A reading that fails
+    // is no answer — never "another object".
+    const own = readEntry(path);
+    if (own.error !== null) {
+      return notWritten("not-done", callFailed("the reading of the link", own.error));
     }
-    if (own !== identity) {
+    if (own.id !== identity) {
       return notWritten("not-the-same-file");
     }
     try {
       return removeMoved(path, identity);
     } catch (error) {
       // Only the drawing of the name can end here: nothing was moved.
-      return notWritten("not-done", errorText(error));
+      return notWritten("not-done", callFailed("the drawing of the name of the move", error));
     }
   }
   let answer: DoorAnswer;
@@ -965,19 +998,19 @@ function removeThrough(path: string, identity: string): DoorAnswer {
         answer = removeMoved(path, opened.id);
       } catch (error) {
         // Only the drawing of the name can end here: nothing was moved.
-        answer = notWritten("not-done", errorText(error));
+        answer = notWritten("not-done", callFailed("the drawing of the name of the move", error));
       }
     } else {
       answer = opened.refusal;
     }
   } catch (error) {
     // Only the question about the open file can end here: nothing was moved.
-    answer = notWritten("not-done", `the open file could not be asked about: ${errorText(error)}`);
+    answer = notWritten("not-done", callFailed("the reading of the open file", error));
   }
   try {
     fs.closeSync(handle);
   } catch {
-    /* a handle that only read has nothing to lose */
+    /* a handle that only read has nothing to lose: its close is not reported */
   }
   return answer;
 }
@@ -1009,7 +1042,7 @@ function removeMoved(path: string, id: string): DoorAnswer {
       // Nothing is at that name. Any other answer (a folder that may not be
       // asked) is not permission to move: it is said.
       if (errorCode(error) !== "ENOENT") {
-        return notWritten("not-done", errorText(error));
+        return notWritten("not-done", callFailed("the reading of the name of the move", error));
       }
       break;
     }
@@ -1017,36 +1050,46 @@ function removeMoved(path: string, id: string): DoorAnswer {
   try {
     fs.renameSync(path, held);
   } catch (error) {
-    return errorCode(error) === "ENOENT" ? notWritten("no-such-file") : notWritten("not-done", errorText(error));
+    // A move that failed moved nothing. ENOENT is not "the entry is gone":
+    // it does not say which part of the path is absent.
+    return notWritten("not-done", callFailed("the move", error));
   }
-  const moved = fileEntryObjectId(held);
-  if (moved === id) {
+  const reading = readEntry(held);
+  if (reading.error === null && reading.id === id) {
     try {
       fs.unlinkSync(held);
     } catch (error) {
-      return failed("remove-failed", new Error(`the door moved the file to ${held} and could not delete it there: ${errorText(error)}`));
+      return failed("remove-failed", new Error(`the door moved the file to ${held}, and the delete there failed: ${errorText(error)}`));
     }
     return { kind: "written", id };
   }
   // Not the object asked for — or not to be read: it goes back, and only if
   // nothing stands at the path now.
+  const why = reading.error === null
+    ? "another object stood at the path"
+    : `the door could not read it there (${errorText(reading.error)})`;
   try {
     fs.linkSync(held, path);
   } catch (error) {
-    return failed("remove-failed", new Error(`the door moved what stood at the path to ${held} and could not link it back: ${errorText(error)}`));
+    // Both are said: what was wrong with the entry, and the call that failed now.
+    return failed("remove-failed", new Error(`${why}; the door moved it to ${held} and could not link it back: ${errorText(error)}`));
   }
-  // The entry is where it was, with its bytes and its identity; its change
-  // time, and its folder's, were touched by the move — said in the detail.
-  let answer: DoorAnswer = moved === null
-    ? failed("remove-failed", new Error("the door moved the entry and could not ask about it there; it linked it back"))
-    : notWritten("not-the-same-file", "another object stood at the path: it was moved away and linked back; its change time and its folder's were touched");
+  // Linked back. Another object: nothing of it was deleted, and its touched
+  // change time is said. An entry that could not be read is a change that
+  // began and could not end as asked — failed, with the name and the error.
+  let answer: DoorAnswer = reading.error === null
+    ? notWritten("not-the-same-file", `${why}: the door moved it away and linked it back; its change time and its folder's were touched`)
+    : failed("remove-failed", new Error(`the door moved the entry to ${held}, ${why}, and linked it back`));
   try {
     fs.unlinkSync(held);
   } catch (error) {
-    answer = failed("remove-failed", new Error(`the door linked the entry back and could not remove its own name ${held}: ${errorText(error)}`));
+    // Both are said: what was wrong with the entry, and the call that failed now.
+    answer = failed("remove-failed", new Error(`${why}; the door linked it back, and could not remove its own name ${held}: ${errorText(error)}`));
   }
   return answer;
 }
+
+
 
 
 

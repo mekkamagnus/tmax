@@ -90,7 +90,10 @@ describe("T-Lisp async primitives", () => {
   // through the file its identity was read from. The door answers a list on
   // every path — a refusal is an answer, not an error of the evaluation — and
   // file-stat with t reads the entry itself.
-  test("file-write-as in async mode: written through the file asked for; another object and a link are answers, and nothing is written", async () => {
+  // Its time budget is 30 s, not the default 5: the test awaits the evaluator
+  // several times, and in a group run under a load of 30 from other tabs it
+  // took more than 5 s — and passed alone and with a wider budget.
+  test("file-write-as in async mode: written through the file asked for; another object and a link are answers, and nothing is written", { timeout: 30_000 }, async () => {
     const dir = makeTempDir();
     const file = path.join(dir, "door.txt");
 
