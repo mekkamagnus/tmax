@@ -79,7 +79,7 @@ RFC-001 (TRT framework) is implemented across five sequentially-dependent specs.
 | [BUG-21-adw-test-typecheck-errors.md](BUG-21-adw-test-typecheck-errors.md) | Pre-existing `typecheck:test` errors block the full suite | — |
 | [BUG-22-headed-tui-input-order.md](BUG-22-headed-tui-input-order.md) | Headed TUI input chunks execute out of order | — |
 | [BUG-23-visual-line-select.md](BUG-23-visual-line-select.md) | `V` (visual line mode) does not highlight or select a full line | [SPEC-067](SPEC-067-vim-parity-implementation.md) |
-| [SPEC-298-thread-root-client-context.md](SPEC-298-thread-root-client-context.md) | #298 fikra thread roots resolve from the client's working context (incl. the round-5 residuals: parent-before-read; unloaded-thread record lookup) | [ADR-0292](../adrs/ADR-0292-fikra-thread-root-client-context.md), [ADR-0329](../adrs/ADR-0329-thread-record-root-lookup.md) |
+| [SPEC-298-thread-root-client-context.md](SPEC-298-thread-root-client-context.md) | #298 fikra thread roots resolve from the client's working context (incl. the round-5 residuals: parent-before-read; unloaded-thread record lookup) | [ADR-0292](../adrs/ADR-0292-fikra-thread-root-client-context.md), [ADR-0331](../adrs/ADR-0331-thread-record-root-lookup.md) |
 
 ## Chores
 

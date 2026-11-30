@@ -1,4 +1,4 @@
-# ADR-0329 — fikra thread records: where an unloaded thread is read from, and what the loader may do to a record
+# ADR-0331 — fikra thread records: where an unloaded thread is read from, and what the loader may do to a record
 
 **Issue:** #298 (round-5 residuals) · **Spec:** [SPEC-298](../specs/SPEC-298-thread-root-client-context.md)
 **Status:** accepted · **Date:** 2026-11-24 · Extends ADR-0292, and amends one of its rules
