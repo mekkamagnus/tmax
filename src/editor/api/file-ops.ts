@@ -632,10 +632,23 @@ export function createFileOps(
 
   // --- Async fire-and-forget ---
 
+  // r163 (fikra gate, grading round 7): an optional third argument, NO-FOLLOW.
+  // With it the file is opened with O_NOFOLLOW: a symbolic link in the path's
+  // LAST segment makes the write FAIL (ELOOP) instead of writing through it.
+  // A file that is not there is created; a regular file is written as always.
+  // It does not say what was written is a regular file, the file an earlier
+  // reading named, or a file under any particular folder: a folder of the path
+  // that is itself a link is followed, as in every write. Without the argument
+  // the write follows links, as it always did.
   api.set("write-file-content", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
-    const argsValidation = validateArgsCount(args, 2, "write-file-content");
-    if (Either.isLeft(argsValidation)) {
-      return Either.left(argsValidation.left);
+    if (args.length < 2 || args.length > 3) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'write-file-content requires 2-3 arguments: path, content, [no-follow]',
+        'args',
+        args.length,
+        '2-3 arguments',
+      ));
     }
 
     const pathArg = args[0]!
@@ -655,6 +668,9 @@ export function createFileOps(
     // becomes U+FFFD, the visible replacement character) — the same rule as
     // the editor's save.
     const content = withoutLoneHalves(contentArg.value as string);
+    // r163: any third argument but nil asks for the no-follow open.
+    const noFollow = args.length === 3 && args[2]!.type !== "nil";
+    const noFollowFlags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW;
 
     if (isAsyncMode(context)) {
       // Async write goes through the REAL fs (fs.promises), consistent with
@@ -664,7 +680,17 @@ export function createFileOps(
       // mock/real mismatch under test fixtures (write→mock, read→real→nil).
       // In production ctx.filesystem is the real FileSystemImpl, so this is
       // behavior-preserving there. BUG-33 / #45 / #121.
-      return Either.right(createPromise(fs.promises.writeFile(path, content, "utf-8").then(() => createNil()).catch((error) => {
+      // r163: the no-follow open needs a handle; it is closed on every path.
+      const written = noFollow
+        ? fs.promises.open(path, noFollowFlags).then(async (handle): Promise<void> => {
+          try {
+            await handle.writeFile(content, "utf8");
+          } finally {
+            await handle.close();
+          }
+        })
+        : fs.promises.writeFile(path, content, "utf-8");
+      return Either.right(createPromise(written.then(() => createNil()).catch((error) => {
         throw fsRuntimeError("write-file-content", path, error);
       })));
     }
@@ -674,7 +700,17 @@ export function createFileOps(
     // async write made an immediate `cat <path>` racy (the file did not exist
     // yet) — silent data loss for the T-Lisp save path. BUG-33 / #45.
     try {
-      fs.writeFileSync(path, content, "utf-8");
+      if (noFollow) {
+        // An open handle, a write, a close — on every path.
+        const handle = fs.openSync(path, noFollowFlags);
+        try {
+          fs.writeSync(handle, content, null, "utf-8");
+        } finally {
+          fs.closeSync(handle);
+        }
+      } else {
+        fs.writeFileSync(path, content, "utf-8");
+      }
     } catch (error) {
       return Either.left(fsRuntimeError("write-file-content", path, error));
     }

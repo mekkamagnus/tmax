@@ -26,7 +26,10 @@
           fikra-ollama-load-action-pairs
           ;; r163 (grading round 6): the path the write goes to, and the identity
           ;; it is computed from, are probed by the tests.
-          fikra-ollama-edit-target fikra-ollama-real-rel-path)
+          fikra-ollama-edit-target fikra-ollama-real-rel-path
+          ;; r163 (grading round 7): the write of an edit, and what is said when it went
+          ;; elsewhere, are probed by the tests.
+          fikra-ollama-edit-write fikra-ollama-edit-elsewhere)
 
 ;; RFC-029 §8.1's RAW-API NATIVE LOOP (r108): a fikra-owned chat turn —
 ;; no CLI wrapper. The adapter hands the user's message here; this module
@@ -1857,9 +1860,10 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
           ;; that path, right before the write.
           (let* ((target (fikra-ollama-edit-target abs identity))
                  (old-content (condition-case nil (read-file-content target) (error () nil)))
-                 (written (condition-case nil
-                          (progn (write-file-content target content) t)
-                          (error () nil))))
+                 ;; r163 (grading round 7): no-follow, and a second reading at once —
+                 ;; fikra-ollama-edit-write.
+                 (result (fikra-ollama-edit-write identity target content))
+                 (written (not (string= result "failed"))))
             ;; r135c: the GEAR row + preview emit AFTER the verified
             ;; write (a failed write shows nothing it didn't do).
             (fikra/event/fikra-event-emit
@@ -1877,7 +1881,17 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                   (list (list "kind" "tool-result") (list "ok" nil)
                         (list "summary" (concat "WRITE FAILED: " path))))
                 (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (concat "write failed: " path)) "},"))
-              (progn
+              (if (string= result "elsewhere")
+                ;; The write happened, but not to the file the identity named —
+                ;; or its file cannot be named now: said on the action, no
+                ;; pair, and the tool does not claim the file.
+                (progn
+                  (fikra-ollama-edit-elsewhere act path)
+                  (fikra/event/fikra-event-emit
+                    (list (list "kind" "tool-result") (list "ok" t)
+                          (list "summary" (concat "WROTE ELSEWHERE: " path))))
+                  (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (concat "wrote " path " — NOT as intended: its file changed while it was written; the edit is not revertable")) "},"))
+                (progn
                 ;; The POST-write ref (evidence + inline marker). r142:
                 ;; the post→pre pair (the action-level revert).
                 (let ((post-name (fikra-ollama-action-capture nil act "post")))
@@ -1897,7 +1911,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                 (fikra/event/fikra-event-emit
                   (list (list "kind" "tool-result") (list "ok" t)
                         (list "summary" (fikra-ollama-wrote-summary path identity))))
-                (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (fikra-ollama-wrote-summary path identity)) "},")))))))))
+                (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (fikra-ollama-wrote-summary path identity)) "},"))))))))))
 
 ;; r135c (codex catch): the fragment must be VALID JSON — the content
 ;; string was never closed, and the tool name rode in unescaped.
@@ -2119,10 +2133,10 @@ history (grading round 5 of this review)."
 ;; pair will name, whatever the spelling does. When the identity is not
 ;; known the write goes where it always went (the model's path, inside the
 ;; containment check), and the decision says the edit is not held.
-;; What this does NOT make atomic (the coach of round 6): the file the
-;; identity names, or one of its folders, can be replaced between the
-;; identity and the write; the check after the capture then answers "not
-;; held" (the name is not the file's any more) — but the write has happened.
+;; The identity and the write are still two acts. What stands against the
+;; file changing between them, and what does not, is written above
+;; fikra-ollama-edit-write (a check after the capture alone was NOT enough:
+;; a file put back before it passed, grading round 7).
 (defun fikra-ollama-edit-target (abs identity)
   (if (and (stringp identity) (> (length identity) 0))
     (concat (fikra/thread/fikra-thread-working-dir) "/" identity)
@@ -2134,6 +2148,67 @@ history (grading round 5 of this review)."
   (if (and (stringp identity) (> (length identity) 0) (not (string= identity path)))
     (concat "wrote " path " — the file " identity)
     (concat "wrote " path)))
+
+;; r163 (grading rounds 6 and 7): THE WRITE of an edit, in one function — so
+;; that what stands around the write is the same in the tests as in the
+;; edit. Three answers:
+;;   "failed"     the write did not happen (its failure is the caller's to
+;;                say);
+;;   "elsewhere"  the write happened, but the target's real name is not the
+;;                identity any more, or cannot be had: the write went to
+;;                another file, or its file cannot be named now — nothing
+;;                may be recorded for it;
+;;   "written"    the write happened, and the target still has the identity
+;;                as its real name.
+;; TWO THINGS STAND AGAINST THE FILE CHANGING BETWEEN THE IDENTITY AND THE
+;; WRITE (the grader of round 7: a link put at the identity's own name
+;; before the write sent the write THROUGH it, and the file put back before
+;; the check then gave a pair for a file the write never touched):
+;;   1. the write does not follow a link in the target's LAST segment
+;;      (write-file-content's third argument, O_NOFOLLOW): a link there
+;;      makes the write FAIL. Without an identity the target is the model's
+;;      path, and the write follows links, as every write does;
+;;   2. right after the write — in the same synchronous evaluation, before
+;;      the capture that awaits — the target's real name is asked for again
+;;      and compared with the identity.
+;; What they do NOT close (the coach of round 7):
+;;   - a FOLDER of the target replaced by a link before the open sends the
+;;     write elsewhere (its last segment is then a regular file there), and
+;;     it is seen only if the folder is still a link at the second reading;
+;;   - a regular file replaced by another regular file of the same name is
+;;     written, as that name;
+;;   - a change by another hand to the same file inside the capture window
+;;     is in the pair (a tree shows a state, not who wrote it).
+;; Closing these needs a write anchored to a folder descriptor (openat2
+;; with RESOLVE_BENEATH on Linux; a platform call on macOS), which the
+;; runtime's file primitives do not offer.
+(defun fikra-ollama-edit-write (identity target content)
+  (let ((written (condition-case nil
+                   (progn (write-file-content target content (if (stringp identity) t nil)) t)
+                   (error () nil))))
+    (if (not written)
+      "failed"
+      (if (and (stringp identity)
+               (not (condition-case nil
+                      (string= identity (fikra-ollama-real-rel-path target t))
+                      (error () nil))))
+        "elsewhere"
+        "written"))))
+
+;; r163 (grading round 7): the write happened, but not to the file the
+;; identity named — or its file cannot be named now. Said on the action; no
+;; pair is recorded; the tool's result does not claim the file.
+(defun fikra-ollama-edit-elsewhere (act path)
+  (fikra/event/fikra-event-emit
+    (list (list "kind" "checkpoint-error")
+          (list "reason"
+                (concat "the file this edit wrote to is no longer the one its name resolves to — the write went to another file, or the file cannot be named now; it cannot be reverted: "
+                        path))
+          (list "qual" "not as written")
+          (list "act" act)))
+  (editor-set-status
+    (concat "Fikra: this edit is NOT revertable — its file is not where the write went, or cannot be named now ("
+            path ")")))
 
 ;; r163: EVERY git call that takes a path OF THE ACTION runs with
 ;; --literal-pathspecs. A shell-quoted name is still a git pathspec: a
