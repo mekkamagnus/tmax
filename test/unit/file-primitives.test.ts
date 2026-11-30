@@ -5,6 +5,7 @@
 
 import { describe, test, expect, beforeAll, afterAll, spyOn } from "bun:test";
 import { execFileSync } from "node:child_process";
+import * as crypto from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
@@ -962,7 +963,7 @@ describe("File Primitives", () => {
     /** The name of a moved entry: the door's, with 16 random bytes. */
     const HELD_NAME = /^\.tmax-door-[0-9]+-[0-9a-f]{32}$/;
     /** The path an answer names: "under <path>" or "under <path>:". */
-    const namedBy = (answer: string[]): string => /under (\S+?)(?::|$)/.exec(answer[2] ?? "")?.[1] ?? "";
+    const namedBy = (answer: string[]): string => /(\S*\.tmax-door-[0-9]+-[0-9a-f]{32})(?::| and|$)/.exec(answer[2] ?? "")?.[1] ?? "";
 
     test("a removal moves the entry to a name nobody can know beforehand: nothing stood at it when the door looked, and nothing is left after", () => {
       const dir = fresh("held-name");
@@ -1053,7 +1054,7 @@ describe("File Primitives", () => {
       try {
         const got = words(ask([S(file), L([S("remove")]), S(id)]));
         expect(got.slice(0, 2)).toEqual(["failed", "remove-failed"]);
-        expect(got[2]).toContain("could not be asked about; it was put back");
+        expect(got[2]).toContain("could not ask about it there");
         // The only unlink is of the door's own name after the put-back — never of the path.
         expect(unlink).toHaveBeenCalledTimes(1);
         expect(path.basename(String(unlink.mock.calls[0]![0]))).toMatch(HELD_NAME);
@@ -1067,7 +1068,7 @@ describe("File Primitives", () => {
       expect(heldIn(dir)).toEqual([]);
     });
 
-    test("a removal whose name cannot be asked about moves nothing: failed, and the file stands", () => {
+    test("a removal whose name cannot be asked about moves nothing: not-done, and the file stands", () => {
       const dir = fresh("name-not-asked");
       const file = path.join(dir, "a.txt");
       fs.writeFileSync(file, "OLD\n");
@@ -1079,9 +1080,7 @@ describe("File Primitives", () => {
       const rename = spyOn(fs, "renameSync");
       const unlink = spyOn(fs, "unlinkSync");
       try {
-        const got = words(ask([S(file), L([S("remove")]), S(idOf(file))]));
-        expect(got.slice(0, 2)).toEqual(["failed", "remove-failed"]);
-        expect(got[2]).toContain("cannot be asked");
+        expect(words(ask([S(file), L([S("remove")]), S(idOf(file))]))).toEqual(["not-written", "not-done", "cannot be asked"]);
         expect(rename).not.toHaveBeenCalled();
         expect(unlink).not.toHaveBeenCalled();
       } finally {
@@ -1093,24 +1092,22 @@ describe("File Primitives", () => {
       expect(heldIn(dir)).toEqual([]);
     });
 
-    test("every call of a removal can fail: each is said, the path the answer names is the one on disk, and nothing else is left", () => {
-      type Call = "renameSync" | "lstatSync" | "linkSync" | "unlinkSync";
-      type Step = { name: string; fail: () => void; threw: Call; answer: string[]; detail: string; stands: "file" | "gone" | "held"; leftHeld: 0 | 1; holds: string };
+    test("every call of a removal can fail: before anything moved it is not-done; after the move it is failed, and the door names the name it used — the one on disk", () => {
+      type Step = { name: string; fail: () => void; threw: string; answer: string[]; detail: string; stands: "file" | "gone" | "held"; leftHeld: 0 | 1; holds: string };
       const dir = fresh("each-call");
       const file = path.join(dir, "a.txt");
       const other = path.join(dir, "other.txt");
       fs.writeFileSync(file, "OLD\n");
       fs.writeFileSync(other, "THE OTHER\n");
-      const calls: Call[] = ["renameSync", "lstatSync", "linkSync", "unlinkSync"];
-      const spyOnFs = (name: Call): { mockRestore?: () => void; mock: { results: Array<{ type: string }> } } =>
-    (fs as unknown as Record<string, { mockRestore?: () => void; mock: { results: Array<{ type: string }> } }>)[name]!;
+      const fsCalls = ["renameSync", "lstatSync", "fstatSync", "linkSync", "unlinkSync"] as const;
+      const spyOf = (name: string): { mockRestore?: () => void; mock: { results: Array<{ type: string }> } } =>
+        (fs as unknown as Record<string, { mockRestore?: () => void; mock: { results: Array<{ type: string }> } }>)[name]
+        ?? (crypto as unknown as Record<string, { mockRestore?: () => void; mock: { results: Array<{ type: string }> } }>)[name]!;
       const restoreAll = (): void => {
-        for (const name of calls) {
-          spyOnFs(name).mockRestore?.();
-        }
+        for (const name of [...fsCalls, "randomBytes"]) spyOf(name).mockRestore?.();
       };
-      /** Make one call throw — always, or the first time only (after the move). */
-      const fail = (name: Call, firstOnly: boolean): void => {
+      /** Make one call of fs throw — always, or the first time only (after the move). */
+      const fail = (name: (typeof fsCalls)[number], firstOnly: boolean): void => {
         const real = (fs as unknown as Record<string, (...args: unknown[]) => unknown>)[name]!;
         let first = true;
         spyOn(fs, name).mockImplementation(((...args: unknown[]) => {
@@ -1135,13 +1132,24 @@ describe("File Primitives", () => {
       };
       const steps: Step[] = [
         {
+          name: "the open file cannot be asked about", fail: () => fail("fstatSync", false), threw: "fstatSync",
+          answer: ["not-written", "not-done"], detail: "injected in fstatSync", stands: "file", leftHeld: 0, holds: "OLD\n",
+        },
+        {
           name: "the name of the move cannot be asked about", fail: () => {
             const real = fs.lstatSync.bind(fs);
             spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) => {
               if (String(p).includes(".tmax-door-")) throw new Error("injected in lstatSync");
               return real(p, o);
             }) as typeof fs.lstatSync);
-          }, threw: "lstatSync", answer: ["failed", "remove-failed"], detail: "injected in lstatSync", stands: "file", leftHeld: 0, holds: "OLD\n",
+          }, threw: "lstatSync", answer: ["not-written", "not-done"], detail: "injected in lstatSync", stands: "file", leftHeld: 0, holds: "OLD\n",
+        },
+        {
+          name: "the name of the move cannot be drawn", fail: () => {
+            spyOn(crypto, "randomBytes").mockImplementation((() => {
+              throw new Error("injected in randomBytes");
+            }) as typeof crypto.randomBytes);
+          }, threw: "randomBytes", answer: ["not-written", "not-done"], detail: "injected in randomBytes", stands: "file", leftHeld: 0, holds: "OLD\n",
         },
         {
           name: "the entry is gone at the moment of the move", fail: () => {
@@ -1151,10 +1159,10 @@ describe("File Primitives", () => {
             }) as typeof fs.renameSync);
           }, threw: "renameSync", answer: ["not-written", "no-such-file"], detail: "", stands: "gone", leftHeld: 0, holds: "OLD\n",
         },
-        { name: "the move fails", fail: () => fail("renameSync", false), threw: "renameSync", answer: ["failed", "remove-failed"], detail: "injected in renameSync", stands: "file", leftHeld: 0, holds: "OLD\n" },
-        { name: "the put-back fails", fail: () => { anotherMoved(); fail("linkSync", true); }, threw: "linkSync", answer: ["failed", "remove-failed"], detail: "could not be put back", stands: "held", leftHeld: 1, holds: "THE OTHER\n" },
-        { name: "the copy at the door's name cannot go after the put-back", fail: () => { anotherMoved(); fail("unlinkSync", true); }, threw: "unlinkSync", answer: ["failed", "remove-failed"], detail: "could not be removed", stands: "file", leftHeld: 1, holds: "THE OTHER\n" },
-        { name: "the delete fails", fail: () => fail("unlinkSync", true), threw: "unlinkSync", answer: ["failed", "remove-failed"], detail: "could not be deleted", stands: "held", leftHeld: 1, holds: "OLD\n" },
+        { name: "the move is refused", fail: () => fail("renameSync", false), threw: "renameSync", answer: ["not-written", "not-done"], detail: "injected in renameSync", stands: "file", leftHeld: 0, holds: "OLD\n" },
+        { name: "the put-back fails", fail: () => { anotherMoved(); fail("linkSync", true); }, threw: "linkSync", answer: ["failed", "remove-failed"], detail: "could not link it back", stands: "held", leftHeld: 1, holds: "THE OTHER\n" },
+        { name: "the copy at the door's name cannot go after the put-back", fail: () => { anotherMoved(); fail("unlinkSync", true); }, threw: "unlinkSync", answer: ["failed", "remove-failed"], detail: "could not remove its own name", stands: "file", leftHeld: 1, holds: "THE OTHER\n" },
+        { name: "the delete fails", fail: () => fail("unlinkSync", true), threw: "unlinkSync", answer: ["failed", "remove-failed"], detail: "could not delete it there", stands: "held", leftHeld: 1, holds: "OLD\n" },
       ];
       for (const step of steps) {
         restoreAll();
@@ -1168,7 +1176,7 @@ describe("File Primitives", () => {
         try {
           got = words(ask([S(file), L([S("remove")]), S(id)]));
           // The failure was injected, not assumed: the call threw.
-          expect(spyOnFs(step.threw).mock.results.some((one) => one.type === "throw"), `${step.name}: ${step.threw} threw`).toBe(true);
+          expect(spyOf(step.threw).mock.results.some((one) => one.type === "throw"), `${step.name}: ${step.threw} threw`).toBe(true);
           expect(got.slice(0, 2), step.name).toEqual(step.answer);
           if (step.detail) expect(got[2], step.name).toContain(step.detail);
         } finally {
@@ -1178,7 +1186,7 @@ describe("File Primitives", () => {
         if (step.stands === "gone") expect(fs.existsSync(file), step.name).toBe(false);
         if (step.stands === "held") {
           expect(fs.existsSync(file), step.name).toBe(false);
-          // The path the answer names is the one on disk, and it holds the entry.
+          // The name the answer gives is the one on disk, and it holds the entry.
           const named = namedBy(got);
           expect(path.dirname(named), step.name).toBe(dir);
           expect(path.basename(named), step.name).toMatch(HELD_NAME);
@@ -1191,18 +1199,18 @@ describe("File Primitives", () => {
         if (left.length === 1) expect(path.join(dir, left[0]!), step.name).toBe(namedBy(got));
         for (const held of left) fs.rmSync(path.join(dir, held), { force: true });
       }
-      // The row count, by script: six steps.
-      expect(steps).toHaveLength(6);
+      // The row count, by script: eight steps.
+      expect(steps).toHaveLength(8);
     });
 
-    test.skipIf(process.getuid?.() === 0)("a removal in a folder that may not be written is failed, and the file stands", () => {
+    test.skipIf(process.getuid?.() === 0)("a removal in a folder that may not be written is not-done, and the file stands", () => {
       const dir = fresh("no-write-folder");
       const file = path.join(dir, "a.txt");
       fs.writeFileSync(file, "OLD\n");
       fs.chmodSync(dir, 0o555);
       try {
         const got = words(ask([S(file), L([S("remove")]), S(idOf(file))]));
-        expect(got.slice(0, 2)).toEqual(["failed", "remove-failed"]);
+        expect(got.slice(0, 2)).toEqual(["not-written", "not-done"]);
         expect(got[2]).toContain("EACCES");
         expect(text(file)).toBe("OLD\n");
       } finally {
@@ -1368,6 +1376,189 @@ describe("File Primitives", () => {
       expect(path.basename(looked[0]!)).toMatch(HELD_NAME);
       expect(heldIn(dir)).toEqual([]);
       expect(fs.existsSync(file)).toBe(false);
+    });
+
+    // WHAT "written" ESTABLISHES, for a write: the write calls took every
+    // byte, and at the last reading through the open file its length and its
+    // permission bits are as they must be. The content is not read back.
+    test("the length of the written file is read at the end: a file truncated by another hand after the write is failed — never written", () => {
+      const prepare = (name: string, asked: number | null): { file: string; args: TLispValue[] } => {
+        const file = path.join(fresh(name), "a.txt");
+        fs.writeFileSync(file, "OLD\n");
+        const id = idOf(file);
+        const args = asked === null ? [S(file), S(content), S(id)] : [S(file), S(content), S(id), N(asked)];
+        return { file, args };
+      };
+      /** Before the LAST reading through the open file, another hand truncates the file. */
+      const truncateBefore = (file: string, reading: number): { times: () => number; restore: () => void } => {
+        const real = fs.fstatSync.bind(fs);
+        let readings = 0;
+        const spy = spyOn(fs, "fstatSync").mockImplementation(((fd: number, o?: fs.StatOptions) => {
+          readings += 1;
+          if (readings === reading) fs.truncateSync(file, 0);
+          return real(fd, o);
+        }) as typeof fs.fstatSync);
+        return { times: () => readings, restore: () => spy.mockRestore() };
+      };
+      // Without a mode: the second reading is the last.
+      const plain = prepare("length-plain", null);
+      const a = truncateBefore(plain.file, 2);
+      try {
+        const got = words(ask(plain.args));
+        expect(got.slice(0, 2)).toEqual(["failed", "write-failed"]);
+        expect(got[2]).toContain("reports 0 bytes after the write, not 4");
+        expect(a.times()).toBe(2);
+      } finally {
+        a.restore();
+      }
+      expect(fs.statSync(plain.file).size).toBe(0); // the other hand's truncation, said
+      // With a mode to set: the third reading is the last (after the setting).
+      const withMode = prepare("length-mode", 493);
+      const b = truncateBefore(withMode.file, 3);
+      try {
+        const got = words(ask(withMode.args));
+        expect(got.slice(0, 2)).toEqual(["failed", "write-failed"]);
+        expect(got[2]).toContain("reports 0 bytes after the write, not 4");
+        expect(b.times()).toBe(3);
+      } finally {
+        b.restore();
+      }
+      // The bits were set before the last reading: that reading is the one that says no.
+      expect(fs.statSync(withMode.file).mode & 0o111).toBe(0o111);
+    });
+
+    test("a change of CONTENT without a change of length before the last reading is not seen: written, as the spec says — the bytes are not read back", () => {
+      const dir = fresh("content-not-read");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "OLD\n");
+      const id = idOf(file);
+      const real = fs.fstatSync.bind(fs);
+      let readings = 0;
+      let rewrote = false;
+      const stat = spyOn(fs, "fstatSync").mockImplementation(((fd: number, o?: fs.StatOptions) => {
+        readings += 1;
+        if (readings === 2 && !rewrote) {
+          // Another hand writes other bytes of the same length into the same file.
+          rewrote = true;
+          const other = fs.openSync(file, "r+");
+          fs.writeSync(other, "XXXX");
+          fs.closeSync(other);
+        }
+        return real(fd, o);
+      }) as typeof fs.fstatSync);
+      try {
+        expect(words(ask([S(file), S(content), S(id)]))).toEqual(["written", id]);
+      } finally {
+        stat.mockRestore();
+      }
+      expect(rewrote, "the other hand wrote").toBe(true);
+      expect(text(file)).toBe("XXXX"); // not what the door wrote: it does not read the bytes back
+    });
+
+    test("a link: the drawing of the name of its move failing is not-done, and its own identity that cannot be read is not-done — never another object", () => {
+      const dir = fresh("link-not-done");
+      const target = path.join(dir, "target.txt");
+      const link = path.join(dir, "link.txt");
+      fs.writeFileSync(target, "TARGET\n");
+      fs.symlinkSync("target.txt", link);
+      const id = idOf(link);
+      const draw = spyOn(crypto, "randomBytes").mockImplementation((() => {
+        throw new Error("injected in randomBytes");
+      }) as typeof crypto.randomBytes);
+      try {
+        expect(words(ask([S(link), L([S("remove")]), S(id)]))).toEqual(["not-written", "not-done", "injected in randomBytes"]);
+      } finally {
+        draw.mockRestore();
+      }
+      expect(isLink(link)).toBe(true);
+      const real = fs.lstatSync.bind(fs);
+      const lstat = spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) => {
+        if (String(p) === link) throw new Error("cannot be asked");
+        return real(p, o);
+      }) as typeof fs.lstatSync);
+      try {
+        expect(words(ask([S(link), L([S("remove")]), S(id)]))).toEqual(["not-written", "not-done", "the entry cannot be asked about: nothing was moved"]);
+      } finally {
+        lstat.mockRestore();
+      }
+      expect(isLink(link)).toBe(true);
+      expect(text(target)).toBe("TARGET\n");
+      expect(heldIn(dir)).toEqual([]);
+    });
+
+    test("a change that names a file: a close that fails is an error of the evaluation, and it never hides the read's own error", () => {
+      const dir = fresh("source-close");
+      const source = path.join(dir, "bytes.bin");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(source, Buffer.from([0, 1, 2, 255]));
+      fs.writeFileSync(file, "OLD\n");
+      const id = idOf(file);
+      const real = fs.closeSync.bind(fs);
+      let closes = 0;
+      const close = spyOn(fs, "closeSync").mockImplementation(((fd: number) => {
+        closes += 1;
+        real(fd);
+        if (closes === 1) throw new Error("close failed"); // the source's own close
+      }) as typeof fs.closeSync);
+      try {
+        const answer = ask([S(file), L([S("file"), S(source)]), S(id)]);
+        expect(Either.isLeft(answer)).toBe(true);
+        expect(Either.isLeft(answer) ? answer.left.message : "").toContain("close failed");
+      } finally {
+        close.mockRestore();
+      }
+      expect(closes).toBe(1);
+      expect(text(file)).toBe("OLD\n"); // nothing was written
+      // …and with the read failing too: the read's own error is the one said.
+      const read = spyOn(fs, "readFileSync").mockImplementation((() => {
+        throw new Error("disk full");
+      }) as unknown as typeof fs.readFileSync);
+      let closes2 = 0;
+      const close2 = spyOn(fs, "closeSync").mockImplementation(((fd: number) => {
+        closes2 += 1;
+        real(fd);
+        if (closes2 === 1) throw new Error("close failed");
+      }) as typeof fs.closeSync);
+      try {
+        const answer = ask([S(file), L([S("file"), S(source)]), S(id)]);
+        expect(Either.isLeft(answer)).toBe(true);
+        const message = Either.isLeft(answer) ? answer.left.message : "";
+        expect(message).toContain("disk full");
+        expect(message).not.toContain("close failed");
+      } finally {
+        read.mockRestore();
+        close2.mockRestore();
+      }
+      expect(text(file)).toBe("OLD\n");
+    });
+
+    test("an error thrown as null, undefined or a bare word is an answer of the door or an error of the evaluation — never an exception of the door", () => {
+      const dir = fresh("thrown-bare");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "OLD\n");
+      for (const thrown of [null, undefined, "a bare word"]) {
+        const open = spyOn(fs, "openSync").mockImplementation((() => {
+          throw thrown;
+        }) as unknown as typeof fs.openSync);
+        try {
+          // A write: refused as an answer.
+          expect(words(ask([S(file), S(content), S(idOf(file))])).slice(0, 2), String(thrown)).toEqual(["not-written", "cannot-open"]);
+          // A removal: not-done, as an answer.
+          expect(words(ask([S(file), L([S("remove")]), S(idOf(file))])).slice(0, 2), String(thrown)).toEqual(["not-written", "cannot-open"]);
+        } finally {
+          open.mockRestore();
+        }
+        const rename = spyOn(fs, "renameSync").mockImplementation((() => {
+          throw thrown;
+        }) as unknown as typeof fs.renameSync);
+        try {
+          expect(words(ask([S(file), L([S("remove")]), S(idOf(file))])).slice(0, 2), String(thrown)).toEqual(["not-written", "not-done"]);
+        } finally {
+          rename.mockRestore();
+        }
+      }
+      expect(text(file)).toBe("OLD\n");
+      expect(heldIn(dir)).toEqual([]);
     });
 
     test("a path without a slash names a file of the working folder — written, removed, nothing left", () => {

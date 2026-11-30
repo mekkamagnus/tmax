@@ -74,8 +74,9 @@ THROUGH THE OPEN FILE, compares them with what the file must have (the bits
 it had before the write, with the executable bit asked for), sets back what
 differs through the same open file, and reads once more. If they are still
 not as they must be, or the reading or the setting fails, the answer is
-`failed` with `mode-failed` — the bytes are in the file. The door does this
-whether a mode is asked or not.
+`failed` with `mode-failed` (the write calls reported taking every byte; the
+bits were not made as they must be). The door does this whether a mode is
+asked or not.
 
 **One call.** The path is opened without following a link in its last
 segment. The identity is read from that open file. It is compared with the
@@ -95,26 +96,50 @@ every byte written — through that open file.
    was opened — never to the replacement. That is the difference from a
    check followed by a write, in which the replacement was written.
 3. **It never answers `written` for a file that is not completely written.**
-   A write that writes fewer bytes than asked is continued until every byte
-   is in; one that writes nothing is an error. A short write or an error is
-   said as an error — `failed` with `write-failed` — and the file can then be
-   shorter than the change, or empty: the truncation comes before the write.
-   What stays is the decision of the user: the write goes through the same
-   open file. (This is the reading the user confirmed on 2026-12-01.)
+   The decision of the user (2026-12-01): a short write or an error is said
+   as an error, and the file can then be shorter; the write goes through the
+   same open file. In the door: a write call that reports fewer bytes than
+   asked is continued until every byte was taken, and one that reports none
+   is an error. A write that fails is `failed` with `write-failed` — the
+   file can then hold part of the change, or be empty, because the
+   truncation comes before the write. And `written` is said only when the
+   last reading through the open file reports the change's length.
 
-**The answers.** `written`: every byte is in the file asked for, and its
-permission bits are as they must be — both read through the open file at the
-end of the call. It says that about the file at that moment; another process
-may change either afterwards. `not-written`: nothing of the file was changed,
-and the reason says why (`no-such-file`, `link`, `exists`,
-`not-the-same-file`, `not-a-file`, `cannot-open`). `failed`: the change began
-and did not end, or the door could not establish that it ended
-(`write-failed`, `mode-failed`, `remove-failed`) — the file may hold part of
-the change; with `"new"` the file was made, and may stand there empty; a
-removal's entry may stand under the name the words give. Once a `"new"` open
-has made the file, whatever fails after it is `failed`, never `not-written`;
-the door does not unlink it as a clean-up, because the name may be someone
-else's by then.
+**The answers.**
+
+- `written`, for a write: the truncate and write calls succeeded; the write
+  calls reported taking every byte of the change; and the last reading of the
+  open file after the write — the same reading that gives the permission
+  bits — reported the change's length and the permission bits the file must
+  have. **The door does not read the content back.** Another process may
+  change the open file during or after these calls, including without
+  changing its length: the answer does not establish its content at the end
+  of the call. For a removal, `written` establishes this and no more: the
+  entry at the door's name was read as the object asked for, and the
+  `unlink` at that name succeeded (the windows above stay).
+- `not-written`: nothing of the file's bytes or identity was changed. The
+  reason says why: `no-such-file`, `link`, `exists`, `not-the-same-file`,
+  `not-a-file`, `cannot-open`, or `not-done` — a call the door needed
+  failed, or could not be read, before anything was changed (its words ride
+  along). When a removal moved an entry away and linked it back, the detail
+  says so: the entry's change time, and its folder's, were touched.
+- `failed` (`write-failed`, `mode-failed`, `remove-failed`): the door BEGAN a
+  change on the entry — it wrote, made, moved, linked or unlinked — and could
+  not end it as asked, or could not establish the end. The answer says which
+  call failed and, for a removal, the name the door used; what stands at that
+  name when the caller looks is not the door's to know. With `"new"` the file
+  was made, and may stand there empty. Once a `"new"` open has made the
+  file, whatever fails after it is `failed`, never `not-written`; the door
+  does not unlink it as a clean-up, because the name may be someone else's by
+  then.
+
+A wrong ARGUMENT is not an answer: it is an error of the evaluation. Every
+argument is checked — the count, the path, the shape of the change, the
+identity, the mode, and what they ask of each other — before any file is read
+for the change. No failure of a call of the door escapes as an exception: a
+call that throws anything (an error, `null`, a bare word) is one of the three
+answers, or an error of the evaluation for a change that names a file that
+cannot be read or closed.
 
 A wrong ARGUMENT is not an answer: it is an error of the evaluation. Every
 argument is checked — the count, the path, the shape of the change, the
@@ -136,7 +161,8 @@ between the other steps, and the tests show them. What the door does, in
    These are two calls: an entry made at that name between them is
    overwritten. A name that is taken gets another; any other answer than
    "nothing is there" (a folder it may not ask about) moves nothing and is
-   `failed`. Whatever stood at the path at the moment of the move goes.
+   `not-written` with `not-done`. Whatever stood at the path at the moment of
+   the move goes.
 3. What was moved is read at the new name and compared with the object asked
    for. If it is another object, or cannot be read, it goes back by an
    exclusive link — so only if nothing stands at the path now — and the
@@ -162,9 +188,11 @@ step. Witnesses show each window (`THE LIMIT BEFORE THE MOVE, shown`; `THE
 LIMIT of a removal, shown`; `THE LIMIT after a put-back, shown`; `THE LIMIT
 AT THE LINK OF A PUT-BACK, shown`); the spec claims no more than they pin.
 
-Every failure of a call is an answer that says what the door did and where it
-left the entry at that moment. What another process does with it after that
-is not the door's to know.
+Every failure of a call is an answer. Before anything moved it is
+`not-written` with `not-done` (nothing of the entry was changed). After the
+move it is `failed`: the answer says which call failed and the name the door
+used. What stands at that name when the caller looks is not the door's to
+know.
 
 **`file-stat` with a second argument `t`** reads the entry itself — a link is
 not followed, and the identity is the link's own. Without it `file-stat` is
@@ -283,18 +311,30 @@ rounds (the rule of the user of 2026-11-30):
   a made file; an empty write; a mode the file already has, where nothing is
   set); and the bits that cannot be made as they must be — the reading after
   the write fails, the setting changes nothing, the system does not give a
-  bit back: each `failed` with `mode-failed`, the bytes in the file.
+  bit back: each `failed` with `mode-failed`.
+- **What `written` establishes, for a write**: the length read at the last
+  reading through the open file — a file truncated by another hand before
+  that reading is `failed` with `write-failed` (with a mode to set and
+  without); a change of content without a change of length before that
+  reading is not seen: `written`, and the disk holds the other bytes (the
+  door does not read the content back).
 - A write that fails, writes short, writes nothing, fails after some bytes
   (the file holds exactly those), is refused; a close that fails.
+- **A change that names a file**: a close that fails is an error of the
+  evaluation, and it never hides the read's own error.
+- **An error thrown as `null`, `undefined` or a bare word** by a call of the
+  door is an answer of the door — never an exception of it.
 - **The removal**: the name of the move (nobody can know it beforehand;
   nothing stood at it when the door looked; nothing is left after); a name
   that is taken gets another; another object — a REAL one, put at the path
   before the move — goes back and nothing is deleted; a moved entry that
   cannot be read — put back and said; a name that cannot be asked about —
-  nothing moves; every call failing (six steps: each spy is shown to have
-  thrown, each answer is checked, the path an answer names is the one on
-  disk and holds the entry, and nothing else is left); a folder that may not
-  be written (skipped, not passed, as root).
+  nothing moves; every call failing (eight steps: before anything moved the
+  answer is `not-done`, after it `failed`; each spy is shown to have thrown;
+  the name an answer gives is the one on disk and holds the entry; nothing
+  else is left); the same for a link (the drawing of its name, its own
+  identity that cannot be read: `not-done`, never another object); a folder
+  that may not be written (skipped, not passed, as root).
 - **The limits, shown** (each witness asserts that its intervention
   happened, where it happened, and what stands after): **THE LIMIT BEFORE
   THE MOVE, shown**; **THE LIMIT of a removal, shown**; **THE LIMIT after a
