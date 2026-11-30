@@ -12,6 +12,7 @@ import { readFileSync } from 'fs';
 import { TmaxClient, parseKeySequence, parseSingleKey } from './rpc-client.ts';
 import { defaultSocketPath } from '../core/socket-path.ts';
 import { tuiSpawnTarget } from '../cli/exec-target.ts';
+import { parseTerminalFlags, runTerminalOp } from './terminal-flags.ts';
 
 /**
  * The tmaxclient CLI. Invoked in-process by the tmax launcher (#250) and by
@@ -20,10 +21,18 @@ import { tuiSpawnTarget } from '../cli/exec-target.ts';
  * the standalone-script era — every route through this function is terminal.
  */
 export async function runTmaxClient(argv: string[]): Promise<void> {
-  const args = argv;
+  // SPEC-365 (#365): the terminal flags are taken out of the arguments first,
+  // so their values (a text, the arguments of a command) are never read as
+  // another flag, or as a file name.
+  const terminal = parseTerminalFlags(argv);
+  if ('error' in terminal) {
+    console.error(terminal.error);
+    process.exit(1);
+  }
+  const terminalOp = terminal.op;
 
   // Show help if requested
-  if (args.includes('--help') || args.includes('-h')) {
+  if (argv.includes('--help') || argv.includes('-h')) {
     console.log(`
 tmaxclient - Client for tmax server
 
@@ -56,6 +65,17 @@ Options:
   --workspaces           List workspaces
   --workspace-new NAME   Create workspace
   --workspace-kill NAME  Delete workspace
+  --terminal-list        List the terminals of the editor
+  --terminal-start [-C DIR] -- COMMAND [ARG...]
+                         Start a terminal with a command in a folder; prints its id
+  --terminal-send ID TEXT
+                         Send text to a terminal
+  --terminal-key ID KEY  Send one key to a terminal (<Enter>, <C-c>, <Up>, y)
+  --terminal-read ID     Print the screen of a terminal as plain text
+  --terminal-wait ID TEXT [--timeout MS]
+                         Wait for a row of the screen to hold TEXT (exit 1 when it does not)
+  --terminal-focus ID    Make a terminal the one the frame shows
+  --terminal-close ID    End a terminal and remove it
   --frame FRAME_ID       Target a specific frame for key/command operations
   --json                 Print raw JSON for status-like commands
   --messages             Show *Messages* buffer
@@ -78,11 +98,16 @@ Examples:
   tmaxclient -s /tmp/my-socket file.txt  # Use custom socket
   echo 'TODO' | tmaxclient --insert-stdin  # Insert from stdin
   tmaxclient --ping             # Check if server running
+  tmaxclient --terminal-list    # List the terminals of the editor
+  tmaxclient --terminal-start -- claude   # Start a terminal; prints its id
+  tmaxclient --terminal-read term-1a2b3c4d        # Read the screen as text
+  tmaxclient --terminal-wait term-1a2b3c4d '1. Yes'  # Wait for a row (exit 1 on timeout)
     `);
     process.exit(0);
   }
 
   // Parse arguments
+  const args = terminal.rest;
   let socketPath: string | undefined;
   let noWait = args.includes('-n') || args.includes('--no-wait');
   let newFrame = args.includes('-c');  // Open in new frame/buffer
@@ -379,7 +404,16 @@ Examples:
   }
 
   // Handle different commands
-  if (listWorkspaces) {
+  if (terminalOp) {
+    // A failed call exits 1 with the error of the daemon, as the other
+    // commands do; a wait that ends without a match exits 1 too.
+    try {
+      await runTerminalOp(client, terminalOp, { frameId: frameTarget, json: jsonOutput });
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
+  } else if (listWorkspaces) {
     const result = await client.sendRequest('workspace-list', {});
     if (jsonOutput) {
       console.log(JSON.stringify(result));
