@@ -172,6 +172,15 @@ describe("SPEC-365 — shell-show, shell-close, and the owner", () => {
     editor.getInterpreter().execute("(shell-exit)");
   }, 20000);
 
+  test("shell-show of a terminal that does not exist is an error, and the editor does not move", async () => {
+    const editor = await createStartedEditor("");
+    const shown = editor.getInterpreter().execute('(shell-show "term-00000000")');
+    expect(shown._tag).toBe("Left");
+    expect((shown as any).left.message).toBe("No terminal term-00000000");
+    expect(editor.getEditorState().mode).toBe("normal");
+    expect(value(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBeNil();
+  }, 20000);
+
   test("shell-close ends the terminal, and the editor leaves the terminal mode when it showed it", async () => {
     const editor = await createStartedEditor("");
     const id = value(editor.getInterpreter().execute('(shell "/tmp")'));

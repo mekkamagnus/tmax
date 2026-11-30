@@ -140,7 +140,11 @@ describe("SPEC-365 — the calls for terminals", () => {
   test("C1: the guards refuse a command that is not a string and arguments that are not strings", async () => {
     const notString = await caller.send("terminal-start", { command: 42 });
     expect(notString.error?.code).toBe(-32602);
-    expect(notString.error.data).toEqual({ field: "command", expected: "string" });
+    expect(notString.error.data).toEqual({ field: "command", expected: "a non-empty string" });
+
+    const emptyCommand = await caller.send("terminal-start", { command: "" });
+    expect(emptyCommand.error?.code).toBe(-32602);
+    expect(emptyCommand.error.data.field).toBe("command");
 
     const noCommand = await caller.send("terminal-start", {});
     expect(noCommand.error?.code).toBe(-32602);

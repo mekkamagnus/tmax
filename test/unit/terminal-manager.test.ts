@@ -153,7 +153,8 @@ describe("shell-ops (T-Lisp primitives)", () => {
 // keeps, and the wait is done at the level of the manager. The rule of who
 // may feed a terminal is terminal-owner.test.ts.
 describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
-  const ECHO = { command: "/bin/sh", args: ["-c", "stty -echo; cat"] };
+  // The process says READY when its terminal is set: nothing is written to it before.
+  const ECHO = { command: "/bin/sh", args: ["-c", "stty -echo; echo READY; exec cat"] };
 
   test("a terminal keeps its command, its arguments, its folder and its owner", () => {
     const mgr = new TerminalManager();
@@ -162,7 +163,7 @@ describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
     expect(info).toMatchObject({
       id,
       command: "/bin/sh",
-      args: ["-c", "stty -echo; cat"],
+      args: ECHO.args,
       cwd: "/tmp",
       cols: 100,
       rows: 30,
@@ -187,15 +188,15 @@ describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
   test("wait gives the first row that holds the pattern, at once or when the output comes", async () => {
     const mgr = new TerminalManager();
     const id = mgr.createTerminal({ ...ECHO, owner: "call" });
+    expect(await mgr.wait(id, "READY", 8000)).toMatchObject({ met: true, row: 0, column: 0 });
     mgr.write(id, "hello world\n");
     const first = await mgr.wait(id, "lo wo", 5000);
-    expect(first).toMatchObject({ met: true, column: 3 });
-    const firstRow = (first as { row: number }).row;
-    expect(mgr.getVisibleLines(id)[firstRow]).toContain("hello world");
+    expect(first).toMatchObject({ met: true, row: 1, column: 3 });
+    expect(mgr.getVisibleLines(id)[1]).toContain("hello world");
 
     mgr.write(id, "second line\n");
     const second = await mgr.wait(id, "second", 5000);
-    expect(second).toMatchObject({ met: true, row: firstRow + 1, column: 0 });
+    expect(second).toMatchObject({ met: true, row: 2, column: 0 });
     mgr.destroyAll();
   });
 

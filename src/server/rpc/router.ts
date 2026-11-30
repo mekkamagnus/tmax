@@ -218,7 +218,7 @@ function requiresText(r: Record<string, unknown>, field: string): void {
 const terminalStartGuard: ParamGuard = (p) => {
   const r = asRecord(p, true);
   validateFrameTargetFields(r);
-  if (!isString(r.command)) throw new ParamError('command', 'string');
+  requiresText(r, 'command');
   if ('args' in r && !(Array.isArray(r.args) && r.args.every((arg) => typeof arg === 'string'))) {
     throw new ParamError('args', 'an array of strings');
   }

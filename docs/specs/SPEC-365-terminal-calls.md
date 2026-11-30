@@ -85,7 +85,7 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 
 | Function | What it does |
 |---|---|
-| `shell-show` `(ID)` | makes ID the active terminal, enters the terminal mode, calls `shell-mark-active` |
+| `shell-show` `(ID)` | makes ID the active terminal, enters the terminal mode, calls `shell-mark-active`; a terminal that does not exist is an error, and the frame does not move |
 | `shell-close` `(ID)` | `shell-kill`, `shell-forget`; when ID was the terminal shown, `shell-exit` |
 
 `shell-start` is not changed: #396 is its issue.
@@ -176,6 +176,7 @@ This part depends on none of them and fixes none.
 ## 9. What stays open
 
 - The permission of the window policy (RFC-047 §4.9 (3): `agent-allow`, `request-frame`) and the mark of decision 6: no call may feed a terminal of a frame until they exist.
+- `shell-resize` asks who calls nothing: it sends no key and closes nothing. It is not a call of this part.
 - `eval` and `keypress` of the calls that exist: an `eval` that names the frame of another connection still reaches that frame, as every `eval` does today (it can run `(editor/commands/shell/shell-show "id")` and change what the frame shows). It cannot feed a terminal of that frame: the door refuses. Closing that way into a frame of another is RFC-047 step 13, not this part.
 - The four inventories of the tests (`rpc-methods`, the primitives, the methods of the editor, the Markdown commands) are refrozen for the eight calls and the five primitives. Two rows of that test fail on main `972d04ef` as well (`Editor public method surface`, `Markdown public command inventory`); they fail the same way here.
 - A read of the scrollback (#365; part E reads it).
