@@ -329,6 +329,15 @@ A grading loop is `grader → fix`, repeated. On one issue a tab fixed one examp
 
 **Rule:** never run `grader → fix`. Run `grader → coach → fix`. Give the coach the findings of the round and of the rounds before, and ask it to name the one door of each class and the members the grader did not report. Before the next round, write the test that covers every case of each class and run it.
 
+## Workflow: recorded live evidence, and smaller pieces — two rules of the user for every grading loop
+
+Two more rules of the user (2026-11-30, the evening), for every grading loop, beside the coach and the class above.
+
+A. **RECORDED LIVE EVIDENCE.** codex stays in its sandbox, which cannot open a socket, so it cannot run a suite that starts one. The author runs the tests and the tries that need an editor, behind the guard that proves the socket, the temp folder and the home are private, and gives codex the logs and the script that produced them. The grading prompt says: these logs are the evidence of the live half; the grader reads every test and may not take points off because it did not run them itself.
+B. **SMALLER PIECES.** A part too large for one reading is landed in pieces that each mean something on their own. Each piece is graded whole, with its own count of ten rounds, and lands on its own at 9.
+
+**Rule:** a round's prompt carries the path of every log and of the script that made the logs; the script makes the three private for the run and prints what proves it (the socket is not the default one, the temp folder and the home are not the user's). A part whose description does not fit one reading is split before the first round, and each piece gets its own prompt, its own logs and its own count.
+
 ## A mutation that breaks the file is not a mutation — and a "control" that fails before the fix is a second facet of the bug
 Proving a regression test bites means reverting the FIX and watching exactly that test go red. On #298 the fix-neutralising edit replaced a call with `nil` and dropped three closing parentheses: the module failed to load, all 16 tests went red, and for a moment that looked like a very effective test. It proves nothing — the mutant never ran the code under test. Two tests were also corrected AFTER the fix landed (one asserted a legacy parent its setup never produced; one expected a fresh thread's state file, which is only written on its first save), so the earlier red run no longer described them.
 **Rule:** neutralise a fix with a structure-preserving edit (e.g. `(progn nil nil)` in place of the call — the same number of parentheses), confirm the mutant still parses, and accept the probe only when the failures are EXACTLY the tests that name the fix (controls stay green). If a test was corrected after the fix went in, its red run must be re-established by the probe — never inferred. A test labelled "control" that fails before the fix is not a control: rename it and keep it.
