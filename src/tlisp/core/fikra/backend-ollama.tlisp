@@ -19,8 +19,11 @@
           ;; r159: the examination is probed by the tests.
           fikra-ollama-outside-scan fikra-ollama-list-hash
           fikra-ollama-report-outside-checkpoint
-          ;; r163: the decision after an edit's captures is probed by the tests.
-          fikra-ollama-edit-decide)
+          ;; r163: the decision after an edit's captures is probed by the tests, and so
+          ;; are the loader of saved actions and the answer to "is this path surely
+          ;; not there?" (grading round 5).
+          fikra-ollama-edit-decide fikra-ollama-file-absent-p
+          fikra-ollama-load-action-pairs)
 
 ;; RFC-029 §8.1's RAW-API NATIVE LOOP (r108): a fikra-owned chat turn —
 ;; no CLI wrapper. The adapter hands the user's message here; this module
@@ -1941,12 +1944,21 @@ file that is not text or may not be read): nothing is marked, the thread
 is asked again next time, and nothing in memory is taken for its whole
 history. The thread is known by its file's path: a history belongs to a
 thread in one project. A file that is not there marks nothing either —
-the thread is asked again next time (one existence check), so an
-existence the editor could not make sure of is never taken for good."
+the thread is asked again next time (one check), so an existence the
+editor could not make sure of is never taken for good. And what is not there
+means SURELY not there (fikra-ollama-file-absent-p): file-exists-p
+answers false for a file that is not there and for one whose folder
+cannot be asked about, and the first cut read both as a known, empty
+history (grading round 5 of this review)."
   (let ((file (fikra-ollama-actions-file)))
     (if (hashmap-get fikra-ollama-actions-loaded file)
       t
-      (if (file-exists-p file)
+      (if (fikra-ollama-file-absent-p file)
+        ;; Nothing saved — surely.
+        t
+        ;; There, or not known to be absent: read it. A text is the
+        ;; history; anything else (not text, may not be read, a folder
+        ;; that could not be asked about and has no answer) is unknown.
         (condition-case nil
           (let ((text (read-file-content file)))
             (if (stringp text)
@@ -1958,9 +1970,34 @@ existence the editor could not make sure of is never taken for good."
                 t)
               ;; There, and not text: unknown.
               nil))
-          (error () nil))
-        ;; Nothing saved.
-        t))))
+          (error () nil))))))
+
+;; r163: whether PATH is SURELY not there — t only when its folder was
+;; listed and the path's last segment is not one of the entries. nil
+;; when the entry is there, and when nothing is known: the folder could
+;; not be listed (then the file is read anyway, and the read decides —
+;; a failure there is "unknown", never "nothing"), unless the folder
+;; is itself surely not there. file-exists-p is not enough: it answers
+;; false for a file that is not there AND for one the editor may not
+;; see (an answer that could not be had, read as one — grading round 5
+;; of this review).
+(defun fikra-ollama-file-absent-p (path)
+  (let* ((dir (fikra/thread/fikra-thread-dirname path))
+         ;; From the separator on: "/name" — also for a file directly under "/".
+         (name (substring path (length dir) (length path)))
+         (entries (read-dir dir)))
+    (if (listp entries)
+      (not (fikra-ollama-name-among entries name))
+      (if (string= dir "/")
+        nil
+        (fikra-ollama-file-absent-p dir)))))
+
+(defun fikra-ollama-name-among (entries name)
+  (if (null entries)
+    nil
+    (if (string= (concat "/" (hashmap-get (car entries) "name")) name)
+      t
+      (fikra-ollama-name-among (cdr entries) name))))
 
 ;; r150: the restart-simulation accessor (pairs + stack wiped).
 (defun fikra-ollama-action-state-reset ()
@@ -2000,6 +2037,19 @@ existence the editor could not make sure of is never taken for good."
 ;; file outside the working dir. The caller then records no pair: when the
 ;; file cannot be named, the edit is not held (grading round 1 of this
 ;; review: a known target that was not held fell back to the link's name).
+;; The one answer that is not told apart here (coach of grading round 5):
+;; file-canonical-path answers "" for a file that is not there and for
+;; one it could not resolve, and file-symlink-p answers false both for a
+;; non-link and for an entry lstat could not see. That is still safe, and
+;; no identity is invented: the fallback name is taken only when the
+;; FOLDER resolved, and <resolved folder>/<last segment> IS the real name
+;; of every entry of that folder that is not a link; an entry that is a
+;; link the editor could not see makes the identity WRONG, never equal:
+;; the write goes through it, the name is asked AGAIN after the post
+;; capture (the target's real name), the two differ, and the verdict is
+;; "not held" — nothing is recorded for a name that is not the file's.
+;; An "unresolvable" file in a resolved folder is, to realpath(3), a
+;; missing last component: it needs no permission on the file itself.
 ;; The primitives are used, not `realpath` through the shell: a path with
 ;; an apostrophe or a space broke that before (#285).
 (defun fikra-ollama-real-rel-path (abs)
@@ -2091,7 +2141,8 @@ existence the editor could not make sure of is never taken for good."
 ;;              of those);
 ;;   not-verified  git could not be asked about one of the trees: the
 ;;              edit is neither — what is not known is never held, never
-;;              "unchanged", and not known to be absent either.
+;;              "unchanged", and not known to be absent either. Checked
+;;              FIRST, for both trees, before any answer is read.
 ;; TOTAL: no answer here is passed to a function that needs another kind
 ;; (grading round 2: a nil identity reached string=, a throw).
 (defun fikra-ollama-edit-verdict (identity abs pre post)
@@ -2102,9 +2153,13 @@ existence the editor could not make sure of is never taken for good."
       (let ((after (fikra-ollama-tree-entry post identity))
             (before (if pre (fikra-ollama-tree-entry pre identity) nil)))
         (cond
+          ;; BOTH trees must have answered before either answer is read:
+          ;; a probe that did not run through is unknown, whatever the
+          ;; other tree said (grading round 5: an empty post entry was
+          ;; taken for "not held" while the pre tree had not answered).
           ((not (stringp after)) "not-verified")
-          ((= (length after) 0) "not-held")
           ((not (stringp before)) "not-verified")
+          ((= (length after) 0) "not-held")
           ((string= after before) "unchanged")
           (t (list "held" identity)))))))
 

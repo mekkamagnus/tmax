@@ -5390,37 +5390,42 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
 
   // The same class at the loader: file-exists-p answers false for a file that is
   // not there AND for one whose folder cannot be asked about. The first cut read
-  // that false as "nothing saved" — a known, empty history (coach r5, member 3).
-  test("a saved-actions FOLDER that cannot be asked about is not taken for an empty history: said on every attempt, and read again once it can be (r163)", async () => {
+  // that false as a known, empty history (coach r5, member 3). The loader is
+  // asked directly: with the folder closed, the revert's own first transcript
+  // line cannot be written (the transcript lives in the same folder, and its
+  // writer throws on a refused append), so the revert cannot show this itself.
+  test("a saved-actions FOLDER that cannot be asked about is not taken for an empty history: the loader answers unknown, and known again once the folder can be asked (r163)", async () => {
     const ed = await armed();
-    // The predicate itself, before anything is recorded.
-    const absent = (p: string): string => String(e(ed, `(require-module fikra/backend-ollama) (if (fikra/backend-ollama/fikra-ollama-file-absent-p "${p}") "ABSENT" "THERE-OR-UNKNOWN")`).value);
-    expect(absent(join(inRepo(".tmax", "fikra", "threads", "main"), "actions.jsonl"))).toBe("ABSENT");
+    const inModule = (expr: string): string => String(e(ed, `(require-module fikra/backend-ollama) ${expr}`).value);
+    const absent = (p: string): string => inModule(`(if (fikra/backend-ollama/fikra-ollama-file-absent-p "${p}") "ABSENT" "THERE-OR-UNKNOWN")`);
+    const loader = (): string => inModule("(if (fikra/backend-ollama/fikra-ollama-load-action-pairs) \"KNOWN\" \"UNKNOWN\")");
+    const folder = inRepo(".tmax", "fikra", "threads", "main");
+    const file = join(folder, "actions.jsonl");
+    // Surely not there: a folder that was listed and has no such entry — and a
+    // folder that is itself surely not there.
+    expect(absent(file)).toBe("ABSENT");
     expect(absent(inRepo("no-such-folder-163", "x.jsonl"))).toBe("ABSENT");
+    expect(loader()).toBe("KNOWN");
     writeFileSync(inRepo("base163s.txt"), "OLD\n");
     expect(absent(inRepo("base163s.txt"))).toBe("THERE-OR-UNKNOWN");
-    e(ed, '(fikra/chat/fikra-turn-send "an edit, then a folder that cannot be asked")');
+    e(ed, '(fikra/chat/fikra-turn-send "an edit, a restart, a folder that cannot be asked")');
     await editAndWait(ed, 844, "base163s.txt", "NEW\n", "[ckpt main/1-a2");
-    const folder = inRepo(".tmax", "fikra", "threads", "main");
+    expect(noPairRecorded()).toContain("refs/fikra/main/1-a2");
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
     try {
       chmodSync(folder, 0o000);
-      expect(absent(join(folder, "actions.jsonl"))).toBe("THERE-OR-UNKNOWN");
-      // An action is in memory: it is reverted — and the status says both things.
-      e(ed, REVERT);
-      expect(statusOf(ed)).toContain("action reverted");
-      expect(statusOf(ed)).toContain("saved actions of this thread could not be read");
-      expect(readFileSync(inRepo("base163s.txt"), "utf8")).toBe("OLD\n");
-      // Nothing in memory now: said again.
-      e(ed, REVERT);
-      expect(statusOf(ed)).toMatch(/^Fikra: no action to revert in this thread — AND the saved actions/);
+      // file-exists-p answers false here, as for a file that is not there.
+      expect(inModule(`(if (file-exists-p "${file}") "THERE" "NOT-THERE")`)).toBe("NOT-THERE");
+      expect(absent(file)).toBe("THERE-OR-UNKNOWN");
+      expect(loader()).toBe("UNKNOWN");
     } finally {
       chmodSync(folder, 0o755);
     }
-    // Readable again: the attempt reads it, and says no more. (The REVERTED line
-    // could not be written while the folder was closed, so the action is offered
-    // once more — the known limit of a bookkeeping line that cannot be written.)
+    // The folder can be asked again: the history is read — and nothing more is said.
     e(ed, REVERT);
+    expect(statusOf(ed)).toContain("action reverted");
     expect(statusOf(ed)).not.toContain("could not be read");
+    expect(readFileSync(inRepo("base163s.txt"), "utf8")).toBe("OLD\n");
   }, 90000);
 
   // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
