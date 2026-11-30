@@ -57,39 +57,52 @@ would not change.
 
 ## The pieces
 
-The work is landed in three pieces. Each one means something on its own,
+The work is landed in four pieces. Each one means something on its own,
 is graded whole against its own criteria, and lands on its own.
 
 | Piece | What it is | Where | Criteria |
 |---|---|---|---|
-| 1 | The three primitives the mode needs, and what `editor-eval-tlisp` says about an error | TypeScript | P1-1 to P1-4 |
+| 1a | Fixed lines on a buffer | TypeScript | P1-1, P1-1b |
+| 1b | The two primitives of the reader, and what `editor-eval-tlisp` says about an error | TypeScript | P1-2 to P1-5 |
 | 2 | The mode: the buffer, the prompt, the keys, the evaluation, the printing | T-Lisp | C1 to C9 |
 | 3 | `SPC l l`: the form at the cursor, from any buffer | T-Lisp | C10 |
 
-## Piece 1 — the primitives
+## Piece 1 — the primitives (landed as 1a and 1b)
 
 Editor logic stays in T-Lisp. A primitive is added only where T-Lisp
 cannot do the thing itself, and the least one.
 
 ### P1-1. A buffer with fixed lines
 
-Today a buffer is read-only as a whole or not at all, and read-only is
-enforced by the buffer primitives of `buffer-ops.ts` alone: about
-twenty-five other primitive files change text on the buffer object past
-that guard. Criterion C7 (the text above the prompt cannot be changed by
-the keys of the editor) must hold for every key, included the keys a user
-adds.
+Today a buffer is read-only as a whole or not at all: read-only has no
+line, so it cannot say "above this line". Criterion C7 (the text above the
+prompt cannot be changed by the keys of the editor) must hold for every
+key, included the keys a user adds — and the buffer is vim modal (K1), so
+the mode cannot take those keys away.
 
 - A buffer has a number of **fixed lines**, 0 for every buffer that exists
-  today. Lines 0 to N−1 cannot change.
+  today.
 - `(buffer-set-fixed-lines N [name])` sets it; `(buffer-fixed-lines [name])`
-  reads it.
+  reads it. N is a whole number from 0 to the number of lines of the
+  buffer.
+- **The fixed lines keep their text and the line breaks between them.** A
+  change that would alter either is refused, whichever way round it is
+  asked: text put into them, a character of them taken, a line among them
+  taken or joined. The buffer is not changed, and the error names the
+  change and the fixed lines.
+- **The break after the last fixed line may go, when the free lines taken
+  with it end where a line ends**: the free lines can be deleted from the
+  first of them to the end in one go (or up to the end of any free line),
+  and a line can be opened right below the fixed ones. What remains begins
+  on a line of its own; the last fixed line keeps its text. A join of the
+  last fixed line with the line after it is refused.
 - The rule is enforced in the one place every change of text passes, the
-  buffer object itself: `insert`, `delete` and `replace` refuse a change
-  that begins in the fixed lines, and a change that would take away or cut
-  a line break between a fixed line and the next. The buffer is not
-  changed, and the error names the line and the number.
-- A buffer that an allowed edit makes keeps the number.
+  buffer object itself: its `insert`, `delete` and `replace`. A buffer that
+  an allowed edit makes keeps the number.
+- The number goes with the text wherever a buffer is made again from its
+  text (a workspace saved and restored, brought into the editor, copied; a
+  buffer copied to another workspace). A file opened into the buffer is a
+  new buffer: it has no fixed lines.
 - The decision is written in an ADR: the way a half-fixed buffer is made.
 
 ### P1-2. Is this text a complete form?
@@ -129,11 +142,25 @@ message alone. The interpreter's error carries more (RFC-043, phase 1).
 
 ### Criteria of piece 1
 
-- [ ] P1-1. A line of the fixed lines cannot be changed by `insert`,
-      `delete` or `replace`, wherever the change starts; a change at or
-      below the first free line can. The buffer is not changed by a
-      refused one. The number survives an allowed edit. Every buffer that
-      exists today has 0 and behaves as before.
+- [ ] P1-1. A change that would alter the text of a fixed line, or the
+      break between two fixed lines, is refused by `insert`, `delete` and
+      `replace`, whichever way round it is asked; the buffer is not changed
+      by a refused one. A change at or below the first free line is allowed,
+      and gives what it gives in a buffer without fixed lines. The break
+      after the last fixed line goes with the free lines taken with it when
+      they end where a line ends (a linewise delete of the free lines to the
+      end), and not otherwise: a join of the last fixed line with the line
+      after it is refused.
+      The number survives an allowed edit. Every buffer that exists today
+      has 0 and behaves as before. Every position of a buffer, every text
+      to insert, and every range, against every count of fixed lines; and
+      every operator of the editor on a fixed line and on a free line.
+- [ ] P1-1b. Through the editor: `(buffer-set-fixed-lines N)` and
+      `(buffer-fixed-lines)`; the primitives that change text are refused on
+      a fixed line; the number is still there after a workspace is saved
+      and read back, brought into the editor, and cloned; the inventory of
+      the primitives is refrozen with the two names; the typecheck is clean
+      in the four projects.
 - [ ] P1-2. `(tlisp-form-complete-p "(+ 1 2)")` is `t`; `"(+ 1"` is `nil`;
       `"(+ 1 \"abc"` is `nil`; `"(+ 1 ; a comment"` is `nil`; `")"` is `t`;
       `""` and `"; only a comment"` are `nil`.
