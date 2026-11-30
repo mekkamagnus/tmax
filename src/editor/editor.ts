@@ -570,6 +570,9 @@ export class Editor {
       // #298: the connected client's launch dir — same transient-runtime-
       // state rationale as spacePressed (read via `client-launch-dir`).
       getClientLaunchDir: () => editor.getClientLaunchDir(),
+      // #365: the active terminal changed — drop the memo of its id, so the
+      // frame shows the terminal that receives the keys.
+      shellTerminalChanged: () => { editor.cachedTerminalId = undefined; },
       get operations() {
         return {
           saveFile: (filename?: string) => editor.saveFile(filename),
