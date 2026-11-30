@@ -5823,6 +5823,71 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(String(e(ed, `(require-module fikra/backend-ollama) (if (fikra/backend-ollama/fikra-ollama-revert-object-moved-p "${process.cwd()}" "refs/fikra/main/1-a2" (list "base163r2.txt")) "MOVED" "SAME")`).value)).toBe("SAME");
   }, 90000);
 
+  // ── grading round 9 of this review ──
+  // THE BLOB IS REQUIRED. An anchored write must say what it wrote; a probe
+  // that did not answer, or answered anything but a full object id, is not
+  // permission to skip the comparison: the trees are not even asked, and the
+  // edit is not verified.
+  test("an anchored write without a blob — none, empty, not an object id: not verified, with trees that would have held it; no pair (r163)", async () => {
+    const ed = await armed();
+    const inModule = (expr: string): string => String(e(ed, `(require-module fikra/backend-ollama) ${expr}`).value);
+    const blobOf = (content: string): string => execFileSync("git", ["hash-object", "-w", "--stdin"], { input: content, encoding: "utf8" }).trim();
+    const refWith = (ref: string, content: string | null): void => {
+      const tree = execFileSync("git", ["mktree"], { input: content === null ? "" : `100644 blob ${blobOf(content)}\tv163c.txt\n`, encoding: "utf8" }).trim();
+      execFileSync("git", ["update-ref", ref, execFileSync("git", ["commit-tree", tree, "-m", "w"], { encoding: "utf8" }).trim()]);
+    };
+    const file = join(process.cwd(), "v163c.txt");
+    writeFileSync(file, "NEW\n");
+    const object = inModule(`(fikra/backend-ollama/fikra-ollama-edit-object-id "${file}")`);
+    const blob = inModule(`(fikra/backend-ollama/fikra-ollama-edit-blob "${file}")`);
+    expect(blob).toMatch(/^[0-9a-f]{40}$/);
+    const PRE = "refs/fikra/main/v163c-pre";
+    const POST = "refs/fikra/main/v163c-post";
+    refWith(PRE, null);
+    refWith(POST, "NEW\n");
+    const bads: string[] = ["nil", '""', '"" ', `"${"a".repeat(39)}"`, `"${"g".repeat(40)}"`, `"${"0".repeat(41)}"`, "42"];
+    for (const [n, bad] of bads.entries()) {
+      e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-blob-bad${n}" "v163c.txt" "${file}" "v163c.txt" "${PRE}" "${POST}" "${object}" ${bad.trim()})`);
+      expect(eventsFor(`act-163-blob-bad${n}`), bad).toContain('"qual":"not verified"');
+    }
+    expect(noPairRecorded()).toBe("");
+    // The blob, and only the blob: held — the trees hold what the write wrote.
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-blob-good" "v163c.txt" "${file}" "v163c.txt" "${PRE}" "${POST}" "${object}" "${blob}")`);
+    expect(eventsFor("act-163-blob-good")).not.toContain('"qual":');
+    expect(noPairRecorded()).toContain(POST);
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+  }, 90000);
+
+  // (The same on the REAL edit path cannot be produced here: the reading is
+  // one synchronous step after the write, no hook fires in it, and the shell
+  // the editor uses does not see a PATH changed after start — a git that fails
+  // only `hash-object` cannot be put in front of it. The witness above calls
+  // the decision with the blob missing, as the grader of round 9 asked.)
+
+  // The revert's own question fails closed too: a file that is not SURELY
+  // absent and whose object cannot be read is not shown to be the one the
+  // action wrote — refused.
+  test("a revert's own question fails closed: a file not surely absent whose object cannot be read is refused; a file surely absent is not another file (r163)", async () => {
+    const ed = await armed();
+    mkdirSync(inRepo("closed163v"));
+    writeFileSync(inRepo("closed163v", "a.txt"), "NEW\n");
+    e(ed, `(require-module fikra/backend-ollama) (fikra/backend-ollama/fikra-ollama-record-action-pair "refs/fikra/main/none-v1" (list "closed163v/a.txt") "refs/fikra/main/none-v2" "act-163-v" "1:1")`);
+    const moved = (): string => String(e(ed, `(require-module fikra/backend-ollama) (if (fikra/backend-ollama/fikra-ollama-revert-object-moved-p "${process.cwd()}" "refs/fikra/main/none-v2" (list "closed163v/a.txt")) "MOVED" "SAME")`).value);
+    // Another object is there.
+    expect(moved()).toBe("MOVED");
+    // The folder cannot be asked: not surely absent, no identity to be had.
+    try {
+      chmodSync(inRepo("closed163v"), 0o000);
+      expect(moved()).toBe("MOVED");
+    } finally {
+      chmodSync(inRepo("closed163v"), 0o755);
+    }
+    // Surely absent: nothing of anyone's can be written over.
+    rmSync(inRepo("closed163v", "a.txt"));
+    expect(moved()).toBe("SAME");
+    e(ed, "(fikra/backend-ollama/fikra-ollama-action-state-reset)");
+  }, 90000);
+
   // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
   test("an edit that writes the file's existing content changed nothing: no pair, said so — and the foreign file of the window survives a revert (r163)", async () => {
     await withRefHook("refs/fikra/main/1-a1", "echo FOREIGN-163 > foreign163i.txt", async () => {

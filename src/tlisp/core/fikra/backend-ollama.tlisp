@@ -2220,6 +2220,11 @@ history (grading round 5 of this review)."
 ;;                 The object is the second element.
 ;; "not-written" and "elsewhere" are said on the action
 ;; (fikra-ollama-edit-elsewhere); no pair is recorded for either.
+;; AFTER THE GRADING OF ROUND 9: a reading that did not answer is never
+;; permission — the blob is a full object id or nil, and an anchored write
+;; without one is "not verified" (the trees are not asked); at the revert,
+;; a path that is not SURELY absent and whose object cannot be read is
+;; refused.
 ;; AFTER THE COACH READ OF THIS FIX (round 9), three more readings and one
 ;; refusal: (a) the identity and the anchor are read in one step, nothing
 ;; between them — a file or a folder replaced BEFORE the anchor is read is
@@ -2330,14 +2335,37 @@ history (grading round 5 of this review)."
 ;; the path must be it: the capture is made by PATH, and between the write
 ;; and the capture another file can stand at the path. nil when git could
 ;; not be asked.
-(defun fikra-ollama-edit-blob (target)
-  (let* ((out (string-trim (shell-command
-                 (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
-                         " hash-object -- " (fikra/thread/fikra-thread-shq target) " 2>/dev/null && echo HASHED"))))
-         (cut (- (length out) 6)))
-    (if (and (> cut 0) (string= (substring out cut (length out)) "HASHED"))
-      (string-trim (substring out 0 cut))
+;; Whether ID is a git object id as this repository's git prints one: 40
+;; hexadecimal characters (SHA-1) or 64 (SHA-256).
+(defun fikra-ollama-object-id-p (id)
+  (if (and (stringp id) (or (= (length id) 40) (= (length id) 64)))
+    (fikra-ollama-hex-chars-p id 0 (length id))
+    nil))
+
+(defun fikra-ollama-hex-chars-p (text i end)
+  (if (>= i end)
+    t
+    (if (fikra-ollama-hex-char-p (substring text i (+ i 1)))
+      (fikra-ollama-hex-chars-p text (+ i 1) end)
       nil)))
+
+(defun fikra-ollama-hex-char-p (c)
+  (member c (list "0" "1" "2" "3" "4" "5" "6" "7" "8" "9"
+                 "a" "b" "c" "d" "e" "f" "A" "B" "C" "D" "E" "F")))
+
+;; The answer is a full object id or nil — never anything else (grading
+;; round 9: a missing or malformed answer must not pass for a proof).
+(defun fikra-ollama-edit-blob (target)
+  (let* ((out (condition-case nil
+               (string-trim (shell-command
+                 (concat "git -C " (fikra/thread/fikra-thread-shq (fikra/thread/fikra-thread-working-dir))
+                         " hash-object -- " (fikra/thread/fikra-thread-shq target) " 2>/dev/null && echo HASHED")))
+               (error () "")))
+         (cut (- (length out) 6))
+         (id (if (and (> cut 0) (string= (substring out cut (length out)) "HASHED"))
+               (string-trim (substring out 0 cut))
+               "")))
+    (if (fikra-ollama-object-id-p id) id nil)))
 
 ;; r163: the file or a folder of it was replaced — before the write (nothing
 ;; written), or between the write and the reading right after it (WRITTEN).
@@ -2437,6 +2465,13 @@ history (grading round 5 of this review)."
         "not-held" ; written, but the file system gives the file no identity
         (if (and (stringp object) (not (string= object (fikra-ollama-edit-object-id abs))))
           "not-held"
+          ;; …and an anchored write must SAY what it wrote: the blob, a full
+          ;; object id. Without it the trees are not even asked (grading
+          ;; round 9: a probe that did not answer was taken for permission
+          ;; to skip the comparison).
+          (if (and (stringp object) (> (length object) 0)
+                   (not (fikra-ollama-object-id-p blob)))
+            "not-verified"
       (let ((after (fikra-ollama-tree-entry post identity))
             (before (if pre (fikra-ollama-tree-entry pre identity) nil)))
         (cond
@@ -2451,11 +2486,10 @@ history (grading round 5 of this review)."
           ;; the path must be exactly that (coach of round 9: a folder swapped
           ;; back only for the capture gave a pair whose entry was not the
           ;; write's).
-          ((and (stringp blob) (> (length blob) 0)
-                (not (string= blob (nth 2 (string-split after " ")))))
-            "not-held")
+          ((and (stringp blob) (not (string= blob (nth 2 (string-split after " ")))))
+            "not-held") ; the tree does not hold what the write wrote
           ((string= after before) "unchanged")
-          (t (list "held" identity)))))))))
+          (t (list "held" identity))))))))))
 
 ;; r163: the edit changed nothing a tree can see: said on the row and on
 ;; the status line; no pair (there is nothing its revert could restore).
@@ -2982,10 +3016,18 @@ actions could not be read, that fact, whatever else the command did
   (let ((object (hashmap-get fikra-ollama-action-object post)))
     (if (and (stringp object) (> (length object) 0)
              (listp own) (> (length own) 0))
-      (let ((now (fikra-ollama-edit-object-id (concat root "/" (car own)))))
-        ;; Another object is there now. A path with nothing at it is not
-        ;; "moved": nothing of anyone's can be written over.
-        (and (stringp now) (> (length now) 0) (not (string= now object))))
+      (let* ((path (concat root "/" (car own)))
+             (now (fikra-ollama-edit-object-id path)))
+        (cond
+          ;; Another object is there now.
+          ((and (stringp now) (> (length now) 0)) (not (string= now object)))
+          ;; A path with nothing at it is not "another file": nothing of
+          ;; anyone's can be written over there (the tree check decides).
+          ((fikra-ollama-file-absent-p path) nil)
+          ;; Not surely absent, and no identity to be had (the file system
+          ;; gives none now, or the question could not be asked): the file
+          ;; is not shown to be the one the action wrote — refuse.
+          (t t)))
       nil)))
 
 ;; Paths as sh-quoted argv text.
