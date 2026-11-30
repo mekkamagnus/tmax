@@ -17,7 +17,8 @@ import { SteepFrontend } from './steep/assam.ts';
 // two in-process paths ('daemon' / 'embedded') below. Internal child-process
 // flags the launcher spawns (never user-facing): --tui-client runs the TUI
 // client's main in this process.
-import { runLauncher } from './cli/launcher.ts';
+import { LAUNCHER_VALUE_FLAGS, runLauncher } from './cli/launcher.ts';
+import { parseAsFlag } from './cli/kind-flag.ts';
 // Single source of truth for the version: package.json. The `with { type: "json" }`
 // import attribute is supported by Bun's runtime AND its `bun build --compile`
 // bundler, so the compiled binary and `tmax --version` both read the same value
@@ -55,7 +56,14 @@ async function main() {
   // Version BEFORE the launcher: `tmax --version` must print even when a
   // daemon is running (the launcher would otherwise route bare invocations
   // to a TUI attach). Same for --help (the launcher prints the full usage).
+  // The flag of the kind is read first, as on the rest of the command line
+  // (SPEC-DBG-SCHEDULER-S1-MARK): a wrong `--as` stops the command here too.
   if (args.includes('--version') || args.includes('-v')) {
+    const asFlag = parseAsFlag(args, LAUNCHER_VALUE_FLAGS);
+    if (!asFlag.ok) {
+      console.error(asFlag.message);
+      process.exit(1);
+    }
     console.log(`tmax v${pkg.version} (T-Lisp powered terminal editor)`);
     process.exit(0);
   }

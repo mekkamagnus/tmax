@@ -18,6 +18,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultSocketPath } from '../core/socket-path.ts';
 import { TmaxClient } from '../client/rpc-client.ts';
+import type { ClientKind } from '../core/contracts/workspace.ts';
+import { parseAsFlag } from './kind-flag.ts';
 import { runTmaxClient } from '../client/cli.ts';
 import { daemonSpawnTarget } from './exec-target.ts';
 import { runStopSequence } from './stop-sequence.ts';
@@ -41,6 +43,7 @@ Options:
   --workspaces   List workspaces
   --workspace-kill NAME  Delete workspace NAME
   -e EXPR        Evaluate T-Lisp expression (like emacsclient -e)
+  --as human|agent  Say who runs this command: a human or an agent (default: agent)
   --init-file FILE  Use custom init file (default: ~/.config/tmax/init.tlisp)
   --clean           Start with a fresh *scratch* (skip workspace restore)
   --stop         Stop the running daemon
@@ -67,9 +70,12 @@ Examples:
   process.exit(0);
 }
 
-/** Ping the daemon on $SOCKET (bash is_running). */
-async function isRunning(): Promise<boolean> {
-  const client = new TmaxClient(SOCKET);
+/**
+ * Ping the daemon on $SOCKET (bash is_running). The ping says who runs the
+ * command: every request the launcher sends itself does (decision 17).
+ */
+async function isRunning(clientKind: ClientKind = 'agent'): Promise<boolean> {
+  const client = new TmaxClient(SOCKET, clientKind);
   try {
     await client.connect();
     const alive = await client.ping();
@@ -83,10 +89,10 @@ async function isRunning(): Promise<boolean> {
 /** Wait for the daemon socket to answer; clear a stale (dead-pid) lock so a
  *  racing start can retry. 100 × 50ms (5s budget; 50ms poll — the bash
  *  launcher's 200ms added up to a fifth of a second of dead time before the
- *  freshly spawned daemon answers). */
-async function waitForDaemon(): Promise<boolean> {
+ *  freshly spawned daemon answers). The ping says who runs the command. */
+async function waitForDaemon(clientKind: ClientKind = 'agent'): Promise<boolean> {
   for (let attempts = 0; attempts < 100; attempts++) {
-    if (await isRunning()) return true;
+    if (await isRunning(clientKind)) return true;
     const lockFile = `${SOCKET}.lock`;
     if (existsSync(lockFile)) {
       const raw = readLockRaw(lockFile);
@@ -105,9 +111,13 @@ async function waitForDaemon(): Promise<boolean> {
   return false;
 }
 
-/** Start a daemon child if none is running (bash ensure_daemon). */
-async function ensureDaemon(opts: { initFile: string; cleanStart: boolean }): Promise<void> {
-  if (await isRunning()) return;
+/**
+ * Start a daemon child if none is running (bash ensure_daemon). The requests
+ * it sends to look say who runs the command; a caller that says nothing is a
+ * one-shot command, an agent.
+ */
+async function ensureDaemon(opts: { initFile: string; cleanStart: boolean }, clientKind: ClientKind = 'agent'): Promise<void> {
+  if (await isRunning(clientKind)) return;
 
   // Trailing-X template: BSD/macOS mktemp only substitutes a TRAILING run of
   // X's (BUG-35). mkdtemp needs the directory to exist; /tmp always does.
@@ -131,7 +141,7 @@ async function ensureDaemon(opts: { initFile: string; cleanStart: boolean }): Pr
   });
   child.unref();
 
-  if (await waitForDaemon()) {
+  if (await waitForDaemon(clientKind)) {
     try { rmSync(logDir, { recursive: true, force: true }); } catch { /* fine */ }
     return;
   }
@@ -168,19 +178,38 @@ interface ParsedArgs {
   initFile: string;
   cleanStart: boolean;
   files: string[];
+  /** Who runs the command, when `--as` says it. */
+  clientKind?: ClientKind;
 }
 
+/**
+ * The options of the launcher that take the next argument as their value, for
+ * the reader of the flag `--as`. The entry point (`src/main.ts`) reads the
+ * flag with this list before it answers `--version`, which comes before the
+ * launcher.
+ */
+export const LAUNCHER_VALUE_FLAGS: readonly string[] = ['-e', '-w', '--workspace', '--workspace-kill', '--init-file'];
+
 function parseArgs(argv: string[]): ParsedArgs {
+  // --as: who runs the command. Every one of them must name a kind; a wrong
+  // one stops the command here, before any daemon is started.
+  const asFlag = parseAsFlag(argv, LAUNCHER_VALUE_FLAGS);
+  if (!asFlag.ok) {
+    console.error(asFlag.message);
+    process.exit(1);
+  }
   const p: ParsedArgs = {
     daemonOnly: false, evalExpr: '', stop: false, sweep: false, sweepApply: false,
     sweepForce: false, capture: '', workspace: '', workspaces: false, workspaceKill: '',
     testMode: false, testJson: false, testTarget: '', initFile: '', cleanStart: false,
-    files: [],
+    files: [], clientKind: asFlag.kind,
   };
   let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | '' = '';
   let endOfOpts = false;
 
-  for (const arg of argv) {
+  for (const [index, arg] of argv.entries()) {
+    // What `--as` took is neither a file nor an option.
+    if (asFlag.consumed.has(index)) continue;
     if (endOfOpts) {
       p.files.push(arg);
       continue;
@@ -210,6 +239,10 @@ function parseArgs(argv: string[]): ParsedArgs {
         else if (shiftMode === 'workspace_kill') { p.workspaceKill = arg; shiftMode = ''; }
         else if (shiftMode === 'init_file') { p.initFile = arg; shiftMode = ''; }
         else if (p.testMode && p.testTarget === '') { p.testTarget = arg; }
+        // `--as` as a flag was read before the loop, by parseAsFlag, and its value is skipped above. It comes
+        // here only as the VALUE of the option before it (`--init-file --as notes.txt`), which the lines
+        // above give it to.
+        else if (arg === '--as') { /* a flag: nothing more to read here */ }
         else if (arg.startsWith('-')) {
           // Unknown flag: error loudly instead of silently dropping it /
           // launching the TUI. #47 / BUG-41. (Embedded-editor dev flags
@@ -234,6 +267,9 @@ function parseArgs(argv: string[]): ParsedArgs {
   return p;
 }
 
+/** The arguments of the client CLI, with the flag of the kind in front when it was given. */
+const withKind = (args: string[], kind: ClientKind | undefined): string[] => kind === undefined ? args : ['--as', kind, ...args];
+
 /** Diagnostic one-shot client flags: dispatch straight to tmaxclient with the
  *  ORIGINAL argv (pass-through preserves modifiers --json/--frame/-n). No
  *  auto-start — diagnostics need real state. #47 / BUG-41. */
@@ -246,8 +282,8 @@ const DIAGNOSTIC_FLAGS = new Set([
  *  (0 all-pass / 1 any-fail / 2 no-tests). In-process client — no output
  *  quoting to strip, unlike the bash $(client --eval …) round-trip. */
 async function runTrtSuite(p: ParsedArgs): Promise<never> {
-  await ensureDaemon(p);
-  const client = new TmaxClient(SOCKET);
+  await ensureDaemon(p, p.clientKind);
+  const client = new TmaxClient(SOCKET, p.clientKind);
   try {
     await client.connect();
   } catch (error) {
@@ -284,8 +320,8 @@ async function runTrtSuite(p: ParsedArgs): Promise<never> {
  *  files through the daemon BEFORE spawning the TUI child (#52/BUG-34), and
  *  its TUI spawn is exec-target aware (source: bun tui-client.ts; binary:
  *  self-exec --tui-client). */
-async function attachTui(args: string[]): Promise<never> {
-  await runTmaxClient(['-s', SOCKET, '--tui', ...args]);
+async function attachTui(args: string[], kind: ClientKind | undefined): Promise<never> {
+  await runTmaxClient(['-s', SOCKET, '--tui', ...withKind(args, kind)]);
   process.exit(0);
 }
 
@@ -308,7 +344,7 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   // RPC gates every signal (EMBEDDED IS NEVER SIGNALED), and the SIGTERM
   // fallback fires only on the VERIFIED pid. See cli/stop-sequence.ts.
   if (p.stop) {
-    const outcome = await runStopSequence(realStopDeps(SOCKET));
+    const outcome = await runStopSequence(realStopDeps(SOCKET, p.clientKind));
     for (const row of outcome.rows) (row.stream === "stdout" ? console.log : console.error)(row.line);
     process.exit(outcome.exitCode);
   }
@@ -326,38 +362,38 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
 
   // -e: eval only, no TUI.
   if (p.evalExpr) {
-    await ensureDaemon(p);
+    await ensureDaemon(p, p.clientKind);
     if (p.workspace) {
-      await runTmaxClient(['--workspace', p.workspace, '--eval', p.evalExpr]);
+      await runTmaxClient(withKind(['--workspace', p.workspace, '--eval', p.evalExpr], p.clientKind));
     } else {
-      await runTmaxClient(['--eval', p.evalExpr]);
+      await runTmaxClient(withKind(['--eval', p.evalExpr], p.clientKind));
     }
     process.exit(0);
   }
 
   // Workspace management.
   if (p.workspaces) {
-    await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, '--workspaces']);
+    await ensureDaemon(p, p.clientKind);
+    await runTmaxClient(withKind(['-s', SOCKET, '--workspaces'], p.clientKind));
     process.exit(0);
   }
   if (p.workspaceKill) {
-    await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, '--workspace-kill', p.workspaceKill]);
+    await ensureDaemon(p, p.clientKind);
+    await runTmaxClient(withKind(['-s', SOCKET, '--workspace-kill', p.workspaceKill], p.clientKind));
     process.exit(0);
   }
 
   // --capture / --capture-html.
   if (p.capture) {
-    await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture']);
+    await ensureDaemon(p, p.clientKind);
+    await runTmaxClient(withKind(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture'], p.clientKind));
     process.exit(0);
   }
 
   // --daemon only: loud failure on an occupied socket (#235 / SPEC-235);
   // the in-process daemon path lives in main.ts.
   if (p.daemonOnly) {
-    if (await isRunning()) {
+    if (await isRunning(p.clientKind)) {
       console.error('Daemon already running');
       process.exit(1);
     }
@@ -366,11 +402,11 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
 
   // Workspace routing: create (`new:`) then attach the TUI.
   if (p.workspace) {
-    await ensureDaemon(p);
+    await ensureDaemon(p, p.clientKind);
     let ws = p.workspace;
     if (ws.startsWith('new:')) {
       const created = ws.slice('new:'.length);
-      const maker = new TmaxClient(SOCKET);
+      const maker = new TmaxClient(SOCKET, p.clientKind);
       try {
         await maker.connect();
         await maker.sendRequest('workspace-new', { workspaceId: created });
@@ -381,22 +417,22 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
         process.exit(1);
       }
     }
-    await attachTui(['--workspace', ws]);
+    await attachTui(['--workspace', ws], p.clientKind);
   }
 
   // Last-workspace persistence, only for the bare `tmax` case (SPEC-040,
   // #52/BUG-34: with a file we must open THAT file).
-  if (!p.workspace && p.files.length === 0 && existsSync(LAST_WS_FILE) && await isRunning()) {
+  if (!p.workspace && p.files.length === 0 && existsSync(LAST_WS_FILE) && await isRunning(p.clientKind)) {
     const lastWs = readFileSync(LAST_WS_FILE, 'utf8').trim();
     if (lastWs) {
-      await attachTui(['--workspace', lastWs]);
+      await attachTui(['--workspace', lastWs], p.clientKind);
     }
   }
 
   // Files + a running daemon: route the files THROUGH the daemon and attach
   // the TUI (the embedded editor cannot share the daemon's state). #52/BUG-34.
-  if (p.files.length > 0 && await isRunning()) {
-    await attachTui([...p.files]);
+  if (p.files.length > 0 && await isRunning(p.clientKind)) {
+    await attachTui([...p.files], p.clientKind);
   }
 
   // No daemon: the single-process embedded editor (emacs-style — the editor

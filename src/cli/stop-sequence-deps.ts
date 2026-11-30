@@ -15,10 +15,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, unlinkSync } from "node:fs";
 import { TmaxClient } from "../client/rpc-client.ts";
+import type { ClientKind } from "../core/contracts/workspace.ts";
 import { fileIdentity, socketInUse } from "../server/socket-holders.ts";
 import type { StopDeps } from "./stop-sequence.ts";
 
-export function realStopDeps(socket: string): StopDeps {
+/** The requests of the sequence say who runs the command (decision 17): the kind of the flag, or an agent. */
+export function realStopDeps(socket: string, clientKind: ClientKind = 'agent'): StopDeps {
   let held: TmaxClient | null = null;
   // #380: the file the sequence examines. Only that file is removed: a
   // socket that appeared under the name since then (a daemon that took
@@ -29,7 +31,7 @@ export function realStopDeps(socket: string): StopDeps {
    *  connect is REFUSED — the decision machine's stale-socket branch. */
   const connect = async (): Promise<TmaxClient> => {
     if (held) return held;
-    const c = new TmaxClient(socket);
+    const c = new TmaxClient(socket, clientKind);
     await c.connect(); // refused → throws
     held = c;
     return c;

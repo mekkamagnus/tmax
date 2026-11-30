@@ -17,6 +17,7 @@ import { readFileSync } from 'fs';
 // version in this client would re-create the exact version-drift hazard this
 // feature prevents.
 import { PROTOCOL_VERSION } from '../server/rpc/types.ts';
+import type { ClientKind } from '../core/contracts/workspace.ts';
 
 // JSON-RPC 2.0 interfaces
 export interface JSONRPCRequest {
@@ -42,10 +43,13 @@ export interface JSONRPCResponse {
 export class TmaxClient {
   /** #252: public read — diagnostics (--ping) name the socket they probed. */
   readonly socketPath: string;
+  /** Who this client says it is on each request. A one-shot command is an agent, unless `--as` says otherwise. */
+  readonly clientKind: ClientKind;
   private connection: Socket | null = null;
 
-  constructor(socketPath?: string) {
+  constructor(socketPath?: string, clientKind: ClientKind = "agent") {
     this.socketPath = socketPath || this.getDefaultSocketPath();
+    this.clientKind = clientKind;
   }
 
   /**
@@ -94,11 +98,17 @@ export class TmaxClient {
     const connection = this.connection;
 
     const requestId = Date.now();
+    // The client says what it is on each request: it makes no frame, so it has
+    // no other moment to declare. A caller that gives the field keeps its own.
+    const withKind = params !== null && typeof params === 'object' && !Array.isArray(params)
+      && (params as Record<string, unknown>).clientKind === undefined
+      ? { ...(params as Record<string, unknown>), clientKind: this.clientKind }
+      : params;
     const request: JSONRPCRequest = {
       jsonrpc: '2.0',
       id: requestId,
       method,
-      params,
+      params: withKind,
       protocolVersion: PROTOCOL_VERSION
     };
 

@@ -14,6 +14,8 @@ import { renderCommandInput } from "../frontend/render/command-input.ts";
 import { tokenizeTerminalInput } from "../frontend/render/input.ts";
 import { renderTabBarAnsi } from "../frontend/render/tab-bar.ts";
 import type { EditorState } from "../core/contracts/editor.ts";
+import type { ClientKind } from "../core/contracts/workspace.ts";
+import { parseAsFlag } from "../cli/kind-flag.ts";
 import { renderMinibuffer } from "../frontend/render/minibuffer.ts";
 import { sliceToVisualWidth } from "../frontend/render/width.ts";
 import { renderWhichKeyOverlay } from "../frontend/render/which-key-overlay.ts";
@@ -199,12 +201,50 @@ function showState(state: EditorState | undefined, banner?: string): void {
   render(state, banner);
 }
 
+/** What the TUI takes from its command line. */
+export interface TuiArgs {
+  readonly socketPath?: string;
+  readonly workspaceId?: string;
+  /** Who it says it is when it connects. A window is a human, unless `--as` says otherwise. */
+  readonly clientKind: ClientKind;
+  /** Why the command line cannot be run: a wrong `--as`. Then the TUI does not connect. */
+  readonly error?: string;
+}
+
+/**
+ * Read the command line of the TUI. The order of the two socket flags is the
+ * one the TUI always had: `-s` first, and `--socket` over it when it is there.
+ * @param args - The arguments after the program
+ * @returns The socket, the workspace and the kind of the one at the terminal
+ */
+export const parseTuiArgs = (args: string[]): TuiArgs => {
+  const valueAfter = (flag: string): string | undefined => {
+    const index = args.indexOf(flag);
+    return index === -1 ? undefined : args[index + 1];
+  };
+  const socketArgIndex = args.indexOf("--socket");
+  const read: TuiArgs = {
+    socketPath: socketArgIndex === -1 ? valueAfter("-s") : args[socketArgIndex + 1],
+    workspaceId: valueAfter("--workspace"),
+    clientKind: "human",
+  };
+  const asFlag = parseAsFlag(args, ["-s", "--socket", "--workspace"]);
+  // A window is a human unless every `--as` names a kind; the last one wins.
+  return asFlag.ok ? { ...read, clientKind: asFlag.kind ?? "human" } : { ...read, error: asFlag.message };
+};
+
 // #250: exported so main.ts can route the launcher's internal --tui-client
 // child-process flag here (the compiled binary re-execs itself for TUI
 // attach). `import.meta.main` below keeps direct `bun tui-client.ts` runs
 // working.
 export async function main() {
   const args = process.argv.slice(2);
+  const parsed = parseTuiArgs(args);
+  // A wrong --as stops the TUI before anything else, help included: it does not connect.
+  if (parsed.error !== undefined) {
+    console.error(parsed.error);
+    process.exit(1);
+  }
 
   if (args.includes("--help") || args.includes("-h")) {
     console.log(`
@@ -215,6 +255,7 @@ Usage: tmax-tui [options]
 Options:
   -s, --socket PATH   Custom socket path
   --workspace NAME    Connect to workspace
+  --as human|agent    Say who is at this terminal (default: human)
   -h, --help          Show this help message
 
 Requires a running tmax daemon. Start one with:
@@ -223,16 +264,9 @@ Requires a running tmax daemon. Start one with:
     process.exit(0);
   }
 
-  let socketPath: string | undefined;
-  let workspaceId: string | undefined;
-  const socketIndex = args.indexOf("-s");
-  if (socketIndex !== -1) socketPath = args[socketIndex + 1];
-  const socketArgIndex = args.indexOf("--socket");
-  if (socketArgIndex !== -1) socketPath = args[socketArgIndex + 1];
-  const workspaceIndex = args.indexOf("--workspace");
-  if (workspaceIndex !== -1) workspaceId = args[workspaceIndex + 1];
+  const { socketPath, workspaceId, clientKind } = parsed;
 
-  const remote = new RemoteEditor(socketPath, workspaceId);
+  const remote = new RemoteEditor(socketPath, workspaceId, clientKind);
 
   const cannotConnect = (error: unknown): never => {
     console.error("Error: Cannot connect to tmax daemon.");

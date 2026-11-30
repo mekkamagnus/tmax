@@ -321,6 +321,11 @@ given, open it in the editor.
 Start the daemon only, without opening a TUI frame.
 @item tmax -e @var{expr}
 Evaluate a T-Lisp expression on the daemon and print the result.
+@item tmax --as human
+@itemx tmax --as agent
+Say who runs the command: a human or an agent.  The terminal frame says
+@code{human}.  A one-shot command such as @command{tmax -e} says
+@code{agent} unless this flag says a human.
 @item tmax --stop
 Stop the running daemon.
 @item tmax -t
@@ -368,6 +373,9 @@ Use a custom socket path.
 @item tmaxclient -n
 @itemx tmaxclient --no-wait
 Open a file without waiting for the buffer to close.
+@item tmaxclient --as human
+@itemx tmaxclient --as agent
+Say who runs the command, as @command{tmax --as} does.
 @end table
 
 @section JSON-RPC 2.0 Protocol
