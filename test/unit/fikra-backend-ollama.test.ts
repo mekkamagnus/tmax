@@ -5413,13 +5413,20 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     blockActionsFile();
     e(ed, '(fikra/chat/fikra-turn-send "a command whose record cannot be saved")');
     const before = callBash(ed, 824, "cp base163p.txt bash163.txt");
-    await until(ed, "(buffer-text)", "not saved for restart", 120);
+    // While the turn runs, the transcript shows the failure as a row of its own and the
+    // action's row keeps its plain mark; the qualifier merges into the action's row at the
+    // rebuild that ends the turn. So: wait for the pair (in memory), bring the turn to its
+    // end, then read the row.
+    await until(ed, "(fikra/backend-ollama/fikra-ollama-action-posts-get)", "refs/fikra/main/1-a2", 120);
     await settleRefireFrom(ed, before, "written");
     expect(await untilStatus(ed, "idle", 80)).toBe("idle");
     expect(existsSync(inRepo("bash163.txt"))).toBe(true);
-    const row = strip(String(e(ed, "(buffer-text)").value)).split("\n").find((l) => l.includes("⚙ bash") && l.includes("[ckpt")) ?? "";
+    const transcript = strip(String(e(ed, "(buffer-text)").value));
+    const row = transcript.split("\n").find((l) => l.includes("⚙ bash") && l.includes("[ckpt")) ?? "";
     expect(row).toContain("[ckpt main/1-a2 — not saved for restart]");
     expect(row).not.toContain("✓]");
+    // The warning r150 promised is still in the transcript.
+    expect(transcript).toContain("bookkeeping failed to persist");
     e(ed, REVERT);
     expect(statusOf(ed)).toContain("action reverted");
     expect(existsSync(inRepo("bash163.txt"))).toBe(false);
@@ -5553,22 +5560,30 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
 
   test("a bash action through the approval gate whose record cannot be saved: its row is qualified, and it reverts in this session (r163)", async () => {
     const ed = await armed();
+    const removed = inRepo("base163q.txt");
+    writeFileSync(removed, "TO REMOVE\n");
     blockActionsFile();
     e(ed, '(fikra/chat/fikra-turn-send "an approved command whose record cannot be saved")');
-    const before = String(e(ed, "(fikra/backend-ollama/fikra-ollama-latest-id-get)").value);
-    fireBash(ed, 842, "rm base.txt");
-    await until(ed, "(fikra/thread/fikra-thread-status)", "confirming", 120);
+    // `rm -rf` parks at the approval gate (a plain `rm` does not: the first cut of this
+    // witness waited for a park that never came).
+    const before = callBash(ed, 842, "rm -rf base163q.txt");
+    expect(await untilStatus(ed, "confirming", 40)).toBe("confirming");
+    expect(existsSync(removed)).toBe(true); // nothing ran before the answer
     e(ed, "(fikra/approvals/fikra-approval-answer-allow)");
-    await until(ed, "(buffer-text)", "not saved for restart", 120);
+    // As in the witness above: the pair is recorded (in memory) once the approved command
+    // and its checkpoint are done; the row is read after the turn.
+    await until(ed, "(fikra/backend-ollama/fikra-ollama-action-posts-get)", "refs/fikra/main/1-a2", 120);
     await settleRefireFrom(ed, before, "removed");
     expect(await untilStatus(ed, "idle", 80)).toBe("idle");
-    expect(existsSync(inRepo("base.txt"))).toBe(false);
-    const row = strip(String(e(ed, "(buffer-text)").value)).split("\n").find((l) => l.includes("⚙ bash") && l.includes("[ckpt")) ?? "";
+    expect(existsSync(removed)).toBe(false);
+    const transcript = strip(String(e(ed, "(buffer-text)").value));
+    const row = transcript.split("\n").find((l) => l.includes("⚙ bash") && l.includes("[ckpt")) ?? "";
     expect(row).toContain("[ckpt main/1-a2 — not saved for restart]");
     expect(row).not.toContain("✓]");
+    expect(transcript).toContain("bookkeeping failed to persist");
     e(ed, REVERT);
     expect(statusOf(ed)).toContain("action reverted");
-    expect(readFileSync(inRepo("base.txt"), "utf8")).toBe("base\n");
+    expect(readFileSync(removed, "utf8")).toBe("TO REMOVE\n");
     rmSync(actionsFile(), { recursive: true, force: true });
   }, 90000);
 
