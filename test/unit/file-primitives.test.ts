@@ -537,8 +537,12 @@ describe("File Primitives", () => {
 
     // THE MODE. The door gives the executable bit the mode asks for, through
     // the open file, and leaves every other bit as the file has it.
-    test("the mode: 493 (100755) gives the executable bit, 420 (100644) takes it; every other bit stays", () => {
-      const cases: Array<[number, number, number]> = [
+    // THE PERMISSION BITS. A system takes the set-user-ID and set-group-ID bits
+    // from a file it saw written. So the bits are read again through the open
+    // file after the last byte, and "written" is said only when they are as
+    // they must be: the file's own bits, with the executable bit asked for.
+    test("the permission bits: the executable bit asked for is given; every other bit is the file's own — read after the write, and set back when the write took one", () => {
+      const cases: Array<[number, number | null, number]> = [
         [0o644, 493, 0o755],
         [0o755, 420, 0o644],
         [0o600, 493, 0o700],
@@ -546,6 +550,16 @@ describe("File Primitives", () => {
         [0o755, 0, 0o644],
         [0o4644, 493, 0o4755],
         [0o4755, 420, 0o4644],
+        // Bits a system takes from a file it saw written: put back.
+        [0o4755, 493, 0o4755],
+        [0o4755, null, 0o4755],
+        [0o2755, 493, 0o2755],
+        [0o2755, null, 0o2755],
+        [0o6755, null, 0o6755],
+        [0o1755, 493, 0o1755],
+        [0o1777, null, 0o1777],
+        [0o4644, null, 0o4644],
+        [0o2644, null, 0o2644],
       ];
       for (const [had, asked, want] of cases) {
         const dir = fresh("mode");
@@ -553,22 +567,30 @@ describe("File Primitives", () => {
         fs.writeFileSync(file, "OLD\n");
         fs.chmodSync(file, had);
         const id = idOf(file);
-        expect(words(ask([S(file), S(content), S(id), N(asked)]))).toEqual(["written", id]);
+        const answer = asked === null
+          ? ask([S(file), S(content), S(id)])
+          : ask([S(file), S(content), S(id), N(asked)]);
+        expect(words(answer), `${had.toString(8)} asked ${asked}`).toEqual(["written", id]);
         expect(fs.statSync(file).mode & 0o7777, `${had.toString(8)} asked ${asked}`).toBe(want);
-        expect(text(file)).toBe(content);
+        expect(text(file), `${had.toString(8)} asked ${asked}`).toBe(content);
+        fs.chmodSync(file, 0o644);
       }
-      // No mode asked: the file keeps its bits.
-      const dir = fresh("mode-kept");
-      const file = path.join(dir, "a.txt");
-      fs.writeFileSync(file, "OLD\n");
-      fs.chmodSync(file, 0o755);
-      expect(words(ask([S(file), S(content), S(idOf(file))]))[0]).toBe("written");
-      expect(fs.statSync(file).mode & 0o777).toBe(0o755);
+      // The row count, by script.
+      expect(cases).toHaveLength(16);
       // A file that is made, with a mode.
+      const dir = fresh("mode-made");
       const made = path.join(dir, "made.sh");
-      expect(words(ask([S(made), S(content), S("new"), N(493)]))).toEqual(["written", idOf(made)]);
+      expect(words(ask([S(made), S(content), S("new"), N(493)])).slice(0, 1)).toEqual(["written"]);
       expect(fs.statSync(made).mode & 0o111).toBe(0o111);
-      // A mode the file already has: nothing is set.
+      expect(text(made)).toBe(content);
+      // An empty write keeps the bits too.
+      const emptied = path.join(dir, "emptied.txt");
+      fs.writeFileSync(emptied, "OLD\n");
+      fs.chmodSync(emptied, 0o4755);
+      expect(words(ask([S(emptied), S(""), S(idOf(emptied))]))).toEqual(["written", idOf(emptied)]);
+      expect(fs.statSync(emptied).mode & 0o7777).toBe(0o4755);
+      expect(fs.statSync(emptied).size).toBe(0);
+      // A mode the file already has, and nothing was taken: nothing is set.
       const same = path.join(dir, "same.txt");
       fs.writeFileSync(same, "x");
       const chmod = spyOn(fs, "fchmodSync");
@@ -578,6 +600,64 @@ describe("File Primitives", () => {
       } finally {
         chmod.mockRestore();
       }
+    });
+
+    test("when the bits cannot be made as they must be, the door says failed — never written — and the bytes are in the file", () => {
+      const real = fs.fstatSync.bind(fs);
+      /** The reading after the write: the first reading is the open's. */
+      const afterTheWrite = (answer: (stat: fs.BigIntStats, fd: number) => fs.BigIntStats): { touched: () => number; restore: () => void } => {
+        let readings = 0;
+        const spy = spyOn(fs, "fstatSync").mockImplementation(((fd: number, o?: fs.StatOptions) => {
+          const stat = real(fd, o) as fs.BigIntStats;
+          readings += 1;
+          return readings === 1 ? stat : answer(stat, fd);
+        }) as typeof fs.fstatSync);
+        return { touched: () => readings, restore: () => spy.mockRestore() };
+      };
+      const prepare = (name: string, had: number): string => {
+        const file = path.join(fresh(name), "a.txt");
+        fs.writeFileSync(file, "OLD\n");
+        fs.chmodSync(file, had);
+        return file;
+      };
+      // (a) The reading after the write fails.
+      const unreadable = prepare("bits-unread", 0o644);
+      const a = afterTheWrite(() => {
+        throw new Error("cannot be asked");
+      });
+      try {
+        expect(words(ask([S(unreadable), S(content), S(idOf(unreadable)), N(493)])).slice(0, 2)).toEqual(["failed", "mode-failed"]);
+        expect(a.touched()).toBe(2);
+      } finally {
+        a.restore();
+      }
+      expect(text(unreadable)).toBe(content);
+      // (b) The setting "succeeds" and changes nothing.
+      const unchanged = prepare("bits-unchanged", 0o644);
+      const noop = spyOn(fs, "fchmodSync").mockImplementation((() => undefined) as unknown as typeof fs.fchmodSync);
+      try {
+        const got = words(ask([S(unchanged), S(content), S(idOf(unchanged)), N(493)]));
+        expect(got.slice(0, 2)).toEqual(["failed", "mode-failed"]);
+        expect(got[2]).toContain("not 0755 as they must be");
+      } finally {
+        noop.mockRestore();
+      }
+      expect(text(unchanged)).toBe(content);
+      // (c) A bit the system took and does not give back.
+      const stripped = prepare("bits-stripped", 0o4755);
+      const c = afterTheWrite((stat) => new Proxy(stat, {
+        get(target, property) {
+          return property === "mode" ? (target.mode & ~0o4000n) : Reflect.get(target, property);
+        },
+      }));
+      try {
+        const got = words(ask([S(stripped), S(content), S(idOf(stripped))]));
+        expect(got.slice(0, 2)).toEqual(["failed", "mode-failed"]);
+        expect(got[2]).toContain("not 04755 as they must be");
+      } finally {
+        c.restore();
+      }
+      expect(text(stripped)).toBe(content);
     });
 
     // A change that began and did not end is "failed", never "written".
@@ -616,6 +696,45 @@ describe("File Primitives", () => {
         write.mockRestore();
       }
       expect(text(file)).toBe(whole);
+    });
+
+    test("a write that writes NOTHING is failed — it never spins and is never reported as written", () => {
+      const dir = fresh("writes-nothing");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "OLD CONTENT\n");
+      const write = spyOn(fs, "writeSync").mockImplementation((() => 0) as unknown as typeof fs.writeSync);
+      try {
+        const got = words(ask([S(file), S("NEW\n"), S(idOf(file))]));
+        expect(got.slice(0, 2)).toEqual(["failed", "write-failed"]);
+        expect(got[2]).toContain("took no more bytes");
+        expect(write).toHaveBeenCalledTimes(1);
+      } finally {
+        write.mockRestore();
+      }
+      // The file was truncated before the write: it is empty, and that is said, not hidden.
+      expect(text(file)).toBe("");
+    });
+
+    test("a write that fails after some bytes is failed, and the file holds exactly the bytes written before it", () => {
+      const dir = fresh("writes-part");
+      const file = path.join(dir, "a.txt");
+      // 12 bytes: a(1) é(2) 漢(3) 😀(4) z(1) newline(1).
+      const whole = Buffer.from("aé漢😀z\n", "utf-8");
+      const real = fs.writeSync.bind(fs);
+      let calls = 0;
+      const write = spyOn(fs, "writeSync").mockImplementation(((fd: number, buffer: Buffer, offset = 0, length = buffer.length) => {
+        calls += 1;
+        if (calls === 2) throw new Error("disk full");
+        return real(fd, buffer, offset, Math.min(5, length));
+      }) as unknown as typeof fs.writeSync);
+      try {
+        const got = words(ask([S(file), S(whole.toString("utf-8")), S("new")]));
+        expect(got).toEqual(["failed", "write-failed", "disk full"]);
+        expect(write).toHaveBeenCalledTimes(2);
+      } finally {
+        write.mockRestore();
+      }
+      expect(fs.readFileSync(file).equals(whole.subarray(0, 5))).toBe(true);
     });
 
     test("a refused write truncates nothing and writes nothing: the handle is closed", () => {
@@ -845,7 +964,7 @@ describe("File Primitives", () => {
     /** The path an answer names: "under <path>" or "under <path>:". */
     const namedBy = (answer: string[]): string => /under (\S+?)(?::|$)/.exec(answer[2] ?? "")?.[1] ?? "";
 
-    test("a removal moves the entry to a name that did not exist and was not to be known: the move lands on nothing", () => {
+    test("a removal moves the entry to a name nobody can know beforehand: nothing stood at it when the door looked, and nothing is left after", () => {
       const dir = fresh("held-name");
       const file = path.join(dir, "a.txt");
       fs.writeFileSync(file, "OLD\n");
@@ -1154,6 +1273,101 @@ describe("File Primitives", () => {
       expect(text(file)).toBe("THE OTHER\n");
       expect(fs.existsSync(intruder)).toBe(false); // the limit
       expect(heldIn(dir)).toEqual([]);
+    });
+
+    // THE LIMIT BEFORE THE MOVE, shown. The door checks that nothing stands at
+    // its name, then moves: two calls. An entry made there between them is
+    // overwritten. The user accepted this limit (the system has no way to
+    // check a file and remove it in one step); the spec states it.
+    test("THE LIMIT BEFORE THE MOVE, shown: an entry made at the door's name between the check and the move is overwritten", () => {
+      const dir = fresh("the-limit-before-move");
+      const file = path.join(dir, "a.txt");
+      const intruder = path.join(dir, "intruder.txt");
+      fs.writeFileSync(file, "THE FILE\n");
+      fs.writeFileSync(intruder, "THE INTRUDER\n");
+      const real = fs.renameSync.bind(fs);
+      let at = "";
+      const rename = spyOn(fs, "renameSync").mockImplementation(((a: fs.PathLike, b: fs.PathLike) => {
+        // After the door's check, before its move: an entry takes the name.
+        at = String(b);
+        fs.copyFileSync(intruder, at);
+        return real(a, b);
+      }) as typeof fs.renameSync);
+      try {
+        expect(words(ask([S(file), L([S("remove")]), S(idOf(file))]))[0]).toBe("written");
+      } finally {
+        rename.mockRestore();
+      }
+      expect(path.basename(at)).toMatch(HELD_NAME); // the intervention was at the door's name
+      expect(fs.existsSync(at), "the entry at the door's name was overwritten").toBe(false); // the limit
+      expect(fs.existsSync(file)).toBe(false);
+      expect(heldIn(dir)).toEqual([]);
+    });
+
+    // THE LIMIT AT THE LINK OF A PUT-BACK, shown. The link back takes whatever
+    // stands at the door's name at that moment.
+    test("THE LIMIT AT THE LINK OF A PUT-BACK, shown: an entry put at the door's name before the link goes back is what goes back", () => {
+      const dir = fresh("the-limit-at-link");
+      const file = path.join(dir, "a.txt");
+      const other = path.join(dir, "other.txt");
+      const intruder = path.join(dir, "intruder.txt");
+      fs.writeFileSync(file, "THE FILE\n");
+      fs.writeFileSync(other, "THE OTHER\n");
+      fs.writeFileSync(intruder, "THE INTRUDER\n");
+      const realRename = fs.renameSync.bind(fs);
+      let replaced = false;
+      const rename = spyOn(fs, "renameSync").mockImplementation(((a: fs.PathLike, b: fs.PathLike) => {
+        if (!replaced) {
+          replaced = true;
+          realRename(other, file);
+        }
+        return realRename(a, b);
+      }) as typeof fs.renameSync);
+      const realLink = fs.linkSync.bind(fs);
+      let at = "";
+      const link = spyOn(fs, "linkSync").mockImplementation(((a: fs.PathLike, b: fs.PathLike) => {
+        at = String(a);
+        realRename(intruder, at);
+        return realLink(a, b);
+      }) as typeof fs.linkSync);
+      try {
+        const got = words(ask([S(file), L([S("remove")]), S(idOf(file))]));
+        expect(got.slice(0, 2)).toEqual(["not-written", "not-the-same-file"]);
+      } finally {
+        rename.mockRestore();
+        link.mockRestore();
+      }
+      expect(path.basename(at)).toMatch(HELD_NAME); // the intervention was at the door's name
+      // The answer says another object was linked back; what went back is the intruder: the limit.
+      expect(text(file)).toBe("THE INTRUDER\n");
+      expect(heldIn(dir)).toEqual([]);
+    });
+
+    test("a name of the move that is taken gets another, and the first is never touched", () => {
+      const dir = fresh("name-taken");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "OLD\n");
+      const real = fs.lstatSync.bind(fs);
+      const looked: string[] = [];
+      const lstat = spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) => {
+        if (String(p).includes(".tmax-door-")) {
+          looked.push(String(p));
+          if (looked.length === 1) return real(file, o); // "something stands there"
+        }
+        return real(p, o);
+      }) as typeof fs.lstatSync);
+      try {
+        expect(words(ask([S(file), L([S("remove")]), S(idOf(file))]))[0]).toBe("written");
+      } finally {
+        lstat.mockRestore();
+      }
+      // One name refused, another drawn; the third reading is of the entry the door moved, at the second name.
+      expect(looked).toHaveLength(3);
+      expect(looked[0]).not.toBe(looked[1]);
+      expect(looked[2]).toBe(looked[1]);
+      expect(path.basename(looked[0]!)).toMatch(HELD_NAME);
+      expect(heldIn(dir)).toEqual([]);
+      expect(fs.existsSync(file)).toBe(false);
     });
 
     test("a path without a slash names a file of the working folder — written, removed, nothing left", () => {

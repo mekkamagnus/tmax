@@ -752,18 +752,29 @@ function askedFile(stat: { isFile(): boolean; dev: bigint; ino: bigint }, identi
 }
 
 /**
- * The permission bits to give a file that was written when a MODE is asked
- * (SPEC-345): the executable bit of MODE — 420 (100644) takes it, 493 (100755)
- * gives it where the file may be read — and every other bit as the file has it.
- * @param now - The mode bits of the file, with big integers
- * @param mode - The mode asked for
- * @returns The bits to set, or null when the file already has them
+ * The permission bits a file that was written must have (SPEC-345): the bits
+ * it had before the write, with the executable bit MODE asks for — 420
+ * (100644) takes it, 493 (100755) gives it where the file may be read. Every
+ * other permission bit — read, write, set-user-ID, set-group-ID, sticky — is
+ * the file's own.
+ * @param had - The permission bits of the file before the write
+ * @param mode - The mode asked for, or null
+ * @returns The twelve permission bits the file must have
  */
-function executableBitAsked(now: bigint, mode: number): number | null {
-  const low = Number(now & 0o777n);
+function bitsWanted(had: bigint, mode: number | null): number {
+  const low = Number(had & 0o777n);
+  if (mode === null) {
+    return Number(had & 0o7777n);
+  }
   const next = (mode & 0o100) !== 0 ? (low | ((low & 0o444) >>> 2)) : (low & ~0o111);
-  return next === low ? null : (Number(now & ~0o777n) | next);
+  return (Number(had & 0o7000n) | next);
 }
+
+/** The permission bits of a file as the system reports its mode. */
+const permissionBits = (mode: bigint): number => Number(mode & 0o7777n);
+
+/** A mode in the notation a reader knows: 0 for the empty value, else octal. */
+const octal = (bits: number): string => `0${bits.toString(8)}`;
 
 /** The door's ways of opening a path: never through a link in its last segment, never waiting for a pipe. */
 const WRITE_NOFOLLOW = fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
@@ -829,54 +840,69 @@ function writeThrough(path: string, bytes: Buffer, identity: string, mode: numbe
 
 /**
  * The change of a file that was opened as asked: truncate, write every byte,
- * give the executable bit asked for. Nothing here escapes: a change that began
- * and failed is said, never reported as written.
+ * and see to it that the file keeps the permission bits it must have.
+ * Nothing here escapes: a change that began and failed is said, never
+ * reported as written.
  * @param handle - The open file
  * @param id - Its identity
  * @param bytes - The bytes that replace the file's
  * @param mode - The mode asked for, or null
- * @param modeNow - The mode bits of the file, with big integers
+ * @param modeHad - The permission bits of the file before the write
  * @returns What the door answers
  */
-function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | null, modeNow: bigint): DoorAnswer {
+function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | null, modeHad: bigint): DoorAnswer {
   try {
     fs.ftruncateSync(handle, 0);
     writeBytesWhole(bytes, (buffer, offset, length) => fs.writeSync(handle, buffer, offset, length));
   } catch (error) {
     return failed("write-failed", error);
   }
-  const wanted = mode === null ? null : executableBitAsked(modeNow, mode);
-  if (wanted !== null) {
-    try {
+  // A system takes the set-user-ID and set-group-ID bits from a file it saw
+  // written, and the write may have changed others. So the bits are read
+  // again THROUGH THE OPEN FILE after the last byte: what is not as it must
+  // be is set back through the same open file, and read once more. "written"
+  // is said only when they are.
+  const wanted = bitsWanted(modeHad, mode);
+  const read = (): number => permissionBits(fs.fstatSync(handle, { bigint: true }).mode);
+  try {
+    if (read() !== wanted) {
       fs.fchmodSync(handle, wanted);
-    } catch (error) {
-      return failed("mode-failed", error);
+      const now = read();
+      if (now !== wanted) {
+        return failed("mode-failed", new Error(`the file's permission bits are ${octal(now)} after the write, not ${octal(wanted)} as they must be`));
+      }
     }
+  } catch (error) {
+    return failed("mode-failed", error);
   }
   return { kind: "written", id };
 }
 
+
 /**
  * Remove the entry at a path only when it is the object the identity names
- * (SPEC-345). A NAME is removed, not a file, and no system call removes a
- * name through the file it names: so the removal is a MOVE that cannot land
- * on anyone's entry, and then a delete at the name the move made.
+ * (SPEC-345). A NAME is removed, not a file, and the system has no way to
+ * check a file and remove it in one step. So the removal is a MOVE to a
+ * name nobody can know beforehand, and a delete at that name — with the
+ * limits written below, which the user accepted and witnesses show.
  *   1. The object is read through the open file (a link: its own identity,
  *      read before the move — a link cannot be opened without following it).
- *   2. The entry is MOVED to a name of 16 random bytes made in this call.
- *      Nothing stands at that name before the move makes it: there is no
- *      placeholder and no folder, so there is no name to take, and the move
- *      overwrites nothing. Whatever stood at the path at that moment goes.
+ *   2. The door checks that nothing stands at a name of 16 random bytes made
+ *      in this call, then MOVES the entry to it: two calls. An entry made
+ *      at that name between them is overwritten — a short window, because
+ *      the system has no way to check a file and remove it in one step.
+ *      Whatever stood at the path at that moment goes.
  *   3. What was moved is proved to be the object asked for. Another object
  *      — or one that cannot be read — goes back by an exclusive link, so only
  *      if nothing stands at the path now.
  *   4. Only then the entry is deleted, by that name.
- * What this does not close (and the spec says so): steps 3 and 4 are two
- * calls on a name. A process of the same user that finds the name in a
- * listing and replaces the entry within these few calls can have its entry
- * deleted; and the same holds for the copy that goes after a put-back. No
- * implementation from Node on macOS or Linux makes the last delete one act
- * on the open file; this is as close as the system allows.
+ * What this does not close (the spec says so, and the user accepted it):
+ * every step is a call on a name, and a short window stays between any
+ * two. An entry made at the door's name between the check and the move is
+ * overwritten; one that replaces the moved entry between its reading and
+ * the delete is deleted; one that stands there before the link of a
+ * put-back is what goes back. The name is one nobody can know beforehand,
+ * so finding it in time is hard — not impossible.
  * @param path - The path
  * @param identity - The object that must be there
  * @returns What the door answers
@@ -923,9 +949,11 @@ function removeMoved(path: string, id: string): DoorAnswer {
   // name without a slash has the working folder.
   const folder = cut < 0 ? "./" : path.slice(0, cut + 1);
   // The destination of the move: 16 random bytes, made here, in the same
-  // call as the move. Nothing stands at that name before the move makes it —
-  // no placeholder, no folder: there is no name to take. (If the name were
-  // taken all the same, another is drawn: the move never lands on an entry.)
+  // call as the move — a name nobody can know beforehand. The door checks
+  // that nothing stands at it, then moves: two calls, and an entry made at
+  // that name between them is overwritten (the limit the spec states and a
+  // witness shows). A name that is taken gets another; a folder that cannot
+  // be asked about moves nothing.
   let held = "";
   for (;;) {
     held = `${folder}.tmax-door-${process.pid}-${randomBytes(16).toString("hex")}`;
@@ -1130,22 +1158,26 @@ export function createFileOps(
   //               (list "remove") — the file is removed (never with "new").
   //   <mode>      a whole number from 0 to 511, asked of a write alone: the
   //               executable bit of it (420 = 100644, 493 = 100755) is given
-  //               to the file through the open file; every other bit stays.
+  //               to the file through the open file. The other permission
+  //               bits stay the file's: after the write they are read
+  //               through the open file and set back if the write took any
+  //               — with a mode asked or without.
   // A WRITE. The path is opened WITHOUT following a link in its last segment,
   // the identity is read from THAT open file, it is compared with the
   // identity asked for, and the bytes go THROUGH THAT OPEN FILE only when
   // they are the same. The name can be replaced after the open; the bytes
   // still go to the file that was opened, never to the replacement.
-  // A REMOVAL is a move to a name of random bytes made in the same call (so
-  // the move cannot land on an entry), a proof of what was moved, and a
-  // delete at that name (removeThrough; its last two steps are calls on a
-  // name — the limit is written there).
+  // A REMOVAL is a move to a name of random bytes made in the same call, a
+  // reading of what was moved, and a delete at that name. Each step is a
+  // call on a name, so a short window stays between any two: the LIMIT the
+  // user accepted, written in removeThrough and shown by witnesses.
   // The door never: follows a link; writes a file that is not the one asked
-  // for; moves an entry ONTO another; answers "written" for a file that
-  // holds fewer bytes than the change.
+  // for; answers "written" for a file that is not completely written or
+  // whose permission bits are not as they must be.
   // The answer is a list whose first element says what happened:
   //   ("written" <identity>)            every byte is in the file asked for,
-  //                                     and its mode as asked;
+  //                                     and its permission bits as they
+  //                                     must be (read after the write);
   //   ("not-written" <reason> [<text>]) nothing of the file was changed —
   //                                     no-such-file, link, exists,
   //                                     not-the-same-file, not-a-file,
