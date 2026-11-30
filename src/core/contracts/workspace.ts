@@ -172,9 +172,9 @@ export interface WorkspaceData {
 export const CURRENT_WORKSPACE_FORMAT_VERSION = 1;
 
 /**
- * Who is behind a connection: a human at a terminal, or an agent. A request
- * says it in its `clientKind` field (decision 17 of
- * SPEC-DBG-SCHEDULER-DESIGN).
+ * Who is behind a connection: a human at a terminal, or an agent. Every
+ * connection says what it is when it connects (decision 17 of
+ * SPEC-DBG-SCHEDULER-DESIGN); the daemon keeps the answer on the frame.
  */
 export type ClientKind = "human" | "agent";
 
@@ -193,6 +193,8 @@ export const readClientKind = (value: unknown): ClientKind | undefined =>
  */
 export interface Frame {
   id: string;
+  /** Who the connection that made the frame said it was. A connection that declares nothing counts as an agent. */
+  clientKind: ClientKind;
   cursorPosition: Position;
   viewportTop: number;
   viewportLeft: number;

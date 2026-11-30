@@ -3,6 +3,7 @@ import { userInfo } from "os";
 import { jsonToEditorState } from "../server/serialize.ts";
 import { PROTOCOL_VERSION } from "../server/rpc/types.ts";
 import type { EditorState } from "../core/contracts/editor.ts";
+import type { ClientKind } from "../core/contracts/workspace.ts";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -33,11 +34,14 @@ export class RemoteEditor {
   private _frameId: string | null = null;
   private _clientId: string | null = null;
   private workspaceId?: string;
+  /** Who this client says it is when it connects. A window is a human, unless `--as` says otherwise. */
+  private clientKind: ClientKind;
   private _everConnected = false;
 
-  constructor(socketPath?: string, workspaceId?: string) {
+  constructor(socketPath?: string, workspaceId?: string, clientKind: ClientKind = "human") {
     this.socketPath = socketPath || defaultSocketPath();
     this.workspaceId = workspaceId;
+    this.clientKind = clientKind;
   }
 
   /** #301: has the daemon been reached — a connection made — at any point? A connection
@@ -68,6 +72,7 @@ export class RemoteEditor {
     // Register as a new frame
     const frameResult = await this.sendRequest("connect-frame", {
       clientType: "tui",
+      clientKind: this.clientKind,
       clientName: "tmax-tui",
       // #298: the client's launch directory — the daemon records it so fikra
       // threads resolve their project root from the CLIENT'S context, not the
@@ -99,6 +104,7 @@ export class RemoteEditor {
     await this.connect();
     const frameResult = await this.sendRequest("connect-frame", {
       clientType: "tui",
+      clientKind: this.clientKind,
       clientName: "tmax-tui",
       clientCwd: process.cwd(),
       ...(this.workspaceId ? { workspaceId: this.workspaceId } : {}),
