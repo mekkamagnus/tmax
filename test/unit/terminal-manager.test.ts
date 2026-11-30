@@ -5,6 +5,9 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { TerminalManager } from "../../src/core/terminal-manager.ts";
 import { createShellOps } from "../../src/editor/api/shell-ops.ts";
 
@@ -136,6 +139,37 @@ describe("shell-ops (T-Lisp primitives)", () => {
     mgr.destroyAll();
   });
 
+  test("shell-mark-active tells the editor that the active terminal changed: once a call, and nothing else", () => {
+    let changed = 0;
+    const mgr = new TerminalManager();
+    const ops = createShellOps(mgr, () => { changed++; });
+    expect(changed).toBe(0);
+    expect(ops.get("shell-mark-active")!([])._tag).toBe("Right");
+    expect(changed).toBe(1);
+    expect(ops.get("shell-mark-active")!([])._tag).toBe("Right");
+    expect(changed).toBe(2);
+    // Without the editor's hook the primitive is still no error.
+    expect(createShellOps(mgr).get("shell-mark-active")!([])._tag).toBe("Right");
+  });
+
+  test("shell-kill ends the process and keeps the terminal in the list; shell-forget ends it and removes it", async () => {
+    const mgr = new TerminalManager();
+    const { ops } = { ops: createShellOps(mgr) };
+    const id = ops.get("shell")!([]) as { right: { value: string } };
+    const killed = id.right.value;
+    const other = (ops.get("shell")!([]) as { right: { value: string } }).right.value;
+    expect(ops.get("shell-kill")!([{ type: "string", value: killed }])._tag).toBe("Right");
+    expect(mgr.isAlive(killed)).toBe(false);
+    expect(mgr.list()).toEqual([killed, other]);
+    expect(ops.get("shell-forget")!([{ type: "string", value: other }])._tag).toBe("Right");
+    expect(mgr.isAlive(other)).toBe(false);
+    expect(mgr.list()).toEqual([killed]);
+    // A terminal that is not there is nothing to do, not an error.
+    expect(ops.get("shell-forget")!([{ type: "string", value: "term-00000000" }])._tag).toBe("Right");
+    expect(ops.get("shell-kill")!([{ type: "string", value: "term-00000000" }])._tag).toBe("Right");
+    mgr.destroyAll();
+  });
+
   test("shell-list returns all terminal IDs", () => {
     const { ops, mgr } = setupShellOps();
     ops.get("shell")!([]);
@@ -178,11 +212,69 @@ describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
     mgr.destroyAll();
   });
 
-  test("createTerminal refuses a command that is not a non-empty string", () => {
+  test("createTerminal refuses a command that is not a non-empty string, and an argument that is not a string", () => {
     const mgr = new TerminalManager();
     expect(() => mgr.createTerminal({ command: "", owner: "call" })).toThrow(/command/);
     expect(() => mgr.createTerminal({ command: "/bin/cat", args: ["ok", 7 as unknown as string], owner: "call" })).toThrow(/argument/);
+    // Nothing was started behind a refusal.
     expect(mgr.list()).toEqual([]);
+  });
+
+  test("createTerminal refuses a folder that is a file and a folder that is not there: no terminal starts", () => {
+    const mgr = new TerminalManager();
+    const dir = mkdtempSync(join(tmpdir(), "spec365-cwd-"));
+    const file = join(dir, "a-file");
+    writeFileSync(file, "");
+    try {
+      expect(() => mgr.createTerminal({ command: "/bin/cat", cwd: file, owner: "call" })).toThrow(/no such folder/);
+      expect(() => mgr.createTerminal({ command: "/bin/cat", cwd: join(dir, "no-such-folder"), owner: "call" })).toThrow(/no such folder/);
+      expect(() => mgr.createTerminal({ ...ECHO, cwd: file })).toThrow(/no such folder/);
+      expect(mgr.list()).toEqual([]);
+      // The same folder, as a folder, starts one.
+      const id = mgr.createTerminal({ command: "/bin/sleep", args: ["60"], cwd: dir, owner: "call" });
+      expect(mgr.list()).toEqual([id]);
+      mgr.forget(id);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the process runs the command it was given, with its arguments, in its folder: seen by what it prints, not by what the manager remembers", async () => {
+    const mgr = new TerminalManager();
+    const dir = mkdtempSync(join(tmpdir(), "spec365-where-"));
+    const name = dir.slice(dir.lastIndexOf("/") + 1);
+    try {
+      // The name of the folder is unique to this run: only a process that runs
+      // in it can print it. The arguments are printed back between colons.
+      const id = mgr.createTerminal({
+        command: "/bin/sh",
+        args: ["-c", 'printf "ARG:%s:%s:" "$@"; basename "$(pwd)"', "sh", "ONE-ARG", "TWO-ARG"],
+        cwd: dir,
+        owner: "call",
+      });
+      const found = await mgr.wait(id, `ARG:ONE-ARG:TWO-ARG:${name}`, 8000);
+      expect(found).toEqual({ met: true, row: 0, column: 0 });
+      // Another folder and other arguments give another answer.
+      const other = mkdtempSync(join(tmpdir(), "spec365-where-"));
+      const otherName = other.slice(other.lastIndexOf("/") + 1);
+      try {
+        const second = mgr.createTerminal({
+          command: "/bin/sh",
+          args: ["-c", 'printf "ARG:%s:" "$@"; basename "$(pwd)"', "sh", "THREE-ARG"],
+          cwd: other,
+          owner: "call",
+        });
+        expect(await mgr.wait(second, `ARG:THREE-ARG:${otherName}`, 8000)).toEqual({ met: true, row: 0, column: 0 });
+        // The process printed and ended: the pattern is not on the screen it left.
+        expect(await mgr.wait(second, "ONE-ARG", 200)).toEqual({ met: false, reason: "exited" });
+        mgr.forget(second);
+      } finally {
+        rmSync(other, { recursive: true, force: true });
+      }
+      mgr.forget(id);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("wait gives the first row that holds the pattern, at once or when the output comes", async () => {
