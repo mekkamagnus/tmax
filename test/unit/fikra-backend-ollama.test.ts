@@ -5288,6 +5288,8 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
 
   test("the guard: whatever fails after the captures is said on the action — never a throw, never an unqualified mark (r163)", async () => {
     const ed = await armed();
+    // The decision asks whether the written file is there (round 6): it is.
+    writeFileSync(inRepo("x163.txt"), "X\n");
     // A call the verdict cannot survive — a path of no kind reaches the
     // primitives, which refuse it — inside the decision, where nothing may
     // throw past the post capture. (What it answers is not the point; that
@@ -5352,6 +5354,9 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
       execFileSync("git", ["update-ref", ref, commit]);
       return ref;
     };
+    // The decision asks whether the written file is there (round 6): it is. The
+    // trees are made apart from it, so each combination can be had.
+    writeFileSync(inRepo("v163.txt"), "X\n");
     const PRE = "refs/fikra/main/v163-pre";
     const POST = "refs/fikra/main/v163-post";
     const GONE = "refs/fikra/main/v163-gone"; // never made: git cannot be asked about it

@@ -23,7 +23,10 @@
           ;; are the loader of saved actions and the answer to "is this path surely
           ;; not there?" (grading round 5).
           fikra-ollama-edit-decide fikra-ollama-file-absent-p
-          fikra-ollama-load-action-pairs)
+          fikra-ollama-load-action-pairs
+          ;; r163 (grading round 6): the path the write goes to, and the identity
+          ;; it is computed from, are probed by the tests.
+          fikra-ollama-edit-target fikra-ollama-real-rel-path)
 
 ;; RFC-029 §8.1's RAW-API NATIVE LOOP (r108): a fikra-owned chat turn —
 ;; no CLI wrapper. The adapter hands the user's message here; this module
@@ -1812,11 +1815,7 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
          ;; may not escape the working dir (absolute paths, .. escapes,
          ;; and — r133 — SYMLINK hops all refuse).
          (contained (fikra-ollama-path-contained-p dir path))
-         (abs (concat dir "/" path))
-         ;; r135: the OLD content for the INLINE diff evidence.
-         (old-content (if contained
-                        (condition-case nil (read-file-content abs) (error () nil))
-                        nil)))
+         (abs (concat dir "/" path)))
     (if (not contained)
       (progn
         (fikra/event/fikra-event-emit
@@ -1853,8 +1852,13 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
           ;; between then and the write and turned back before the check
           ;; made two equal answers name a file the write never touched.)
           (setq identity (fikra-ollama-real-rel-path abs))
-          (let ((written (condition-case nil
-                          (progn (write-file-content abs content) t)
+          ;; r163 (grading round 6): the write goes where the identity says
+          ;; (fikra-ollama-edit-target), and r135's old content is read from
+          ;; that path, right before the write.
+          (let* ((target (fikra-ollama-edit-target abs identity))
+                 (old-content (condition-case nil (read-file-content target) (error () nil)))
+                 (written (condition-case nil
+                          (progn (write-file-content target content) t)
                           (error () nil))))
             ;; r135c: the GEAR row + preview emit AFTER the verified
             ;; write (a failed write shows nothing it didn't do).
@@ -1889,11 +1893,11 @@ coverage report diffs pre..post with it (the sentinel consumes it).")
                   (cond
                     ((not post-name) nil)
                     ((not pre-name) nil)
-                    (t (fikra-ollama-edit-decide act path abs identity pre-name post-name))))
+                    (t (fikra-ollama-edit-decide act path target identity pre-name post-name))))
                 (fikra/event/fikra-event-emit
                   (list (list "kind" "tool-result") (list "ok" t)
-                        (list "summary" (concat "wrote " path))))
-                (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (concat "wrote " path)) "},")))))))))
+                        (list "summary" (fikra-ollama-wrote-summary path identity))))
+                (concat "{\"role\":\"tool\",\"content\":" (fikra-ollama-json-string (fikra-ollama-wrote-summary path identity)) "},")))))))))
 
 ;; r135c (codex catch): the fragment must be VALID JSON — the content
 ;; string was never closed, and the tool name rode in unescaped.
@@ -1953,7 +1957,8 @@ history (grading round 5 of this review)."
   (let ((file (fikra-ollama-actions-file)))
     (if (hashmap-get fikra-ollama-actions-loaded file)
       t
-      (if (fikra-ollama-file-absent-p file)
+      ;; A check that itself fails is unknown too (never "nothing").
+      (if (condition-case nil (fikra-ollama-file-absent-p file) (error () nil))
         ;; Nothing saved — surely.
         t
         ;; There, or not known to be absent: read it. A text is the
@@ -1973,31 +1978,52 @@ history (grading round 5 of this review)."
           (error () nil))))))
 
 ;; r163: whether PATH is SURELY not there — t only when its folder was
-;; listed and the path's last segment is not one of the entries. nil
-;; when the entry is there, and when nothing is known: the folder could
-;; not be listed (then the file is read anyway, and the read decides —
-;; a failure there is "unknown", never "nothing"), unless the folder
-;; is itself surely not there. file-exists-p is not enough: it answers
-;; false for a file that is not there AND for one the editor may not
-;; see (an answer that could not be had, read as one — grading round 5
-;; of this review).
+;; listed, every entry's name could be read, and no entry is the path's
+;; last segment — exactly, or apart from case (a folder system that does
+;; not care about case would find the file). nil when the entry is there,
+;; and when nothing is known: the folder could not be listed (then the
+;; file is read anyway, and the read decides — a failure there is
+;; "unknown", never "nothing"), unless the folder is itself surely not
+;; there. file-exists-p is not enough: it answers false for a file that is
+;; not there AND for one the editor may not see (an answer that could not
+;; be had, read as one — grading round 5 of this review). Grading round 6:
+;; a path directly under "/" lost its slash in the comparison, and names
+;; were compared as if every folder system cared about case.
 (defun fikra-ollama-file-absent-p (path)
-  (let* ((dir (fikra/thread/fikra-thread-dirname path))
-         ;; From the separator on: "/name" — also for a file directly under "/".
-         (name (substring path (length dir) (length path)))
-         (entries (read-dir dir)))
-    (if (listp entries)
-      (not (fikra-ollama-name-among entries name))
-      (if (string= dir "/")
-        nil
-        (fikra-ollama-file-absent-p dir)))))
+  (let ((clean (fikra-ollama-without-trailing-slashes path)))
+    (if (string= clean "/")
+      nil ; the root folder is there
+      (let* ((dir (fikra/thread/fikra-thread-dirname clean))
+             ;; The last segment WITH the separator before it — "/name" for a
+             ;; file directly under "/" too.
+             (name (if (string= dir "/") clean (substring clean (length dir) (length clean))))
+             (entries (read-dir dir)))
+        (if (listp entries)
+          (fikra-ollama-name-absent-among entries name)
+          (if (string= dir "/")
+            nil
+            (fikra-ollama-file-absent-p dir)))))))
 
-(defun fikra-ollama-name-among (entries name)
-  (if (null entries)
-    nil
-    (if (string= (concat "/" (hashmap-get (car entries) "name")) name)
-      t
-      (fikra-ollama-name-among (cdr entries) name))))
+;; t only when the LISTING is whole and readable and no entry is NAME.
+(defun fikra-ollama-name-absent-among (entries name)
+  (cond
+    ((null entries) t)
+    ((fikra-ollama-entry-matches-p (car entries) name) nil)
+    (t (fikra-ollama-name-absent-among (cdr entries) name))))
+
+;; Whether one listed entry is NAME — or could be: the same apart from
+;; case; an entry whose name could not be read.
+(defun fikra-ollama-entry-matches-p (entry name)
+  (let ((n (hashmap-get entry "name")))
+    (if (stringp n)
+      (string= (downcase (concat "/" n)) (downcase name))
+      t)))
+
+(defun fikra-ollama-without-trailing-slashes (path)
+  (if (and (> (length path) 1)
+           (string= (substring path (- (length path) 1) (length path)) "/"))
+    (fikra-ollama-without-trailing-slashes (substring path 0 (- (length path) 1)))
+    path))
 
 ;; r150: the restart-simulation accessor (pairs + stack wiped).
 (defun fikra-ollama-action-state-reset ()
@@ -2052,7 +2078,10 @@ history (grading round 5 of this review)."
 ;; missing last component: it needs no permission on the file itself.
 ;; The primitives are used, not `realpath` through the shell: a path with
 ;; an apostrophe or a space broke that before (#285).
-(defun fikra-ollama-real-rel-path (abs)
+;; THERE (grading round 6): the file must be THERE now — no fallback name for
+;; a file that is not there. The check after the write asks with it: the
+;; write succeeded, so a file that has no real name now is gone — not held.
+(defun fikra-ollama-real-rel-path (abs &optional (there nil))
   (let* ((root (file-canonical-path (fikra/thread/fikra-thread-working-dir)))
          (link (file-symlink-p abs))
          (file (file-canonical-path abs))
@@ -2063,12 +2092,14 @@ history (grading round 5 of this review)."
                  file
                  (if link
                    ""
-                   (let ((folder (file-canonical-path (fikra/thread/fikra-thread-dirname abs))))
+                   (if there
+                     ""
+                     (let ((folder (file-canonical-path (fikra/thread/fikra-thread-dirname abs))))
                      (if (and (> (length folder) 0)
                               ;; the LAST segment of the path as given
                               (> (length abs) (length (fikra/thread/fikra-thread-dirname abs))))
                        (concat folder (substring abs (length (fikra/thread/fikra-thread-dirname abs)) (length abs)))
-                       "")))))
+                       ""))))))
          ;; The root's prefix: "/" for the root itself, else "<root>/".
          (prefix (if (string= root "/") "/" (concat root "/"))))
     (if (and (> (length root) 0)
@@ -2077,6 +2108,32 @@ history (grading round 5 of this review)."
              (string-prefix-p prefix real))
       (substring real (length prefix) (length real))
       nil)))
+
+;; r163 (grading round 6): THE PATH THE WRITE GOES TO — the file the IDENTITY
+;; names, by its real name under the working dir; never through the model's
+;; spelling when the identity is known. The identity and the write are two
+;; acts, and a link can be turned elsewhere between them: through the
+;; spelling the write then changed ANOTHER file, and a link turned back
+;; before the check made two equal readings name a file the write never
+;; touched. Through the identity's own name the write lands on the file the
+;; pair will name, whatever the spelling does. When the identity is not
+;; known the write goes where it always went (the model's path, inside the
+;; containment check), and the decision says the edit is not held.
+;; What this does NOT make atomic (the coach of round 6): the file the
+;; identity names, or one of its folders, can be replaced between the
+;; identity and the write; the check after the capture then answers "not
+;; held" (the name is not the file's any more) — but the write has happened.
+(defun fikra-ollama-edit-target (abs identity)
+  (if (and (stringp identity) (> (length identity) 0))
+    (concat (fikra/thread/fikra-thread-working-dir) "/" identity)
+    abs))
+
+;; What the tool says it wrote: the model's path, and — when it is another
+;; name — the file the write went to.
+(defun fikra-ollama-wrote-summary (path identity)
+  (if (and (stringp identity) (> (length identity) 0) (not (string= identity path)))
+    (concat "wrote " path " — the file " identity)
+    (concat "wrote " path)))
 
 ;; r163: EVERY git call that takes a path OF THE ACTION runs with
 ;; --literal-pathspecs. A shell-quoted name is still a git pathspec: a
@@ -2147,7 +2204,9 @@ history (grading round 5 of this review)."
 ;; (grading round 2: a nil identity reached string=, a throw).
 (defun fikra-ollama-edit-verdict (identity abs pre post)
   "Answers (list \"held\" <file>) | \"unchanged\" | \"not-held\" | \"not-verified\"."
-  (let ((now (if identity (fikra-ollama-real-rel-path abs) nil)))
+  ;; ABS is the path that was WRITTEN (not the model's spelling), and the
+  ;; file must be there now: gone is not held.
+  (let ((now (if identity (fikra-ollama-real-rel-path abs t) nil)))
     (if (not (and (stringp identity) (stringp now) (string= identity now)))
       "not-held"
       (let ((after (fikra-ollama-tree-entry post identity))
