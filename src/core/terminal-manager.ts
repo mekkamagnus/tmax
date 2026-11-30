@@ -9,6 +9,54 @@ import { spawn, type PTYHandle } from "./pty.ts";
 import { ScreenBuffer, type ScreenOp } from "./screen-buffer.ts";
 import { ANSIParser } from "../syntax/ansi-parser.ts";
 import { createScrollbackBuffer, addLine, getVisibleLines, type ScrollbackBufferState } from "./scrollback.ts";
+import { existsSync, statSync } from "node:fs";
+import type { TerminalOwner } from "./terminal-owner.ts";
+
+/** What a terminal is, as a program reads it (#365). */
+export interface TerminalInfo {
+  id: string;
+  pid: number;
+  alive: boolean;
+  /** The command and its arguments; `$SHELL` and nothing for a terminal of `SPC !`. */
+  command: string;
+  args: string[];
+  cwd: string;
+  cols: number;
+  rows: number;
+  /** Who started it: the calls, or the frame whose keyboard did. */
+  owner: TerminalOwner;
+}
+
+/** What a call may give when it starts a terminal. */
+export interface CreateTerminalOptions {
+  cols?: number;
+  rows?: number;
+  cwd?: string;
+  /** #365: the command to run, with its arguments. Without it `$SHELL` runs. */
+  command?: string;
+  args?: string[];
+  /** #365: who starts the terminal. The calls, when it is not said. */
+  owner?: TerminalOwner;
+}
+
+/** The end of a wait: a match, or the reason there is none. */
+export interface TerminalWait {
+  met: boolean;
+  reason?: "timeout" | "exited";
+}
+
+/** The longest wait a call may ask for (#365): the client of today gives up
+ *  on a request after 30 s. A longer wait is several calls. */
+export const TERMINAL_WAIT_MAX_MS = 30000;
+/** The wait a call gets when it names no time (#365). */
+export const TERMINAL_WAIT_DEFAULT_MS = 10000;
+
+/** A wait that is open on a terminal. */
+interface OpenWait {
+  test: () => TerminalWait | undefined;
+  resolve: (result: TerminalWait) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
 
 /** A managed terminal instance (PTY + screen buffer + scrollback). */
 export interface TerminalInstance {
@@ -18,6 +66,13 @@ export interface TerminalInstance {
   scrollback: ScrollbackBufferState;
   parser: ANSIParser;
   alive: boolean;
+  /** #365: the command, the folder and the owner of the terminal. */
+  readonly command: string;
+  readonly args: readonly string[];
+  cwd: string;
+  readonly owner: TerminalOwner;
+  /** #365: the waits open on this terminal. */
+  readonly waits: Set<OpenWait>;
 }
 
 /**
@@ -28,13 +83,34 @@ export interface TerminalInstance {
 export class TerminalManager {
   private terminals = new Map<string, TerminalInstance>();
 
-  /** Create a new terminal (spawns $SHELL in a PTY). Returns the terminal ID. */
-  createTerminal(opts?: { cols?: number; rows?: number; cwd?: string }): string {
-    // Security: use random ID (not predictable counter) + only spawn $SHELL
-    // (no arbitrary command parameter) — see ADR-0195.
+  /**
+   * @param defaultSize - The size of the editor, for a terminal that names none.
+   *  A terminal takes the whole frame under the status line, so it is one row
+   *  shorter than the editor.
+   */
+  constructor(private readonly defaultSize: () => { width: number; height: number } = () => ({ width: 80, height: 24 })) {}
+
+  /** Create a new terminal (spawns $SHELL, or the command given, in a PTY). Returns the terminal ID. */
+  createTerminal(opts?: CreateTerminalOptions): string {
+    // Security: use random ID (not predictable counter) — see ADR-0195. A
+    // command other than $SHELL is #365 (ADR-0331): the terminal takes the
+    // command as an array, never through a shell.
     const id = `term-${crypto.randomUUID().slice(0, 8)}`;
-    const cols = opts?.cols ?? 80;
-    const rows = opts?.rows ?? 24;
+    const size = this.defaultSize();
+    const cols = opts?.cols ?? size.width;
+    const rows = opts?.rows ?? Math.max(1, size.height - 1);
+    const owner = opts?.owner ?? "call";
+    const command = opts?.command;
+    const args = opts?.args ?? [];
+    if (command !== undefined && (typeof command !== "string" || command === "")) {
+      throw new Error("createTerminal: the command must be a non-empty string");
+    }
+    if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) {
+      throw new Error("createTerminal: every argument must be a string");
+    }
+    if (opts?.cwd !== undefined && !existsSync(opts.cwd)) {
+      throw new Error(`createTerminal: no such folder: ${opts.cwd}`);
+    }
 
     const screen = new ScreenBuffer(rows, cols);
     const scrollback = createScrollbackBuffer(50000);
@@ -54,9 +130,9 @@ export class TerminalManager {
       screen.apply(op);
     });
 
-    // Security (#164 review): only spawn the user's $SHELL — no arbitrary command.
-    // If a custom command is needed in future, gate behind an allowlist.
     const pty = spawn({
+      command,
+      args: args as string[],
       cwd: opts?.cwd,
       cols,
       rows,
@@ -69,6 +145,11 @@ export class TerminalManager {
       scrollback,
       parser,
       alive: true,
+      command: command ?? process.env.SHELL ?? "/bin/sh",
+      args,
+      cwd: opts?.cwd ?? process.cwd(),
+      owner,
+      waits: new Set(),
     };
 
     // Wire PTY output → ANSI parser → screen buffer
@@ -79,10 +160,14 @@ export class TerminalManager {
       for (const line of newLines) {
         if (line.trim()) addLine(scrollback, line);
       }
+      // #365: every wait looks at the screen as it is now.
+      this.settleWaits(instance);
     });
 
     pty.onExit((_code) => {
-      instance.alive = false;
+      // #365: nothing more can come. The flag says that the process ended;
+      // it does not say how (#351), and no wait reads a status.
+      this.markEnded(instance);
     });
 
     this.terminals.set(id, instance);
@@ -109,8 +194,120 @@ export class TerminalManager {
     const term = this.terminals.get(id);
     if (term) {
       term.pty.kill(signal);
-      term.alive = false;
+      this.markEnded(term);
     }
+  }
+
+  /** The process ended: no key reaches it and no wait stays open. */
+  private markEnded(term: TerminalInstance): void {
+    term.alive = false;
+    this.endWaits(term);
+  }
+
+  /** What a terminal is, for a program. */
+  info(id: string): TerminalInfo | undefined {
+    const term = this.terminals.get(id);
+    if (!term) return undefined;
+    return {
+      id: term.id,
+      pid: term.pty.pid,
+      alive: term.alive,
+      command: term.command,
+      args: [...term.args],
+      cwd: term.cwd,
+      cols: term.screen.cols,
+      rows: term.screen.rows,
+      owner: term.owner,
+    };
+  }
+
+  /** The rows of the screen as plain text, the blanks at the end of a row cut. */
+  getTextLines(id: string): string[] {
+    return this.getVisibleLines(id).map((row) => row.trimEnd());
+  }
+
+  /**
+   * Wait for a row of the screen to hold a text (#365). The screen is looked
+   * at when the call comes and at every piece of output after; the event
+   * loop is free meanwhile. The wait ends with a match, with the time, when
+   * the process ends, or when the terminal is gone.
+   * @param id - The terminal
+   * @param text - A plain text that must be in one row
+   * @param timeoutMs - The time of the wait
+   * @returns A match with its row and column, or the reason there is none
+   */
+  wait(id: string, text: string, timeoutMs: number): Promise<TerminalWait & { row?: number; column?: number }> {
+    const term = this.terminals.get(id);
+    return new Promise((resolve) => {
+      if (!term || !term.alive) {
+        resolve({ met: false, reason: "exited" });
+        return;
+      }
+      const test = (): TerminalWait | undefined => {
+        const row = this.findInScreen(term, text);
+        return row === undefined ? undefined : row;
+      };
+      const now = test();
+      if (now) {
+        resolve(now);
+        return;
+      }
+      const open: OpenWait = {
+        test,
+        resolve,
+        timer: setTimeout(() => {
+          term.waits.delete(open);
+          resolve({ met: false, reason: "timeout" });
+        }, timeoutMs),
+      };
+      term.waits.add(open);
+    });
+  }
+
+  /** The first row of the screen that holds the text, with its column; undefined when no row does. */
+  findOnScreen(id: string, text: string): { row: number; column: number } | undefined {
+    const term = this.terminals.get(id);
+    return term ? this.findInScreen(term, text) : undefined;
+  }
+
+  /** The first row of the screen that holds the text, or undefined. */
+  private findInScreen(term: TerminalInstance, text: string): TerminalWait & { row: number; column: number } | undefined {
+    const rows = this.getTextLines(term.id);
+    for (let row = 0; row < rows.length; row++) {
+      const column = rows[row]!.indexOf(text);
+      if (column >= 0) return { met: true, row, column };
+    }
+    return undefined;
+  }
+
+  /** Answer every wait whose row is on the screen now. */
+  private settleWaits(term: TerminalInstance): void {
+    for (const open of term.waits) {
+      const found = open.test();
+      if (found) {
+        clearTimeout(open.timer);
+        term.waits.delete(open);
+        open.resolve(found);
+      }
+    }
+  }
+
+  /** Answer every open wait: the process ended, or the terminal is gone. */
+  private endWaits(term: TerminalInstance): void {
+    for (const open of term.waits) {
+      clearTimeout(open.timer);
+      open.resolve({ met: false, reason: "exited" });
+    }
+    term.waits.clear();
+  }
+
+  /** End a terminal and remove it from the list (#365). A terminal that is not there is nothing to do. */
+  forget(id: string): void {
+    const term = this.terminals.get(id);
+    if (!term) return;
+    term.pty.kill();
+    this.markEnded(term);
+    this.terminals.delete(id);
   }
 
   /** Destroy a terminal (kill + cleanup). */
@@ -118,6 +315,7 @@ export class TerminalManager {
     const term = this.terminals.get(id);
     if (term) {
       if (term.alive) term.pty.kill();
+      this.markEnded(term);
       this.terminals.delete(id);
     }
   }
