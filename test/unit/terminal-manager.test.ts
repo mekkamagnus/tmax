@@ -148,3 +148,116 @@ describe("shell-ops (T-Lisp primitives)", () => {
     mgr.destroyAll();
   });
 });
+
+// SPEC-365 (#365, part A): the owner of a terminal is a fact the manager
+// keeps, and the wait is done at the level of the manager. The rule of who
+// may feed a terminal is terminal-owner.test.ts.
+describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
+  // The process says READY when its terminal is set: nothing is written to it before.
+  const ECHO = { command: "/bin/sh", args: ["-c", "stty -echo; echo READY; exec cat"] };
+
+  test("a terminal keeps its command, its arguments, its folder and its owner", () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({ ...ECHO, cwd: "/tmp", cols: 100, rows: 30, owner: "call" });
+    const info = mgr.info(id)!;
+    expect(info).toMatchObject({
+      id,
+      command: "/bin/sh",
+      args: ECHO.args,
+      cwd: "/tmp",
+      cols: 100,
+      rows: 30,
+      owner: "call",
+      alive: true,
+    });
+    expect(info.pid).toBeGreaterThan(0);
+
+    const framed = mgr.createTerminal({ ...ECHO, owner: { frame: "frame-7" } });
+    expect(mgr.info(framed)!.owner).toEqual({ frame: "frame-7" });
+    expect(mgr.info("term-00000000")).toBeUndefined();
+    mgr.destroyAll();
+  });
+
+  test("createTerminal refuses a command that is not a non-empty string", () => {
+    const mgr = new TerminalManager();
+    expect(() => mgr.createTerminal({ command: "", owner: "call" })).toThrow(/command/);
+    expect(() => mgr.createTerminal({ command: "/bin/cat", args: ["ok", 7 as unknown as string], owner: "call" })).toThrow(/argument/);
+    expect(mgr.list()).toEqual([]);
+  });
+
+  test("wait gives the first row that holds the pattern, at once or when the output comes", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({ ...ECHO, owner: "call" });
+    expect(await mgr.wait(id, "READY", 8000)).toMatchObject({ met: true, row: 0, column: 0 });
+    mgr.write(id, "hello world\n");
+    const first = await mgr.wait(id, "lo wo", 5000);
+    expect(first).toMatchObject({ met: true, row: 1, column: 3 });
+    expect(mgr.getVisibleLines(id)[1]).toContain("hello world");
+
+    mgr.write(id, "second line\n");
+    const second = await mgr.wait(id, "second", 5000);
+    expect(second).toMatchObject({ met: true, row: 2, column: 0 });
+    mgr.destroyAll();
+  });
+
+  test("a wait that comes after the process ended finds the row the screen keeps, and says exited for a row that is not there", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({
+      command: "/bin/sh",
+      args: ["-c", "printf 'LAST-WORDS\\n'"],
+      owner: "call",
+    });
+    const deadline = Date.now() + 8000;
+    while (mgr.isAlive(id) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+    expect(mgr.isAlive(id)).toBe(false);
+
+    expect(await mgr.wait(id, "LAST-WORDS", 20000)).toEqual({ met: true, row: 0, column: 0 });
+    expect(await mgr.wait(id, "ST-WO", 20000)).toEqual({ met: true, row: 0, column: 2 });
+    const began = Date.now();
+    expect(await mgr.wait(id, "never came", 20000)).toEqual({ met: false, reason: "exited" });
+    expect(Date.now() - began).toBeLessThan(1000);
+
+    // A finder of another kind reads the screen the same way: a regular expression.
+    expect(await mgr.waitWith(id, (row) => row.search(/W[A-Z]*RDS/), 20000)).toEqual({ met: true, row: 0, column: 5 });
+    expect(await mgr.waitWith(id, (row) => row.search(/^never/), 20000)).toEqual({ met: false, reason: "exited" });
+    mgr.destroyAll();
+  });
+
+  test("a wait on a process still running ends with exited when the process ends", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({ ...ECHO, owner: "call" });
+    expect(await mgr.wait(id, "READY", 8000)).toMatchObject({ met: true });
+    const waiting = mgr.wait(id, "never", 20000);
+    mgr.kill(id, "SIGKILL");
+    expect(await waiting).toEqual({ met: false, reason: "exited" });
+    mgr.destroyAll();
+  });
+
+  test("wait ends with the time, with the end of the process, and with a terminal that does not exist", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({ ...ECHO, owner: "call" });
+
+    const started = Date.now();
+    expect(await mgr.wait(id, "never", 300)).toEqual({ met: false, reason: "timeout" });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(250);
+
+    const waiting = mgr.wait(id, "never", 20000);
+    mgr.kill(id, "SIGKILL");
+    expect(await waiting).toEqual({ met: false, reason: "exited" });
+
+    expect(await mgr.wait("term-00000000", "x", 100)).toEqual({ met: false, reason: "exited" });
+    mgr.destroyAll();
+  });
+
+  test("forget ends the terminal and removes it from the list", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({ ...ECHO, owner: "call" });
+    const pid = mgr.info(id)!.pid;
+    mgr.forget(id);
+    expect(mgr.list()).toEqual([]);
+    expect(mgr.info(id)).toBeUndefined();
+    expect(await mgr.wait(id, "x", 100)).toEqual({ met: false, reason: "exited" });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
+});
