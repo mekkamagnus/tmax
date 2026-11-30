@@ -27,6 +27,19 @@ export interface TerminalInfo {
   owner: TerminalOwner;
 }
 
+/** How long a process that was asked to end keeps the chance to end by itself. */
+const END_GRACE_MS = 1000;
+
+/** Is the process of a pid still there? (A signal of 0 asks; it throws when the process is gone.) */
+const isProcessThere = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Is the path a folder that is there? Anything else is not a folder to run in. */
 const isDirectory = (path: string): boolean => {
   try {
@@ -198,12 +211,29 @@ export class TerminalManager {
     }
   }
 
-  /** Kill a terminal's process. */
+  /**
+   * End a terminal's process. The terminal is marked ended at once.
+   *
+   * Without a signal, the process is asked to end the way a terminal that
+   * closes asks (SIGHUP: a shell saves its history and goes). A process that
+   * holds that signal (a shell that ignores it) is made to end SIGKILL when
+   * it is still there `END_GRACE_MS` later: the end is sure (#365, the
+   * closing of a terminal). With a signal, that signal alone is sent.
+   * @param id - The terminal
+   * @param signal - The signal to send, when the caller names one
+   */
   kill(id: string, signal?: string): void {
     const term = this.terminals.get(id);
-    if (term) {
-      term.pty.kill(signal);
-      this.markEnded(term);
+    if (!term) return;
+    const pid = term.pty.pid;
+    term.pty.kill(signal ?? "SIGHUP");
+    this.markEnded(term);
+    if (signal === undefined) {
+      // The timer does not keep the editor alive.
+      const timer = setTimeout(() => {
+        if (isProcessThere(pid)) process.kill(pid, "SIGKILL");
+      }, END_GRACE_MS);
+      timer.unref?.();
     }
   }
 
@@ -339,8 +369,7 @@ export class TerminalManager {
   forget(id: string): void {
     const term = this.terminals.get(id);
     if (!term) return;
-    term.pty.kill();
-    this.markEnded(term);
+    this.kill(id);
     this.terminals.delete(id);
   }
 
