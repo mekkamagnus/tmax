@@ -343,3 +343,12 @@ Seen 2026-11-30 (SPEC-365, the calls for terminals), three times.
 
 `rm` is `rm -i` in the shell of the tab. In a command of one line it waits for an answer that never comes, and the command is moved to the background after its timeout. **Rule:** write `command rm -f` in every command of one line; a script of its own (`.sh`) does not load the alias.
 
+## Shell: a script that holds a backtick goes through a file, never through a here-document without quotes
+
+2026-11-30 (the tab `host`, SPEC-365). A `python3 - <<PY` with the closing word UNQUOTED held a text with backticks (a command name in a prompt I was writing). The shell ran every backticked word as a command before python saw the text. One of them was `bun run test:tmax-use`: the whole sweep started with no private socket, temp folder or HOME, ran for 100 seconds on the folder of the default socket (`/tmp/tmax-501/`), overwrote `~/.config/tmax/macros.tlisp` with a macro of a playbook, and wrote 1,963 lines into `~/.config/tmax/messages.log`.
+
+**Rules:**
+1. The closing word of a here-document is always quoted (`<<'PY'`), whatever the text holds.
+2. A command that starts a heavy run (the full suite, `test:tmax-use`) exists only inside a script file that was read back before it runs. It is never typed into a line that holds other text.
+3. After any command that prints `command not found` for words you never meant to run: look at once for what DID run (`ps`), stop it by the pid you recorded, and say so in the pane the same hour, with what it touched and what you cannot know.
+
