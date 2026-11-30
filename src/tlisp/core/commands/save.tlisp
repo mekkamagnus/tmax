@@ -8,17 +8,27 @@
 (defvar saved-modtimes (hashmap))
 
 (defun save-buffer (&optional filename force)
-  "Save current buffer to its associated file. Refuses if the file changed
-on disk since open/last save — pass t as the second arg to force (:w!).
-FILENAME (save-as) is a path passed by code: a relative one counts from
-the process working folder, as it always did (#374, the user's decision
-on F9: only what the user types is resolved against the directory of the
-current buffer)."
+  "Save current buffer to its associated file. Refuses a read-only buffer
+(#388, as in Vim): the flag is lifted for one save by t as the second arg
+(:w!), which also lifts the check of a file that changed on disk since
+open/last save. A save-as (FILENAME) writes another file and is not
+concerned by the flag. FILENAME (save-as) is a path passed by code: a
+relative one counts from the process working folder, as it always did
+(#374, the user's decision on F9: only what the user types is resolved
+against the directory of the current buffer).
+Answers t when the file was written, nil when the save was refused or
+there is no file: a caller that goes on after the save (:wq, :x) goes on
+only when the answer is t."
   (interactive)
   (let ((path (or filename (buffer-filename))))
     (unless path
       (message "Buffer has no associated file")
-      (return-from save-buffer))
+      (return-from save-buffer nil))
+    ;; #388: the buffer is read-only and this is its own file, not a save-as.
+    ;; The flag stays: the next save asks again.
+    (when (and (buffer-read-only-p) (not filename) (not force))
+      (message "Buffer is read-only — not saved; use :w! to write it")
+      (return-from save-buffer nil))
     ;; Concurrent-modification check (#65 / BUG-55). Skip if force is truthy.
     ;; known-mtime is nil on first save (nothing recorded yet) — the truthiness
     ;; check short-circuits before string= so nil never reaches it.
@@ -45,7 +55,8 @@ current buffer)."
     ;; Record the mtime after saving so a subsequent external change is detected.
     ;; hashmap-set returns a new hashmap (immutable) — must setq back.
     (setq saved-modtimes (hashmap-set saved-modtimes path (file-modtime path)))
-    (message (concat "Saved " path))))
+    (message (concat "Saved " path))
+    t))
 
 ;; quick-save / save-file — thin wrappers over save-buffer (SPC x s / M-x).
 ;; #49 / BUG-43.

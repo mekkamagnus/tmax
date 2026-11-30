@@ -80,10 +80,15 @@ substitute/Dired/execute policy."
       ;; module exports).
       ((or (string= line "wa") (string= line "wsave"))
        (funcall "save-all-buffers"))
+      ;; :wq / :x — write, then quit, but ONLY when the write happened (#388): a
+      ;; save that was refused (a read-only buffer, a file that changed on disk,
+      ;; no file) says why and the editor stays, as in Vim.
       ((or (string= line "wq") (string= line "x"))
-       (progn (funcall "save-buffer") (editor-quit)))
+       (when (funcall "save-buffer")
+         (editor-quit)))
       ((or (string= line "wq!") (string= line "x!"))
-       (progn (funcall "save-buffer" nil t) (editor-quit)))
+       (when (funcall "save-buffer" nil t)
+         (editor-quit)))
       ;; :q / :q! / :quit  — quit (discard unsaved changes for the ! form).
       ((or (string= line "q") (string= line "q!") (string= line "quit"))
        (editor-quit))
