@@ -9,7 +9,7 @@ import { spawn, type PTYHandle } from "./pty.ts";
 import { ScreenBuffer, type ScreenOp } from "./screen-buffer.ts";
 import { ANSIParser } from "../syntax/ansi-parser.ts";
 import { createScrollbackBuffer, addLine, getVisibleLines, type ScrollbackBufferState } from "./scrollback.ts";
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import type { TerminalOwner } from "./terminal-owner.ts";
 
 /** What a terminal is, as a program reads it (#365). */
@@ -26,6 +26,15 @@ export interface TerminalInfo {
   /** Who started it: the calls, or the frame whose keyboard did. */
   owner: TerminalOwner;
 }
+
+/** Is the path a folder that is there? Anything else is not a folder to run in. */
+const isDirectory = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 /** What a call may give when it starts a terminal. */
 export interface CreateTerminalOptions {
@@ -108,7 +117,7 @@ export class TerminalManager {
     if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) {
       throw new Error("createTerminal: every argument must be a string");
     }
-    if (opts?.cwd !== undefined && !existsSync(opts.cwd)) {
+    if (opts?.cwd !== undefined && !isDirectory(opts.cwd)) {
       throw new Error(`createTerminal: no such folder: ${opts.cwd}`);
     }
 

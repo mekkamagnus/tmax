@@ -69,7 +69,7 @@ async function readUntil(caller: Rpc, id: string, ok: (lines: string[]) => boole
 
 /** A process that prints what it receives, as `cat -vet` shows it: a tab as
  *  `^I`, the end of a row as `$`. It reads the terminal by lines. */
-const ECHO = { command: "/bin/sh", args: ["-c", "stty -echo -isig; cat -vet"] };
+const ECHO = { command: "/bin/sh", args: ["-c", "stty -echo -isig; echo READY; exec cat -vet"] };
 
 describe("SPEC-365 — the calls for terminals", () => {
   let server: TmaxServer | null = null;
@@ -101,6 +101,13 @@ describe("SPEC-365 — the calls for terminals", () => {
     const response = await caller.send("terminal-start", { command, args, ...more });
     expect(response.error).toBeUndefined();
     return response.result.terminal.id;
+  };
+
+  /** Start the echo process and wait until it says it is READY: nothing is sent to a process that is still starting. */
+  const startEcho = async (): Promise<string> => {
+    const id = await start(ECHO.command, ECHO.args);
+    await readUntil(caller, id, (rows) => rows.includes("READY"));
+    return id;
   };
 
   // ── C1 ──────────────────────────────────────────────────────────────────
@@ -147,6 +154,18 @@ describe("SPEC-365 — the calls for terminals", () => {
     expect(badArg.error.data.field).toBe("args");
   }, LIMIT);
 
+  test("C1: a folder that is not a folder starts nothing", async () => {
+    const dir = folder();
+    const file = join(dir, "a-file");
+    writeFileSync(file, "");
+    for (const cwd of [join(dir, "no-such-folder"), file]) {
+      const response = await caller.send("terminal-start", { command: "/bin/cat", cwd });
+      expect(response.error?.code).toBe(-32010);
+      expect(response.error.message).toMatch(/no such folder/);
+    }
+    expect((await caller.send("terminal-list", {})).result.terminals).toEqual([]);
+  }, LIMIT);
+
   // ── C2 ──────────────────────────────────────────────────────────────────
   test("C2: terminal-list gives each terminal with its fields", async () => {
     const dir = folder();
@@ -175,7 +194,7 @@ describe("SPEC-365 — the calls for terminals", () => {
   // ── C3 ──────────────────────────────────────────────────────────────────
   test("C3: terminal-send brings the text to the process, and the frame shows that terminal", async () => {
     const first = await start("/bin/sh", ["-c", "printf 'SCREEN-ONE\\n'; exec sleep 60"]);
-    const second = await start(ECHO.command, ECHO.args);
+    const second = await startEcho();
     await readUntil(caller, first, (rows) => rows.some((row) => row.includes("SCREEN-ONE")));
 
     const response = await caller.send("terminal-send", { id: second, text: "SENT-BY-CALL\r" });
@@ -184,7 +203,7 @@ describe("SPEC-365 — the calls for terminals", () => {
 
     const lines = await readUntil(caller, second, (rows) => rows.some((row) => row.includes("SENT-BY-CALL")));
     // `$` is the end of the row: the Enter came.
-    expect(lines[0]).toBe("SENT-BY-CALL$");
+    expect(lines).toContain("SENT-BY-CALL$");
   }, LIMIT);
 
   test("C3: a terminal that does not exist is an error", async () => {
@@ -208,7 +227,7 @@ describe("SPEC-365 — the calls for terminals", () => {
       const frame = (await window.send("connect-frame", { clientType: "tui" })).result.frameId;
 
       const first = await start("/bin/sh", ["-c", "printf 'SCREEN-ONE\\n'; exec sleep 60"]);
-      const second = await start(ECHO.command, ECHO.args);
+      const second = await startEcho();
       await readUntil(caller, first, (rows) => rows.some((row) => row.includes("SCREEN-ONE")));
 
       await caller.send("terminal-send", { id: second, text: "TYPED-INTO-SECOND\r" });
@@ -232,7 +251,7 @@ describe("SPEC-365 — the calls for terminals", () => {
     // A process reads a terminal by lines: each key is followed by Enter, and
     // the process shows the bytes that came on a row of their own, ended by
     // `$` (the Enter).
-    const id = await start(ECHO.command, ECHO.args);
+    const id = await startEcho();
     const press = async (key: string): Promise<void> => {
       const response = await caller.send("terminal-send-key", { id, key });
       expect(response.error).toBeUndefined();
@@ -243,7 +262,7 @@ describe("SPEC-365 — the calls for terminals", () => {
       await press(key);
       await press("Enter");
       const lines = await readUntil(caller, id, (rows) => rows.includes(row));
-      expect(lines).toContain(row);
+      expect(lines.filter((line) => line !== "").join(" | ")).toContain(row);
     };
 
     await pressAndSee("y", "y$");
@@ -254,13 +273,14 @@ describe("SPEC-365 — the calls for terminals", () => {
   }, LIMIT);
 
   test("C4: a key nobody knows is an error, and nothing reaches the process", async () => {
-    const id = await start(ECHO.command, ECHO.args);
+    const id = await startEcho();
     const response = await caller.send("terminal-send-key", { id, key: "Not-A-Key" });
     expect(response.error?.code).toBe(-32010);
     expect(response.error.message).toMatch(/Not-A-Key/);
 
+    // The screen holds what it held: the line that says the process is ready, and nothing else.
     const lines = (await caller.send("terminal-read", { id })).result.lines;
-    expect(lines.join("\n").trim()).toBe("");
+    expect(lines.filter((line: string) => line !== "")).toEqual(["READY"]);
   }, LIMIT);
 
   // ── C5 ──────────────────────────────────────────────────────────────────
@@ -502,7 +522,7 @@ describe("SPEC-365 — the calls for terminals", () => {
     test("C9: a terminal of the calls takes a call and a key of a frame", async () => {
       const { window } = await frameWithTerminal();
       try {
-        const id = await start(ECHO.command, ECHO.args);
+        const id = await startEcho();
         await caller.send("terminal-send", { id, text: "FROM-CALL\r" });
         let lines = await readUntil(caller, id, (rows) => rows.includes("FROM-CALL$"));
         expect(lines).toContain("FROM-CALL$");
