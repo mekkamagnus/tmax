@@ -5075,24 +5075,27 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     });
   }, 90000);
 
-  test("a link turned elsewhere between the write and the check: the edit is not held — the file first written is never named by a guess (r163)", async () => {
-    // The post capture's own hook runs after the tree was taken and before the
-    // check: the link now points at ANOTHER file, which the tree holds unchanged.
+  test("a link turned elsewhere between the write and the check: the edit is held by the file the write changed — reverted precisely; the other file and the link are not touched (r163)", async () => {
+    // The post capture's own hook runs after the tree was taken and before
+    // the check: the link now points at ANOTHER file. The write went to the
+    // file the IDENTITY named (not through the spelling), and the pair names
+    // that file. (Until grading round 6 this edit was "not held": the pair
+    // would have named the link's spelling.)
     await withRefHook("refs/fikra/main/1-a2", "ln -sfn b163.txt link163r.txt", async () => {
       const ed = await armed();
       writeFileSync(inRepo("a163.txt"), "A\n");
       writeFileSync(inRepo("b163.txt"), "B\n");
       execFileSync("ln", ["-s", "a163.txt", "link163r.txt"]);
       e(ed, '(fikra/chat/fikra-turn-send "edit through a link that moves")');
-      await editAndWait(ed, 811, "link163r.txt", "NEW\n", "not held");
-      expect(rowOf(ed, "link163r.txt")).toContain("— not held]");
-      // The write went to the file the link named when it was made.
+      await editAndWait(ed, 811, "link163r.txt", "NEW\n", "[ckpt main/1-a2");
       expect(readFileSync(inRepo("a163.txt"), "utf8")).toBe("NEW\n");
+      expect(rowOf(ed, "link163r.txt")).toContain("[ckpt main/1-a2 ✓]");
+      expect(pairFileOf()).toBe("a163.txt");
+      e(ed, REVERT);
+      expect(statusOf(ed)).toContain("action reverted");
+      expect(readFileSync(inRepo("a163.txt"), "utf8")).toBe("A\n");
       expect(readFileSync(inRepo("b163.txt"), "utf8")).toBe("B\n");
       expect(readlinkSync(inRepo("link163r.txt"))).toBe("b163.txt");
-      expect(noPairRecorded()).toBe("");
-      e(ed, REVERT);
-      expect(statusOf(ed)).toContain("no action");
     });
   }, 90000);
 
@@ -5223,6 +5226,12 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
   // an earlier call had written).
   const eventsFor = (act: string): string => eventsOf().split("\n").filter((l) => l.includes('"act":"' + act + '"')).join("\n");
 
+  // The file the thread's recorded pair names (its line's third token, hex); "" when no pair is saved.
+  const pairFileOf = (): string => {
+    const line = noPairRecorded().trim();
+    return line ? Buffer.from(line.split(" ")[2] ?? "", "hex").toString("utf8") : "";
+  };
+
   // CLASS 1 — total: no answer reaches a function that needs another kind.
   test("the link's target is removed between the capture and the check: no throw, the edit is not held, nothing is recorded (r163)", async () => {
     // The post tree was taken when the hook runs; the check comes after it.
@@ -5253,22 +5262,27 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     });
   }, 90000);
 
-  test("a link turned elsewhere before the write and back before the check: the file first written is the one judged — the edit is not held (r163)", async () => {
-    // The pre capture's hook moves the link; the write goes through it to the
-    // OTHER file; the post capture's hook puts the link back.
+  test("a link turned elsewhere before the write and back before the check: the edit is held by the file the write changed then — reverted precisely; the other file is not touched (r163)", async () => {
+    // The pre capture's hook moves the link; the identity names the link's
+    // target THEN; the write goes to that file; the post capture's hook puts
+    // the link back. The pair names the file the write changed — b, not a.
+    // (Until grading round 6 this edit was "not held".)
     await withTwoRefHooks(["refs/fikra/main/1-a1", "ln -sfn b163h.txt link163h.txt"], ["refs/fikra/main/1-a2", "ln -sfn a163h.txt link163h.txt"], async () => {
       const ed = await armed();
       writeFileSync(inRepo("a163h.txt"), "A\n");
       writeFileSync(inRepo("b163h.txt"), "B\n");
       execFileSync("ln", ["-s", "a163h.txt", "link163h.txt"]);
       e(ed, '(fikra/chat/fikra-turn-send "edit through a link that moves twice")');
-      await editAndWait(ed, 817, "link163h.txt", "NEW\n", "not held");
+      await editAndWait(ed, 817, "link163h.txt", "NEW\n", "[ckpt main/1-a2");
       expect(readFileSync(inRepo("b163h.txt"), "utf8")).toBe("NEW\n");
       expect(readFileSync(inRepo("a163h.txt"), "utf8")).toBe("A\n");
-      expect(rowOf(ed, "link163h.txt")).toContain("[ckpt main/1-a2 — not held]");
-      expect(noPairRecorded()).toBe("");
+      expect(rowOf(ed, "link163h.txt")).toContain("[ckpt main/1-a2 ✓]");
+      expect(pairFileOf()).toBe("b163h.txt");
       e(ed, REVERT);
-      expect(statusOf(ed)).toContain("no action");
+      expect(statusOf(ed)).toContain("action reverted");
+      expect(readFileSync(inRepo("b163h.txt"), "utf8")).toBe("B\n");
+      expect(readFileSync(inRepo("a163h.txt"), "utf8")).toBe("A\n");
+      expect(readlinkSync(inRepo("link163h.txt"))).toBe("a163h.txt");
     });
   }, 90000);
 
@@ -5426,6 +5440,113 @@ describe("ollama ordinary-bash checkpoints (r155)", () => {
     expect(statusOf(ed)).toContain("action reverted");
     expect(statusOf(ed)).not.toContain("could not be read");
     expect(readFileSync(inRepo("base163s.txt"), "utf8")).toBe("OLD\n");
+  }, 90000);
+
+  // ── grading round 6 of this review ──
+  // THE WRITE GOES WHERE THE IDENTITY SAYS. The identity of the edited file is
+  // read, then the write is its own act. The grader of round 6: a link turned
+  // elsewhere between the two and back before the check named, twice, a file
+  // the write never touched. The write now goes to the file the identity names
+  // (fikra-ollama-edit-target), and the check asks about the path that was
+  // written. The interval itself cannot be hooked — it is one synchronous
+  // evaluation — so the witness takes the identity, THEN moves the link, THEN
+  // writes to the target the code computes from that identity.
+  test("a link turned elsewhere AFTER the identity and BEFORE the write, and back before the check: the write still lands on the file the identity named — the other file is never touched (r163)", async () => {
+    const ed = await armed();
+    writeFileSync(inRepo("a163t.txt"), "A\n");
+    writeFileSync(inRepo("b163t.txt"), "B\n");
+    execFileSync("ln", ["-s", "a163t.txt", "link163t.txt"]);
+    const abs = join(process.cwd(), "link163t.txt");
+    const real = (p: string): string => String(e(ed, `(require-module fikra/backend-ollama) (fikra/backend-ollama/fikra-ollama-real-rel-path "${p}")`).value);
+    const target = (identity: string): string => String(e(ed, `(fikra/backend-ollama/fikra-ollama-edit-target "${abs}" ${identity})`).value);
+    const identity = real(abs);
+    expect(identity).toBe("a163t.txt");
+    // The interval: the link is turned elsewhere, and the file first named is changed by another hand in the window.
+    execFileSync("ln", ["-sfn", "b163t.txt", "link163t.txt"]);
+    writeFileSync(inRepo("a163t.txt"), "CHANGED BY ANOTHER HAND\n");
+    const where = target(`"${identity}"`);
+    expect(where).toBe(join(process.cwd(), "a163t.txt"));
+    e(ed, `(write-file-content "${where}" "NEW\n")`);
+    // …and back before the check: read through the SPELLING, the name would be a163t.txt again.
+    execFileSync("ln", ["-sfn", "a163t.txt", "link163t.txt"]);
+    expect(real(abs)).toBe("a163t.txt");
+    expect(readFileSync(inRepo("a163t.txt"), "utf8")).toBe("NEW\n");
+    expect(readFileSync(inRepo("b163t.txt"), "utf8")).toBe("B\n");
+    // A spelling that differs in case, and a path through a folder link: the target is the file's real name.
+    mkdirSync(inRepo("real163dir"));
+    writeFileSync(inRepo("real163dir", "Case163.txt"), "C\n");
+    execFileSync("ln", ["-s", "real163dir", "link163dir"]);
+    const throughFolder = join(process.cwd(), "link163dir", "Case163.txt");
+    expect(real(throughFolder)).toBe("real163dir/Case163.txt");
+    expect(target(`"${real(throughFolder)}"`)).toBe(join(process.cwd(), "real163dir", "Case163.txt"));
+    // The identity not known: the write goes where it went before — the model's path.
+    // (The edit is then not held: the decision says so.)
+    expect(target("nil")).toBe(abs);
+    expect(target('""')).toBe(abs);
+  }, 90000);
+
+  // What R1 does NOT make atomic: the file the identity named can be REPLACED
+  // before the write or the check. Then the name is not the file's any more,
+  // and the verdict is "not held" — no pair for a file the write may not have
+  // changed.
+  test("the file the identity named is replaced by a link before the check: not held — no pair is recorded for a name that is no longer the file's (r163)", async () => {
+    const ed = await armed();
+    const file = join(process.cwd(), "a163u.txt");
+    writeFileSync(inRepo("c163u.txt"), "C\n");
+    const identity = String(e(ed, `(require-module fikra/backend-ollama) (fikra/backend-ollama/fikra-ollama-real-rel-path "${file}")`).value);
+    expect(identity).toBe("a163u.txt");
+    writeFileSync(file, "NEW\n");
+    execFileSync("rm", ["-f", file]);
+    execFileSync("ln", ["-s", "c163u.txt", file]);
+    e(ed, `(fikra/backend-ollama/fikra-ollama-edit-decide "act-163-replaced" "a163u.txt" "${file}" "${identity}" "refs/fikra/main/none-a1" "refs/fikra/main/none-a2")`);
+    expect(statusOf(ed)).toContain("NOT revertable");
+    expect(eventsFor("act-163-replaced")).toContain('"qual":"not held"');
+    expect(eventsFor("act-163-replaced")).not.toContain("not verified");
+    expect(noPairRecorded()).toBe("");
+  }, 90000);
+
+  // The predicate of round 5, after the grader of round 6: it lost the slash
+  // of a path directly under "/", and compared names as if every folder system
+  // cared about case. "Surely not there" only when the folder was listed and no
+  // entry is the name — exactly, or apart from case.
+  test("surely not there, or not: a direct child of the root folder, a name that differs only in case, a trailing slash, a folder link and a dangling one are THERE or UNKNOWN; only a listed folder without the entry is ABSENT (r163)", async () => {
+    const ed = await armed();
+    const absent = (p: string): string => String(e(ed, `(require-module fikra/backend-ollama) (if (fikra/backend-ollama/fikra-ollama-file-absent-p "${p}") "ABSENT" "THERE-OR-UNKNOWN")`).value);
+    // A direct child of "/" — the name keeps its slash.
+    expect(existsSync("/tmp")).toBe(true);
+    expect(absent("/tmp")).toBe("THERE-OR-UNKNOWN");
+    expect(absent("/")).toBe("THERE-OR-UNKNOWN");
+    expect(absent("/no-such-folder-163/actions.jsonl")).toBe("ABSENT");
+    // A name that differs only in case: on a folder system that does not care
+    // about case it IS the file — never "surely not there".
+    writeFileSync(inRepo("twin163.jsonl"), "X\n");
+    expect(absent(inRepo("TWIN163.jsonl"))).toBe("THERE-OR-UNKNOWN");
+    expect(absent(inRepo("twin163.jsonl"))).toBe("THERE-OR-UNKNOWN");
+    expect(absent(inRepo("other163.jsonl"))).toBe("ABSENT");
+    // A trailing slash changes nothing.
+    expect(absent(inRepo("sub163") + "/")).toBe("ABSENT");
+    mkdirSync(inRepo("sub163"));
+    expect(absent(inRepo("sub163") + "/")).toBe("THERE-OR-UNKNOWN");
+    expect(absent(inRepo("sub163", "x.jsonl"))).toBe("ABSENT");
+    // A folder link is followed; a dangling one is unknown, never absent.
+    mkdirSync(inRepo("real163"));
+    writeFileSync(inRepo("real163", "f.jsonl"), "X\n");
+    execFileSync("ln", ["-s", "real163", "folderlink163"]);
+    expect(absent(inRepo("folderlink163", "f.jsonl"))).toBe("THERE-OR-UNKNOWN");
+    expect(absent(inRepo("folderlink163", "g.jsonl"))).toBe("ABSENT");
+    execFileSync("ln", ["-s", "no-such-target-163", "dangling163"]);
+    expect(absent(inRepo("dangling163", "actions.jsonl"))).toBe("THERE-OR-UNKNOWN");
+    // Two folders that cannot be asked about, one inside the other: nothing is
+    // known at either level. (An unreadable folder directly under "/" cannot
+    // be made without root; the comparison at "/" is the one witnessed above.)
+    mkdirSync(inRepo("closed163", "inner"), { recursive: true });
+    try {
+      chmodSync(inRepo("closed163"), 0o000);
+      expect(absent(inRepo("closed163", "inner", "actions.jsonl"))).toBe("THERE-OR-UNKNOWN");
+      expect(absent(inRepo("closed163", "gone.jsonl"))).toBe("THERE-OR-UNKNOWN");
+    } finally {
+      chmodSync(inRepo("closed163"), 0o755);
+    }
   }, 90000);
 
   // CLASS 2 — a pair this code records names a file that DIFFERS between the trees.
