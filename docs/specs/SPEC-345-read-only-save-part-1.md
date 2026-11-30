@@ -59,7 +59,8 @@ ten rounds), it is landed in two parts:
 - [x] SPC x s (`quick-save`) refuses the same way.
 - [x] `save-buffer` answers whether it wrote.
 - [x] `:wq` does not quit when the save is refused for the other two
-      reasons (a file that changed on disk; no file).
+      reasons (a file that changed on disk; no file). `:wq!` and `:x!` do
+      not quit when there is no file.
 - [x] A save-as from a read-only buffer writes the other file.
 - [x] A save-as that names the buffer's own file is refused like `:w`;
       with force it writes.
@@ -76,7 +77,11 @@ ten rounds), it is landed in two parts:
 
 ## Tests
 
-`test/unit/read-only-save-388.test.ts` (15 rows). Every row reads the file
+`test/unit/read-only-save-388.test.ts` (16 rows). The two rows that change
+a file on disk after a save wait two milliseconds first: the check of the
+editor compares modification times to the millisecond, and a change in
+the same millisecond as the save is not seen — a limit of that check
+(from #65), there before this change and not touched by it. Every row reads the file
 on disk. `editor-quit` is replaced in the test's own editor by a counter, so
 "does not quit" is a fact. The files are made under the private temp folder
 of the test.

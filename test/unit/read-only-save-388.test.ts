@@ -171,13 +171,31 @@ describe("#388 part 1 — :w on a read-only buffer refuses and names :w!", () =>
     executeTlisp(ed, '(buffer-insert "first")');
     colon(ed, "w");
     expect(disk(file)).toBe("firstold");
-    // The file changes on disk, and the buffer changes again.
+    // The file changes on disk, and the buffer changes again. The check of the editor
+    // compares modification times to the millisecond: a change in the same millisecond
+    // as the save is not seen (a limit of the check, there before #388), so the row
+    // waits until that millisecond is over.
+    Bun.sleepSync(2);
     writeFileSync(file, "elsewhere");
     executeTlisp(ed, '(buffer-insert " second")');
     colon(ed, "wq");
     expect(disk(file)).toBe("elsewhere");
     expect(quits()).toBe(0);
     expect(status(ed)).toBe("File changed on disk since open — use :w! to force");
+  });
+
+  test("red first: :wq! and :x! do not quit either when the buffer has no file to save to", async () => {
+    const ed = await createStartedEditor("");
+    const { quits } = countQuits(ed);
+    executeTlisp(ed, '(buffer-create "no-file")');
+    executeTlisp(ed, '(buffer-switch "no-file")');
+    executeTlisp(ed, '(buffer-insert "text")');
+    colon(ed, "wq!");
+    expect(quits()).toBe(0);
+    expect(status(ed)).toBe("Buffer has no associated file");
+    colon(ed, "x!");
+    expect(quits()).toBe(0);
+    expect(status(ed)).toBe("Buffer has no associated file");
   });
 
   test("red first: :wq does not quit when the buffer has no file to save to", async () => {
@@ -210,6 +228,7 @@ describe("#388 part 1 — what stays as it was", () => {
     const { ed, file } = await opened("old");
     executeTlisp(ed, '(buffer-insert " first")');
     colon(ed, "w");
+    Bun.sleepSync(2); // not in the same millisecond as the save (see the row above)
     writeFileSync(file, "elsewhere");
     executeTlisp(ed, '(buffer-insert " second")');
     colon(ed, "w!");
