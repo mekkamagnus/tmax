@@ -200,6 +200,39 @@ describe("SPEC-365 — the terminal manager: the owner and the wait", () => {
     mgr.destroyAll();
   });
 
+  test("a wait that comes after the process ended finds the row the screen keeps, and says exited for a row that is not there", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({
+      command: "/bin/sh",
+      args: ["-c", "printf 'LAST-WORDS\\n'"],
+      owner: "call",
+    });
+    const deadline = Date.now() + 8000;
+    while (mgr.isAlive(id) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+    expect(mgr.isAlive(id)).toBe(false);
+
+    expect(await mgr.wait(id, "LAST-WORDS", 20000)).toEqual({ met: true, row: 0, column: 0 });
+    expect(await mgr.wait(id, "ST-WO", 20000)).toEqual({ met: true, row: 0, column: 2 });
+    const began = Date.now();
+    expect(await mgr.wait(id, "never came", 20000)).toEqual({ met: false, reason: "exited" });
+    expect(Date.now() - began).toBeLessThan(1000);
+
+    // A finder of another kind reads the screen the same way: a regular expression.
+    expect(await mgr.waitWith(id, (row) => row.search(/W[A-Z]*RDS/), 20000)).toEqual({ met: true, row: 0, column: 5 });
+    expect(await mgr.waitWith(id, (row) => row.search(/^never/), 20000)).toEqual({ met: false, reason: "exited" });
+    mgr.destroyAll();
+  });
+
+  test("a wait on a process still running ends with exited when the process ends", async () => {
+    const mgr = new TerminalManager();
+    const id = mgr.createTerminal({ ...ECHO, owner: "call" });
+    expect(await mgr.wait(id, "READY", 8000)).toMatchObject({ met: true });
+    const waiting = mgr.wait(id, "never", 20000);
+    mgr.kill(id, "SIGKILL");
+    expect(await waiting).toEqual({ met: false, reason: "exited" });
+    mgr.destroyAll();
+  });
+
   test("wait ends with the time, with the end of the process, and with a terminal that does not exist", async () => {
     const mgr = new TerminalManager();
     const id = mgr.createTerminal({ ...ECHO, owner: "call" });

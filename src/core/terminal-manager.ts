@@ -240,25 +240,47 @@ export class TerminalManager {
    * at when the call comes and at every piece of output after; the event
    * loop is free meanwhile. The wait ends with a match, with the time, when
    * the process ends, or when the terminal is gone.
+   *
+   * The screen is looked at before the question "has the process ended?" is
+   * asked: the last output of a process is on its screen, and a row that is
+   * there is found after the process ended too.
    * @param id - The terminal
    * @param text - A plain text that must be in one row
    * @param timeoutMs - The time of the wait
    * @returns A match with its row and column, or the reason there is none
    */
   wait(id: string, text: string, timeoutMs: number): Promise<TerminalWait & { row?: number; column?: number }> {
+    return this.waitWith(id, (row) => row.indexOf(text), timeoutMs);
+  }
+
+  /**
+   * Wait for a row of the screen to satisfy a finder (#365): the finder gives
+   * the column of the match in a row, or -1. A regular expression is a finder.
+   * @param id - The terminal
+   * @param find - The column of the match in a row, or -1
+   * @param timeoutMs - The time of the wait
+   * @returns A match with its row and column, or the reason there is none
+   */
+  waitWith(
+    id: string,
+    find: (row: string) => number,
+    timeoutMs: number,
+  ): Promise<TerminalWait & { row?: number; column?: number }> {
     const term = this.terminals.get(id);
     return new Promise((resolve) => {
-      if (!term || !term.alive) {
+      if (!term) {
         resolve({ met: false, reason: "exited" });
         return;
       }
-      const test = (): TerminalWait | undefined => {
-        const row = this.findInScreen(term, text);
-        return row === undefined ? undefined : row;
-      };
+      const test = (): TerminalWait | undefined => this.findInScreen(term, find);
       const now = test();
       if (now) {
         resolve(now);
+        return;
+      }
+      if (!term.alive) {
+        // The process ended and the row is not on the screen it left.
+        resolve({ met: false, reason: "exited" });
         return;
       }
       const open: OpenWait = {
@@ -276,14 +298,17 @@ export class TerminalManager {
   /** The first row of the screen that holds the text, with its column; undefined when no row does. */
   findOnScreen(id: string, text: string): { row: number; column: number } | undefined {
     const term = this.terminals.get(id);
-    return term ? this.findInScreen(term, text) : undefined;
+    return term ? this.findInScreen(term, (row) => row.indexOf(text)) : undefined;
   }
 
-  /** The first row of the screen that holds the text, or undefined. */
-  private findInScreen(term: TerminalInstance, text: string): TerminalWait & { row: number; column: number } | undefined {
+  /** The first row of the screen where the finder gives a column, or undefined. */
+  private findInScreen(
+    term: TerminalInstance,
+    find: (row: string) => number,
+  ): TerminalWait & { row: number; column: number } | undefined {
     const rows = this.getTextLines(term.id);
     for (let row = 0; row < rows.length; row++) {
-      const column = rows[row]!.indexOf(text);
+      const column = find(rows[row]!);
       if (column >= 0) return { met: true, row, column };
     }
     return undefined;
