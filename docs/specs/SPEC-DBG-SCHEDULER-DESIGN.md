@@ -39,7 +39,7 @@ The words of the user (2026-11-30, quoted): "lets move on with its development w
 **Three more (about 11:40).** The lead wrote them into the order after the tab had started.
 
 16. The watchdog: **10 seconds**. The launcher warns when the daemon has not answered a ping for 10 seconds.
-17. How the daemon tells a human from an agent (decision 3): **"Each connection declares"**: every connection says what it is when it connects. The TUI client says human; a one-shot command (`tmax -e`, a key by the socket) says agent; a flag can override it. The daemon stores the mark on the frame. No such mark exists today (the lead found none in server.ts, the router or the frame handlers): step 1 adds it. The flag is `--as human` or `--as agent`. A connection that declares nothing counts as an agent: a wrong "agent" only costs a place in the queue, while a wrong "human" costs the human its place. The lead gave both to the tab on 2026-11-30, as decisions of the user. The name of the field on the frame is a proposal of the spec of step 1, and the lead brings it to the user.
+17. How the daemon tells a human from an agent (decision 3): **"Each connection declares"**: every connection says what it is when it connects. The TUI client says human; a one-shot command (`tmax -e`, a key by the socket) says agent; a flag can override it. The daemon stores the mark on the frame. No such mark exists today (the lead found none in server.ts, the router or the frame handlers): step 1 adds it. The flag is `--as human` or `--as agent`. A connection that declares nothing counts as an agent: a wrong "agent" only costs a place in the queue, while a wrong "human" costs the human its place. The order of the lead records both as decisions of the user of 2026-11-30. The name of the field on the frame is a proposal of the spec of step 1, and the lead brings it to the user.
 18. The runtime change (design A) starts in a tab of its own after steps 1 and 2 of the scheduler are on main. It is not built in this order. The branch of the scheduler may meet it on main after step 2.
 
 **What is a proposal and not a decision.** Only one thing of decision 17: the name of the field on the frame. It is in the spec of step 1 of part 4.2, marked as a proposal.
@@ -699,5 +699,5 @@ The user decided each of these twelve questions on 2026-11-30, through a questio
 - The status: the references were checked again against main at `9acb53ec` and, after RFC-044 landed, against `972d04ef`; no line moved.
 - Part 8.1: RFC-044 is on main.
 - Part 10: the test of the real client is T7, not T6.
-- The decision 17: the flag is `--as human` or `--as agent`, and a connection that declares nothing counts as an agent. The lead gave both to the tab on 2026-11-30 as decisions of the user. Only the name of the field is a proposal now.
+- The decision 17: the flag is `--as human` or `--as agent`, and a connection that declares nothing counts as an agent. The order of the lead records both as decisions of the user. Only the name of the field is a proposal now.
 - Under decision 2: how the order of the lead reads it for the steps of this design. A step lands without the number of its cost.

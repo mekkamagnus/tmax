@@ -41,8 +41,8 @@ Neither is a method: the router does not know it, and a test says so.
 **4. The mark of decision 17 on the frame.** Every connection says what it is when it connects.
 
 - *The field on the wire and on the frame:* `clientKind`, with the values `human` and `agent`. This name is proposed by the tab that builds; the lead brings it to the user.
-- *The flag:* `--as human` or `--as agent`, on `tmax` and on `tmaxclient`. With no flag a one-shot command says `agent`. The flag is a decision of the user of 2026-11-30, which the lead gave to the tab in the pane; the design cites it beside decision 17.
-- *A connection that declares nothing counts as an agent.* A value that is neither `human` nor `agent` declares nothing. This is a decision of the user of 2026-11-30, given the same way.
+- *The flag:* `--as human` or `--as agent`, on `tmax` and on `tmaxclient`. With no flag a one-shot command says `agent`. The flag is a decision of the user of 2026-11-30 (decision 17 of the design).
+- *A connection that declares nothing counts as an agent.* A value that is neither `human` nor `agent` declares nothing. This too is a decision of the user of 2026-11-30 (decision 17 of the design).
 - *The daemon* reads the field in `connect-frame` and stores it on the frame (`Frame.clientKind`, `src/core/contracts/workspace.ts`). The `frames` request shows it on each frame. The daemon reads the field of the other requests at the door, in step 2.
 - *The TUI client* says `human` in `connect-frame` (`src/editor/remote-editor.ts`).
 - *A one-shot command* says `agent` on each of its requests (`TmaxClient`, `src/client/rpc-client.ts`). A caller that gives the field itself keeps its own value.
