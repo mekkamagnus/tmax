@@ -400,7 +400,7 @@ The rule of the project (RFC-043 section 5.9): TypeScript provides facts and pri
 | `src/editor/tlisp-api.ts`, `src/editor/api/confirmation-ops.ts` | a callback enters as a job with the view of its process |
 | `src/editor/editor.ts`, `src/steep/assam.ts`, `src/main.ts` | the local owner; a key takes a slice |
 | `src/cli/launcher.ts`, `docs/tmax/tmax.texinfo` | step 2b only, the watchdog: the launcher warns when the daemon has not answered a `ping` for 10 seconds (decision 16), and the manual says that a loop with no wait blocks every window in this phase |
-| the client | **no change** in this design |
+| the client | **no change** in this design, with one exception that decision 17 asks for: the TUI client and the one-shot client say what they are when they connect (step 1; the names of the field and of the flag are in the spec of step 1, `SPEC-DBG-SCHEDULER-S1-OWNER.md`) |
 
 ### 4.2 The steps
 
@@ -694,7 +694,7 @@ The user decided each of these twelve questions on 2026-11-30, through a questio
 - The decision stated beside each question of part 9, and beside each place that cited a question.
 - Part 1.6: only the three subprocess builtins are made to release the editor in this phase (decision 7).
 - Part 3.2, rule 3: the copy into every frame is made in two cases; the case of a request without a window is removed (decision 14).
-- Part 4.1 and part 4.2: step 2b, the watchdog (decisions 6 and 16); the mark of a human or an agent on the frame, in step 1 (decision 17); the limit of one hour on a wait (decision 5); the message of a callback written each time (decision 10).
+- Part 4.1 and part 4.2: step 2b, the watchdog (decisions 6 and 16); the mark of a human or an agent on the frame, in step 1 (decision 17), and the row of the client in part 4.1, which said that the client does not change; the limit of one hour on a wait (decision 5); the message of a callback written each time (decision 10).
 - Part 8.1: the measurements gate a fix after a later measurement, and not a landing (decisions 2, 15 and 18). The copies of the three records are said to be on the local branch, because they are not on main.
 - The status: the references were checked again against main at `9acb53ec` and, after RFC-044 landed, against `972d04ef`; no line moved.
 - Part 8.1: RFC-044 is on main.
