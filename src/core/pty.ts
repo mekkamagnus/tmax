@@ -6,11 +6,11 @@
  * Under the hood it calls `openpty()` on POSIX. No node-pty (incompatible with
  * Bun — microsoft/node-pty#632 closed out-of-scope), no script(1) hack.
  *
- * @see SPEC-097 RFC-014A (shell-mode)
+ * @see SPEC-097 RFC-014A (shell mode)
  * @see https://bun.com/reference/bun/Terminal
  */
 
-/** A handle to a running PTY process. */
+/** A handle to a PTY and the process started on it. */
 export interface PTYHandle {
   /** Write data to the PTY (goes to the shell/program). */
   write(data: string | Uint8Array): void;
@@ -18,11 +18,32 @@ export interface PTYHandle {
   resize(cols: number, rows: number): void;
   /** Set raw mode on the PTY (pass-through all keys). */
   setRawMode(enabled: boolean): void;
-  /** Kill the process. */
+  /**
+   * Ask the process to end. THE DOOR OF EVERY SIGNAL: nothing is sent once Bun
+   * has recorded the exit of the process (`hasExited`), because from then on
+   * its number may belong to a process that is not ours (#365).
+   */
   kill(signal?: string): void;
+  /**
+   * Has Bun recorded the exit of the process it started here? Its exit code
+   * or its signal is set when the process is reaped, and a process keeps its
+   * number until then: while this is false, the number is still the one of
+   * the process that was started here. The code the terminal gives at its
+   * `exit` is a status of the terminal, not of the process (#351), and is not
+   * asked.
+   */
+  hasExited(): boolean;
+  /** Resolves when the process has exited. */
+  readonly exited: Promise<number>;
+  /** How many signals were sent to the process through `kill`. */
+  readonly signalsSent: number;
   /** Register a callback for PTY output. */
   onOutput(cb: (data: string) => void): void;
-  /** Register a callback for process exit. */
+  /**
+   * Register a callback for the end of the terminal. Its code is a status of
+   * the terminal (0: the end of its output; 1: an error), not the exit code
+   * of the process: that one is not delivered today (#351).
+   */
   onExit(cb: (code: number | null) => void): void;
   /** The PID of the spawned process. */
   readonly pid: number;
@@ -71,6 +92,7 @@ export function spawn(opts: PTYSpawnOptions = {}): PTYHandle {
   const outputCallbacks: ((data: string) => void)[] = [];
   const exitCallbacks: ((code: number | null) => void)[] = [];
   const decoder = new TextDecoder();
+  let signalsSent = 0;
 
   const proc = Bun.spawn([command, ...args], {
     cwd,
@@ -88,6 +110,9 @@ export function spawn(opts: PTYSpawnOptions = {}): PTYHandle {
     },
   });
 
+  // Bun's own record of the exit of the process it started here.
+  const hasExited = (): boolean => proc.exitCode !== null || proc.signalCode !== null;
+
   return {
     pid: proc.pid!,
     write(data: string | Uint8Array): void {
@@ -100,11 +125,20 @@ export function spawn(opts: PTYSpawnOptions = {}): PTYHandle {
       proc.terminal!.setRawMode(enabled);
     },
     kill(signal?: string): void {
+      // One door for every signal: a process whose exit Bun has recorded is
+      // not signalled, whatever number it had.
+      if (hasExited()) return;
       try {
         proc.kill(signal as any ?? "SIGTERM");
+        signalsSent++;
       } catch {
-        // Already exited
+        // Gone between the record and the signal: nothing was sent.
       }
+    },
+    hasExited,
+    exited: proc.exited,
+    get signalsSent(): number {
+      return signalsSent;
     },
     onOutput(cb: (data: string) => void): void {
       outputCallbacks.push(cb);
