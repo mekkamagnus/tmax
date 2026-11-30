@@ -1,3 +1,5 @@
+# SPEC-365 (#365 part A): 454 -> 459 — shell-spawn, shell-send-key, shell-wait,
+# shell-forget, shell-mark-active (the calls for terminals).
 # #375 (grading round 3): 448 -> 450 — buffer-id + buffer-id-name (the identity of a
 # buffer: the buffer q returns to is a buffer, not whichever buffer has its name).
 # Refrozen 432->433 (issue #318 landing rebase): +confirmation-token-revoke (the
@@ -393,11 +395,16 @@ shell-alive-p
 shell-command
 shell-exec
 shell-exec-argv
+shell-forget
 shell-get-lines
 shell-kill
 shell-list
+shell-mark-active
 shell-resize
 shell-send
+shell-send-key
+shell-spawn
+shell-wait
 signal
 snippet-current-field
 snippet-exit-internal

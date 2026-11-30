@@ -83,7 +83,7 @@ describe("TerminalManager", () => {
 describe("shell-ops (T-Lisp primitives)", () => {
   function setupShellOps() {
     const mgr = new TerminalManager();
-    const ops = createShellOps(mgr, () => ({ width: 80, height: 24 }));
+    const ops = createShellOps(mgr);
     return { mgr, ops };
   }
 

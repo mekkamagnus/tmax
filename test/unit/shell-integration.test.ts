@@ -1,5 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { createStartedEditor } from "../helpers/editor-fixture.ts";
+import { runInScope } from "../../src/tlisp/evaluation-scope.ts";
 
 describe("#164 shell integration — (shell) callable from interpreter", () => {
   test("(shell) creates a terminal and returns its ID", async () => {
@@ -129,4 +130,122 @@ describe("#201 shell-mode end-to-end", () => {
     expect(String(r.right.value).startsWith("term-")).toBe(true);
     editor.getInterpreter().execute("(shell-exit)");
   });
+});
+
+// SPEC-365 (#365, part A): shell-show and shell-close, and the owner of a
+// terminal at the level of the editor. @see docs/specs/SPEC-365-terminal-calls.md
+describe("SPEC-365 — shell-show, shell-close, and the owner", () => {
+  const value = (result: any): any => result?._tag === "Right" ? result.right.value : undefined;
+  const text = (lines: string[] | undefined): string => (lines ?? []).map((l) => l.replace(/\x1b\[[0-9;]*m/g, "")).join("\n");
+
+  /** The text of the terminal the editor shows now. */
+  const shownText = (editor: Awaited<ReturnType<typeof createStartedEditor>>): string =>
+    text((editor.getEditorState() as unknown as { terminalLines?: string[] }).terminalLines);
+
+  /** Wait until the editor shows what `holds` asks, or the time passes. */
+  async function shown(editor: Awaited<ReturnType<typeof createStartedEditor>>, holds: (screen: string) => boolean): Promise<string> {
+    const deadline = Date.now() + 10000;
+    while (!holds(shownText(editor)) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return shownText(editor);
+  }
+
+  test("shell-show makes a terminal the one the editor shows; the memo of the editor follows", async () => {
+    const editor = await createStartedEditor("");
+    const first = value(editor.getInterpreter().execute('(shell "/tmp")'));
+    const second = value(editor.getInterpreter().execute('(shell "/tmp")'));
+    editor.getInterpreter().execute(`(shell-send "${first}" "echo SCREEN-ONE\\n")`);
+    editor.getInterpreter().execute(`(shell-send "${second}" "echo SCREEN-TWO\\n")`);
+    await shown(editor, (screen) => screen.includes("SCREEN-TWO"));
+
+    // The editor shows the second one (it is the last the state was built for).
+    expect(editor.getInterpreter().execute(`(shell-show "${first}")`)._tag).toBe("Right");
+    expect(editor.getEditorState().mode).toBe("terminal");
+    expect(await shown(editor, (screen) => screen.includes("SCREEN-ONE"))).toContain("SCREEN-ONE");
+    expect(value(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBe(first);
+
+    // A key typed now goes to the terminal the editor shows: the `k` lands
+    // on the row of its prompt.
+    await editor.handleKey("k");
+    expect((await shown(editor, (screen) => /% k$/.test(screen.trimEnd()))).trimEnd()).toMatch(/% k$/);
+    editor.getInterpreter().execute("(shell-exit)");
+  }, 20000);
+
+  test("shell-show of a terminal that does not exist is an error, and the editor does not move", async () => {
+    const editor = await createStartedEditor("");
+    const shown = editor.getInterpreter().execute('(shell-show "term-00000000")');
+    expect(shown._tag).toBe("Left");
+    expect((shown as any).left.message).toBe("No terminal term-00000000");
+    expect(editor.getEditorState().mode).toBe("normal");
+    expect(value(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBeNil();
+  }, 20000);
+
+  test("shell-close ends the terminal, and the editor leaves the terminal mode when it showed it", async () => {
+    const editor = await createStartedEditor("");
+    const id = value(editor.getInterpreter().execute('(shell "/tmp")'));
+    editor.getInterpreter().execute(`(shell-show "${id}")`);
+    expect(editor.getEditorState().mode).toBe("terminal");
+
+    expect(editor.getInterpreter().execute(`(shell-close "${id}")`)._tag).toBe("Right");
+    expect(value(editor.getInterpreter().execute("(shell-list)"))).toEqual([]);
+    expect(value(editor.getInterpreter().execute(`(shell-alive-p "${id}")`))).toBe(false);
+    expect(editor.getEditorState().mode).toBe("normal");
+    expect(value(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBeNil();
+
+    // A terminal that was not the one shown is closed and the editor stays where it is.
+    const shownId = value(editor.getInterpreter().execute('(shell "/tmp")'));
+    const other = value(editor.getInterpreter().execute('(shell "/tmp")'));
+    editor.getInterpreter().execute(`(shell-show "${shownId}")`);
+    editor.getInterpreter().execute(`(shell-close "${other}")`);
+    expect(editor.getEditorState().mode).toBe("terminal");
+    expect(value(editor.getInterpreter().execute("(shell-active-terminal-id)"))).toBe(shownId);
+    editor.getInterpreter().execute("(shell-exit)");
+  }, 20000);
+
+  test("shell-spawn starts a command with arguments in a folder", async () => {
+    const editor = await createStartedEditor("");
+    const result = editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "exec sleep 60") "/tmp")');
+    expect(result._tag).toBe("Right");
+    const id = value(result);
+    editor.getInterpreter().execute(`(shell-send "${id}" "echo SPAWN-OK\\n")`);
+    editor.getInterpreter().execute(`(shell-show "${id}")`);
+    expect(await shown(editor, (screen) => screen.includes("SPAWN-OK"))).toContain("SPAWN-OK");
+    editor.getInterpreter().execute("(shell-exit)");
+    editor.getInterpreter().execute(`(shell-close "${id}")`);
+  }, 20000);
+
+  test("the primitives and the functions exist", async () => {
+    const editor = await createStartedEditor("");
+    const message = (code: string): string => {
+      const result = editor.getInterpreter().execute(code) as unknown as { _tag: string; left?: { message: string } };
+      return result._tag === "Left" ? (result.left?.message ?? "") : "";
+    };
+    for (const name of ["shell-mark-active", "shell-forget", "shell-spawn", "shell-send-key", "shell-wait", "shell-show", "shell-close"]) {
+      expect(message(`(${name})`), name).not.toMatch(/Undefined symbol/);
+    }
+    // The functions are exported: a call reaches them by their module name.
+    expect(message("(editor/commands/shell/shell-show)")).not.toMatch(/Undefined symbol/);
+    expect(message("(editor/commands/shell/shell-close)")).not.toMatch(/Undefined symbol/);
+  }, 20000);
+
+  test("a terminal started by a key of a frame refuses a call, and takes a key of a frame", async () => {
+    const editor = await createStartedEditor("");
+    const id = value(runInScope({ origin: "command", owner: "frame-9", frameKey: true }, () => editor.getInterpreter().execute('(shell "/tmp")')));
+
+    const refused = editor.getInterpreter().execute(`(shell-send "${id}" "FROM-CALL")`);
+    expect(refused._tag).toBe("Left");
+    expect((refused as any).left.message).toContain(id);
+    expect((refused as any).left.message).toContain("frame-9");
+    expect(editor.getInterpreter().execute(`(shell-kill "${id}")`)._tag).toBe("Left");
+
+    const allowed = runInScope({ origin: "command", owner: "frame-9", frameKey: true }, () =>
+      editor.getInterpreter().execute(`(shell-send "${id}" "echo FROM-KEY\\n")`));
+    expect(allowed._tag).toBe("Right");
+
+    // A keypress that names the frame from another connection is a call.
+    const foreign = runInScope({ origin: "command", owner: "frame-9" }, () =>
+      editor.getInterpreter().execute(`(shell-send "${id}" "FROM-FOREIGN")`));
+    expect(foreign._tag).toBe("Left");
+  }, 20000);
 });

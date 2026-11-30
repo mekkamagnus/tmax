@@ -2354,17 +2354,17 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       name: "shell",
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         // Lazily create + cache the TerminalManager on the context (typed
-        // contract: EditorAPIContext.terminalManager — #201)
-        const tm = ctx.terminalManager ??= new TerminalManager();
-        return createShellOps(tm, () => {
-          // #203: the REAL terminal size — the old closure read
-          // model.terminalWidth, a field that does not exist anywhere, so
-          // every PTY was created 80x23 regardless of the pane ("view is
-          // not full screen" in a large pane). ctx.terminal is the live
-          // TerminalIO the frontend keeps updated via updateTerminalSize.
+        // contract: EditorAPIContext.terminalManager — #201). A terminal
+        // takes the size of the editor, one row shorter: the status line.
+        // #203: the REAL terminal size — the old closure read
+        // model.terminalWidth, a field that does not exist anywhere. ctx.terminal
+        // is the live TerminalIO the frontend keeps updated via
+        // updateTerminalSize.
+        const tm = ctx.terminalManager ??= new TerminalManager(() => {
           const size = ctx.terminal.getSize();
           return { width: size.width, height: size.height };
         });
+        return createShellOps(tm, () => ctx.shellTerminalChanged?.());
       },
     },
 

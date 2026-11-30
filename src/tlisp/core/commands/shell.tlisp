@@ -1,5 +1,6 @@
 (defmodule editor/commands/shell
-  (export shell-start shell-exit shell-mode-active-p shell-active-terminal-id)
+  (export shell-start shell-exit shell-mode-active-p shell-active-terminal-id
+          shell-show shell-close)
 
 ;; shell.tlisp — M-x shell entry point (#164 Task 5)
 ;; Creates a terminal via the shell-ops primitive, sets editor mode to "terminal",
@@ -25,6 +26,27 @@ Keys go to the PTY. Press C-\\ to return to the editor."
     (editor-set-mode "normal")
     (message "")
     nil)
+
+(defun shell-show (terminal-id)
+  "Make TERMINAL-ID the terminal the frame shows, and enter the terminal mode.
+The frame shows the terminal that receives the keys (#365): the editor drops
+its memo of the terminal it showed. A terminal that does not exist is an error:
+the frame never shows a terminal that is not there."
+  (if (null (member terminal-id (shell-list)))
+    (error "No terminal %s" terminal-id))
+  (setq *active-terminal* terminal-id)
+  (shell-mark-active)
+  (editor-set-mode "terminal")
+  (message "")
+  terminal-id)
+
+(defun shell-close (terminal-id)
+  "End the terminal TERMINAL-ID and forget it. When the frame showed it, the
+frame leaves the terminal mode."
+  (shell-kill terminal-id)
+  (shell-forget terminal-id)
+  (if (equal *active-terminal* terminal-id) (shell-exit))
+  nil)
 
 (defun shell-active-terminal-id ()
   "The active terminal id (nil when not in terminal mode) — TS-side hook for

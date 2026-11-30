@@ -69,6 +69,10 @@ export interface EditorAPIContext {
    * for terminal-mode state injection. Typed here so the cross-file contract
    * is explicit (verify-gate #201). */
   terminalManager?: import("../../core/terminal-manager.ts").TerminalManager;
+  /** #365: the active shell-mode terminal changed (`shell-show`, `SPC !`).
+   *  The editor keeps a memo of the id of the terminal it shows; this drops
+   *  it, so the frame shows the terminal that receives the keys. */
+  shellTerminalChanged?: () => void;
   filesystem: FileSystem;
   /** Optional file/state operations (used by file-ops). */
   operations?: EditorOperations;
