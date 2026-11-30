@@ -79,8 +79,10 @@ every byte written — through that open file.
    is `exists`.
 2. **It never writes a file that is not the one checked.** Another object at
    the path is `not-written` with `not-the-same-file`, and nothing is
-   truncated. This is the check and the write in one act: there is no step
-   between them in which the file could be replaced.
+   truncated. The check and the write are one act on one open file. The NAME
+   can still be replaced after the open; the bytes then go to the file that
+   was opened — never to the replacement. That is the difference from a
+   check followed by a write, in which the replacement was written.
 3. **It never leaves a half-written file reported as written.** A write that
    writes fewer bytes than asked is continued until every byte is in; one
    that writes nothing is an error. A write that fails after the truncation
@@ -90,17 +92,47 @@ every byte written — through that open file.
    file cannot be taken back; what the door guarantees is that such a file
    is never answered `written`.
 
-A wrong ARGUMENT is not an answer: it is an error of the evaluation, thrown
-before any file is touched.
+**The answers.** `written`: every byte is in the file asked for, and its mode
+is as asked. `not-written`: nothing of the file was changed, and the reason
+says why (`no-such-file`, `link`, `exists`, `not-the-same-file`, `not-a-file`,
+`cannot-open`). `failed`: the change BEGAN and did not end (`write-failed`,
+`mode-failed`, `remove-failed`) — the file may hold part of the change; with
+`"new"` the file was made, and may stand there empty; a removal's entry may
+stand under the private name the words give. Once a `"new"` open has made the
+file, whatever fails after it is `failed`, never `not-written`; the door does
+not unlink it as a clean-up, because the name may be someone else's by then.
 
-**A removal.** A name is removed, not a file, so no open file can do it. The
-door claims a private name in the entry's own folder (made empty, and only
-because nothing was there), moves the entry to it, proves that what was moved
-is the object the identity names, and only then deletes it. When another
-object stood at the path at the moment of the move, it goes back — an
-exclusive link, so only if nothing stands there now — and nothing is deleted.
-A link cannot be opened without following it: its identity is read before the
-move and proved after it.
+A wrong ARGUMENT is not an answer: it is an error of the evaluation. Every
+argument is checked — the count, the path, the shape of the change, the
+identity, the mode, and what they ask of each other — before any file is read
+for the change.
+
+**A removal — and its limit.** A NAME is removed, not a file, and no system
+call removes a name through the file it names: `unlink` and `rename` take a
+path. So a removal cannot be one act on an open file, and this spec does not
+say it is. What the door does, in `removeThrough`:
+
+1. The object is read through the open file — of a link, before the move,
+   since a link cannot be opened without following it.
+2. A private folder is MADE in the entry's own folder — only because nothing
+   is there, readable by the owner alone, with a name of random characters
+   that no one can know before it exists.
+3. The entry is MOVED into it. A move relocates: whatever stood at the path
+   at that moment goes, and nothing is overwritten.
+4. What was moved is proved to be the object asked for. Another object — or
+   one that cannot be read — goes back, an exclusive link, so only if nothing
+   stands at the path now, and nothing is deleted. Its change time and its
+   folder's were touched by the move; the answer says so.
+5. Only then the entry is deleted, by its name inside that folder.
+
+**What this does not close:** steps 4 and 5 are two calls on a name. A process
+of the same user that reads the private folder's name from a listing and
+writes into it within the door's own few calls can have its entry deleted.
+There is no implementation from Node, on macOS or Linux, that makes the last
+delete one act on the open file. A witness shows this limit (`THE LIMIT of a
+removal, shown`); the spec claims no more than the witness pins. Every
+failure of every call is an answer that says where the entry stands, and the
+door never empties the private folder by force.
 
 **`file-stat` with a second argument `t`** reads the entry itself — a link is
 not followed, and the identity is the link's own. Without it `file-stat` is
@@ -173,10 +205,10 @@ rounds (the rule of the user of 2026-11-30):
   It is said like every failure, and the action stays revertable.
 - A folder of the path that is itself a link is followed: the object opened
   is then another one, and it is refused by its identity.
-- In a removal, between the proof and the delete, the entry stands under the
-  private name alone; the claim guarantees that name was never anyone's. If
-  the editor dies in that moment, the entry stays beside its path under
-  `.tmax-door-aside-<pid>-<n>`: nothing is lost, and nothing removes it.
+- A removal's last two steps are calls on a name (above, "A removal — and
+  its limit"). If the editor dies between the move and the delete, the entry
+  stays inside the private folder `.tmax-door-<pid>-<random>` beside its
+  path: nothing is lost, and nothing removes it.
 
 ## What changes for a user
 
@@ -192,18 +224,42 @@ rounds (the rule of the user of 2026-11-30):
 
 ## Witnesses
 
-`test/unit/file-primitives.test.ts`, `file-write-as — the door (SPEC-345)`:
-**MATRIX 1**, 43 wrong shapes over the four fields and the count — each an
-error, no file touched; **MATRIX 2a** (18 rows) and **2b** (10 rows), every
-well-formed ask against every answer of the file system, with THE RACE in
-each: a file replaced after its identity was read; the mode; the failed
-writes (spies on the file system); the removal's proof and its put-back; a
-taken private name; `file-stat` with `t`.
+`test/unit/file-primitives.test.ts`, the describe `file-write-as — the door
+(SPEC-345)` — piece 1:
+
+- **MATRIX 1**: 43 wrong shapes over the count, the path, the change, the
+  identity and the mode — each an error, and the file asked about as it was.
+- **MATRIX 1 with a change that names a file**: 28 of those shapes with a
+  file-valued change — each an error, and the named file not read (a spy).
+  A pipe as the named file is an error, asked in a child process that is
+  ended if the door ever waits for it.
+- **MATRIX 2a** (18 rows) and **2b** (10 rows): a write and a removal against
+  the answers of the file system — a file by its identity, by `"new"`, by
+  another file's identity, replaced after its identity was read (THE RACE in
+  each), not there, a link (five kinds), a folder, a pipe, `""` on a file
+  system that gives identities, a folder that is a link, a folder replaced by
+  a link. Each row reads what stands after, and that nothing is left beside.
+- **THE OPEN FILE**: the name replaced after the open and before the write —
+  the bytes go to the file that was opened, the replacement is untouched.
+- **With `new`**: a failure after the file was made is `failed`, the empty
+  file stands, and nothing is unlinked; for a file that was there the same
+  failure is `not-written`.
+- The mode (seven cases); a write that fails, writes short, is refused; a
+  mode that cannot be set; a close that fails.
+- **The removal**: the private folder (the owner's, of a name not to be known
+  before, gone after); another object moved — put back; a moved entry that
+  cannot be read — put back and said; a put-back that cannot be — `failed`,
+  with where the entry stands; every call failing (eight steps, each said,
+  nothing left that the answer does not name); a folder that may not be
+  written; **THE LIMIT of a removal, shown**.
+- `file-stat` with `t`.
 
 `test/unit/tlisp-async.test.ts`: the door in asynchronous mode.
 
-`test/unit/fikra-backend-ollama.test.ts`: THE RACE on the real command, for
-an edit's pair and for a command's (a file replaced during the revert's
-stash-patch step, after its checks and before its write-back); the steps of
-a revert probed; every kind of path written back; the stated limit of the
-read-only file.
+`test/unit/fikra-backend-ollama.test.ts`, piece 1: the edit at the door's
+steps — the anchor read, the file or a folder of it replaced, the door asked.
+
+Piece 2 adds: THE RACE on the real command, for an edit's pair and for a
+command's (a file replaced during the revert's stash-patch step, after its
+checks and before its write-back); the steps of a revert probed; every kind of
+path written back; the stated limit of the read-only file.

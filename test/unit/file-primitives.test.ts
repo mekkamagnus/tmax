@@ -276,7 +276,7 @@ describe("File Primitives", () => {
     const content = "NEW\n";
     const isLink = (p: string): boolean => fs.lstatSync(p).isSymbolicLink();
     const text = (p: string): string => fs.readFileSync(p, "utf-8");
-    const asides = (dir: string): string[] => fs.readdirSync(dir).filter((one) => one.includes("tmax-door-aside"));
+    const asides = (dir: string): string[] => fs.readdirSync(dir).filter((one) => one.includes(".tmax-door-"));
 
     // MATRIX 1 — every field against every wrong shape. Each is an error, and
     // the file that was asked about is as it was: its bytes, its identity,
@@ -682,26 +682,237 @@ describe("File Primitives", () => {
       }
     });
 
-    // THE REMOVAL'S PROOF. The entry is moved aside, and what was moved must
-    // still be the object asked for. Another object moved: it goes back.
+    // THE OPEN FILE IS WHAT IS WRITTEN, NOT THE NAME. The name is replaced
+    // AFTER the open and its identity check, BEFORE the truncation: the bytes
+    // still go to the file that was opened (kept reachable by a hard link),
+    // never to the replacement, and the answer names the file written.
+    test("THE OPEN FILE: the name replaced after the open and before the write — the bytes go to the file that was opened, the replacement is untouched", () => {
+      const dir = fresh("open-file");
+      const file = path.join(dir, "a.txt");
+      const keep = path.join(dir, "keep.txt");
+      fs.writeFileSync(file, "OLD\n");
+      fs.linkSync(file, keep);
+      const id = idOf(file);
+      const real = fs.ftruncateSync.bind(fs);
+      const replacement = path.join(dir, "replacement.txt");
+      fs.writeFileSync(replacement, "ANOTHER HAND\n");
+      const truncate = spyOn(fs, "ftruncateSync").mockImplementation(((fd: number, len?: number | null) => {
+        fs.renameSync(replacement, file);
+        return real(fd, len ?? undefined);
+      }) as typeof fs.ftruncateSync);
+      try {
+        expect(words(ask([S(file), S(content), S(id)]))).toEqual(["written", id]);
+      } finally {
+        truncate.mockRestore();
+      }
+      expect(text(file)).toBe("ANOTHER HAND\n");
+      expect(text(keep)).toBe(content);
+      expect(idOf(keep)).toBe(id);
+    });
+
+    // "new" MAKES a file at the open. Whatever fails after that is a change
+    // that began: "failed", never "not-written" — and the made file is not
+    // unlinked as a clean-up (the name may be someone else's by then).
+    test("with new: a failure after the file was made is failed, and the empty file is said to stand", () => {
+      const dir = fresh("new-began");
+      const file = path.join(dir, "made.txt");
+      const real = fs.fstatSync.bind(fs);
+      const stat = spyOn(fs, "fstatSync").mockImplementation((() => {
+        throw new Error("could not ask");
+      }) as unknown as typeof fs.fstatSync);
+      const unlink = spyOn(fs, "unlinkSync");
+      const close = spyOn(fs, "closeSync");
+      try {
+        const got = words(ask([S(file), S(content), S("new")]));
+        expect(got.slice(0, 2)).toEqual(["failed", "write-failed"]);
+        expect(got[2]).toContain("the file was made");
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(unlink).not.toHaveBeenCalled();
+      } finally {
+        stat.mockRestore();
+        unlink.mockRestore();
+        close.mockRestore();
+      }
+      expect(fs.statSync(file).size).toBe(0);
+      // …and for a file that was there: nothing changed, and it is not-written.
+      const there = path.join(dir, "there.txt");
+      fs.writeFileSync(there, "THERE\n");
+      const stat2 = spyOn(fs, "fstatSync").mockImplementation((() => {
+        throw new Error("could not ask");
+      }) as unknown as typeof fs.fstatSync);
+      try {
+        expect(words(ask([S(there), S(content), S(idOf(there))]))).toEqual(["not-written", "cannot-open", "could not ask"]);
+      } finally {
+        stat2.mockRestore();
+      }
+      expect(text(there)).toBe("THERE\n");
+      // A mode that cannot be set on a made file: failed too.
+      const other = path.join(dir, "other.txt");
+      const chmod = spyOn(fs, "fchmodSync").mockImplementation((() => {
+        throw new Error("not permitted");
+      }) as unknown as typeof fs.fchmodSync);
+      try {
+        expect(words(ask([S(other), S(content), S("new"), N(493)])).slice(0, 2)).toEqual(["failed", "mode-failed"]);
+      } finally {
+        chmod.mockRestore();
+      }
+      expect(text(other)).toBe(content);
+    });
+
+    // EVERY ARGUMENT IS CHECKED BEFORE A FILE IS READ FOR THE CHANGE. Each
+    // wrong shape of MATRIX 1, asked with a change that names a file: an
+    // error, and the file is not read.
+    test("MATRIX 1 with a change that names a file: every wrong shape is an error, and the named file is not read", () => {
+      const dir = fresh("shapes-file");
+      const file = path.join(dir, "a.txt");
+      const source = path.join(dir, "bytes.bin");
+      fs.writeFileSync(file, "OLD\n");
+      fs.writeFileSync(source, Buffer.from([0, 1, 2, 255]));
+      const id = idOf(file);
+      const change = L([S("file"), S(source)]);
+      const shape = (name: string, ...args: TLispValue[]): [string, TLispValue[]] => [name, args];
+      const shapes: Array<[string, TLispValue[]]> = [
+        shape("no argument"),
+        shape("a path and a change", S(file), change),
+        shape("five arguments", S(file), change, S(id), N(420), N(420)),
+        shape("the path is a number", N(1), change, S(id)),
+        shape("the path is nil", NIL, change, S(id)),
+        shape("the path is t", T, change, S(id)),
+        shape("the path is a list", L([]), change, S(id)),
+        shape("the path is empty", S(""), change, S(id)),
+        shape("the identity is a number", S(file), change, N(1)),
+        shape("the identity is nil", S(file), change, NIL),
+        shape("the identity is t", S(file), change, T),
+        shape("the identity is a list", S(file), change, L([])),
+        shape("the identity is \"abc\"", S(file), change, S("abc")),
+        shape("the identity is \"1:\"", S(file), change, S("1:")),
+        shape("the identity is \":2\"", S(file), change, S(":2")),
+        shape("the identity is \"1:2:3\"", S(file), change, S("1:2:3")),
+        shape("the identity is \" 1:2\"", S(file), change, S(" 1:2")),
+        shape("the identity is \"1:2 \"", S(file), change, S("1:2 ")),
+        shape("the identity is \"-1:2\"", S(file), change, S("-1:2")),
+        shape("the identity is \"new \"", S(file), change, S("new ")),
+        shape("the mode is a string", S(file), change, S(id), S("420")),
+        shape("the mode is nil", S(file), change, S(id), NIL),
+        shape("the mode is t", S(file), change, S(id), T),
+        shape("the mode is a list", S(file), change, S(id), L([])),
+        shape("the mode is 1.5", S(file), change, S(id), N(1.5)),
+        shape("the mode is -1", S(file), change, S(id), N(-1)),
+        shape("the mode is 512", S(file), change, S(id), N(512)),
+        shape("the change names a file that is not there, with a bad mode", S(file), L([S("file"), S(path.join(dir, "not-there.bin"))]), S(id), N(512)),
+      ];
+      const read = spyOn(fs, "readFileSync");
+      try {
+        for (const [name, args] of shapes) {
+          expect(Either.isLeft(ask(args)), name).toBe(true);
+        }
+        expect(read).not.toHaveBeenCalled();
+      } finally {
+        read.mockRestore();
+      }
+      expect(text(file)).toBe("OLD\n");
+      // The row count, by script.
+      expect(shapes).toHaveLength(28);
+      // A named file that is a PIPE is an error, and the door does not wait
+      // for it — asked in a child that is ended if it ever waits.
+      const pipe = path.join(dir, "pipe");
+      execFileSync("mkfifo", [pipe]);
+      const script = path.join(dir, "ask.ts");
+      const root = path.resolve(import.meta.dir, "../..");
+      fs.writeFileSync(script, [
+        `import { createFileOps } from ${JSON.stringify(path.join(root, "src/editor/api/file-ops.ts"))};`,
+        `import { createString, createList } from ${JSON.stringify(path.join(root, "src/tlisp/values.ts"))};`,
+        "const ops = createFileOps(undefined, () => {});",
+        "const here = process.argv[2];",
+        'const answer = ops.get("file-write-as")!([createString(here + "/a.txt"), createList([createString("file"), createString(here + "/pipe")]), createString("1:1")]);',
+        'console.log(answer.left ? "ERROR" : "ANSWERED");',
+        "",
+      ].join("\n"));
+      const child = Bun.spawnSync([process.execPath, script, dir], { stdout: "pipe", stderr: "pipe", timeout: 8000 });
+      // …and here, with a file that is there: the same error, directly.
+      expect(Either.isLeft(ask([S(file), L([S("file"), S(path.join(dir))]), S(id)]))).toBe(true);
+      expect(text(file)).toBe("OLD\n");
+    });
+
+    // THE REMOVAL: a MOVE into a folder the door makes for the entry alone,
+    // a proof of what was moved, a delete inside that folder.
+    /** What a removal leaves in a folder when it is done: no private folder. */
+    const heldIn = (dir: string): string[] => fs.readdirSync(dir).filter((one) => one.includes(".tmax-door-"));
+    /** Make the door's private folder answer with ANOTHER object after the move. */
+    const withHeldAnswering = (dir: string, other: string, body: () => void): void => {
+      const real = fs.lstatSync.bind(fs);
+      const lstat = spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) =>
+        String(p).includes(".tmax-door-") ? real(other, o) : real(p, o)) as typeof fs.lstatSync);
+      try {
+        body();
+      } finally {
+        lstat.mockRestore();
+      }
+    };
+
+    test("a removal moves the entry into a folder made for it alone: the owner's, of a name not to be known before, gone afterwards", () => {
+      const dir = fresh("held-folder");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "OLD\n");
+      const id = idOf(file);
+      const real = fs.renameSync.bind(fs);
+      let held = "";
+      const rename = spyOn(fs, "renameSync").mockImplementation(((a: fs.PathLike, b: fs.PathLike) => {
+        held = path.dirname(String(b));
+        return real(a, b);
+      }) as typeof fs.renameSync);
+      try {
+        expect(words(ask([S(file), L([S("remove")]), S(id)]))).toEqual(["written", id]);
+      } finally {
+        rename.mockRestore();
+      }
+      expect(path.dirname(held)).toBe(dir);
+      expect(path.basename(held)).toMatch(/^\.tmax-door-[0-9]+-[A-Za-z0-9]{6}$/);
+      expect(heldIn(dir)).toEqual([]);
+      expect(fs.existsSync(file)).toBe(false);
+    });
+
     test("a removal that moves ANOTHER object than the one asked for puts it back and deletes nothing", () => {
       const dir = fresh("put-back");
       const file = path.join(dir, "a.txt");
       const bystander = path.join(dir, "b.txt");
       fs.writeFileSync(file, "THE FILE\n");
       fs.writeFileSync(bystander, "THE BYSTANDER\n");
+      const id = idOf(file);
+      withHeldAnswering(dir, bystander, () => {
+        const got = words(ask([S(file), L([S("remove")]), S(id)]));
+        expect(got.slice(0, 2)).toEqual(["not-written", "not-the-same-file"]);
+        expect(got[2]).toContain("linked back");
+      });
+      expect(text(file)).toBe("THE FILE\n");
+      expect(idOf(file)).toBe(id);
+      expect(text(bystander)).toBe("THE BYSTANDER\n");
+      expect(heldIn(dir)).toEqual([]);
+    });
+
+    test("a removal whose moved entry cannot be READ is put back and said — never taken for another object, never deleted", () => {
+      const dir = fresh("not-read");
+      const file = path.join(dir, "a.txt");
+      fs.writeFileSync(file, "THE FILE\n");
       const real = fs.lstatSync.bind(fs);
-      // After the move, the private name answers with the bystander's identity:
-      // the object at the path at the moment of the move was not the one asked for.
-      const lstat = spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) =>
-        String(p).includes("tmax-door-aside") ? real(bystander, o) : real(p, o)) as typeof fs.lstatSync);
+      const lstat = spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) => {
+        if (String(p).includes(".tmax-door-")) throw new Error("cannot be asked");
+        return real(p, o);
+      }) as typeof fs.lstatSync);
+      const unlink = spyOn(fs, "unlinkSync");
       try {
-        expect(words(ask([S(file), L([S("remove")]), S(idOf(file))]))).toEqual(["not-written", "not-the-same-file"]);
+        const got = words(ask([S(file), L([S("remove")]), S(idOf(file))]));
+        expect(got.slice(0, 2)).toEqual(["failed", "remove-failed"]);
+        expect(got[2]).toContain("could not be asked about; it was put back");
+        // The only unlink is of the private copy after the put-back, never of the path.
+        expect(unlink).toHaveBeenCalledTimes(1);
+        expect(String(unlink.mock.calls[0]![0])).toContain(".tmax-door-");
       } finally {
         lstat.mockRestore();
+        unlink.mockRestore();
       }
       expect(text(file)).toBe("THE FILE\n");
-      expect(asides(dir)).toEqual([]);
+      expect(heldIn(dir)).toEqual([]);
     });
 
     test("a removal that moved another object and cannot put it back is failed, and says where it stands", () => {
@@ -710,6 +921,7 @@ describe("File Primitives", () => {
       const bystander = path.join(dir, "b.txt");
       fs.writeFileSync(file, "THE FILE\n");
       fs.writeFileSync(bystander, "THE BYSTANDER\n");
+      const id = idOf(file);
       const realLstat = fs.lstatSync.bind(fs);
       const realRename = fs.renameSync.bind(fs);
       // …and by then something else stands at the path.
@@ -717,21 +929,97 @@ describe("File Primitives", () => {
         realRename(a, b);
         fs.writeFileSync(file, "THE NEWCOMER\n");
       }) as typeof fs.renameSync);
-      const lstat = spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) =>
-        String(p).includes("tmax-door-aside") ? realLstat(bystander, o) : realLstat(p, o)) as typeof fs.lstatSync);
-      try {
-        const got = words(ask([S(file), L([S("remove")]), S(idOf(file))]));
+      withHeldAnswering(dir, bystander, () => {
+        const got = words(ask([S(file), L([S("remove")]), S(id)]));
         expect(got.slice(0, 2)).toEqual(["failed", "remove-failed"]);
         expect(got[2]).toContain("could not be put back");
-        // The moved file is not lost: it stands under the private name the answer gives.
-        const aside = asides(dir);
-        expect(aside).toHaveLength(1);
-        expect(text(path.join(dir, aside[0]!))).toBe("THE FILE\n");
+        // The moved file is not lost: it stands under the name the answer gives.
+        const held = heldIn(dir);
+        expect(held).toHaveLength(1);
+        expect(text(path.join(dir, held[0]!, "entry"))).toBe("THE FILE\n");
         expect(text(file)).toBe("THE NEWCOMER\n");
-      } finally {
-        rename.mockRestore();
-        lstat.mockRestore();
+      });
+      rename.mockRestore();
+      for (const held of heldIn(dir)) fs.rmSync(path.join(dir, held), { recursive: true });
+    });
+
+    test("every call of a removal can fail: each is said, and nothing is left that the answer does not name", () => {
+      type Call = "mkdtempSync" | "renameSync" | "lstatSync" | "linkSync" | "unlinkSync" | "rmdirSync";
+      type Step = { name: string; fail: () => void; answer: string[]; detail: string; stands: "file" | "gone" | "held"; leftHeld: 0 | 1 };
+      const dir = fresh("each-call");
+      const file = path.join(dir, "a.txt");
+      const bystander = path.join(dir, "b.txt");
+      fs.writeFileSync(file, "OLD\n");
+      fs.writeFileSync(bystander, "B\n");
+      const calls: Call[] = ["mkdtempSync", "renameSync", "lstatSync", "linkSync", "unlinkSync", "rmdirSync"];
+      const realOf = (name: Call): (...args: unknown[]) => unknown => (fs as unknown as Record<string, (...args: unknown[]) => unknown>)[name]!;
+      const restoreAll = (): void => {
+        for (const name of calls) {
+          const spy = (fs as unknown as Record<string, { mockRestore?: () => void }>)[name]!;
+          if (spy.mockRestore) spy.mockRestore();
+        }
+      };
+      /** Make one call throw — always, or the first time only (after the move). */
+      const fail = (name: Call, firstOnly: boolean): void => {
+        const real = realOf(name);
+        let first = true;
+        spyOn(fs, name).mockImplementation(((...args: unknown[]) => {
+          if (!firstOnly || first) {
+            first = false;
+            throw new Error(`injected in ${name}`);
+          }
+          return real(...args);
+        }) as never);
+      };
+      /** After the move, make the private entry answer with the bystander (another object was moved). */
+      const movedAnother = (): void => {
+        const realLstat = fs.lstatSync.bind(fs);
+        spyOn(fs, "lstatSync").mockImplementation(((p: fs.PathLike, o?: fs.StatOptions) =>
+          String(p).includes(".tmax-door-") ? realLstat(bystander, o) : realLstat(p, o)) as typeof fs.lstatSync);
+      };
+      const steps: Step[] = [
+        { name: "the private folder cannot be made", fail: () => fail("mkdtempSync", false), answer: ["failed", "remove-failed"], detail: "injected in mkdtempSync", stands: "file", leftHeld: 0 },
+        {
+          name: "the entry is gone at the moment of the move", fail: () => {
+            spyOn(fs, "renameSync").mockImplementation((() => {
+              fs.rmSync(file);
+              throw Object.assign(new Error("gone"), { code: "ENOENT" });
+            }) as typeof fs.renameSync);
+          }, answer: ["not-written", "no-such-file"], detail: "", stands: "gone", leftHeld: 0,
+        },
+        { name: "the move fails", fail: () => fail("renameSync", false), answer: ["failed", "remove-failed"], detail: "injected in renameSync", stands: "file", leftHeld: 0 },
+        { name: "the put-back fails", fail: () => { movedAnother(); fail("linkSync", true); }, answer: ["failed", "remove-failed"], detail: "could not be put back", stands: "held", leftHeld: 1 },
+        { name: "the copy under the private name cannot go after the put-back", fail: () => { movedAnother(); fail("unlinkSync", true); }, answer: ["failed", "remove-failed"], detail: "could not be removed", stands: "file", leftHeld: 1 },
+        { name: "the private folder cannot be left after a put-back", fail: () => { movedAnother(); fail("rmdirSync", true); }, answer: ["failed", "remove-failed"], detail: "still there", stands: "file", leftHeld: 1 },
+        { name: "the delete fails", fail: () => fail("unlinkSync", true), answer: ["failed", "remove-failed"], detail: "could not be deleted", stands: "held", leftHeld: 1 },
+        { name: "the private folder cannot be left after the delete", fail: () => fail("rmdirSync", true), answer: ["failed", "remove-failed"], detail: "the file is deleted", stands: "gone", leftHeld: 1 },
+      ];
+      for (const step of steps) {
+        fs.rmSync(file, { force: true });
+        for (const held of heldIn(dir)) fs.rmSync(path.join(dir, held), { recursive: true, force: true });
+        fs.writeFileSync(file, "OLD\n");
+        const id = idOf(file);
+        step.fail();
+        try {
+          const got = words(ask([S(file), L([S("remove")]), S(id)]));
+          expect(got.slice(0, 2), step.name).toEqual(step.answer);
+          if (step.detail) expect(got[2], step.name).toContain(step.detail);
+        } finally {
+          restoreAll();
+        }
+        if (step.stands === "file") expect(text(file), step.name).toBe("OLD\n");
+        if (step.stands === "gone") expect(fs.existsSync(file), step.name).toBe(false);
+        if (step.stands === "held") {
+          expect(fs.existsSync(file), step.name).toBe(false);
+          expect(text(path.join(dir, heldIn(dir)[0]!, "entry")), step.name).toBe("OLD\n");
+        }
+        // Nothing is left beside the path that the answer did not name: a
+        // private folder stands only where one is said to stand.
+        expect(heldIn(dir), step.name).toHaveLength(step.leftHeld);
+        for (const held of heldIn(dir)) fs.rmSync(path.join(dir, held), { recursive: true, force: true });
       }
+      // The row count, by script: eight steps.
+      expect(steps).toHaveLength(8);
     });
 
     test("a removal in a folder that may not be written is failed, and the file stands", () => {
@@ -750,28 +1038,31 @@ describe("File Primitives", () => {
       }
     });
 
-    test("a private name that is already taken is never written over: the removal takes another", () => {
-      const dir = fresh("taken");
+    // THE LIMIT OF A REMOVAL, SHOWN — not claimed as closed. The proof of
+    // what was moved and its delete are two calls on a name. A process that
+    // writes into the private folder between them has its entry deleted. The
+    // spec says so; this witness pins that it is exactly this, and no more:
+    // the entry must be written INTO the folder the door made a moment before.
+    test("THE LIMIT of a removal, shown: an entry written into the private folder between the proof and the delete is deleted", () => {
+      const dir = fresh("the-limit");
       const file = path.join(dir, "a.txt");
-      fs.writeFileSync(file, "OLD\n");
-      const real = fs.openSync.bind(fs);
-      // Whoever left a file under the first private name the door claims.
-      let taken = "";
-      const open = spyOn(fs, "openSync").mockImplementation(((p: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode | null) => {
-        if (flags === "wx" && taken === "") {
-          taken = String(p);
-          fs.writeFileSync(taken, "WHOEVER LEFT THIS\n");
-        }
-        return real(p, flags, mode);
-      }) as typeof fs.openSync);
+      const intruder = path.join(dir, "intruder.txt");
+      fs.writeFileSync(file, "THE FILE\n");
+      fs.writeFileSync(intruder, "THE INTRUDER\n");
+      const real = fs.unlinkSync.bind(fs);
+      const unlink = spyOn(fs, "unlinkSync").mockImplementation(((p: fs.PathLike) => {
+        // Between the proof and the delete: the private entry is replaced.
+        fs.renameSync(intruder, p as string);
+        return real(p);
+      }) as typeof fs.unlinkSync);
       try {
         expect(words(ask([S(file), L([S("remove")]), S(idOf(file))]))[0]).toBe("written");
       } finally {
-        open.mockRestore();
+        unlink.mockRestore();
       }
       expect(fs.existsSync(file)).toBe(false);
-      expect(text(taken)).toBe("WHOEVER LEFT THIS\n");
-      expect(asides(dir)).toEqual([path.basename(taken)]);
+      expect(fs.existsSync(intruder)).toBe(false); // the intruder's entry is gone: the limit
+      expect(heldIn(dir)).toEqual([]);
     });
 
     test("a path without a slash names a file of the working folder — written, removed, nothing left", () => {

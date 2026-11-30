@@ -651,12 +651,8 @@ export function writeBytesWhole(bytes: Buffer, write: ByteWrite): void {
   }
 }
 
-
-/** One change asked of the door (SPEC-345). */
-type FileChange = { kind: "bytes"; bytes: Buffer } | { kind: "remove" };
-
 /**
- * Why the door changed NOTHING (SPEC-345):
+ * Why the door changed NOTHING of the file (SPEC-345):
  *   no-such-file      nothing is at the path (or a folder of the path is not a folder);
  *   link              a link stands at the last segment of the path — never followed;
  *   exists            "new" was asked for, and something is at the path;
@@ -676,9 +672,12 @@ type NotWrittenReason =
  * What the door answers about the file system (SPEC-345). A wrong ARGUMENT is
  * not an answer: it is an error, thrown before any file is touched.
  *   written      every byte is in the file asked for, and its mode is as asked;
- *   not-written  the door changed nothing, and says why;
- *   failed       the door began the change and could not end it — the file may
- *                hold part of the change, or (a removal) stand under the
+ *   not-written  nothing of the file was changed, and the door says why (a
+ *                removal that moved an entry away and linked it back says so
+ *                in its detail: the entry's change time was touched);
+ *   failed       the door BEGAN the change and could not end it. The file may
+ *                hold part of the change; with "new" it was made, and may
+ *                stand there empty; a removal's entry may stand under the
  *                private name the detail gives.
  */
 type DoorAnswer =
@@ -686,11 +685,14 @@ type DoorAnswer =
   | { kind: "not-written"; reason: NotWrittenReason; detail: string }
   | { kind: "failed"; reason: "write-failed" | "mode-failed" | "remove-failed"; detail: string };
 
+/** An answer of the door that is not "written". */
+type Refusal = Exclude<DoorAnswer, { kind: "written" }>;
+
 /** The door changed nothing. */
-const notWritten = (reason: NotWrittenReason, detail = ""): DoorAnswer => ({ kind: "not-written", reason, detail });
+const notWritten = (reason: NotWrittenReason, detail = ""): Refusal => ({ kind: "not-written", reason, detail });
 
 /** The door began a change and could not end it; the system's own words ride along. */
-const failed = (reason: "write-failed" | "mode-failed" | "remove-failed", error: unknown): DoorAnswer =>
+const failed = (reason: "write-failed" | "mode-failed" | "remove-failed", error: unknown): Refusal =>
   ({ kind: "failed", reason, detail: errorText(error) });
 
 /** The words of an error of the file system, as the door repeats them. */
@@ -709,7 +711,7 @@ function errorCode(error: unknown): string {
  * @param error - The error of the open
  * @returns Why nothing was written
  */
-function openRefusal(error: unknown): DoorAnswer {
+function openRefusal(error: unknown): Refusal {
   const code = errorCode(error);
   if (code === "ENOENT" || code === "ENOTDIR") {
     return notWritten("no-such-file");
@@ -735,7 +737,7 @@ function openRefusal(error: unknown): DoorAnswer {
  * @param identity - The identity asked for: "<dev>:<ino>", "" (the file system gives none), or "new"
  * @returns The identity of the file opened, and the refusal when it may not be changed
  */
-function askedFile(stat: { isFile(): boolean; dev: bigint; ino: bigint }, identity: string): { id: string; refusal: DoorAnswer | null } {
+function askedFile(stat: { isFile(): boolean; dev: bigint; ino: bigint }, identity: string): { id: string; refusal: Refusal | null } {
   if (!stat.isFile()) {
     return { id: "", refusal: notWritten("not-a-file") };
   }
@@ -767,35 +769,6 @@ const WRITE_NOFOLLOW = fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW | fs.cons
 const MAKE_NEW = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW;
 const READ_NOFOLLOW = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
 
-let asideCounter = 0;
-
-/**
- * Claim the private name under which the door moves an entry aside before it
- * deletes it: in the entry's own folder, so that the move is one rename. The
- * name is CLAIMED — made empty, and only because nothing was there: whatever
- * stands under a taken name is never written over.
- * @param path - The entry to be moved aside
- * @returns The private name
- */
-function claimAsideName(path: string): string {
-  const cut = path.lastIndexOf("/");
-  // The folder WITH its slash: "/a.txt" has the root for its folder, and a
-  // name without a slash has the working folder.
-  const folder = cut < 0 ? "./" : path.slice(0, cut + 1);
-  for (;;) {
-    asideCounter += 1;
-    const aside = `${folder}.tmax-door-aside-${process.pid}-${asideCounter}`;
-    try {
-      fs.closeSync(fs.openSync(aside, "wx"));
-      return aside;
-    } catch (error) {
-      if (errorCode(error) !== "EEXIST") {
-        throw error;
-      }
-    }
-  }
-}
-
 /**
  * The identity of the ENTRY at a path — the entry itself, a link is not
  * followed (SPEC-345: a link is an object of its own, with its own identity).
@@ -807,15 +780,6 @@ export function fileEntryObjectId(path: string): string | null {
     return objectIdOf(fs.lstatSync(path, { bigint: true }));
   } catch {
     return null;
-  }
-}
-
-/** Drop the private name of a removal that did not happen; nothing is under it. */
-function dropAside(aside: string): void {
-  try {
-    fs.unlinkSync(aside);
-  } catch {
-    /* an empty private name */
   }
 }
 
@@ -837,14 +801,20 @@ function writeThrough(path: string, bytes: Buffer, identity: string, mode: numbe
   } catch (error) {
     return openRefusal(error);
   }
+  // From here on a "new" open has MADE a file: whatever fails after it is a
+  // change that began and did not end — never "not-written".
+  const began = identity === "new";
   let answer: DoorAnswer;
   try {
     const stat = fs.fstatSync(handle, { bigint: true });
     const opened = askedFile(stat, identity);
-    answer = opened.refusal === null ? changeOpened(handle, opened.id, bytes, mode, stat.mode) : opened.refusal;
+    answer = opened.refusal === null
+      ? changeOpened(handle, opened.id, bytes, mode, stat.mode)
+      : began ? failed("write-failed", new Error(`the file was made and may not be changed (${opened.refusal.reason})`)) : opened.refusal;
   } catch (error) {
-    // Only the question about the open file can end here: nothing was changed.
-    answer = notWritten("cannot-open", errorText(error));
+    // Only the question about the open file can end here.
+    answer = began ? failed("write-failed", new Error(`the file was made and could not be asked about: ${errorText(error)}`))
+      : notWritten("cannot-open", errorText(error));
   }
   try {
     fs.closeSync(handle);
@@ -887,12 +857,24 @@ function changeOpened(handle: number, id: string, bytes: Buffer, mode: number | 
 
 /**
  * Remove the entry at a path only when it is the object the identity names
- * (SPEC-345). The entry is moved aside, what was moved is proved to be that
- * object, and only then it is deleted. When another object stood at the path
- * at the moment of the move, it goes back — an exclusive link, so only if
- * nothing stands there now — and nothing is deleted.
- * A LINK cannot be opened without following it: its identity is read before
- * the move and proved after it.
+ * (SPEC-345). A NAME is removed, not a file, and no system call removes a
+ * name through the file it names: so the removal is a MOVE, which cannot lose
+ * an entry, and then a delete inside a folder the door made for it alone.
+ *   1. The object is read through the open file (a link: its own identity,
+ *      read before the move — a link cannot be opened without following it).
+ *   2. A private folder is MADE in the entry's own folder (exclusive, with a
+ *      name of random characters: nothing can be in it before it exists).
+ *   3. The entry is MOVED into it. Whatever stood at the path at that moment
+ *      goes — nothing is overwritten.
+ *   4. What was moved is proved to be the object asked for. Another object
+ *      goes back — an exclusive link, so only if nothing stands at the path
+ *      now — and nothing is deleted.
+ *   5. Only then the entry is deleted, by its name INSIDE that folder.
+ * What this does not close (and the spec says so): steps 4 and 5 are two
+ * calls on a name. A process of the same user that reads the private folder's
+ * name from a listing and writes into it within these few calls can have its
+ * entry deleted. No implementation from Node on macOS or Linux can make the
+ * last delete one act on the open file; this is as close as the system allows.
  * @param path - The path
  * @param identity - The object that must be there
  * @returns What the door answers
@@ -925,56 +907,105 @@ function removeThrough(path: string, identity: string): DoorAnswer {
   return answer;
 }
 
+/** The entry's name inside the private folder of a removal. */
+/** The entry's name inside the private folder of a removal. */
+const HELD = "entry";
+
 /**
- * The half of a removal after the object is known: claim a private name, move
- * the entry there, prove that what was moved is that object, delete it.
+ * Leave a private folder that is empty; say whether it is gone. One that is
+ * not empty is never emptied by force, and one that cannot be removed is
+ * said by the caller: it is never dropped from the answer.
+ * @param held - The private folder
+ * @returns Whether the folder is gone
+ */
+function leaveFolder(held: string): boolean {
+  try {
+    fs.rmdirSync(held);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The half of a removal after the object is known: make a private folder,
+ * move the entry into it, prove that what was moved is that object, delete
+ * it there. Nothing here overwrites an entry.
  * @param path - The path
  * @param id - The identity of the object that must be moved
  * @returns What the door answers
  */
 function removeMoved(path: string, id: string): DoorAnswer {
-  let aside: string;
+  const cut = path.lastIndexOf("/");
+  // The folder WITH its slash: "/a.txt" has the root for its folder, and a
+  // name without a slash has the working folder.
+  const folder = cut < 0 ? "./" : path.slice(0, cut + 1);
+  let held: string;
   try {
-    aside = claimAsideName(path);
+    // Made only because nothing was there (exclusive), readable by the owner
+    // alone, with a name no one can know before it exists.
+    held = fs.mkdtempSync(`${folder}.tmax-door-${process.pid}-`);
   } catch (error) {
     return failed("remove-failed", error);
   }
+  const entry = `${held}/${HELD}`;
   try {
-    fs.renameSync(path, aside);
+    fs.renameSync(path, entry);
   } catch (error) {
-    dropAside(aside);
+    if (!leaveFolder(held)) {
+      return failed("remove-failed", new Error(`nothing was moved (${errorText(error)}); the private folder could not be removed and is still there: ${held}`));
+    }
     return errorCode(error) === "ENOENT" ? notWritten("no-such-file") : failed("remove-failed", error);
   }
-  if (fileEntryObjectId(aside) !== id) {
-    // Another object stood at the path at the moment of the move: it goes back.
+  const moved = fileEntryObjectId(entry);
+  if (moved === id) {
     try {
-      fs.linkSync(aside, path);
+      fs.unlinkSync(entry);
     } catch (error) {
-      return failed("remove-failed", new Error(`another object stood at the path and could not be put back; it stands under ${aside}: ${errorText(error)}`));
+      return failed("remove-failed", new Error(`the file was moved and could not be deleted; it stands under ${entry}: ${errorText(error)}`));
     }
-    dropAside(aside);
-    return notWritten("not-the-same-file");
+    return leaveFolder(held)
+      ? { kind: "written", id }
+      : failed("remove-failed", new Error(`the file is deleted; its private folder could not be removed and is still there: ${held}`));
   }
+  // Not the object asked for — or not to be read: it goes back, and only if
+  // nothing stands at the path now.
   try {
-    fs.unlinkSync(aside);
+    fs.linkSync(entry, path);
   } catch (error) {
-    return failed("remove-failed", new Error(`the file was moved aside and could not be deleted; it stands under ${aside}: ${errorText(error)}`));
+    return failed("remove-failed", new Error(`what stood at the path was moved and could not be put back; it stands under ${entry}: ${errorText(error)}`));
   }
-  return { kind: "written", id };
+  // The entry is where it was, with its bytes and its identity; its change
+  // time, and its folder's, were touched by the move — said in the detail.
+  let answer: DoorAnswer = moved === null
+    ? failed("remove-failed", new Error("the entry that was moved could not be asked about; it was put back"))
+    : notWritten("not-the-same-file", "another object stood at the path: it was moved away and linked back; its change time and its folder's were touched");
+  try {
+    fs.unlinkSync(entry);
+  } catch (error) {
+    return failed("remove-failed", new Error(`the entry was put back, and its copy under ${entry} could not be removed: ${errorText(error)}`));
+  }
+  if (!leaveFolder(held)) {
+    answer = failed("remove-failed", new Error(`the entry is back at its path; the private folder could not be removed and is still there: ${held}`));
+  }
+  return answer;
 }
 
+/** The change asked of the door, as far as its ARGUMENT says — no file is read for it. */
+type AskedChange = { kind: "bytes"; content: string } | { kind: "file"; source: string } | { kind: "remove" };
+
 /**
- * Read the change asked of the door from its T-Lisp argument.
- * A string is the content; (list "file" <path>) is the bytes of that file;
- * (list "remove") removes the file.
+ * Read the SHAPE of the change from its T-Lisp argument; nothing is read from
+ * the file system. A string is the content; (list "file" <path>) names the
+ * file whose bytes replace the file's; (list "remove") removes the file.
  * @param change - The argument
- * @returns The change, or the error of a change that is not one
+ * @returns The change as asked, or the error of a change that is not one
  */
-function readChange(change: TLispValue): Either<AppError, FileChange> {
+function changeShape(change: TLispValue): Either<AppError, AskedChange> {
   const notAChange = (): AppError =>
     createValidationError('TypeError', 'file-write-as: the change is a string (the content), (list "file" <path>), or (list "remove")', 'args', change.type, 'a string, or a list');
   if (change.type === "string") {
-    return Either.right({ kind: "bytes", bytes: Buffer.from(withoutLoneHalves(change.value as string), "utf-8") });
+    return Either.right({ kind: "bytes", content: change.value as string });
   }
   if (change.type !== "list" || !Array.isArray(change.value)) {
     return Either.left(notAChange());
@@ -986,14 +1017,35 @@ function readChange(change: TLispValue): Either<AppError, FileChange> {
     return Either.right({ kind: "remove" });
   }
   if (items.length === 2 && tagged("file") && items[1]!.type === "string") {
-    const source = expandHomePath(items[1]!.value as string);
-    try {
-      return Either.right({ kind: "bytes", bytes: fs.readFileSync(source) });
-    } catch (error) {
-      return Either.left(fsRuntimeError("file-write-as", source, error));
-    }
+    return Either.right({ kind: "file", source: expandHomePath(items[1]!.value as string) });
   }
   return Either.left(notAChange());
+}
+
+/**
+ * The bytes of a change that names a file — read only after every argument
+ * was found well formed. The file is opened without waiting (a pipe does not
+ * block) and must be a file.
+ * @param source - The file whose bytes are the change
+ * @returns The bytes, or the error of a file that cannot be read
+ */
+function bytesOfSource(source: string): Either<AppError, Buffer> {
+  let handle: number;
+  try {
+    handle = fs.openSync(source, READ_NOFOLLOW);
+  } catch (error) {
+    return Either.left(fsRuntimeError("file-write-as", source, error));
+  }
+  try {
+    if (!fs.fstatSync(handle).isFile()) {
+      return Either.left(createValidationError('TypeError', 'file-write-as: the change (list "file" <path>) names a file; this is not one', 'args', source, 'a file'));
+    }
+    return Either.right(fs.readFileSync(handle));
+  } catch (error) {
+    return Either.left(fsRuntimeError("file-write-as", source, error));
+  } finally {
+    fs.closeSync(handle);
+  }
 }
 
 /** The door's answer as T-Lisp reads it: (list <kind> <identity | reason> [<the system's words>]). */
@@ -1096,35 +1148,42 @@ export function createFileOps(
   //   <mode>      a whole number from 0 to 511, asked of a write alone: the
   //               executable bit of it (420 = 100644, 493 = 100755) is given
   //               to the file through the open file; every other bit stays.
-  // The path is opened WITHOUT following a link in its last segment, the
-  // identity is read from THAT open file, it is compared with the identity
-  // asked for, and the change is made THROUGH THAT OPEN FILE only when they
-  // are the same. The door never: follows a link; writes a file that is not
-  // the one asked for; answers "written" for a file that holds fewer bytes
-  // than the change.
+  // A WRITE. The path is opened WITHOUT following a link in its last segment,
+  // the identity is read from THAT open file, it is compared with the
+  // identity asked for, and the bytes go THROUGH THAT OPEN FILE only when
+  // they are the same. The name can be replaced after the open; the bytes
+  // still go to the file that was opened, never to the replacement.
+  // A REMOVAL is a move into a folder the door makes for the entry alone, a
+  // proof of what was moved, and a delete inside that folder (removeThrough;
+  // its last two steps are calls on a name — the limit is written there).
+  // The door never: follows a link; writes a file that is not the one asked
+  // for; overwrites an entry of a removal; answers "written" for a file that
+  // holds fewer bytes than the change.
   // The answer is a list whose first element says what happened:
-  //   ("written" <identity>)            the identity of the file changed;
-  //   ("not-written" <reason> [<text>]) nothing changed — no-such-file, link,
-  //                                     exists, not-the-same-file,
-  //                                     not-a-file, cannot-open;
+  //   ("written" <identity>)            every byte is in the file asked for,
+  //                                     and its mode as asked;
+  //   ("not-written" <reason> [<text>]) nothing of the file was changed —
+  //                                     no-such-file, link, exists,
+  //                                     not-the-same-file, not-a-file,
+  //                                     cannot-open;
   //   ("failed" <reason> <text>)        the change began and did not end —
   //                                     write-failed, mode-failed,
-  //                                     remove-failed: the file may hold
-  //                                     part of the change, or stand under
-  //                                     the private name the text gives.
-  // A wrong ARGUMENT is not an answer: it is an error, before any file is
-  // touched. A removal cannot go through an open file (a name is removed, not
-  // a file): the entry is moved aside under a claimed private name in its own
-  // folder, what was moved is proved to be the object asked for, and only then
-  // deleted; another object goes back, and nothing is deleted.
+  //                                     remove-failed. With "new" the file
+  //                                     was MADE: it may stand there empty
+  //                                     or with part of the change. A
+  //                                     removal's entry may stand under
+  //                                     the name the text gives.
+  // Every argument is checked, and only then is a file read for the change:
+  // a wrong ARGUMENT is not an answer, it is an error, and no file is touched
+  // for it.
   // What the door does not say: that the object lies under any particular
   // folder (a folder of the path that is itself a link is followed — the object
-  // opened is then another one, and it is refused); that two files of a file
-  // system without inode numbers are two files ("" compares nothing); that an
-  // inode number is never used again once its file is gone. A write that fails
-  // after the truncation leaves part of the change in the file — said as
-  // "failed", never as "written". The door is synchronous on every path: one
-  // implementation, one answer.
+  // opened is then another one, and it is refused by its identity); that two
+  // files of a file system without inode numbers are two files ("" compares
+  // nothing); that an inode number is never used again once its file is gone.
+  // A write that fails after the truncation leaves part of the change in the
+  // file — said as "failed", never as "written". The door is synchronous on
+  // every path: one implementation, one answer.
   api.set("file-write-as", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length < 3 || args.length > 4) {
       return Either.left(createValidationError(
@@ -1164,7 +1223,9 @@ export function createFileOps(
         '"<dev>:<ino>", "", or "new"',
       ));
     }
-    const change = readChange(args[1]!);
+    // The SHAPE of the change, then the mode, then what they ask of each
+    // other: all of it before any file is read for the change.
+    const change = changeShape(args[1]!);
     if (Either.isLeft(change)) {
       return Either.left(change.left);
     }
@@ -1201,9 +1262,17 @@ export function createFileOps(
       }
       mode = value;
     }
-    return Either.right(answerValue(change.right.kind === "remove"
-      ? removeThrough(path, identity)
-      : writeThrough(path, change.right.bytes, identity, mode)));
+    if (change.right.kind === "remove") {
+      return Either.right(answerValue(removeThrough(path, identity)));
+    }
+    // Every argument is well formed: now, and only now, the change's bytes.
+    const bytes = change.right.kind === "bytes"
+      ? Either.right(Buffer.from(withoutLoneHalves(change.right.content), "utf-8"))
+      : bytesOfSource(change.right.source);
+    if (Either.isLeft(bytes)) {
+      return Either.left(bytes.left);
+    }
+    return Either.right(answerValue(writeThrough(path, bytes.right, identity, mode)));
   });
 
   // #209 (RFC-018 Tier 1 / RFC-027 §D2): append counterpart to
