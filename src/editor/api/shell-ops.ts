@@ -170,8 +170,9 @@ export function createShellOps(
    * shell-wait — Wait for a row of the screen of a terminal to hold a text (#365).
    * Usage: (shell-wait terminal-id "text" timeout-ms)
    * Gives (row column) when the text is on the screen, else the reason as a
-   * string: "timeout" or "exited". On the sync evaluator the screen is looked
-   * at once and nothing is waited for.
+   * string: "timeout" or "exited". The wait happens in an `async-let`
+   * binding, as for every primitive that waits; anywhere else the screen is
+   * looked at once and nothing is waited for.
    */
   api.set("shell-wait", (args: TLispValue[], context?: EvalContext): Either<AppError, TLispValue> => {
     const valCount = validateArgsCount(args, 3, "shell-wait");

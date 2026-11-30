@@ -17,36 +17,41 @@ import { TmaxServer } from "../../src/server/server.ts";
 const LIMIT = 30000;
 const REQUEST_LIMIT = 35000;
 
-/** One connection to the daemon; one request at a time. */
+/** One connection to the daemon. Each answer goes to the request of its id,
+ *  so two requests may be open on one connection at the same time. */
 class Rpc {
   private buffer = "";
   private nextId = 1;
+  private readonly waiting = new Map<number, (answer: any) => void>();
   private constructor(private readonly socket: Socket) {}
 
   static async connect(socketPath: string): Promise<Rpc> {
-    return new Rpc(await connectWithTimeout(socketPath));
+    const rpc = new Rpc(await connectWithTimeout(socketPath));
+    rpc.socket.on("data", (data: Buffer) => {
+      rpc.buffer += data.toString();
+      for (let newline = rpc.buffer.indexOf("\n"); newline >= 0; newline = rpc.buffer.indexOf("\n")) {
+        const answer = JSON.parse(rpc.buffer.slice(0, newline));
+        rpc.buffer = rpc.buffer.slice(newline + 1);
+        const resolve = rpc.waiting.get(answer.id);
+        rpc.waiting.delete(answer.id);
+        resolve?.(answer);
+      }
+    });
+    return rpc;
   }
 
-  /** Send a request and wait for the answer, or the error of the transport. */
+  /** Send a request and wait for the answer of THAT request, or the error of the transport. */
   send(method: string, params: Record<string, unknown> = {}): Promise<any> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.socket.off("data", onData);
+        this.waiting.delete(id);
         reject(new Error(`Request timeout: ${method} ${JSON.stringify(params)}`));
       }, REQUEST_LIMIT);
-      const onData = (data: Buffer): void => {
-        this.buffer += data.toString();
-        const newline = this.buffer.indexOf("\n");
-        if (newline < 0) return;
-        const response = JSON.parse(this.buffer.slice(0, newline));
-        this.buffer = this.buffer.slice(newline + 1);
-        if (response.id !== id) return;
+      this.waiting.set(id, (answer) => {
         clearTimeout(timer);
-        this.socket.off("data", onData);
-        resolve(response);
-      };
-      this.socket.on("data", onData);
+        resolve(answer);
+      });
       this.socket.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
     });
   }
@@ -216,7 +221,7 @@ describe("SPEC-365 — the calls for terminals", () => {
       ["terminal-send-key", { id: "term-00000000", key: "x" }],
       ["terminal-read", { id: "term-00000000" }],
       ["terminal-wait", { id: "term-00000000", pattern: "x", timeoutMs: 100 }],
-      ["terminal-focus", { id: "term-00000000" }],
+      ["terminal-show", { id: "term-00000000" }],
       ["terminal-close", { id: "term-00000000" }],
     ] as const) {
       const response = await caller.send(method, params);
@@ -340,17 +345,56 @@ describe("SPEC-365 — the calls for terminals", () => {
     expect(Date.now() - started).toBeLessThan(5000);
   }, LIMIT);
 
-  test("C6: a wait on a process that ends is an answer with exited", async () => {
+  /** Wait until the process of a terminal has ended (the screen it left stays). */
+  const untilEnded = async (id: string): Promise<void> => {
+    const deadline = Date.now() + 10000;
+    while ((await caller.send("terminal-read", { id })).result.alive && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect((await caller.send("terminal-read", { id })).result.alive).toBe(false);
+  };
+
+  test("C6: a wait on a process that ends while the wait is open is an answer with exited", async () => {
     const id = await start("/bin/sh", ["-c", "printf 'bye\\n'; exec sleep 60"]);
     await readUntil(caller, id, (rows) => rows.some((row) => row.includes("bye")));
 
+    // Both requests are open on ONE connection at the same time.
     const waiting = caller.send("terminal-wait", { id, pattern: "never comes", timeoutMs: 20000 });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    await caller.send("terminal-close", { id });
+    const closed = await caller.send("terminal-close", { id });
+    expect(closed.error).toBeUndefined();
+    expect(closed.result).toMatchObject({ id, closed: true });
+
     const response = await waiting;
     expect(response.error).toBeUndefined();
-    expect(response.result.met).toBe(false);
-    expect(response.result.reason).toBe("exited");
+    expect(response.result).toMatchObject({ met: false, reason: "exited" });
+  }, LIMIT);
+
+  test("C6: a wait that comes after the process ended finds the row the screen keeps, and says exited for a row that is not there", async () => {
+    const id = await start("/bin/sh", ["-c", "printf 'LAST-WORDS\\n'"]);
+    await untilEnded(id);
+
+    const found = await caller.send("terminal-wait", { id, pattern: "LAST-WORDS", timeoutMs: 3000 });
+    expect(found.error).toBeUndefined();
+    expect(found.result).toMatchObject({ id, met: true, row: 0, column: 0 });
+    expect(found.result.reason).toBeUndefined();
+
+    const absent = await caller.send("terminal-wait", { id, pattern: "never came", timeoutMs: 20000 });
+    expect(absent.error).toBeUndefined();
+    expect(absent.result).toMatchObject({ id, met: false, reason: "exited" });
+    expect(absent.result.waitedMs).toBeLessThan(5000);
+
+    // The primitive `shell-wait`, in an `async-let` binding (where every
+    // primitive that waits waits), reads the same screen.
+    const byPrimitive = await caller.send("eval", { code: `(async-let ((found (shell-wait "${id}" "LAST-WORDS" 2000))) found)` });
+    expect(byPrimitive.error).toBeUndefined();
+    expect(byPrimitive.result).toEqual([0, 0]);
+    const began = Date.now();
+    const absentByPrimitive = await caller.send("eval", { code: `(async-let ((found (shell-wait "${id}" "never came" 20000))) found)` });
+    expect(absentByPrimitive.error).toBeUndefined();
+    expect(absentByPrimitive.result).toBe("exited");
+    // The time of a wait on an ended process is not waited.
+    expect(Date.now() - began).toBeLessThan(5000);
   }, LIMIT);
 
   test("C6: the daemon answers another request while a wait is open", async () => {
@@ -369,6 +413,38 @@ describe("SPEC-365 — the calls for terminals", () => {
     }
   }, LIMIT);
 
+  test("C6: the pattern is a plain text by default, and a regular expression when the call says so", async () => {
+    const id = await start("/bin/sh", ["-c", "printf 'answer (y/n) row 42 done\\n'; exec sleep 60"]);
+    await readUntil(caller, id, (rows) => rows.some((row) => row.includes("row 42")));
+
+    // Plain text: the parentheses are characters of the text, and a row that
+    // reads "yxn" does not match.
+    const plain = await caller.send("terminal-wait", { id, pattern: "answer (y/n)", timeoutMs: 3000 });
+    expect(plain.result).toMatchObject({ met: true, row: 0, column: 0 });
+    expect((await caller.send("terminal-wait", { id, pattern: "answer (y/n)", timeoutMs: 200, regex: false })).result.met).toBe(true);
+    expect((await caller.send("terminal-wait", { id, pattern: "row [0-9]+", timeoutMs: 200 })).result).toMatchObject({ met: false, reason: "timeout" });
+
+    // A regular expression: the column is where the match starts.
+    const expression = await caller.send("terminal-wait", { id, pattern: "row [0-9]+", timeoutMs: 3000, regex: true });
+    expect(expression.result).toMatchObject({ met: true, row: 0, column: "answer (y/n) ".length });
+    expect((await caller.send("terminal-wait", { id, pattern: "^answer", regex: true })).result).toMatchObject({ met: true, column: 0 });
+    expect((await caller.send("terminal-wait", { id, pattern: "^row", regex: true })).result.met).toBe(false);
+    expect((await caller.send("terminal-wait", { id, pattern: "answer \\(y/n\\)", regex: true })).result).toMatchObject({ met: true, column: 0 });
+  }, LIMIT);
+
+  test("C6: the guards refuse a flag `regex` that is not a flag, and a regular expression that does not compile", async () => {
+    const notAFlag = await caller.send("terminal-wait", { id: "term-00000000", pattern: "x", regex: "yes" });
+    expect(notAFlag.error?.code).toBe(-32602);
+    expect(notAFlag.error.data.field).toBe("regex");
+
+    const broken = await caller.send("terminal-wait", { id: "term-00000000", pattern: "row [", regex: true });
+    expect(broken.error?.code).toBe(-32602);
+    expect(broken.error.data.field).toBe("pattern");
+
+    // The same text is a plain text when no flag says otherwise.
+    expect((await caller.send("terminal-wait", { id: "term-00000000", pattern: "row [", timeoutMs: 100 })).error.message).toMatch(/No terminal/);
+  }, LIMIT);
+
   test("C6: the guards refuse a time that is not a positive number up to 30,000 and an empty pattern", async () => {
     for (const timeoutMs of [0, -1, 30001, "1000", NaN]) {
       const response = await caller.send("terminal-wait", { id: "term-00000000", pattern: "x", timeoutMs });
@@ -384,7 +460,7 @@ describe("SPEC-365 — the calls for terminals", () => {
   }, LIMIT);
 
   // ── C7 and C8 ───────────────────────────────────────────────────────────
-  test("C7: terminal-focus makes a terminal the one the frame shows", async () => {
+  test("C7: terminal-show makes a terminal the one the frame shows", async () => {
     const window = await Rpc.connect(socketPath);
     try {
       await window.send("connect-frame", { clientType: "tui" });
@@ -393,7 +469,7 @@ describe("SPEC-365 — the calls for terminals", () => {
       await readUntil(caller, first, (rows) => rows.some((row) => row.includes("SCREEN-ONE")));
       await readUntil(caller, second, (rows) => rows.some((row) => row.includes("SCREEN-TWO")));
 
-      const response = await caller.send("terminal-focus", { id: first });
+      const response = await caller.send("terminal-show", { id: first });
       expect(response.error).toBeUndefined();
       expect(response.result.id).toBe(first);
       expect(response.result.shown).toBe(true);
@@ -493,18 +569,28 @@ describe("SPEC-365 — the calls for terminals", () => {
     test("C9: a key that names the frame from another connection does not reach the terminal, and the frame says so", async () => {
       const { window, frameId, id } = await frameWithTerminal();
       try {
-        const response = await caller.send("keypress", { key: "z", frameId });
-        expect(response.error).toBeUndefined();
+        // A text nobody else would type, the same keys to the frame of a human.
+        const foreign = "FOREIGN-ZQ-731";
+        for (const key of [...foreign, "Enter"]) {
+          const response = await caller.send("keypress", { key, frameId });
+          expect(response.error).toBeUndefined();
+        }
 
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        const lines = (await caller.send("terminal-read", { id })).result.lines;
-        expect(lines.join("\n")).not.toContain("FROM-");
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        const screen = async (): Promise<string> => (await caller.send("terminal-read", { id })).result.lines.join("\n");
+        expect(await screen()).not.toContain(foreign);
 
         const state = await window.send("render-state", {});
-        expect(state.result.statusMessage).toMatch(/belongs to|frame/);
+        expect(state.result.statusMessage).toMatch(/started from a keyboard/);
         expect(state.result.statusMessage).toContain(id);
+        expect(state.result.statusMessage).toContain(frameId);
         // The frame is still a terminal: C-\ still works for the human.
         expect(state.result.mode).toBe("terminal");
+
+        // The control: the same text, typed by the frame itself, reaches the terminal.
+        for (const key of [...foreign, "Enter"]) await window.send("keypress", { key });
+        await readUntil(caller, id, (rows) => rows.some((row) => row.includes(foreign)));
+        expect(await screen()).toContain(foreign);
       } finally {
         window.close();
       }
@@ -561,11 +647,11 @@ describe("SPEC-365 — the calls for terminals", () => {
       refused(await caller.send("terminal-start", { command: "/bin/cat", frameId }));
       refused(await caller.send("terminal-send", { id: "term-00000000", text: "x", frameId }));
       refused(await caller.send("terminal-send-key", { id: "term-00000000", key: "x", frameId }));
-      refused(await caller.send("terminal-focus", { id: "term-00000000", frameId }));
+      refused(await caller.send("terminal-show", { id: "term-00000000", frameId }));
       refused(await caller.send("terminal-close", { id: "term-00000000", frameId }));
 
       // The frame of the calling connection is accepted: the error is then about the terminal.
-      const own = await window.send("terminal-focus", { id: "term-00000000", frameId });
+      const own = await window.send("terminal-show", { id: "term-00000000", frameId });
       expect(own.error.message).toMatch(/No terminal/);
 
       // Nothing was started.
