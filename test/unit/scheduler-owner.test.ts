@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createStartedEditor } from "../helpers/editor-fixture.ts";
+import { createEditingHandlers } from "../../src/server/rpc/handlers/editing.ts";
+import { mkdtempSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import { connectWithTimeout, forceShutdown, testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { entryOfCleanup, entryOfHandshake, entryOfRequest, REQUEST_CLASS } from "../../src/editor/runtime/scheduler.ts";
 import type { EntryParams } from "../../src/editor/runtime/scheduler.ts";
 import { isRpcMethod, SYNC_POLICY } from "../../src/server/rpc/router.ts";
 import { currentScope, runInScope } from "../../src/tlisp/evaluation-scope.ts";
-import type { EvaluationOrigin } from "../../src/tlisp/evaluation-scope.ts";
+import type { EvaluationOrigin, EvaluationScope } from "../../src/tlisp/evaluation-scope.ts";
 import type { ServerContext } from "../../src/server/rpc/handlers/context.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import type { Frame } from "../../src/core/contracts/workspace.ts";
@@ -158,6 +162,108 @@ describe("T1: the owner of a request", () => {
   });
 });
 
+// ── T1: one owner for each of the 25 methods, over five shapes of request ──
+
+describe("T1: each of the 25 methods has one owner, for five shapes of request", () => {
+  // The five shapes of a request, and the owner each one has, whatever the method.
+  const shapes: [string, Record<string, unknown>, Partial<Facts>, string][] = [
+    ["a frame it names", { frameId: "A" }, {}, "frame A in ws-a"],
+    ["no frame: the active one", {}, {}, "frame B in ws-b"],
+    ["another workspace than the one of its frame", { frameId: "A", workspaceId: "ws-b" }, {}, "workspace ws-b"],
+    ["a frame that is not known: the active workspace", { frameId: "not-known" }, {}, "workspace ws-b"],
+    ["no frame and none active: the active workspace", {}, { activeFrameId: null }, "workspace ws-b"],
+  ];
+
+  for (const [label, params, facts, owner] of shapes) {
+    test(`CC3: ${label}: the owner is the same for every method, ${owner}`, () => {
+      const owners = ALL_METHODS.map((method) => [method, shape(entryOfRequest(method, { ...params }, {
+        frames: new Map<string, Frame>(FRAMES), activeFrameId: "B", activeWorkspaceId: "ws-b", ...facts,
+      })).owner] as const);
+      // Every one of the 25 answers, and each answers the same.
+      expect(owners.map(([method]) => method)).toEqual(ALL_METHODS);
+      expect(owners.map(([, own]) => own)).toEqual(ALL_METHODS.map(() => owner));
+    });
+  }
+
+  test("CC2: the class and the identity are read for every method, with the parameters a request of it carries", () => {
+    // One real request of each method, as a client sends it.
+    const requests: [string, Record<string, unknown>][] = [
+      ["keypress", { key: "j", frameId: "A" }], ["eval", { code: "(+ 1 2)" }], ["command", { command: "list-buffers" }],
+      ["query", { query: "buffers" }], ["insert", { text: "a" }], ["open", { filepath: "/tmp/f" }], ["save-file", { filename: "/tmp/f" }],
+      ["render-state", { frameId: "A" }], ["capture", { format: "ansi" }], ["status", {}], ["clients", {}], ["frames", {}],
+      ["client-event", { event: "resize", frameId: "A" }], ["ping", {}], ["server-identity", {}], ["shutdown", {}],
+      ["confirmation/mediate", { source: "s", token: "t", kind: "k", detail: "d" }],
+      ["workspace-list", {}], ["workspace-new", { name: "w" }], ["workspace-switch", { name: "w" }], ["workspace-save", { name: "w" }],
+      ["workspace-kill", { name: "w" }], ["workspace-rename", { oldName: "a", newName: "b" }], ["workspace-load", { filename: "/f" }],
+      ["workspace-move-window", { windowId: "w", target: "t" }],
+    ];
+    expect(requests.map(([method]) => method).sort()).toEqual([...ALL_METHODS].sort());
+    for (const [method, params] of requests) {
+      const got = shape(entry(method, params));
+      const expectedClass: string = REQUEST_CLASS[method] ?? "no class";
+      expect(`${got.cls} ${got.origin} ${got.method}`).toBe(`${expectedClass} ${method === "keypress" ? "command" : method === "eval" ? "eval" : "rpc"} ${method}`);
+    }
+  });
+});
+
+// ── a difference of today that step 2 closes ─────────────────────────────
+
+describe("T1: the handlers of today and the workspace a request names (until step 2)", () => {
+  let server: TmaxServer;
+
+  beforeAll(async () => {
+    const editor = await createStartedEditor("");
+    server = new TmaxServer(testSocketPath("sched-owner-activate"), true, editor, undefined, true);
+  }, SERVER_TIMEOUT);
+
+  afterAll(async () => {
+    await forceShutdown(server);
+  }, SERVER_TIMEOUT);
+
+  test("CC12: open, eval, insert, command and keypress activate the workspace a request names; save-file and query do not", async () => {
+    const frameId = server.createFrame("sched-activate");
+    const folder = mkdtempSync(join(tmpdir(), "sched-activate-"));
+    const file = join(folder, "f.txt");
+    const ctx = (server as unknown as { serverContext: () => ServerContext }).serverContext();
+    const activated: string[] = [];
+    const recording: ServerContext = {
+      ...ctx,
+      activateWorkspace: async (id) => { activated.push(id); await ctx.activateWorkspace(id); },
+      activateFrameWorkspace: async (frame, id) => {
+        // The workspace a request names, when it names one; else the one of the frame.
+        if (id !== undefined) activated.push(id);
+        await ctx.activateFrameWorkspace(frame, id);
+      },
+    };
+    const editing = createEditingHandlers(recording);
+    const named = "sched-other-workspace";
+    const target = { frameId, workspaceId: named };
+
+    try {
+      await editing.open({ filepath: file, ...target });
+      await editing.eval({ code: "(+ 1 2)", ...target });
+      await editing.insert({ text: "a", ...target });
+      await editing.command({ command: "list-buffers", ...target });
+      await editing.keypress({ key: "Escape", ...target });
+      // One activation for each of the five.
+      expect(activated.filter((id) => id === named)).toEqual([named, named, named, named, named]);
+
+      activated.length = 0;
+      await editing["save-file"]({ filename: file, ...target });
+      await editing.query({ query: "buffers", ...target });
+      // TODAY: neither of the two activates the workspace the request names. The
+      // owner the function gives such a request is that workspace (part 3.4 of
+      // the design), so the two disagree until the load of the scheduler (step 2)
+      // makes the workspace of the owner active for every method of its class.
+      expect(activated).toEqual([]);
+      // After each of the five the workspace that was active is back.
+      expect((server as unknown as { activeWorkspaceId: string }).activeWorkspaceId).toBe("default");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+});
+
 // ── CC4: the frame the handlers resolve today ─────────────────────────────
 
 describe("T1: the frame of the function is the frame the handlers resolve today", () => {
@@ -264,6 +370,16 @@ describe("T1: the evaluation scope", () => {
     }
     // A scope without a method, as the key press and the eval request make one today.
     expect(runInScope({ origin: "command", owner: "A" }, () => currentScope())).toEqual({ origin: "command", owner: "A" });
+  });
+
+  test("CC6: the proof is the type checker. `rpc` with a method compiles; an origin outside the four does not", () => {
+    // These two lines are checked by `bun run typecheck:test`, not by this run.
+    // On main, where the origin `rpc` and the field `method` do not exist, the
+    // first line is a type error (TS2322 / TS2353): `sh GRADE/s1/before.sh types` shows it.
+    const scope: EvaluationScope = { origin: "rpc", method: "open", owner: "A" };
+    // @ts-expect-error an origin that is not one of the four is not a scope
+    const notAScope: EvaluationScope = { origin: "robot" };
+    expect([scope.origin, scope.method, notAScope.origin]).toEqual(["rpc", "open", "robot"]);
   });
 });
 

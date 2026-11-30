@@ -14,8 +14,8 @@ import { renderCommandInput } from "../frontend/render/command-input.ts";
 import { tokenizeTerminalInput } from "../frontend/render/input.ts";
 import { renderTabBarAnsi } from "../frontend/render/tab-bar.ts";
 import type { EditorState } from "../core/contracts/editor.ts";
-import { readClientKind } from "../core/contracts/workspace.ts";
 import type { ClientKind } from "../core/contracts/workspace.ts";
+import { parseAsFlag } from "../cli/kind-flag.ts";
 import { renderMinibuffer } from "../frontend/render/minibuffer.ts";
 import { sliceToVisualWidth } from "../frontend/render/width.ts";
 import { renderWhichKeyOverlay } from "../frontend/render/which-key-overlay.ts";
@@ -207,6 +207,8 @@ export interface TuiArgs {
   readonly workspaceId?: string;
   /** Who it says it is when it connects. A window is a human, unless `--as` says otherwise. */
   readonly clientKind: ClientKind;
+  /** Why the command line cannot be run: a wrong `--as`. Then the TUI does not connect. */
+  readonly error?: string;
 }
 
 /**
@@ -221,11 +223,14 @@ export const parseTuiArgs = (args: string[]): TuiArgs => {
     return index === -1 ? undefined : args[index + 1];
   };
   const socketArgIndex = args.indexOf("--socket");
-  return {
+  const read: TuiArgs = {
     socketPath: socketArgIndex === -1 ? valueAfter("-s") : args[socketArgIndex + 1],
     workspaceId: valueAfter("--workspace"),
-    clientKind: readClientKind(valueAfter("--as")) ?? "human",
+    clientKind: "human",
   };
+  const asFlag = parseAsFlag(args, ["-s", "--socket", "--workspace"]);
+  // A window is a human unless every `--as` names a kind; the last one wins.
+  return asFlag.ok ? { ...read, clientKind: asFlag.kind ?? "human" } : { ...read, error: asFlag.message };
 };
 
 // #250: exported so main.ts can route the launcher's internal --tui-client
@@ -253,7 +258,11 @@ Requires a running tmax daemon. Start one with:
     process.exit(0);
   }
 
-  const { socketPath, workspaceId, clientKind } = parseTuiArgs(args);
+  const { socketPath, workspaceId, clientKind, error } = parseTuiArgs(args);
+  if (error !== undefined) {
+    console.error(error);
+    process.exit(1);
+  }
 
   const remote = new RemoteEditor(socketPath, workspaceId, clientKind);
 

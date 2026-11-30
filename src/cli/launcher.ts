@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { defaultSocketPath } from '../core/socket-path.ts';
 import { TmaxClient } from '../client/rpc-client.ts';
 import type { ClientKind } from '../core/contracts/workspace.ts';
+import { parseAsFlag } from './kind-flag.ts';
 import { runTmaxClient } from '../client/cli.ts';
 import { daemonSpawnTarget } from './exec-target.ts';
 import { runStopSequence } from './stop-sequence.ts';
@@ -175,16 +176,25 @@ interface ParsedArgs {
 }
 
 function parseArgs(argv: string[]): ParsedArgs {
+  // --as: who runs the command. Every one of them must name a kind; a wrong
+  // one stops the command here, before any daemon is started.
+  const asFlag = parseAsFlag(argv, ['-e', '-w', '--workspace', '--workspace-kill', '--init-file']);
+  if (!asFlag.ok) {
+    console.error(asFlag.message);
+    process.exit(1);
+  }
   const p: ParsedArgs = {
     daemonOnly: false, evalExpr: '', stop: false, sweep: false, sweepApply: false,
     sweepForce: false, capture: '', workspace: '', workspaces: false, workspaceKill: '',
     testMode: false, testJson: false, testTarget: '', initFile: '', cleanStart: false,
-    files: [], clientKind: undefined,
+    files: [], clientKind: asFlag.kind,
   };
-  let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | 'as' | '' = '';
+  let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | '' = '';
   let endOfOpts = false;
 
-  for (const arg of argv) {
+  for (const [index, arg] of argv.entries()) {
+    // What `--as` took is neither a file nor an option.
+    if (asFlag.consumed.has(index)) continue;
     if (endOfOpts) {
       p.files.push(arg);
       continue;
@@ -196,7 +206,7 @@ function parseArgs(argv: string[]): ParsedArgs {
       case '--workspace-kill': shiftMode = 'workspace_kill'; break;
       case '-e': shiftMode = 'eval'; break;
       case '--init-file': shiftMode = 'init_file'; break;
-      case '--as': shiftMode = 'as'; break; // who runs the command: a human or an agent
+      case '--as': break; // read before the loop, by parseAsFlag
       case '--clean': p.cleanStart = true; break;
       case '--stop': p.stop = true; break;
       case '--sweep': p.sweep = true; break;
@@ -214,12 +224,6 @@ function parseArgs(argv: string[]): ParsedArgs {
         else if (shiftMode === 'workspace') { p.workspace = arg; shiftMode = ''; }
         else if (shiftMode === 'workspace_kill') { p.workspaceKill = arg; shiftMode = ''; }
         else if (shiftMode === 'init_file') { p.initFile = arg; shiftMode = ''; }
-        else if (shiftMode === 'as') {
-          // A value that is neither word stops the command before any request.
-          if (arg !== 'human' && arg !== 'agent') asRequires();
-          p.clientKind = arg;
-          shiftMode = '';
-        }
         else if (p.testMode && p.testTarget === '') { p.testTarget = arg; }
         else if (arg.startsWith('-')) {
           // Unknown flag: error loudly instead of silently dropping it /
@@ -242,14 +246,7 @@ function parseArgs(argv: string[]): ParsedArgs {
   if (shiftMode === 'workspace_kill') { console.error('Error: --workspace-kill requires a workspace name argument'); process.exit(1); }
   if (shiftMode === 'eval') { console.error('Error: -e requires an expression argument'); process.exit(1); }
   if (shiftMode === 'init_file') { console.error('Error: --init-file requires a file path argument'); process.exit(1); }
-  if (shiftMode === 'as') asRequires();
   return p;
-}
-
-/** `--as` with no value, or with a value that is neither word. Never returns. */
-function asRequires(): never {
-  console.error("Error: --as requires 'human' or 'agent'");
-  process.exit(1);
 }
 
 /** The arguments of the client CLI, with the flag of the kind in front when it was given. */

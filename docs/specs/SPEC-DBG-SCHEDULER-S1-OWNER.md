@@ -46,14 +46,26 @@ Neither is a method: the router does not know it, and a test says so.
 - *The daemon* reads the field in `connect-frame` and stores it on the frame (`Frame.clientKind`, `src/core/contracts/workspace.ts`). The `frames` request shows it on each frame. The daemon reads the field of the other requests at the door, in step 2.
 - *The TUI client* says `human` in `connect-frame` (`src/editor/remote-editor.ts`).
 - *A one-shot command* says `agent` on each of its requests (`TmaxClient`, `src/client/rpc-client.ts`). A caller that gives the field itself keeps its own value.
-- *The flag* is read by `runTmaxClient` (`src/client/cli.ts`) and by the launcher (`src/cli/launcher.ts`), which passes it on. The TUI child of `tmaxclient --tui` gets it too (`src/client/tui-client.ts`).
+- *The flag* has one reader, `parseAsFlag` (`src/cli/kind-flag.ts`), and the three command lines use it: `runTmaxClient` (`src/client/cli.ts`), the launcher (`src/cli/launcher.ts`) and the TUI child (`src/client/tui-client.ts`). Every `--as` of a command line is read: each must be followed by one of the two words; the last of two right ones wins; after `--` nothing is a flag; a `--as` that is the value of a flag which takes one is that value. A wrong one stops the command with the code 1 before any request and before any daemon is started. The launcher passes the kind on to the client CLI, and the client CLI to the TUI child.
+- *Not a file:* the value of the flag is taken by its position. A file that has the name of a kind (`tmaxclient --as human human`) stays a file.
 - *The manual* (`docs/tmax/tmax.texinfo`) names the flag under the commands of `tmax` and under those of `tmaxclient`. Its `.info` file is not recompiled in this step: on main it is already behind its source (it lacks the node "Characters"), and that is not this step's to recompile.
 
 A frame made by code that declares nothing (`TmaxServer.createFrame`) has the mark `agent`.
 
 ## What keeps working
 
-Everything a user sees. No handler changes. `tmax file` opens the same window and its keys do what they did. The wire carries one field more on `connect-frame` and on the requests of `TmaxClient`, and one field more on each row of `frames`; a field that is new does not change the version of the protocol (RFC-047, part 5).
+Everything a user sees. No handler changes.
+
+**A difference of today, which this step does not close.** The owner of a request that names another workspace is that workspace (part 3.4 of the design). The handlers of today do not all work on it:
+
+| Method | Today, with a workspace named in the frame target | Where |
+|---|---|---|
+| `open`, `eval`, `insert`, `command` | activate that workspace, and put back the one that was active at the end | `src/server/rpc/handlers/editing.ts:77`, `:80` |
+| `keypress` | the same, with a frame and without one | `editing.ts:247`, `:269` |
+| `save-file` | does not activate it: it saves from the workspace that is active | `editing.ts:44-57` |
+| `query` | does not activate it: it is read-only | `editing.ts:374-382` |
+
+The eight operations on a workspace do not read that field as a frame target; two take it as the name of the workspace they act on (`src/server/rpc/handlers/workspaces.ts:37`, `:169`). The ten methods of the other two classes read no view. So for `save-file` and `query` the owner of the function is not the state a handler of today works on. Step 1 changes no handler. The load of the scheduler (step 2) makes the workspace of the owner active for every request of the first two classes, and that closes the difference: the test that pins it here flips then. `tmax file` opens the same window and its keys do what they did. The wire carries one field more on `connect-frame` and on the requests of `TmaxClient`, and one field more on each row of `frames`; a field that is new does not change the version of the protocol (RFC-047, part 5).
 
 ## Completion Criteria
 
@@ -64,10 +76,11 @@ Each one is a test in `test/unit/scheduler-owner.test.ts` (T1 of part 7 of the d
 - **CC3.** The owner follows the rule of "What changes" 1, for a named frame, the active frame, a request that names another workspace, a request with no frame, a frame that is named and not known, and a request without parameters.
 - **CC4.** The frame of the function is the frame the handlers resolve today (`resolveFrameOptional`, `src/server/server.ts:603-607`).
 - **CC5.** The handshake and the cleanup have an owner, a class and an identity, and are not methods.
-- **CC6.** The scope carries the origin `rpc` and the name of the method, also after an `await`.
+- **CC6.** The scope carries the origin `rpc` and the name of the method. Its proof is the type checker, not a run: the test names a scope with the origin `rpc` and a method, and a scope with an origin outside the four does not compile. On main the first is a type error: `sh GRADE/s1/before.sh types` shows it. (A run cannot tell the new origin from the old ones: the storage keeps any object it is given across an `await`.)
 - **CC7.** The daemon stores the mark on the frame: `human` when the connection says so, `agent` when it declares nothing and when it declares a wrong value. The `frames` request shows it.
 - **CC8.** The TUI client says `human`; a `TmaxClient` says `agent`, or what it was given.
-- **CC9.** `--as human` and `--as agent` reach the request, through `tmax` and through `tmaxclient`; the TUI child gets the flag; a value that is neither stops the command with the code 1 before any request.
+- **CC9.** `--as human` and `--as agent` reach the request, through `tmax` and through `tmaxclient`; the TUI child gets the flag; a value that is neither stops the command with the code 1 before any request. Every `--as` of a command line is read, on the three command lines (the client CLI by itself and the TUI child by itself included): a wrong one anywhere stops the command, and the last of two right ones is what reaches the wire. The value is taken by position: a file with the name of a kind stays a file.
+- **CC12.** The table under "A difference of today" is what the handlers do: a test sends a request that names another workspace to each of the seven methods of the first class through the real handlers and records what each activates.
 - **CC11.** The manual names the flag for `tmax` and for `tmaxclient`, with the two words the usage texts print.
 - **CC10.** The type checks of the four projects pass. The full unit suite and the sweep end with the known set of failures.
 

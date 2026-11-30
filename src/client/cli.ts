@@ -13,6 +13,24 @@ import { TmaxClient, parseKeySequence, parseSingleKey } from './rpc-client.ts';
 import { defaultSocketPath } from '../core/socket-path.ts';
 import { tuiSpawnTarget } from '../cli/exec-target.ts';
 import type { ClientKind } from '../core/contracts/workspace.ts';
+import { parseAsFlag } from '../cli/kind-flag.ts';
+
+/** The flags of the client CLI that take the next argument as their value. */
+const VALUE_FLAGS: readonly string[] = [
+  '-s', '--socket', '--eval', '--kill-buffer', '--insert', '--script', '--key', '--keys', '--command', '--save-as',
+  '--frame', '--workspace', '--workspace-new', '--workspace-kill', '--since-request',
+];
+
+/**
+ * The files of a command line: what is not an option, not the value of a flag
+ * that was read above (given by value), and not an argument that `--as` took
+ * (given by position, so that a file which has the same name as a kind is kept).
+ * @param args - The arguments after the program
+ * @param read - The values read above, and the positions `--as` took
+ * @returns The files
+ */
+export const filenamesOf = (args: readonly string[], read: { values: readonly (string | undefined)[]; consumed: ReadonlySet<number> }): string[] =>
+  args.filter((arg, index) => !read.consumed.has(index) && !arg.startsWith('-') && !read.values.includes(arg));
 
 /**
  * The arguments the client CLI hands to the TUI child: the socket, the
@@ -141,7 +159,8 @@ Examples:
   // --as: who runs this command. A one-shot command is an agent unless the
   // flag says a human (decision 17 of the scheduler design).
   let asKind: ClientKind = 'agent';
-  let asArg: string | undefined;
+  let asGiven: ClientKind | undefined;
+  let asConsumed: ReadonlySet<number> = new Set();
 
   // Parse socket path
   const socketIndex = args.indexOf('-s');
@@ -296,35 +315,22 @@ Examples:
     }
   }
 
-  // Parse --as: a value that is neither word stops the command before any request.
-  const asIndex = args.indexOf('--as');
-  if (asIndex !== -1) {
-    const value = args[asIndex + 1];
-    if (value !== 'human' && value !== 'agent') {
-      console.error("Error: --as requires 'human' or 'agent'");
-      process.exit(1);
-    }
-    asKind = value;
-    asArg = value;
+  // Parse --as: every one of them must name a kind. A wrong one stops the
+  // command before any request. The last one wins.
+  const asFlag = parseAsFlag(args, VALUE_FLAGS);
+  if (!asFlag.ok) {
+    console.error(asFlag.message);
+    process.exit(1);
   }
+  asKind = asFlag.kind ?? 'agent';
+  asGiven = asFlag.kind;
+  asConsumed = asFlag.consumed;
 
   // Get non-option arguments (filenames)
-  const filenames = args.filter(arg =>
-    !arg.startsWith('-') &&
-    arg !== evalCode &&
-    arg !== killBuffer &&
-    arg !== insertText &&
-    arg !== scriptFile &&
-    arg !== socketPath &&
-    arg !== keyArg &&
-    arg !== keysArg &&
-    arg !== commandArg &&
-    arg !== frameTarget &&
-    arg !== workspaceTarget &&
-    arg !== workspaceNew &&
-    arg !== workspaceKill &&
-    arg !== asArg
-  );
+  const filenames = filenamesOf(args, {
+    values: [evalCode, killBuffer, insertText, scriptFile, socketPath, keyArg, keysArg, commandArg, frameTarget, workspaceTarget, workspaceNew, workspaceKill],
+    consumed: asConsumed,
+  });
 
   // Handle TUI mode by spawning the TUI client process
   if (tuiMode) {
@@ -350,7 +356,7 @@ Examples:
         // below will surface its own connection error.
       }
     }
-    const tuiArgs = tuiChildArgs({ socketPath, workspaceTarget, clientKind: asArg === undefined ? undefined : asKind });
+    const tuiArgs = tuiChildArgs({ socketPath, workspaceTarget, clientKind: asGiven });
     // #250: spawn the TUI as a child (process isolation for raw-mode/SIGINT
     // cleanup is part of the TUI design). Source runs spawn the .ts entry;
     // the compiled binary re-execs itself with the internal --tui-client flag
