@@ -117,6 +117,8 @@ export interface WorkspaceData {
     cursorColumn: number;
     minorModes?: string[];
     lighters?: string[];
+    /** #393: how many lines at the top are fixed (0 when absent). */
+    fixedLines?: number;
   }>;
   windows: Array<{  // Serialized window list
     id: string;

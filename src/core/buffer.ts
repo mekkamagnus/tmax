@@ -167,7 +167,9 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     private readonly cumulativeLineOffsets: ReadonlyArray<number>,
     // SPEC-423: the ranges of this buffer, in the order they were set: marked with a face, or
     // declared in a language (piece 2).
-    private readonly ranges: readonly BufferRange[] = []
+    private readonly ranges: readonly BufferRange[] = [],
+    // #393, piece 1a: how many lines at the top are fixed (see `withFixedLines`).
+    private readonly fixedLines: number = 0,
   ) {}
 
   /** SPEC-423: the ranges of this buffer marked with a face, in the order they were set. */
@@ -182,12 +184,12 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
 
   /** SPEC-423: a new buffer with the text of this one, these ranges with a face, and the ranges in a language it has. */
   withFaces(faces: readonly FaceRange[]): TextBuffer {
-    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, [...faces, ...this.getLanguages()]);
+    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, [...faces, ...this.getLanguages()], this.fixedLines);
   }
 
   /** SPEC-423, piece 2: a new buffer with the text of this one, these ranges in a language, and the ranges with a face it has. */
   withLanguages(languages: readonly LanguageRange[]): TextBuffer {
-    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, [...this.getFaces(), ...languages]);
+    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, [...this.getFaces(), ...languages], this.fixedLines);
   }
 
   /**
@@ -203,14 +205,17 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
 
   /**
    * Create a new text buffer
+   * @param content - The text of the buffer
+   * @param fixedLines - How many lines at its top are fixed (0 unless a saved buffer is made again)
+   * @returns The buffer
    */
-  static create(content = ""): TextBufferImpl {
+  static create(content = "", fixedLines = 0): TextBufferImpl {
     // #381: half a character never enters the buffer.
     content = withoutLoneHalves(content);
     const gapBuffer = GapBufferEngine.create(content);
     const lines = TextBufferImpl.splitLines(content);
     const offsets = TextBufferImpl.computeOffsets(lines);
-    return new TextBufferImpl(gapBuffer, lines, offsets);
+    return new TextBufferImpl(gapBuffer, lines, offsets, [], fixedLines);
   }
 
   /**
@@ -252,6 +257,81 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
   }
 
   /**
+   * How many lines at the top of this buffer are fixed (#393, piece 1a)
+   * @returns The number of fixed lines
+   */
+  getFixedLines(): number {
+    return this.fixedLines;
+  }
+
+  /**
+   * The same buffer with COUNT lines at its top fixed (#393, piece 1a).
+   *
+   * A half-fixed buffer. Lines 0 to COUNT-1 keep their text and the line
+   * breaks between them: `insert`, `delete` and `replace` refuse a change
+   * that would alter either, whichever way round it is asked. What may go is
+   * the line break AFTER the last fixed line, when the free lines taken with
+   * it end where a line ends (a linewise delete of the free lines to the end
+   * of the buffer, or up to the end of any free line): what remains begins
+   * on a line of its own, and the last fixed line keeps its text. Everything
+   * from the first free line on is as in any buffer.
+   *
+   * The rule lives here because this is the one place every change of text
+   * passes, whoever asks for it: a key of the editor, a primitive, a mode,
+   * a buffer written to by name. Read-only (`buffer-set-read-only`) is a
+   * name in a set, asked by each primitive that changes the current buffer
+   * (ADR-0330); it is whole-buffer. This rule is by line, so it is the
+   * buffer's own.
+   * @param count - A whole number from 0 to the number of lines of the buffer
+   * @returns The buffer with that many fixed lines, or an error that says why not
+   */
+  withFixedLines(count: number): BufferResult<TextBuffer> {
+    if (!Number.isInteger(count) || count < 0) {
+      return Either.left(`The number of fixed lines is ${count}: it must be a whole number from 0`);
+    }
+    if (count > this.lines.length) {
+      return Either.left(`The number of fixed lines is ${count}: this buffer has ${this.lines.length} lines`);
+    }
+    return Either.right(count === this.fixedLines ? this : new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, this.ranges, count));
+  }
+
+  /**
+   * #393, piece 1a: where the text of the fixed lines ends, as an offset in the
+   * buffer. It is the end of the text of the last fixed line: the line break
+   * AFTER that line is not part of it (see `delete`). 0 when no line is fixed.
+   * @returns The offset
+   */
+  private endOfFixedText(): number {
+    const last = this.fixedLines - 1;
+    return last < 0 ? 0 : this.cumulativeLineOffsets[last]! + this.lines[last]!.length;
+  }
+
+  /**
+   * #393, piece 1a: does a deletion that begins at the end of the last fixed line's text
+   * end where a free line ends — so that what remains begins on a line of its own?
+   * @param high - The offset where the deletion ends
+   * @returns True when it does (also when every line is fixed: nothing follows)
+   */
+  private deletionEndsALine(high: number): boolean {
+    if (this.fixedLines >= this.lines.length) return true;
+    for (let line = this.fixedLines; line < this.lines.length; line += 1) {
+      if (this.cumulativeLineOffsets[line]! + this.lines[line]!.length === high) return true;
+    }
+    return false;
+  }
+
+  /**
+   * #393, piece 1a: the refusal of a change of the fixed lines, as the error to return.
+   * @param what - The change, for the message
+   * @returns The error
+   */
+  private fixedLinesRefusal(what: string): BufferResult<never> {
+    return Either.left(
+      `${what} would change line ${this.fixedLines - 1} or a line above it: the first ${this.fixedLines} lines of this buffer (lines 0 to ${this.fixedLines - 1}) are fixed and keep their text and the breaks between them`
+    );
+  }
+
+  /**
    * Insert text at position (returns new buffer)
    *
    * §1.1 (RFC-019): the previous implementation called `toString()` on the
@@ -265,6 +345,16 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     const offsetResult = this.positionToOffset(position);
     if (Either.isLeft(offsetResult)) {
       return offsetResult;
+    }
+
+    // #393, piece 1a: the text of the fixed lines cannot change. Text that goes in before
+    // the end of that text is refused. At that very end — the end of the last fixed line —
+    // only nothing or a line break can go in: it adds lines after the fixed ones, and the
+    // last fixed line keeps its text. Asked before anything is built.
+    const fixedEnd = this.endOfFixedText();
+    if (fixedEnd > 0 && text !== "" && offsetResult.right <= fixedEnd
+      && (offsetResult.right < fixedEnd || !text.startsWith("\n"))) {
+      return this.fixedLinesRefusal(`An insert at ${position.line}:${position.column} (${JSON.stringify(text.slice(0, 20))})`);
     }
 
     // #381: text never goes INTO a character. A column inside a unit —
@@ -305,7 +395,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
         this.rangesMoved({
           startLine: position.line, startCol: askedColumn, endLine: position.line, endCol: askedColumn,
           newLineCount: 1, oldLastLineLength: lineText.length, newLastLineLength: lineText.length,
-        })
+        }, this.fixedLines)
       ));
     }
 
@@ -342,11 +432,10 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     );
     // SPEC-423: the ranges with a face follow the text. The zone is the insertion point
     // (no text replaced), replaced by as many lines as the inserted text has.
-    const faces = this.rangesMoved({
+    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, this.rangesMoved({
       startLine: position.line, startCol: clampedColumn, endLine: position.line, endCol: clampedColumn,
       newLineCount: segments.length, oldLastLineLength: originalLine.length, newLastLineLength: rebuilt[rebuilt.length - 1]!.length,
-    });
-    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, faces));
+    }), this.fixedLines));
   }
 
   /**
@@ -370,6 +459,23 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     const endOffsetResult = this.positionToOffset(whole.right.end);
     if (Either.isLeft(endOffsetResult)) {
       return endOffsetResult;
+    }
+
+    // #393, piece 1a: no character of the fixed lines' text may go, whichever way round
+    // the range is given. The line break AFTER the last fixed line may go only when the
+    // lines taken with it end where a line of their own ends: what remains then begins on
+    // a line of its own, and the last fixed line keeps its text. (A linewise delete of the
+    // free lines up to the end of the buffer, or up to the end of any free line. A join, a
+    // delete of part of the next line, or one that takes the break after the next line
+    // too, would add to that text: refused.)
+    const fixedEnd = this.endOfFixedText();
+    if (fixedEnd > 0) {
+      const low = Math.min(startOffsetResult.right, endOffsetResult.right);
+      if (low < fixedEnd || (low === fixedEnd && !this.deletionEndsALine(Math.max(startOffsetResult.right, endOffsetResult.right)))) {
+        return this.fixedLinesRefusal(
+          `A delete from ${whole.right.start.line}:${whole.right.start.column} to ${whole.right.end.line}:${whole.right.end.column}`
+        );
+      }
     }
 
     const startLineIdx = whole.right.start.line;
@@ -397,7 +503,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
         this.rangesMoved({
           startLine: startLineIdx, startCol: startColumn, endLine: startLineIdx, endCol: startColumn,
           newLineCount: 1, oldLastLineLength: startLineText.length, newLastLineLength: startLineText.length,
-        })
+        }, this.fixedLines)
       ));
     }
 
@@ -428,11 +534,10 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     );
     // SPEC-423: the ranges with a face follow the text. The zone is the deleted range,
     // replaced by one line.
-    const faces = this.rangesMoved({
+    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, this.rangesMoved({
       startLine: startLineIdx, startCol: startColumn, endLine: endLineIdx, endCol: endColumn,
       newLineCount: 1, oldLastLineLength: endLineText.length, newLastLineLength: rebuilt[0]!.length,
-    });
-    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, faces));
+    }), this.fixedLines));
   }
 
   /**

@@ -39,6 +39,15 @@ class MockBuffer implements TextBuffer {
     return Either.right(this.content.split('\n').length);
   }
 
+  /** #393: a mock buffer has no fixed lines. */
+  getFixedLines(): number {
+    return 0;
+  }
+
+  withFixedLines(): Either<string, TextBuffer> {
+    return Either.left("MockBuffer cannot have fixed lines");
+  }
+
   insert(position: { line: number; column: number }, text: string): Either<string, TextBuffer> {
     const lines = this.content.split('\n');
     const line = lines[position.line] || "";

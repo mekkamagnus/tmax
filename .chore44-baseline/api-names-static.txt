@@ -1,3 +1,5 @@
+# #393 (piece 1a): 454 -> 456 — buffer-set-fixed-lines / buffer-fixed-lines (a half-fixed
+# buffer: the lines above a line keep their text; ADR-0334).
 # #375 (grading round 3): 448 -> 450 — buffer-id + buffer-id-name (the identity of a
 # buffer: the buffer q returns to is a buffer, not whichever buffer has its name).
 # Refrozen 432->433 (issue #318 landing rebase): +confirmation-token-revoke (the
@@ -62,6 +64,7 @@ buffer-face-clear
 buffer-faces
 buffer-languages
 buffer-filename
+buffer-fixed-lines
 buffer-get-char-at-position
 buffer-get-line
 buffer-get-line-indent
@@ -83,6 +86,7 @@ buffer-rename
 buffer-replace-range
 buffer-scan-backward-from
 buffer-scan-forward-from
+buffer-set-fixed-lines
 buffer-set-face
 buffer-set-line-indent
 buffer-set-languages

@@ -246,6 +246,8 @@ describe("WorkspaceManager", () => {
         replace: (range, text) => base.replace(range, text),
         getText: (range) => base.getText(range),
         getStats: () => base.getStats(),
+        getFixedLines: () => base.getFixedLines(),
+        withFixedLines: (count) => base.withFixedLines(count),
       };
       workspace.buffers.set("large.txt", countedBuffer);
       workspace.bufferMetadata.set("large.txt", {
