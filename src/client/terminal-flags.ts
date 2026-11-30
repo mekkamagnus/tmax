@@ -64,10 +64,14 @@ const without = (args: readonly string[], flag: string, count: number): string[]
  * @returns The arguments that are not terminal flags, with the command; or an error
  */
 export function parseTerminalFlags(argv: readonly string[]): ParsedTerminalFlags {
-  const present = argv.filter((arg) => TERMINAL_FLAGS.has(arg));
-  if (present.length === 0) return { rest: argv, op: undefined };
+  // Everything after `--terminal-start` is the command and its arguments: a
+  // terminal flag there is an argument (a terminal that runs tmaxclient).
+  const startAt = argv.indexOf("--terminal-start");
+  const before = startAt === -1 ? argv : argv.slice(0, startAt);
+  const present = before.filter((arg) => TERMINAL_FLAGS.has(arg));
+  if (startAt === -1 && present.length === 0) return { rest: argv, op: undefined };
   if (present.length > 1) return { error: "Error: one terminal flag at a time" };
-  const flag = present[0]!;
+  const flag = present[0] ?? "--terminal-start";
 
   // --terminal-start [-C DIR] [--] COMMAND ARG...: everything after the flag
   // is the command and its arguments. The other flags come before it.
