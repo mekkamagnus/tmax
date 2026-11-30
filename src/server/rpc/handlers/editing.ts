@@ -248,7 +248,11 @@ export function createEditingHandlers(ctx: ServerContext): {
           if (!workspaceOverride) ctx.syncFrameToEditor(frame);
           // RFC-043, Phase 1: the key press runs in the scope of the frame
           // that made the request. A command that fails is reported there.
-          await runInScope({ origin: "command", owner: frameId }, () => ctx.editor.handleKey(key));
+          // #365: the key is of the frame when it comes from the connection of
+          // that frame; a keypress that names the frame of another is a call.
+          const frameKey = params.clientId !== undefined
+            && params.clientId === ctx.frameObservability.get(frameId)?.clientId;
+          await runInScope({ origin: "command", owner: frameId, frameKey }, () => ctx.editor.handleKey(key));
           ctx.captureActiveWorkspace();
           ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
           // Viewport-only wire (issue #46): embed only the rows the frame's

@@ -24,6 +24,11 @@ export interface EvaluationScope {
   readonly origin: EvaluationOrigin;
   /** The ID of the frame that owns the evaluation. */
   readonly owner?: string;
+  /** #365: true when the evaluation is a key pressed in the frame `owner`
+   *  by the connection of that frame (the window policy of RFC-047 §4.9: a
+   *  frame belongs to its client). False, or absent, for every other
+   *  evaluation: a call, and a key that names the frame of another. */
+  readonly frameKey?: boolean;
 }
 
 // The scope is kept per asynchronous chain of calls, so that two key presses
