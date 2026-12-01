@@ -1095,7 +1095,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           const log = ctx.getMessageLog?.();
           if (log) {
             log.clear();
-            buffersMap().set('*Messages*', TextBufferImpl.create(''));
+            // #393: the count of fixed lines goes with the buffer (bounded to the one empty line).
+            buffersMap().set('*Messages*', TextBufferImpl.create('', buffersMap().get('*Messages*')?.getFixedLines() ?? 0));
           }
           return Either.right(createNil());
         });

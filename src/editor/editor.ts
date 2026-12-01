@@ -396,7 +396,9 @@ export class Editor {
     // Log store, log path, and log→buffer rendering). Buffer side-effects come
     // back through these callbacks so buffer management stays with the Editor.
     this.logging = new LoggingRuntime({
-      setBuffer: (name, text) => { this.buffers.set(name, TextBufferImpl.create(text)); },
+      // #393: a log buffer is written again from its render. Its count of fixed lines
+      // goes with it, as far as the render has lines (TextBufferImpl.create bounds it).
+      setBuffer: (name, text) => { this.buffers.set(name, TextBufferImpl.create(text, this.buffers.get(name)?.getFixedLines() ?? 0)); },
       updateBufferMetadata: (name, meta) => { this.updateBufferMetadata(name, meta); },
     });
 

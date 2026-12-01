@@ -67,7 +67,8 @@ export class WorkspaceRuntime {
       // #393: the fixed lines go with the text.
       buffers.set(name, TextBufferImpl.create(content, buffer.getFixedLines()));
     }
-    buffers.set("*Messages*", TextBufferImpl.create(messagesRender));
+    // #393: written again from its render, not from its text: the count goes with it, as far as the render has lines.
+    buffers.set("*Messages*", TextBufferImpl.create(messagesRender, workspace.buffers.get("*Messages*")?.getFixedLines() ?? 0));
 
     const bufferMetadata = new Map<string, { filename?: string; modified: boolean; recency: number }>();
     for (const [name, metadata] of workspace.bufferMetadata.entries()) {

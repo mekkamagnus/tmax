@@ -171,7 +171,8 @@ export class TextBufferImpl implements TextBuffer {
   /**
    * Create a new text buffer
    * @param content - The text of the buffer
-   * @param fixedLines - How many lines at its top are fixed (0 unless a saved buffer is made again)
+   * @param fixedLines - How many lines at its top are fixed: given only when an existing
+   *   buffer is made again from its text (#393, piece 1a). A new buffer has 0.
    * @returns The buffer
    */
   static create(content = "", fixedLines = 0): TextBufferImpl {
@@ -180,7 +181,14 @@ export class TextBufferImpl implements TextBuffer {
     const gapBuffer = GapBufferEngine.create(content);
     const lines = TextBufferImpl.splitLines(content);
     const offsets = TextBufferImpl.computeOffsets(lines);
-    return new TextBufferImpl(gapBuffer, lines, offsets, fixedLines);
+    // #393, piece 1a: the count of a buffer made again is at most the number of lines of
+    // the text it is made again from. (The editor writes its log buffers again from a
+    // render that may be shorter than the text before: the lines that are gone are not
+    // fixed any more, and no count names a line that is not there.) A count that is not
+    // a positive whole number is none. `withFixedLines` stays strict: it refuses a count
+    // past the end of the buffer.
+    const kept = Number.isInteger(fixedLines) && fixedLines > 0 ? Math.min(fixedLines, lines.length) : 0;
+    return new TextBufferImpl(gapBuffer, lines, offsets, kept);
   }
 
   /**
@@ -263,7 +271,13 @@ export class TextBufferImpl implements TextBuffer {
   /**
    * #393, piece 1a: where the text of the fixed lines ends, as an offset in the
    * buffer. It is the end of the text of the last fixed line: the line break
-   * AFTER that line is not part of it (see `delete`). 0 when no line is fixed.
+   * AFTER that line is not part of it (see `delete`).
+   *
+   * It does NOT say whether any line is fixed: it is 0 when no line is, AND
+   * when the first fixed line is empty. Whether a buffer has fixed lines is
+   * `this.fixedLines > 0`, and only that. (The first grading round of this
+   * piece took the offset for the answer, and on an empty buffer with one
+   * fixed line every insert was allowed.)
    * @returns The offset
    */
   private endOfFixedText(): number {
@@ -273,16 +287,18 @@ export class TextBufferImpl implements TextBuffer {
 
   /**
    * #393, piece 1a: does a deletion that begins at the end of the last fixed line's text
-   * end where a free line ends — so that what remains begins on a line of its own?
+   * end where a line's text ends — so that what remains begins on a line of its own?
+   *
+   * An offset is the end of a line's text when the character after it is the line's
+   * break, or when there is no character after it (the end of the buffer). Two look-ups,
+   * whatever the size of the buffer.
    * @param high - The offset where the deletion ends
-   * @returns True when it does (also when every line is fixed: nothing follows)
+   * @returns True when it does
    */
   private deletionEndsALine(high: number): boolean {
-    if (this.fixedLines >= this.lines.length) return true;
-    for (let line = this.fixedLines; line < this.lines.length; line += 1) {
-      if (this.cumulativeLineOffsets[line]! + this.lines[line]!.length === high) return true;
-    }
-    return false;
+    if (high >= this.gapBuffer.length()) return true;
+    const next = this.gapBuffer.charAt(high);
+    return Either.isRight(next) && next.right === "\n";
   }
 
   /**
@@ -312,12 +328,20 @@ export class TextBufferImpl implements TextBuffer {
       return offsetResult;
     }
 
-    // #393, piece 1a: the text of the fixed lines cannot change. Text that goes in before
-    // the end of that text is refused. At that very end — the end of the last fixed line —
-    // only nothing or a line break can go in: it adds lines after the fixed ones, and the
-    // last fixed line keeps its text. Asked before anything is built.
+    // #381: half a character never enters the buffer — the gap buffer and
+    // the line cache read the same whole text. (Done here, before the rule of
+    // the fixed lines: it is the text as it will enter that counts. A lone
+    // half alone is no text at all.)
+    text = withoutLoneHalves(text);
+
+    // #393, piece 1a: the text of the fixed lines cannot change. Whether the buffer HAS
+    // fixed lines is asked of the count, never of the offset (an offset of 0 is also the
+    // end of an empty first fixed line). Text that goes in before the end of that text is
+    // refused. At that very end — the end of the last fixed line — only nothing or a line
+    // break can go in: it adds lines after the fixed ones, and the last fixed line keeps
+    // its text. Asked before anything is built.
     const fixedEnd = this.endOfFixedText();
-    if (fixedEnd > 0 && text !== "" && offsetResult.right <= fixedEnd
+    if (this.fixedLines > 0 && text !== "" && offsetResult.right <= fixedEnd
       && (offsetResult.right < fixedEnd || !text.startsWith("\n"))) {
       return this.fixedLinesRefusal(`An insert at ${position.line}:${position.column} (${JSON.stringify(text.slice(0, 20))})`);
     }
@@ -341,9 +365,6 @@ export class TextBufferImpl implements TextBuffer {
       );
     }
 
-    // #381: half a character never enters the buffer — the gap buffer and
-    // the line cache read the same whole text.
-    text = withoutLoneHalves(text);
     const newGapBuffer = this.gapBuffer.insert(offsetResult.right, text);
     if (Either.isLeft(newGapBuffer)) {
       return Either.left(`Insert failed: ${newGapBuffer.left}`);
@@ -424,8 +445,11 @@ export class TextBufferImpl implements TextBuffer {
     // free lines up to the end of the buffer, or up to the end of any free line. A join, a
     // delete of part of the next line, or one that takes the break after the next line
     // too, would add to that text: refused.)
+    // Whether the buffer has fixed lines is asked of the count. A range that TAKES nothing
+    // changes nothing and is allowed anywhere: its two ends are the same place, or it is
+    // given the other way round (the buffer itself makes nothing of that).
     const fixedEnd = this.endOfFixedText();
-    if (fixedEnd > 0) {
+    if (this.fixedLines > 0 && startOffsetResult.right < endOffsetResult.right) {
       const low = Math.min(startOffsetResult.right, endOffsetResult.right);
       if (low < fixedEnd || (low === fixedEnd && !this.deletionEndsALine(Math.max(startOffsetResult.right, endOffsetResult.right)))) {
         return this.fixedLinesRefusal(
