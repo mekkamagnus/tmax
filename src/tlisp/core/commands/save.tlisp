@@ -13,9 +13,9 @@
 (:w!), which also lifts the check of a file that changed on disk since
 open/last save. A save-as (FILENAME) writes another file and is not
 concerned by the flag — unless FILENAME names the file the buffer already
-has, by any spelling (a hard link, a `.` folder, a link), or cannot be
-told from it (two names not on disk, in one folder): that is :w, and it
-is refused — force writes it. FILENAME (save-as) is a path passed by code: a
+has — by the same text, or, when both are on disk, by another spelling
+of that path or as a hard link to it: that is :w, and it is refused.
+Force writes it. FILENAME (save-as) is a path passed by code: a
 relative one counts from the process working folder, as it always did
 (#374, the user's decision on F9: only what the user types is resolved
 against the directory of the current buffer).
@@ -64,16 +64,25 @@ only when the answer is t."
 
 (defun save-own-file-p (filename)
   "Whether FILENAME names the file the current buffer already has (#388).
-Asked of file-target-relation, which reads both names as the places a
-write would reach: the file itself when both are on disk (a hard link, a
-link, a `..` behind a link); else the place the write would make — and
-two names that are not on disk are never compared as text, for whether
-two spellings are one name is the disk's decision. Only \"different\"
-is another file: \"same\" and \"unknown\" both count as the buffer's
-own file — what cannot be told apart is not written without force."
-  (let ((own (buffer-filename)))
+Three ways, each a fact and none a guess at how the disk compares two
+names: the very path the buffer has (FILENAME and it are the same text);
+when both files are on disk, the same path as the system spells it
+(file-canonical-path: a `.` folder, a link, `..` behind a link, a
+difference of case on a disk that ignores it); when both are on disk, the
+same file (file-entry-id: a hard link). A name that is not on disk is
+compared as text only — as in Vim, where `:w %` is refused and `:w
+<another name>` is not."
+  (let ((own (buffer-filename))
+        (named (file-canonical-path filename))
+        (own-named (file-canonical-path (or (buffer-filename) ""))))
     (and own
-         (not (string= (file-target-relation filename own) "different")))))
+         (or (string= filename own)
+             (and (not (string= named ""))
+                  (not (string= own-named ""))
+                  (string= named own-named))
+             (and (file-entry-id filename)
+                  (file-entry-id own)
+                  (string= (file-entry-id filename) (file-entry-id own)))))))
 
 ;; quick-save / save-file — thin wrappers over save-buffer (SPC x s / M-x).
 ;; #49 / BUG-43.
