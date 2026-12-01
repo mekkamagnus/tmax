@@ -609,14 +609,19 @@ export function residueMessage(residue: string[]): string {
  *   device and inode — so a hard link, a symbolic link, a `..` behind a link
  *   and a difference of case on a disk that ignores case are one file.
  * - Otherwise: the place each write would make, found by reading the path
- *   component by component, in the order the system reads it (`walkPlace`).
- *   Nothing is folded by hand: a link is read where it stands, and `..`
- *   comes after it.
- * - `unknown`: a write that reaches nothing (a file where a folder is
+ *   name by name, in the order the system reads it (`walkPlace`). Nothing is
+ *   folded by hand: a link is read where it stands, and `..` comes after it.
+ * - Two places that are not both on disk are compared by what can be KNOWN,
+ *   never by imitating the disk's comparison of names (whether two spellings
+ *   are one name is the disk's decision: case, and Unicode form):
+ *   the same folder (by device and inode) and the same name — "same";
+ *   the same folder and two names — "unknown", for the disk may read them
+ *   as one; two folders — "different"; one place there and one to be made —
+ *   "different".
+ * - `unknown` also: a write that reaches nothing (a file where a folder is
  *   needed, a missing folder, a slash after a missing name, an empty name),
  *   a name that cannot be read (no permission, a link to itself, too many
- *   links), a fact that changed while it was read — or two places that
- *   differ only by case, which may be one where the disk ignores case.
+ *   links), a fact that changed while it was read.
  *   A caller that must not write to one of the two refuses on `unknown`:
  *   it is never a proof that the places differ.
  *
@@ -630,8 +635,16 @@ export type WriteTargetRelation = "same" | "different" | "unknown";
 /** What a path is as it stands, links followed: a file is there (and which); nothing is there; or it cannot be read. */
 type Standing = { readonly kind: "there"; readonly stat: fs.Stats } | { readonly kind: "missing" } | { readonly kind: "unknown" };
 
-/** The place a write would make, or that it cannot be known. */
-type Place = { readonly kind: "place"; readonly path: string } | { readonly kind: "unknown" };
+/** A folder that is on disk: what it is, not how it is spelled. */
+type FolderId = { readonly dev: number; readonly ino: number };
+
+/**
+ * The place a write would reach: its name as the system gives it, whether the
+ * write would MAKE it, and the folder it lies in.
+ */
+type Place =
+  | { readonly kind: "place"; readonly path: string; readonly missing: boolean; readonly parent: FolderId }
+  | { readonly kind: "unknown" };
 
 /** The most links one walk follows: a loop of links is "unknown", never a guess. */
 const WALK_LINK_LIMIT = 40;
@@ -652,9 +665,15 @@ export function writeTargetRelation(first: string, second: string): WriteTargetR
   const firstPlace = placeOf(first, firstStanding);
   const secondPlace = placeOf(second, secondStanding);
   if (firstPlace.kind === "unknown" || secondPlace.kind === "unknown") return "unknown";
-  if (firstPlace.path === secondPlace.path) return "same";
-  // Two places that differ only by case may be one where the disk ignores case.
-  return firstPlace.path.toLowerCase() === secondPlace.path.toLowerCase() ? "unknown" : "different";
+  const sameFolder = firstPlace.parent.dev === secondPlace.parent.dev && firstPlace.parent.ino === secondPlace.parent.ino;
+  const sameName = basename(firstPlace.path) === basename(secondPlace.path);
+  if (sameFolder && sameName) {
+    // One read says the place is there and the walk would make it: the fact changed. Not "same".
+    return firstPlace.missing === secondPlace.missing ? "same" : "unknown";
+  }
+  if (firstPlace.missing !== secondPlace.missing) return "different";
+  // Two places to be made: in two folders they are two; in one folder the disk may read two names as one.
+  return sameFolder ? "unknown" : "different";
 }
 
 /** The path is read once: what it is, with the file's facts when it is there. */
@@ -667,17 +686,34 @@ function standingOf(path: string): Standing {
 }
 
 function placeOf(path: string, standing: Standing): Place {
-  if (standing.kind === "there") return canonicalPlace(path);
-  return walkPlace(path);
+  return standing.kind === "there" ? presentPlace(path) : walkPlace(path);
+}
+
+/** The folder a place lies in: what it is, or that it cannot be known (it must be a folder). */
+function folderOf(path: string): FolderId | null {
+  try {
+    const stat = fs.statSync(path);
+    return stat.isDirectory() ? { dev: stat.dev, ino: stat.ino } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The name the system gives a path that is there; "unknown" when it no longer is. */
-function canonicalPlace(path: string): Place {
+function presentPlace(path: string): Place {
   try {
-    return { kind: "place", path: fs.realpathSync.native(path) };
+    const real = fs.realpathSync.native(path);
+    const parent = folderOf(dirname(real));
+    return parent === null ? UNKNOWN_PLACE : { kind: "place", path: real, missing: false, parent };
   } catch {
     return UNKNOWN_PLACE;
   }
+}
+
+/** The name a write would make in the folder `folder`, which is on disk. */
+function madePlace(name: string, folder: string): Place {
+  const parent = folderOf(folder);
+  return parent === null ? UNKNOWN_PLACE : { kind: "place", path: name, missing: true, parent };
 }
 
 /**
@@ -688,15 +724,19 @@ function canonicalPlace(path: string): Place {
  * - `.` is nothing; `..` is the parent of what was read — AFTER any link;
  * - a link is read where it stands: its target takes its place in `pending`
  *   (an absolute target starts again at the root), so a link that leads
- *   nowhere is followed to the name a write would make;
+ *   nowhere is followed to the name a write would make. A link is a NAME:
+ *   it cannot say "and a folder" after it, so a target's trailing slash
+ *   matters only when the link is the last name (the write would make a
+ *   folder, which it cannot);
  * - the first name that is not there ends the walk: a write makes it when
  *   it is the last name and no slash follows; with more to read the write
  *   reaches nothing.
  * Every read is guarded: what cannot be read, or changes while it is read,
- * is "unknown".
+ * is "unknown". A walk that meets no missing name, after the path was read
+ * as missing, has seen the path change: "unknown".
  */
 function walkPlace(path: string): Place {
-  const trailingSlash = path.endsWith("/");
+  let needsFolder = path.endsWith("/");
   let pending: string[] = path.split("/").filter((component) => component.length > 0);
   let resolved: string;
   try {
@@ -733,8 +773,9 @@ function walkPlace(path: string): Place {
       entry = fs.lstatSync(candidate);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") return UNKNOWN_PLACE;
-      // Nothing is there: the write makes this name only when it is the last and no slash follows.
-      return pending.length === 1 && !trailingSlash ? { kind: "place", path: candidate } : UNKNOWN_PLACE;
+      // Nothing is there: the write makes this name only when it is the last, no slash
+      // follows, and nothing said it must be a folder.
+      return pending.length === 1 && !needsFolder ? madePlace(candidate, resolved) : UNKNOWN_PLACE;
     }
     if (entry.isSymbolicLink()) {
       links += 1;
@@ -745,6 +786,7 @@ function walkPlace(path: string): Place {
       } catch {
         return UNKNOWN_PLACE;
       }
+      if (pending.length === 1 && target.endsWith("/")) needsFolder = true;
       const targetNames = target.split("/").filter((component) => component.length > 0);
       pending = [...targetNames, ...pending.slice(1)];
       if (target.startsWith("/")) resolved = "/";
@@ -762,9 +804,9 @@ function walkPlace(path: string): Place {
     }
     pending = pending.slice(1);
   }
-  // Every name is read and no missing name was met: the path is there now —
-  // it changed since it was read. Its name as the system gives it.
-  return canonicalPlace(path);
+  // Every name is read and no missing name was met: the path is there now.
+  // It was read as missing — the fact changed while it was read.
+  return UNKNOWN_PLACE;
 }
 
 function expandHomePath(path: string): string {

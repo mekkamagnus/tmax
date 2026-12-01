@@ -52,12 +52,24 @@ ten rounds), it is landed in two parts:
      name, in the order the system reads it, and nothing is folded by
      hand — a link is read where it stands and `..` comes after it; a
      link that leads nowhere is followed to the name a write would make;
+     a link is a NAME, so a target that ends in a slash says "a folder"
+     when the link is the last name, and the write would make none;
+   - two places that are not both on disk are compared by what can be
+     KNOWN, never by imitating the disk's comparison of names. Whether
+     two spellings are one name is the disk's decision (case, and
+     Unicode form: `Σ` and `ς`, `S` and `ſ`, `café` in two forms are one
+     name on the disk of the development machine) and no comparison
+     written in the program equals it. So: in one folder — by device and
+     inode, not by spelling — the same name is `same`, and two names are
+     `unknown`, for the disk may read them as one; in two folders,
+     `different`; one place there and one to be made, `different`;
    - `unknown` when the write reaches nothing (a missing folder, a slash
      after a missing name, a file where a folder is needed, an empty
      name), when a name cannot be read (a slash after a file, no
-     permission, a link to itself, too many links), when a fact changes
-     while it is read — or when two names in one folder differ only by
-     case, on any disk.
+     permission, a link to itself, too many links), and when a fact
+     changes while it is read (a path read as missing that the walk finds
+     there; a place missing on one side and there on the other).
+   Each path is read once; the facts of that read are kept.
    `save-buffer` refuses on `same` AND on `unknown`: what cannot be told
    apart is not written without force. Only `different` is another file.
 4. `save-buffer` answers whether it wrote: `t` when the file was written,
@@ -87,7 +99,10 @@ ten rounds), it is landed in two parts:
       link, `..` behind a link, a HARD link, a relative path; and when the
       file is not on disk yet: by a `.` folder, through a link to its
       folder, through a dangling link to it, by a relative spelling, by a
-      difference of case.
+      difference of case — and by any other name in that folder, for the
+      disk may read two names as one (`Σ` and `ς`, `S` and `ſ`, `café` in
+      two Unicode forms): nothing is written, and the buffer keeps its
+      file and its flag.
 - [x] A name that cannot be told from the buffer's own file is refused the
       same way: a slash after the file's name, a link to itself.
 - [x] A link that leads nowhere is read where it stands — also behind
@@ -98,6 +113,19 @@ ten rounds), it is landed in two parts:
       not a place.
 - [x] Each path is read once: a second read that fails cannot escape the
       primitive, in either evaluation.
+- [x] A link whose target ends in a slash, when the link is the last
+      name: `unknown` (the write would make a folder). A link to a folder
+      written with a slash, followed by a name: that name's place.
+- [x] A path read as missing that the walk finds there, and a place read
+      as missing on one side and as there on the other: `unknown`.
+- [x] Two places that are not both on disk: the same name in one folder
+      (by device and inode) `same`; two names in one folder `unknown`;
+      one name in two folders `different`; a place there and a place to
+      be made `different`.
+- [x] An unchanged read-only buffer is refused without any call of the
+      write; a save-as from a fileless read-only buffer gives the buffer
+      its new file, and the next unforced save to it is refused without
+      any call of the write.
 - [x] The read-only flag follows a renamed buffer; the flag of the renamed
       buffer wins over a flag left under the new name; a rename onto
       another buffer's name changes nothing.
@@ -117,9 +145,15 @@ ten rounds), it is landed in two parts:
 
 ## Tests
 
-`test/unit/read-only-save-388.test.ts` (48 rows). A row that names two
-cases is two rows: a combined row is red on old code only at its first
-assertion, and so proves nothing about the second. The two rows that change a file on disk after a save
+`test/unit/read-only-save-388.test.ts` (97 rows). One row proves one
+claim: every case of the primitive is its own row, with its own editor and
+its own private folders, because a row that names two cases is red on old
+code only at its first assertion. A write that must NOT happen is proved
+by a counter on the write primitive in the test's own editor, never by a
+message or by the text on disk. Facts the disk of the test cannot give
+(two folders whose names differ only by case; one folder under two
+spellings) are given by stubs on the reads of the file system, registered
+under the real name of the folder. The two rows that change a file on disk after a save
 wait two milliseconds first: the check of the
 editor compares modification times to the millisecond, and a change in
 the same millisecond as the save is not seen — a limit of that check
@@ -170,6 +204,33 @@ of each:
    primitive asserted `different` on a disk that tells case apart; the
    rows that named two cases were split.
 
+## How the criteria changed (grading round 3)
+
+The grader of round 3 (5/10) found six things; the coach named the class
+of each:
+
+1. **Whether two names are one name is decided by the disk, and a program
+   does not imitate it.** Round 2 compared the two places with a
+   lower-casing: on the disk of the development machine `Σ.txt` and
+   `ς.txt` are one name, and a save-as with the second spelling made the
+   read-only buffer's own file. And the rule was applied to the whole
+   path, so two missing files in two distinct folders were refused on a
+   disk that tells case apart. The rule is now the one rule 3 states:
+   no comparison of names; the folder by what it is; two names in one
+   folder are `unknown`.
+2. **What a link says about its target is part of the target.** A link to
+   `a/` lost the slash; the write through it would fail, and the answer
+   was `same`. It is `unknown`.
+3. **A fact that changed while it was read is not a fact.** A path read
+   as missing, which the walk then found at every name, was answered as a
+   place. It is `unknown`.
+4. **A row proves its claim, and one row proves one claim.** The row of
+   the unchanged buffer checked only the message: an implementation that
+   wrote the unchanged text and then showed the message passed it. The
+   row of the fileless buffer could pass for the wrong reason. Both
+   prove their claim now (a counter on the write primitive; the new file
+   name). Every case of the primitive is its own row.
+
 ## Not in this part
 
 The doors of part 2. Until part 2 lands, `:wa`, `save-some-buffers`, the
@@ -181,8 +242,13 @@ the state of #341, not this door.
 ## For the user
 
 - A new primitive: `file-target-relation`.
-- On a disk that ignores case, a save-as to a name that differs from the
-  buffer's own file only by case, in one folder, where that file is not on
-  disk yet, is refused as "cannot be told apart" (the force writes it).
-  On a disk that tells case apart the same two names could be two files;
-  the primitive does not ask the disk which it is.
+- The cost of not imitating the disk: a read-only buffer whose own file
+  is NOT on disk cannot save as to a different new name in the same
+  folder without force (`new.txt` against `newer.txt` is `unknown`, as
+  `Σ.txt` against `ς.txt` is). A name in another folder is another file.
+  `:w!` writes.
+- A write that reaches nothing (a missing folder, `missing/..`, a slash
+  after a missing name) is refused as "cannot be told apart", with the
+  read-only message. `:w!` then goes on and fails at the write itself.
+- The primitive does not make a write safe against a change of the name
+  after its answer: it tells two names apart at the moment it reads them.
