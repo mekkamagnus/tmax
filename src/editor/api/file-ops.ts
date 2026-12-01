@@ -798,16 +798,17 @@ const READ_NOFOLLOW = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.const
 /**
  * The reading of the identity of the ENTRY at a path — the entry itself, a
  * link is not followed (SPEC-345: a link is an object of its own, with its
- * own identity). A reading that fails keeps its error: the door says which
- * call failed, and never turns a failure into another answer.
+ * own identity). A reading is one of two shapes, told apart by `ok` — never
+ * by a value a call can throw: a reading that fails keeps its error, and the
+ * door says which call failed; it never turns a failure into another answer.
  * @param path - The path
  * @returns The identity ("" when the file system gives none), or the error
  */
-function readEntry(path: string): { id: string; error: null } | { id: null; error: unknown } {
+function readEntry(path: string): { ok: true; id: string } | { ok: false; error: unknown } {
   try {
-    return { id: objectIdOf(fs.lstatSync(path, { bigint: true })), error: null };
+    return { ok: true, id: objectIdOf(fs.lstatSync(path, { bigint: true })) };
   } catch (error) {
-    return { id: null, error };
+    return { ok: false, error };
   }
 }
 
@@ -818,8 +819,11 @@ function readEntry(path: string): { id: string; error: null } | { id: null; erro
  * @returns "<dev>:<ino>", "" when the file system gives none, null when the path cannot be asked about the object
  */
 export function fileEntryObjectId(path: string): string | null {
-  return readEntry(path).id;
+  const reading = readEntry(path);
+  return reading.ok ? reading.id : null;
 }
+
+
 
 
 
@@ -977,7 +981,7 @@ function removeThrough(path: string, identity: string): DoorAnswer {
     // A link: its own identity, read before the move. A reading that fails
     // is no answer — never "another object".
     const own = readEntry(path);
-    if (own.error !== null) {
+    if (!own.ok) {
       return notWritten("not-done", callFailed("the reading of the link", own.error));
     }
     if (own.id !== identity) {
@@ -1055,7 +1059,7 @@ function removeMoved(path: string, id: string): DoorAnswer {
     return notWritten("not-done", callFailed("the move", error));
   }
   const reading = readEntry(held);
-  if (reading.error === null && reading.id === id) {
+  if (reading.ok && reading.id === id) {
     try {
       fs.unlinkSync(held);
     } catch (error) {
@@ -1065,7 +1069,7 @@ function removeMoved(path: string, id: string): DoorAnswer {
   }
   // Not the object asked for — or not to be read: it goes back, and only if
   // nothing stands at the path now.
-  const why = reading.error === null
+  const why = reading.ok
     ? "another object stood at the path"
     : `the door could not read it there (${errorText(reading.error)})`;
   try {
@@ -1077,7 +1081,7 @@ function removeMoved(path: string, id: string): DoorAnswer {
   // Linked back. Another object: nothing of it was deleted, and its touched
   // change time is said. An entry that could not be read is a change that
   // began and could not end as asked — failed, with the name and the error.
-  let answer: DoorAnswer = reading.error === null
+  let answer: DoorAnswer = reading.ok
     ? notWritten("not-the-same-file", `${why}: the door moved it away and linked it back; its change time and its folder's were touched`)
     : failed("remove-failed", new Error(`the door moved the entry to ${held}, ${why}, and linked it back`));
   try {
