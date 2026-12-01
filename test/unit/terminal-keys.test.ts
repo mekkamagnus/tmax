@@ -49,6 +49,9 @@ const TABLE: ReadonlyArray<readonly [name: string, bytes: string]> = [
   ["C-b", "\x02"],
   ["C-g", "\x07"],
   ["C-v", "\x16"],
+  // #399: an Alt key is Escape and the byte, as a terminal sends the chord.
+  ["M-x", "\x1bx"],
+  ["M-1", "\x1b1"],
 ];
 
 /** The bytes the primitive `shell-send-key` writes, by a stub manager that writes nothing and remembers everything. */

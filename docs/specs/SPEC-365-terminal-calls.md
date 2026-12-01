@@ -63,7 +63,7 @@ Quoted from the order; this part writes no other decision.
 
 **On decision 6.** This part does not need the mark, so it does not wait for it. No call of this part allows a non-owner to feed a terminal: every feed that is not the owner's is refused (§5.1). The day the permission of the window policy exists, one function decides (`mayControlTerminal`, §5.1), and that function is where the mark is read.
 
-**On ADR-0195.** It removed a `command` parameter of the terminal for a security review. Decision 1 above brings a command back. Who can call can already run any command (`make-process`, `shell-exec`), so a terminal with a command gives no new power to a caller; it gives the power a screen. Recorded in [ADR-0331](../adrs/ADR-0331-terminal-command.md).
+**On ADR-0195.** It removed a `command` parameter of the terminal for a security review. Decision 1 above brings a command back. Who can call can already run any command (`make-process`, `shell-exec`), so a terminal with a command gives no new power to a caller; it gives the power a screen. Recorded in [ADR-0334](../adrs/ADR-0334-terminal-command-and-owner.md).
 
 ## 5. The design
 
@@ -95,7 +95,7 @@ A refusal is said: the call gets an error that names the terminal and its owner;
 | `(shell "cwd")` | as before; the terminal is owned by a frame or by the calls (§5.1) | changed: records the owner |
 | `shell-spawn` `(COMMAND ARGS CWD)` | starts COMMAND with ARGS in CWD, at the size the editor knows; gives the id | new |
 | `shell-send` `(ID TEXT)` | as before, behind `mayControlTerminal` | changed |
-| `shell-send-key` `(ID KEY)` | one key as the keyboard sends it: the table of `terminal-handler.ts`, moved to `src/editor/handlers/terminal-keys.ts`, beside the handler; a key it does not know is an error. A key of text is one character. A key comes by its name (`Enter`, `C-c`) or as `keypress` gives it (`\r` is `Enter`, `\x1b` is `Escape`): `keyName`, one place | new |
+| `shell-send-key` `(ID KEY)` | one key as the keyboard sends it: the table of `terminal-handler.ts`, moved to `src/editor/handlers/terminal-keys.ts`, beside the handler; a key it does not know is an error. A key of text is one character. A key comes by its name (`Enter`, `C-c`) or as `keypress` gives it (`\r` is `Enter`, `\x1b` is `Escape`): `keyName`, one place. An Alt key (`M-x`), the rule of #399, is in the same table: the keyboard and the primitive send Escape and the byte | new |
 | `shell-kill` `(ID)` | ends the process, behind `mayControlTerminal`; the terminal stays in the list. The process is asked to end the way a terminal that closes asks (SIGHUP; a shell saves its history and goes); a process that has not exited a second later is made to end (SIGKILL). The end is sure, and no signal ever follows a process that is gone (the door of every signal, below). Before, SIGTERM alone, which the shell of a user ignores: the flag said ended and the process ran on | changed |
 | `shell-forget` `(ID)` | ends the process as `shell-kill` does, and removes the terminal from the list | new |
 | `shell-get-lines` `(ID)` | as before | — |
