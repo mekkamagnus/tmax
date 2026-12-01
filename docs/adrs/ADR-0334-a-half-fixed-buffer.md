@@ -52,6 +52,17 @@ TextBuffer.withFixedLines(count): Either<BufferError, TextBuffer>
    - text that goes in before the end of the text of the fixed lines;
    - a delete that takes a character of that text, or the break between two
      fixed lines.
+
+   A change that alters nothing is allowed anywhere: no text, a range
+   whose two ends are the same place, a range given the other way round
+   (the buffer makes nothing of that, fixed lines or not).
+
+   **Whether a buffer has fixed lines is asked of the count, and only of
+   the count.** The end of the text of the fixed lines is an offset, and
+   that offset is 0 both when no line is fixed and when the first fixed
+   line is empty. The first grading of this piece took the offset for the
+   answer: on an empty buffer with one fixed line every insert was
+   allowed. An empty line is a fixed line like any other.
 3. **The break after the LAST fixed line may go, when the free lines taken
    with it end where a line ends.** A linewise delete of the free lines, from
    the first of them to the end of the buffer, or up to the end of any free
@@ -73,8 +84,20 @@ TextBuffer.withFixedLines(count): Either<BufferError, TextBuffer>
    a workspace cloned in the daemon (`cloneWorkspace` in
    `src/server/server.ts`), a buffer copied to another workspace
    (`src/server/rpc/handlers/workspaces.ts`). `TextBufferImpl.create` takes
-   the number as its second argument for these sites.
-6. **The error says what was asked and why it is refused.** It names the
+   the number as its second argument for these sites. So do the places
+   where the editor writes one of its LOG buffers again from the render of
+   its log (`*Messages*`, `*daemon*`, the output buffers): the logging
+   callback in `src/editor/editor.ts`, `clear-messages` in
+   `src/editor/tlisp-api.ts`, and the reconciliation of a workspace into
+   the editor.
+6. **A buffer made again keeps at most the lines of its new text.** When
+   the text a buffer is made again from has fewer lines than the count (a
+   log buffer whose new render is shorter; a file that changed on disk),
+   the count is the number of those lines: no count names a line that is
+   not there. A number that is not a positive whole number is none. A
+   buffer that is NEW (a file opened, `buffer-create`) has 0.
+   `withFixedLines` stays strict: it refuses a count past the end.
+7. **The error says what was asked and why it is refused.** It names the
    change and the fixed lines ("… would change line 1 or a line above it:
    the first 2 lines of this buffer (lines 0 to 1) are fixed …"). A mode
    shows it or replaces it with its own words.
@@ -94,7 +117,12 @@ What is NOT decided here:
 - Every path is covered by construction, also a buffer written to by name
   and a primitive written after this decision. Nothing has to remember to
   ask.
-- The cost is O(1): one comparison of offsets in `insert` and `delete`.
+- The work the rule adds does not grow with the buffer. In `insert` and
+  `delete`: comparisons of offsets. For a deletion that begins at the end
+  of the last fixed line, two look-ups of a character more: is the
+  character after the end of the deletion a line break, or is there none?
+  (The whole edit is not of constant cost: `replace` is a delete and an
+  insert, and the buffer rebuilds the lines an edit touches.)
 - An operator whose range reaches up from a free line into the fixed lines
   is refused as a whole (`dgg` from a free line, a Backspace at the first
   column of the first free line, `:%s`). The buffer is not changed by a
@@ -103,8 +131,8 @@ What is NOT decided here:
 - A file opened into the buffer (`:e FILE`, find-file) is a new buffer: it
   has no fixed lines. A mode that needs them sets them again when it is
   entered.
-- `TextBuffer` has two methods more. The two mocks of the tests and the
-  view of the rows in `serialize.ts` answer 0 and refuse.
+- `TextBuffer` has two methods more. The three mocks of the tests answer 0
+  and refuse; the view of the rows in `serialize.ts` answers 0 and refuses.
 - The inventory of the primitives changes by two names
   (`buffer-set-fixed-lines`, `buffer-fixed-lines`); the frozen list of
   CHORE-44 is refrozen with them.

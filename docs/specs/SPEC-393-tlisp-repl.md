@@ -89,7 +89,11 @@ the mode cannot take those keys away.
   change that would alter either is refused, whichever way round it is
   asked: text put into them, a character of them taken, a line among them
   taken or joined. The buffer is not changed, and the error names the
-  change and the fixed lines.
+  change and the fixed lines — also where the change would not be seen, as
+  an empty line put among empty fixed lines. A change that alters nothing
+  is allowed anywhere. An empty line is a fixed line like any other: whether a buffer
+  has fixed lines is asked of the number, never of the place where its
+  text ends.
 - **The break after the last fixed line may go, when the free lines taken
   with it end where a line ends**: the free lines can be deleted from the
   first of them to the end in one go (or up to the end of any free line),
@@ -101,8 +105,10 @@ the mode cannot take those keys away.
   an allowed edit makes keeps the number.
 - The number goes with the text wherever a buffer is made again from its
   text (a workspace saved and restored, brought into the editor, copied; a
-  buffer copied to another workspace). A file opened into the buffer is a
-  new buffer: it has no fixed lines.
+  buffer copied to another workspace), and where the editor writes one of
+  its log buffers again from the render of its log. It is at most the
+  number of lines of the new text. A file opened into the buffer is a new
+  buffer: it has no fixed lines.
 - The decision is written in an ADR: the way a half-fixed buffer is made.
 
 ### P1-2. Is this text a complete form?
@@ -145,16 +151,26 @@ message alone. The interpreter's error carries more (RFC-043, phase 1).
 - [ ] P1-1. A change that would alter the text of a fixed line, or the
       break between two fixed lines, is refused by `insert`, `delete` and
       `replace`, whichever way round it is asked; the buffer is not changed
-      by a refused one. A change at or below the first free line is allowed,
-      and gives what it gives in a buffer without fixed lines. The break
-      after the last fixed line goes with the free lines taken with it when
-      they end where a line ends (a linewise delete of the free lines to the
-      end), and not otherwise: a join of the last fixed line with the line
-      after it is refused.
-      The number survives an allowed edit. Every buffer that exists today
-      has 0 and behaves as before. Every position of a buffer, every text
-      to insert, and every range, against every count of fixed lines; and
-      every operator of the editor on a fixed line and on a free line.
+      by a refused one. A change that alters nothing is allowed. A change at
+      or below the first free line is allowed, and gives what it gives in a
+      buffer without fixed lines. The break after the last fixed line goes
+      with the free lines taken with it when they end where a line ends, and
+      not otherwise: a join of the last fixed line with the line after it
+      is refused. The number survives an allowed edit. Every buffer that
+      exists today has 0 and behaves as before.
+      The proof states the rule a second time as the spec itself: a change
+      is made as if nothing were fixed, and the first N lines of its result
+      must be the first N lines of the buffer. On eight shapes of buffer
+      (an empty buffer; one line; an empty first line; every line empty;
+      with and without a last empty line): every position, every text to
+      insert, every range to delete and every replacement, against every
+      count of fixed lines; and a fuzz with a fixed seed.
+      And every key of the editor that changes text and exists: on a fixed
+      line the fixed lines stay whole; on a free line the text and the mode
+      are those of a buffer without fixed lines. Every cell is seen to act
+      (the same keys, with nothing fixed, change something) or is declared
+      inert with its reason; pairs are two editors that have lived the same
+      life.
 - [ ] P1-1b. Through the editor: `(buffer-set-fixed-lines N)` and
       `(buffer-fixed-lines)`; the primitives that change text are refused on
       a fixed line; the number is still there after a workspace is saved
