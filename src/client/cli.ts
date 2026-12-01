@@ -15,8 +15,12 @@ import { tuiSpawnTarget } from '../cli/exec-target.ts';
 import type { ClientKind } from '../core/contracts/workspace.ts';
 import { parseAsFlag } from '../cli/kind-flag.ts';
 
-/** The flags of the client CLI that take the next argument as their value. */
-const VALUE_FLAGS: readonly string[] = [
+/**
+ * The flags of the client CLI that take the next argument as their value, for
+ * the reader of the flag `--as`. The launcher gives this command line the
+ * options of `tmax` too when it hands it a diagnostic route of `tmax`.
+ */
+export const VALUE_FLAGS: readonly string[] = [
   '-s', '--socket', '--eval', '--kill-buffer', '--insert', '--script', '--key', '--keys', '--command', '--save-as',
   '--frame', '--workspace', '--workspace-new', '--workspace-kill', '--since-request',
 ];
@@ -58,12 +62,14 @@ export const tuiChildArgs = (target: { socketPath?: string; workspaceTarget?: st
  * caller can embed it; exit codes/`process.exit` are preserved verbatim from
  * the standalone-script era — every route through this function is terminal.
  */
-export async function runTmaxClient(argv: string[]): Promise<void> {
+export async function runTmaxClient(argv: string[], valueFlags: readonly string[] = VALUE_FLAGS): Promise<void> {
   const args = argv;
 
   // --as is read before anything else, help included: a wrong one stops the
-  // command with the code 1, whatever else is on the command line.
-  const asFlag = parseAsFlag(args, VALUE_FLAGS);
+  // command with the code 1, whatever else is on the command line. It is read
+  // by the role of each argument, with the options that take a value: those of
+  // this command line, or those the launcher names for a command line of `tmax`.
+  const asFlag = parseAsFlag(args, valueFlags);
   if (!asFlag.ok) {
     console.error(asFlag.message);
     process.exit(1);

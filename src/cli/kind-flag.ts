@@ -19,6 +19,10 @@ export type AsFlag =
     readonly kind: ClientKind | undefined;
     /** The indexes of the flag and of its values: they are not files. */
     readonly consumed: ReadonlySet<number>;
+    /** The indexes of every argument that is the value of an option: none of them is an option itself. */
+    readonly values: ReadonlySet<number>;
+    /** The index of the `--` that stands as an option, when there is one: after it no argument is an option. */
+    readonly endOfOptions: number | undefined;
   }
   | {
     readonly ok: false;
@@ -34,19 +38,28 @@ export type AsFlag =
  * Each `--as` must be followed by one of the two words; the last one wins, as
  * the last of a repeated flag wins elsewhere. A `--` that stands as an option
  * ends the options: after it nothing is a flag.
+ *
+ * The reader also tells the ROLE of every argument, so that the code that
+ * uses a command line after it does not read it a second time by another
+ * rule: which arguments are the value of an option (`values`), and where the
+ * options end (`endOfOptions`). An argument is an option when it is neither.
  * @param args - The arguments after the program
  * @param valueFlags - The flags of this command line that take the next argument as their value
  * @returns The kind and the indexes read, or the message of the first wrong flag
  */
 export const parseAsFlag = (args: readonly string[], valueFlags: readonly string[]): AsFlag => {
   let kind: ClientKind | undefined;
+  let endOfOptions: number | undefined;
   const consumed = new Set<number>();
   // Every argument that is the value of an option: not an option itself.
   const values = new Set<number>();
   for (let index = 0; index < args.length; index++) {
     if (values.has(index)) continue;
     const argument = args[index]!;
-    if (argument === "--") break;
+    if (argument === "--") {
+      endOfOptions = index;
+      break;
+    }
     if (argument === "--as") {
       const named = readClientKind(args[index + 1]);
       if (named === undefined) return { ok: false, message: AS_FLAG_ERROR };
@@ -58,5 +71,5 @@ export const parseAsFlag = (args: readonly string[], valueFlags: readonly string
       values.add(index + 1);
     }
   }
-  return { ok: true, kind, consumed };
+  return { ok: true, kind, consumed, values, endOfOptions };
 };

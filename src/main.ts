@@ -75,6 +75,7 @@ async function main() {
     await runDaemonMode(args);
     return;
   }
+  // Below: the single-process editor, with the files the launcher read.
   const devMode = args.includes('--dev') || args.includes('--no-tty');
   // (--daemon is routed by the launcher before this point.)
 
@@ -128,8 +129,10 @@ async function main() {
   // Version and help were handled BEFORE the launcher above (--version) and
   // by the launcher's usage() (-h/--help, the full tmax CLI surface).
 
-  // Filter out file arguments
-  const fileArgs = args.filter(arg => !arg.startsWith('--') && arg !== '-d');
+  // The files are those the LAUNCHER read, by the role of each argument
+  // (SPEC-DBG-SCHEDULER-S1-MARK): the command line is not read a second time
+  // here to find them, so what the flag `--as` took is never a file.
+  const fileArgs = [...route.files];
 
   // Phase 2: Create core components
   startupLog.info('Phase 2: Creating core components', {

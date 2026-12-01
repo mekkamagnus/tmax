@@ -20,14 +20,20 @@ import { defaultSocketPath } from '../core/socket-path.ts';
 import { TmaxClient } from '../client/rpc-client.ts';
 import type { ClientKind } from '../core/contracts/workspace.ts';
 import { parseAsFlag } from './kind-flag.ts';
-import { runTmaxClient } from '../client/cli.ts';
+import { VALUE_FLAGS as CLIENT_VALUE_FLAGS, runTmaxClient } from '../client/cli.ts';
 import { daemonSpawnTarget } from './exec-target.ts';
 import { runStopSequence } from './stop-sequence.ts';
 import { realStopDeps } from './stop-sequence-deps.ts';
 import { main as sweepMain } from '../server/sweep.ts';
 import { readLockRaw } from '../server/lock-file.ts';
 
-export type LauncherRoute = 'embedded' | 'daemon';
+/**
+ * What the launcher decided: `'daemon'` for the --daemon path; or the
+ * single-process editor, with the FILES THE LAUNCHER READ (main.ts opens the
+ * first one): the entry point does not read the command line a second time,
+ * by another rule, to find them (SPEC-DBG-SCHEDULER-S1-MARK).
+ */
+export type LauncherRoute = 'daemon' | { readonly route: 'embedded'; readonly files: readonly string[] };
 
 const SOCKET = defaultSocketPath();
 const LAST_WS_FILE = `${process.env.HOME ?? ''}/.config/tmax/last-workspace`;
@@ -270,6 +276,14 @@ function parseArgs(argv: string[]): ParsedArgs {
 /** The arguments of the client CLI, with the flag of the kind in front when it was given. */
 const withKind = (args: string[], kind: ClientKind | undefined): string[] => kind === undefined ? args : ['--as', kind, ...args];
 
+/**
+ * The options that take a value on a diagnostic route of `tmax`: those of the
+ * two command lines. The launcher hands such a route to the client with the
+ * arguments as they are, and the client reads the flag with these, so that an
+ * argument has the same role on both sides.
+ */
+const DIAGNOSTIC_VALUE_FLAGS: readonly string[] = [...new Set([...LAUNCHER_VALUE_FLAGS, ...CLIENT_VALUE_FLAGS])];
+
 /** Diagnostic one-shot client flags: dispatch straight to tmaxclient with the
  *  ORIGINAL argv (pass-through preserves modifiers --json/--frame/-n). No
  *  auto-start — diagnostics need real state. #47 / BUG-41. */
@@ -330,12 +344,24 @@ async function attachTui(args: string[], kind: ClientKind | undefined): Promise<
  * launcher `exec`'d) and returns the route for the two in-process paths.
  */
 export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
-  // Diagnostic passthrough first, like the bash pre-parse loop.
-  for (const arg of argv) {
-    if (DIAGNOSTIC_FLAGS.has(arg)) {
-      await runTmaxClient(['-s', SOCKET, ...argv]);
-      process.exit(0);
-    }
+  // Diagnostic passthrough first, where the bash pre-parse loop had it. The
+  // command line is read ONCE, by the role of each argument, with the options
+  // of the two command lines: the client reads the flag with the same options
+  // below, so an argument means the same thing to both. (Before, any
+  // diagnostic word anywhere chose this route; SPEC-DBG-SCHEDULER-S1-MARK.)
+  const read = parseAsFlag(argv, DIAGNOSTIC_VALUE_FLAGS);
+  if (!read.ok) {
+    console.error(read.message);
+    process.exit(1);
+  }
+  // An option is an argument that is neither the value of another nor after `--`.
+  const isOption = (index: number): boolean =>
+    !read.values.has(index) && (read.endOfOptions === undefined || index < read.endOfOptions);
+  // A diagnostic word chooses this route only where it is an option: as the
+  // value of an option it is that value, and after `--` it is a file.
+  if (argv.some((arg, index) => DIAGNOSTIC_FLAGS.has(arg) && isOption(index))) {
+    await runTmaxClient(['-s', SOCKET, ...argv], DIAGNOSTIC_VALUE_FLAGS);
+    process.exit(0);
   }
 
   const p = parseArgs(argv);
@@ -437,7 +463,7 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
 
   // No daemon: the single-process embedded editor (emacs-style — the editor
   // IS the process, socket in-process). main.ts takes over.
-  return 'embedded';
+  return { route: 'embedded', files: p.files };
 }
 
 /** Exposed for the launcher unit tests. */

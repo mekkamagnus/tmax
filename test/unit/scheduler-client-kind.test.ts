@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createServer, type Server, type Socket } from "net";
-import { readFileSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { createConnection } from "net";
+import { tmpdir } from "os";
+import { join } from "path";
 import { connectWithTimeout, forceShutdown, testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { createStartedEditor } from "../helpers/editor-fixture.ts";
 import type { Frame } from "../../src/core/contracts/workspace.ts";
@@ -228,23 +231,28 @@ describe("T1: the clients say what they are (CC2 to CC6)", () => {
   test("CC5: the one reader of the flag: every --as is read, the last one wins, and a wrong one is named", async () => {
     // Read inside the test, so that this file loads on code that has no reader of the flag yet.
     const { AS_FLAG_ERROR, parseAsFlag } = await import("../../src/cli/kind-flag.ts");
+    type Accepted = Extract<Awaited<ReturnType<typeof parseAsFlag>>, { ok: true }>;
     const read = (args: string[]) => parseAsFlag(args, ["-e"]);
-    expect(read([])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
-    expect(read(["--as", "human"])).toEqual({ ok: true, kind: "human", consumed: new Set([0, 1]) });
+    /** The answer of the reader for a command line it accepts. */
+    const accepted = (kind: "human" | "agent" | undefined, consumed: number[], values: number[], endOfOptions: number | undefined = undefined): Accepted =>
+      ({ ok: true, kind, consumed: new Set(consumed), values: new Set(values), endOfOptions });
+    expect(read([])).toEqual(accepted(undefined, [], []));
+    expect(read(["--as", "human"])).toEqual(accepted("human", [0, 1], [1]));
     // The last of two right ones wins, and both took their value.
-    expect(read(["--as", "human", "--as", "agent"])).toEqual({ ok: true, kind: "agent", consumed: new Set([0, 1, 2, 3]) });
-    expect(read(["--as", "agent", "--as", "human"])).toEqual({ ok: true, kind: "human", consumed: new Set([0, 1, 2, 3]) });
-    // After `--` nothing is a flag.
-    expect(read(["--", "--as", "dog"])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
-    // The value of a flag that takes one is that value, and not a flag.
-    expect(read(["-e", "--as", "human"])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
+    expect(read(["--as", "human", "--as", "agent"])).toEqual(accepted("agent", [0, 1, 2, 3], [1, 3]));
+    expect(read(["--as", "agent", "--as", "human"])).toEqual(accepted("human", [0, 1, 2, 3], [1, 3]));
+    // After `--` nothing is a flag: the reader says where the options end.
+    expect(read(["--", "--as", "dog"])).toEqual(accepted(undefined, [], [], 0));
+    expect(read(["--as", "human", "--", "--as", "dog"])).toEqual(accepted("human", [0, 1], [1], 2));
+    // The value of a flag that takes one is that value, and not a flag: the reader says which arguments are values.
+    expect(read(["-e", "--as", "human"])).toEqual(accepted(undefined, [], [1]));
     // But the value of a flag is not a flag: what follows it is read as an option again.
     expect(read(["-e", "-e", "--as", "dog"])).toEqual({ ok: false, message: AS_FLAG_ERROR });
     expect(read(["-e", "--", "--as", "dog"])).toEqual({ ok: false, message: AS_FLAG_ERROR });
-    expect(read(["-e", "-e", "--as", "human"])).toEqual({ ok: true, kind: "human", consumed: new Set([2, 3]) });
-    expect(read(["-e", "--", "--as", "human"])).toEqual({ ok: true, kind: "human", consumed: new Set([2, 3]) });
+    expect(read(["-e", "-e", "--as", "human"])).toEqual(accepted("human", [2, 3], [1, 3]));
+    expect(read(["-e", "--", "--as", "human"])).toEqual(accepted("human", [2, 3], [1, 3]));
     // A `--` that is the value of a flag does not end the options.
-    expect(read(["-e", "--", "file.txt"])).toEqual({ ok: true, kind: undefined, consumed: new Set() });
+    expect(read(["-e", "--", "file.txt"])).toEqual(accepted(undefined, [], [1]));
     // A wrong one, wherever it stands, is refused: none, a word that is no kind, another option in its place.
     for (const wrong of [
       ["--as"], ["--as", "dog"], ["--as", "--ping"], ["--as", "HUMAN"], ["--as", "-"],
@@ -415,6 +423,91 @@ describe("T1: the clients say what they are (CC2 to CC6)", () => {
     }
   }, 300_000);
 
+  /** The twelve words that send `tmax` to a diagnostic command, and the five options of the launcher that take a value. */
+  const DIAGNOSTICS = ["--messages", "--last-error", "--backtrace", "--diagnostics", "--status", "--ping", "--frames", "--clients", "--list-buffers", "--server-info", "--capture", "--capture-html"];
+  const LAUNCHER_OPTIONS = ["-e", "-w", "--workspace", "--workspace-kill", "--init-file"];
+
+  test("CC5: on a diagnostic route the client reads the command line of tmax with the options of both, so an --as that is a value stays a value", async () => {
+    // The launcher hands a diagnostic route to the client command line as it is. There the flag is read with
+    // the options of the two command lines: so an `--as` that is the value of an option of the launcher is
+    // that value there too, and no declaration is made. The two options both command lines know are the
+    // controls: they read them the same way already.
+    const standIn = await recordingServer();
+    try {
+      const runLines = async (options: string[]): Promise<void> => {
+        const rows = options.flatMap((option) => DIAGNOSTICS.map((diagnostic) => [option, "--as", "human", diagnostic]));
+        expect(rows.length).toBe(options.length * DIAGNOSTICS.length);
+        for (let index = 0; index < rows.length; index += 6) {
+          await Promise.all(rows.slice(index, index + 6).map((args) => runTmax(args, standIn.socketPath)));
+        }
+      };
+      // The three options only the launcher knows: before the piece the client read `--as human` as a flag
+      // on each of these thirty-six lines, and said a human. Now each line sends its request, and none says a human.
+      await runLines(["-e", "-w", "--init-file"]);
+      expect(standIn.asked.length).toBeGreaterThanOrEqual(36);
+      expect(standIn.asked.filter((request) => request.params.clientKind !== "agent")).toEqual([]);
+      // The two options both command lines know are the controls: the client refuses a value that looks
+      // like a flag for them, as it did before the piece, so no request is made; none says a human.
+      standIn.asked.length = 0;
+      await runLines(["--workspace", "--workspace-kill"]);
+      expect(standIn.asked.filter((request) => request.params.clientKind !== "agent")).toEqual([]);
+
+      // A declaration that stands as a flag is read, after the value: the last one wins, and a wrong one is refused.
+      standIn.asked.length = 0;
+      await runTmax(["--init-file", "--as", "human", "--as", "agent", "--ping"], standIn.socketPath);
+      expect(standIn.asked.map((request) => [request.method, request.params.clientKind])).toEqual([["ping", "agent"]]);
+      standIn.asked.length = 0;
+      await runTmax(["--init-file", "--as", "human", "--as", "human", "--ping"], standIn.socketPath);
+      expect(standIn.asked.map((request) => [request.method, request.params.clientKind])).toEqual([["ping", "human"]]);
+      standIn.asked.length = 0;
+      const wrong = await runTmax(["--init-file", "--as", "human", "--as", "dog", "--ping"], standIn.socketPath);
+      expect([wrong.code, standIn.asked.length]).toEqual([1, 0]);
+    } finally {
+      await standIn.close();
+    }
+  }, 300_000);
+
+  test("CC5: a diagnostic word does not choose the diagnostic route when it is the value of an option, or when it stands after --", async () => {
+    // The route is chosen by the role of each argument, as the launcher reads the rest: a diagnostic word that
+    // is the value of an option is that value, and a word after `--` is a file. The stand-in answers, so the
+    // launcher goes on as it does with a daemon, and each command ends by itself.
+    const standIn = await recordingServer();
+    try {
+      const methodsWith = (...methods: string[]) => standIn.asked.filter((request) => methods.includes(request.method)).map((request) => [request.method, request.params]);
+      // (`-e` is not among these rows: the launcher would ask the daemon to evaluate the word, and the
+      // client picks a diagnostic word out of its own command line by a rule it had before this piece.)
+
+      // A workspace named by the word: the launcher does not run the diagnostic; it goes on to open a
+      // window for that workspace, and the client refuses a name that looks like a flag, as it did before
+      // this piece. (Before the fix these lines printed a status.)
+      for (const option of ["-w", "--workspace"]) {
+        standIn.asked.length = 0;
+        const run = await runTmax([option, "--status", "notes.txt"], standIn.socketPath);
+        expect([option, run.code, /--workspace requires a workspace name argument/.test(run.stderr), methodsWith("status").length]).toEqual([option, 1, true, 0]);
+      }
+
+      // A workspace to kill named by the word: the same refusal.
+      standIn.asked.length = 0;
+      const kill = await runTmax(["--workspace-kill", "--status"], standIn.socketPath);
+      expect([kill.code, /--workspace-kill requires a workspace name argument/.test(kill.stderr), methodsWith("status", "workspace-kill").length]).toEqual([1, true, 0]);
+
+      // An init file named by the word, and a file to open.
+      standIn.asked.length = 0;
+      await runTmax(["--init-file", "--status", "notes.txt"], standIn.socketPath);
+      expect([methodsWith("connect-frame").length, methodsWith("status").length]).toEqual([1, 0]);
+
+      // After `--` the word is a file: the launcher opens the files and a window, and no ping is sent as a
+      // diagnostic. (A file comes before the `--`: the runtime takes a `--` to itself when it is the first
+      // argument of a script.)
+      standIn.asked.length = 0;
+      await runTmax(["notes.txt", "--", "--ping"], standIn.socketPath);
+      const opened = standIn.asked.filter((request) => request.method === "open").map((request) => request.params.filepath);
+      expect([methodsWith("connect-frame").length, opened]).toEqual([1, ["notes.txt"]]);
+    } finally {
+      await standIn.close();
+    }
+  }, 240_000);
+
   test("CC5: help does not come before the flag: a wrong --as stops the command with the code 1, help included", async () => {
     const standIn = await recordingServer();
     try {
@@ -524,4 +617,72 @@ describe("T1: the daemon stores the mark on the frame (CC1)", () => {
     const frame = (server as unknown as { frames: Map<string, Frame> }).frames.get(id);
     expect(frame?.clientKind).toBe("agent");
   });
+});
+
+// ── the single-process editor: no daemon ───────────────────────────────────
+
+/**
+ * Start the real entry with the given arguments in a private folder where there are the given files, with no
+ * daemon (nothing listens on the socket of the run): the launcher hands over to the single-process editor.
+ * Ask the editor, over its own socket, what it has open; then end the editor. The editor leads a process
+ * family of its own, so it is ended whole, whatever happens.
+ */
+const askTheEmbeddedEditor = async (args: string[], files: Record<string, string>): Promise<unknown> => {
+  const folder = mkdtempSync(join(tmpdir(), "sched-embedded-"));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
+  const socketPath = testSocketPath("sched-embedded");
+  const editor = Bun.spawn([BUN, join(REPO, "src/main.ts"), "--dev", ...args], {
+    cwd: folder, stdin: "ignore", stdout: "ignore", stderr: "pipe", detached: true,
+    env: { ...process.env, TMAX_SOCKET: socketPath },
+  });
+  const ended = new Promise<unknown>((resolve) => { editor.exited.then(resolve, resolve); });
+  try {
+    const question = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eval", params: { code: "(list (buffer-name) (buffer-filename) (buffer-text))" } }) + "\n";
+    const ask = (): Promise<unknown> => new Promise((resolve) => {
+      const connection = createConnection(socketPath, () => connection.write(question));
+      let text = "";
+      connection.on("data", (chunk) => {
+        text += chunk.toString();
+        const line = text.split("\n").find((candidate) => candidate.includes('"id":1,'));
+        if (line === undefined) return;
+        connection.destroy();
+        resolve(JSON.parse(line).result);
+      });
+      connection.on("error", () => resolve(undefined));
+      setTimeout(() => { connection.destroy(); resolve(undefined); }, 3_000);
+    });
+    const started = Date.now();
+    while (Date.now() - started < 60_000) {
+      if (existsSync(socketPath)) {
+        // The socket is there a moment before the editor answers its first request.
+        await new Promise((resolve) => setTimeout(resolve, 1_200));
+        const answer = await ask();
+        if (answer !== undefined) return answer;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    throw new Error(`the single-process editor did not answer in 60 seconds (tmax ${args.join(" ")})`);
+  } finally {
+    if (editor.pid !== undefined) {
+      try { process.kill(-editor.pid, "SIGTERM"); } catch { /* the family is gone already */ }
+    }
+    await ended;
+    rmSync(folder, { recursive: true, force: true });
+  }
+};
+
+describe("T1: the single-process editor opens the files the launcher read (CC5)", () => {
+  test("CC5: with no daemon, what the flag took is not a file; the files are taken by their position", async () => {
+    const files = { "notes.txt": "the note\n", "human": "the file whose name is a kind\n" };
+    // The flag and its value are not files.
+    expect(await askTheEmbeddedEditor(["--as", "human", "notes.txt"], files)).toEqual(["notes.txt", "notes.txt", "the note\n"]);
+    expect(await askTheEmbeddedEditor(["--as", "agent", "notes.txt"], files)).toEqual(["notes.txt", "notes.txt", "the note\n"]);
+    // The last of two declarations wins, and both took their value.
+    expect(await askTheEmbeddedEditor(["--as", "human", "--as", "agent", "notes.txt"], files)).toEqual(["notes.txt", "notes.txt", "the note\n"]);
+    // A declaration and no file: the scratch buffer.
+    expect((await askTheEmbeddedEditor(["--as", "human"], files) as unknown[]).slice(0, 2)).toEqual(["*scratch*", null]);
+    // A file that has the name of a kind is a file, by its position.
+    expect(await askTheEmbeddedEditor(["--as", "human", "human"], files)).toEqual(["human", "human", "the file whose name is a kind\n"]);
+    expect(await askTheEmbeddedEditor(["human", "notes.txt"], files)).toEqual(["human", "human", "the file whose name is a kind\n"]);
+  }, 300_000);
 });
