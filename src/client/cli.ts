@@ -43,6 +43,7 @@ Options:
   --backtrace            Show the T-Lisp backtrace from the last error
   --capture              Capture current frame as ANSI (colors preserved)
   --capture-html         Capture current frame as standalone HTML
+  --tab-bar              With --capture or --capture-html: the tab bar on row 0 as the terminal client draws it
   --list-buffers         List all buffers
   --kill-buffer NAME     Kill specific buffer
   --insert TEXT          Insert text at cursor
@@ -107,6 +108,12 @@ Examples:
   let showBacktrace = args.includes('--backtrace');
   let captureAnsi = args.includes('--capture');
   let captureHtml = args.includes('--capture-html');
+  // #411 piece 3: --tab-bar goes with a capture only, and is refused before any connection.
+  const tabBarFlag = args.includes('--tab-bar');
+  if (tabBarFlag && !captureAnsi && !captureHtml) {
+    console.error('Error: --tab-bar requires --capture or --capture-html');
+    process.exit(1);
+  }
   let keyArg: string | undefined;
   let keysArg: string | undefined;
   let commandArg: string | undefined;
@@ -603,7 +610,7 @@ Examples:
     }
   } else if (captureAnsi || captureHtml) {
     const format = captureHtml ? 'html' : 'ansi';
-    const result = await client.sendRequest('capture', { format });
+    const result = await client.sendRequest('capture', tabBarFlag ? { format, tabBar: true } : { format });
     if (captureHtml) {
       process.stdout.write(result.html);
     } else {
