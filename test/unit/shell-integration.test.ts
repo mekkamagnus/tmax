@@ -278,6 +278,14 @@ describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
   const shown = (editor: Editor): string =>
     screen((editor.getEditorState() as unknown as { terminalLines?: string[] }).terminalLines);
 
+  /** Wait until the editor records that the process of a terminal ended. A process that prints one word and exits is not recorded at once on a loaded machine (the full suite runs twenty files at a time), so this waits for the fact, not for a number of milliseconds. */
+  async function untilEnded(editor: Editor, id: string, ms = 15000): Promise<void> {
+    const alive = (): boolean => lisp(editor.getInterpreter().execute(`(shell-alive-p "${id}")`)) !== false;
+    const deadline = Date.now() + ms;
+    while (alive() && Date.now() < deadline) await sleep(25);
+    expect(alive(), `the process of ${id} ended`).toBe(false);
+  }
+
   /** Start the echo process (it prints what it receives, a row for a line) and wait until it says READY. */
   async function echo(editor: Editor): Promise<string> {
     const id = lisp(editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "stty -echo -isig; echo READY; exec cat -vet") "/tmp")'));
@@ -325,8 +333,7 @@ describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
   test("shell-wait waits in an async-let; after the process ended it finds the row the screen keeps and says exited at once", async () => {
     const editor = await createStartedEditor("");
     const id = lisp(editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "printf LAST-WORDS") "/tmp")'));
-    await sleep(700);
-    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${id}")`))).toBe(false);
+    await untilEnded(editor, id);
 
     const began = Date.now();
     const found = await editor.getInterpreter().executeAsync!(
@@ -368,8 +375,7 @@ describe("SPEC-365 — the primitives shell-send-key and shell-wait", () => {
     expect(Date.now() - began).toBeLessThan(2000);
     // A row that is not there, on a process that ended: "exited"; a row it left: found.
     const ended = lisp(editor.getInterpreter().execute('(shell-spawn "/bin/sh" (list "-c" "printf LAST-WORDS") "/tmp")'));
-    await sleep(700);
-    expect(lisp(editor.getInterpreter().execute(`(shell-alive-p "${ended}")`))).toBe(false);
+    await untilEnded(editor, ended);
     const atOnce = Date.now();
     expect(numbers(editor.getInterpreter().execute(`(shell-wait "${ended}" "LAST-WORDS" 20000)`))).toEqual([0, 0]);
     expect(lisp(editor.getInterpreter().execute(`(shell-wait "${ended}" "never-came" 20000)`))).toBe("exited");
