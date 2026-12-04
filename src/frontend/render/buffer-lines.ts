@@ -11,10 +11,11 @@ import {
 } from "./gutter.ts";
 import { computeLayout, renderSeparators, type WindowCell } from "./window-layout.ts";
 import { wikiDisplayActive, transformWikiLine } from "./wiki-display.ts";
-import { computeHighlightSpans } from "../../syntax/highlight-buffer.ts";
+import { computeHighlightSpans, declaredLanguageSpans } from "../../syntax/highlight-buffer.ts";
 import { makeWikiLinkResolver } from "../../syntax/wiki-link-faces.ts";
 import { faceSpansOf } from "../../syntax/faces.ts";
-import { mergeUnderSpans } from "../../render/flash-merge.ts";
+import { languagesOf } from "../../core/contracts/buffer.ts";
+import { mergeFlashSpans, mergeUnderSpans } from "../../render/flash-merge.ts";
 import {
   stringWidth, sliceToVisualWidth, fitToWidth, sliceFromVisualOffset, padAnsiToWidth,
   cursorCellOf, cursorUnitWidth, firstUnitOf, isSgrReset, tokenizeRow, unitStartOf, unitEndOf,
@@ -1222,8 +1223,10 @@ export function renderBufferLines(
 
   // Single-window path (default, most common)
   if (!windows || windows.length <= 1) {
-    // SPEC-423: the faces go under the tokens and the flash.
-    const spans = mergeUnderSpans(highlightSpans, faceSpans);
+    // SPEC-423, piece 2: the lines the buffer declares in a language have the tokens of that
+    // language (they add to the tokens of its file); the faces go under the tokens and the flash.
+    const declared = declaredLanguageSpans(state.bufferLanguages, (n) => getLine(state, n));
+    const spans = mergeUnderSpans(mergeFlashSpans(declared, highlightSpans), faceSpans);
     const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
     const gw = gutterDisplayWidth(getLineCount(state), gutterCfg);
     const cw = Math.max(1, width - gw);
@@ -1305,7 +1308,8 @@ export function renderBufferLines(
     // of another text, and over the faces of the pane they would hide them. (A window carries
     // no file name of its buffer, so a pane cannot make the tokens of its own buffer today.)
     const ownSpans = buf === state.currentBuffer ? highlightSpans : undefined;
-    const paneSpans = mergeUnderSpans(ownSpans, faceSpansOf(win.buffer));
+    // SPEC-423, piece 2: the lines the buffer of the pane declares in a language, whoever is focused.
+    const paneSpans = mergeUnderSpans(mergeFlashSpans(declaredLanguageSpans(languagesOf(buf), (n) => getLineForBuffer(buf, n)), ownSpans), faceSpansOf(win.buffer));
     const cellLines = winWrap
       ? renderSingleWindowWrapped(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,

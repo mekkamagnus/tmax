@@ -12,7 +12,7 @@ import type { TaskEither } from "../../utils/task-either.ts";
 import { MAX_UNDO_LEVELS } from "../../constants/buffer.ts";
 import { Either } from "../../utils/task-either.ts";
 import type { Position, Range, TerminalError, BufferError } from "./primitives.ts";
-import type { TextBuffer } from "./buffer.ts";
+import type { LanguageRange, TextBuffer } from "./buffer.ts";
 
 /**
  * Editor operation result type alias used at effect-composition boundaries.
@@ -288,6 +288,9 @@ export interface EditorState {
   /** SPEC-423: the spans of the ranges of the buffer marked with a face, by the number of their
    * line (merged at render, under the tokens and the flash). */
   faceSpans?: FaceSpans;
+  /** SPEC-423, piece 2: the ranges of lines of the buffer marked with a language (the renderers
+   * give their lines the tokens of that language). */
+  bufferLanguages?: readonly LanguageRange[];
   /** RFC-029 §8.8 ghost text: the dim inline completion at the cursor
    * (single line; rendered after the cursor column on the cursor row). */
   ghostText?: string;

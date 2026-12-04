@@ -56,6 +56,7 @@ import { cloneJsonValue } from '../tlisp/serialization.ts';
 import { createBoolean, createHashmap, createList, createNil, createString } from '../tlisp/values.ts';
 import type { TLispValue } from '../tlisp/types.ts';
 import { faceSpansOf } from '../syntax/faces.ts';
+import { languagesOf } from '../core/contracts/buffer.ts';
 
 // JSON-RPC 2.0 wire shapes are re-exported from rpc/router.ts (typed router
 // boundary — AC5.8). The daemon's per-connection buffer + client record types
@@ -1018,6 +1019,8 @@ export class TmaxServer {
 		      // SPEC-423: the spans of the faces of the buffer THIS frame shows (not those of the
 		      // current buffer of the editor: an inactive frame shows another buffer).
 		      faceSpans: faceSpansOf(frameBuffer),
+		      // SPEC-423, piece 2: the lines the buffer of the frame declares in a language.
+		      bufferLanguages: languagesOf(frameBuffer),
 	    };
 	  }
 
