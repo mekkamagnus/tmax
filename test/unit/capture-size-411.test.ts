@@ -89,8 +89,10 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 const cells = (row: string): string => row.replace(ANSI, "");
 /** The rows of text: every row but the status line. */
 const textRows = (rows: string[]): string[] => rows.slice(0, -1);
-/** The gutter the editor draws before a line: the line number right-aligned in 3, a bar, a space. */
-const gutter = (n: number): string => `${String(n).padStart(3)} │`;
+/** The gutter the editor draws before a line: the line number right-aligned in as many cells as
+ *  the count of the lines of the file has digits (SPEC-423 piece 2: describe.tlisp has more than
+ *  999 lines now, so 4), a bar, a space. */
+const gutter = (n: number): string => `${String(n).padStart(String(FILE_LINES.length - (FILE_LINES[FILE_LINES.length - 1] === "" ? 1 : 0)).length)} │`;
 /** True when a row shows line `n` of the file from its start (the row keeps the line's leading spaces). */
 const showsLineFromStart = (row: string, n: number): boolean =>
   cells(row).trimEnd().startsWith(gutter(n) + FILE_LINES[n - 1]!.slice(0, 12));
@@ -718,8 +720,9 @@ describe("SPEC-411 piece 1: --size WIDTHxHEIGHT for a capture", () => {
     const at160 = cells(wide[4]!).trimEnd();
     expect(showsLineFromStart(at160, 5)).toBe(true);
     expect(at160.length).toBeGreaterThan(at80.length);
-    // Line 5 is 108 characters; at 80 it is cut with "..." before info-forward, at 160 whole.
-    expect(at80).toContain("info...");
+    // Line 5 is 108 characters; at 80 it is cut three cells before the edge of the row, with "..."
+    // (where depends on the width of the gutter: inside the word that stands there), at 160 whole.
+    expect(at80).toBe(`${gutter(5)}${FILE_LINES[4]!.slice(0, 80 - cells(gutter(5)).length - 3)}...`);
     expect(at80).not.toContain("info-forward");
     expect(at160).toContain("info-forward info-open-manual");
     expect(at160).toContain(FILE_LINES[4]!.trimEnd());
