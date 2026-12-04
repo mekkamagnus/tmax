@@ -1226,7 +1226,8 @@ export function renderBufferLines(
     // SPEC-423, piece 2: the lines the buffer declares in a language have the tokens of that
     // language (they add to the tokens of its file); the faces go under the tokens and the flash.
     const declared = declaredLanguageSpans(state.bufferLanguages, (n) => getLine(state, n));
-    const spans = mergeUnderSpans(mergeFlashSpans(declared, highlightSpans), faceSpans);
+    // the tokens of the file come first: on a cell where both begin, the row draws the first
+    const spans = mergeUnderSpans(mergeFlashSpans(highlightSpans, declared), faceSpans);
     const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
     const gw = gutterDisplayWidth(getLineCount(state), gutterCfg);
     const cw = Math.max(1, width - gw);
@@ -1309,7 +1310,7 @@ export function renderBufferLines(
     // no file name of its buffer, so a pane cannot make the tokens of its own buffer today.)
     const ownSpans = buf === state.currentBuffer ? highlightSpans : undefined;
     // SPEC-423, piece 2: the lines the buffer of the pane declares in a language, whoever is focused.
-    const paneSpans = mergeUnderSpans(mergeFlashSpans(declaredLanguageSpans(languagesOf(buf), (n) => getLineForBuffer(buf, n)), ownSpans), faceSpansOf(win.buffer));
+    const paneSpans = mergeUnderSpans(mergeFlashSpans(ownSpans, declaredLanguageSpans(languagesOf(buf), (n) => getLineForBuffer(buf, n))), faceSpansOf(win.buffer));
     const cellLines = winWrap
       ? renderSingleWindowWrapped(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,
