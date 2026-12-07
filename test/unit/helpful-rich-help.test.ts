@@ -2,8 +2,8 @@
  * @file helpful-rich-help.test.ts
  * @description SPEC-113 (#180) — helpful-style rich *Help* layout.
  *   describe-function renders Source (file:line + excerpt), Key bindings,
- *   References, Related, Examples sections; describe-variable renders value +
- *   Source + References. The section data comes from describe-function-data
+ *   Calls, Called by (SPEC-427; References until then), Related, Examples
+ *   sections; describe-variable renders value + Source + References. The section data comes from describe-function-data
  *   (keys/examples/related), help-source-location (file:line + excerpt), and
  *   help-symbol-references (a lightweight source-scan xref).
  *
@@ -97,14 +97,18 @@ test('help-symbol-references returns a non-empty list', async () => {
 
 // ── describe-function rich sections ──────────────────────────────────────
 
-test('describe-function shows Source + References for a T-Lisp defun', async () => {
+test('describe-function shows Source + Calls + Called by for a T-Lisp defun', async () => {
   const { editor, server } = await startedEditor();
   try {
     const txt = helpText(editor, '(describe-function "save-buffer")');
     expect(txt).toContain('save-buffer');
     expect(txt).toContain('— Source —');
     expect(txt).toContain('save.tlisp');
-    expect(txt).toContain('— References —');
+    // SPEC-427 (RFC-052, decision 3): the list of the modules that mention the name leaves the page of a
+    // function; what it calls and what calls it come in its place
+    expect(txt).toContain('— Calls —');
+    expect(txt).toContain('— Called by —');
+    expect(txt).not.toContain('— References —');
   } finally { try { await server.shutdown(); } catch {} }
 }, 30_000);
 

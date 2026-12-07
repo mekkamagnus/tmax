@@ -19,6 +19,7 @@ import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { withoutDocstringsOf429 } from "../helpers/help-pages-429.ts";
+import { withoutCallsOf427 } from "../helpers/help-pages-427.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { spawn as spawnPty, type PTYHandle } from "../../src/core/pty.ts";
 
@@ -308,8 +309,9 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
       // beside its key: it is compared without those lines (`withoutDocstringsOf429`, which checks each one).
       // The entry of `v` is four lines: the key and the first line of its docstring, then three.
       const MODE_PAGES_OF_425 = ["describe-mode (the current mode)"]; // the page of the mode `help` lists no key: it does not change
-      // Since SPEC-426 four pages of a function have another Source section: the definition that runs, and
-      // where it is (a function of TypeScript says so). The rest of each page is the record of main.
+      // Since SPEC-426 a page of a function has another Source section (the definition that runs), and since
+      // SPEC-427 the sections Calls and Called by in the place of the list of the modules: each page of a function
+      // is compared with the record without those two deltas (they are pinned by their own tests)
       const FUNCTION_PAGES_OF_426 = calls.filter(([name]) => name.startsWith("describe-function ")).map(([name]) => name);
       expect(FUNCTION_PAGES_OF_426.length).toBe(4);
       const VARIABLE_PAGES_OF_425 = ["describe-variable help-pages-probe-var (a defvar made for the record)", "describe-variable help-buffer-name (a variable of a module)"];
@@ -318,7 +320,8 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         if (VARIABLE_PAGES_OF_425.includes(name)) continue;
         let text = withoutSpchA(withAnonymousDescribeLines(helpText(fixture.editor)), true);
         if (FUNCTION_PAGES_OF_426.includes(name)) {
-          expect({ name, page: withoutSourceSection(text.split("\n")) }).toEqual({ name, page: withoutSourceSection(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n")) });
+          const recorded = withoutCallsOf427(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false), true);
+          expect({ name, page: withoutSourceSection(withoutCallsOf427(text, false).split("\n")) }).toEqual({ name, page: withoutSourceSection(recorded.split("\n")) });
           continue;
         }
         if (MODE_PAGES_OF_425.includes(name)) text = withoutDocstringsOf429(text.split("\n"), true).join("\n");
@@ -350,7 +353,9 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
             expect(lines.filter((_, i) => i < at || i > at + 4)).toEqual(takenGolden.page.filter((_, i) => i !== oldAt));
             continue;
         }
-        expect({ name, page: text }).toEqual({ name, page: withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false) });
+        // the other pages are the record of main
+        const recorded = withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false);
+        expect({ name, page: text }).toEqual({ name, page: recorded });
       }
     } finally { fixture.dispose(); }
   });
