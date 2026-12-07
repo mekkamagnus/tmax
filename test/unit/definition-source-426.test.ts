@@ -1,0 +1,730 @@
+/**
+ * @file definition-source-426.test.ts
+ * @description #426 / SPEC-426 (RFC-052, phase 3, sections 6.1 and 6.2): the definition that runs.
+ *   The primitive `help-definition-source` answers the text of the defining form of the function a page
+ *   describes, from the same function value as its docstring; the page of a function shows it, and
+ *   says where the definition is; the key `s` opens the text that was loaded in a read-only buffer.
+ *
+ * Two levels, each with its own proof:
+ * 1. THE PRIMITIVE (`help-definition-source`) in an editor with the real core modules, and its walk
+ *    of every module of the tree (M2).
+ * 2. THE PAGE AND THE KEY in the same editor: the text of the *Help* buffer, its faces, and the keys
+ *    through `handleKey`.
+ * The real path (the terminal client in a pseudo-terminal) is `definition-source-426-real.test.ts`.
+ *
+ * The expected text of a definition is never read through the code under test: each test finds it
+ * with a scanner of its own in the file on disk (`formEnd`, `defunIn`).
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import type { Editor } from "../../src/editor/editor.ts";
+import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import type { FaceSpans } from "../../src/core/contracts/editor.ts";
+import type { SourceRevision } from "../../src/tlisp/source-identity.ts";
+
+const REPO = join(import.meta.dir, "../..");
+const CORE = join(REPO, "src/tlisp/core");
+const D = "editor/commands/describe";
+const SOURCE = "— Source —";
+const LIVE = `${SOURCE}  evaluated live; no file holds it`;
+const TYPESCRIPT = `${SOURCE}  a function of TypeScript`;
+
+/** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value
+ *  (a list of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
+const evalRaw = (ed: Editor, form: string): unknown => {
+  const r = ed.getInterpreter().execute(form) as { _tag: "Left" | "Right"; left?: { variant: string; message: string }; right?: { type: string; value?: unknown } };
+  if (r._tag === "Left") return `ERROR ${r.left?.variant}: ${r.left?.message}`;
+  const plain = (v: unknown): unknown => {
+    if (v === null || v === undefined || typeof v !== "object") return v;
+    const x = v as { type?: string; value?: unknown };
+    if (x.type === "list" && Array.isArray(x.value)) return x.value.map(plain);
+    if (x.type === "hashmap" && x.value instanceof Map) return Object.fromEntries([...x.value.entries()].map(([k, v]) => [k, plain(v)]));
+    if (x.type === "nil") return null;
+    if ("value" in x) return x.value;
+    return v;
+  };
+  return plain(r.right);
+};
+/** Type TEXT in the *scratch* buffer, alone (what a person does who clears it and writes a definition). */
+const typeInScratch = (ed: Editor, text: string): void => {
+  executeTlisp(ed, '(buffer-switch "*scratch*")');
+  const last = Number(executeTlisp(ed, "(- (buffer-line-count) 1)").value);
+  if (last > 0 || Number(executeTlisp(ed, "(length (buffer-line 0))").value) > 0) executeTlisp(ed, `(buffer-delete-range 0 0 ${last} (length (buffer-line ${last})))`);
+  executeTlisp(ed, `(buffer-insert-at-position 0 0 ${JSON.stringify(text)})`);
+  expect(bufferText(ed)).toBe(text); // the witness: what will be evaluated is the text, and all of it
+};
+/** An editor with the real core bindings, on a small buffer. */
+const open = async (): Promise<EditorFixture> => createEditorFixture({ initialContent: "one\ntwo\nthree\n", bufferName: "a.txt" });
+const openFixtures: EditorFixture[] = [];
+afterEach(() => { while (openFixtures.length) openFixtures.pop()!.dispose(); });
+const started = async (): Promise<Editor> => {
+  const fixture = await open();
+  openFixtures.push(fixture);
+  return fixture.editor;
+};
+/** The text of the *Help* buffer (it switches to it). */
+const helpText = (ed: Editor): string => String(executeTlisp(ed, '(progn (buffer-switch "*Help*") (buffer-text))').value);
+/** The text of the current buffer. */
+const bufferText = (ed: Editor): string => String(executeTlisp(ed, "(buffer-text)").value);
+const line = (ed: Editor, n: number): string => String(executeTlisp(ed, `(buffer-line ${n})`).value);
+const count = (ed: Editor): number => Number(executeTlisp(ed, "(buffer-line-count)").value);
+const sourceOf = (ed: Editor, name: string): Record<string, unknown> => evalRaw(ed, `(help-definition-source "${name}")`) as Record<string, unknown>;
+
+// ── scanners of the tests: no tokenizer of the interpreter ───────────────
+const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** The offset just after the parenthesis that closes the form opening at OFFSET of TEXT, or -1 when it does not close. */
+const formEnd = (text: string, offset: number): number => {
+  const end = text.length;
+  let depth = 0;
+  let inString = false;
+  let inComment = false;
+  for (let i = offset; i < end; i++) {
+    const c = text[i]!;
+    if (inComment) { if (c === "\n") inComment = false; continue; }
+    if (inString) { if (c === "\\") i++; else if (c === '"') inString = false; continue; }
+    if (c === ";") inComment = true;
+    else if (c === '"') inString = true;
+    else if (c === "(") depth += 1;
+    else if (c === ")") { depth -= 1; if (depth === 0) return i + 1; }
+  }
+  return -1;
+};
+/** The offsets where TEXT has the form `(defun NAME` — in code, not in a string or a comment. */
+const defunStarts = (text: string, name: string): number[] =>
+  [...text.matchAll(new RegExp(`\\(defun\\s+${escapeRe(name)}(?=[\\s()])`, "g"))].map((m) => m.index!).filter((at) => {
+    // the parenthesis is code: the text before it does not hold one more list than it closes inside a string
+    let inString = false;
+    let inComment = false;
+    for (let i = 0; i < at; i++) {
+      const c = text[i]!;
+      if (inComment) { if (c === "\n") inComment = false; }
+      else if (inString) { if (c === "\\") i++; else if (c === '"') inString = false; }
+      else if (c === ";") inComment = true;
+      else if (c === '"') inString = true;
+    }
+    return !inString && !inComment;
+  });
+const lineStarts = (text: string): number[] => { const starts = [0]; for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1); return starts; };
+/** The 1-based line and column of OFFSET in TEXT. */
+const placeOf = (text: string, offset: number): { line: number; column: number } => {
+  const starts = lineStarts(text);
+  let line = 0;
+  while (line + 1 < starts.length && starts[line + 1]! <= offset) line += 1;
+  return { line: line + 1, column: offset - starts[line]! + 1 };
+};
+type Definition = { text: string; line: number; column: number };
+/** The definition of NAME in TEXT as the tests read it themselves: the last `(defun NAME` of the file,
+ *  whole; undefined when the file has none or when its form does not close. */
+const defunIn = (text: string, name: string): Definition => {
+  const starts = defunStarts(text, name);
+  const start = starts.at(-1);
+  if (start === undefined) throw new Error(`no (defun ${name} in the text`);
+  const end = formEnd(text, start);
+  if (end < 0) throw new Error(`the form of ${name} does not close`);
+  return { text: text.slice(start, end), ...placeOf(text, start) };
+};
+const readCore = (path: string): string => readFileSync(join(CORE, path), "utf8");
+type Answer = { origin: string; path?: string; line?: number; column?: number; text?: string; loaded?: string };
+/** Check an answer of `help-definition-source` for a function NAME that a module of the core holds: its
+ *  text is a slice of the file on disk that is one whole form defining NAME, at the line and the column
+ *  it names; nothing later in the file defines NAME again; the text that was loaded is the file. */
+const checkModuleAnswer = (answer: Answer, name: string, what: string): void => {
+  const file = answer.path!;
+  const content = readCore(file);
+  expect({ what, keys: Object.keys(answer).sort() }).toEqual({ what, keys: ["column", "line", "loaded", "origin", "path", "text"] });
+  expect({ what, origin: answer.origin }).toEqual({ what, origin: "core" });
+  const start = lineStarts(content)[answer.line! - 1]! + answer.column! - 1;
+  expect({ what, line: answer.line, startsWith: content.split("\n")[answer.line! - 1]?.slice(answer.column! - 1, answer.column! + 5) }).toEqual({ what, line: answer.line, startsWith: "(defun" });
+  const end = start + answer.text!.length;
+  expect({ what, name, sliceIsTheText: content.slice(start, end) === answer.text, wholeForm: formEnd(content, start) === end, loadedIsTheFile: answer.loaded === content }).toEqual({ what, name, sliceIsTheText: true, wholeForm: true, loadedIsTheFile: true });
+  expect({ what, name, defines: new RegExp(`^\\(defun\\s+${escapeRe(name)}(?=[\\s()])`).test(answer.text!) }).toEqual({ what, name, defines: true });
+  const later = defunStarts(content, name).filter((at) => at >= end);
+  expect({ what, name, laterDefinitions: later.length }).toEqual({ what, name, laterDefinitions: 0 });
+};
+
+describe("SPEC-426 D-1: help-definition-source answers the definition that runs", () => {
+  test("D-1 a function of a loaded module: where the definition is and its whole text", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`); // loads the module of the help
+    const answer = sourceOf(ed, "help-follow") as Answer;
+    checkModuleAnswer(answer, "help-follow", "help-follow");
+    // the text and the place, read from the file by the scanner of the tests
+    const file = readCore("commands/describe.tlisp");
+    const expected = defunIn(file, "help-follow");
+    expect({ path: answer.path, line: answer.line, column: answer.column }).toEqual({ path: "commands/describe.tlisp", line: expected.line, column: expected.column });
+    expect(answer.text).toBe(expected.text);
+    // by the public name of the module, and by the bare name: the same answer
+    expect(sourceOf(ed, "editor/commands/describe/help-follow")).toEqual(answer);
+    // a definition that is not at the first line of its form, and a module under a folder: read with the same scanner
+    checkModuleAnswer(sourceOf(ed, "keymap-set-key") as Answer, "keymap-set-key", "keymap-set-key");
+    checkModuleAnswer(sourceOf(ed, "editor/commands/eval/eval-buffer") as Answer, "eval-buffer", "eval-buffer");
+    expect((sourceOf(ed, "keymap-set-key") as Answer).path).toBe("keymaps.tlisp");
+  });
+
+  test("D-1 a function of TypeScript: the origin alone, and nil for a name that is no function", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    for (const name of ["key-bind", "cursor-move", "editor-quit", "apropos-documentation-search"]) {
+      expect({ name, answer: sourceOf(ed, name) }).toEqual({ name, answer: { origin: "typescript" } });
+    }
+    // the witness: these are functions a page describes, with a signature
+    expect(evalRaw(ed, '(hashmap-get (describe-function-data "key-bind") "name")')).toBe("key-bind");
+    expect(sourceOf(ed, "help-buffer-name")).toBeNull(); // a variable
+    expect(sourceOf(ed, "no-such-name-426")).toBeNull();
+    expect(sourceOf(ed, "defun")).toBeNull(); // a special form: no function value
+  });
+
+  test("D-1 a name that is not a string, a call with no argument and a call with two are errors", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    // the witness: the primitive is there (a builtin, called by its bare name), so the errors below are its own
+    expect(String(evalRaw(ed, '(help-definition-source "help-follow")')).startsWith("ERROR")).toBe(false);
+    for (const call of [`(help-definition-source)`, `(help-definition-source "help-follow" 1)`, `(help-definition-source 42)`, `(help-definition-source 'help-follow)`, `(help-definition-source nil)`]) {
+      const answer = String(evalRaw(ed, call));
+      expect({ call, error: answer.startsWith("ERROR ") }).toEqual({ call, error: true });
+      expect({ call, answer }).not.toMatchObject({ call, answer: "ERROR UndefinedSymbol: Undefined symbol: help-definition-source" });
+    }
+  });
+
+  test("D-1 the page of a function of TypeScript says so, and no text", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "key-bind")`);
+    const text = helpText(ed);
+    const at = text.split("\n").indexOf(TYPESCRIPT);
+    expect(at).toBeGreaterThan(0);
+    // the line of Source, an empty line, and the title of the next section: nothing between
+    expect(text.split("\n").slice(at, at + 2)).toEqual([TYPESCRIPT, ""]);
+    expect(text.split("\n")[at + 2]).toMatch(/^— .*—$/);
+    expect(text.split("\n")[at + 2]).not.toBe("— Source —");
+  });
+
+  test("D-1 a macro value with a definition location answers its form, like a function; without one, nil", async () => {
+    const ed = await started();
+    executeTlisp(ed, '(defmacro probe-426-macro (x) (list (quote +) x 1))');
+    // a macro of today keeps no definition location (RFC-052, 6.5 gives it one): its text was not kept
+    expect(sourceOf(ed, "probe-426-macro")).toBeNull();
+    const macro = (ed.getInterpreter().globalEnv.lookup("probe-426-macro") ?? ed.getInterpreter().builtinsEnv.lookup("probe-426-macro")) as { definitionLocation?: unknown };
+    expect(macro).toBeDefined(); // the witness: the macro value is found under its name
+    const revision: SourceRevision = { identity: { module: "<string>", origin: "string", location: "<string>" }, text: "(defvar probe-426-before 1)\n(defmacro probe-426-macro (x) (list (quote +) x 1))\n" };
+    macro.definitionLocation = { line: 1, column: revision.text.split("\n")[1]!.indexOf("probe-426-macro"), source: revision }; // the token of the name
+    expect(sourceOf(ed, "probe-426-macro")).toEqual({
+      origin: "string",
+      text: "(defmacro probe-426-macro (x) (list (quote +) x 1))",
+      line: 2,
+      column: 1,
+      loaded: revision.text,
+    });
+  });
+});
+
+describe("SPEC-426 D-2: the definition that runs is the one the page shows (6.2, M3)", () => {
+  const LIVE_ONE = '(defun rfc052-live-one (name) "Say hello to NAME." (interactive) (message (concat "Hello " name)))';
+
+  test("D-2 a defun typed in the scratch buffer and evaluated there: its docstring, its whole text, and the line that says no file holds it", async () => {
+    const ed = await started();
+    const typed = `(defvar probe-426-typed-before 1)\n\n${LIVE_ONE}\n\n(message "typed last")\n`;
+    typeInScratch(ed, typed);
+    executeTlisp(ed, "(eval-buffer)");
+    const answer = sourceOf(ed, "rfc052-live-one") as Answer;
+    expect(answer).toEqual({ origin: "string", text: LIVE_ONE, line: 3, column: 1, loaded: typed });
+    executeTlisp(ed, `(${D}/describe-function "rfc052-live-one")`);
+    const text = helpText(ed);
+    const lines = text.split("\n");
+    expect(lines[0]).toBe("Function: rfc052-live-one");
+    expect(lines).toContain("Say hello to NAME.");
+    const at = lines.indexOf(LIVE);
+    expect(at).toBeGreaterThan(0);
+    expect(lines.slice(at, at + 3)).toEqual([LIVE, "", LIVE_ONE]);
+    expect(text).not.toContain("describe.tlisp");
+  });
+
+  test("D-2 a function redefined live (apropos): the docstring and the definition are those of the new definition, and the old text is gone", async () => {
+    const ed = await started();
+    // the page before: the definition of the module
+    executeTlisp(ed, `(${D}/describe-function "apropos")`);
+    const before = helpText(ed);
+    expect(before.split("\n").find((l) => l.startsWith(SOURCE))).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
+    expect(before).toContain("(defun apropos ()");
+    const typed = `(defun apropos () "A docstring written live." (interactive) (message "l"))\n`;
+    typeInScratch(ed, typed);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, `(${D}/describe-function "apropos")`);
+    const text = helpText(ed);
+    const lines = text.split("\n");
+    expect(lines[0]).toBe("Function: apropos");
+    expect(lines).toContain("A docstring written live.");
+    expect(lines).not.toContain("Prompt for a regex and list matching command/function names in *Help*.");
+    const at = lines.indexOf(LIVE);
+    expect(at).toBeGreaterThan(0);
+    expect(lines.slice(at, at + 3)).toEqual([LIVE, "", "(defun apropos () \"A docstring written live.\" (interactive) (message \"l\"))"]);
+    expect(text).not.toContain("apropos--render-empty");
+    expect(text).not.toContain("describe.tlisp");
+  });
+
+  test("D-2 a redefinition without a docstring: the page says there is no documentation, as it does for a function that has none", async () => {
+    const ed = await started();
+    typeInScratch(ed, '(defun apropos () (interactive) (message "l"))\n');
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, `(${D}/describe-function "apropos")`);
+    const lines = helpText(ed).split("\n");
+    // apropos has no entry in the hand-written table: the page says so, as on main for a function without a docstring
+    expect(lines).toContain("No documentation available");
+    expect(lines).not.toContain("Prompt for a regex");
+    expect(lines[lines.indexOf(LIVE) + 2]).toBe('(defun apropos () (interactive) (message "l"))');
+  });
+
+  test("D-2 the answer and the page change no buffer, no mode and no cursor", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    executeTlisp(ed, "(cursor-move 4 2)");
+    const before = [evalRaw(ed, "(buffer-current)"), evalRaw(ed, "(editor-mode)"), evalRaw(ed, "(list (cursor-line) (cursor-column))"), evalRaw(ed, "(buffer-list)"), evalRaw(ed, "(buffer-text)")];
+    for (const call of [`(help-definition-source "help-follow")`, `(help-definition-source "key-bind")`, `(${D}/help-function-text "help-follow")`, `(${D}/help-function-text "no-such-name-426")`]) {
+      expect(String(evalRaw(ed, call)).startsWith("ERROR")).toBe(false);
+      expect([evalRaw(ed, "(buffer-current)"), evalRaw(ed, "(editor-mode)"), evalRaw(ed, "(list (cursor-line) (cursor-column))"), evalRaw(ed, "(buffer-list)"), evalRaw(ed, "(buffer-text)")]).toEqual(before);
+    }
+  });
+});
+
+describe("SPEC-426 D-3 (M2): every function of every module of the tree answers its own definition", () => {
+  test("D-3 the walk: for each exported function and each function only its module defines, the text is the form that defines the name, at the line it names", async () => {
+    const ed = await started();
+    const interp = ed.getInterpreter() as unknown as { builtinsEnv: { lookup: (name: string) => unknown }; moduleRegistry: { listModules: () => { name: string; state: string; exports: Set<string>; env: { bindings: Map<string, { type: string; definitionLocation?: { source?: SourceRevision } }> } }[] } };
+    const walk = (dir: string, out: string[] = []): string[] => {
+      for (const entry of readdirSync(dir).sort()) {
+        const path = join(dir, entry);
+        if (statSync(path).isDirectory()) walk(path, out);
+        else if (path.endsWith(".tlisp")) out.push(path);
+      }
+      return out;
+    };
+    const notLoaded: string[] = [];
+    const modules = new Set<string>();
+    for (const file of walk(CORE)) {
+      const name = readFileSync(file, "utf8").match(/\(\s*defmodule\s+([^\s()]+)/)?.[1];
+      if (name === undefined || modules.has(name)) continue;
+      modules.add(name);
+      const result = ed.getInterpreter().execute(`(require-module "${name}")`) as { _tag: string; left?: { message: string } };
+      if (result._tag !== "Right") notLoaded.push(`${name}: ${result.left?.message}`);
+    }
+    const records = interp.moduleRegistry.listModules().filter((record) => record.state === "loaded");
+    console.log(`D-3: ${modules.size} modules declared under src/tlisp/core, ${records.length} loaded; not loaded: ${JSON.stringify(notLoaded)}`);
+    expect(records.length).toBeGreaterThan(100);
+
+    let exported = 0;
+    let onlyModule = 0;
+    let builtinsWon = 0;
+    let notDescribed = 0;
+    const otherOrigins: string[] = [];
+    const files = new Set<string>();
+    for (const record of records) {
+      for (const [name, value] of record.env.bindings) {
+        if (value.type !== "function" || !value.definitionLocation?.source) continue;
+        const isExported = record.exports.has(name);
+        const answer = sourceOf(ed, isExported ? `${record.name}/${name}` : name) as Answer | null;
+        const what = `${record.name}/${name}`;
+        if (answer?.origin === "typescript") {
+          // a name a function of TypeScript shares: the builtin is found first, for a function only its module defines
+          expect({ what, builtin: interp.builtinsEnv.lookup(name) !== undefined }).toEqual({ what, builtin: true });
+          expect(isExported).toBe(false);
+          builtinsWon++;
+          continue;
+        }
+        if (answer === null) {
+          // not described, and rightly: more than one loaded module defines the name and none exports it, or a
+          // variable of the global chain holds the name (the resolver answers that value)
+          const definers = records.filter((other) => other.env.bindings.get(name)?.type === "function" && !other.exports.has(name)).length;
+          const shadow = (ed.getInterpreter().globalEnv.lookup(name) as { type?: string } | undefined)?.type;
+          expect({ what, reason: definers > 1 || (shadow !== undefined && shadow !== "function") }).toEqual({ what, reason: true });
+          notDescribed++;
+          continue;
+        }
+        if (answer!.origin !== "core") { otherOrigins.push(`${what}: ${answer!.origin}`); continue; }
+        if (answer!.path !== undefined) {
+          // the definition lies in the file of the module, or in the file of another module that defines the same
+          // name when that one is found first (a function only its module defines, by its bare name)
+          checkModuleAnswer(answer!, name, what);
+          files.add(answer!.path!);
+        }
+        if (isExported) exported++;
+        else onlyModule++;
+      }
+    }
+    console.log(`D-3: ${exported} exported functions, ${onlyModule} only their module defines, ${builtinsWon} names a builtin wins, ${notDescribed} not described (defined by more than one module), ${files.size} files`);
+    expect(exported).toBeGreaterThan(1300);
+    expect(onlyModule).toBeGreaterThan(500);
+    expect(otherOrigins).toEqual([]); // the bindings of the editor too are a file that was loaded (keymaps.tlisp)
+  }, 240_000);
+});
+
+describe("SPEC-426 D-4: a function that only its module defines is described (decision 8)", () => {
+  const MODULES = [
+    ["probe-426/a", ["probe-426-exported"], '(defun probe-426-only-in-a (x) "Only in a." (interactive) (+ x 1)) (defun probe-426-shared () "Shared, private in a.") (defun probe-426-exported () "Exported by a.")'],
+    ["probe-426/b", ["probe-426-exported-elsewhere"], '(defun probe-426-shared () "Shared, private in b.") (defun probe-426-exported-elsewhere () "Exported by b.")'],
+  ] as const;
+  const load = (ed: Editor): void => {
+    for (const [name, exports, body] of MODULES) {
+      executeTlisp(ed, `(editor-eval-tlisp ${JSON.stringify(`(defmodule ${name} (export ${exports.join(" ")}) ${body})`)})`);
+    }
+  };
+
+  test("D-4 the help finds it: its page, its docstring, its definition, with the name of its module", async () => {
+    const ed = await started();
+    load(ed);
+    const data = evalRaw(ed, '(describe-function-data "probe-426-only-in-a")') as { name: string; docstring: string; module?: string; signature: string };
+    expect(data).toMatchObject({ name: "probe-426-only-in-a", docstring: "Only in a.", module: "probe-426/a" });
+    expect(data.signature).toBe("probe-426-only-in-a (x) — from module probe-426/a");
+    const answer = sourceOf(ed, "probe-426-only-in-a") as Answer;
+    expect(answer.text).toBe('(defun probe-426-only-in-a (x) "Only in a." (interactive) (+ x 1))');
+    expect(answer.line).toBe(1);
+    executeTlisp(ed, '(describe-function "probe-426-only-in-a")');
+    const lines = helpText(ed).split("\n");
+    // its name is not in brackets in its signature: help-linkify knows the names of the exports only (the names a
+    // page of another function puts in brackets are those of RFC-052, 6.4)
+    expect(lines.slice(0, 3)).toEqual(["Function: probe-426-only-in-a", "", "probe-426-only-in-a (x) — from module probe-426/a"]);
+    expect(lines).toContain("From module: probe-426/a");
+    expect(lines[lines.indexOf(LIVE) + 2]).toBe(answer.text);
+  });
+
+  test("D-4 a key and M-x do not reach it: a command that runs the name fails as before, and the list of M-x does not hold it", async () => {
+    const ed = await started();
+    load(ed);
+    const run = ed.executeCommand("(probe-426-only-in-a 1)") as { _tag?: string; left?: { message: string } };
+    expect({ tag: run?._tag, message: run?.left?.message }).toEqual({ tag: "Left", message: "Undefined symbol: probe-426-only-in-a" });
+    const names = (evalRaw(ed, "(callable-command-details)") as { name: string }[]).map((entry) => entry.name);
+    expect(names).not.toContain("probe-426-only-in-a");
+    expect(names).toContain("probe-426-exported");
+  });
+
+  test("D-4 when two modules define the name and none exports it, it is not described; a function of a module that failed to load is not found", async () => {
+    const ed = await started();
+    load(ed);
+    expect(evalRaw(ed, '(describe-function-data "probe-426-shared")')).toBeNull();
+    expect(sourceOf(ed, "probe-426-shared")).toBeNull();
+    executeTlisp(ed, '(describe-function "probe-426-shared")');
+    expect(helpText(ed)).toBe("Function: probe-426-shared\n\nprobe-426-shared is not defined.");
+    // a module that failed to load is not a loaded module: its functions are not found
+    executeTlisp(ed, '(editor-eval-tlisp "(defmodule probe-426/failed (export probe-426-of-failed) (defun probe-426-of-failed () 1) (undefined-function-426))")');
+    expect(sourceOf(ed, "probe-426-of-failed")).toBeNull();
+  });
+});
+
+describe("SPEC-426 D-5: a file that the editor read names itself", () => {
+  test("D-5 the functions of keymaps.tlisp, which the editor reads as a file: the origin core, its path, its line", async () => {
+    const ed = await started();
+    const answer = sourceOf(ed, "keymap-register") as Answer;
+    const expected = defunIn(readCore("keymaps.tlisp"), "keymap-register");
+    expect({ path: answer.path, line: answer.line, column: answer.column, text: answer.text, loaded: answer.loaded === readCore("keymaps.tlisp") }).toEqual({ path: "keymaps.tlisp", line: expected.line, column: expected.column, text: expected.text, loaded: true });
+    expect(answer.origin).toBe("core");
+    executeTlisp(ed, '(describe-function "keymap-register")');
+    expect(helpText(ed).split("\n")).toContain(`${SOURCE}  keymaps.tlisp:${expected.line}`);
+    // on main this page said nothing of a source: the file was read as a text with no name
+    expect(sourceOf(ed, "key-bind")).toEqual({ origin: "typescript" }); // the witness: a builtin is told apart from these
+  });
+
+  test("D-5 a function of the init file: the origin user, the path of the file, its line", async () => {
+    const home = mkdtempSync(join(tmpdir(), "i426-init-"));
+    const init = join(home, "init.tlisp");
+    writeFileSync(init, `(defvar probe-426-init-var 1)\n(defun probe-426-from-init () "Defined in the init file." (interactive) (message "from init"))\n`);
+    const previous = process.env.HOME;
+    process.env.HOME = home;
+    let fixture: EditorFixture | undefined;
+    try {
+      fixture = await createEditorFixture({ initialContent: "one\n", bufferName: "a.txt", initFilePath: init, start: false });
+      // the mock filesystem of the tests reads no real file: the init file is put into it before the editor starts
+      await fixture.filesystem.writeFile(init, readFileSync(init, "utf8"));
+      await fixture.editor.start();
+      const ed = fixture.editor;
+      expect(evalRaw(ed, "probe-426-init-var")).toBe(1); // the witness: the init file was evaluated
+      const answer = sourceOf(ed, "probe-426-from-init") as Answer;
+      expect(answer).toEqual({ origin: "user", path: init, line: 2, column: 1, text: '(defun probe-426-from-init () "Defined in the init file." (interactive) (message "from init"))', loaded: readFileSync(init, "utf8") });
+      executeTlisp(ed, '(describe-function "probe-426-from-init")');
+      expect(helpText(ed).split("\n")).toContain(`${SOURCE}  ${init}:2`);
+    } finally {
+      fixture?.dispose();
+      if (previous !== undefined) process.env.HOME = previous;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("SPEC-426 D-6: the page of a function", () => {
+  test("D-6 the page of help-follow: the line of Source with the file and the line, then the whole definition", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    const text = helpText(ed);
+    const expected = defunIn(readCore("commands/describe.tlisp"), "help-follow");
+    // every line of the page, read by itself: the docstring, the binding, the module, the source, the sections
+    expect(text).toBe([
+      "Function: help-follow",
+      "",
+      "[help-follow] () — from module editor/commands/describe",
+      "",
+      "Describe the symbol at point in *Help* and push onto history.",
+      "Bound to RET in help-mode.",
+      "",
+      "From module: editor/commands/describe",
+      "",
+      `${SOURCE}  commands/describe.tlisp:${expected.line}`,
+      "",
+      ...expected.text.split("\n"),
+      "",
+      "— Key bindings —",
+      "Enter",
+      "",
+      "— References —",
+      "editor/commands/describe",
+    ].join("\n"));
+    // and the same text for a program
+    expect(evalRaw(ed, "(help-function-text \"help-follow\")")).toBe(text);
+  });
+
+  test("D-6 a long definition is not cut at six lines: the last line of the definition is on the page", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-variable-page-fit")`);
+    const expected = defunIn(readCore("commands/describe.tlisp"), "help-variable-page-fit");
+    expect(expected.text.split("\n").length).toBeGreaterThan(7); // the witness: the excerpt of main stopped at six lines
+    const lines = helpText(ed).split("\n");
+    const at = lines.indexOf(`${SOURCE}  commands/describe.tlisp:${expected.line}`);
+    expect(lines.slice(at + 2, at + 2 + expected.text.split("\n").length)).toEqual(expected.text.split("\n"));
+  });
+});
+
+describe("SPEC-426 D-7: the faces of the line of Source", () => {
+  const HEADING = { bold: true };
+  const PATH = { fg: "#61afef", underline: true };
+  const spansOf = (editor: Editor): FaceSpans => {
+    const spans = (editor.getState() as { faceSpans?: FaceSpans }).faceSpans;
+    if (!spans) throw new Error("the state of the editor has no faceSpans");
+    return spans;
+  };
+  const styleAt = (spans: FaceSpans, line: number, column: number): unknown => spans[line]?.find((s) => s.start <= column && column < s.end)?.style;
+
+  test("D-7 a definition a module holds: the title of the line is bold, the path and the line number blue and underlined, the spaces between and the definition without a face", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    const spans = spansOf(ed);
+    const n = count(ed);
+    const at = Array.from({ length: n }, (_, i) => i).find((i) => line(ed, i).startsWith(`${SOURCE}  `))!;
+    const text = line(ed, at);
+    expect(text).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
+    expect(text.slice(12)).toMatch(/^commands\/describe\.tlisp:\d+$/);
+    expect([0, 9].map((c) => styleAt(spans, at, c))).toEqual([HEADING, HEADING]);
+    expect([10, 11].map((c) => styleAt(spans, at, c))).toEqual([undefined, undefined]);
+    expect([12, text.length - 1].map((c) => styleAt(spans, at, c))).toEqual([PATH, PATH]);
+    // the definition and the lines around it have no face
+    for (let i = at + 1; i < n; i++) {
+      if (line(ed, i) === "— Key bindings —") break;
+      expect({ line: i, spans: spans[i] ?? [] }).toEqual({ line: i, spans: [] });
+    }
+  });
+
+  test("D-7 a definition made live and a function of TypeScript: the title is bold; the words after it have no face", async () => {
+    const ed = await started();
+    typeInScratch(ed, "(defun rfc052-live-two () 1)\n");
+    executeTlisp(ed, "(eval-buffer)");
+    for (const [name, sourceLine] of [["rfc052-live-two", LIVE], ["key-bind", TYPESCRIPT]] as const) {
+      executeTlisp(ed, `(${D}/describe-function "${name}")`);
+      const spans = spansOf(ed);
+      const at = Array.from({ length: count(ed) }, (_, i) => i).find((i) => line(ed, i) === sourceLine)!;
+      expect(at).toBeGreaterThan(0);
+      expect([0, 9].map((c) => styleAt(spans, at, c))).toEqual([HEADING, HEADING]);
+      expect(spans[at]!.filter((s) => s.start >= 10)).toEqual([]);
+    }
+  });
+
+  test("D-7 a page of a variable keeps its faces: the title of Source on a line of its own, the path under it", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    executeTlisp(ed, `(${D}/describe-variable "help-buffer-name")`);
+    const spans = spansOf(ed);
+    const source = Array.from({ length: count(ed) }, (_, i) => i).find((i) => line(ed, i) === SOURCE)!;
+    expect(source).toBeGreaterThan(0);
+    expect(styleAt(spans, source, 0)).toEqual(HEADING);
+    expect(styleAt(spans, source + 1, 0)).toEqual(PATH);
+    // the same page shown again from the history has the faces of the function page
+    executeTlisp(ed, "(cursor-move 0 0)");
+    await ed.handleKey("l");
+    expect(line(ed, 0)).toBe("Function: help-follow");
+    const at = Array.from({ length: count(ed) }, (_, i) => i).find((i) => line(ed, i).startsWith(`${SOURCE}  `))!;
+    expect([styleAt(spansOf(ed), at, 0), styleAt(spansOf(ed), at, 12)]).toEqual([HEADING, PATH]);
+  });
+});
+
+describe("SPEC-426 D-8: the key s (decision 1, M10)", () => {
+  test("D-8 on the page of help-follow: a read-only buffer with the text that was loaded, the cursor on the definition", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    executeTlisp(ed, "(cursor-move 4 3)");
+    expect(evalRaw(ed, "(buffer-list)")).not.toContain("*Source: commands/describe.tlisp*");
+    const answer = await ed.handleKey("s");
+    expect(String(answer)).not.toContain("ERROR");
+    const expected = defunIn(readCore("commands/describe.tlisp"), "help-follow");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+    expect(evalRaw(ed, "(buffer-read-only-p)")).toBe(true);
+    expect(evalRaw(ed, "(buffer-read-only-p \"*Source: commands/describe.tlisp*\")")).toBe(true);
+    expect(evalRaw(ed, "(major-mode-get)")).toBe("help-source");
+    expect(evalRaw(ed, "(editor-mode)")).toBe("normal");
+    expect([evalRaw(ed, "(cursor-line)"), evalRaw(ed, "(cursor-column)")]).toEqual([expected.line - 1, expected.column - 1]);
+    expect(evalRaw(ed, "(viewport-top-get)")).toBe(expected.line - 1); // the definition is the first line of the window
+    expect(evalRaw(ed, "(buffer-filename)")).toBeNull(); // the buffer has no file: s never opens the file on disk
+    const text = bufferText(ed);
+    expect(text).toBe(readCore("commands/describe.tlisp"));
+    expect(text.split("\n")[expected.line - 1]).toBe(expected.text.split("\n")[0]);
+    // read-only: the keys of editing change nothing, in the normal mode and in the insert mode
+    for (const key of ["x", "d", "d", "p", "J", "r", "z", ">", ">"]) await ed.handleKey(key);
+    expect({ buffer: evalRaw(ed, "(buffer-current)"), mode: evalRaw(ed, "(editor-mode)") }).toEqual({ buffer: "*Source: commands/describe.tlisp*", mode: "normal" });
+    expect(bufferText(ed)).toBe(text);
+    await ed.handleKey("i");
+    expect(evalRaw(ed, "(editor-mode)")).toBe("insert"); // the witness: the editor is in the insert mode
+    for (const ch of "typed into a read-only buffer") await ed.handleKey(ch);
+    await ed.handleKey("Escape"); // the insert mode leaves to the normal mode: the buffer is still the source
+    expect({ buffer: evalRaw(ed, "(buffer-current)"), text: bufferText(ed) }).toEqual({ buffer: "*Source: commands/describe.tlisp*", text });
+  });
+
+  test("D-8 q in the source buffer returns to the page, the cursor where it was", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    executeTlisp(ed, "(cursor-move 4 5)");
+    expect(evalRaw(ed, "(list (cursor-line) (cursor-column))")).toEqual([4, 5]); // the witness: the cursor is where the test put it
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+    await ed.handleKey("q");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+    expect(evalRaw(ed, "(major-mode-get)")).toBe("help");
+    expect([evalRaw(ed, "(cursor-line)"), evalRaw(ed, "(cursor-column)")]).toEqual([4, 5]);
+    expect(evalRaw(ed, "(viewport-top-get)")).toBe(0); // the page is shown from its first line, as it was
+    expect(line(ed, 0)).toBe("Function: help-follow");
+    // Escape does the same
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+    await ed.handleKey("Escape");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+    // and from the page, q leaves the help as before: for the buffer the help was opened from
+    await ed.handleKey("q");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("a.txt");
+  });
+
+  test("D-8 s again on another function of the same module: the same buffer, not a second one, the cursor on that definition", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    await ed.handleKey("s");
+    await ed.handleKey("q");
+    executeTlisp(ed, `(${D}/describe-function "help-list-section")`);
+    await ed.handleKey("s");
+    const expected = defunIn(readCore("commands/describe.tlisp"), "help-list-section");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+    expect([evalRaw(ed, "(cursor-line)"), evalRaw(ed, "(cursor-column)")]).toEqual([expected.line - 1, expected.column - 1]);
+    expect((evalRaw(ed, "(buffer-list)") as string[]).filter((name) => name.startsWith("*Source:"))).toEqual(["*Source: commands/describe.tlisp*"]);
+    expect(bufferText(ed)).toBe(readCore("commands/describe.tlisp"));
+  });
+
+  test("D-8 on the page of a definition made live: a buffer with the whole text that was evaluated, the cursor on the definition", async () => {
+    const ed = await started();
+    const typed = `(defvar probe-426-before 1)\n(defun rfc052-live-three () "Made live." (interactive) (message "three"))\n(message "last")\n`;
+    typeInScratch(ed, typed);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "rfc052-live-three")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live*");
+    expect(evalRaw(ed, "(buffer-read-only-p)")).toBe(true);
+    expect(evalRaw(ed, "(major-mode-get)")).toBe("help-source");
+    expect([evalRaw(ed, "(cursor-line)"), evalRaw(ed, "(cursor-column)")]).toEqual([1, 0]);
+    expect(bufferText(ed)).toBe(typed);
+    expect(evalRaw(ed, "(buffer-filename)")).toBeNull();
+    // another live definition: the same buffer, the other text
+    executeTlisp(ed, '(editor-eval-tlisp "(defun rfc052-live-four () \\"Also live.\\")")');
+    executeTlisp(ed, '(describe-function "rfc052-live-four")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live*");
+    expect(bufferText(ed)).toBe('(defun rfc052-live-four () "Also live.")');
+    expect([evalRaw(ed, "(cursor-line)"), evalRaw(ed, "(cursor-column)")]).toEqual([0, 0]);
+    await ed.handleKey("q");
+    expect(line(ed, 0)).toBe("Function: rfc052-live-four");
+  });
+
+  test("D-8 where s opens nothing: a function of TypeScript, a name that is not defined, and the pages of the other tools — a message, and the buffer stays", async () => {
+    const ed = await started();
+    const status = (): string => String(ed.getState().statusMessage ?? "");
+    const pages: [string, string, string][] = [
+      ["a function of TypeScript", `(${D}/describe-function "key-bind")`, "No text to open for key-bind: it is a function of TypeScript"],
+      ["a name that is not defined", `(${D}/describe-function "no-such-name-426")`, "No text to open for no-such-name-426: the editor kept no definition of it"],
+      ["a special form", `(${D}/describe-function "defun")`, "No text to open for defun: the editor kept no definition of it"],
+      ["a variable", `(${D}/describe-variable "help-buffer-name")`, "This page has no definition of a function: s opens the text that was loaded"],
+      ["a key", `(${D}/describe-key "j")`, "This page has no definition of a function: s opens the text that was loaded"],
+      ["a mode", `(${D}/describe-mode "help")`, "This page has no definition of a function: s opens the text that was loaded"],
+      ["apropos", `(${D}/apropos-run "window")`, "This page has no definition of a function: s opens the text that was loaded"],
+    ];
+    for (const [page, show, message] of pages) {
+      executeTlisp(ed, show);
+      const before = [evalRaw(ed, "(buffer-current)"), evalRaw(ed, "(buffer-list)"), bufferText(ed), evalRaw(ed, "(list (cursor-line) (cursor-column))")];
+      await ed.handleKey("s");
+      expect({ page, buffer: evalRaw(ed, "(buffer-current)"), status: status() }).toEqual({ page, buffer: before[0], status: message });
+      expect([evalRaw(ed, "(buffer-list)"), bufferText(ed), evalRaw(ed, "(list (cursor-line) (cursor-column))")]).toEqual(before.slice(1));
+    }
+    expect((evalRaw(ed, "(buffer-list)") as string[]).filter((name) => name.startsWith("*Source:"))).toEqual([]);
+  });
+
+  test("D-8 a page come back by l and r gives s that page; a page of another tool after a function page gives s nothing", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    executeTlisp(ed, `(${D}/describe-function "key-bind")`); // a function of TypeScript: s opens nothing
+    executeTlisp(ed, `(${D}/describe-variable "help-buffer-name")`);
+    await ed.handleKey("s"); // on the page of the variable
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+    await ed.handleKey("l"); // the page of key-bind
+    expect(line(ed, 0)).toBe("Function: key-bind");
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+    await ed.handleKey("l"); // the page of help-follow
+    expect(line(ed, 0)).toBe("Function: help-follow");
+    const before = evalRaw(ed, "(editor/commands/describe/help-history-length)");
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+    expect(count(ed)).toBe(readCore("commands/describe.tlisp").split("\n").length);
+    await ed.handleKey("q");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+    expect(evalRaw(ed, "(editor/commands/describe/help-history-length)")).toBe(before); // s adds no page to the history
+    await ed.handleKey("r"); // forward: the page of key-bind again
+    expect(line(ed, 0)).toBe("Function: key-bind");
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+  });
+
+  test("D-8 the two commands of the key are commands of M-x with a docstring; the mode of the source buffer is registered", async () => {
+    const ed = await started();
+    const names = (evalRaw(ed, "(callable-command-details t)") as { name: string; documentation: string }[]).filter((entry) => entry.name.startsWith("help-view-source") || entry.name.startsWith("help-source-bury"));
+    expect(names.map((entry) => [entry.name, entry.documentation.length > 0])).toEqual([["help-source-bury", true], ["help-view-source", true]]);
+    expect(evalRaw(ed, '(member "help-source" (major-mode-list))')).not.toBeNull();
+    expect(evalRaw(ed, '(major-mode-description "help-source")')).toBe("Read-only text that was loaded, opened by s in the help — q or Escape returns to the page");
+  });
+});
+
+describe("SPEC-426 D-10: the page of a mode has the entries of the keys this spec binds", () => {
+  test("D-10 on the page of the current mode: s, q and Escape for the help-source mode, each with the docstring of its command", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`); // the page of a mode names the major mode of the buffer shown: *Help*, as in the record of main
+    executeTlisp(ed, `(${D}/describe-mode)`);
+    const lines = helpText(ed).split("\n");
+    /** The entry of a key on the page of a mode, as the page writes it: the key, its command in brackets and the first
+     *  line of the docstring of the command on one line; then the other lines of that docstring. */
+    const entryOf = (key: string, command: string): string[] => {
+      const doc = String(evalRaw(ed, `(documentation '${command})`));
+      expect(doc).not.toContain("No documentation"); // the witness: the command has a docstring
+      return [`${key}  →  [(${command})]  ; ${doc.split("\n")[0]}`, ...doc.split("\n").slice(1)];
+    };
+    for (const [key, command] of [["s", "help-view-source"], ["q", "help-source-bury"], ["Escape", "help-source-bury"]] as const) {
+      const entry = entryOf(key, command);
+      const at = lines.indexOf(entry[0]!);
+      expect({ key, found: at >= 0 }).toEqual({ key, found: true });
+      expect({ key, entry: lines.slice(at, at + entry.length) }).toEqual({ key, entry });
+      // the entry ends where the next key begins: the line after it is the line of another key
+      expect({ key, next: lines[at + entry.length] }).toMatchObject({ key, next: expect.stringMatching(/^\S.*  →  \[/) });
+    }
+    // the keys `s` that were on the page of main are still there: the search of the man page, and the substitute of the normal mode
+    expect(lines.some((l) => l.startsWith("s  →  [(man-search)]  ; "))).toBe(true);
+    expect(lines.some((l) => l.startsWith("s  →  [(progn (vim-delete-char"))).toBe(true);
+  });
+});
