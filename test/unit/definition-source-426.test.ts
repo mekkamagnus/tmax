@@ -795,17 +795,18 @@ describe("SPEC-426 D-7: the definition is code: no face, and no reference to fol
     return spans;
   };
   const styleAt = (spans: FaceSpans, n: number, column: number): unknown => spans[n]?.find((s) => s.start <= column && column < s.end)?.style;
-  /** The lines of the definition on the page: the line of Source is the one that begins with the title of Source, that an
-   *  empty line follows and that the first line of the definition follows; the page can hold the words of the title in a
-   *  docstring. Exactly one line is that line. */
+  /** The lines of the definition on the page, found by the scanner of the tests: the LAST block of lines equal to the text of
+   *  the definition (the docstring of the page is above it and can hold the same words; it cannot hold the whole definition,
+   *  which contains it). The line of Source is the second line before the block. */
   const definitionOnPage = (ed: Editor, text: string): { first: number; last: number; source: number } => {
     const lines = helpText(ed).split("\n");
     const wanted = text.split("\n");
-    const sources = lines.flatMap((l, i) => (l.startsWith("— Source —  ") && lines[i + 1] === "" && lines[i + 2] === wanted[0] ? [i] : []));
-    expect(sources.length).toBe(1);
-    const source = sources[0]!;
-    expect(lines.slice(source + 2, source + 2 + wanted.length)).toEqual(wanted); // the witness: the definition is whole on the page, where this reads it
-    return { first: source + 2, last: source + 1 + wanted.length, source };
+    const blocks = lines.flatMap((_, i) => ((lines.slice(i, i + wanted.length) as string[]).join("\n") === text ? [i] : []));
+    expect(blocks.length).toBeGreaterThanOrEqual(1);
+    const first = blocks.at(-1)!;
+    expect(lines[first - 1]).toBe(""); // the witness: an empty line, then the definition whole, where this reads it
+    expect(lines[first - 2]).toMatch(/^— Source —/);
+    return { first, last: first + wanted.length - 1, source: first - 2 };
   };
 
   test("D-7 a definition with a name in brackets in its docstring (help-detect-references): no face on its lines, and Tab does not stop in it", async () => {
@@ -1004,5 +1005,104 @@ describe("SPEC-426 D-8: what s opens is what the page was written from, and s wr
     executeTlisp(ed, '(major-mode-set "help-source")');
     const buried = evalRaw(ed, "(editor/commands/describe/help-source-bury)") as unknown;
     expect({ buried, buffer: evalRaw(ed, "(buffer-current)") }).toEqual({ buried: "*Source: evaluated live* <3>", buffer: "*Help*" });
+  });
+});
+
+// ── After the second verdict (GRADE/426/round-2/grade.md): each text goes to the buffer of its own name; the lines of the
+// definition are counted when the page is composed, never looked for in its text ──
+
+describe("SPEC-426 D-7 and D-8, after the second verdict", () => {
+  const HEADING = { bold: true };
+  const LINK = { fg: "#61afef" };
+  const PATH = { fg: "#61afef", underline: true };
+  const spansOf = (editor: Editor): FaceSpans => {
+    const spans = (editor.getState() as { faceSpans?: FaceSpans }).faceSpans;
+    if (!spans) throw new Error("the state of the editor has no faceSpans");
+    return spans;
+  };
+  const styleAt = (spans: FaceSpans, n: number, column: number): unknown => spans[n]?.find((s) => s.start <= column && column < s.end)?.style;
+  const sourceBuffers = (ed: Editor): string[] => (evalRaw(ed, "(buffer-list)") as string[]).filter((name) => name.startsWith("*Source:")).sort();
+  const LIVE_PAGE = '(defun zz-426-between () "Made live." (interactive) (message "live"))';
+
+  test("D-7 a docstring that quotes the line of Source, an empty line and the first line of its own definition: the definition is still the one without a face", async () => {
+    const ed = await started();
+    const QUOTING = '(defun zz-426-quoting () "Example:\n— Source —  evaluated live; no file holds it\n\n(defun zz-426-quoting ()\n[a-name]\nend."\n  1)';
+    typeInScratch(ed, `${QUOTING}\n`);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "zz-426-quoting")');
+    const lines = helpText(ed).split("\n");
+    const text = QUOTING.split("\n");
+    // the definition is the LAST block of its lines on the page: the docstring of the page is above it and holds the same words
+    const blocks = lines.flatMap((_, i) => ((lines.slice(i, i + text.length) as string[]).join("\n") === QUOTING ? [i] : []));
+    expect(blocks.length).toBeGreaterThanOrEqual(1);
+    const first = blocks.at(-1)!;
+    const last = first + text.length - 1;
+    expect(lines.slice(first, last + 1)).toEqual(text);
+    // the docstring of the page, above, holds the words of the line of Source, an empty line and the first line of the definition
+    const quoted = lines.slice(0, first - 2);
+    const quotedRow = quoted.indexOf("— Source —  evaluated live; no file holds it");
+    expect({ quotedRow, next: quoted[quotedRow + 1], next2: quoted[quotedRow + 2], before: quotedRow < first - 2 }).toEqual({ quotedRow, next: "", next2: "(defun [zz-426-quoting] ()", before: true }); // the name in the docstring is a link
+    // the real line of Source is the one before the definition
+    expect(lines[first - 2]).toBe("— Source —  evaluated live; no file holds it");
+    expect(lines[first - 1]).toBe("");
+    const spans = spansOf(ed);
+    for (let n = first; n <= last; n++) expect({ line: n, text: lines[n], spans: spans[n] ?? [] }).toEqual({ line: n, text: lines[n], spans: [] });
+    // in the docstring of the page the same words are prose, with the faces of the page
+    expect(styleAt(spans, quotedRow, 0)).toEqual(HEADING);
+    expect(styleAt(spans, quotedRow + 3, 0)).toEqual(LINK); // [a-name] in the docstring
+    expect(styleAt(spans, first + 2, 0)).toBeUndefined(); // [a-name] in the definition
+    expect(styleAt(spans, first - 2, 0)).toEqual(HEADING);
+    // and Tab does not stop inside the definition
+    executeTlisp(ed, `(cursor-move ${quotedRow + 3} 0)`);
+    await ed.handleKey("Tab");
+    const next = evalRaw(ed, "(cursor-line)") as number;
+    expect({ next, inTheDefinition: first <= next && next <= last }).toEqual({ next, inTheDefinition: false });
+  });
+
+  test("D-8 between sources: each text goes to the buffer of its own name, and each is written again there", async () => {
+    const ed = await started();
+    const typed = `(defvar zz-426-first 1)\n${LIVE_PAGE}\n`;
+    const open = async (name: string): Promise<string> => {
+      await ed.handleKey("s");
+      const current = String(evalRaw(ed, "(buffer-current)"));
+      const text = bufferText(ed);
+      await ed.handleKey("q");
+      return `${current}\n${text}`;
+    };
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    const moduleText = readCore("commands/describe.tlisp");
+    expect(await open("help-follow")).toBe(`*Source: commands/describe.tlisp*\n${moduleText}`);
+    typeInScratch(ed, typed);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "zz-426-between")');
+    // the live text does not go into the buffer of the module, which keeps its own name and its text
+    expect(await open("zz-426-between")).toBe(`*Source: evaluated live*\n${typed}`);
+    // back on the page of the module: its buffer again, not a numbered one
+    executeTlisp(ed, "(cursor-move 0 0)");
+    await ed.handleKey("l");
+    expect(line(ed, 0)).toBe("Function: help-follow");
+    expect(await open("help-follow")).toBe(`*Source: commands/describe.tlisp*\n${moduleText}`);
+    // a second module, then the live text again: each under its own name
+    executeTlisp(ed, `(${D}/describe-function "keymap-register")`);
+    expect(await open("keymap-register")).toBe(`*Source: keymaps.tlisp*\n${readCore("keymaps.tlisp")}`);
+    executeTlisp(ed, '(describe-function "zz-426-between")');
+    expect(await open("zz-426-between")).toBe(`*Source: evaluated live*\n${typed}`);
+    expect(sourceBuffers(ed)).toEqual(["*Source: commands/describe.tlisp*", "*Source: evaluated live*", "*Source: keymaps.tlisp*"]);
+  });
+
+  test("D-2 a definition a macro writes: its page shows the call of the macro as the definition, and s opens the text that holds it", async () => {
+    const ed = await started();
+    const typed = '(defmacro probe-426-define (name)\n  (list (quote defun) name (list) (list (quote message) "made by a macro")))\n\n(probe-426-define probe-426-made)\n';
+    typeInScratch(ed, typed);
+    executeTlisp(ed, "(eval-buffer)");
+    expect(evalRaw(ed, "(probe-426-made)")).toBe("made by a macro"); // the witness: the macro defined a function that runs
+    const answer = sourceOf(ed, "probe-426-made") as Answer;
+    expect({ origin: answer.origin, text: answer.text, line: answer.line, column: answer.column }).toEqual({ origin: "string", text: "(probe-426-define probe-426-made)", line: 4, column: 1 });
+    expect(answer.loaded).toBe(typed);
+    executeTlisp(ed, '(describe-function "probe-426-made")');
+    const lines = helpText(ed).split("\n");
+    expect(lines[lines.indexOf(LIVE) + 2]).toBe("(probe-426-define probe-426-made)");
+    await ed.handleKey("s");
+    expect({ buffer: evalRaw(ed, "(buffer-current)"), text: bufferText(ed), cursor: evalRaw(ed, "(cursor-line)") }).toEqual({ buffer: "*Source: evaluated live*", text: typed, cursor: 3 });
   });
 });
