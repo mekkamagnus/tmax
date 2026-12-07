@@ -724,14 +724,13 @@ opened the source of a definition: q puts it back.")
 opened the source of a definition: q shows the page from that line again.")
 
 (defun help-source-write (text)
-      "Replace the content of the current buffer with TEXT. A delete on an empty
+  "Replace the content of the current buffer with TEXT. A delete on an empty
 line is out of bounds, so an empty buffer is left alone."
-  (progn
-    (let ((last (- (buffer-line-count) 1)))
-      (if (and (= last 0) (= (length (buffer-line 0)) 0))
-        nil
-        (buffer-delete-range 0 0 last (length (buffer-line last)))))
-    (buffer-insert-at-position 0 0 text)))
+  (let ((last (- (buffer-line-count) 1)))
+    (if (and (= last 0) (= (length (buffer-line 0)) 0))
+      nil
+      (buffer-delete-range 0 0 last (length (buffer-line last)))))
+  (buffer-insert-at-position 0 0 text))
 
 (defun help-view-source ()
   "In *Help*, on the page of a function: open a read-only buffer with the text
