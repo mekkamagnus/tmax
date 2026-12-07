@@ -18,6 +18,9 @@
  * - the editor's `keyMappings` map (key → KeyMapping[]),
  * - the editor's `resolveCallable(name)` callable resolver (returns the
  *   function value + module origin for a command name), and
+ *   `resolveDefined(name)` (the same, then a function that only one loaded module
+ *   defines: what a page of the help describes, RFC-052 decision 8), the parsed
+ *   forms of a revision (`parsedRevision`, RFC-052 6.4), and
  * - the editor's `collectVisibleGlobalBindings()` snapshot (the variable
  *   environment chain, used by `describe-variable`).
  *
@@ -33,13 +36,15 @@
  */
 
 import type { TLispValue, TLispFunctionImpl, TLispFunction, TLispEnvironment } from "../../tlisp/types.ts";
-import { createNil, createString, createList, createHashmap } from "../../tlisp/values.ts";
+import { createNil, createBoolean, createString, createList, createHashmap } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
 import type { KeyMapping } from "../key-resolution.ts";
 import { getDocumentation, formatDocumentation } from "./documentation.ts";
 import type { ModuleRecord } from "../../tlisp/module-registry.ts";
+import type { SourceRevision } from "../../tlisp/source-identity.ts";
+import { scanCalls, type ScannedCalls } from "../../tlisp/call-scan.ts";
 import { stringWidth } from "../../frontend/render/width.ts";
 
 /** The most elements of a list or a hashmap that `formatValue` writes, and the most levels it goes down. */
@@ -152,6 +157,12 @@ export interface DescribeOpsAccess {
   getKeyMappings: () => Map<string, KeyMapping[]>;
   /** Resolve a command/function NAME to its function value + module origin. */
   resolveCallable: (name: string) => ResolvedCallable | undefined;
+  /** The function a page of the help describes (RFC-052, decision 8): what `resolveCallable`
+   *  finds, then a function that only one loaded module defines and does not export. */
+  resolveDefined: (name: string) => ResolvedCallable | undefined;
+  /** The forms of a revision, through the cache of the parser (RFC-052, 6.4): undefined when its
+   *  text does not read. */
+  parsedRevision: (revision: SourceRevision) => TLispValue[] | undefined;
   /** Snapshot of the visible global variable bindings (name → value). */
   collectVisibleGlobalBindings: () => Map<string, TLispValue>;
   /** The raw global environment (for a single direct `lookup`). */
@@ -235,7 +246,7 @@ export function createDescribeOps(
     if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
 
     const name = nameArg.value as string;
-    const resolved = access.resolveCallable(name);
+    const resolved = access.resolveDefined(name);
     const value = resolved?.value;
 
     if (!value || value.type !== "function") {
@@ -257,6 +268,8 @@ export function createDescribeOps(
       ["name", createString(displayName)],
       ["signature", createString(signature)],
       ["docstring", createString(docstring)],
+      // t for a function of TypeScript, which has no body in T-Lisp (RFC-052, 6.4)
+      ["typescript", createBoolean(fn.bodyEval === undefined)],
     ];
     if (fn.source) entry.push(["source", createString(fn.source)]);
     if (resolved?.moduleName) entry.push(["module", createString(resolved.moduleName)]);
@@ -289,6 +302,88 @@ export function createDescribeOps(
     if (keys.length > 0) entry.push(["keys", createList(keys.map(k => createString(k)))]);
 
     return Either.right(createHashmap(entry));
+  });
+
+  // ── the scan of the forms (RFC-052, 6.4) ────────────────────────────────
+  /** One function the scan found, beside the environment of the module it is written in. */
+  type Scanned = ScannedCalls & { env?: TLispEnvironment };
+
+  /** The functions of every loaded module, from the revision the loader kept for it. A revision
+   *  that two module records share is read once. In the order of the modules, and of the forms. */
+  const scanModules = (): Scanned[] => {
+    const found: Scanned[] = [];
+    const read = new Set<SourceRevision>();
+    for (const record of access.listModules()) {
+      const revision = record.revision;
+      if (!revision || read.has(revision)) continue;
+      read.add(revision);
+      const forms = access.parsedRevision(revision);
+      if (!forms) continue;
+      for (const fn of scanCalls(forms)) found.push({ ...fn, env: record.name === fn.module ? record.env : undefined });
+    }
+    return found;
+  };
+
+  /** What a call to NAME, written in the function FN, is: its value and its module. Inside its
+   *  module a bare name is what that module defines; elsewhere it is what the help describes; a
+   *  name that is neither has no module and no value. */
+  const callTarget = (fn: Scanned, name: string): ResolvedCallable => {
+    const own = fn.env?.bindings.get(name);
+    if (own !== undefined) return { value: own, moduleName: fn.module };
+    return access.resolveDefined(name) ?? { value: createNil() };
+  };
+  const pair = (name: string, module: string | undefined): TLispValue =>
+    createList([createString(name), module === undefined ? createNil() : createString(module)]);
+
+  /** The function NAME as the help describes it (decision 8): undefined when it is no function.
+   *  `body` is false for a function of TypeScript, which has no body in T-Lisp (`bodyEval` is
+   *  absent on a builtin). `shortName` is the name the scan knows the function by. */
+  const described = (name: string): { value: TLispValue; body: boolean; module?: string; shortName: string } | undefined => {
+    const resolved = access.resolveDefined(name);
+    const value = resolved?.value;
+    if (!value || value.type !== "function") return undefined;
+    const fn = value as TLispFunction;
+    return { value, body: fn.bodyEval !== undefined, module: resolved.moduleName, shortName: fn.name ?? name };
+  };
+
+  // ── help-callees (NAME) → list of (name module) | nil ──────────────────
+  // What the function NAME calls, in the order of the first appearance in its body (RFC-052,
+  // 6.4). nil for a name the help cannot describe, and for a function of T-Lisp whose definition
+  // no loaded module holds (nothing is known of what it calls); an empty list for a function of
+  // TypeScript, which has no body in T-Lisp. The module of a pair is the module of the function
+  // the call reaches from where it is written; nil when the name is no function there.
+  api.set("help-callees", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const countValidation = validateArgsCount(args, 1, "help-callees");
+    if (Either.isLeft(countValidation)) return Either.left(countValidation.left);
+    const typeValidation = validateArgType(args[0]!, "string", 0, "help-callees");
+    if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
+
+    const fn = described(args[0]!.value as string);
+    if (!fn) return Either.right(createNil());
+    if (!fn.body) return Either.right(createList([]));
+    // the last definition of a name in a module is the one that runs
+    const found = scanModules().filter((entry) => entry.name === fn.shortName && entry.module === fn.module).at(-1);
+    if (!found) return Either.right(createNil());
+    return Either.right(createList(found.calls.map((name) => {
+      const target = callTarget(found, name);
+      return pair(name, target.moduleName);
+    })));
+  });
+
+  // ── help-callers (NAME) → list of (name module) | nil ──────────────────
+  // The functions that call the function NAME, in the order of the scan (RFC-052, 6.4): each
+  // function of a loaded module whose body calls the same function value. nil for a name the
+  // help cannot describe. A function defined in no loaded module is never a caller here.
+  api.set("help-callers", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const countValidation = validateArgsCount(args, 1, "help-callers");
+    if (Either.isLeft(countValidation)) return Either.left(countValidation.left);
+    const typeValidation = validateArgType(args[0]!, "string", 0, "help-callers");
+    if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
+
+    const fn = described(args[0]!.value as string);
+    if (!fn) return Either.right(createNil());
+    const callers = scanModules().filter((entry) => entry.calls.some((name) => callTarget(entry, name).value === fn.value));
+    return Either.right(createList(callers.map((entry) => pair(entry.name, entry.module))));
   });
 
   // ── describe-mode-data (&optional mode) → hashmap ─────────────────────

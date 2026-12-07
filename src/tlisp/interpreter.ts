@@ -250,6 +250,16 @@ export class TLispInterpreterImpl implements TLispInterpreter {
   }
 
   /**
+   * The forms of a revision that was parsed (RFC-052, 6.4): from the cache of the parser when
+   * its text is there, and parsed again from the text of the revision when it is not. The
+   * spans of the forms name the revision. undefined when the text does not read.
+   */
+  parsedRevision(revision: SourceRevision): ParsedForm[] | undefined {
+    const result = this.parseProgramCached(revision.text, revision);
+    return Either.isRight(result) ? result.right : undefined;
+  }
+
+  /**
    * Drop all cached parses. Hook for memory-pressure wiring (#243) and tests.
    */
   clearParseCache(): void {

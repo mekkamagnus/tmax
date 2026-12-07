@@ -106,6 +106,7 @@ import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader } from "../tlisp/module-loader.ts";
 import type { ModuleExportRecord } from "../tlisp/module-registry.ts";
+import type { SourceRevision } from "../tlisp/source-identity.ts";
 import { createWhichKeyState, DEFAULT_WHICH_KEY_TIMEOUT, type WhichKeyHandle } from "./utils/which-key-state.ts";
 import type { EditorModel, Msg, Cmd, EditorRuntime } from "./functional/index.ts";
 import { initialModel, modelToEditorState, editorStateToModelPatch, update, cursorOnCharacterBoundary } from "./functional/index.ts";
@@ -2185,6 +2186,24 @@ export class Editor {
         const r = this.resolveCallable(n);
         return r ? { value: r.value, moduleName: r.moduleName } : undefined;
       },
+      // The function a page of the help describes (RFC-052, decision 8): what the callable
+      // resolver finds, and then a function that only a loaded module defines and does not
+      // export: by `module/name`, the name it has inside its module, and by its bare name when
+      // one loaded module defines it. A key and M-x do not reach the second step: they run the first.
+      resolveDefined: (n) => {
+        const r = this.resolveCallable(n);
+        if (r) return { value: r.value, moduleName: r.moduleName };
+        const slash = n.lastIndexOf("/");
+        const record = slash > 0 && slash < n.length - 1 ? this.interpreter.moduleRegistry.resolve(n.slice(0, slash)) : undefined;
+        const inModule = record?.state === "loaded" ? record.env.bindings.get(n.slice(slash + 1)) : undefined;
+        if (inModule?.type === "function") return { value: inModule, moduleName: record!.name };
+        const defining = this.interpreter.moduleRegistry.listModules().filter((entry) =>
+          entry.state === "loaded" && !entry.exports.has(n) && entry.env.bindings.get(n)?.type === "function");
+        const only = defining.length === 1 ? defining[0] : undefined;
+        return only ? { value: only.env.bindings.get(n)!, moduleName: only.name } : undefined;
+      },
+      // the forms of a revision, through the cache of the parser (RFC-052, 6.4)
+      parsedRevision: (revision) => this.interpreter.parsedRevision(revision)?.map((form) => form.value),
       collectVisibleGlobalBindings: () => this.collectVisibleGlobalBindings(),
       globalEnv: this.interpreter.globalEnv,
       getMode: () => this.model.mode,
