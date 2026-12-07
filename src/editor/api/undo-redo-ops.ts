@@ -87,7 +87,8 @@ export function createUndoRedoOps(
   getCursorColumn: () => number,
   setCursorColumn: (column: number) => void,
   getStatusMessage: () => string,
-  setStatusMessage: (msg: string) => void
+  setStatusMessage: (msg: string) => void,
+  isReadOnly?: () => boolean
 ): { api: Map<string, TLispFunctionImpl>; reset: () => void; setInitialBuffer: (buffer: TextBuffer) => void } {
   // CHORE-44 Change 1: per-editor undo/redo state lives on the model-held
   // `undoState` parameter (model.session.undoRedo). The history helpers below
@@ -334,6 +335,17 @@ function redo(
   });
 
   /**
+   * The read-only buffers (#341, buffer-readonly.ts): `isReadOnly` says whether
+   * the current buffer is one. Undo and redo put an older snapshot of a buffer
+   * in the place of the current one, so they ask before anything of the history
+   * moves, like every primitive that changes the text of the current buffer
+   * (#426: the source of a definition that the key s opens). They answer as
+   * they answer a history with nothing to put back: a message, not an error.
+   * An editor that gives no question refuses nothing.
+   */
+  const readOnly = (): boolean => (isReadOnly ? isReadOnly() : false);
+
+  /**
    * undo - undo last edit (u command in Vim)
    * Usage: (undo)
    */
@@ -347,6 +359,10 @@ function redo(
         args,
         '0 arguments'
       ));
+    }
+    if (readOnly()) {
+      setStatusMessage("Buffer is read-only");
+      return Either.right(createString("Buffer is read-only"));
     }
 
     const result = undo(setCurrentBuffer, setCursorLine, setCursorColumn);
@@ -373,6 +389,10 @@ function redo(
         args,
         '0 arguments'
       ));
+    }
+    if (readOnly()) {
+      setStatusMessage("Buffer is read-only");
+      return Either.right(createString("Buffer is read-only"));
     }
 
     const result = redo(setCurrentBuffer, setCursorLine, setCursorColumn);

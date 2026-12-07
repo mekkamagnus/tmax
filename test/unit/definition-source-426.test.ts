@@ -994,17 +994,28 @@ describe("SPEC-426 D-8: what s opens is what the page was written from, and s wr
     executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <2>")');
     executeTlisp(ed, "(buffer-set-read-only nil)");
     executeTlisp(ed, '(buffer-insert-at-position 0 0 "changed by hand\\n")');
+    // made read-only again: its flags are those s left it with, its text is not
+    executeTlisp(ed, "(buffer-set-read-only t)");
+    expect([evalRaw(ed, "(buffer-read-only-p)"), evalRaw(ed, "(buffer-filename)")]).toEqual([true, null]); // the witness: the flags alone would say it is s's
     executeTlisp(ed, '(switch-to-buffer "*Help*")');
     await ed.handleKey("s");
     expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live* <3>");
     expect(bufferText(ed)).toBe(`${ONE}\n`);
     executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <2>")');
     expect(bufferText(ed)).toBe(`changed by hand\n${ONE}\n`);
-    // leaving answers the name of the buffer buried
+    // the next one, made writable, changed and left writable: left as it is too
     executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <3>")');
-    executeTlisp(ed, '(major-mode-set "help-source")');
+    executeTlisp(ed, "(buffer-set-read-only nil)");
+    executeTlisp(ed, '(buffer-insert-at-position 0 0 "changed again\\n")');
+    executeTlisp(ed, '(switch-to-buffer "*Help*")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live* <4>");
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <3>")');
+    expect(bufferText(ed)).toBe(`changed again\n${ONE}\n`);
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <4>")');
+    // leaving answers the name of the buffer buried
     const buried = evalRaw(ed, "(editor/commands/describe/help-source-bury)") as unknown;
-    expect({ buried, buffer: evalRaw(ed, "(buffer-current)") }).toEqual({ buried: "*Source: evaluated live* <3>", buffer: "*Help*" });
+    expect({ buried, buffer: evalRaw(ed, "(buffer-current)") }).toEqual({ buried: "*Source: evaluated live* <4>", buffer: "*Help*" });
   });
 });
 
@@ -1104,5 +1115,77 @@ describe("SPEC-426 D-7 and D-8, after the second verdict", () => {
     expect(lines[lines.indexOf(LIVE) + 2]).toBe("(probe-426-define probe-426-made)");
     await ed.handleKey("s");
     expect({ buffer: evalRaw(ed, "(buffer-current)"), text: bufferText(ed), cursor: evalRaw(ed, "(cursor-line)") }).toEqual({ buffer: "*Source: evaluated live*", text: typed, cursor: 3 });
+  });
+});
+
+describe("SPEC-426 D-2 and D-8, after the third verdict", () => {
+  const MADE_LIVE = '(defun zz-426-writable () "Made live." (interactive) (message "w"))';
+
+  test("D-8 undo and redo change nothing in the source buffer: they refuse as on any read-only buffer, where the same keys in a writable one run", async () => {
+    const MODULE = readCore("commands/describe.tlisp");
+    /** An edit of the file, kept in the history of undo. UNDO FIRST: the key u in the file, which leaves the edit for redo to do again. */
+    const editTheFile = async (ed: Editor, undoFirst: boolean): Promise<void> => {
+      executeTlisp(ed, '(buffer-switch "a.txt")');
+      executeTlisp(ed, '(buffer-insert-at-position 0 0 "edited\\n")');
+      executeTlisp(ed, '(undo-commit "edit")');
+      if (undoFirst) await ed.handleKey("u");
+    };
+    /** The page of help-follow and the key s: the source buffer is shown. */
+    const openSource = async (ed: Editor): Promise<void> => {
+      executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+      await ed.handleKey("s");
+      expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+      expect(bufferText(ed)).toBe(MODULE);
+    };
+    for (const [key, undoFirst] of [["u", false], ["C-r", true]] as const) {
+      // the witness: in a buffer made writable, the same key at the same moment runs the undo or the
+      // redo (the answer of the history is on the status line; only the read-only buffer refuses)
+      const control = await started();
+      await editTheFile(control, undoFirst);
+      await openSource(control);
+      executeTlisp(control, '(editor-set-status "before the key")');
+      executeTlisp(control, "(buffer-set-read-only nil)");
+      await control.handleKey(key);
+      expect({ key, answer: evalRaw(control, key === "u" ? "(undo)" : "(redo)"), status: control.getState().statusMessage ?? "" }).toEqual({ key, answer: key === "u" ? "Already at oldest change" : "Already at newest change", status: key === "u" ? "Already at oldest change" : "Already at newest change" });
+
+      const ed = await started();
+      await editTheFile(ed, undoFirst);
+      await openSource(ed);
+      const before = [evalRaw(ed, "(buffer-current)"), bufferText(ed), evalRaw(ed, "(list (cursor-line) (cursor-column))"), evalRaw(ed, "(viewport-top-get)")] as unknown[];
+      await ed.handleKey(key);
+      expect({ key, state: [evalRaw(ed, "(buffer-current)"), bufferText(ed), evalRaw(ed, "(list (cursor-line) (cursor-column))"), evalRaw(ed, "(viewport-top-get)")], status: ed.getState().statusMessage ?? "" }).toEqual({ key, state: before, status: "Buffer is read-only" });
+      // the primitives answer the same, with no error
+      const call = key === "u" ? "(undo)" : "(redo)";
+      expect({ call, answer: evalRaw(ed, call), buffer: evalRaw(ed, "(buffer-current)"), text: bufferText(ed) === MODULE }).toEqual({ call, answer: "Buffer is read-only", buffer: "*Source: commands/describe.tlisp*", text: true });
+    }
+  });
+
+  test("D-8 a source buffer only made writable, its text untouched, is not written again either: s makes another and leaves it as it is", async () => {
+    const ed = await started();
+    typeInScratch(ed, `${MADE_LIVE}\n`);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "zz-426-writable")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live*");
+    executeTlisp(ed, "(buffer-set-read-only nil)");
+    expect([evalRaw(ed, "(buffer-read-only-p)"), evalRaw(ed, "(buffer-filename)"), bufferText(ed)]).toEqual([false, null, `${MADE_LIVE}\n`]); // the witness: no file, the text of s, writable
+    executeTlisp(ed, '(switch-to-buffer "*Help*")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live* <2>");
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live*")');
+    expect([evalRaw(ed, "(buffer-read-only-p)"), bufferText(ed)]).toEqual([false, `${MADE_LIVE}\n`]);
+  });
+
+  test("D-2 a macro that takes the name quoted: the definition is the call of the macro, not the quote", async () => {
+    const ed = await started();
+    const typed = '(defmacro probe-426-define-q (name)\n  (list (quote defun) (nth 1 name) (list) (list (quote message) "made through a quote")))\n\n(probe-426-define-q (quote probe-426-made-q))\n';
+    typeInScratch(ed, typed);
+    executeTlisp(ed, "(eval-buffer)");
+    expect(evalRaw(ed, "(probe-426-made-q)")).toBe("made through a quote"); // the witness: the macro defined a function that runs
+    const answer = sourceOf(ed, "probe-426-made-q") as Answer;
+    expect({ origin: answer.origin, text: answer.text, line: answer.line, column: answer.column }).toEqual({ origin: "string", text: "(probe-426-define-q (quote probe-426-made-q))", line: 4, column: 1 });
+    executeTlisp(ed, '(describe-function "probe-426-made-q")');
+    const lines = helpText(ed).split("\n");
+    expect(lines[lines.indexOf(LIVE) + 2]).toBe("(probe-426-define-q (quote probe-426-made-q))");
   });
 });
