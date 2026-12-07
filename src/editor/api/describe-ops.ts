@@ -17,7 +17,9 @@
  *
  * - the editor's `keyMappings` map (key → KeyMapping[]),
  * - the editor's `resolveCallable(name)` callable resolver (returns the
- *   function value + module origin for a command name), and
+ *   function value + module origin for a command name) and `resolveDefined(name)`
+ *   (the same, then a function that only one loaded module defines: what a
+ *   page of the help describes, RFC-052 decision 8), and
  * - the editor's `collectVisibleGlobalBindings()` snapshot (the variable
  *   environment chain, used by `describe-variable`).
  *
