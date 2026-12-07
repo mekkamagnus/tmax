@@ -39,13 +39,16 @@ new origin. nil until help was opened from another buffer.")
 session was opened (#375): q puts it back.")
 
 ;; ── Shared renderer ───────────────────────────────────────────────────
-(defun describe-to-help (title body &optional variable function)
+(defun describe-to-help (title body &optional variable function source)
   "Render TITLE + BODY into the reusable *Help* buffer in help-mode (read-only,
 cross-references, history). Creates *Help* if absent and clears it on each call.
 VARIABLE is the name of the variable the page describes when it is the page of
 one: the key v of the help mode needs it. FUNCTION is the name of the function
-whose page it is when it is the page of one: the key s needs it. Returns the
-buffer name. Used by every describe-* command so the surface is consistent."
+whose page it is when it is the page of one: the key s needs it. SOURCE is
+what help-definition-source answered for that function when the page was
+written from it: the key s opens it, and the lines of the definition get no
+face. Returns the buffer name. Used by every describe-* command so the
+surface is consistent."
   (progn
     ;; #375: remember where this help session was opened from. A page opened
     ;; from *Help* itself keeps the FIRST buffer, so q leaves help entirely.
@@ -53,9 +56,10 @@ buffer name. Used by every describe-* command so the surface is consistent."
       (setq help-return-id (buffer-id))
       (setq help-return-cursor (list (cursor-line) (cursor-column))))
     ;; Push current page onto help history before rendering the new one.
-    (help-history-push title body variable function)
+    (help-history-push title body variable function source)
     (setq help-page-variable variable)
     (setq help-page-function function)
+    (setq help-page-source source)
     (unless (member help-buffer-name (buffer-list))
       (buffer-create help-buffer-name))
     (buffer-switch help-buffer-name)
@@ -88,14 +92,15 @@ buffer name. Used by every describe-* command so the surface is consistent."
   "Return the text of a page of the help: TITLE, an empty line, BODY."
   (concat title "\n\n" body))
 
-(defun help-show-text (text &optional variable function)
+(defun help-show-text (text &optional variable function source)
   "Show TEXT in the *Help* buffer. TEXT is what the function of a tool that
 returns a text answers (for example `help-function-text`): the page a person
 reads and the text a program reads are one composition. VARIABLE is the name of
 the variable the page describes when it is the page of one; FUNCTION the name of
-the function whose page it is when it is the page of one."
+the function whose page it is when it is the page of one, and SOURCE what
+help-definition-source answered for it."
   (let ((parts (string-split text "\n\n")))
-    (describe-to-help (nth 0 parts) (string-join "\n\n" (cdr parts)) variable function)))
+    (describe-to-help (nth 0 parts) (string-join "\n\n" (cdr parts)) variable function source)))
 
 ;; ── the faces of the page (SPEC-423) ───────────────────────────────────
 ;; A page sets its faces each time it is written: the title of the page (its first line)
@@ -104,42 +109,72 @@ the function whose page it is when it is the page of one."
 ;; of a name as help-scan-references) is blue. On the line of Source of a function, which carries
 ;; its location (RFC-052, 6.2), the title is bold and the location after it blue and underlined.
 ;; A page written again has the faces of the new page only: the ranges of the old one go with
-;; its text when the buffer is emptied.
+;; its text when the buffer is emptied. The definition a page of a function shows is code, as it
+;; was written: no rule of the page touches its lines (SPEC-426).
 (defun help-set-link-faces-on (line matches)
   "Give the face of a link to every match of MATCHES (a start and an end) on LINE."
   (mapcar (lambda (m)
             (buffer-set-face line (hashmap-get m "start") line (hashmap-get m "end") "help-link"))
           matches))
 
-(defun help-set-faces-from (line last)
-  "Set the faces of the lines LINE to LAST of the current buffer."
+(defun help-find-definition (line first-line count)
+  "The first and the last line of the definition the page shows, from LINE on,
+or nil when the page holds none from there. The line of Source is the line
+that begins with the title Source, that an empty line follows, and that the
+FIRST-LINE of the definition follows: a page can hold the words of that title
+elsewhere (a docstring that quotes them). The definition has COUNT lines."
+  (if (> (+ line 2) (- (buffer-line-count) 1))
+    nil
+    (if (and (string-prefix-p "— Source —  " (buffer-line line))
+             (string= (buffer-line (+ line 1)) "")
+             (string= (buffer-line (+ line 2)) first-line))
+      (list (+ line 2) (+ line 1 count))
+      (help-find-definition (+ line 1) first-line count))))
+
+(defun help-definition-lines ()
+  "The first and the last line of the definition the page shows, or nil when it
+shows none. The page was written from what help-definition-source answered
+(help-page-source): the definition has as many lines as its text."
+  (let ((text (if (nilp help-page-source) nil (hashmap-get help-page-source "text"))))
+    (if (nilp text)
+      nil
+      (let ((lines (string-split text "\n")))
+        (help-find-definition 0 (nth 0 lines) (length lines))))))
+
+(defun help-set-faces-from (line last definition)
+  "Set the faces of the lines LINE to LAST of the current buffer. DEFINITION is
+the first and the last line of the definition the page shows, or nil: those
+lines are code, as it was written, and no rule of the page touches them
+(SPEC-426)."
   (if (> line last)
     nil
-    (let ((text (buffer-line line)))
-      (if (= line 0) (buffer-set-face 0 0 0 (length text) "help-heading"))
-      (if (and (> (length text) 3) (string-prefix-p "— " text) (string-suffix-p "—" text))
-        (buffer-set-face line 0 line (length text) "help-heading"))
-      ;; a title of a section followed by its text on the same line (the line of the manual of a
-      ;; special form): the title alone is bold (RFC-052, 6.5)
-      (let ((width (help-inline-title-width text)))
-        (if width (buffer-set-face line 0 line width "help-heading")))
-      (if (and (> line 0) (string= (buffer-line (- line 1)) "— Source —"))
-        (buffer-set-face line 0 line (length text) "help-path"))
-      ;; the line of Source of a function: the title is its first 10 cells; the location begins
-      ;; two cells after it, and ends with a colon and a line number (the words of the other two
-      ;; rows of 6.2 have no face)
-      (if (string-prefix-p "— Source —  " text)
-        (progn
-          (buffer-set-face line 0 line 10 "help-heading")
-          (if (> (length (hashmap-get (string-match-spans-all ":[0-9]+$" text) "matches")) 0)
-            (buffer-set-face line 12 line (length text) "help-path"))))
-      ;; the brackets of the signature of a special form (the third line of its page) are the notation
-      ;; of an optional part: they are no name to follow, and have no face (RFC-052, 6.5)
-      (if (and (= line 2) (help-page-of-form-p))
-        nil
-        (let ((found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9]*\\]" text)))
-          (if (hashmap-get found "ok") (help-set-link-faces-on line (hashmap-get found "matches")))))
-      (help-set-faces-from (+ line 1) last))))
+    (if (and definition (>= line (nth 0 definition)) (<= line (nth 1 definition)))
+      (help-set-faces-from (+ line 1) last definition)
+      (let ((text (buffer-line line)))
+        (if (= line 0) (buffer-set-face 0 0 0 (length text) "help-heading"))
+        (if (and (> (length text) 3) (string-prefix-p "— " text) (string-suffix-p "—" text))
+          (buffer-set-face line 0 line (length text) "help-heading"))
+        ;; a title of a section followed by its text on the same line (the line of the manual of a
+        ;; special form): the title alone is bold (RFC-052, 6.5)
+        (let ((width (help-inline-title-width text)))
+          (if width (buffer-set-face line 0 line width "help-heading")))
+        (if (and (> line 0) (string= (buffer-line (- line 1)) "— Source —"))
+          (buffer-set-face line 0 line (length text) "help-path"))
+        ;; the line of Source of a function: the title is its first 10 cells; the location begins
+        ;; two cells after it, and ends with a colon and a line number (the words of the other two
+        ;; rows of 6.2 have no face)
+        (if (string-prefix-p "— Source —  " text)
+          (progn
+            (buffer-set-face line 0 line 10 "help-heading")
+            (if (> (length (hashmap-get (string-match-spans-all ":[0-9]+$" text) "matches")) 0)
+              (buffer-set-face line 12 line (length text) "help-path"))))
+        ;; the brackets of the signature of a special form (the third line of its page) are the notation
+        ;; of an optional part: they are no name to follow, and have no face (RFC-052, 6.5)
+        (if (and (= line 2) (help-page-of-form-p))
+          nil
+          (let ((found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9]*\\]" text)))
+            (if (hashmap-get found "ok") (help-set-link-faces-on line (hashmap-get found "matches")))))
+        (help-set-faces-from (+ line 1) last definition)))))
 
 (defun help-page-of-form-p ()
   "t when the page in the help buffer is the page of a special form (its title says so): the
@@ -159,8 +194,9 @@ form). nil when the line is not one."
     nil))
 
 (defun help-set-faces ()
-  "Set the faces of the page of the help buffer (SPEC-423)."
-  (help-set-faces-from 0 (- (buffer-line-count) 1)))
+  "Set the faces of the page of the help buffer (SPEC-423). The definition the
+page shows has none (SPEC-426)."
+  (help-set-faces-from 0 (- (buffer-line-count) 1) (help-definition-lines)))
 
 ;; ── the languages of the page (SPEC-423, piece 2) ──────────────────────
 ;; The lines of the source of a definition, when the page has a Source section, are declared
@@ -287,12 +323,14 @@ location and its references) with Macro in the title. Changes no buffer, no mode
             (help-source-section (help-source-location name))
             (help-list-section "References" ", " (help-symbol-references name))))))))
 
-(defun help-function-text (name)
+(defun help-function-text (name &optional source)
   "Return the text of the page of the function NAME: its signature, its
 docstring, its module, the definition that runs (where it is, and its whole
 text), its key bindings, its references, the related names and the examples;
 or that NAME is not defined. The docstring and the definition come from the
-same function value: the one that runs when NAME is called. NAME is a
+same function value: the one that runs when NAME is called. SOURCE is what
+help-definition-source answered for NAME when the caller has it: the page is
+written from it. NAME is a
 function-name string. For a special form and for a macro: what `help-form-text` returns
 (RFC-052, 6.5). The text is what `describe-function` shows in *Help*.
 Changes no buffer, no mode and no cursor."
@@ -312,7 +350,7 @@ Changes no buffer, no mode and no cursor."
                  (keys (hashmap-get resolved "keys"))
                  (related (hashmap-get resolved "related"))
                  (examples (hashmap-get resolved "examples"))
-                 (src (help-definition-source name))
+                 (src (if source source (help-definition-source name)))
                  (refs (help-symbol-references name)))
             (help-page-text
               (concat "Function: " rname)
@@ -332,14 +370,14 @@ Changes no buffer, no mode and no cursor."
 key bindings, references, related, and examples for the named T-Lisp function, special form
 or macro in *Help* (helpful-style rich layout, SPEC-113). NAME is a function-name
 string. In the help buffer, s opens the text that was loaded. M-x discoverable."
-  ;; The page is the text `help-function-text` returns (RFC-052, section 7);
-  ;; for a special form and for a macro it is what `help-form-text` returns
-  ;; (RFC-052, 6.5).
+  ;; The page is the text `help-function-text` returns (RFC-052, section 7), written from what
+  ;; `help-definition-source` answers now: the page keeps it, and the key s opens it;
+  ;; for a special form and for a macro it is what `help-form-text` returns (RFC-052, 6.5).
   (let ((form (describe-form-data name)))
     (if form
       (help-show-text (help-form-text form))
-      (help-show-text (help-function-text name) nil name))))
-
+      (let ((source (help-definition-source name)))
+        (help-show-text (help-function-text name source) nil name source)))))
 
 (defun documentation (name)
   "Return the first docstring the page of the function NAME shows — the
@@ -677,23 +715,42 @@ wide a value is written, RFC-052, 6.3).")
 (defvar help-page-function nil
   "The name of the function whose page is shown in *Help*; nil for every other
 page. The key s of the help mode reads it (RFC-052, 6.1).")
+(defvar help-page-source nil
+  "What help-definition-source answered for the function whose page is shown,
+when the page was written from it; nil for every other page and for a function
+of TypeScript. The key s opens it — never a new answer for the name, which
+could be another definition than the one the page shows — and the lines of
+the definition have no face and hold no reference (RFC-052, 6.1).")
+
+(defun help-refs-outside (refs first last)
+  "The references REFS (a line and a name) whose line is not from FIRST to LAST."
+  (if (null refs)
+    (list)
+    (if (and (>= (nth 0 (car refs)) first) (<= (nth 0 (car refs)) last))
+      (help-refs-outside (cdr refs) first last)
+      (cons (car refs) (help-refs-outside (cdr refs) first last)))))
 
 (defun help-detect-references ()
   "Scan the current *Help* buffer for [name] patterns; store in help-references. On the page of a
-special form the brackets of its signature (the third line) name no reference."
-  (let ((refs (help-scan-references)))
+special form the brackets of its signature (the third line) name no reference. A bracket inside
+the definition the page shows is code, not a name to follow (SPEC-426): its lines are left out."
+  (let* ((definition (help-definition-lines))
+         (refs (if definition
+           (help-refs-outside (help-scan-references) (nth 0 definition) (nth 1 definition))
+           (help-scan-references))))
     ;; `null`, not `nilp`: the empty list of a page without a reference stays what it is
     (setq help-references
       (if (or (null refs) (not (help-page-of-form-p)))
         refs
         (filter (lambda (ref) (not (= (nth 0 ref) 2))) refs)))))
 
-(defun help-history-push (title body &optional variable function)
-  "Push (title body variable one-line function) onto the help navigation
-history before rendering a new page: the name of the variable the page
-describes and whether its value was on one line, so that l and r give the key v
-the page it shows; and the name of the function, for the key s (RFC-052, 6.1)."
-  (setq help-history (cons (list title body variable help-value-one-line function) help-history))
+(defun help-history-push (title body &optional variable function source)
+  "Push (title body variable one-line function source) onto the help
+navigation history before rendering a new page: the name of the variable the
+page describes and whether its value was on one line, so that l and r give the
+key v the page it shows; and the name of the function with what the page was
+written from, for the key s (RFC-052, 6.1)."
+  (setq help-history (cons (list title body variable help-value-one-line function source) help-history))
   (setq help-history-pos 0))
 
 (defun help-history-render (entry)
@@ -703,6 +760,7 @@ the page it shows; and the name of the function, for the key s (RFC-052, 6.1)."
     (setq help-page-variable (nth 2 entry))
     (setq help-value-one-line (nth 3 entry))
     (setq help-page-function (nth 4 entry))
+    (setq help-page-source (nth 5 entry))
     (buffer-switch help-buffer-name)
     (buffer-set-read-only nil help-buffer-name)
     (let ((lines (buffer-line-count)))
@@ -851,7 +909,9 @@ name."
 
 ;; ── The source of a definition (RFC-052, 6.1; the decision of the user on where s leads) ──
 ;; s never opens the file on disk: it opens the text that was loaded, as it was when the editor
-;; read it, so that the buffer and the page agree on what runs. The buffer has no file name.
+;; read it, and what it opens is what the page was written from (help-page-source): the page and
+;; the buffer agree, whatever was defined since. The buffer has no file name, and s writes again
+;; only a buffer it made and that is still as it left it.
 (defvar help-source-return-id nil
   "The identity (buffer-id) of the buffer that was shown when s opened the
 source of a definition: q in the source buffer shows that buffer again.")
@@ -861,6 +921,9 @@ opened the source of a definition: q puts it back.")
 (defvar help-source-return-top nil
   "The first line of the window of help-source-return-id's buffer when s
 opened the source of a definition: q shows the page from that line again.")
+(defvar help-source-buffer-id nil
+  "The identity (buffer-id) of the buffer s made for a text that was loaded:
+the only buffer s writes again.")
 
 (defun help-source-write (text)
   "Replace the content of the current buffer with TEXT. A delete on an empty
@@ -871,19 +934,46 @@ line is out of bounds, so an empty buffer is left alone."
       (buffer-delete-range 0 0 last (length (buffer-line last)))))
   (buffer-insert-at-position 0 0 text))
 
+(defun help-source-new (base &optional n)
+  "Make a new buffer for the text s opens and make it current: BASE, or BASE
+and a number between brackets when a buffer has that name. Returns its name."
+  (let ((name (if n (concat base " <" (number-to-string n) ">") base)))
+    (if (member name (buffer-list))
+      (help-source-new base (+ (or n 1) 1))
+      (progn
+        (buffer-create name)
+        (buffer-switch name)
+        name))))
+
+(defun help-source-buffer (base)
+  "Make current the buffer where s writes the text that was loaded, and return
+its name: the buffer s made before, when it is still as s left it (still
+read-only, no file); else a new buffer
+(help-source-new). A buffer s did not make, or that was made writable or
+given a file, is never written over. The flag that says a buffer was changed
+is not read: it is not kept for each buffer (an insert in another buffer
+sets it here too)."
+  (if (and help-source-buffer-id (buffer-id-name help-source-buffer-id))
+    (progn
+      (buffer-switch (buffer-id-name help-source-buffer-id))
+      (if (and (buffer-read-only-p) (nilp (buffer-filename)))
+        (buffer-current)
+        (help-source-new base)))
+    (help-source-new base)))
+
 (defun help-view-source ()
   "In *Help*, on the page of a function: open a read-only buffer with the text
-that was loaded and put the cursor on the definition (s in help-mode). For a
-definition a loaded module holds, the buffer is the whole module as it was
-loaded and is named after its file; for a definition made live, the buffer is
-the whole text that was evaluated. Never the file as it is on disk. On another
-page, for a function of TypeScript, or for a name that is not defined, a
-message and no buffer. Returns the name of the source buffer."
+that was loaded and put the cursor on the definition (s in help-mode). What
+opens is what the page was written from: the whole module for a definition a
+loaded module holds, the whole text that was evaluated for one made live.
+Never the file as it is on disk. On another page, for a function of
+TypeScript, or for a name that is not defined, a message and no buffer.
+Returns the name of the source buffer."
   (interactive)
   (if (nilp help-page-function)
     (message "This page has no definition of a function: s opens the text that was loaded")
     (let* ((name help-page-function)
-           (src (help-definition-source name))
+           (src help-page-source)
            (text (if (nilp src) nil (hashmap-get src "text")))
            (path (if (nilp src) nil (hashmap-get src "path"))))
       (if (nilp text)
@@ -891,24 +981,23 @@ message and no buffer. Returns the name of the source buffer."
                          (if (and src (string= (hashmap-get src "origin") "typescript"))
                            "it is a function of TypeScript"
                            "the editor kept no definition of it")))
-        (let ((buffer (if path (concat "*Source: " path "*") "*Source: evaluated live*")))
+        (progn
           (setq help-source-return-id (buffer-id))
           (setq help-source-return-cursor (list (cursor-line) (cursor-column)))
           (setq help-source-return-top (viewport-top-get))
-          (unless (member buffer (buffer-list))
-            (buffer-create buffer))
-          (buffer-switch buffer)
-          (buffer-set-read-only nil buffer)
-          (help-source-write (hashmap-get src "loaded"))
-          (buffer-set-read-only t buffer)
-          (major-mode-set "help-source")
-          (cursor-move (- (hashmap-get src "line") 1) (- (hashmap-get src "column") 1))
-          ;; the definition is the first line of the window: a whole definition is read from its
-          ;; first line. The top is set here and not left to the window of a client: a client draws
-          ;; the rows the daemon sends for the top it knows
-          (viewport-top-set (- (hashmap-get src "line") 1))
-          (editor-set-mode "normal")
-          buffer)))))
+          (let ((buffer (help-source-buffer (if path (concat "*Source: " path "*") "*Source: evaluated live*"))))
+            (setq help-source-buffer-id (buffer-id))
+            (buffer-set-read-only nil buffer)
+            (help-source-write (hashmap-get src "loaded"))
+            (buffer-set-read-only t buffer)
+            (major-mode-set "help-source")
+            (cursor-move (- (hashmap-get src "line") 1) (- (hashmap-get src "column") 1))
+            ;; the definition is the first line of the window: a whole definition is read from its
+            ;; first line. The top is set here and not left to the window of a client: a client draws
+            ;; the rows the daemon sends for the top it knows
+            (viewport-top-set (- (hashmap-get src "line") 1))
+            (editor-set-mode "normal")
+            buffer))))))
 
 (defun help-source-bury ()
   "Leave the source of a definition (q, or Escape, in help-source-mode): bury
@@ -917,11 +1006,10 @@ was and from the first line it was shown from. Returns the buried name."
   (interactive)
   (if (not (string= (major-mode-get) "help-source"))
     (message "This is not the source of a definition: q or Escape leaves it from that buffer")
-    (progn
-      ;; The origin is kept (see help-bury above).
-      (funcall "bury-buffer-and-switch" (buffer-current) help-source-return-id help-source-return-cursor)
+    (let ((buried (funcall "bury-buffer-and-switch" (buffer-current) help-source-return-id help-source-return-cursor)))
       (viewport-top-set (or help-source-return-top 0))
-      (editor-set-mode "normal"))))
+      (editor-set-mode "normal")
+      buried)))
 
 (major-mode-register "help-source" '() nil)
 (major-mode-doc "help-source" "Read-only text that was loaded, opened by s in the help — q or Escape returns to the page")

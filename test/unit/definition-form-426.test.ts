@@ -79,6 +79,7 @@ describe("SPEC-426 F-1: definitionForm", () => {
     expect(definitionForm(revision(text), name.line, name.column + 1)).toBeUndefined(); // inside the name
     expect(definitionForm(revision(text), name.line + 5, name.column)).toBeUndefined(); // a line past the end
     expect(definitionForm(revision("probe-426-fn\n"), 0, 0)).toBeUndefined(); // a symbol alone
+    expect(definitionForm(revision("probe-426-fn (nil)"), 0, 0)).toBeUndefined(); // a symbol alone, with a closed list after it
     expect(definitionForm(revision("(defun probe-426-fn ()\n  1"), 0, 7)).toBeUndefined(); // a list that does not close
     expect(definitionForm(revision('(defun probe-426-fn () "unterminated)\n  1)'), 0, 7)).toBeUndefined(); // a string that does not close
   });
