@@ -418,6 +418,9 @@ describe("SPEC-426 D-5: a file that the editor read names itself", () => {
     const expected = defunIn(readCore("keymaps.tlisp"), "keymap-register");
     expect({ path: answer.path, line: answer.line, column: answer.column, text: answer.text, loaded: answer.loaded === readCore("keymaps.tlisp") }).toEqual({ path: "keymaps.tlisp", line: expected.line, column: expected.column, text: expected.text, loaded: true });
     expect(answer.origin).toBe("core");
+    // the revision the editor made for the file it read: its origin, its path, and the name the page writes
+    const record = (ed.getInterpreter() as unknown as { moduleRegistry: { listModules: () => { name: string; env: { bindings: Map<string, { definitionLocation: { source: { identity: unknown } } }> } }[] } }).moduleRegistry.listModules().find((r) => r.name === "editor/keymaps");
+    expect(record?.env.bindings.get("keymap-register")?.definitionLocation.source.identity).toEqual({ module: "keymaps.tlisp", origin: "core", location: join(CORE, "keymaps.tlisp") });
     executeTlisp(ed, '(describe-function "keymap-register")');
     expect(helpText(ed).split("\n")).toContain(`${SOURCE}  keymaps.tlisp:${expected.line}`);
     // on main this page said nothing of a source: the file was read as a text with no name
@@ -602,6 +605,13 @@ describe("SPEC-426 D-8: the key s (decision 1, M10)", () => {
     expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
     await ed.handleKey("Escape");
     expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+    // a page that was scrolled before s is shown again from the same first line
+    executeTlisp(ed, "(viewport-top-set 3)");
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(viewport-top-get)")).toBeGreaterThan(3); // the witness: s moved the top to the definition
+    await ed.handleKey("q");
+    expect({ buffer: evalRaw(ed, "(buffer-current)"), top: evalRaw(ed, "(viewport-top-get)") }).toEqual({ buffer: "*Help*", top: 3 });
+    executeTlisp(ed, "(cursor-move 0 0)");
     // and from the page, q leaves the help as before: for the buffer the help was opened from
     await ed.handleKey("q");
     expect(evalRaw(ed, "(buffer-current)")).toBe("a.txt");
@@ -691,6 +701,17 @@ describe("SPEC-426 D-8: the key s (decision 1, M10)", () => {
     expect(line(ed, 0)).toBe("Function: key-bind");
     await ed.handleKey("s");
     expect(evalRaw(ed, "(buffer-current)")).toBe("*Help*");
+  });
+
+  test("D-8 help-source-bury by M-x outside the source buffer buries nothing", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    await ed.handleKey("q"); // leaves the help: a.txt is shown
+    expect(evalRaw(ed, "(buffer-current)")).toBe("a.txt");
+    const before = [evalRaw(ed, "(buffer-current)"), evalRaw(ed, "(editor-mode)"), [...(evalRaw(ed, "(buffer-list)") as string[])].sort()];
+    executeTlisp(ed, "(editor/commands/describe/help-source-bury)");
+    expect([evalRaw(ed, "(buffer-current)"), evalRaw(ed, "(editor-mode)"), [...(evalRaw(ed, "(buffer-list)") as string[])].sort()]).toEqual(before);
+    expect(String(ed.getState().statusMessage ?? "")).toBe("This is not the source of a definition: q or Escape leaves it from that buffer");
   });
 
   test("D-8 the two commands of the key are commands of M-x with a docstring; the mode of the source buffer is registered", async () => {

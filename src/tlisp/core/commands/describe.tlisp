@@ -777,10 +777,13 @@ message and no buffer. Returns the name of the source buffer."
 the source buffer and show the page it was opened from, the cursor where it
 was and from the first line it was shown from. Returns the buried name."
   (interactive)
-  ;; The origin is kept (see help-bury above).
-  (funcall "bury-buffer-and-switch" (buffer-current) help-source-return-id help-source-return-cursor)
-    (viewport-top-set (or help-source-return-top 0))
-    (editor-set-mode "normal"))
+  (if (not (string= (major-mode-get) "help-source"))
+    (message "This is not the source of a definition: q or Escape leaves it from that buffer")
+    (progn
+      ;; The origin is kept (see help-bury above).
+      (funcall "bury-buffer-and-switch" (buffer-current) help-source-return-id help-source-return-cursor)
+      (viewport-top-set (or help-source-return-top 0))
+      (editor-set-mode "normal"))))
 
 (major-mode-register "help-source" '() nil)
 (major-mode-doc "help-source" "Read-only text that was loaded, opened by s in the help — q or Escape returns to the page")
