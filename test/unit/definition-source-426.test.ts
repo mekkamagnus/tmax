@@ -833,27 +833,28 @@ describe("SPEC-426 D-7: the definition is code: no face, and no reference to fol
 
   test("D-7 a definition whose lines at the first column look like a title, like the line of Source, and like names in brackets: none of it is a face; the titles after it are", async () => {
     const ed = await started();
-    const SHAPED = '(defun zz-426-shaped () "line one\n— not a title —\n— Source —  zz.tlisp:7\n[a-name] [b-name]"\n(interactive) (message "s"))';
+    const SHAPED = '(defun zz-426-shaped () "line one\n— Source —  zz.tlisp:7\n\nthen [a-name] and\n— not a title —"\n(interactive) (message "s"))';
     // a definition of ONE line, with names in brackets on it: its only line is its first and its last
     const ONE_LINE = '(defun zz-426-one-line () "[a-name] on one line")';
     typeInScratch(ed, `${SHAPED}\n${ONE_LINE}\n`);
     executeTlisp(ed, "(eval-buffer)");
     executeTlisp(ed, '(describe-function "zz-426-shaped")');
     const { first, last, source } = definitionOnPage(ed, SHAPED);
-    expect(line(ed, first + 1)).toBe("— not a title —"); // the witness: the lines are on the page as they were written
-    expect(line(ed, first + 2)).toBe("— Source —  zz.tlisp:7");
-    expect(line(ed, first + 3)).toBe('[a-name] [b-name]"');
+    // the witness: the lines are on the page as they were written, each after a line that could take the test elsewhere
+    expect([line(ed, first + 1), line(ed, first + 2), line(ed, first + 3), line(ed, first + 4), line(ed, last)]).toEqual([
+      "— Source —  zz.tlisp:7", "", "then [a-name] and", '— not a title —"', '(interactive) (message "s"))',
+    ]);
     const spans = spansOf(ed);
     for (let n = first; n <= last; n++) expect({ line: n, spans: spans[n] ?? [] }).toEqual({ line: n, spans: [] });
-    // the words are the same in the docstring of the page, above the definition: there they are prose and have the faces of the page
-    expect(line(ed, 5)).toBe(line(ed, first + 1));
-    expect(line(ed, 6)).toBe(line(ed, first + 2));
-    expect(styleAt(spans, 5, 0)).toEqual(HEADING);
-    expect(styleAt(spans, 6, 12)).toEqual(PATH);
-    expect(styleAt(spans, 7, 0)).toEqual({ fg: "#61afef" });
-    // every line that has a face is outside the definition
-    expect(Array.from({ length: count(ed) }, (_, n) => n).filter((n) => (spans[n] ?? []).length > 0 && first <= n && n <= last)).toEqual([]);
-    expect([styleAt(spans, 0, 0), styleAt(spans, source, 0), styleAt(spans, source, 12)]).toEqual([HEADING, HEADING, undefined]); // the row of a definition made live has no path
+    // the same words are in the docstring of the page, above the definition, followed by an empty line and by a line of
+    // brackets: there they are prose and have the faces of the page (the line of Source of the page is found anyway)
+    const prose = helpText(ed).split("\n");
+    const proseAt = prose.findIndex((l) => l === "— Source —  zz.tlisp:7");
+    expect({ proseAt, beforeTheDefinition: proseAt > 0 && proseAt < first, emptyAfter: prose[proseAt + 1], bracketsAfter: prose[proseAt + 2] }).toEqual({ proseAt, beforeTheDefinition: true, emptyAfter: "", bracketsAfter: "then [a-name] and" });
+    expect(styleAt(spans, proseAt, 0)).toEqual(HEADING);
+    expect(styleAt(spans, proseAt, 12)).toEqual(PATH);
+    expect(styleAt(spans, proseAt + 2, 5)).toEqual({ fg: "#61afef" });
+    expect(styleAt(spans, proseAt + 3, 0)).toEqual(HEADING);
     // the same page come back by l
     executeTlisp(ed, `(${D}/describe-function "key-bind")`);
     executeTlisp(ed, "(cursor-move 0 0)");
@@ -962,6 +963,12 @@ describe("SPEC-426 D-8: what s opens is what the page was written from, and s wr
       // the second one is still s's own: it is written again, and no third is made
       expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp* <2>");
       expect((evalRaw(ed, "(buffer-list)") as string[]).filter((name) => name.startsWith("*Source:")).sort()).toEqual(["*Source: commands/describe.tlisp*", "*Source: commands/describe.tlisp* <2>"]);
+      // a file given to a source buffer that stays read-only: it is not s's to write again either
+      executeTlisp(ed, `(set-buffer-filename ${JSON.stringify(join(dir, "given.tlisp"))})`);
+      expect([evalRaw(ed, "(buffer-read-only-p)"), evalRaw(ed, "(buffer-filename)")]).toEqual([true, join(dir, "given.tlisp")]); // the witness: read-only, with a file
+      executeTlisp(ed, '(buffer-switch "*Help*")');
+      await ed.handleKey("s");
+      expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp* <3>");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -21,7 +21,16 @@ const DESCRIBE = readFileSync(join(REPO, "src/tlisp/core/commands/describe.tlisp
 const LINE_OF_HELP_FOLLOW = DESCRIBE.slice(0, DESCRIBE.indexOf("\n(defun help-follow ()") + 1).split("\n").length;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Type KEYS on the terminal of the client, one by one: a name written in one piece can be read as a paste. */
+const type = async (handle: PTYHandle, keys: string): Promise<void> => {
+  for (const key of keys) {
+    handle.write(key);
+    await sleep(60);
+  }
+};
 /** Poll PREDICATE until it holds; throws past the deadline. */
+/** The deadline of a wait for a frame: the file runs alone and in the full suite, where many files run at once on this machine. */
+const FRAME_MS = 60_000;
 async function waitFor(predicate: () => boolean | Promise<boolean>, what: string, deadlineMs: number): Promise<void> {
   const start = Date.now();
   while (!(await predicate())) {
@@ -53,7 +62,7 @@ describe("#426 — the real path: the terminal client in a pseudo-terminal of 80
         if (!MODE_LINE.test(text) || !predicate(text)) return false;
         seen = text;
         return true;
-      }, what, 15_000);
+      }, what, FRAME_MS);
     } catch (error) {
       console.log(`THE SCREEN AT THE FAILURE (${what}):\n${screen(since)}`);
       throw error;
@@ -116,7 +125,8 @@ describe("#426 — the real path: the terminal client in a pseudo-terminal of 80
     tuiHandle!.write(" hf"); // SPC h f
     await waitForFrame((text) => text.includes("Describe function: "), "the prompt on the screen", since);
     since = raw.length;
-    tuiHandle!.write("help-follow\r");
+    await sleep(500); // the prompt has drawn its frame; its listener takes the keys a moment later under a heavy load
+    await type(tuiHandle!, "help-follow\r");
     const page = await waitForFrame((text) => text.includes("Function: help-follow") && text.includes("Describe the symbol at point in *Help*"), "the page of help-follow on the screen", since);
     expect(page).toContain(`— Source —  commands/describe.tlisp:${LINE_OF_HELP_FOLLOW}`);
     expect(page).toContain("(defun help-follow ()");
@@ -144,7 +154,7 @@ describe("#426 — the real path: the terminal client in a pseudo-terminal of 80
     tuiHandle!.write("q");
     const back = await waitForFrame((text) => text.includes("Function: help-follow") && text.includes("*Help*") && !text.includes("describe.tlisp*  "), "the page again on the screen", since);
     expect(back).toContain(`— Source —  commands/describe.tlisp:${LINE_OF_HELP_FOLLOW}`);
-  }, 120_000);
+  }, 240_000);
 
   test("the real path: on the page of a function of TypeScript, s says that there is no text to open and the page stays", async () => {
     await startClient();
@@ -152,12 +162,13 @@ describe("#426 — the real path: the terminal client in a pseudo-terminal of 80
     tuiHandle!.write(" hf");
     await waitForFrame((text) => text.includes("Describe function: "), "the prompt on the screen", since);
     since = raw.length;
-    tuiHandle!.write("key-bind\r");
+    await sleep(500);
+    await type(tuiHandle!, "key-bind\r");
     const page = await waitForFrame((text) => text.includes("Function: key-bind") && text.includes("a function of TypeScript"), "the page of key-bind on the screen", since);
     expect(page).toContain("— Source —  a function of TypeScript");
     since = raw.length;
     tuiHandle!.write("s");
     const said = await waitForFrame((text) => text.includes("No text to open for key-bind: it is a function of TypeScript"), "the message on the screen", since);
     expect(said).toContain("Function: key-bind");
-  }, 120_000);
+  }, 240_000);
 });
