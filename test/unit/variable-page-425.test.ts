@@ -20,6 +20,7 @@ import { connect } from "node:net";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { withoutCallsOf427 } from "../helpers/help-pages-427.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { spawn as spawnPty, type PTYHandle } from "../../src/core/pty.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
@@ -712,7 +713,12 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       executeTlisp(ed, '(describe-function "help-follow")');
       for (const [label, call] of Object.entries(calls)) {
         if (label === "describe-mode help") executeTlisp(ed, '(describe-function "help-follow")');
-        expect({ label, same: page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });
+        // since SPEC-427 a page of a function has the sections Calls and Called by in the place of the list of the
+        // modules that mention the name: both sides are compared without that delta
+        const aFunctionPage = label.startsWith("describe-function ");
+        const shown = aFunctionPage ? withoutCallsOf427(page(ed, call), false) : page(ed, call);
+        const recorded = aFunctionPage ? withoutCallsOf427(MAIN_PAGE(label), true) : MAIN_PAGE(label);
+        expect({ label, same: shown === recorded }).toEqual({ label, same: true });
       }
       // the page of apropos for a word of the new primitive: the record of main and one row more
       const apropos = page(ed, `(editor/commands/describe/apropos-run "window")`).split("\n");

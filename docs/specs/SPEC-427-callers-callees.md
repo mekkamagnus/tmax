@@ -1,0 +1,134 @@
+# SPEC-427: callers and callees on the page of a function (RFC-052, phase 4)
+
+**Status:** Proposed 2026-12-08. Issue: #427. The design is RFC-052 (`docs/rfcs/RFC-052-help-after-helpful.html`), section 6.4; its measure is M5 (section 9); its decisions are those of section 11: decision 3 (callers and callees only: a scan of the forms; the list of the modules that mention the name leaves the page) and decision 8 (a function that only one module defines is described, and its name is in brackets on a page).
+
+Every number of section 2 is from `main` at `85f85fe6`, read on the code of this branch by `GRADE/427/probe/facts-final.test.ts` (`GRADE/427/probe-facts-final-1.log`), in an editor of the tests that has its modules of the start loaded. An editor that loaded more modules (the modes of files it opened, fikra) has more.
+
+## 1. Goal
+
+Each page of a function says what it calls and what calls it. Each name in brackets is followed with Enter.
+
+## 2. What happens today
+
+| What a person does today | What they get |
+|---|---|
+| `SPC h f describe-function` | Under `— Key bindings —` a section `— References —`: `editor/commands/describe, editor/commands/debugger`, the modules whose text has the word. It says where the name is written, not what calls what: `help-follow` calls `describe-function`, and its page says so nowhere |
+| `SPC h f key-bind` | Thirty modules under `References`, on one line |
+| `SPC h f help-show-text` | `help-show-text is not defined.` Only its module defines that name: 441 names are defined in private by the loaded modules; `(describe-function-data "editor/commands/debugger/debugger-render")` answers nil too, by `module/name` (defect D4) |
+| A page with ten names in brackets on one line | Tab reaches the first name of a line and no other |
+
+## 3. The rule
+
+### 3.1 The scan (`src/tlisp/call-scan.ts`)
+
+`scanCalls(FORMS)` walks parsed forms. It evaluates nothing and reads no file. A function is a `defun` form whose name is a symbol, written anywhere in the forms except inside a `quote`, a `quasiquote` or a `defmacro`. Its module is the name of the `defmodule` form it is written in, or none outside one. A `defun` written inside the body of another is a function of its own: the calls of its body are not the calls of the one around it.
+
+A call is a list whose head is a symbol that is neither a special form nor a parameter of the function or of a lambda in its body; and the first argument of a `funcall` when it is a string (`funcall` itself is a call too). The names are in the order of their first appearance in the body, a name once. A function that calls itself lists itself.
+
+What is not walked, because the evaluator does not evaluate it: the docstring; the `(interactive …)` that begins the body; what a `quote` and a `quasiquote` hold; the arguments of `provide`, `featurep`, `require` and `require-module`; the body of a macro written inside a function.
+
+What is not a call, because its first cell is a name or a value there (the rule of the pairs of a `let`, RFC-052 6.4, at each form where it holds): the name of a pair of `let`, `let*` and `async-let`; the variable of a `dolist`; the test of a clause of a `cond` when it is a symbol (a list there is walked); the condition and its variables of a handler of `condition-case`; the list of parameters of a lambda.
+
+A list whose first cell is not a symbol is a list of expressions: every cell of it is walked. (The script that counted the calls for the RFC skipped the first cell of such a list: it lost the first pair of every `let`.)
+
+### 3.2 Where the forms come from
+
+The scan reads the revision the loader kept for each loaded module (`ModuleRecord.revision`), through the cache of the parser: `parsedRevision` (`src/tlisp/interpreter.ts`) answers the forms from the cache when the text is there, and parses the text of the revision when it is not. A module that failed to load is not read. The five modules of the files of keys of the editor (`editor/keymaps`, `editor/bindings/normal`, `insert`, `visual`, `command`) are evaluated from texts for which no revision is kept today: they are not read. Nothing is kept between two pages.
+
+### 3.3 `help-callees NAME`
+
+A new primitive (`src/editor/api/describe-ops.ts`). It takes a name, a string, and answers a list of `(name module)` in the order of 3.1; or nil.
+
+| The function NAME is | What it answers |
+|---|---|
+| No function the help describes | nil |
+| A function of TypeScript | `()`: it has no body in T-Lisp |
+| A function of T-Lisp that no loaded module defines (the init file of a user, a `defun` in `*scratch*`) | nil |
+| A function of a loaded module | The list. When a module defines the name twice, the last definition is read |
+
+The module of a pair is the module of the function the call reaches from where it is written. Inside its module a bare name is what that module defines in its own environment, private or exported. Elsewhere it is what the help describes (3.5). A name that reaches no function has no module.
+
+### 3.4 `help-callers NAME`
+
+The same arguments. It answers the functions of the loaded modules that call the function NAME is, each once, in the order of the scan (the modules in the order of their loading, the forms in the order of their text): a function is a caller when one of its calls reaches the same function value. So a call written `p427-entry`, `p427-a/p427-entry`, or the bare name inside `p427-a` are three ways to reach the one function; and the private `p427-shared` of one module is not the `p427-shared` another module exports. nil for a name the help cannot describe; an empty list for a function nobody calls. A function defined in no loaded module is never a caller.
+
+### 3.5 A function that only its module defines (decision 8)
+
+The help has its own resolver (`resolveDefined`, `src/editor/editor.ts`): what `resolveCallable` finds — the global environment, the public name of a module, the one module that exports the name — and then a function that only a loaded module defines and does not export: by `module/name`, the name it has inside its module; and by its bare name when one loaded module defines it. Two modules define `p427-twice` and none exports it: the bare name is not described, `p427-a/p427-twice` and `p427-c/p427-twice` are, each its own function.
+
+`describe-function-data` reads this resolver. So do `help-callees`, `help-callers` and the page. A key and M-x keep the first three steps: a command that runs the bare name of a function only its module defines fails as before, and the list of M-x does not grow.
+
+`describe-function-data` has one key more: `typescript`, `t` for a function of TypeScript.
+
+### 3.6 The page of a function (`src/tlisp/core/commands/describe.tlisp`)
+
+Two sections in the place of `References`, after the keys of the function: `— Calls —` and `— Called by —`. The list of the modules that mention the name leaves the page of a function. The page of a variable keeps its `References`.
+
+Under the title of a section: the number of its names (`2 names`, `1 name`), then one name a line. One name a line, so that Tab reaches each: Tab moves to the next line with a reference, as today.
+
+A name is in brackets when Enter on it opens the page of that function: the help describes it, as the function of the module of the pair (a module, or none for both); and a reference in brackets can hold its name — letters, digits and hyphens, from a letter, the pattern `help-scan-references` reads. Any other name is plain text: a name no function reaches; a name two modules define in private; a name whose bare name opens the page of another function (`describe-key` is a command of T-Lisp inside its module and a function of TypeScript by its bare name: the class of #419); a name written with its module (`p427-a/p427-entry`); a name with a character a reference cannot hold (`string=`, `>`).
+
+What the Calls section says when the list is empty or nil:
+
+| `help-callees` answers | The page |
+|---|---|
+| `()` and `typescript` is `t` | `It is a function of TypeScript: it has no body in T-Lisp.` |
+| `()` and `typescript` is nil (a function of T-Lisp that calls nothing) | No section |
+| nil | `NAME is not defined in a loaded module: what it calls is not known.` |
+
+A Called by section with no name is not written, as the other sections are not.
+
+`help-function-text` returns the text of the page: page and text are one composition (SPEC-424).
+
+### 3.7 The keys
+
+None new.
+
+### 3.8 What it costs
+
+Measured in an editor of the tests (115 modules loaded, 110 with a revision, 836,402 characters, 1297 functions):
+
+| The call | Warm | After the cache of the parser is emptied |
+|---|---|---|
+| `help-callees` | 7 ms | 87 ms |
+| `help-callers` | 14 ms | 127 ms |
+| A page of a function | 30 ms | 169 ms |
+| What the page of main read instead (`help-symbol-references`, `help-source-location`: every file of every module, twice) | 8 ms | 8 ms |
+
+The cache of the parser keeps 256 parses. After the start of the editor 42 of the 110 revisions are in it; the first page of a function parses the others again, and from then on a page reads the forms in memory until the keys of a session have pushed them out one by one.
+
+## 4. Completion Criteria
+
+Each numbered, with tests in `test/unit/callers-callees-427.test.ts` (the real path: `test/unit/callers-callees-427-real.test.ts`).
+
+- **C-1 — the scan.** A call is a list whose head is a symbol that is not a special form: in the order of the first appearance, a name once. A parameter of the function is not a call; a list whose head is not a symbol has every cell walked (the first pair of a `let`). A `funcall` by a string. The docstring and the `(interactive)` that begins the body; an `(interactive)` elsewhere is a call. The pairs of `let`, `let*`, `async-let`. The variable of a `dolist`. The test of a clause of `cond`. The condition and the variables of a handler of `condition-case`. The parameters of a lambda. What a `quote` and a `quasiquote` hold. `provide`, `featurep`, `require`, `require-module`. A function defined inside a body. The body of a macro inside a function. The module of a function; a function outside a module; a `defun` at any depth. A `defun` whose name is not a symbol. A function that calls itself.
+- **C-2 — `help-callees`.** The names in order with the module of the function each reaches, by the bare name and by `module/name`. A name private to the module of the caller is that one, though another module exports it. A name that reaches no function has no module; a name written with its module is answered as written. A function of TypeScript: an empty list. nil for a name the help cannot describe and for a function of T-Lisp that no loaded module defines; a module that failed to load is not described. The last definition of a name in a module is read. The arguments: one name, a string.
+- **C-3 — `help-callers`.** By the bare name from outside, by the qualified name, once for two calls. A caller is a function whose call reaches that function value. A function that calls itself is its own caller. A function of TypeScript has callers; a function defined in no loaded module is never a caller; a failed module has none. nil; an empty list; the arguments. On the core as it is loaded: `describe-function` is called by `help-follow`.
+- **C-4 — decision 8.** The data, the page and the docstring of a function only one module defines, with its module. Two modules define the name: the bare name is not described, `module/name` is. A failed module: not described. A command keeps what it ran, and the list of M-x does not grow.
+- **C-5 — the page.** Two sections in the place of the list of the modules: the count, one name a line, after the keys. A name in brackets when the help describes it as the function of that module and a reference can hold its name; every other name plain, each kind named. A function of TypeScript: the sentence; its callers listed. A function of T-Lisp that no loaded module defines: the sentence. One caller is one name; no section for a function nobody calls or that calls nothing; a function that calls itself is in both. The three pages of a function the record of main holds. A name not defined: as before; the page of a variable keeps its list. The text of a program is the text of the page; the call changes nothing. The names in brackets have the face of a link.
+- **C-6 — M5.** The body of `describe-function` as it was when the RFC measured it (`main` `eae6a615`, lines 69 to 116 of `describe.tlisp`, in `test/fixtures/help-427/`): the scan answers ten calls — `describe-function-data`, `nilp`, `describe-to-help`, `concat`, `hashmap-get`, `help-source-location`, `help-symbol-references`, `help-linkify`, `help-source-section`, `help-list-section` — and the eleven pairs of its two `let*` are left out. The ten names are all described on the core as it is, the two that only their module defines included. With the body of `describe-function` as it is on main today, its page lists two names under Calls (`help-show-text`, `help-function-text`) and `help-follow` under Called by. Enter on a name only its module defines, reached by Tab, opens its page. Enter follows each name of the Calls section in turn by Tab, and `l` comes back.
+- **C-7 — the walk of the core.** The five modules without a revision are named. Every function value a loaded module defines under its name answers `help-callees` (1295 of 1295 on the day of the build); every pair with a module names a loaded module.
+- **C-8 — the real path.** The terminal client in a pseudo-terminal of 80 by 24, on a daemon of this process: `SPC h f` and a name show the page with its section Calls on the screen; the buffer holds both sections; Tab walks to a name only its module defines; Enter opens its page on the screen; `l` shows the first page again. A function of TypeScript: the sentence on the screen.
+- **C-9 — the other pages.** The pages the record of main holds are compared without the delta of this spec on both sides (`test/helpers/help-pages-427.ts`): the record without its `References`, the page without its two sections; the rest is equal, in its order (the tests of SPEC-424 H-3 and SPEC-425 V-8).
+- **C-10 — the gates.** The typecheck of the four projects; the tests of the branch; the attack on the tests by mutation; the test files that read what the change touches; the full unit suite and the sweep once, on the final code, against the known failures.
+
+## 5. Open — what nobody has decided, and what was built meanwhile
+
+- **The count is not dim.** RFC-052 6.4 says that the number of names is written dim, by a face (6.7). Section 6.7 is a proposal: decision 3 does not decide it. Built: the count is plain text, on a line of its own under the title.
+- **One name a line.** RFC-052 6.4 says that Tab moves to a name, as today; it does not say how many names a line holds. Today Tab moves to the next line with a reference. Built: one name a line, so that Tab reaches each. `concat` has 273 callers in an editor of the tests: its page is long.
+- **A function defined in no loaded module.** The files of keys of the editor and the init file of a user are read as texts for which no revision is kept. Built: its Calls section says that what it calls is not known; no page lists it as a caller. The function value keeps the revision it was defined in (`definitionLocation.source`): the scan could read it. Whether it should is for the user to decide.
+- **A section with no name.** Built: not written, as the other sections are not when they are empty.
+- **The cost.** A page of a function takes 30 ms when the cache of the parser holds the modules, and 169 ms after they were pushed out of it; the page of main read the files in 8 ms. The cache of the parser keeps 256 parses and serves the keys too. A cache of the forms of the revisions apart from it would make the worst case the warm case, and would keep forms between two pages, which RFC-052 6.4 says the scan does not.
+- **What the scan does not find, beyond RFC-052 6.4.** A call inside an unquote of a `quasiquote`; a call by `apply`, or by any function other than `funcall` that takes a name; the body of a macro written inside a function. What it counts too much, beyond RFC-052 6.4: nothing new: a name that a `let` of the body binds to a function is still a call when it is called.
+- **`describe-key`** is the fourth name a command of T-Lisp and a function of TypeScript share (RFC-052 counts three, D5). On a page it is plain, by the rule of 3.6. #419 decides what a key runs for the three; this one is for #419 too.
+- **A name written with its module** (`p427-a/p427-entry`) is plain on a page: a reference in brackets cannot hold a slash. Enter on it, with the cursor on it, opens its page, as Enter follows any symbol under the cursor.
+- **`buffer-switch` to the buffer that is already shown puts the cursor at the top.** Seen while the tests were written; not changed here.
+
+## 6. What this spec does not change
+
+- `help-symbol-references`: the page of a variable keeps its list of the modules.
+- The keys of the help buffer; Tab and Enter as they are.
+- What a key and M-x run; the list of M-x.
+- `help-source-location`, the Source section and its excerpt (SPEC-426 is not on main).
+- The faces of the names in brackets (SPEC-423): `help-link`, by the pattern of `help-scan-references`.
+- The modules that are read as texts with no revision (SPEC-426 keeps one for the files of keys; it is not on main).

@@ -18,6 +18,7 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { withoutCallsOf427 } from "../helpers/help-pages-427.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { spawn as spawnPty, type PTYHandle } from "../../src/core/pty.ts";
 
@@ -268,7 +269,11 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
             expect(lines.filter((_, i) => i < at || i > at + 4)).toEqual(golden.filter((_, i) => i !== oldAt));
             continue;
         }
-        expect({ name, page: text }).toEqual({ name, page: withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false) });
+        // since SPEC-427 a page of a function has the sections Calls and Called by in the place of the list of the
+        // modules that mention the name: both sides are compared without that delta (the delta itself is
+        // `test/unit/callers-callees-427.test.ts`)
+        const recorded = name.startsWith("describe-function ") ? withoutCallsOf427(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false), true) : withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false);
+        expect({ name, page: name.startsWith("describe-function ") ? withoutCallsOf427(text, false) : text }).toEqual({ name, page: recorded });
       }
     } finally { fixture.dispose(); }
   });
