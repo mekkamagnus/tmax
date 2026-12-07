@@ -83,6 +83,71 @@ const withoutDocstringsOfSpchA = (lines: string[], documented: boolean): string[
   }
   return out;
 };
+/** A page of a function without its Source section: since SPEC-426 the section is the definition that
+ *  runs, which the tests of that spec pin exactly (D-6); the rest of the page is compared with the
+ *  record of main. The section is the line that begins with the title Source and the lines up to the
+ *  title of the next section. */
+const withoutSourceSection = (lines: string[]): string[] => {
+  const at = lines.findIndex((l) => l.startsWith("— Source —"));
+  if (at < 0) return lines;
+  const next = lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
+  return [...lines.slice(0, at), ...lines.slice(next)];
+};
+/** An entry of a page of a mode: the line of a key (the key, its command in brackets and the first
+ *  line of the docstring of the command) and the other lines of that docstring. */
+type Entry = { key: string; lines: string[] };
+const ENTRY_LINE = /^(\S+(?: \S+)*)  →  \[/;
+const entriesOf = (lines: string[]): Entry[] => {
+  const entries: Entry[] = [];
+  for (const l of lines) {
+    const m = l.match(ENTRY_LINE);
+    if (m) entries.push({ key: m[1]!, lines: [l] });
+    else if (entries.length > 0) entries.at(-1)!.lines.push(l);
+    else entries.push({ key: "", lines: [l] }); // before the first key
+  }
+  return entries;
+};
+/** A page of a mode and its keys `s`, `q` and `Escape`: the page without their entries, the entries of
+ *  each of the three keys in the order of the page, and the first line of the entry that comes before
+ *  the first of them. SPEC-426 binds the three keys again for the major mode help-source. */
+const keysOf426 = (lines: string[]): { page: string[]; keys: Record<string, string[][]>; before: Record<string, string | undefined> } => {
+  const entries = entriesOf(lines);
+  const isOne = (entry: Entry): boolean => ["s", "q", "Escape"].includes(entry.key);
+  const keys: Record<string, string[][]> = {};
+  const before: Record<string, string | undefined> = {};
+  for (const entry of entries) {
+    if (!isOne(entry)) continue;
+    (keys[entry.key] ??= []).push(entry.lines);
+    before[entry.key] ??= entries[entries.indexOf(entry) - 1]?.lines[0];
+  }
+  return { page: entries.filter((entry) => !isOne(entry)).flatMap((entry) => entry.lines), keys, before };
+};
+/** The delta of a page of a mode since SPEC-426, stated exactly: each of the keys `s`, `q` and
+ *  `Escape` holds the entries it held on main, in their order, and one more, at the place named; the
+ *  keys `q` and `Escape` sit where they sat; the key `s` follows the entry of `S-TAB` where it
+ *  followed the entry of `{` on main. */
+const checkKeysOf426 = (now: ReturnType<typeof keysOf426>, was: ReturnType<typeof keysOf426>): void => {
+  const added: Record<string, [string, number]> = {
+    s: ["help-view-source", 0],
+    q: ["help-source-bury", 2],
+    Escape: ["help-source-bury", 1],
+  };
+  for (const key of ["s", "q", "Escape"]) {
+    const [command, at] = added[key]!;
+    const nowEntries = now.keys[key] ?? [];
+    const wasEntries = was.keys[key] ?? [];
+    const newOnes = nowEntries.filter((entry) => entry[0]!.startsWith(`${key}  →  [(${command})]  ; `));
+    expect({ key, newEntries: newOnes.length, oldEntries: wasEntries.length }).toEqual({ key, newEntries: 1, oldEntries: wasEntries.length });
+    expect(wasEntries.length).toBeGreaterThan(0); // the witness: the key was bound on main
+    expect(nowEntries.filter((entry) => !newOnes.includes(entry))).toEqual(wasEntries);
+    expect(nowEntries.length).toBe(wasEntries.length + 1);
+    expect(nowEntries.indexOf(newOnes[0]!)).toBe(at);
+  }
+  expect({ q: now.before.q, was: was.before.q }).toEqual({ q: was.before.q, was: was.before.q });
+  expect({ escape: now.before.Escape, was: was.before.Escape }).toEqual({ escape: was.before.Escape, was: was.before.Escape });
+  expect(now.before.s).toMatch(/^S-TAB  →  \[\(help-prev-ref\)\]/);
+  expect(was.before.s).toMatch(/^\{  →  /);
+};
 /** The state of the editor a call must not change: the buffer, the mode, the cursor, the buffers, the text and the faces of the buffer shown. */
 const state = (ed: Editor): Record<string, unknown> => ({
   buffer: evalRaw(ed, "(buffer-current)"),
@@ -240,11 +305,19 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
       // here without that one entry; a page of a variable is pinned by SPEC-425 (V-2, V-3, V-8).
       // The entry of `v` is four lines: the key and the first line of its docstring, then three.
       const MODE_PAGES_OF_425 = ["describe-mode (the current mode)"]; // the page of the mode `help` lists no key: it does not change
+      // Since SPEC-426 four pages of a function have another Source section: the definition that runs, and
+      // where it is (a function of TypeScript says so). The rest of each page is the record of main.
+      const FUNCTION_PAGES_OF_426 = calls.filter(([name]) => name.startsWith("describe-function ")).map(([name]) => name);
+      expect(FUNCTION_PAGES_OF_426.length).toBe(4);
       const VARIABLE_PAGES_OF_425 = ["describe-variable help-pages-probe-var (a defvar made for the record)", "describe-variable help-buffer-name (a variable of a module)"];
       for (const [name, form] of calls) {
         expect({ name, answer: evalRaw(fixture.editor, form) }).toEqual({ name, answer: name.startsWith("helpgrep-run") ? "helpgrep" : "*Help*" });
         if (VARIABLE_PAGES_OF_425.includes(name)) continue;
         let text = withoutSpchA(withAnonymousDescribeLines(helpText(fixture.editor)), true);
+        if (FUNCTION_PAGES_OF_426.includes(name)) {
+          expect({ name, page: withoutSourceSection(text.split("\n")) }).toEqual({ name, page: withoutSourceSection(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n")) });
+          continue;
+        }
         if (name === "apropos-run window") {
           // the one row of the primitive SPEC-425 adds, `window-text-width`: its name, its docstring, an empty line
           const lines = text.split("\n");
@@ -254,18 +327,22 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           text = lines.filter((_, i) => i < row || i > row + 2).join("\n");
         }
           if (MODE_PAGES_OF_425.includes(name)) {
-            const lines = text.split("\n");
+            const golden = withoutDocstringsOfSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!).split("\n"), false);
+            // the keys s, q and Escape since SPEC-426: their delta is stated exactly, and the rest of the page is compared
+            const taken = keysOf426(text.split("\n"));
+            const takenGolden = keysOf426(golden);
+            checkKeysOf426(taken, takenGolden);
+            const lines = taken.page;
             const at = lines.findIndex((l) => l.startsWith("v  →  [(help-value-toggle)]  ; "));
             expect({ name, entry: at >= 0 }).toEqual({ name, entry: true });
             // the entry is four lines: the key and the first line of its docstring, then three. The page
             // lists the keys in the order of the editor's table, the two bindings of the key `v` one
             // after the other: the binding that was there on main now follows the new entry
             expect({ name, old: lines[at + 4] }).toEqual({ name, old: "v  →  [(visual-enter-char-mode)]" });
-            const golden = withoutDocstringsOfSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!).split("\n"), false);
-            const oldAt = golden.indexOf("v  →  [(visual-enter-char-mode)]");
+            const oldAt = takenGolden.page.indexOf("v  →  [(visual-enter-char-mode)]");
             expect(oldAt).toBeGreaterThan(at);
             // without the five lines of the key `v`, the page is the record of main, in its order
-            expect(lines.filter((_, i) => i < at || i > at + 4)).toEqual(golden.filter((_, i) => i !== oldAt));
+            expect(lines.filter((_, i) => i < at || i > at + 4)).toEqual(takenGolden.page.filter((_, i) => i !== oldAt));
             continue;
         }
         expect({ name, page: text }).toEqual({ name, page: withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false) });

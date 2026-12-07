@@ -105,6 +105,7 @@ import {
 import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader } from "../tlisp/module-loader.ts";
+import { createSourceRevision, type SourceRevision } from "../tlisp/source-identity.ts";
 import type { ModuleExportRecord } from "../tlisp/module-registry.ts";
 import { createWhichKeyState, DEFAULT_WHICH_KEY_TIMEOUT, type WhichKeyHandle } from "./utils/which-key-state.ts";
 import type { EditorModel, Msg, Cmd, EditorRuntime } from "./functional/index.ts";
@@ -127,6 +128,21 @@ export const TLISP_CORE_DIR = fs.existsSync(`${import.meta.dir}/../tlisp/core`)
   ? normalize(`${import.meta.dir}/../tlisp/core`)
   : `${import.meta.dir}/core`;
 export const DOCS_TMAX_DIR = resolveDocsTmaxDir(import.meta.dir);
+
+/** The path of a source as the page of a function writes it (RFC-052, 6.1): from the folder that holds
+ *  the modules of the editor when the path is under it — `commands/describe.tlisp`, the same from a
+ *  source tree and from the binary — and as it is otherwise. */
+export const sourceDisplayPath = (location: string): string =>
+  location.startsWith(`${TLISP_CORE_DIR}/`) ? location.slice(TLISP_CORE_DIR.length + 1) : location;
+
+/** The revision of a file that was read and evaluated (the bindings of the editor, its init file):
+ *  the exact text, with the identity of where it came from, so that a function it defines can say
+ *  which file holds it (RFC-052, 6.1). The text is named as the page of the help writes its path. */
+export const fileRevision = (path: string, content: string): SourceRevision =>
+  createSourceRevision(
+    { module: sourceDisplayPath(path), origin: path.startsWith(`${TLISP_CORE_DIR}/`) ? "core" : "user", location: path },
+    content,
+  );
 
 /**
  * #332: the docs corpus directory. The COMPILED binary short-circuits
@@ -425,7 +441,8 @@ export class Editor {
     // each load call so the path computation stays with the Editor.
     this.bindingRuntime = new BindingRuntime({
       filesystem: this.filesystem,
-      evalCode: (code) => this.interpreter.execute(code),
+      // a file that was read is evaluated under its own revision: a function it defines names that file
+      evalCode: (code, path) => this.interpreter.execute(code, undefined, path === undefined ? undefined : fileRevision(path, code)),
       setCoreBindingsLoaded: (v) => { this.coreBindingsLoaded = v; },
       getCoreBindingsLoaded: () => this.coreBindingsLoaded,
       onCoreBindingsLoaded: () => { this.executeCommand("(editor/modes/line-numbers/global-line-numbers-mode t)"); },
@@ -2185,6 +2202,18 @@ export class Editor {
         const r = this.resolveCallable(n);
         return r ? { value: r.value, moduleName: r.moduleName } : undefined;
       },
+      // The function a page of the help describes (RFC-052, 6.1; decision 8): what the callable
+      // resolver finds, and then a function that only its module defines and does not export, when
+      // one loaded module defines it. A key and M-x do not reach the second step: they run the first.
+      resolveDefined: (n) => {
+        const r = this.resolveCallable(n);
+        if (r) return { value: r.value, moduleName: r.moduleName };
+        const defining = this.interpreter.moduleRegistry.listModules().filter((record) =>
+          record.state === "loaded" && !record.exports.has(n) && record.env.bindings.get(n)?.type === "function");
+        const record = defining.length === 1 ? defining[0] : undefined;
+        return record ? { value: record.env.bindings.get(n)!, moduleName: record.name } : undefined;
+      },
+      displayPath: sourceDisplayPath,
       collectVisibleGlobalBindings: () => this.collectVisibleGlobalBindings(),
       globalEnv: this.interpreter.globalEnv,
       getMode: () => this.model.mode,

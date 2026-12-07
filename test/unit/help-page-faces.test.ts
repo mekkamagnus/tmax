@@ -1,8 +1,12 @@
 /**
  * @file help-page-faces.test.ts
- * @description SPEC-423, piece 1, criterion F1-10: the help page of today sets its faces when it
- * writes the page (the title of the page and the titles of the sections bold, the path of the Source
- * line blue and underlined, every name in brackets blue); a page for a program sets no face.
+ * @description SPEC-423, piece 1, criterion F1-10: the help page sets its faces when it writes the
+ * page (the title of the page and the titles of the sections bold, the path of the Source line blue
+ * and underlined, every name in brackets blue); a page for a program sets no face.
+ * Since SPEC-426 the line of Source of a function carries its location on the line of the title: the
+ * title is the first 10 cells of the line, bold, and the location that follows is the path
+ * (`test/unit/definition-source-426.test.ts`, D-7). The page of a variable keeps the path on a line
+ * of its own under the title.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -57,8 +61,10 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     }
   });
 
-  test("F1-10 the path of the Source line is blue and underlined", async () => {
-    const editor = await openHelp("help-follow");
+  test("F1-10 the path of the Source line of the page of a variable is blue and underlined", async () => {
+    const editor = await createStartedEditor("");
+    executeTlisp(editor, '(editor/commands/describe/describe-variable "help-buffer-name")');
+    expect(line(editor, 0)).toBe("Variable: help-buffer-name");
     const spans = spansOf(editor);
     const source = Array.from({ length: count(editor) }, (_, n) => n).find((n) => line(editor, n) === "— Source —");
     expect(source).toBeDefined();
@@ -110,25 +116,33 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     const spans = spansOf(editor);
     const titles = new Set([0]);
     const paths = new Set<number>();
+    // the line of Source of a page of a function carries its location on the line of the title (SPEC-426)
+    const onTheLine = new Set<number>();
     for (let n = 1; n < count(editor); n++) {
       const text = line(editor, n);
       if (/^— .*—$/.test(text)) titles.add(n);
       if (/^— Source —$/.test(line(editor, n - 1))) paths.add(n);
+      if (/^— Source —  .+$/.test(text)) onTheLine.add(n);
     }
-    expect(paths.size).toBeLessThanOrEqual(1);
+    expect(paths.size + onTheLine.size).toBeLessThanOrEqual(1);
     const kinds: Record<"title" | "path" | "link", number> = { title: 0, path: 0, link: 0 };
     for (let n = 0; n < count(editor); n++) {
       const text = line(editor, n);
       for (const span of spans[n] ?? []) {
         const piece = text.slice(span.start, span.end);
         if (titles.has(n) && span.start === 0 && span.end === text.length) { expect(span.style).toEqual(HEADING); kinds.title++; }
+        // the title of the line of Source: its 10 cells, and no more
+        else if (onTheLine.has(n) && span.start === 0 && span.end === 10 && piece === "— Source —") { expect(span.style).toEqual(HEADING); kinds.title++; }
+        // the location on that line: from the twelfth cell to the end of the line
+        else if (onTheLine.has(n) && span.start === 12 && span.end === text.length && /:\d+$/.test(piece)) { expect(span.style).toEqual(PATH); kinds.path++; }
+        else if (onTheLine.has(n) && page.startsWith("a function of TypeScript")) throw new Error(`the line of Source of a function of TypeScript has a face past its title: ${JSON.stringify(piece)}`);
         else if (paths.has(n) && span.start === 0 && span.end === text.length) { expect(span.style).toEqual(PATH); kinds.path++; }
         else if (/^\[[a-zA-Z][-a-zA-Z0-9]*\]$/.test(piece)) { expect(span.style).toEqual(LINK); kinds.link++; }
         else throw new Error(`a span of another kind at ${n}:${span.start}-${span.end}: ${JSON.stringify(piece)} ${JSON.stringify(span.style)}`);
       }
     }
-    expect(kinds.path).toBe(paths.size);
-    expect(kinds.title).toBe(titles.size); // the title of the page and of every section
+    expect(kinds.path).toBe(paths.size + (onTheLine.size > 0 && page.startsWith("a command of T-Lisp") ? 1 : 0)); // a location on the line: for a definition a module holds
+    expect(kinds.title).toBe(titles.size + onTheLine.size); // the title of the page and of every section
     expect(kinds.link).toBe(bracketsOf(editor).length); // every name in brackets, and no other span
   });
   }
@@ -141,10 +155,13 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     expect(signature.startsWith("[help-follow] ()")).toBe(true);
     expect(styleAt(spans, 2, 12)).toEqual(LINK);         // the closing bracket
     expect(styleAt(spans, 2, 13)).toBeUndefined();       // the blank after it
-    // the docstring lines (4 and 5), the module line (7) and the source lines have no face
-    expect(line(editor, 9)).toBe("— Source —");
-    for (const n of [1, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16]) {
-      expect(spans[n] ?? []).toEqual([]);
+    // the docstring lines (4 and 5), the module line (7) and the lines of the definition have no face;
+    // the line of Source (9) carries its location since SPEC-426
+    expect(line(editor, 8)).toBe("");
+    expect(line(editor, 9)).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
+    expect(line(editor, 20)).toBe("— Key bindings —"); // the witness: the definition is the lines 11 to 18
+    for (const n of [1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24]) {
+      expect({ n, text: line(editor, n), spans: spans[n] ?? [] }).toEqual({ n, text: line(editor, n), spans: [] });
     }
   });
 
@@ -161,12 +178,13 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
   test("F1-10 a page written again has the faces of the new page only", async () => {
     const editor = await openHelp("key-bind");
     const before = Object.keys(spansOf(editor)).length;
-    executeTlisp(editor, '(buffer-set-face 10 0 10 3 "help-count")'); // by hand, on the old page (its line of related names)
-    expect((editor.getState() as { faceSpans?: FaceSpans }).faceSpans?.[10]).toEqual([{ start: 0, end: 3, style: { dim: true }, face: "help-count" }]);
+    expect(line(editor, 12)).toBe("key-unbind, key-bindings, key-binding"); // the witness: a line with text, and no face
+    executeTlisp(editor, '(buffer-set-face 12 0 12 3 "help-count")'); // by hand, on the old page (its line of related names)
+    expect((editor.getState() as { faceSpans?: FaceSpans }).faceSpans?.[12]).toEqual([{ start: 0, end: 3, style: { dim: true }, face: "help-count" }]);
     executeTlisp(editor, '(editor/commands/describe/describe-function "help-follow")');
     const spans = spansOf(editor);
     expect(Object.keys(spans).length).toBeLessThanOrEqual(before); // one line more had a span: the new page has no more lines with one
-    expect(spans[10] ?? []).not.toContainEqual({ start: 0, end: 3, style: { dim: true }, face: "help-count" }); // the range set by hand went with the text of the old page
+    expect(spans[12] ?? []).not.toContainEqual({ start: 0, end: 3, style: { dim: true }, face: "help-count" }); // the range set by hand went with the text of the old page
     for (let n = 0; n < count(editor); n++) {
       for (const s of spans[n] ?? []) {
         const text = line(editor, n);
@@ -187,8 +205,9 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     const spans = spansOf(editor);
     expect(styleAt(spans, 0, 0)).toEqual(HEADING);
     expect(styleAt(spans, 2, 0)).toEqual(LINK);            // [help-follow] on the line of the signature
-    const source = Array.from({ length: count(editor) }, (_, n) => n).find((n) => line(editor, n) === "— Source —")!;
-    expect(styleAt(spans, source + 1, 0)).toEqual(PATH);
+    const source = Array.from({ length: count(editor) }, (_, n) => n).find((n) => line(editor, n).startsWith("— Source —  "))!;
+    expect(styleAt(spans, source, 0)).toEqual(HEADING); // the title on the line of Source
+    expect(styleAt(spans, source, 12)).toEqual(PATH);  // and its location after it (SPEC-426)
     await editor.handleKey("r");
     expect(line(editor, 0)).toBe("Function: key-bind");
     expect(styleAt(spansOf(editor), 0, 0)).toEqual(HEADING);

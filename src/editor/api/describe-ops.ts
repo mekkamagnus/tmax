@@ -32,8 +32,8 @@
  * T-Lisp layer calls.
  */
 
-import type { TLispValue, TLispFunctionImpl, TLispFunction, TLispEnvironment } from "../../tlisp/types.ts";
-import { createNil, createString, createList, createHashmap } from "../../tlisp/values.ts";
+import type { TLispValue, TLispFunctionImpl, TLispFunction, TLispMacro, TLispEnvironment } from "../../tlisp/types.ts";
+import { createNil, createNumber, createString, createList, createHashmap } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
@@ -41,6 +41,7 @@ import type { KeyMapping } from "../key-resolution.ts";
 import { getDocumentation, formatDocumentation } from "./documentation.ts";
 import type { ModuleRecord } from "../../tlisp/module-registry.ts";
 import { stringWidth } from "../../frontend/render/width.ts";
+import { definitionForm } from "../../tlisp/definition-form.ts";
 
 /** The most elements of a list or a hashmap that `formatValue` writes, and the most levels it goes down. */
 const FORMAT_VALUE_ELEMENTS = 50;
@@ -152,6 +153,9 @@ export interface DescribeOpsAccess {
   getKeyMappings: () => Map<string, KeyMapping[]>;
   /** Resolve a command/function NAME to its function value + module origin. */
   resolveCallable: (name: string) => ResolvedCallable | undefined;
+  /** Resolve the function a page of the help describes (RFC-052, 6.1; decision 8): what `resolveCallable`
+   *  finds, then a function that only one loaded module defines and does not export. */
+  resolveDefined: (name: string) => ResolvedCallable | undefined;
   /** Snapshot of the visible global variable bindings (name → value). */
   collectVisibleGlobalBindings: () => Map<string, TLispValue>;
   /** The raw global environment (for a single direct `lookup`). */
@@ -163,6 +167,9 @@ export interface DescribeOpsAccess {
   /** The loaded modules, each with the environment that holds the variables its defvar forms
    *  define (RFC-052, 6.3). */
   listModules: () => ModuleRecord[];
+  /** The path of a source as the page of a function writes it: from the folder that holds the modules
+   *  of the editor when the path is under it, as it is otherwise (RFC-052, 6.1). */
+  displayPath: (location: string) => string;
 }
 
 /** Regex matching a `^\(([^\s()]+)\)$` command cell, as used by callable-command-details. */
@@ -235,7 +242,7 @@ export function createDescribeOps(
     if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
 
     const name = nameArg.value as string;
-    const resolved = access.resolveCallable(name);
+    const resolved = access.resolveDefined(name);
     const value = resolved?.value;
 
     if (!value || value.type !== "function") {
@@ -288,6 +295,47 @@ export function createDescribeOps(
     }
     if (keys.length > 0) entry.push(["keys", createList(keys.map(k => createString(k)))]);
 
+    return Either.right(createHashmap(entry));
+  });
+
+  // ── help-definition-source (NAME) → hashmap | nil ──────────────────────
+  // The definition of NAME that runs (RFC-052, 6.1 and 6.2): the same function value
+  // `describe-function-data` reads — for a macro, its macro value — and the text that
+  // value was defined in. The hashmap answers `origin`: "core", "user" or "embedded"
+  // for a module that was loaded (with `path`, as the page writes it), "string" for a
+  // text that was evaluated, "typescript" for a function of TypeScript, which has no
+  // definition in T-Lisp. A definition whose text is kept also has `text` (the whole
+  // defining form, from its opening parenthesis to its closing one), `line` and
+  // `column` (1-based, where the form begins) and `loaded` (the whole text that was
+  // loaded or evaluated, as it was). nil for a name that is no function and no macro,
+  // and for one whose text was not kept.
+  // The page of a function takes this primitive; the page of a variable keeps
+  // `help-source-location`. Nothing is read from disk.
+  api.set("help-definition-source", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const countValidation = validateArgsCount(args, 1, "help-definition-source");
+    if (Either.isLeft(countValidation)) return Either.left(countValidation.left);
+    const typeValidation = validateArgType(args[0]!, "string", 0, "help-definition-source");
+    if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
+
+    const value = access.resolveDefined(args[0]!.value as string)?.value as TLispFunction | TLispMacro | undefined;
+    if (!value || (value.type !== "function" && value.type !== "macro")) return Either.right(createNil());
+    // a function of TypeScript is a builtin: it has no body in T-Lisp (TLispFunction.bodyEval)
+    if (value.type === "function" && value.bodyEval === undefined) {
+      return Either.right(createHashmap([["origin", createString("typescript")]]));
+    }
+    // a macro keeps no definition location today; RFC-052, 6.5 gives a macro the fields of a function
+    const location = (value as TLispFunction).definitionLocation;
+    const revision = location?.source;
+    const form = revision ? definitionForm(revision, location.line, location.column) : undefined;
+    if (!revision || !form) return Either.right(createNil());
+    const entry: [string, TLispValue][] = [
+      ["origin", createString(revision.identity.origin)],
+      ["text", createString(form.text)],
+      ["line", createNumber(form.line + 1)],
+      ["column", createNumber(form.column + 1)],
+      ["loaded", createString(revision.text)],
+    ];
+    if (revision.identity.origin !== "string") entry.push(["path", createString(access.displayPath(revision.identity.location))]);
     return Either.right(createHashmap(entry));
   });
 

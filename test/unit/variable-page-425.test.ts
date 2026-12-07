@@ -69,8 +69,72 @@ const page = (ed: Editor, call: string): string => {
   return normal(helpLines(ed).join("\n"));
 };
 const MAIN_PAGE = (label: string): string => normal(PAGES_OF_MAIN[label]!);
-/** A page of the mode `normal` without the docstring in the entries of the keys `SPC h A` and `C-h A`,
- *  which SPEC-424 made show the docstring of the command where main showed none. */
+/** A page of a function without its Source section: since SPEC-426 the section is the definition that
+ *  runs, which the tests of that spec pin exactly (D-6); the rest of the page is compared with the
+ *  record of main. The section is the line that begins with the title Source and the lines up to the
+ *  title of the next section. */
+const withoutSourceSection = (text: string): string => {
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => l.startsWith("— Source —"));
+  if (at < 0) return text;
+  const next = lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
+  return [...lines.slice(0, at), ...lines.slice(next)].join("\n");
+};
+/** An entry of a page of a mode: the line of a key (the key, its command in brackets and the first
+ *  line of the docstring of the command) and the other lines of that docstring. */
+type Entry = { key: string; lines: string[] };
+const ENTRY_LINE = /^(\S+(?: \S+)*)  →  \[/;
+const entriesOf = (lines: string[]): Entry[] => {
+  const entries: Entry[] = [];
+  for (const l of lines) {
+    const m = l.match(ENTRY_LINE);
+    if (m) entries.push({ key: m[1]!, lines: [l] });
+    else if (entries.length > 0) entries.at(-1)!.lines.push(l);
+    else entries.push({ key: "", lines: [l] }); // before the first key
+  }
+  return entries;
+};
+/** A page of a mode and its keys `s`, `q` and `Escape`: the page without their entries, the entries of
+ *  each of the three keys in the order of the page, and the first line of the entry that comes before
+ *  the first of them. SPEC-426 binds the three keys again for the major mode help-source. */
+const keysOf426 = (lines: string[]): { page: string[]; keys: Record<string, string[][]>; before: Record<string, string | undefined> } => {
+  const entries = entriesOf(lines);
+  const isOne = (entry: Entry): boolean => ["s", "q", "Escape"].includes(entry.key);
+  const keys: Record<string, string[][]> = {};
+  const before: Record<string, string | undefined> = {};
+  for (const entry of entries) {
+    if (!isOne(entry)) continue;
+    (keys[entry.key] ??= []).push(entry.lines);
+    before[entry.key] ??= entries[entries.indexOf(entry) - 1]?.lines[0];
+  }
+  return { page: entries.filter((entry) => !isOne(entry)).flatMap((entry) => entry.lines), keys, before };
+};
+/** The delta of a page of a mode since SPEC-426, stated exactly: each of the keys `s`, `q` and
+ *  `Escape` holds the entries it held on main, in their order, and one more, at the place named; the
+ *  keys `q` and `Escape` sit where they sat; the key `s` follows the entry of `S-TAB` where it
+ *  followed the entry of `{` on main. */
+const checkKeysOf426 = (now: ReturnType<typeof keysOf426>, was: ReturnType<typeof keysOf426>): void => {
+  const added: Record<string, [string, number]> = {
+    s: ["help-view-source", 0],
+    q: ["help-source-bury", 2],
+    Escape: ["help-source-bury", 1],
+  };
+  for (const key of ["s", "q", "Escape"]) {
+    const [command, at] = added[key]!;
+    const nowEntries = now.keys[key] ?? [];
+    const wasEntries = was.keys[key] ?? [];
+    const newOnes = nowEntries.filter((entry) => entry[0]!.startsWith(`${key}  →  [(${command})]  ; `));
+    expect({ key, newEntries: newOnes.length, oldEntries: wasEntries.length }).toEqual({ key, newEntries: 1, oldEntries: wasEntries.length });
+    expect(wasEntries.length).toBeGreaterThan(0); // the witness: the key was bound on main
+    expect(nowEntries.filter((entry) => !newOnes.includes(entry))).toEqual(wasEntries);
+    expect(nowEntries.length).toBe(wasEntries.length + 1);
+    expect(nowEntries.indexOf(newOnes[0]!)).toBe(at);
+  }
+  expect({ q: now.before.q, was: was.before.q }).toEqual({ q: was.before.q, was: was.before.q });
+  expect({ escape: now.before.Escape, was: was.before.Escape }).toEqual({ escape: was.before.Escape, was: was.before.Escape });
+  expect(now.before.s).toMatch(/^S-TAB  →  \[\(help-prev-ref\)\]/);
+  expect(was.before.s).toMatch(/^\{  →  /);
+};
 /** The lines of a page of the mode `normal` without the docstring in the entries of the keys `SPC h A`
  *  and `C-h A`, which SPEC-424 made show the docstring of the command where main showed none. The
  *  lines are named exactly: on a page of this code (`documented`) the entry and the line of its
@@ -712,6 +776,12 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       executeTlisp(ed, '(describe-function "help-follow")');
       for (const [label, call] of Object.entries(calls)) {
         if (label === "describe-mode help") executeTlisp(ed, '(describe-function "help-follow")');
+        // since SPEC-426 a page of a function has another Source section: the definition that runs (the tests of
+        // that spec pin it, D-6); the rest of the page is the record of main
+        if (label.startsWith("describe-function ")) {
+          expect({ label, same: withoutSourceSection(page(ed, call)) === withoutSourceSection(MAIN_PAGE(label)) }).toEqual({ label, same: true });
+          continue;
+        }
         expect({ label, same: page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });
       }
       // the page of apropos for a word of the new primitive: the record of main and one row more
@@ -724,7 +794,13 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       // itself is still there: the page lists both.
       {
         const [label, call] = ["describe-mode (the current mode)", "(describe-mode)"] as const;
-        const lines = withoutDocstringsOfSpchA(page(ed, call).split("\n"), true);
+        // and the keys s, q and Escape since SPEC-426: their delta is stated exactly (checkKeysOf426), and the
+        // rest of the page is compared with the record
+        const golden = withoutDocstringsOfSpchA(MAIN_PAGE(label).split("\n"), false);
+        const taken = keysOf426(withoutDocstringsOfSpchA(page(ed, call).split("\n"), true));
+        const takenGolden = keysOf426(golden);
+        checkKeysOf426(taken, takenGolden);
+        const lines = taken.page;
         const at = lines.findIndex((l) => l.startsWith("v  →  [(help-value-toggle)]  ; In *Help*, on the page of a variable"));
         // the entry is four lines: the key with the first line of the docstring, then three
         expect({ label, found: at >= 0 }).toEqual({ label, found: true });
@@ -737,11 +813,10 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         // the page lists the keys in the order of the editor's table, and the two bindings of the key
         // `v` one after the other: the binding that was there on main now follows the new entry
         expect({ label, old: lines[at + 4] }).toEqual({ label, old: "v  →  [(visual-enter-char-mode)]" });
-        const golden = withoutDocstringsOfSpchA(MAIN_PAGE(label).split("\n"), false);
-        const oldAt = golden.indexOf("v  →  [(visual-enter-char-mode)]");
+        const oldAt = takenGolden.page.indexOf("v  →  [(visual-enter-char-mode)]");
         expect(oldAt).toBeGreaterThan(at);
         // without the five lines of the key `v`, the page is the record of main in its order
-        expect(lines.filter((_, i) => i < at || i > at + 4)).toEqual(golden.filter((_, i) => i !== oldAt));
+        expect(lines.filter((_, i) => i < at || i > at + 4)).toEqual(takenGolden.page.filter((_, i) => i !== oldAt));
       }
       // the two pages of a variable, exactly
       expect(MAIN_PAGE("describe-variable help-buffer-name (a variable of a module)")).toBe("Variable: help-buffer-name\n\nhelp-buffer-name is not defined.");

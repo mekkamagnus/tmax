@@ -23,13 +23,14 @@ import type { EvalError } from "../../error/types.ts";
 import type { TLispValue } from "../../tlisp/types.ts";
 import { log } from "../../utils/logger.ts";
 
-export type BindingEvaluator = (code: string) => Either<EvalError, TLispValue>;
+/** `path` is the file the code was read from, when it was read from one: the code is then evaluated under the revision of that file. */
+export type BindingEvaluator = (code: string, path?: string) => Either<EvalError, TLispValue>;
 
 /** Callbacks supplied by `Editor` (the composition root). */
 export interface BindingRuntimeDeps {
   /** Filesystem used to discover/read binding + init files. */
   filesystem: FileSystem;
-  /** Synchronous T-Lisp evaluator (interpreter.execute). */
+  /** Synchronous T-Lisp evaluator (interpreter.execute), under the revision of the file when one is given. */
   evalCode: BindingEvaluator;
   /** Set/get the "core bindings loaded" flag (Editor owns the boolean). */
   setCoreBindingsLoaded: (v: boolean) => void;
@@ -94,7 +95,7 @@ export class BindingRuntime {
   async loadBindingsFromFile(path: string, silent = false): Promise<boolean> {
     this.lastBindingError = undefined;
     const executeContent = (content: string): boolean => {
-      const result = this.deps.evalCode(content);
+      const result = this.deps.evalCode(content, path);
       if (Either.isLeft(result)) {
         const sanitizedContent = content.replace(
           /"\((editor-set-mode) "([^"]+)"\)"/g,
@@ -249,7 +250,7 @@ export class BindingRuntime {
       }
       // Capture the result — was discarded, so parse/eval errors were silently
       // swallowed while the log falsely reported "Loaded init file". #59 / BUG-48.
-      const result = this.deps.evalCode(initContent);
+      const result = this.deps.evalCode(initContent, initFile);
 
       if (Either.isLeft(result)) {
         const errMsg = result.left.message ?? 'Unknown init file error';
