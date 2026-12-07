@@ -289,7 +289,7 @@ describe("SPEC-426 D-2: the definition that runs is the one the page shows (6.2,
 });
 
 describe("SPEC-426 D-3 (M2): every function of every module of the tree answers its own definition", () => {
-  test("D-3 the walk: for each exported function and each function only its module defines, the text is the form that defines the name, at the line it names", async () => {
+  test("D-3 the walk: every module of the tree loads; every function of every loaded module has one outcome, and each definition lies in a file; every (defun of every file was walked", async () => {
     const ed = await started();
     const interp = ed.getInterpreter() as unknown as { builtinsEnv: { lookup: (name: string) => unknown }; moduleRegistry: { listModules: () => { name: string; state: string; exports: Set<string>; env: { bindings: Map<string, { type: string; definitionLocation?: { source?: SourceRevision } }> } }[] } };
     const walk = (dir: string, out: string[] = []): string[] => {
@@ -302,60 +302,93 @@ describe("SPEC-426 D-3 (M2): every function of every module of the tree answers 
     };
     const notLoaded: string[] = [];
     const modules = new Set<string>();
+    /** The files that declare a module, by the name they declare: the population of the walk is read from them. */
+    const declared = new Map<string, string>();
     for (const file of walk(CORE)) {
       const name = readFileSync(file, "utf8").match(/\(\s*defmodule\s+([^\s()]+)/)?.[1];
       if (name === undefined || modules.has(name)) continue;
       modules.add(name);
+      declared.set(name, file);
       const result = ed.getInterpreter().execute(`(require-module "${name}")`) as { _tag: string; left?: { message: string } };
       if (result._tag !== "Right") notLoaded.push(`${name}: ${result.left?.message}`);
     }
     const records = interp.moduleRegistry.listModules().filter((record) => record.state === "loaded");
     console.log(`D-3: ${modules.size} modules declared under src/tlisp/core, ${records.length} loaded; not loaded: ${JSON.stringify(notLoaded)}`);
-    expect(records.length).toBeGreaterThan(100);
+    // every module of the tree loads, and each is one of the loaded records
+    expect(notLoaded).toEqual([]);
+    expect(records.map((record) => record.name).filter((name) => modules.has(name)).sort()).toEqual([...modules].sort());
 
-    let exported = 0;
-    let onlyModule = 0;
-    let builtinsWon = 0;
-    let notDescribed = 0;
-    const otherOrigins: string[] = [];
+    // the population: every function binding of every loaded module, counted before anything is left out
+    const population = records.flatMap((record) => [...record.env.bindings].filter(([, value]) => value.type === "function").map(([name]) => ({ record, name })));
+    expect(population.length).toBeGreaterThan(2000);
+    const outcomes: { checked: string[]; builtinWon: string[]; notDescribed: string[] } = { checked: [], builtinWon: [], notDescribed: [] };
     const files = new Set<string>();
-    for (const record of records) {
-      for (const [name, value] of record.env.bindings) {
-        if (value.type !== "function" || !value.definitionLocation?.source) continue;
-        const isExported = record.exports.has(name);
-        const answer = sourceOf(ed, isExported ? `${record.name}/${name}` : name) as Answer | null;
-        const what = `${record.name}/${name}`;
-        if (answer?.origin === "typescript") {
-          // a name a function of TypeScript shares: the builtin is found first, for a function only its module defines
-          expect({ what, builtin: interp.builtinsEnv.lookup(name) !== undefined }).toEqual({ what, builtin: true });
-          expect(isExported).toBe(false);
-          builtinsWon++;
-          continue;
-        }
-        if (answer === null) {
-          // not described, and rightly: more than one loaded module defines the name and none exports it, or a
-          // variable of the global chain holds the name (the resolver answers that value)
-          const definers = records.filter((other) => other.env.bindings.get(name)?.type === "function" && !other.exports.has(name)).length;
-          const shadow = (ed.getInterpreter().globalEnv.lookup(name) as { type?: string } | undefined)?.type;
-          expect({ what, reason: definers > 1 || (shadow !== undefined && shadow !== "function") }).toEqual({ what, reason: true });
-          notDescribed++;
-          continue;
-        }
-        if (answer!.origin !== "core") { otherOrigins.push(`${what}: ${answer!.origin}`); continue; }
-        if (answer!.path !== undefined) {
-          // the definition lies in the file of the module, or in the file of another module that defines the same
-          // name when that one is found first (a function only its module defines, by its bare name)
-          checkModuleAnswer(answer!, name, what);
-          files.add(answer!.path!);
-        }
-        if (isExported) exported++;
-        else onlyModule++;
+    for (const { record, name } of population) {
+      const value = record.env.bindings.get(name)!;
+      const what = `${record.name}/${name}`;
+      const key = `${record.name}::${name}`;
+      // a function of a module keeps the revision it was defined in: one that does not is a failure, not a function left out
+      expect({ what, keepsItsSource: value.definitionLocation?.source !== undefined }).toEqual({ what, keepsItsSource: true });
+      const isExported = record.exports.has(name);
+      const answer = sourceOf(ed, isExported ? `${record.name}/${name}` : name) as Answer | null;
+      if (answer?.origin === "typescript") {
+        // a name a function of TypeScript shares: the builtin is found first, for a function only its module defines
+        expect({ what, builtin: interp.builtinsEnv.lookup(name) !== undefined }).toEqual({ what, builtin: true });
+        expect(isExported).toBe(false);
+        outcomes.builtinWon.push(key);
+        continue;
+      }
+      if (answer === null) {
+        // not described, and rightly: more than one loaded module defines the name and none exports it, or a
+        // variable of the global chain holds the name (the resolver answers that value)
+        const definers = records.filter((other) => other.env.bindings.get(name)?.type === "function" && !other.exports.has(name)).length;
+        const shadow = (ed.getInterpreter().globalEnv.lookup(name) as { type?: string } | undefined)?.type;
+        expect({ what, reason: definers > 1 || (shadow !== undefined && shadow !== "function") }).toEqual({ what, reason: true });
+        outcomes.notDescribed.push(key);
+        continue;
+      }
+      // the page of every other function of a module of the core comes from a module that was loaded
+      expect({ what, origin: answer.origin, path: answer.path !== undefined }).toEqual({ what, origin: "core", path: true });
+      // the definition lies in the file of the module, or in the file of another module that defines the same
+      // name when that one is found first (a function only its module defines, by its bare name)
+      checkModuleAnswer(answer, name, what);
+      files.add(answer.path!);
+      outcomes.checked.push(key);
+    }
+    // every function of the population has one outcome: none was left out on the way
+    expect(outcomes.checked.length + outcomes.builtinWon.length + outcomes.notDescribed.length).toBe(population.length);
+    console.log(`D-3: ${population.length} functions in the loaded modules: ${outcomes.checked.length} answer their definition in a file (${files.size} files), ${outcomes.notDescribed.length} are not described (more than one module defines them), ${outcomes.builtinWon.length} names a builtin wins`);
+
+    // the population read another way, by the scanner of the tests: every form `(defun NAME` at the first column of
+    // the file of a loaded module is a function of that module, and was walked under that module's name
+    const walkedIn = new Map<string, Set<string>>();
+    for (const what of [...outcomes.checked, ...outcomes.notDescribed, ...outcomes.builtinWon]) {
+      const [module, name] = what.split("::");
+      walkedIn.set(module!, (walkedIn.get(module!) ?? new Set()).add(name!));
+    }
+    const notWalked: string[] = [];
+    let declaredFunctions = 0;
+    for (const [name, file] of declared) {
+      const content = readFileSync(file, "utf8");
+      for (const match of content.matchAll(/^(?:\(defun\s+([^\s()]+))/gm)) {
+        declaredFunctions++;
+        if (!walkedIn.get(name)?.has(match[1]!)) notWalked.push(`${name}/${match[1]} (${file})`);
       }
     }
-    console.log(`D-3: ${exported} exported functions, ${onlyModule} only their module defines, ${builtinsWon} names a builtin wins, ${notDescribed} not described (defined by more than one module), ${files.size} files`);
-    expect(exported).toBeGreaterThan(1300);
-    expect(onlyModule).toBeGreaterThan(500);
-    expect(otherOrigins).toEqual([]); // the bindings of the editor too are a file that was loaded (keymaps.tlisp)
+    expect(declaredFunctions).toBeGreaterThan(1000);
+    // a defun that no loaded module binds is written in the file outside its module, at the global scope: the same check
+    const globals: string[] = [];
+    let bound = 0;
+    for (const [name, file] of declared) {
+      for (const match of readFileSync(file, "utf8").matchAll(/^(?:\(defun\s+([^\s()]+))/gm)) {
+        if (walkedIn.get(name)?.has(match[1]!)) { bound++; continue; }
+        checkModuleAnswer(sourceOf(ed, match[1]!) as Answer, match[1]!, `${name}/${match[1]} (global, ${file})`);
+        globals.push(`${name}/${match[1]}`);
+      }
+    }
+    console.log(`D-3: ${declaredFunctions} forms (defun at the first column of the files: ${bound} bound by their module, ${globals.length} defined at the global scope)`);
+    expect(bound + globals.length).toBe(declaredFunctions);
+    expect(notWalked.map((entry) => entry.replace(/ \(.*$/, ""))).toEqual(globals);
   }, 240_000);
 });
 
@@ -748,5 +781,221 @@ describe("SPEC-426 D-10: the page of a mode has the entries of the keys this spe
     // the keys `s` that were on the page of main are still there: the search of the man page, and the substitute of the normal mode
     expect(lines.some((l) => l.startsWith("s  →  [(man-search)]  ; "))).toBe(true);
     expect(lines.some((l) => l.startsWith("s  →  [(progn (vim-delete-char"))).toBe(true);
+  });
+});
+
+// ── After the first verdict (GRADE/426/round-1/grade.md): the page and s agree; the definition is code ──
+
+describe("SPEC-426 D-7: the definition is code: no face, and no reference to follow", () => {
+  const HEADING = { bold: true };
+  const PATH = { fg: "#61afef", underline: true };
+  const spansOf = (editor: Editor): FaceSpans => {
+    const spans = (editor.getState() as { faceSpans?: FaceSpans }).faceSpans;
+    if (!spans) throw new Error("the state of the editor has no faceSpans");
+    return spans;
+  };
+  const styleAt = (spans: FaceSpans, n: number, column: number): unknown => spans[n]?.find((s) => s.start <= column && column < s.end)?.style;
+  /** The lines of the definition on the page: the line of Source is the one that begins with the title of Source, that an
+   *  empty line follows and that the first line of the definition follows; the page can hold the words of the title in a
+   *  docstring. Exactly one line is that line. */
+  const definitionOnPage = (ed: Editor, text: string): { first: number; last: number; source: number } => {
+    const lines = helpText(ed).split("\n");
+    const wanted = text.split("\n");
+    const sources = lines.flatMap((l, i) => (l.startsWith("— Source —  ") && lines[i + 1] === "" && lines[i + 2] === wanted[0] ? [i] : []));
+    expect(sources.length).toBe(1);
+    const source = sources[0]!;
+    expect(lines.slice(source + 2, source + 2 + wanted.length)).toEqual(wanted); // the witness: the definition is whole on the page, where this reads it
+    return { first: source + 2, last: source + 1 + wanted.length, source };
+  };
+
+  test("D-7 a definition with a name in brackets in its docstring (help-detect-references): no face on its lines, and Tab does not stop in it", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-detect-references")`);
+    const text = defunIn(readCore("commands/describe.tlisp"), "help-detect-references").text;
+    expect(text).toContain("[name]"); // the witness: the definition has what the rule of the links looks for
+    const spans = spansOf(ed);
+    const { first, last, source } = definitionOnPage(ed, text);
+    expect([styleAt(spans, source, 0), styleAt(spans, source, 12)]).toEqual([HEADING, PATH]); // the line of Source has its faces
+    for (let n = first; n <= last; n++) expect({ line: n, text: line(ed, n), spans: spans[n] ?? [] }).toEqual({ line: n, text: line(ed, n), spans: [] });
+    // the references of the page: the line of the signature is one; the definition holds none
+    expect(line(ed, 2)).toMatch(/^\[help-detect-references\] \(\)/);
+    expect(styleAt(spans, 2, 0)).toEqual({ fg: "#61afef" });
+    // the docstring of the page holds the same words in brackets: that one is a reference; the next is sought after it
+    expect(line(ed, 4)).toContain("[name]");
+    expect(styleAt(spans, 4, line(ed, 4).indexOf("[name]"))).toEqual({ fg: "#61afef" });
+    executeTlisp(ed, "(cursor-move 2 0)");
+    await ed.handleKey("Tab");
+    expect(evalRaw(ed, "(cursor-line)")).toBe(4);
+    await ed.handleKey("Tab");
+    // no reference after that one: Tab says so and stays, where it went into the definition before
+    expect({ cursor: evalRaw(ed, "(cursor-line)"), status: ed.getState().statusMessage ?? "" }).toEqual({ cursor: 4, status: "No next reference" });
+  });
+
+  test("D-7 a definition whose lines at the first column look like a title, like the line of Source, and like names in brackets: none of it is a face; the titles after it are", async () => {
+    const ed = await started();
+    const SHAPED = '(defun zz-426-shaped () "line one\n— not a title —\n— Source —  zz.tlisp:7\n[a-name] [b-name]"\n(interactive) (message "s"))';
+    // a definition of ONE line, with names in brackets on it: its only line is its first and its last
+    const ONE_LINE = '(defun zz-426-one-line () "[a-name] on one line")';
+    typeInScratch(ed, `${SHAPED}\n${ONE_LINE}\n`);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "zz-426-shaped")');
+    const { first, last, source } = definitionOnPage(ed, SHAPED);
+    expect(line(ed, first + 1)).toBe("— not a title —"); // the witness: the lines are on the page as they were written
+    expect(line(ed, first + 2)).toBe("— Source —  zz.tlisp:7");
+    expect(line(ed, first + 3)).toBe('[a-name] [b-name]"');
+    const spans = spansOf(ed);
+    for (let n = first; n <= last; n++) expect({ line: n, spans: spans[n] ?? [] }).toEqual({ line: n, spans: [] });
+    // the words are the same in the docstring of the page, above the definition: there they are prose and have the faces of the page
+    expect(line(ed, 5)).toBe(line(ed, first + 1));
+    expect(line(ed, 6)).toBe(line(ed, first + 2));
+    expect(styleAt(spans, 5, 0)).toEqual(HEADING);
+    expect(styleAt(spans, 6, 12)).toEqual(PATH);
+    expect(styleAt(spans, 7, 0)).toEqual({ fg: "#61afef" });
+    // every line that has a face is outside the definition
+    expect(Array.from({ length: count(ed) }, (_, n) => n).filter((n) => (spans[n] ?? []).length > 0 && first <= n && n <= last)).toEqual([]);
+    expect([styleAt(spans, 0, 0), styleAt(spans, source, 0), styleAt(spans, source, 12)]).toEqual([HEADING, HEADING, undefined]); // the row of a definition made live has no path
+    // the same page come back by l
+    executeTlisp(ed, `(${D}/describe-function "key-bind")`);
+    executeTlisp(ed, "(cursor-move 0 0)");
+    await ed.handleKey("l");
+    expect(line(ed, 0)).toBe("Function: zz-426-shaped");
+    const again = spansOf(ed);
+    for (let n = first; n <= last; n++) expect({ line: n, spans: again[n] ?? [] }).toEqual({ line: n, spans: [] });
+    expect(Array.from({ length: count(ed) }, (_, n) => n).filter((n) => (again[n] ?? []).length > 0 && first <= n && n <= last)).toEqual([]);
+    expect([styleAt(again, 0, 0), styleAt(again, source, 0)]).toEqual([HEADING, HEADING]);
+    executeTlisp(ed, '(describe-function "zz-426-one-line")');
+    const one = definitionOnPage(ed, ONE_LINE);
+    expect(one.first).toBe(one.last);
+    expect(line(ed, one.first)).toBe(ONE_LINE); // the witness: the brackets are on the page, at the first column
+    expect(spansOf(ed)[one.first] ?? []).toEqual([]);
+  });
+
+  test("D-7 a page that shows a definition and then titles: the titles after the definition keep their face", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    const spans = spansOf(ed);
+    const { first, last } = definitionOnPage(ed, defunIn(readCore("commands/describe.tlisp"), "help-follow").text);
+    expect(line(ed, last + 2)).toBe("— Key bindings —");
+    expect(styleAt(spans, last + 2, 0)).toEqual(HEADING);
+    expect(styleAt(spans, last + 2, line(ed, last + 2).length - 1)).toEqual(HEADING);
+    expect(line(ed, first)).toBe("(defun help-follow ()");
+  });
+});
+
+describe("SPEC-426 D-8: what s opens is what the page was written from, and s writes again only its own buffer", () => {
+  const ONE = '(defun zz-426-page-one () "One." (interactive) (message "one"))';
+  const TWO = '(defun zz-426-page-one () "Two, written after the page was." (interactive) (message "two"))';
+
+  test("D-8 a function redefined after its page: the page come back by l shows the definition it was written from, and s opens that one", async () => {
+    const ed = await started();
+    const firstText = `(defvar zz-426-first 1)\n${ONE}\n(message "typed last")\n`;
+    typeInScratch(ed, firstText);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "zz-426-page-one")');
+    expect(helpText(ed)).toContain(ONE);
+    executeTlisp(ed, `(${D}/describe-function "key-bind")`);
+    const secondText = `(defvar zz-426-second 2)\n\n${TWO}\n`;
+    typeInScratch(ed, secondText);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(buffer-switch "*Help*")'); // back on the page of key-bind, as a person is
+    executeTlisp(ed, "(cursor-move 0 0)");
+    await ed.handleKey("l"); // the page of zz-426-page-one, as it was written
+    const page = helpText(ed);
+    expect(page).toContain(ONE);
+    expect(page).not.toContain("Two, written after");
+    await ed.handleKey("s");
+    // the buffer and the page agree: the text the page was written from, not the definition that runs now
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live*");
+    expect(bufferText(ed)).toBe(firstText);
+    expect([evalRaw(ed, "(cursor-line)"), evalRaw(ed, "(cursor-column)")]).toEqual([1, 0]);
+    expect(line(ed, 1)).toBe(ONE);
+    await ed.handleKey("q");
+    // a new page of the name is written from the definition that runs now, and s opens that one
+    executeTlisp(ed, '(describe-function "zz-426-page-one")');
+    const now = helpText(ed);
+    expect(now).toContain(TWO);
+    expect(now).not.toContain(ONE);
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live*");
+    expect(bufferText(ed)).toBe(secondText);
+    expect(line(ed, 2)).toBe(TWO);
+  });
+
+  test("D-8 a page written when nothing could open still opens nothing after the name is defined", async () => {
+    const ed = await started();
+    executeTlisp(ed, `(${D}/describe-function "zz-426-later")`);
+    expect(helpText(ed)).toBe("Function: zz-426-later\n\nzz-426-later is not defined.");
+    executeTlisp(ed, '(editor-eval-tlisp "(defun zz-426-later () \\"Defined after the page.\\")")');
+    const before = [evalRaw(ed, "(buffer-current)"), evalRaw(ed, "(buffer-list)")];
+    await ed.handleKey("s");
+    expect({ buffer: evalRaw(ed, "(buffer-current)"), status: ed.getState().statusMessage ?? "" }).toEqual({ buffer: before[0], status: "No text to open for zz-426-later: the editor kept no definition of it" });
+    expect(evalRaw(ed, "(buffer-list)")).toEqual(before[1]);
+    // a new page of the name opens it
+    executeTlisp(ed, '(describe-function "zz-426-later")');
+    await ed.handleKey("s");
+    expect(bufferText(ed)).toBe('(defun zz-426-later () "Defined after the page.")');
+  });
+
+  test("D-8 a source buffer that was given a file is never written over: s makes another, and writes again that one", async () => {
+    const ed = await started();
+    const dir = mkdtempSync(join(tmpdir(), "i426-own-"));
+    try {
+      executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+      await ed.handleKey("s");
+      const saved = join(dir, "saved.tlisp");
+      executeTlisp(ed, "(buffer-set-read-only nil)"); // as a person does who wants to keep the text
+      executeTlisp(ed, `(write-file ${JSON.stringify(saved)})`); // the real command: it writes the file and gives the buffer its name
+      expect(evalRaw(ed, "(buffer-filename)")).toBe(saved);
+      expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp*");
+      expect(evalRaw(ed, "(major-mode-get)")).not.toBe("help-source"); // the save gave the buffer the mode of its file
+      executeTlisp(ed, '(buffer-switch "*Help*")'); // q is not the key of that buffer any more: back on the page by hand
+      await ed.handleKey("s");
+      // the buffer that has a file is left as it was; the text goes into another
+      expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp* <2>");
+      expect(bufferText(ed)).toBe(readCore("commands/describe.tlisp"));
+      expect(evalRaw(ed, "(buffer-filename)")).toBeNull();
+      executeTlisp(ed, '(buffer-switch "*Source: commands/describe.tlisp*")');
+      expect({ file: evalRaw(ed, "(buffer-filename)"), text: bufferText(ed) }).toEqual({ file: saved, text: readCore("commands/describe.tlisp") });
+      executeTlisp(ed, '(buffer-switch "*Source: commands/describe.tlisp* <2>")');
+      await ed.handleKey("q");
+      await ed.handleKey("s");
+      // the second one is still s's own: it is written again, and no third is made
+      expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: commands/describe.tlisp* <2>");
+      expect((evalRaw(ed, "(buffer-list)") as string[]).filter((name) => name.startsWith("*Source:")).sort()).toEqual(["*Source: commands/describe.tlisp*", "*Source: commands/describe.tlisp* <2>"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("D-8 a source buffer made writable and changed is left as it is; a buffer of the name of s that s did not make too", async () => {
+    const ed = await started();
+    // a buffer of the name s gives the text evaluated live, made by hand
+    executeTlisp(ed, '(buffer-create "*Source: evaluated live*")');
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live*")');
+    executeTlisp(ed, '(buffer-insert-at-position 0 0 "not from s")');
+    executeTlisp(ed, '(buffer-set-read-only t "*Source: evaluated live*")');
+    typeInScratch(ed, `${ONE}\n`);
+    executeTlisp(ed, "(eval-buffer)");
+    executeTlisp(ed, '(describe-function "zz-426-page-one")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live* <2>");
+    expect(bufferText(ed)).toBe(`${ONE}\n`);
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live*")');
+    expect(bufferText(ed)).toBe("not from s");
+    // the buffer s made, made writable and changed: s leaves it and makes another
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <2>")');
+    executeTlisp(ed, "(buffer-set-read-only nil)");
+    executeTlisp(ed, '(buffer-insert-at-position 0 0 "changed by hand\\n")');
+    executeTlisp(ed, '(switch-to-buffer "*Help*")');
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(buffer-current)")).toBe("*Source: evaluated live* <3>");
+    expect(bufferText(ed)).toBe(`${ONE}\n`);
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <2>")');
+    expect(bufferText(ed)).toBe(`changed by hand\n${ONE}\n`);
+    // leaving answers the name of the buffer buried
+    executeTlisp(ed, '(buffer-switch "*Source: evaluated live* <3>")');
+    executeTlisp(ed, '(major-mode-set "help-source")');
+    const buried = evalRaw(ed, "(editor/commands/describe/help-source-bury)") as unknown;
+    expect({ buried, buffer: evalRaw(ed, "(buffer-current)") }).toEqual({ buried: "*Source: evaluated live* <3>", buffer: "*Help*" });
   });
 });
