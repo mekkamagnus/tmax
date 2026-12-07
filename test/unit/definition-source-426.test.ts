@@ -438,8 +438,9 @@ describe("SPEC-426 D-5: a file that the editor read names itself", () => {
       fixture = await createEditorFixture({ initialContent: "one\n", bufferName: "a.txt", initFilePath: init, start: false });
       // the mock filesystem of the tests reads no real file: the init file is put into it before the editor starts
       await fixture.filesystem.writeFile(init, readFileSync(init, "utf8"));
-      await fixture.editor.start();
-      const ed = fixture.editor;
+      const editor = fixture.editor;
+      await editor.start();
+      const ed = editor;
       expect(evalRaw(ed, "probe-426-init-var")).toBe(1); // the witness: the init file was evaluated
       const answer = sourceOf(ed, "probe-426-from-init") as Answer;
       expect(answer).toEqual({ origin: "user", path: init, line: 2, column: 1, text: '(defun probe-426-from-init () "Defined in the init file." (interactive) (message "from init"))', loaded: readFileSync(init, "utf8") });
