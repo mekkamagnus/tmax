@@ -720,9 +720,11 @@ wide a value is written, RFC-052, 6.3).")
 page. The key s of the help mode reads it (RFC-052, 6.1).")
 (defvar help-page-source nil
   "What help-definition-source answered for the function whose page is shown,
-when the page was written from it; nil for every other page and for a function
-of TypeScript. The key s opens it — never a new answer for the name, which
-could be another definition than the one the page shows (RFC-052, 6.1).")
+when the page was written from it; nil for every other page and when that
+primitive answered nil. For a function of TypeScript it is the answer that
+says so (the origin alone): no text to open. The key s opens it — never a
+new answer for the name, which could be another definition than the one the
+page shows (RFC-052, 6.1).")
 (defvar help-page-lines nil
   "The first and the last line of the definition the page shows, counted
 when the page was composed (help-function-page); nil for a page that shows
@@ -922,7 +924,7 @@ name."
 ;; s never opens the file on disk: it opens the text that was loaded, as it was when the editor
 ;; read it, and what it opens is what the page was written from (help-page-source): the page and
 ;; the buffer agree, whatever was defined since. The buffer has no file name, and s writes again
-;; only a buffer it made under the name asked for, and that is still as it left it.
+;; only a buffer it made under the name asked for, and that still holds the text it wrote there.
 (defvar help-source-return-id nil
   "The identity (buffer-id) of the buffer that was shown when s opened the
 source of a definition: q in the source buffer shows that buffer again.")
@@ -934,9 +936,10 @@ opened the source of a definition: q puts it back.")
 opened the source of a definition: q shows the page from that line again.")
 (defvar help-source-buffer-ids (list)
   "The buffers s made, by the name each was asked for: a list of (base name
-identity). BASE is the name the page asks for, NAME the name the buffer has
-and IDENTITY what buffer-id answers. s writes again only a buffer whose
-identity is here, under the name asked for.")
+identity text). BASE is the name the page asks for, NAME the name the buffer
+has, IDENTITY what buffer-id answers and TEXT the text s wrote in it. s
+writes again only the buffer whose identity is here, under the name asked
+for, and only while it still holds that text.")
 
 (defun help-source-write (text)
   "Replace the content of the current buffer with TEXT. A delete on an empty
@@ -958,43 +961,49 @@ and a number between brackets when a buffer has that name. Returns its name."
         (buffer-switch name)
         name))))
 
-(defun help-source-id-of (base made)
-  "The identity of the buffer s made for BASE among MADE (the list of
-(base name identity)), or nil when none is."
+(defun help-source-made-for (base made)
+  "What s made for BASE among MADE (the list of (base name identity text)),
+or nil when nothing is."
   (if (null made)
     nil
     (if (string= (nth 0 (car made)) base)
-      (nth 2 (car made))
-      (help-source-id-of base (cdr made)))))
+      (car made)
+      (help-source-made-for base (cdr made)))))
 
 (defun help-source-forget (base made)
-  "MADE without the buffer s made for BASE."
+  "MADE without what s made for BASE."
   (if (null made)
     (list)
     (if (string= (nth 0 (car made)) base)
       (help-source-forget base (cdr made))
       (cons (car made) (help-source-forget base (cdr made))))))
 
-(defun help-source-remember (base identity)
-  "Record that the buffer of IDENTITY, shown now, was made by s for BASE: the
-list of s (help-source-buffer-ids) with that in place of the one for BASE."
-  (cons (list base (buffer-current) identity) (help-source-forget base help-source-buffer-ids)))
+(defun help-source-remember (base)
+  "Record the buffer shown now, with the text it holds, as made by s for
+BASE: the list of s (help-source-buffer-ids) with that in place of what it
+made for BASE."
+  (cons (list base (buffer-current) (buffer-id) (buffer-text))
+        (help-source-forget base help-source-buffer-ids)))
 
 (defun help-source-buffer (base)
   "Make current the buffer where s writes the text that was loaded, and return
 its name: the buffer s made for the name BASE, when it still exists and is
-still as s left it (still read-only, no file); else a new buffer
-(help-source-new). A buffer s did not make, or that was made writable or
-given a file, is never written over. The flag that says a buffer was changed
-is not read: it is not kept for each buffer (an insert in another buffer
-sets it here too)."
-  (let ((identity (help-source-id-of base help-source-buffer-ids)))
-    (if identity
-      (let ((name (buffer-id-name identity)))
+still as s left it (read-only, no file, and holding the text s wrote there);
+else a new buffer (help-source-new). Any other buffer is left as it is: one
+s did not make, one whose text was changed (by hand, or by a command that
+asks no question), one that was given a file. The flags of a buffer say
+nothing about its text: the text is compared with the one s wrote. The flag
+that says a buffer was changed is not read: it is not kept for each buffer
+(an insert in another buffer sets it here too)."
+  (let ((made (help-source-made-for base help-source-buffer-ids)))
+    (if made
+      (let ((name (buffer-id-name (nth 2 made))))
         (if name
           (progn
             (buffer-switch name)
-            (if (and (buffer-read-only-p) (nilp (buffer-filename)))
+            (if (and (buffer-read-only-p)
+                     (nilp (buffer-filename))
+                     (string= (buffer-text) (nth 3 made)))
               name
               (help-source-new base)))
           (help-source-new base)))
@@ -1026,9 +1035,9 @@ Returns the name of the source buffer."
           (setq help-source-return-top (viewport-top-get))
           (let ((base (if path (concat "*Source: " path "*") "*Source: evaluated live*")))
             (let ((buffer (help-source-buffer base)))
-            (setq help-source-buffer-ids (help-source-remember base (buffer-id)))
             (buffer-set-read-only nil buffer)
             (help-source-write (hashmap-get src "loaded"))
+            (setq help-source-buffer-ids (help-source-remember base))
             (buffer-set-read-only t buffer)
             (major-mode-set "help-source")
             (cursor-move (- (hashmap-get src "line") 1) (- (hashmap-get src "column") 1))

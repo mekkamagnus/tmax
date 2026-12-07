@@ -18,13 +18,23 @@ export interface DefinitionForm {
 }
 
 const is = (token: Token | undefined, text: string): boolean => token?.text === text;
+/** The tokens the parser reads as a list around the form that follows them: `'x` is `(quote x)`. */
+const READERS = ["'", "`", ",", ",@"];
+/** The heads of the lists the parser makes of them: `(quote x)` is what `'x` reads to. */
+const QUOTE_HEADS = ["quote", "quasiquote", "unquote", "unquote-splicing"];
+const opensQuote = (tokens: Token[], open: number): boolean => {
+  const next = tokens[open + 1]?.text ?? "";
+  return READERS.includes(next) || QUOTE_HEADS.includes(next);
+};
 
 /**
  * The innermost parenthesized form of REVISION around the token that begins at LINE, COLUMN
  * (0-based): the place a function value names as its definition is the token of its name.
  *
  * The form is found in the tokens of the revision, which the tokenizer reads as it read them when
- * the revision was evaluated: a parenthesis inside a string or a comment is not one. The spans the
+ * the revision was evaluated: a parenthesis inside a string or a comment is not one. A name that is
+ * quoted in the form that defines it (`(define-thing 'name …)`, `(define-thing (quote name) …)`)
+ * belongs to the form around the quote: a quote is not a definition. The spans the
  * parser keeps on the forms of its cache end at their opening parenthesis, so they cannot give the
  * end of a form; the tokens can.
  *
@@ -47,6 +57,8 @@ export function definitionForm(revision: SourceRevision, line: number, column: n
   for (let j = at - 1; j >= 0; j--) {
     if (is(tokens[j], ")")) depth += 1;
     else if (is(tokens[j], "(")) {
+      // a quote (`(quote name)`) is not the form that defines the name: the list around it is
+      if (opensQuote(tokens, j)) continue;
       if (depth === 0) {
         open = j;
         break;

@@ -32,7 +32,7 @@ import { runModel, type EditorModelAccess } from "./api/state-context.ts";
 import { createValidationError, AppError } from "../error/types.ts";
 import { registerContributions, type EditorAPIContribution } from "./api/registry.ts";
 import { createBufferOps } from "./api/buffer-ops.ts";
-import { readonlyBuffers } from "./api/buffer-readonly.ts";
+import { readonlyBuffers, isReadOnlyBuffer } from "./api/buffer-readonly.ts";
 import { createConfirmationOps } from "./api/confirmation-ops.ts";
 import { createCursorOps } from "./api/cursor-ops.ts";
 import { createModeOps } from "./api/mode-ops.ts";
@@ -535,6 +535,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           (column) => { ctx.setCursorColumn(column); },
           () => getModel().statusMessage,
           (msg) => { write({ type: "SetStatusMessage", message: msg }); },
+          // the question every primitive asks before it changes the text of the current buffer (#341)
+          () => isReadOnlyBuffer(getModel().session, getModel().buffers as Map<string, TextBuffer>, getModel().currentBuffer ?? null),
         );
         return undoRedoOps.api;
       },

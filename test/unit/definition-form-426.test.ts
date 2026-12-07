@@ -84,6 +84,21 @@ describe("SPEC-426 F-1: definitionForm", () => {
     expect(definitionForm(revision('(defun probe-426-fn () "unterminated)\n  1)'), 0, 7)).toBeUndefined(); // a string that does not close
   });
 
+  test("F-1 a name quoted in the form that defines it belongs to the form around the quote; a name quoted alone defines nothing", () => {
+    const text = "(define-thing-426 'probe-426-fn (x) 1)\n(defvar probe-426-after (list 'probe-426-fn))\n'probe-426-fn\n";
+    expect(formAt(text, "probe-426-fn")).toEqual({ text: "(define-thing-426 'probe-426-fn (x) 1)", line: 0, column: 0 });
+    // inside another list, the list around the quote is the innermost one
+    expect(formAt(text, "probe-426-fn", 1)).toEqual({ text: "(list 'probe-426-fn)", line: 1, column: place(text, "(list 'probe").column });
+    // the same with the word, as the parser reads the token
+    expect(formAt("(define-thing-426 (quote probe-426-fn) (x) 1)", "probe-426-fn")).toEqual({ text: "(define-thing-426 (quote probe-426-fn) (x) 1)", line: 0, column: 0 });
+    expect(formAt("(quote probe-426-fn)", "probe-426-fn")).toBeUndefined();
+    expect(formAt(text, "probe-426-fn", 2)).toBeUndefined();
+    // inside a quote, a list of its own is still the innermost list
+    const nested = "(f '(probe-426-fn (x)))";
+    const { line, column } = place(nested, "x)");
+    expect(definitionForm(revision(nested), line, column)?.text).toBe("(x)");
+  });
+
   test("F-1 an empty list and a list of one token", () => {
     const text = "(defun probe-426-fn () (nil))";
     const nil = place(text, "nil");
