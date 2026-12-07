@@ -43,6 +43,10 @@ describe("SPEC-426 F-1: definitionForm", () => {
     // the parameter list of the first: the innermost list around its parameter token
     const { line, column } = place(text, "x");
     expect(definitionForm(revision(text), line, column)?.text).toBe("(x)");
+    // a place that comes AFTER a nested list of its own form: the lists closed on the way back are not its
+    const call = "(probe-426-define (mode normal) probe-426-fn () 1) (defvar probe-426-after 2)";
+    expect(formAt(call, "probe-426-fn")).toEqual({ text: "(probe-426-define (mode normal) probe-426-fn () 1)", line: 0, column: 0 });
+    expect(formAt(call, "probe-426-after")).toEqual({ text: "(defvar probe-426-after 2)", ...place(call, "(defvar probe-426-after") });
   });
 
   test("F-1 a form a macro writes: the form is the call of the macro, as it was written", () => {
