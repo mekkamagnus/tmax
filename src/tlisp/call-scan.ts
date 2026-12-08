@@ -8,12 +8,16 @@ import type { TLispValue } from "./types.ts";
 import { SPECIAL_FORMS } from "./evaluator/special-form-dispatch.ts";
 
 /** A function the scan found, and the names it calls, in the order of their first appearance
- *  in its body. `module` is the name of the `defmodule` form the function is written in, or
- *  undefined for a function defined in no module. */
+ *  in its body. A name is called as the head of a list (a symbol, read from the environment of the
+ *  function) or as the string `funcall` takes (a callback, read from the global environment): a
+ *  name is in `heads` and in `strings` once for each way it is called. `module` is the name of
+ *  the `defmodule` form the function is written in, or undefined for a function defined in no module. */
 export interface ScannedCalls {
   name: string;
   module?: string;
   calls: string[];
+  heads: string[];
+  strings: string[];
 }
 
 const cells = (value: TLispValue | undefined): TLispValue[] | undefined =>
@@ -37,6 +41,9 @@ class BodyWalk {
   /** The names that are not calls in this body: the parameters of the function and of each lambda in it. */
   private readonly notCalls: Set<string>;
   readonly calls: string[] = [];
+  /** The names called as the head of a list, and those called by a string: a name once in each. */
+  readonly heads: string[] = [];
+  readonly strings: string[] = [];
   private readonly seen = new Set<string>();
 
   constructor(params: TLispValue | undefined, private readonly nested: (defun: TLispValue[]) => void) {
@@ -44,7 +51,9 @@ class BodyWalk {
     parameterNames(params, this.notCalls);
   }
 
-  private add(name: string): void {
+  /** Count one call of NAME, written in the way CONTEXTS holds (the heads or the strings). */
+  private add(name: string, contexts: string[]): void {
+    if (!contexts.includes(name)) contexts.push(name);
     if (this.seen.has(name)) return;
     this.seen.add(name);
     this.calls.push(name);
@@ -114,9 +123,9 @@ class BodyWalk {
         this.nested(els);
         return;
       default:
-        if (!(head in SPECIAL_FORMS) && !this.notCalls.has(head)) this.add(head);
+        if (!(head in SPECIAL_FORMS) && !this.notCalls.has(head)) this.add(head, this.heads);
         // (funcall "name" args...): the name is the call
-        if (head === "funcall" && rest[0]?.type === "string") this.add(rest[0].value as string);
+        if (head === "funcall" && rest[0]?.type === "string") this.add(rest[0].value as string, this.strings);
         this.walkAll(rest);
     }
   }
@@ -144,7 +153,7 @@ export function scanCalls(forms: TLispValue[]): ScannedCalls[] {
     const formsOfBody = isInteractive(body[0]) ? body.slice(1) : body;
     const walk = new BodyWalk(params, (nested) => scanDefun(nested, module));
     walk.walkAll(formsOfBody);
-    found.push({ name, ...(module !== undefined ? { module } : {}), calls: walk.calls });
+    found.push({ name, ...(module !== undefined ? { module } : {}), calls: walk.calls, heads: walk.heads, strings: walk.strings });
   };
   const visit = (node: TLispValue | undefined, module: string | undefined): void => {
     const els = cells(node);

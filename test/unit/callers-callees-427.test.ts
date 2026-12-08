@@ -103,6 +103,14 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     expect(callsOf('(defun f (x) (funcall "by-name" x) (funcall x 1))')).toEqual(["funcall", "by-name"]);
   });
 
+  test("C-1 the scan keeps the two ways a name is called: the head of a list, and a string given to funcall; a name once in each", () => {
+    const f = scan('(defun f (x) (a (b)) (funcall "c" x) (funcall "a" (d)) (a))')[0]!;
+    expect(f.calls).toEqual(["a", "b", "funcall", "c", "d"]);
+    expect(f.heads).toEqual(["a", "b", "funcall", "d"]);
+    expect(f.strings).toEqual(["c", "a"]);
+    expect(scan("(defun g (x) (x))")[0]!.strings).toEqual([]);
+  });
+
   test("C-1 the docstring and the (interactive) that begin the body are not walked; an (interactive) elsewhere is a call", () => {
     expect(callsOf('(defun f (x) "A docstring that names (not-a-call) in it." (interactive "p") (real))')).toEqual(["real"]);
     expect(callsOf('(defun f (x) "The body is this string. (not-a-call)")')).toEqual([]);
@@ -140,8 +148,8 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
 
   test("C-1 a function defined inside a body is a function of its own: its calls are not the calls of the one around it", () => {
     expect(scan("(defmodule m (defun outer (x) (before) (defun inner (y) (inside y)) (after)))")).toEqual([
-      { name: "inner", module: "m", calls: ["inside"] },
-      { name: "outer", module: "m", calls: ["before", "after"] },
+      { name: "inner",  module: "m", calls: ["inside"], heads: ["inside"], strings: [] },
+      { name: "outer",  module: "m", calls: ["before", "after"], heads: ["before", "after"], strings: [] },
     ]);
   });
 
@@ -151,24 +159,24 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
 
   test("C-1 the module of a function is the name of its defmodule form; outside one it has none; a defun is found at any depth outside quotes and macros", () => {
     expect(scan("(defmodule m (export a) (require-module \"other\") (defun a (x) (one)) (when t (defun b () (two))) '(defun quoted () (three)))\n(defun global-427 () (four))\n")).toEqual([
-      { name: "a", module: "m", calls: ["one"] },
-      { name: "b", module: "m", calls: ["two"] },
-      { name: "global-427", calls: ["four"] },
+      { name: "a",  module: "m", calls: ["one"], heads: ["one"], strings: [] },
+      { name: "b",  module: "m", calls: ["two"], heads: ["two"], strings: [] },
+      { name: "global-427", calls: ["four"], heads: ["four"], strings: [] },
     ]);
   });
 
   test("C-1 a defun whose name is not a symbol is no function; a defmacro at the top level is not walked: no function of its body is found", () => {
     // the body of a macro holds a form that makes a definition when the macro expands: it is no function today
-    expect(scan('(defun "no" (x) (one)) (defmacro m (a) (defun made-by-macro () (one)) (one-too)) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"] }]);
+    expect(scan('(defun "no" (x) (one)) (defmacro m (a) (defun made-by-macro () (one)) (one-too)) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"], heads: ["two"], strings: [] }]);
   });
 
   test("C-1 a defun inside a body whose name is no symbol defines nothing: at any depth, and nothing of it is read", () => {
     // the body of the one around it is still walked for its own calls; the invalid one is not a function and is not walked
-    expect(scan("(defun outer () (before) (defun \"no\" () (inside)) (after))")).toEqual([{ name: "outer", calls: ["before", "after"] }]);
-    expect(scan("(defun outer () (defun) (defun 7 () (x)) (after))")).toEqual([{ name: "outer", calls: ["after"] }]);
-    expect(scan("(defun a () (defun b () (defun \"no\" () (inside))))")).toEqual([{ name: "b", calls: [] }, { name: "a", calls: [] }]);
+    expect(scan("(defun outer () (before) (defun \"no\" () (inside)) (after))")).toEqual([{ name: "outer", calls: ["before", "after"], heads: ["before", "after"], strings: [] }]);
+    expect(scan("(defun outer () (defun) (defun 7 () (x)) (after))")).toEqual([{ name: "outer", calls: ["after"], heads: ["after"], strings: [] }]);
+    expect(scan("(defun a () (defun b () (defun \"no\" () (inside))))")).toEqual([{ name: "b", calls: [], heads: [], strings: [] }, { name: "a", calls: [], heads: [], strings: [] }]);
     // what is written inside a defun whose name is no symbol is not searched for definitions either
-    expect(scan('(defun "no" () (defun inside-invalid () (x))) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"] }]);
+    expect(scan('(defun "no" () (defun inside-invalid () (x))) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"], heads: ["two"], strings: [] }]);
   });
 
   test("C-1 a function that calls itself lists itself", () => {
@@ -255,6 +263,22 @@ const PROBES: Record<string, string> = {
 (defmodule p427-vars-b
   (export p427-calls-from-outside)
   (defun p427-calls-from-outside () (p427-blocked)))`,
+  // the same name called as a head and by a string; and names bound to numbers where functions are: a function of
+  // the module, a function of TypeScript, a variable a selective import brings in
+  "p427-calls": `
+(defmodule p427-calls
+  (defvar p427-entry 1 "A number where another module has a function.")
+  (export p427-calls-by-string p427-calls-both)
+  (defun p427-calls-by-string () (funcall "p427-entry" "x"))
+  (defun p427-calls-both () (p427-entry) (funcall "p427-entry" "x")))`,
+  "p427-shadow": `
+(defmodule p427-shadow
+  (require-module "p427-vars" :import (p427-blocked))
+  (defvar concat 1 "A number where there is a function of TypeScript.")
+  (defvar p427-own-fn nil "A function of this module, in the next form.")
+  (export p427-calls-shadowed)
+  (defun p427-own-fn (x) x)
+  (defun p427-calls-shadowed () (concat "x") (string-append "a") (p427-blocked) (p427-own-fn 1)))`,
   // calls read as the evaluator reads their symbol: aliases, names brought in by an import, and names that
   // only the help can describe (a function another module defines in private), which a call does not reach
   "p427-imp-d": `
@@ -307,13 +331,16 @@ const PROBES: Record<string, string> = {
   (defun p427-shared () "Private in d." nil))
 (defun p427-global-in-file () "Defined at the global scope, in the file of a module." (p427-shared))`,
 };
-/** The names `p427-entry` calls, in their order, each with the module of the function the call reaches. */
-const CALLS_OF_ENTRY: unknown = [
-  ["p427-table", "p427-a"], ["length", null], ["p427-only-in-a", "p427-a"], ["p427-shared", "p427-a"], ["p427-twice", "p427-a"],
-  ["mapcar", null], ["p427-leaf", "p427-a"], ["list", null],
-  ["p427-test-p", "p427-a"], ["p427-branch-a", "p427-a"], ["p427-branch-b", "p427-a"],
-  ["p427-risky", "p427-a"], ["message", null],
-  ["funcall", null], ["p427-by-name", "p427-a"], ["p427-last", "p427-a"],
+/** What `help-callees` and `help-callers` answer, a name: (name module described). */
+type Triple = [string, string | null | undefined, boolean];
+/** The names `p427-entry` calls, in their order, each with the module of the function the call reaches, and whether
+ *  each call reaches the function the help describes by that name. */
+const CALLS_OF_ENTRY: Triple[] = [
+  ["p427-table", "p427-a", true], ["length", null, true], ["p427-only-in-a", "p427-a", true], ["p427-shared", "p427-a", false], ["p427-twice", "p427-a", false],
+  ["mapcar", null, true], ["p427-leaf", "p427-a", true], ["list", null, true],
+  ["p427-test-p", "p427-a", true], ["p427-branch-a", "p427-a", true], ["p427-branch-b", "p427-a", true],
+  ["p427-risky", "p427-a", true], ["message", null, true],
+  ["funcall", null, true], ["p427-by-name", null, false], ["p427-last", "p427-a", true],
 ];
 /** The lines of the page of `p427-entry` under the title Calls: the count, then one name a line. */
 const CALLS_LINES_OF_ENTRY = [
@@ -322,7 +349,8 @@ const CALLS_LINES_OF_ENTRY = [
   "[mapcar]", "[p427-leaf]", "[list]",
   "[p427-test-p]", "[p427-branch-a]", "[p427-branch-b]",
   "[p427-risky]", "[message]",
-  "[funcall]", "[p427-by-name]", "[p427-last]",
+  // a string given to funcall is read from the global environment: the private function is not reached
+  "[funcall]", "p427-by-name", "[p427-last]",
 ];
 
 let root: string | undefined;
@@ -371,26 +399,26 @@ describe("SPEC-427 C-2: help-callees", () => {
     const fixture = await open();
     try {
       // inside p427-b, (p427-shared) is the export of p427-b
-      expect((evalRaw(fixture.editor, '(help-callees "p427-caller-in-b")') as string[][]).filter((pair) => pair[0] === "p427-shared")).toEqual([["p427-shared", "p427-b"]]);
+      expect((evalRaw(fixture.editor, '(help-callees "p427-caller-in-b")') as Triple[]).filter((pair) => pair[0] === "p427-shared")).toEqual([["p427-shared", "p427-b", true]]);
       // inside p427-a it is the private function of p427-a, not that export
-      const inA = evalRaw(fixture.editor, '(help-callees "p427-entry")') as string[][];
-      expect(inA.filter((pair) => pair[0] === "p427-shared")).toEqual([["p427-shared", "p427-a"]]);
-      expect(evalRaw(fixture.editor, '(help-callees "p427-only-in-a")')).toEqual([["+", null]]);
+      const inA = evalRaw(fixture.editor, '(help-callees "p427-entry")') as Triple[];
+      expect(inA.filter((pair) => pair[0] === "p427-shared")).toEqual([["p427-shared", "p427-a", false]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-only-in-a")')).toEqual([["+", null, true]]);
     } finally { fixture.dispose(); }
   });
 
   test("C-2 a name that reaches no function has no module; a name written with its module is answered as it was written", async () => {
     const fixture = await open();
     try {
-      const calls = evalRaw(fixture.editor, '(help-callees "p427-caller-in-c")') as [string, string | null][];
-      expect(calls).toEqual([["p427-a/p427-entry", "p427-a"], ["p427-twice", "p427-c"], ["p427-does-not-exist", null]]);
+      const calls = evalRaw(fixture.editor, '(help-callees "p427-caller-in-c")') as Triple[];
+      expect(calls).toEqual([["p427-a/p427-entry", "p427-a", true], ["p427-twice", "p427-c", false], ["p427-does-not-exist", null, false]]);
       // the witnesses: the first is the export of p427-a by its public name; the second is defined in private by
       // two modules, so the help names no function by that name; the third is no function at all
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-a/p427-entry") "module")')).toBe("p427-a");
       expect(evalRaw(fixture.editor, '(describe-function-data "p427-twice")')).toBeNull();
       expect(evalRaw(fixture.editor, '(describe-function-data "p427-does-not-exist")')).toBeNull();
       // the same name, called inside p427-a, is the private function of p427-a
-      expect((CALLS_OF_ENTRY as string[][]).find((pair) => pair[0] === "p427-twice")).toEqual(["p427-twice", "p427-a"]);
+      expect((CALLS_OF_ENTRY as Triple[]).find((pair) => pair[0] === "p427-twice")).toEqual(["p427-twice", "p427-a", false]);
     } finally { fixture.dispose(); }
   });
 
@@ -423,7 +451,7 @@ describe("SPEC-427 C-2: help-callees", () => {
       writeFileSync(join(root!, "p427-again.tlisp"), "(defmodule p427-again (export p427-twice-defined) (defun p427-twice-defined () (first-body)) (defun p427-twice-defined () \"Written again.\" (second-body)))");
       executeTlisp(fixture.editor, '(require-module "p427-again")');
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-twice-defined") "docstring")')).toBe("Written again."); // the witness
-      expect(evalRaw(fixture.editor, '(help-callees "p427-twice-defined")')).toEqual([["second-body", null]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-twice-defined")')).toEqual([["second-body", null, false]]);
       // the scan answers the last definition only: the first body is nowhere
       load(fixture.editor, "p427-redefined");
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-old-and-new") "docstring")')).toBe("Written again: it calls nothing now."); // the witness
@@ -440,10 +468,10 @@ describe("SPEC-427 C-2: help-callees", () => {
       const registry = fixture.editor.getInterpreter().moduleRegistry;
       expect([registry.resolve("p427-alias"), registry.resolve("p427-declared")?.state, !!registry.resolve("p427-declared")?.revision]).toEqual([undefined, "loaded", true]);
       // (p427-shared) inside the declared module is its private function, not the export of p427-b
-      expect(evalRaw(fixture.editor, '(help-callees "p427-aliased")')).toEqual([["p427-shared", "p427-declared"], ["p427-entry", "p427-a"]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-aliased")')).toEqual([["p427-shared", "p427-declared", false], ["p427-entry", "p427-a", true]]);
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-declared/p427-shared") "module")')).toBe("p427-declared");
       // the function of that module is one caller of p427-entry: listed once
-      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b"], ["p427-caller-in-c", "p427-c"], ["p427-aliased", "p427-declared"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b", true], ["p427-caller-in-c", "p427-c", true], ["p427-aliased", "p427-declared", true]]);
     } finally { fixture.dispose(); }
   });
 
@@ -457,9 +485,9 @@ describe("SPEC-427 C-2: help-callees", () => {
       expect(fixture.editor.getInterpreter().globalEnv.lookup("p427-global-in-file")?.type).toBe("function");
       expect(registry.resolve("p427-d")!.env.bindings.get("p427-shared")?.type).toBe("function");
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-shared") "module")')).toBe("p427-b");
-      expect(evalRaw(fixture.editor, '(help-callees "p427-global-in-file")')).toEqual([["p427-shared", "p427-b"]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-global-in-file")')).toEqual([["p427-shared", "p427-b", true]]);
       // it is a caller like any function whose definition a loaded module holds
-      expect((evalRaw(fixture.editor, '(help-callers "p427-shared")') as [string, string | null][]).filter((pair) => pair[0] === "p427-global-in-file")).toEqual([["p427-global-in-file", null]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-shared")') as Triple[]).filter((pair) => pair[0] === "p427-global-in-file")).toEqual([["p427-global-in-file", null, true]]);
     } finally { fixture.dispose(); }
   });
 
@@ -474,8 +502,8 @@ describe("SPEC-427 C-2: help-callees", () => {
       expect(fixture.editor.getInterpreter().moduleRegistry.resolve("p427-a")!.exports.has("p427-entry")).toBe(true); // a function by that name is exported by p427-a
       // inside p427-vars the name p427-entry is bound to a number: it reaches no function, and the function of p427-a
       // is not taken in its place
-      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-blocked")')).toEqual([["p427-blocked", null], ["p427-entry", null], ["p427-shared", "p427-b"]]);
-      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-from-outside")')).toEqual([["p427-blocked", null]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-blocked")')).toEqual([["p427-blocked", null, false], ["p427-entry", null, false], ["p427-shared", "p427-b", true]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-from-outside")')).toEqual([["p427-blocked", null, false]]);
       executeTlisp(fixture.editor, `(${D}/describe-function "p427-calls-blocked")`);
       expect(sectionLines(fixture.editor, CALLS)).toEqual(["3 names", "p427-blocked", "p427-entry", "[p427-shared]"]);
     } finally { fixture.dispose(); }
@@ -489,17 +517,17 @@ describe("SPEC-427 C-2: help-callees", () => {
       // the witnesses: the alias and the import are read at run; the names only the help describes do not run
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-leaf") "module")')).toBe("p427-a"); // the help describes it
       expect(evalRaw(fixture.editor, '(help-callees "p427-imp-c-caller")')).toEqual([
-        ["a/p427-entry", "p427-a"], ["p427-amb", "p427-imp-d"], ["a/no-such", null], ["a/p427-only-in-a", null],
+        ["a/p427-entry", "p427-a", false], ["p427-amb", "p427-imp-d", true], ["a/no-such", null, false], ["a/p427-only-in-a", null, false],
       ]);
       // from a module that has no alias and no import: the bare name of a function another module defines in private,
       // a private name by module/name, a name no module exports, a module that is not loaded, an alias it does not have
       expect(evalRaw(fixture.editor, '(help-callees "p427-imp-d-caller")')).toEqual([
-        ["p427-leaf", null], ["p427-a/p427-only-in-a", null], ["p427-a/p427-does-not-exist", null], ["no-such-module/f", null], ["a/p427-entry", null],
+        ["p427-leaf", null, false], ["p427-a/p427-only-in-a", null, false], ["p427-a/p427-does-not-exist", null, false], ["no-such-module/f", null, false], ["a/p427-entry", null, false],
       ]);
       // the callers follow: the alias makes its caller; the names that reach nothing make none
-      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as [string, string | null][]).filter((pair) => pair[0] === "p427-imp-c-caller")).toEqual([["p427-imp-c-caller", "p427-imp-c"]]);
-      expect((evalRaw(fixture.editor, '(help-callers "p427-a/p427-only-in-a")') as [string, string | null][]).filter((pair) => pair[0].startsWith("p427-imp-"))).toEqual([]);
-      expect(evalRaw(fixture.editor, '(help-callers "p427-imp-d/p427-amb")')).toEqual([["p427-imp-c-caller", "p427-imp-c"]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[0] === "p427-imp-c-caller")).toEqual([["p427-imp-c-caller", "p427-imp-c", true]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-a/p427-only-in-a")') as Triple[]).filter((pair) => pair[0].startsWith("p427-imp-"))).toEqual([]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-imp-d/p427-amb")')).toEqual([["p427-imp-c-caller", "p427-imp-c", true]]);
       // on the page: a name that reaches nothing is plain
       executeTlisp(fixture.editor, `(${D}/describe-function "p427-imp-d-caller")`);
       expect(sectionLines(fixture.editor, CALLS)).toEqual(["5 names", "p427-leaf", "p427-a/p427-only-in-a", "p427-a/p427-does-not-exist", "no-such-module/f", "a/p427-entry"]);
@@ -512,13 +540,14 @@ describe("SPEC-427 C-2: help-callees", () => {
       for (const name of ["p427-imp-d", "p427-imp-e", "p427-imp-f", "p427-imp-g"]) load(fixture.editor, name);
       // the witness: two modules export the name, so no command reaches it by its bare name
       expect(fixture.editor.getInterpreter().moduleRegistry.resolveUniqueExport("p427-amb")).toBe("ambiguous");
-      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-e-caller")')).toEqual([["p427-amb", "p427-imp-e"]]);
-      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-f-caller")')).toEqual([["p427-amb", null]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-e-caller")')).toEqual([["p427-amb", "p427-imp-e", false]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-f-caller")')).toEqual([["p427-amb", null, false]]);
       // the module has a function of that name of its own, and imported the name: the import is what runs
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-imp-g/p427-amb") "docstring")')).toBe("Its own.");
-      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-g-caller")')).toEqual([["p427-amb", "p427-imp-d"]]);
+      // the call reaches the import; the help describes the bare name as the function of the module itself
+      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-g-caller")')).toEqual([["p427-amb", "p427-imp-d", false]]);
       // and the function of d has for caller the one that imported it (p427-imp-c is not loaded in this editor)
-      expect(evalRaw(fixture.editor, '(help-callers "p427-imp-d/p427-amb")')).toEqual([["p427-imp-g-caller", "p427-imp-g"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-imp-d/p427-amb")')).toEqual([["p427-imp-g-caller", "p427-imp-g", true]]);
     } finally { fixture.dispose(); }
   });
 
@@ -529,16 +558,55 @@ describe("SPEC-427 C-2: help-callees", () => {
       load(fixture.editor, "p427-g2");
       // the witness: the global binding is the function of the second file
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-global-twice") "docstring")')).toBe("The second file.");
-      expect(evalRaw(fixture.editor, '(help-callees "p427-global-twice")')).toEqual([["length", null]]);
-      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as [string, string | null][]).filter((pair) => pair[0] === "p427-global-twice")).toEqual([]);
-      expect((evalRaw(fixture.editor, '(help-callers "length")') as [string, string | null][]).filter((pair) => pair[0] === "p427-global-twice")).toEqual([["p427-global-twice", null]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-global-twice")')).toEqual([["length", null, true]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[0] === "p427-global-twice")).toEqual([]);
+      expect((evalRaw(fixture.editor, '(help-callers "length")') as Triple[]).filter((pair) => pair[0] === "p427-global-twice")).toEqual([["p427-global-twice", null, true]]);
       // a function of a file, written again at the global scope: the body the file holds is not the one that runs
       load(fixture.editor, "p427-d");
-      expect(evalRaw(fixture.editor, '(help-callees "p427-global-in-file")')).toEqual([["p427-shared", "p427-b"]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-global-in-file")')).toEqual([["p427-shared", "p427-b", true]]);
       executeTlisp(fixture.editor, '(defun p427-global-in-file () "Written again, at the global scope." (message "again"))');
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-global-in-file") "docstring")')).toBe("Written again, at the global scope."); // the witness
       expect(evalRaw(fixture.editor, '(help-callees "p427-global-in-file")')).toBeNull();
-      expect((evalRaw(fixture.editor, '(help-callers "p427-shared")') as [string, string | null][]).filter((pair) => pair[0] === "p427-global-in-file")).toEqual([]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-shared")') as Triple[]).filter((pair) => pair[0] === "p427-global-in-file")).toEqual([]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a string given to funcall is read as funcall reads it, from the global environment: not the private function of the module, but the one a module exports", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-calls");
+      // the witnesses: in p427-calls the name p427-entry is a number; p427-a exports a function of that name
+      expect(fixture.editor.getInterpreter().moduleRegistry.resolve("p427-calls")!.env.bindings.get("p427-entry")?.type).toBe("number");
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-entry") "module")')).toBe("p427-a");
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-by-string")')).toEqual([["funcall", null, true], ["p427-entry", "p427-a", true]]);
+      // called both ways, the name reaches two things: no one module, and not the one function the help describes
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-both")')).toEqual([["p427-entry", null, false], ["funcall", null, true]]);
+      // in p427-entry, the string names a function private to its module: the call reaches nothing
+      expect((evalRaw(fixture.editor, '(help-callees "p427-entry")') as Triple[]).find((pair) => pair[0] === "p427-by-name")).toEqual(["p427-by-name", null, false]);
+      // the callers follow the calls: the function of p427-a is called by the one that asks for it by a string
+      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[0] === "p427-calls-by-string")).toEqual([["p427-calls-by-string", "p427-calls", true]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a name that reaches no function is never in brackets, though the help describes a function of that name with no module too; a function of the module is", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-vars");
+      load(fixture.editor, "p427-shadow");
+      // the witnesses: concat is a number in p427-shadow and a function of TypeScript; the help describes both names by
+      // their bare name, with no module
+      expect(fixture.editor.getInterpreter().moduleRegistry.resolve("p427-shadow")!.env.bindings.get("concat")?.type).toBe("number");
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "concat") "module")')).toBeNull();
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "string-append") "module")')).toBeNull();
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-shadowed")')).toEqual([
+        ["concat", null, false], ["string-append", null, true], ["p427-blocked", null, false], ["p427-own-fn", "p427-shadow", true],
+      ]);
+      executeTlisp(fixture.editor, `(${D}/describe-function "p427-calls-shadowed")`);
+      expect(sectionLines(fixture.editor, CALLS)).toEqual(["4 names", "concat", "[string-append]", "p427-blocked", "[p427-own-fn]"]);
+      // the brackets of the page are references Enter follows: the function of TypeScript is followed, the number is not
+      const refs = (evalRaw(fixture.editor, "(help-scan-references)") as [number, string][]).map((ref) => ref[1]);
+      expect(refs).toContain("string-append");
+      expect(refs).not.toContain("concat");
     } finally { fixture.dispose(); }
   });
 
@@ -557,8 +625,8 @@ describe("SPEC-427 C-3: help-callers", () => {
   test("C-3 the functions that call the function, in the order of the scan: by its bare name from outside, by its qualified name, once for two calls", async () => {
     const fixture = await open();
     try {
-      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b"], ["p427-caller-in-c", "p427-c"]]);
-      expect(evalRaw(fixture.editor, '(help-callers "p427-a/p427-entry")')).toEqual([["p427-caller-in-b", "p427-b"], ["p427-caller-in-c", "p427-c"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b", true], ["p427-caller-in-c", "p427-c", true]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-a/p427-entry")')).toEqual([["p427-caller-in-b", "p427-b", true], ["p427-caller-in-c", "p427-c", true]]);
     } finally { fixture.dispose(); }
   });
 
@@ -570,7 +638,7 @@ describe("SPEC-427 C-3: help-callers", () => {
       // p427-unbound-then is bound to a number
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-old-and-new") "docstring")')).toBe("Written again: it calls nothing now.");
       expect(fixture.editor.getInterpreter().moduleRegistry.resolve("p427-redefined")!.env.bindings.get("p427-unbound-then")?.type).toBe("number");
-      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as [string, string | null][]).filter((pair) => pair[1] === "p427-redefined")).toEqual([["p427-twice-caller", "p427-redefined"]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[1] === "p427-redefined")).toEqual([["p427-twice-caller", "p427-redefined", true]]);
     } finally { fixture.dispose(); }
   });
 
@@ -578,32 +646,32 @@ describe("SPEC-427 C-3: help-callers", () => {
     const fixture = await open();
     try {
       // (p427-shared) in p427-b and in nothing else outside p427-a reaches the export of p427-b
-      expect(evalRaw(fixture.editor, '(help-callers "p427-shared")')).toEqual([["p427-caller-in-b", "p427-b"]]);
-      expect(evalRaw(fixture.editor, '(help-callers "p427-b/p427-shared")')).toEqual([["p427-caller-in-b", "p427-b"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-shared")')).toEqual([["p427-caller-in-b", "p427-b", true]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-b/p427-shared")')).toEqual([["p427-caller-in-b", "p427-b", true]]);
       // inside p427-a the same name is another function: only p427-entry calls it
       const registry = fixture.editor.getInterpreter().moduleRegistry.resolve("p427-a")!;
       const privateShared = registry.env.bindings.get("p427-shared")!;
       expect(privateShared).not.toBe(fixture.editor.getInterpreter().moduleRegistry.resolve("p427-b")!.env.bindings.get("p427-shared")); // the witness: two functions
       // the other direction: the private function has for callers the functions of its module that call it
-      expect(evalRaw(fixture.editor, '(help-callers "p427-a/p427-shared")')).toEqual([["p427-entry", "p427-a"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-a/p427-shared")')).toEqual([["p427-entry", "p427-a", true]]);
     } finally { fixture.dispose(); }
   });
 
   test("C-3 a function that calls itself is its own caller; the callers of a private function are those of its module", async () => {
     const fixture = await open();
     try {
-      expect(evalRaw(fixture.editor, '(help-callers "p427-recursive")')).toEqual([["p427-recursive", "p427-b"]]);
-      expect(evalRaw(fixture.editor, '(help-callers "p427-only-in-a")')).toEqual([["p427-shared", "p427-a"], ["p427-entry", "p427-a"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-recursive")')).toEqual([["p427-recursive", "p427-b", true]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-only-in-a")')).toEqual([["p427-shared", "p427-a", false], ["p427-entry", "p427-a", true]]);
     } finally { fixture.dispose(); }
   });
 
   test("C-3 a function of TypeScript has callers in the modules; a function defined in no loaded module is never a caller; a failed module has none", async () => {
     const fixture = await open();
     try {
-      expect((evalRaw(fixture.editor, '(help-callers "concat")') as string[][]).filter((pair) => String(pair[1]).startsWith("p427-"))).toEqual([["p427-caller-in-b", "p427-b"]]);
+      expect((evalRaw(fixture.editor, '(help-callers "concat")') as Triple[]).filter((pair) => String(pair[1]).startsWith("p427-"))).toEqual([["p427-caller-in-b", "p427-b", true]]);
       executeTlisp(fixture.editor, '(defun zz-427-global () (concat "a" "b") (p427-entry "x"))');
-      expect((evalRaw(fixture.editor, '(help-callers "concat")') as string[][]).filter((pair) => String(pair[1]).startsWith("p427-"))).toEqual([["p427-caller-in-b", "p427-b"]]);
-      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b"], ["p427-caller-in-c", "p427-c"]]);
+      expect((evalRaw(fixture.editor, '(help-callers "concat")') as Triple[]).filter((pair) => String(pair[1]).startsWith("p427-"))).toEqual([["p427-caller-in-b", "p427-b", true]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b", true], ["p427-caller-in-c", "p427-c", true]]);
       // the call of p427-from-broken, in a module that failed to load, makes it no caller
       expect(fixture.editor.getInterpreter().moduleRegistry.resolve("p427-broken")?.state).toBe("failed"); // the witness
     } finally { fixture.dispose(); }
@@ -614,7 +682,7 @@ describe("SPEC-427 C-3: help-callers", () => {
     try {
       expect(evalRaw(fixture.editor, '(help-callers "no-such-name-427")')).toBeNull();
       expect(evalRaw(fixture.editor, '(help-callers "p427-caller-in-c")')).toEqual([]); // the witness of the other kind: p427-branch-b is called
-      expect(evalRaw(fixture.editor, '(help-callers "p427-branch-a")')).toEqual([["p427-entry", "p427-a"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "p427-branch-a")')).toEqual([["p427-entry", "p427-a", true]]);
       for (const form of ["(help-callers)", '(help-callers "a" "b")', "(help-callers 5)"]) {
         const r = fixture.editor.getInterpreter().execute(form) as { _tag: string };
         expect({ form, failed: r._tag === "Left" }).toEqual({ form, failed: true });
@@ -625,9 +693,9 @@ describe("SPEC-427 C-3: help-callers", () => {
   test("C-3 on the core as it is loaded: describe-function is called by help-follow; what help-follow calls", async () => {
     const fixture = await open();
     try {
-      expect(evalRaw(fixture.editor, '(help-callers "describe-function")')).toEqual([["help-follow", "editor/commands/describe"]]);
-      expect(evalRaw(fixture.editor, '(help-callees "describe-function")')).toEqual([["help-show-text", "editor/commands/describe"], ["help-function-text", "editor/commands/describe"]]);
-      expect(evalRaw(fixture.editor, '(help-callees "help-follow")')).toEqual([["symbol-at-point", null], ["nilp", null], ["string=", null], ["message", null], ["describe-function", "editor/commands/describe"]]);
+      expect(evalRaw(fixture.editor, '(help-callers "describe-function")')).toEqual([["help-follow", "editor/commands/describe", true]]);
+      expect(evalRaw(fixture.editor, '(help-callees "describe-function")')).toEqual([["help-show-text", "editor/commands/describe", true], ["help-function-text", "editor/commands/describe", true]]);
+      expect(evalRaw(fixture.editor, '(help-callees "help-follow")')).toEqual([["symbol-at-point", null, true], ["nilp", null, true], ["string=", null, true], ["message", null, true], ["describe-function", "editor/commands/describe", true]]);
       expect(evalRaw(fixture.editor, '(help-callers "help-follow")')).toEqual([]);
     } finally { fixture.dispose(); }
   });
@@ -651,9 +719,11 @@ describe("SPEC-427 C-4: a function that only one loaded module defines is descri
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-a/p427-twice") "docstring")')).toBe("Private in a and in c; no module exports it.");
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-c/p427-twice") "docstring")')).toBe("Private in a and in c.");
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-c/p427-twice") "module")')).toBe("p427-c");
+      // c's function is a caller of length; by its bare name the help describes no function, so a page writes it plain
+      expect((evalRaw(fixture.editor, '(help-callers "length")') as Triple[]).filter((pair) => pair[0] === "p427-twice")).toEqual([["p427-twice", "p427-c", false]]);
       // each is its own function: the one of p427-a calls nothing, the one of p427-c calls length
       expect(evalRaw(fixture.editor, '(help-callees "p427-a/p427-twice")')).toEqual([]);
-      expect(evalRaw(fixture.editor, '(help-callees "p427-c/p427-twice")')).toEqual([["length", null]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-c/p427-twice")')).toEqual([["length", null, true]]);
       // a module of the core whose name has slashes: the module is everything before the last slash
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "editor/commands/debugger/debugger-render") "module")')).toBe("editor/commands/debugger");
       expect(evalRaw(fixture.editor, '(describe-function-data "p427-from-broken")')).toBeNull();
@@ -785,8 +855,9 @@ describe("SPEC-427 C-5: the page of a function says what it calls and what calls
       // calls it in a body makes it a caller, and nothing else does
       executeTlisp(fixture.editor, `(${D}/describe-function "key-bind")`);
       expect(sectionLines(fixture.editor, CALLS)).toEqual([TYPESCRIPT]);
-      const keyBindCallers = evalRaw(fixture.editor, '(help-callers "key-bind")') as [string, string | null][];
-      expect(sectionLines(fixture.editor, CALLED_BY)).toEqual(keyBindCallers.length === 0 ? null : [`${keyBindCallers.length} names`, ...keyBindCallers.map(([name, module]) => (module !== null && evalRaw(fixture.editor, `(hashmap-get (describe-function-data "${name}") "module")`) === module ? `[${name}]` : name))]);
+      const keyBindCallers = evalRaw(fixture.editor, '(help-callers "key-bind")') as [string, string | null, boolean][];
+      // each caller is in brackets when each of its calls reaches the function the help describes by the name
+      expect(sectionLines(fixture.editor, CALLED_BY)).toEqual(keyBindCallers.length === 0 ? null : [`${keyBindCallers.length} names`, ...keyBindCallers.map(([name, , reached]) => (reached ? `[${name}]` : name))]);
       expect(helpLines(fixture.editor)).not.toContain("— References —");
       // split-window-below: a name it shares with a command of T-Lisp (the class of #419): the page is the page
       // of the function of TypeScript, and its callers are those whose call reaches that function
@@ -794,7 +865,7 @@ describe("SPEC-427 C-5: the page of a function says what it calls and what calls
       expect(sectionLines(fixture.editor, CALLS)).toEqual([TYPESCRIPT]);
       // one caller in the editor of the tests: the command of the capture, by the name both functions share
       expect(sectionLines(fixture.editor, CALLED_BY)).toEqual(["1 name", "[capture-open]"]);
-      expect((evalRaw(fixture.editor, '(help-callers "split-window-below")') as string[][])).toEqual([["capture-open", "editor/commands/capture"]]);
+      expect((evalRaw(fixture.editor, '(help-callers "split-window-below")') as Triple[])).toEqual([["capture-open", "editor/commands/capture", true]]);
       expect(helpLines(fixture.editor)).not.toContain("— References —");
     } finally { fixture.dispose(); }
   });
@@ -880,9 +951,9 @@ describe("SPEC-427 C-6 (M5): the measure of the RFC", () => {
   test("C-6 Enter follows each name of the Calls section in turn, by Tab: the page of that name opens, and the history walks back and forward", async () => {
     const fixture = await open();
     try {
-      // every name of the Calls section that is in brackets: fourteen of the sixteen (the others are plain)
+      // every name of the Calls section that is in brackets: thirteen of the sixteen (the others are plain)
       const expected: [string, string][] = CALLS_LINES_OF_ENTRY.filter((line) => line.startsWith("[")).map((link) => [link, `Function: ${link.slice(1, -1)}`]);
-      expect(expected.length).toBe(14);
+      expect(expected.length).toBe(13);
       for (const [link, title] of expected) {
         executeTlisp(fixture.editor, `(${D}/describe-function "p427-entry")`);
         const line = helpLines(fixture.editor).indexOf(link);
@@ -939,11 +1010,11 @@ describe("SPEC-427 C-7: the definitions a loaded module holds answer, and name m
       let calls = 0;
       let noModule = 0;
       for (const key of population) {
-        const answer = evalRaw(fixture.editor, `(help-callees "${key}")`) as [string, string | null][] | string | null;
+        const answer = evalRaw(fixture.editor, `(help-callees "${key}")`) as Triple[] | string | null;
         if (!Array.isArray(answer) || typeof answer === "string") { noAnswer.push(key); continue; }
         for (const [, module] of answer) {
           calls++;
-          if (module === null) { noModule++; continue; }
+          if (module === null || module === undefined) { noModule++; continue; }
           // a pair with a module names a module that is loaded
           expect({ key, module, loaded: modules.has(module) }).toEqual({ key, module, loaded: true });
         }
