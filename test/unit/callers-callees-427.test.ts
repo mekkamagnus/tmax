@@ -268,9 +268,12 @@ const PROBES: Record<string, string> = {
   "p427-calls": `
 (defmodule p427-calls
   (defvar p427-entry 1 "A number where another module has a function.")
-  (export p427-calls-by-string p427-calls-both)
+  (export p427-calls-by-string p427-calls-both p427-calls-both-functions)
   (defun p427-calls-by-string () (funcall "p427-entry" "x"))
-  (defun p427-calls-both () (p427-entry) (funcall "p427-entry" "x")))`,
+  (defun p427-calls-both () (p427-entry) (funcall "p427-entry" "x"))
+  ;; a function of this module under a name that p427-b exports
+  (defun p427-recursive () "Its own." nil)
+  (defun p427-calls-both-functions () (p427-recursive) (funcall "p427-recursive" 1)))`,
   "p427-shadow": `
 (defmodule p427-shadow
   (require-module "p427-vars" :import (p427-blocked))
@@ -581,6 +584,9 @@ describe("SPEC-427 C-2: help-callees", () => {
       expect(evalRaw(fixture.editor, '(help-callees "p427-calls-by-string")')).toEqual([["funcall", null, true], ["p427-entry", "p427-a", true]]);
       // called both ways, the name reaches two things: no one module, and not the one function the help describes
       expect(evalRaw(fixture.editor, '(help-callees "p427-calls-both")')).toEqual([["p427-entry", null, false], ["funcall", null, true]]);
+      // called both ways, each way reaching a function: two functions, so no one module and no described one
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-recursive") "module")')).toBe("p427-b"); // the witness: the string reaches the export of p427-b
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-both-functions")')).toEqual([["p427-recursive", null, false], ["funcall", null, true]]);
       // in p427-entry, the string names a function private to its module: the call reaches nothing
       expect((evalRaw(fixture.editor, '(help-callees "p427-entry")') as Triple[]).find((pair) => pair[0] === "p427-by-name")).toEqual(["p427-by-name", null, false]);
       // the callers follow the calls: the function of p427-a is called by the one that asks for it by a string
