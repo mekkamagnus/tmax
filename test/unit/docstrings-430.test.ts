@@ -16,10 +16,16 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { getDocumentation } from "../../src/editor/api/documentation.ts";
-import { KEYS_OF_430 } from "../helpers/help-pages-430.ts";
+import { KEYS_OF_430, withoutDocstringsOf430 } from "../helpers/help-pages-430.ts";
 
 const PIECES = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/pieces.json"), "utf8")) as Record<string, string[]>;
 const MAIN = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/without-docstring-of-main.json"), "utf8")) as { fixture: string[]; daemon: { name: string; kind: "module" | "typescript"; module: string | null; keys: string[] }[] };
+/** The twelve categories of the table on `main` (the record of #429). */
+const CATEGORIES_OF_MAIN = (JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-429/callables-of-main.json"), "utf8")) as { categories: string[] }).categories;
+/** The categories each piece adds to the table, as its spec names them. */
+/** The names of the 1669 callables of a daemon of `main` (`GRADE/430/population-before-all.tsv`): a related name must be one of them or of the editor of the tests. */
+const DAEMON_OF_MAIN = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/callables-of-main.json"), "utf8")) as string[];
+const CATS = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/categories.json"), "utf8")) as Record<string, string[]>;
 const NONE = "No documentation available";
 /** The names that a command of T-Lisp and a function of TypeScript share (#419, decision 9). */
 const OF_419 = ["split-window-below", "split-window-right"];
@@ -52,11 +58,14 @@ describe("SPEC-430 S-1: M9, in the editor of the tests", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-1 the callables whose documentation is empty are the names of main without a docstring, less every name of the pieces, less the two names of #419", async () => {
+  test("S-1 the callables whose documentation is empty are the names of main without a docstring less every name of the pieces; the two names of #419 are among them", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
-    const expected = MAIN.fixture.filter((name) => !DOCUMENTED.includes(name) && !OF_419.includes(name)).sort();
+    const expected = MAIN.fixture.filter((name) => !DOCUMENTED.includes(name)).sort();
     expect(expected.length).toBeGreaterThan(0); // the witness: before the first piece the list is the whole population
-    expect(table(fixture.editor).filter((entry) => entry.documentation === "").map((entry) => entry.name).sort()).toEqual(expected);
+    const empty = table(fixture.editor).filter((entry) => entry.documentation === "").map((entry) => entry.name).sort();
+    expect(empty).toEqual(expected);
+    // the two names of #419 are among them until #419 decides (decision 9): they are of the population and of no piece
+    expect({ of419Empty: OF_419.every((name) => empty.includes(name)), of419InAPiece: OF_419.some((name) => DOCUMENTED.includes(name)) }).toEqual({ of419Empty: true, of419InAPiece: false });
   }, 60_000);
 
   test("the fixtures say what main said: 729 names in the editor of the tests, 767 on the daemon (84 of a module, 683 of TypeScript, 2 commands), and no name twice in the pieces", () => {
@@ -64,6 +73,30 @@ describe("SPEC-430 S-1: M9, in the editor of the tests", () => {
     expect({ daemon: MAIN.daemon.length }).toEqual({ daemon: 767 });
     expect(MAIN.daemon.reduce((count, entry) => ({ module: count.module + (entry.kind === "module" ? 1 : 0), typescript: count.typescript + (entry.kind === "typescript" ? 1 : 0) }), { module: 0, typescript: 0 })).toEqual({ module: 84, typescript: 683 });
     expect({ twice: DOCUMENTED.filter((name, i, all) => all.indexOf(name) !== i), outside: DOCUMENTED.filter((name) => !OF_MAIN.has(name)), of419: DOCUMENTED.filter((name) => OF_419.includes(name)) }).toEqual({ twice: [], outside: [], of419: [] });
+  });
+});
+
+describe("SPEC-430 the helper of the delta of the page of a mode (test/helpers/help-pages-430.ts)", () => {
+  const first = KEYS_OF_430[0]!;
+  const description = getDocumentation(first[1])!.description;
+  const bare = `${first[0]}  →  [(${first[1]})]`;
+  const withDoc = `${bare}  ; ${description}`;
+  /** The problems the helper names when it refuses a page, or what it answers. */
+  const of = (lines: string[], documented: boolean): unknown => {
+    try { return withoutDocstringsOf430(lines, documented); }
+    catch (error) { return `REFUSED: ${[...String(error).matchAll(/"[^"]*(?:no entry|entries|bare, without its docstring|with a docstring on the record of main)[^"]*"/g)].filter((m) => !m[0].includes("REFUSED")).map((m) => m[0].slice(1, -1)).join(" | ")}`; }
+  };
+
+  test("the helper cuts an entry with its docstring on this code and checks the entry of each key it names: bare on this code, with a docstring on the record, or twice is refused; a text it does not name is left as it is", () => {
+    expect(KEYS_OF_430.length).toBeGreaterThan(0); // the witness: no key, no proof
+    expect(description.length).toBeGreaterThan(0);
+    expect(of([withDoc], true)).toEqual([bare]);
+    expect(of([bare], false)).toEqual([bare]);
+    expect(of([bare], true)).toBe(`REFUSED: ${first[0]}: bare, without its docstring`);
+    expect(of([withDoc], false)).toBe(`REFUSED: ${first[0]}: with a docstring on the record of main`);
+    expect(of([withDoc, withDoc], true)).toBe(`REFUSED: ${first[0]}: 2 entries`);
+    expect(of([`${bare}  ; another text`], true)).toEqual([`${bare}  ; another text`]);
+    expect(of(["q  →  [(editor-quit)]  ; nothing of these keys"], true)).toEqual(["q  →  [(editor-quit)]  ; nothing of these keys"]);
   });
 });
 
@@ -96,16 +129,18 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
       if (OF_MAIN.get(name)!.kind === "module") { expect({ name, entry: entry !== null }).toEqual({ name, entry: false }); continue; }
       expect({ name, entry: entry !== null }).toEqual({ name, entry: true });
       expect({ name, name_: entry!.name, type: entry!.type }).toEqual({ name, name_: name, type: "function" });
-      expect({ name, signature: entry!.signature, begins: entry!.signature.startsWith(`(${name}`) && entry!.signature.endsWith(")") && (entry!.signature.length === name.length + 2 || entry!.signature[name.length + 1] === " ") }).toEqual({ name, begins: true });
+      const signature = entry!.signature;
+      expect({ name, signature, begins: signature.startsWith(`(${name}`) && signature.endsWith(")") && (signature.length === name.length + 2 || signature[name.length + 1] === " ") }).toEqual({ name, signature, begins: true });
       expect({ name, lines: entry!.description.split("\n").length, period: entry!.description.endsWith(".") }).toEqual({ name, lines: 1, period: true });
       expect({ name, examples: entry!.examples.length > 0 && entry!.examples.every((e) => e.trim().startsWith(`(${name}`) && e.trim().endsWith(")")) }).toEqual({ name, examples: true });
       expect({ name, relatedItself: entry!.related.includes(name), twice: new Set(entry!.related).size !== entry!.related.length }).toEqual({ name, relatedItself: false, twice: false });
     }
   });
 
-  test("S-3 every name of related is a callable of the editor; every category is one that documentation-categories answers, and the twelve of main come first", async () => {
+  test("S-3 every name of related is a callable of the editor; the categories of the table are the twelve of main and the ones the pieces add, and no other", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
-    const callables = new Set(table(fixture.editor).map((entry) => entry.name));
+    // the callables of the editor of the tests and those of a daemon of main (the runner of the tests is loaded there, not here)
+    const callables = new Set([...table(fixture.editor).map((entry) => entry.name), ...DAEMON_OF_MAIN]);
     for (const name of DOCUMENTED) {
       const entry = getDocumentation(name);
       if (!entry) continue;
@@ -115,9 +150,10 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
     const categories = evalRaw(fixture.editor, "(documentation-categories)") as string[];
     for (const name of DOCUMENTED) {
       const entry = getDocumentation(name);
-      if (entry) expect({ name, category: entry.category, known: categories.includes(entry.category) }).toEqual({ name, known: true });
+      if (entry) expect({ name, known: categories.includes(entry.category) }).toEqual({ name, known: true });
     }
-    expect(categories.slice(0, 12)).toEqual(["buffer", "browse", "cursor", "editing", "editor", "eval", "guide", "help", "keymap", "search", "tutorial", "window"]);
+    // the twelve of main, and after them the categories the pieces add (CATS): a category of another spelling is a category nobody named
+    expect(categories).toEqual([...new Set([...CATEGORIES_OF_MAIN, ...Object.values(CATS).flat()])].sort());
   }, 60_000);
 
   test("S-4 each key bound to the bare cell of a name of a piece: describe-mode-data of its mode answers the description, and the page of that mode has the entry with it", async () => {
@@ -128,9 +164,9 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
       const description = getDocumentation(name)!.description;
       const found: string[] = [];
       for (const mode of MODES) {
-        const bindings = evalRaw(ed, `(hashmap-get (describe-mode-data "${mode}") "bindings")`) as string[][][];
-        if (bindings.some(([[k, command]]) => k === key && command === `(${name})`)) {
-          const ofKey = bindings.filter(([b]) => b[0] === key && b[1] === `(${name})`);
+        const bindings = evalRaw(ed, `(hashmap-get (describe-mode-data "${mode}") "bindings")`) as string[][];
+        const ofKey = bindings.filter(([k, command]) => k === key && command === `(${name})`);
+        if (ofKey.length > 0) {
           expect({ key, name, mode, docstrings: [...new Set(ofKey.map(([, , , docstring]) => docstring))] }).toEqual({ key, name, mode, docstrings: [description] });
           evalRaw(ed, `(progn (editor/commands/describe/describe-mode "${mode}") (buffer-switch "*Help*"))`);
           const page = evalRaw(ed, "(buffer-text)") as string;
@@ -138,8 +174,7 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
           found.push(mode);
         }
       }
-      expect({ key, name, modes: found }).toEqual({ key, name, modes: found, boundSomewhere: true } as unknown);
-      expect(found.length).toBeGreaterThan(0);
+      expect({ key, name, there: found.length > 0 }).toEqual({ key, name, there: true });
     }
   }, 60_000);
 });

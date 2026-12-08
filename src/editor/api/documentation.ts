@@ -9,6 +9,14 @@ import { createString, createList, createNil } from '../../tlisp/values';
 import { TLispValue, TLispInterpreter, TLispFunctionImpl } from '../../tlisp/types';
 import { Either } from '../../utils/task-either';
 import type { AppError } from '../../error/types';
+import { EDITOR_DOCUMENTATION } from './documentation/editor.ts';
+import { EVAL_DOCUMENTATION } from './documentation/eval.ts';
+import { FOLDING_DOCUMENTATION } from './documentation/folding.ts';
+import { MOTIONS_DOCUMENTATION } from './documentation/motions.ts';
+import { SEARCH_DOCUMENTATION } from './documentation/search.ts';
+import { STRINGS_DOCUMENTATION } from './documentation/strings.ts';
+import { VISUAL_DOCUMENTATION } from './documentation/visual.ts';
+import { WINDOWS_DOCUMENTATION } from './documentation/windows.ts';
 
 /**
  * Documentation entry for a function
@@ -706,7 +714,16 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     ],
     related: ['paste-after', 'paste-before', 'kill-ring-yank'],
     type: 'function'
-  }
+  },
+  // RFC-052, 6.6 (phase 7, #430): the primitives of TypeScript, by family
+  ...EDITOR_DOCUMENTATION,
+  ...EVAL_DOCUMENTATION,
+  ...FOLDING_DOCUMENTATION,
+  ...MOTIONS_DOCUMENTATION,
+  ...SEARCH_DOCUMENTATION,
+  ...STRINGS_DOCUMENTATION,
+  ...VISUAL_DOCUMENTATION,
+  ...WINDOWS_DOCUMENTATION,
 ];
 
 /**

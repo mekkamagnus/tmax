@@ -70,9 +70,9 @@ The two names of #419 are in none of them (decision 9): after the last piece M9 
 
 Each criterion is a test in `test/unit/docstrings-430.test.ts` unless it says otherwise. `PIECES` is `test/fixtures/help-430/pieces.json`: the names of each piece, as they are written. `MAIN` is `test/fixtures/help-430/without-docstring-of-main.json`.
 
-- **S-1 M9, in the editor of the tests.** The callables of `(callable-command-details)` whose `documentation` is empty are exactly: the 729 names of `MAIN.fixture`, less every name of `PIECES`, less the two names of #419. So no piece documents a name outside the population, and no name of the population is left out.
+- **S-1 M9, in the editor of the tests.** The callables of `(callable-command-details)` whose `documentation` is empty are exactly: the 729 names of `MAIN.fixture`, less every name of `PIECES`. So no piece documents a name outside the population, and no name of the population is left out; after the last piece the two names of #419 remain, and they alone (`MAIN.fixture` is in `without-docstring-of-main.json`).
 - **S-2 Each name of a piece has its line, and the list and the page agree.** For each name of `PIECES`: `documentation` of the list is not empty, has one line, and ends with a period; it is the first line of `docstring` of `(describe-function-data "name")`, and that page does not say `No documentation available`. For a function of a module: the page says `from module <its module>`, so the page is that function's. For a function of TypeScript: the page says no module.
-- **S-3 An entry of the table for each function of TypeScript.** For each name of `PIECES` that is a function of TypeScript: `getDocumentation` answers an entry; its `name` is the name; its `category` is one that `documentation-categories` answers; its `signature` begins with `(<name>` and ends with `)`; its `description` is one line that ends with a period; every example is a call of the name; every name of `related` is a callable of the editor, is not the name of its own entry, and is written once; its `type` is `function`.
+- **S-3 An entry of the table for each function of TypeScript.** For each name of `PIECES` that is a function of TypeScript: `getDocumentation` answers an entry; its `name` is the name; its `category` is one of the categories of the table, which are the twelve of `main` and the ones the pieces add (`test/fixtures/help-430/categories.json`) and no other; its `signature` begins with `(<name>` and ends with `)`; its `description` is one line that ends with a period; every example is a call of the name; every name of `related` is a callable of a daemon of `main` (`test/fixtures/help-430/callables-of-main.json`) or of the editor of the tests, is not the name of its own entry, and is written once; its `type` is `function`.
 - **S-4 The keys.** For each name of `PIECES` bound to a key by the bare cell `(name)`: the entry of that key in `describe-mode-data` of its mode is the description of the name, and the page of that mode has the line `KEY  →  [(name)]  ; description`. The pages of the modes of the tests of #424, #425 and #428 differ from their record of `main` in these entries and in nothing else (`test/helpers/help-pages-430.ts` names each key).
 - **S-5 The measure on a daemon, recorded.** `GRADE/430/evidence/population.ts` on a private daemon of the build of the piece: the callables whose `documentation` is empty are `767` less the names of `PIECES`; after the last piece, the two names of #419 and no other. With the same call on the binary of `main`: 767 (the "before").
 - **S-6 The record of the checks.** `python3 GRADE/430/tools/record.py <piece>` answers 0: every name of the piece has a verdict file of a reader whose context is not the writer's, each sentence is `true`, the reader names what it read, and the record in section 5 of the piece is the one the files give.
@@ -80,11 +80,85 @@ Each criterion is a test in `test/unit/docstrings-430.test.ts` unless it says ot
 
 ## 5. Piece 1: the 38 names bound to a key
 
-(written with the piece)
+The 40 callables of `main` that a key runs, by its bare cell or by a form, less the two names of #419. All are functions of TypeScript. Their entries are in eight files under `src/editor/api/documentation/`, one per family: `motions.ts` (16), `windows.ts` (5), `visual.ts` (5), `editor.ts` (8), `search.ts`, `folding.ts`, `strings.ts`, `eval.ts` (1 each). `documentation.ts` reads the eight after its sixty entries. No primitive and no binding changes.
+
+**The categories.** The piece adds two to the twelve of `main`: `fold` (`fold-open`) and `string` (`downcase`). No category of `main` fits a fold primitive or a string function. The other 36 take a category of `main`: `cursor` (16), `editor` (7), `window` (5), `editing` (5), `eval`, `keymap`, `search`.
+
+**The readings** (`GRADE/430/checks/p1/`, section 6): four writers, each in a context of its own, wrote the 38 docstrings (221 sentences); each docstring was then read by a reader in a context of its own, without the notes of its writer. There were 58 readings. The 38 first readings: 28 true, 10 with a false sentence. A docstring with a false sentence was written again, each false sentence replaced by the sentence its reader said was true, and read again in a new context; the six motions of a line, to which the tab added one sentence, were read a second time too. So 20 readings followed: in the end 22 docstrings are true as first written, 12 after one rewrite, 4 after two. No description was written by the tab: a rewrite takes the sentences of a reader, or a sentence the tab proved by a probe (six descriptions say where the cursor goes on a line of only blanks).
+
+**A reader can be wrong.** In the first reading of `word-previous` the reader judged two sentences false and wrote two others. Probes showed that the two sentences of the writer were true and the two of the reader false (`GRADE/430/probes-p1-6`, `-7`). The second reading judged the sentences of the first reader false too. So a sentence of a reader is never landed on its own: it is read again by a reader in a new context, and probed where a probe is possible.
+
+**The probes** (`GRADE/430/checks/p1/probes.verdict.json`): 268 forms evaluated in eight runs behind the guard, one fresh editor for each. 146 were proposed by the writers, 122 written by the tab with a witness form, for the facts the first run could not see (the number of a window, the count, the selection) and for every sentence written again. The tab read each answer against its expectation and the description: each agrees. Three names have no probe or a partial one, and the file says why (`shell` starts a process).
+
+**Seen on the way, not changed** (for the user; each was read, and probed where a probe exists):
+
+- `word-previous` (the key `b`) goes to line 0, column 0 from a blank or from punctuation, and on an indented line stops on the indentation.
+- `word-end` (the key `e`) does not move on a word of one character in the first column of a line.
+- Only an ASCII letter is a word character: an accented letter is passed as punctuation by the eight motions.
+- `isWordChar(undefined)` answers true (the regular expression reads the word `undefined`).
+- `project-search` refuses a third argument, and `project-search-cmd` passes three: by reading, `SPC p s` always answers an error.
+- `saveFile` never rejects: a save that fails or is refused ends with `File saved` on the status line.
+- The handler of the command mode answers `Enter` and `Escape` itself; their bindings are not what the keys run.
+- `:marks` never says that no mark is set.
+- `set-prefix` sets a count that `vim-count-consume` does not read.
+- `page-down`, `page-up` and their halves move the cursor and never the viewport, although their comments say scroll.
+- The fold primitives do not check the type of their argument; `fold-is-collapsed` answers the boolean `false`, not `nil`.
+- `error` with one string puts the double quotes of the string in its message.
+- An entry that was there before this phase is wrong: `buffer-create` is said to take an optional argument, and the primitive requires one. This phase checks the docstrings it writes, not the 902 that were there (1669 callables less 767).
 
 ## 6. The record of the checks
 
 (per piece, written by `GRADE/430/tools/record.py`)
+
+### Piece 1
+
+<!-- record-p1 -->
+
+### The record of piece 1
+
+38 names. Written by one agent and read by another, in a context of its own, without the notes of the writer. The record is written by `GRADE/430/tools/piece.py record p1` from the verdict files under `GRADE/430/checks/p1/`.
+
+| The name | Where it is defined | The tests the second reader read | The reading |
+|---|---|---|---|
+| `delete-other-windows` | `src/editor/api/window-ops.ts:569-593` | `window-focus-rebind.test.ts` | true at the first reading (reader `p1d-reader-1`) |
+| `downcase` | `src/editor/tlisp-api.ts:1461-1465` | none names it | true at the first reading (reader `p1b-reader-1`) |
+| `editor-enter-command-mode` | `src/editor/api/mode-ops.ts:152-163` | `mx-interactive-only.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `editor-execute-command-line` | `src/editor/api/bindings-ops.ts:63-157` | `search-navigation.test.ts`, `architecture-boundaries.test.ts` | written again after the reading 2, then true (reader `p1c-reader-3`) |
+| `editor-exit-command-mode` | `src/editor/api/mode-ops.ts:165-176` | `test-core-bindings-split.test.ts`, `mx-interactive-only.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `editor-handle-space` | `src/editor/api/mode-ops.ts:179-189` | `spc-prefix-status.test.ts`, `core-bindings.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `editor-set-mode` | `src/editor/api/mode-ops.ts:69-96` | `editor.test.ts`, `core-bindings.test.ts`, `shell-integration.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `error` | `src/tlisp/stdlib.ts:840-864` | `trt-self.test.tlisp`, `debugger-buffer.test.ts`, `tlisp-make-promise.test.ts`, `unwind-protect.test.ts` | true at the first reading (reader `p1b-reader-1`) |
+| `fold-open` | `src/editor/tlisp-api.ts:1217-1224` | none names it | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `half-page-down` | `src/editor/api/jump-ops.ts:319-362` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `half-page-up` | `src/editor/api/jump-ops.ts:368-411` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `line-first-column` | `src/editor/api/line-ops.ts:77-99` | `line-navigation.test.ts`, `jump-commands.test.ts` | true at the first reading (reader `p1b-reader-1`) |
+| `line-next` | `src/editor/api/line-ops.ts:254-310` | `line-navigation.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `line-previous` | `src/editor/api/line-ops.ts:191-248` | `line-navigation.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `page-down` | `src/editor/api/jump-ops.ts:221-264` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `page-up` | `src/editor/api/jump-ops.ts:270-313` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
+| `project-search` | `src/editor/api/project-ops.ts:86-130` | `project-ops.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `read-string` | `src/editor/tlisp-api.ts:1484-1489` | `markdown-spec-039.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `set-prefix` | `src/editor/editor.ts:1397-1402` | none names it | true at the first reading (reader `p1c-reader-1`) |
+| `shell` | `src/editor/api/shell-ops.ts:29-40` | `shell-integration.test.ts`, `pty.test.ts` | true at the first reading (reader `p1c-reader-1`) |
+| `split-window` | `src/editor/api/window-ops.ts:124-216` | `window-splitting.test.ts`, `window-hygiene.test.ts`, `window-tree.test.ts`, `window-focus-rebind.test.ts` | true at the first reading (reader `p1d-reader-1`) |
+| `symbol-at-point` | `src/editor/editor.ts:1246-1260` | `special-forms-428.test.ts`, `macro-page-428.test.ts` | written again after the reading 2, then true (reader `p1b-reader-3`) |
+| `viewport-left-set` | `src/editor/api/jump-ops.ts:656-671` | `view-of-next-buffer-420.test.ts`, `selection-face-421.test.ts`, `search-face-422.test.ts` | true at the first reading (reader `p1b-reader-1`) |
+| `visual-enter-block-mode` | `src/editor/api/visual-ops.ts:158-175` | `visual-mode-selection.test.ts`, `visual-block.test.ts` | true at the first reading (reader `p1d-reader-1`) |
+| `visual-enter-char-mode` | `src/editor/api/visual-ops.ts:111-128` | `visual-mode-selection.test.ts`, `editor-instance-isolation.test.ts`, `mx-interactive-only.test.ts` | true at the first reading (reader `p1d-reader-1`) |
+| `visual-enter-line-mode` | `src/editor/api/visual-ops.ts:133-153` | `visual-mode-selection.test.ts`, `indent-ops.test.ts`, `search-face-422.test.ts` | true at the first reading (reader `p1d-reader-1`) |
+| `visual-exit` | `src/editor/api/visual-ops.ts:180-192` | `editor-instance-isolation.test.ts`, `selection-face-421.test.ts`, `test-core-bindings-split.test.ts`, `mx-interactive-only.test.ts` | true at the first reading (reader `p1d-reader-1`) |
+| `visual-update-end` | `src/editor/api/visual-ops.ts:223-241` | `visual-block.test.ts`, `visual-case-ops.test.ts`, `indent-ops.test.ts`, `visual-mode-selection.test.ts` | written again after the reading 1, then true (reader `p1d-reader-2`) |
+| `window-resize-height` | `src/editor/api/window-ops.ts:350-399` | `window-resizing.test.ts`, `window-stored-dims.test.ts`, `window-hygiene.test.ts` | written again after the reading 1, then true (reader `p1d-reader-2`) |
+| `window-resize-width` | `src/editor/api/window-ops.ts:405-451` | `window-resizing.test.ts`, `window-stored-dims.test.ts`, `window-tree.test.ts` | written again after the reading 1, then true (reader `p1d-reader-2`) |
+| `word-end` | `src/editor/api/word-ops.ts:734-788` | `word-navigation.test.ts`, `vim-operator-motion.test.ts` | written again after the reading 2, then true (reader `p1a-reader-3`) |
+| `word-end-WORD` | `src/editor/api/word-ops.ts:898-945` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
+| `word-next` | `src/editor/api/word-ops.ts:614-668` | `word-navigation.test.ts`, `visual-mode-selection.test.ts`, `jump-commands.test.ts`, `count-prefix.test.ts`, `edit-units.test.ts` | written again after the reading 1, then true (reader `p1a-reader-2`) |
+| `word-next-WORD` | `src/editor/api/word-ops.ts:794-841` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
+| `word-previous` | `src/editor/api/word-ops.ts:674-728` | `word-navigation.test.ts`, `vim-operator-motion.test.ts` | written again after the reading 2, then true (reader `p1a-reader-3`) |
+| `word-previous-WORD` | `src/editor/api/word-ops.ts:846-893` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
+| `word-previous-end` | `src/editor/api/word-ops.ts:950-997` | `word-navigation.test.ts` | written again after the reading 1, then true (reader `p1a-reader-2`) |
+| `word-previous-end-WORD` | `src/editor/api/word-ops.ts:1002-1049` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
+<!-- end-record-p1 -->
 
 ## 7. Open
 
