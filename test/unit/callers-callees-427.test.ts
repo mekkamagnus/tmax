@@ -92,6 +92,11 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     expect(callsOf("(defun f (x) (let ((a (first)) (b (second))) (third a b)))")).toEqual(["first", "second", "third"]);
   });
 
+  test("C-1 a parameter written in a list is a parameter at every level: none of its names is a call", () => {
+    expect(callsOf("(defun f ((a b) c) (a) (b) (c) (real))")).toEqual(["real"]);
+    expect(callsOf("(defun f (x &optional (y 1) &rest rest) (y) (rest) (real))")).toEqual(["real"]);
+  });
+
   test("C-1 the first argument of a funcall when it is a string is a call; funcall itself is one too", () => {
     expect(callsOf('(defun f (x) (funcall "by-name" x) (funcall x 1))')).toEqual(["funcall", "by-name"]);
   });
@@ -200,7 +205,7 @@ const PROBES: Record<string, string> = {
   "p427-c": `
 (defmodule p427-c
   (export p427-caller-in-c)
-  (defun p427-twice () "Private in a and in c." nil)
+  (defun p427-twice () "Private in a and in c." (length "x"))
   (defun p427-caller-in-c ()
     (p427-a/p427-entry "x")
     (p427-twice)
@@ -210,6 +215,17 @@ const PROBES: Record<string, string> = {
   (export p427-from-broken)
   (defun p427-from-broken () (p427-entry "from a module that failed"))
   (p427-never-defined (so the module fails to load)))`,
+  // a file whose form declares another name than the one it is asked for: the loader keeps the declared module
+  "p427-alias": `
+(defmodule p427-declared
+  (export p427-aliased)
+  (defun p427-shared () "Private in the declared module." nil)
+  (defun p427-aliased (x) "Asks for the entry, and for a name of its own module." (p427-shared) (p427-entry x)))`,
+  // a function defined at the global scope, after the last parenthesis of the module of its file
+  "p427-d": `
+(defmodule p427-d
+  (defun p427-shared () "Private in d." nil))
+(defun p427-global-in-file () "Defined at the global scope, in the file of a module." (p427-shared))`,
 };
 /** The names `p427-entry` calls, in their order, each with the module of the function the call reaches. */
 const CALLS_OF_ENTRY: unknown = [
@@ -231,7 +247,12 @@ const CALLS_LINES_OF_ENTRY = [
 
 let root: string | undefined;
 let previousPath: string | undefined;
-const PATHS = ["p427-a", "p427-b", "p427-c", "p427-broken"];
+const PATHS = ["p427-a", "p427-b", "p427-c"];
+/** One file of the root, loaded by the loader as a person's `require-module` loads it. */
+const load = (ed: Editor, name: string): void => {
+  const result = ed.getInterpreter().execute(`(require-module "${name}")`) as { _tag: string; left?: { message: string } };
+  expect({ name, loaded: result._tag === "Right", error: result.left?.message }).toEqual({ name, loaded: true });
+};
 
 /** An editor with the real core bindings and the three probe modules loaded by the loader, on a small buffer. */
 const open = async (): Promise<EditorFixture> => {
@@ -240,7 +261,7 @@ const open = async (): Promise<EditorFixture> => {
   previousPath ??= process.env.TLISP_PATH;
   process.env.TLISP_PATH = root;
   const fixture = await createEditorFixture({ initialContent: "one\ntwo\nthree\n", bufferName: "a.txt" });
-  for (const name of PATHS.slice(0, 3)) executeTlisp(fixture.editor, `(require-module "${name}")`);
+  for (const name of PATHS) executeTlisp(fixture.editor, `(require-module "${name}")`);
   // the module that fails to load fails as on main: its error is the answer of the call that loaded it
   const broken = fixture.editor.getInterpreter().execute('(require-module "p427-broken")') as { _tag: string };
   expect(broken._tag).toBe("Left");
@@ -323,6 +344,36 @@ describe("SPEC-427 C-2: help-callees", () => {
       executeTlisp(fixture.editor, '(require-module "p427-again")');
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-twice-defined") "docstring")')).toBe("Written again."); // the witness
       expect(evalRaw(fixture.editor, '(help-callees "p427-twice-defined")')).toEqual([["second-body", null]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a file asked for under a name its form does not declare loads under the name it declares: its functions are described and read there", async () => {
+    const fixture = await open();
+    try {
+      const result = fixture.editor.getInterpreter().execute('(require-module "p427-alias")') as { _tag: string; left?: { message: string } };
+      expect({ asked: result._tag === "Right", error: result.left?.message }).toEqual({ asked: false, error: "Module 'p427-alias' did not finish loading" });
+      // the witnesses: no record of the name asked for; the declared name is a loaded module with a revision
+      const registry = fixture.editor.getInterpreter().moduleRegistry;
+      expect([registry.resolve("p427-alias"), registry.resolve("p427-declared")?.state, !!registry.resolve("p427-declared")?.revision]).toEqual([undefined, "loaded", true]);
+      // (p427-shared) inside the declared module is its private function, not the export of p427-b
+      expect(evalRaw(fixture.editor, '(help-callees "p427-aliased")')).toEqual([["p427-shared", "p427-declared"], ["p427-entry", "p427-a"]]);
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-declared/p427-shared") "module")')).toBe("p427-declared");
+      // the function of that module is one caller of p427-entry: listed once
+      expect(evalRaw(fixture.editor, '(help-callers "p427-entry")')).toEqual([["p427-caller-in-b", "p427-b"], ["p427-caller-in-c", "p427-c"], ["p427-aliased", "p427-declared"]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a function defined at the global scope in the file of a module calls what the global scope reaches, not what that module defines in private", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-d");
+      const registry = fixture.editor.getInterpreter().moduleRegistry;
+      // the witnesses: the function is bound in no module; p427-d defines the name in private, p427-b exports it
+      expect(registry.listModules().some((record) => record.env.bindings.has("p427-global-in-file"))).toBe(false);
+      expect(fixture.editor.getInterpreter().globalEnv.lookup("p427-global-in-file")?.type).toBe("function");
+      expect(registry.resolve("p427-d")!.env.bindings.get("p427-shared")?.type).toBe("function");
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-shared") "module")')).toBe("p427-b");
+      expect(evalRaw(fixture.editor, '(help-callees "p427-global-in-file")')).toEqual([["p427-shared", "p427-b"]]);
     } finally { fixture.dispose(); }
   });
 
@@ -421,8 +472,13 @@ describe("SPEC-427 C-4: a function that only one loaded module defines is descri
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-a/p427-twice") "docstring")')).toBe("Private in a and in c; no module exports it.");
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-c/p427-twice") "docstring")')).toBe("Private in a and in c.");
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-c/p427-twice") "module")')).toBe("p427-c");
-      expect(evalRaw(fixture.editor, '(help-callees "p427-c/p427-twice")')).toEqual([]);
+      // each is its own function: the one of p427-a calls nothing, the one of p427-c calls length
+      expect(evalRaw(fixture.editor, '(help-callees "p427-a/p427-twice")')).toEqual([]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-c/p427-twice")')).toEqual([["length", null]]);
+      // a module of the core whose name has slashes: the module is everything before the last slash
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "editor/commands/debugger/debugger-render") "module")')).toBe("editor/commands/debugger");
       expect(evalRaw(fixture.editor, '(describe-function-data "p427-from-broken")')).toBeNull();
+      expect(evalRaw(fixture.editor, '(describe-function-data "p427-broken/p427-from-broken")')).toBeNull();
       // the witness: the functions exist in the environments of their modules
       expect(["p427-a", "p427-c"].map((name) => fixture.editor.getInterpreter().moduleRegistry.resolve(name)!.env.bindings.get("p427-twice")?.type)).toEqual(["function", "function"]);
     } finally { fixture.dispose(); }
@@ -474,6 +530,10 @@ describe("SPEC-427 C-5: the page of a function says what it calls and what calls
       // the brackets of the page are those Enter follows: every reference of the buffer is one of these names
       const refs = (evalRaw(fixture.editor, "(help-scan-references)") as [number, string][]).map((ref) => ref[1]);
       for (const line of calls) if (line.startsWith("[")) expect(refs).toContain(line.slice(1, -1));
+      // a name no function reaches is plain, with no module and with one: Enter on it in brackets would open a page
+      // that says nothing is defined
+      executeTlisp(fixture.editor, `(${D}/describe-function "p427-caller-in-c")`);
+      expect(sectionLines(fixture.editor, CALLS)).toEqual(["3 names", "p427-a/p427-entry", "p427-twice", "p427-does-not-exist"]);
       // a name with a character a reference cannot hold is plain, described or not
       executeTlisp(fixture.editor, `(${D}/describe-function "help-follow")`);
       expect(sectionLines(fixture.editor, CALLS)).toEqual(["5 names", "[symbol-at-point]", "[nilp]", "string=", "[message]", "[describe-function]"]);

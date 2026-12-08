@@ -308,8 +308,10 @@ export function createDescribeOps(
   /** One function the scan found, beside the environment of the module it is written in. */
   type Scanned = ScannedCalls & { env?: TLispEnvironment };
 
-  /** The functions of every loaded module, from the revision the loader kept for it. A revision
-   *  that two module records share is read once. In the order of the modules, and of the forms. */
+  /** The functions of every loaded module, from the revision the loader kept for it. The environment
+   *  of a module goes with the functions written inside its `defmodule` form; a function written in
+   *  the file outside that form is bound at the global scope and has none. In the order of the
+   *  modules, and of the forms. */
   const scanModules = (): Scanned[] => {
     const found: Scanned[] = [];
     const read = new Set<SourceRevision>();

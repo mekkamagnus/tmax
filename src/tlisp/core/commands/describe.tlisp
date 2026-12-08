@@ -216,8 +216,6 @@ cursor."
             (if (nilp mod) "" (concat "\n\nFrom module: " mod))
             (help-source-section src)
             (help-list-section "Key bindings" ", " keys)
-            ;; a function of TypeScript has no body in T-Lisp; a function of T-Lisp that no loaded
-            ;; module defines is in no text the scan reads
             ;; an empty list: a function of TypeScript, which has no body in T-Lisp, or a function of
             ;; T-Lisp that calls nothing (then no section); nil: no loaded module defines it
             (if (listp callees)
