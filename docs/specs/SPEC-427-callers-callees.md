@@ -2,7 +2,7 @@
 
 **Status:** Proposed 2026-12-08. Issue: #427. The design is RFC-052 (`docs/rfcs/RFC-052-help-after-helpful.html`), section 6.4; its measure is M5 (section 9); its decisions are those of section 11: decision 3 (callers and callees only: a scan of the forms; the list of the modules that mention the name leaves the page) and decision 8 (a function that only one module defines is described, and its name is in brackets on a page).
 
-Every number of section 2 is from `main` at `85f85fe6`, read on the code of this branch by `GRADE/427/probe/facts-final.test.ts` (`GRADE/427/probe-facts-final-3.log`), in an editor of the tests that has its modules of the start loaded. An editor that loaded more modules (the modes of files it opened, fikra) has more.
+Every number of section 2 is from `main` at `85f85fe6`, read on the code of this branch by `GRADE/427/probe/facts-final.test.ts` (`GRADE/427/probe-facts-final-4.log`), in an editor of the tests that has its modules of the start loaded. An editor that loaded more modules (the modes of files it opened, fikra) has more.
 
 ## 1. Goal
 
@@ -97,9 +97,9 @@ Measured in an editor of the tests (115 modules loaded, 110 with a revision, 836
 
 | The call | Warm | After the cache of the parser is emptied |
 |---|---|---|
-| `help-callees` | 8 ms | 98 ms |
-| `help-callers` | 14 ms | 153 ms |
-| A page of a function | 32 ms | 143 ms |
+| `help-callees` | 9 ms | 97 ms |
+| `help-callers` | 16 ms | 152 ms |
+| A page of a function | 47 ms | 140 ms |
 | What the page of main read instead (`help-symbol-references`, `help-source-location`: every file of every module, twice) | 8 ms | 8 ms |
 
 The cache of the parser keeps 256 parses. After the start of the editor 42 of the 110 revisions are in it; the first page of a function parses the others again, and from then on a page reads the forms in memory until the keys of a session have pushed them out one by one.
@@ -125,7 +125,7 @@ Each numbered, with tests in `test/unit/callers-callees-427.test.ts` (the real p
 - **One name a line.** RFC-052 6.4 says that Tab moves to a name, as today; it does not say how many names a line holds. Today Tab moves to the next line with a reference. Built: one name a line, so that Tab reaches each. `concat` has 273 callers in an editor of the tests: its page is long.
 - **A function whose definition no loaded module holds.** The files of keys of the editor and the init file of a user are read as texts for which no revision is kept. Built: its Calls section says that what it calls is not known; no page lists it as a caller. (A function written in the file of a module outside its `defmodule` form is read, and is a caller.) The function value keeps the revision it was defined in (`definitionLocation.source`): the scan could read it. Whether it should is for the user to decide.
 - **A section with no name.** Built: not written, as the other sections are not when they are empty.
-- **The cost.** A page of a function takes 32 ms when the cache of the parser holds the modules, and 143 ms after the cache was emptied (each primitive empties it anew in the table above, the page once); the page of main read the files in 8 ms. These numbers move from one run to the next by a few milliseconds. The cache of the parser keeps 256 parses and serves the keys too. A cache of the forms of the revisions apart from it would make the worst case the warm case, and would keep forms between two pages, which RFC-052 6.4 says the scan does not.
+- **The cost.** A page of a function took 30 to 47 ms when the cache of the parser held the modules in four runs of the probe, and 140 to 185 ms after the cache was emptied; the page of main read the files in 8 to 10 ms. These numbers move from one run to the next by tens of milliseconds: the machine carries other work. The cache of the parser keeps 256 parses and serves the keys too. A cache of the forms of the revisions apart from it would make the worst case the warm case, and would keep forms between two pages, which RFC-052 6.4 says the scan does not.
 - **What the scan does not find, beyond RFC-052 6.4.** A call inside an unquote of a `quasiquote`; a call by `apply`, or by any function other than `funcall` that takes a name; the body of a macro written inside a function. What it counts too much, beyond RFC-052 6.4: nothing new: a name that a `let` of the body binds to a function is still a call when it is called.
 - **`describe-key`** is the fourth name a command of T-Lisp and a function of TypeScript share (RFC-052 counts three, D5). On a page it is plain, by the rule of 3.6. #419 decides what a key runs for the three; this one is for #419 too.
 - **A name written with its module or an alias** (`p427-a/p427-entry`, `a/p427-entry`) is plain on a page: a reference in brackets cannot hold a slash. Enter on it, with the cursor on it, opens its page, as Enter follows any symbol under the cursor.
