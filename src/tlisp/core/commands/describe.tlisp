@@ -215,7 +215,7 @@ cursor."
             (help-source-section src)
             (help-list-section "Key bindings" ", " keys)
             ;; an empty list: a function of TypeScript, which has no body in T-Lisp, or a function of
-            ;; T-Lisp that calls nothing (then no section); nil: no loaded module defines it
+            ;; T-Lisp that calls nothing (then no section); nil: no loaded module holds the definition that runs
             (if (listp callees)
               (if (> (length callees) 0)
                 (help-names-section "Calls" callees)
@@ -223,8 +223,8 @@ cursor."
                   (help-names-section "Calls" callees
                     "It is a function of TypeScript: it has no body in T-Lisp.")
                   ""))
-              (concat "\n\n— Calls —\n" rname
-                      " is not defined in a loaded module: what it calls is not known."))
+              (concat "\n\n— Calls —\nWhat " rname
+                      " calls is not known: no loaded module holds the definition that runs."))
             (help-names-section "Called by" callers)
             (help-list-section "Related" ", " related)
             (help-list-section "Examples" "\n" examples)

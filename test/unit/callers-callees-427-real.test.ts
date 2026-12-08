@@ -215,7 +215,7 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
     expect(calls).toEqual(["4 names", "[p427-real-only]", "[concat]", "[number-to-string]", "p427-real-missing"]);
     expect(calledBy).toEqual(["1 name", "[p427-real-caller]"]);
     expect(lines).not.toContain("— References —");
-    // Tab walks the references line by line: the signature, then each name in brackets of Calls
+    // Tab walks the references line by line: the signature, then the private callee
     const target = lines.indexOf("[p427-real-only]");
     await tabTo(target);
     since = raw.length;
@@ -233,10 +233,13 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
 
   test("a function of TypeScript (concat): its Calls section says so, on the screen and in the buffer; its callers are listed", async () => {
     await startClient();
-    const shown = await describeOnClient("concat");
-    expect(shown).toContain("— Calls —");
+    let since = raw.length;
+    await describeOnClient("concat");
+    const SENTENCE = "It is a function of TypeScript: it has no body in T-Lisp.";
+    // the sentence is on the SCREEN of the client, not only in the buffer of the daemon
+    const shown = await waitForFrame((text) => (text.includes(SENTENCE) && text.includes("— Calls —") ? text : null), "the sentence of the Calls section on the screen", since);
     const { calls, calledBy } = await sectionsOnDaemon();
-    expect(calls).toEqual(["It is a function of TypeScript: it has no body in T-Lisp."]);
+    expect(calls).toEqual([SENTENCE]);
     expect(calledBy![0]).toBe(`${calledBy!.length - 1} names`);
     expect(calledBy!.slice(1).length).toBeGreaterThan(50);
     // a caller is in brackets, or plain when the page its bare name opens is not the page of that function
