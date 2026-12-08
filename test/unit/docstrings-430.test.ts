@@ -182,7 +182,7 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
       const entry = getDocumentation(name);
       if (entry) expect({ name, known: categories.includes(entry.category) }).toEqual({ name, known: true });
     }
-    // the twelve of main, and after them the categories the pieces add (CATS): a category of another spelling is a category nobody named
+    // exactly the categories of main (its twelve) and the ones the pieces add (CATS), sorted as the table sorts them, and no other
     expect(categories).toEqual([...new Set([...CATEGORIES_OF_MAIN, ...Object.values(CATS).flat()])].sort());
   }, 60_000);
 

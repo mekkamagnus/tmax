@@ -35,7 +35,7 @@ export const EDITOR_DOCUMENTATION: DocumentationEntry[] = [
     name: 'editor-handle-space',
     category: 'keymap',
     signature: '(editor-handle-space)',
-    description: "Mark the key SPC as pressed: the first key of a SPC sequence in normal mode. The status line says 'SPC-'. The next key in normal mode is then looked up as 'SPC KEY' (SPC ; opens M-x): that key clears the mark, and the indicator 'SPC-' with it when no other message has replaced it. A second key without a binding makes the status line say 'Unbound key: SPC KEY'. The mode does not change. Answers the string 'space'. Takes no argument.",
+    description: "Mark the key SPC as pressed: the first key of a SPC sequence in normal mode. The status line says 'SPC-'. The next key of the normal mode that comes to the lookup of the bindings is looked up as 'SPC KEY' (SPC ; opens M-x): that key clears the mark, and the indicator 'SPC-' with it when no other message has replaced it. A key of that lookup that neither is bound nor starts a longer sequence makes the status line say 'Unbound key: SPC KEY'; a key that starts a longer sequence (as SPC x and SPC h do) is only kept as the start of that sequence and the next key is waited for. Escape after it is not looked up: it cancels the prefix and clears the status line. The mode does not change. Answers the string 'space'. Takes no argument.",
     examples: [
       '(editor-handle-space)',
     ],

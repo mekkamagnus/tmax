@@ -85,7 +85,7 @@ describe("SPEC-429 S-1: the table has an entry for each of the eleven commands",
     }
   });
 
-  test("S-1 every name of related is a callable of the editor, is not the name of its own entry and is written once; documentation-categories begins with the twelve names of main", async () => {
+  test("S-1 every name of related is a callable of the editor, is not the name of its own entry and is written once; documentation-categories keeps the twelve names of main in their order", async () => {
     const fixture = await createEditorFixture({ initialContent: "" });
     try {
       const callables = new Set(table(fixture.editor, false).map((entry) => entry.name));
@@ -93,7 +93,7 @@ describe("SPEC-429 S-1: the table has an entry for each of the eleven commands",
         const related = getDocumentation(name)!.related;
         expect({ name, notCallable: related.filter((r) => !callables.has(r)), itself: related.includes(name), twice: new Set(related).size !== related.length }).toEqual({ name, notCallable: [], itself: false, twice: false });
       }
-      // #430 (SPEC-430) adds categories for the primitives it documents: the twelve of main come first, in their order
+      // #430 (SPEC-430) adds categories for the primitives it documents: with those left out, the twelve of main keep their order
       expect({ count: MAIN.categories.length }).toEqual({ count: 12 });
       expect((evalRaw(fixture.editor, "(documentation-categories)") as string[]).filter((c) => MAIN.categories.includes(c))).toEqual(MAIN.categories);
     } finally { fixture.dispose(); }
