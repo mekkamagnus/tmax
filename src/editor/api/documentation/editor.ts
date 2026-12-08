@@ -57,7 +57,7 @@ export const EDITOR_DOCUMENTATION: DocumentationEntry[] = [
     name: 'set-prefix',
     category: 'editor',
     signature: '(set-prefix n)',
-    description: "Set the count prefix of the editor to N and answer N. N is one number: another count is the error 'set-prefix requires exactly 1 argument: n', and another kind is 'set-prefix requires a number'. A negative N sets the count to 0 and the answer is still N. The count is what prefix-numeric-value answers and what count-get reads. The keys j, k, w and e in normal mode read their count with vim-count-consume, which does not see this count. set-prefix does not consume the count: it stays until a command resets it. In markdown mode the keys z 1 to z 6 call it with the level N, and markdown-fold-by-level then reads N with prefix-numeric-value.",
+    description: "Set the count prefix of the editor to N and answer N. N is one number: another count is the error 'set-prefix requires exactly 1 argument: n', and another kind is 'set-prefix requires a number'. A negative N sets the count to 0 and the answer is still N. count-get reads the stored count; prefix-numeric-value answers that count when it is positive, and nil when it is 0. The keys j, k, w and e in normal mode read their count with vim-count-consume, which does not see this count. set-prefix does not consume the count: it stays until a command resets it. In markdown mode the keys z 1 to z 6 call it with the level N, and markdown-fold-by-level then reads N with prefix-numeric-value.",
     examples: [
       '(set-prefix 3)',
     ],
