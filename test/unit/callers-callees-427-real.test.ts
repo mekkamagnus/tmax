@@ -53,19 +53,30 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
   let previousPath: string | undefined;
   let tuiHandle: PTYHandle | undefined;
   let raw: string;
+  /** The client of the test that runs now. The output of a client of an earlier test, if its shell outlived the
+   *  five seconds afterEach waits for it, is dropped: the screen of a test is read from the output of ITS client. */
+  let epoch = 0;
   let ended: boolean;
 
   const screen = (since: number): string => (raw.slice(since).split(CLEAR_SCREEN).at(-1) ?? "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");
   const waitForFrame = async (predicate: (text: string) => string | null, what: string, since: number): Promise<string> => {
     let seen = "";
-    await waitFor(() => {
-      const text = screen(since);
-      if (!MODE_LINE.test(text)) return false;
-      const found = predicate(text);
-      if (found === null) return false;
-      seen = found;
-      return true;
-    }, what, 60_000);
+    try {
+      await waitFor(() => {
+        const text = screen(since);
+        if (!MODE_LINE.test(text)) return false;
+        const found = predicate(text);
+        if (found === null) return false;
+        seen = found;
+        return true;
+      }, what, 60_000);
+    } catch (error) {
+      // what the client sent since THEN: how many frames, and whether one of them held the text waited for
+      const sent = raw.slice(since);
+      const frames = sent.split(CLEAR_SCREEN).map((f) => f.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, ""));
+      const held = frames.findIndex((f) => predicate(f) !== null);
+      throw new Error(`${(error as Error).message}. The client sent ${sent.length} characters in ${frames.length} frames since then; a frame holds the text waited for: ${held < 0 ? "NONE" : `frame ${held} of ${frames.length}, with a mode line: ${MODE_LINE.test(frames[held]!)}`}; the last frame:\n${frames.at(-1)!.slice(0, 1500)}\n[end of the last frame]`);
+    }
     return seen;
   };
   /** One request to the daemon of this test, answered in the editor it owns. */
@@ -126,11 +137,13 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
     await server.start();
     sockPath = (server as unknown as { socketPath: string }).socketPath;
     raw = "";
+    epoch++;
     tuiHandle = undefined;
     ended = false;
   });
 
   afterEach(async () => {
+    epoch++; // from here the output of the client of this test is no longer read
     if (tuiHandle) {
       try { tuiHandle.kill(); } catch { /* already gone */ }
       tuiHandle = undefined;
@@ -162,7 +175,8 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
       cols: COLS,
       rows: ROWS,
     });
-    tuiHandle.onOutput((data: string) => { raw += data; });
+    const mine = epoch;
+    tuiHandle.onOutput((data: string) => { if (mine === epoch) raw += data; });
     tuiHandle.onExit(() => { ended = true; });
     await waitForFrame(() => "", "the first frame of the client", 0);
     await sleep(1500); // the client draws its first frame BEFORE it attaches its key listener
