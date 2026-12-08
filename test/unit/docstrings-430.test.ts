@@ -15,7 +15,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
-import { getDocumentation } from "../../src/editor/api/documentation.ts";
+import { getDocumentation, listDocumentation } from "../../src/editor/api/documentation.ts";
+import { TLispParser } from "../../src/tlisp/parser.ts";
+import { Either } from "../../src/utils/task-either.ts";
 import { KEYS_OF_430, withoutDocstringsOf430 } from "../helpers/help-pages-430.ts";
 
 const PIECES = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/pieces.json"), "utf8")) as Record<string, string[]>;
@@ -49,6 +51,16 @@ const evalRaw = (ed: Editor, form: string): unknown => {
     return v;
   };
   return plain(r.right);
+};
+/** An example is a call of NAME when it reads as exactly one form: a list whose first element is the symbol NAME. It is read, never evaluated. */
+const isCallOf = (example: string, name: string): boolean => {
+  let forms;
+  try { forms = new TLispParser().parseProgram(example); } catch { return false; }
+  if (Either.isLeft(forms)) return false;
+  const [first, ...rest] = forms.right;
+  const elements = first?.value.type === "list" ? (first.value as { value: { type: string; value?: unknown }[] }).value : [];
+  const head = elements[0];
+  return rest.length === 0 && head?.type === "symbol" && head.value === name;
 };
 type Entry = { name: string; documentation: string; module?: string };
 const table = (ed: Editor): Entry[] => evalRaw(ed, "(callable-command-details)") as Entry[];
@@ -123,6 +135,24 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
     expect(callables.size).toBeGreaterThan(0);
   }, 60_000);
 
+  test("S-2 the limit, by decision 7 of RFC-052: a function defined again under the name of a piece shows the docstring of the new definition in the list and on the page, and keeps the block of the table under it on the page; without a docstring it shows the description of the table in both, as a name of the table does on main", async () => {
+    fixture = await createEditorFixture({ initialContent: "" });
+    const ed = fixture.editor;
+    const table_ = getDocumentation("downcase")!;
+    const line = (): string => table(ed).find((entry) => entry.name === "downcase")?.documentation ?? "";
+    expect(line()).toBe(table_.description); // the witness: before, the table speaks for the primitive
+    evalRaw(ed, '(defun downcase (s) "the words of the user for downcase" s)');
+    const own = pageOf(ed, "downcase");
+    expect({ line: line(), page: own.docstring, block: String(own.documentation).includes(table_.description), examples: own.examples }).toEqual({ line: "the words of the user for downcase", page: "the words of the user for downcase", block: true, examples: table_.examples });
+    evalRaw(ed, "(defun downcase (s) s)");
+    const bare = pageOf(ed, "downcase");
+    expect({ line: line(), page: bare.docstring }).toEqual({ line: table_.description, page: table_.description });
+    // the same page on the path of main: every name that was in the table before this issue, has a docstring of its own and resolves to a function: its docstring, then the block of the table
+    const both = listDocumentation().filter((e) => !DOCUMENTED.includes(e.name)).map((e) => ({ e, page: pageOf(ed, e.name) })).filter(({ page }) => page !== null).filter(({ e, page }) => page.docstring !== NONE && page.docstring !== e.description);
+    expect({ names: both.map(({ e }) => e.name), atLeastOne: both.length > 0 }).toEqual({ names: both.map(({ e }) => e.name), atLeastOne: true });
+    for (const { e, page } of both) expect({ name: e.name, block: String(page.documentation).includes(e.description) }).toEqual({ name: e.name, block: true });
+  }, 60_000);
+
   test("S-3 a function of TypeScript has an entry in the table: its name, a category of the table, a signature that begins with the name, one line that ends with a period, a call of the name as every example, related names that are callables, and the type function; a function of a module has no entry", () => {
     for (const name of DOCUMENTED) {
       const entry = getDocumentation(name);
@@ -132,7 +162,7 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
       const signature = entry!.signature;
       expect({ name, signature, begins: signature.startsWith(`(${name}`) && signature.endsWith(")") && (signature.length === name.length + 2 || signature[name.length + 1] === " ") }).toEqual({ name, signature, begins: true });
       expect({ name, lines: entry!.description.split("\n").length, period: entry!.description.endsWith(".") }).toEqual({ name, lines: 1, period: true });
-      expect({ name, examples: entry!.examples.length > 0 && entry!.examples.every((e) => e.trim().startsWith(`(${name}`) && e.trim().endsWith(")")) }).toEqual({ name, examples: true });
+      expect({ name, examples: entry!.examples.length > 0 && entry!.examples.every((e) => isCallOf(e, name)) }).toEqual({ name, examples: true });
       expect({ name, relatedItself: entry!.related.includes(name), twice: new Set(entry!.related).size !== entry!.related.length }).toEqual({ name, relatedItself: false, twice: false });
     }
   });
