@@ -307,10 +307,11 @@ describe("SPEC-424 H-4: documentation answers with the first docstring the page 
     try {
       expect(evalRaw(fixture.editor, "(documentation 'no-such-name-424)")).toBe(null);
       expect(evalRaw(fixture.editor, "(documentation \"no-such-name-424\")")).toBe(null);
-      // the witness: its page says there is no documentation (line-first-column: search-next had no entry in the
-      // table when this row was written; SPEC-429 gave it one)
-      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "line-first-column") "docstring")')).toBe("No documentation available");
-      expect(evalRaw(fixture.editor, "(documentation 'line-first-column)")).toBe(null);
+      // the witness: its page says there is no documentation (split-window-below: a name that a command of T-Lisp and a
+      // function of TypeScript share, which #419 decides; line-first-column had no entry in the table when this row
+      // was written, then SPEC-429 gave it one, then SPEC-430 gave it a docstring)
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "split-window-below") "docstring")')).toBe("No documentation available");
+      expect(evalRaw(fixture.editor, "(documentation 'split-window-below)")).toBe(null);
     } finally { fixture.dispose(); }
   });
 

@@ -1,0 +1,23 @@
+/**
+ * @file folding.ts
+ * @description Entries of the hand-written table (`documentation.ts`) for primitives of TypeScript, which
+ * cannot carry a docstring of their own (RFC-052, 6.6). Each sentence of a description was checked
+ * against the code and the tests by a second reader before it landed (#430, SPEC-430).
+ */
+
+import type { DocumentationEntry } from '../documentation.ts';
+
+/** folding: the primitives of this family. */
+export const FOLDING_DOCUMENTATION: DocumentationEntry[] = [
+  {
+    name: 'fold-open',
+    category: 'fold',
+    signature: '(fold-open line)',
+    description: 'Remove the fold that starts on LINE: the lines it hid are shown again and fold-is-collapsed answers false for LINE (it prints as nil and is falsy, but it is not the value nil: (null X) and (eq X nil) answer nil for it). LINE is a number, a line counted from 0 as cursor-line counts. When no fold starts on LINE nothing changes. An error when there is no argument. The answer is nil.',
+    examples: [
+      '(fold-open 0)',
+    ],
+    related: ['fold-close', 'fold-toggle', 'fold-is-collapsed'],
+    type: 'function'
+  },
+];
