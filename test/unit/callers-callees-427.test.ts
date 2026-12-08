@@ -138,6 +138,17 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     expect(callsOf('(defun f (xs) (mapcar (lambda (item) "Maps." (render item)) xs) (funcall (lambda (fn) (fn 1)) g))')).toEqual(["mapcar", "render", "funcall"]);
   });
 
+  test("C-1 the parameters of a lambda are not calls inside it, and only there: outside, a call of the same name is a call", () => {
+    // the parameter of the lambda does not hide the function after the lambda
+    expect(callsOf('(defun f () ((lambda (length) length) 0) (length "x"))')).toEqual(["length"]);
+    // inside the lambda the parameter is not a call; outside it is
+    expect(callsOf("(defun f () ((lambda (first) (first 1)) 2) (first 3))")).toEqual(["first"]);
+    // a parameter of the function stays one after a lambda, and a parameter of a lambda nested in another
+    expect(callsOf("(defun f (outer) ((lambda (a) ((lambda (b) (a b outer)) 1) (a)) 2) (outer a b) (last))")).toEqual(["last"]);
+    // two lambdas one after the other: the parameter of the first is not one in the second
+    expect(callsOf("(defun f () ((lambda (x) nil) 1) ((lambda (y) (x y)) 2) (x))")).toEqual(["x"]);
+  });
+
   test("C-1 what a quote or a quasiquote holds is data: no list in it is a call", () => {
     expect(callsOf("(defun f (x) '(a (b c)) `(d ,(e x) (f)) (real))")).toEqual(["real"]);
   });
@@ -268,12 +279,13 @@ const PROBES: Record<string, string> = {
   "p427-calls": `
 (defmodule p427-calls
   (defvar p427-entry 1 "A number where another module has a function.")
-  (export p427-calls-by-string p427-calls-both p427-calls-both-functions)
+  (export p427-calls-by-string p427-calls-both p427-calls-both-functions p427-calls-global-alias)
   (defun p427-calls-by-string () (funcall "p427-entry" "x"))
   (defun p427-calls-both () (p427-entry) (funcall "p427-entry" "x"))
   ;; a function of this module under a name that p427-b exports
   (defun p427-recursive () "Its own." nil)
-  (defun p427-calls-both-functions () (p427-recursive) (funcall "p427-recursive" 1)))`,
+  (defun p427-calls-both-functions () (p427-recursive) (funcall "p427-recursive" 1))
+  (defun p427-calls-global-alias () (funcall "g/p427-entry" "x")))`,
   "p427-shadow": `
 (defmodule p427-shadow
   (require-module "p427-vars" :import (p427-blocked))
@@ -587,6 +599,12 @@ describe("SPEC-427 C-2: help-callees", () => {
       // called both ways, each way reaching a function: two functions, so no one module and no described one
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-recursive") "module")')).toBe("p427-b"); // the witness: the string reaches the export of p427-b
       expect(evalRaw(fixture.editor, '(help-callees "p427-calls-both-functions")')).toEqual([["p427-recursive", null, false], ["funcall", null, true]]);
+      // an alias of the global environment, as funcall reads a callback: before it exists the call reaches nothing
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-global-alias")')).toEqual([["funcall", null, true], ["g/p427-entry", null, false]]);
+      evalRaw(fixture.editor, '(require-module "p427-a" :as g)');
+      expect(fixture.editor.getInterpreter().globalEnv.moduleImports?.get("g")?.moduleName).toBe("p427-a"); // the witness: the alias is in the global environment
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-global-alias")')).toEqual([["funcall", null, true], ["g/p427-entry", "p427-a", false]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[0] === "p427-calls-global-alias")).toEqual([["p427-calls-global-alias", "p427-calls", true]]);
       // in p427-entry, the string names a function private to its module: the call reaches nothing
       expect((evalRaw(fixture.editor, '(help-callees "p427-entry")') as Triple[]).find((pair) => pair[0] === "p427-by-name")).toEqual(["p427-by-name", null, false]);
       // the callers follow the calls: the function of p427-a is called by the one that asks for it by a string

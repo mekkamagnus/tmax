@@ -474,8 +474,18 @@ export function createDescribeOps(
           : access.resolveCallable(name) ?? (slash > 0 ? fromImport(importedAs(fn.env, name)) : undefined);
       targets.push(target ?? { value: createNil() });
     }
-    if (fn.strings.includes(name)) targets.push(access.resolveCallable(name) ?? { value: createNil() });
+    if (fn.strings.includes(name)) targets.push(callbackTarget(name));
     return targets;
+  };
+
+  /** What a callback NAME reaches, as `funcall` reads one from the global environment: the binding of the
+   *  global environment, the public name of a module, the one module that exports it; and, for `alias/name`,
+   *  the export of the module of that alias when the global environment has it — read before the public name
+   *  is kept, as `funcall` reads it. A name that reaches nothing is answered with a value that is nil. */
+  const callbackTarget = (name: string): ResolvedCallable => {
+    const byName = access.resolveCallable(name);
+    const byAlias = name.indexOf("/") > 0 ? fromImport(importedAs(access.globalEnv, name)) : undefined;
+    return (byAlias && byAlias.value.type !== "nil" ? byAlias : undefined) ?? byName ?? { value: createNil() };
   };
 
   /** A name of a page with its module and whether it is the function the help describes by that name:
