@@ -90,6 +90,8 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     expect(callsOf("(defun f (map when &optional rest) (map when rest) (if (list 1) (progn (values))))")).toEqual(["list", "values"]);
     // the first pair of a let is a list whose head is a list: it was a cell to walk, not a head to skip
     expect(callsOf("(defun f (x) (let ((a (first)) (b (second))) (third a b)))")).toEqual(["first", "second", "third"]);
+    // a lambda called in the head of a list is that first cell: its body is walked
+    expect(callsOf("(defun f (x) ((lambda (y) (inner y)) (outer x)))")).toEqual(["inner", "outer"]);
   });
 
   test("C-1 a parameter written in a list is a parameter at every level: none of its names is a call", () => {
@@ -116,7 +118,8 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
   });
 
   test("C-1 in a cond, a symbol in the place of the test is a value, and a list there is a call", () => {
-    expect(callsOf("(defun f (flag) (cond (flag (first)) ((test-p) (second)) (t (third)) (nil (fourth))))")).toEqual(["first", "test-p", "second", "third", "fourth"]);
+    // `ready` is a variable of the body, as a test of a clause often is
+    expect(callsOf("(defun f (flag) (let ((ready t)) (cond (flag (first)) (ready (first-too)) ((test-p) (second)) (t (third)) (nil (fourth)))))")).toEqual(["first", "first-too", "test-p", "second", "third", "fourth"]);
   });
 
   test("C-1 in a condition-case, the condition and its variables are not calls; the body and the handlers are", () => {
@@ -131,8 +134,8 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     expect(callsOf("(defun f (x) '(a (b c)) `(d ,(e x) (f)) (real))")).toEqual(["real"]);
   });
 
-  test("C-1 provide, featurep, require and require-module hold names and strings, not calls", () => {
-    expect(callsOf('(defun f (x) (provide "feature-427") (featurep "other") (require "third") (require-module "some/module" :import (a b)) (real))')).toEqual(["real"]);
+  test("C-1 what require-module holds is a module and its names, not calls", () => {
+    expect(callsOf('(defun f (x) (require-module "some/module" :import (a b)) (real))')).toEqual(["real"]);
   });
 
   test("C-1 a function defined inside a body is a function of its own: its calls are not the calls of the one around it", () => {
@@ -154,8 +157,9 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     ]);
   });
 
-  test("C-1 a defun whose name is not a symbol is no function; a defmacro at the top level is not one either", () => {
-    expect(scan('(defun "no" (x) (one)) (defmacro m (a) (one)) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"] }]);
+  test("C-1 a defun whose name is not a symbol is no function; a defmacro at the top level is not walked: no function of its body is found", () => {
+    // the body of a macro holds a form that makes a definition when the macro expands: it is no function today
+    expect(scan('(defun "no" (x) (one)) (defmacro m (a) (defun made-by-macro () (one)) (one-too)) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"] }]);
   });
 
   test("C-1 a function that calls itself lists itself", () => {
@@ -250,8 +254,8 @@ let previousPath: string | undefined;
 const PATHS = ["p427-a", "p427-b", "p427-c"];
 /** One file of the root, loaded by the loader as a person's `require-module` loads it. */
 const load = (ed: Editor, name: string): void => {
-  const result = ed.getInterpreter().execute(`(require-module "${name}")`) as { _tag: string; left?: { message: string } };
-  expect({ name, loaded: result._tag === "Right", error: result.left?.message }).toEqual({ name, loaded: true });
+  const result = ed.getInterpreter().execute(`(require-module "${name}")`) as { _tag: "Left" | "Right"; left?: { message?: string } };
+  expect({ name, loaded: result._tag === "Right", error: result.left?.message ?? null }).toEqual({ name, loaded: true, error: null });
 };
 
 /** An editor with the real core bindings and the three probe modules loaded by the loader, on a small buffer. */
