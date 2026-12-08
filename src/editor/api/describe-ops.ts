@@ -310,10 +310,10 @@ export function createDescribeOps(
   type Scanned = ScannedCalls & { env: TLispEnvironment };
 
   /** The functions of every loaded module, from the revision the loader kept for it. A definition is
-   *  kept only while its name is bound to a function in the environment it was defined in (the
-   *  module's, or the global one for a function written outside every `defmodule` form): the scan
-   *  answers the last definition of a name, and the editor binds what runs. In the order of the
-   *  modules, and of the forms. */
+   *  kept only while it is the one that runs: its name is bound, in the environment it was defined
+   *  in (the module's, or the global one for a function written outside every `defmodule` form), to
+   *  the very function this revision defined — not to a function another text defined since, under
+   *  this name, in this environment. In the order of the modules, and of the forms. */
   const scanModules = (): Scanned[] => {
     const found: Scanned[] = [];
     const read = new Set<SourceRevision>();
@@ -325,22 +325,56 @@ export function createDescribeOps(
       if (!forms) continue;
       for (const fn of scanCalls(forms)) {
         const env = fn.module === undefined ? access.globalEnv : record.name === fn.module ? record.env : undefined;
-        const value = env?.bindings.get(fn.name);
-        if (env && value?.type === "function") found.push({ ...fn, env });
+        const value = env?.bindings.get(fn.name) as TLispFunction | undefined;
+        if (env && value?.type === "function" && value.name === fn.name && value.definitionLocation?.source === revision) found.push({ ...fn, env });
       }
     }
     return found;
   };
 
-  /** What a call to NAME, written in the function FN, is: its value and its module. Inside its
-   *  module a bare name is what that module binds it to; elsewhere it is what the help describes.
-   *  A name that is bound to anything but a function has no module and no value: it reaches no
-   *  function, and no other binding of that name is taken in its place. */
+  /** The import by which the environment ENV can evaluate NAME, as the evaluator reads one
+   *  (`src/tlisp/evaluator.ts`, the lookup of a symbol): an alias, `alias/name`, or a bare name that a
+   *  `:import` brought into a module of the chain of ENV. The module it names and the symbol in it. */
+  const importedAs = (env: TLispEnvironment, name: string): { moduleName: string; symbol: string; byAlias: boolean } | undefined => {
+    const slash = name.indexOf("/");
+    for (let scope: TLispEnvironment | undefined = env; scope; scope = scope.parent) {
+      if (!scope.moduleImports) continue;
+      const imported = slash > 0 ? scope.moduleImports.get(name.slice(0, slash)) : [...scope.moduleImports.values()].find((imp) => imp.importedSymbols?.has(name));
+      if (imported) return { moduleName: imported.moduleName, symbol: slash > 0 ? name.slice(slash + 1) : name, byAlias: slash > 0 };
+    }
+    return undefined;
+  };
+
+  /** What an import reaches: the export its module holds under the symbol. An alias reaches an export
+   *  only; a name brought in by a `:import` is read in the environment of its module, as the evaluator
+   *  reads it. A module that is not loaded reaches nothing. */
+  const fromImport = (imported: { moduleName: string; symbol: string; byAlias: boolean } | undefined): ResolvedCallable | undefined => {
+    if (!imported) return undefined;
+    const record = access.listModules().find((entry) => entry.name === imported.moduleName);
+    if (!record || (imported.byAlias && !record.exports.has(imported.symbol))) return { value: createNil() };
+    return { value: record.env.lookup(imported.symbol) ?? createNil(), moduleName: imported.moduleName };
+  };
+
+  /** What a call to NAME, written in the function FN, reaches: its value and its module, read as the
+   *  evaluator reads the symbol from the environment of FN. A bare name that a `:import` brought in is
+   *  that import; then what the environment binds (the module's own binding, or the chain up to the
+   *  global environment); a name bound to anything but a function reaches no function. A name no
+   *  environment binds is what a command reaches by that name (the public name of a module, or the one
+   *  module that exports it); an alias names the export of its module. What the help can describe by
+   *  other ways (a function only its module defines, from outside it) is not reached by a call. A name
+   *  that reaches no function has no module and no value. */
   const callTarget = (fn: Scanned, name: string): ResolvedCallable => {
-    const own = fn.env.bindings.get(name);
-    const target = own !== undefined ? { value: own, moduleName: fn.module } : access.resolveDefined(name);
+    const slash = name.indexOf("/");
+    const imported = slash > 0 ? undefined : importedAs(fn.env, name);
+    const own = imported ? undefined : fn.env.bindings.get(name);
+    const target: ResolvedCallable | undefined = imported
+      ? fromImport(imported)
+      : own !== undefined
+        ? { value: own, moduleName: fn.module }
+        : access.resolveCallable(name) ?? (slash > 0 ? fromImport(importedAs(fn.env, name)) : undefined);
     return target?.value.type === "function" ? target : { value: createNil() };
   };
+
   const pair = (name: string, module: string | undefined): TLispValue =>
     createList([createString(name), module === undefined ? createNil() : createString(module)]);
 
