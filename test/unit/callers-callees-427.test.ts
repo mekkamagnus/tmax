@@ -167,7 +167,8 @@ describe("SPEC-427 C-1: the scan of the forms", () => {
     expect(scan("(defun outer () (before) (defun \"no\" () (inside)) (after))")).toEqual([{ name: "outer", calls: ["before", "after"] }]);
     expect(scan("(defun outer () (defun) (defun 7 () (x)) (after))")).toEqual([{ name: "outer", calls: ["after"] }]);
     expect(scan("(defun a () (defun b () (defun \"no\" () (inside))))")).toEqual([{ name: "b", calls: [] }, { name: "a", calls: [] }]);
-    expect(scan("(defun ((a)) () (x)) (defun yes () (two))")).toEqual([{ name: "yes", calls: ["two"] }]);
+    // what is written inside a defun whose name is no symbol is not searched for definitions either
+    expect(scan('(defun "no" () (defun inside-invalid () (x))) (defun yes () (two))')).toEqual([{ name: "yes", calls: ["two"] }]);
   });
 
   test("C-1 a function that calls itself lists itself", () => {
