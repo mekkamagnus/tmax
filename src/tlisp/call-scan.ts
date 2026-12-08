@@ -38,8 +38,9 @@ const parameterNames = (params: TLispValue | undefined, into: Set<string>): void
 
 /** The body of one function: the walk of its forms. */
 class BodyWalk {
-  /** The names that are not calls in this body: the parameters of the function and of each lambda in it. */
-  private readonly notCalls: Set<string>;
+  /** The names that are not calls where the walk is: the parameters of the function, and those of the lambda
+   *  being walked, for as long as it is walked. */
+  private notCalls: Set<string>;
   readonly calls: string[] = [];
   /** The names called as the head of a list, and those called by a string: a name once in each. */
   readonly heads: string[] = [];
@@ -114,10 +115,15 @@ class BodyWalk {
         for (const handler of rest.slice(2)) this.walkAll((cells(handler) ?? []).slice(2));
         return;
       // (lambda params [docstring] body...): its parameters are not calls either
-      case "lambda":
+      // (lambda params [docstring] body...): its parameters are not calls inside it, and only there: the
+      // body of the lambda has a scope of its own
+      case "lambda": {
+        const enclosing = new Set(this.notCalls);
         parameterNames(rest[0], this.notCalls);
         this.walkAll(rest.slice(1));
+        this.notCalls = enclosing;
         return;
+      }
       // a function defined inside the body is a function of its own
       case "defun":
         this.nested(els);
