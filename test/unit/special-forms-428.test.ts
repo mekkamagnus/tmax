@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { withoutDocstringsOf429 } from "../helpers/help-pages-429.ts";
+import { withoutDocstringsOf430 } from "../helpers/help-pages-430.ts";
 import { SPECIAL_FORMS } from "../../src/tlisp/evaluator/special-form-dispatch.ts";
 import { createDescribeOps } from "../../src/editor/api/describe-ops.ts";
 import { TLispEnvironmentImpl } from "../../src/tlisp/environment.ts";
@@ -617,8 +618,9 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         // as in the record: the page of the mode `help` is made while *Help* is the buffer shown
         if (label === "describe-mode help") executeTlisp(ed, '(describe-function "no-such-name")');
         // SPEC-429: the page of the current mode shows the docstring of each of the eleven commands beside its key; without those lines it is the record
+        // SPEC-430: the same page shows the docstring of each key bound to a command that #430 documented (`withoutDocstringsOf430`)
         const sameAsMain = label === "describe-mode (the current mode)"
-          ? withoutDocstringsOf429(page(ed, callOf(label)).split("\n"), true).join("\n") === withoutDocstringsOf429(MAIN_PAGE(label).split("\n"), false).join("\n")
+          ? withoutDocstringsOf429(withoutDocstringsOf430(page(ed, callOf(label)).split("\n"), true), true).join("\n") === withoutDocstringsOf429(withoutDocstringsOf430(MAIN_PAGE(label).split("\n"), false), false).join("\n")
           : page(ed, callOf(label)) === MAIN_PAGE(label);
         (sameAsMain ? same : changed).push(label);
       }

@@ -1,0 +1,5361 @@
+{
+ "fixture": [
+  "*",
+  "+",
+  "-",
+  "/",
+  "<",
+  "<=",
+  "=",
+  ">",
+  ">=",
+  "abs",
+  "add-hook",
+  "append",
+  "append-file",
+  "apply",
+  "apropos-command",
+  "apropos-command-prompt",
+  "apropos-documentation-search",
+  "aref",
+  "aset",
+  "ast-count-nodes",
+  "ast-enclosing-block",
+  "ast-enclosing-function",
+  "ast-goto-node",
+  "ast-invalidate",
+  "ast-next-sibling",
+  "ast-node-at-cursor",
+  "ast-node-at-pos",
+  "ast-node-children",
+  "ast-node-kind",
+  "ast-node-text",
+  "ast-parent",
+  "ast-parse-buffer",
+  "ast-prev-sibling",
+  "ast-root-kinds",
+  "ast-select-node",
+  "ast-select-parent",
+  "ast-to-json",
+  "atom",
+  "auto-mode-add",
+  "auto-mode-detect",
+  "auto-mode-list",
+  "basic-spans",
+  "browse-doc-reference",
+  "browse-git-github-remote",
+  "buffer-append",
+  "buffer-append-to",
+  "buffer-count",
+  "buffer-current",
+  "buffer-delete-range",
+  "buffer-detail-candidate",
+  "buffer-detail-more-recent-p",
+  "buffer-face-clear",
+  "buffer-faces",
+  "buffer-filename",
+  "buffer-get-char-at-position",
+  "buffer-get-line",
+  "buffer-get-line-indent",
+  "buffer-get-range",
+  "buffer-insert-at-position",
+  "buffer-line",
+  "buffer-line-count",
+  "buffer-line-matches",
+  "buffer-lines",
+  "buffer-list-details",
+  "buffer-modified-p",
+  "buffer-previous-non-blank-line",
+  "buffer-read-only-p",
+  "buffer-replace-range",
+  "buffer-scan-backward-from",
+  "buffer-scan-forward-from",
+  "buffer-set-face",
+  "buffer-set-line-indent",
+  "buffer-set-read-only",
+  "buffer-sexp-before-point",
+  "buffer-switch-silent",
+  "cache-get",
+  "cache-load",
+  "cache-save",
+  "cache-set",
+  "callable-command-details",
+  "car",
+  "cdr",
+  "ceiling",
+  "change-around-angle",
+  "change-around-brace",
+  "change-around-bracket",
+  "change-around-double-quote",
+  "change-around-paren",
+  "change-around-single-quote",
+  "change-around-tag",
+  "change-around-word",
+  "change-inner-angle",
+  "change-inner-brace",
+  "change-inner-bracket",
+  "change-inner-double-quote",
+  "change-inner-paren",
+  "change-inner-single-quote",
+  "change-inner-tag",
+  "change-inner-word",
+  "change-line",
+  "change-to-line-end",
+  "change-word",
+  "char-code",
+  "char-joins-before",
+  "char-toggle-case",
+  "clear-messages",
+  "client-launch-dir",
+  "clipboard-available?",
+  "clipboard-get",
+  "clipboard-set",
+  "column-after-chars",
+  "column-before-chars",
+  "comint-buffer-p",
+  "comint-history-next",
+  "comint-history-prev",
+  "comint-kill",
+  "comint-list",
+  "comint-process-status",
+  "comint-run",
+  "comint-send",
+  "comint-signal",
+  "command-detail-candidate",
+  "comment-region-active-p",
+  "comment-region-lines",
+  "comment-toggle-line",
+  "concat",
+  "confirmation-cancel",
+  "confirmation-handler-register",
+  "confirmation-pending",
+  "confirmation-resolve",
+  "confirmation-resolver-kind",
+  "confirmation-set-resolve-policy",
+  "confirmation-token-mint",
+  "confirmation-token-revoke",
+  "cons",
+  "count-active",
+  "count-get",
+  "count-reset",
+  "count-set",
+  "current-module",
+  "current-time",
+  "daemon-buffer",
+  "debugger-frame-id",
+  "debugger-last-report",
+  "debugger-on-error",
+  "debugger-revision-text",
+  "default-major-mode-get",
+  "define-minor-mode",
+  "defkeymap",
+  "delete-around-angle",
+  "delete-around-brace",
+  "delete-around-bracket",
+  "delete-around-double-quote",
+  "delete-around-paren",
+  "delete-around-single-quote",
+  "delete-around-tag",
+  "delete-around-word",
+  "delete-inner-angle",
+  "delete-inner-brace",
+  "delete-inner-bracket",
+  "delete-inner-double-quote",
+  "delete-inner-paren",
+  "delete-inner-single-quote",
+  "delete-inner-tag",
+  "delete-inner-word",
+  "delete-line",
+  "delete-other-windows",
+  "delete-register-get",
+  "delete-to-line-end",
+  "delete-to-sentence-end",
+  "delete-word",
+  "describe-form-data",
+  "describe-function-complete",
+  "describe-function-data",
+  "describe-function-info",
+  "describe-function-prompt",
+  "describe-key-data",
+  "describe-key-prompt",
+  "describe-mode-data",
+  "describe-module",
+  "describe-variable-data",
+  "describe-variables-list",
+  "dired-decode-name",
+  "dired-encode-name",
+  "dired-format-listing",
+  "dired-get-marked",
+  "dired-insert-lines",
+  "dired-insert-listing",
+  "dired-is-directory-p",
+  "dired-mark-rows",
+  "dired-parse-current-entry",
+  "dired-refresh",
+  "dired-toggle-mark",
+  "display-width",
+  "document-symbols",
+  "documentation-by-category",
+  "documentation-categories",
+  "documentation-get",
+  "documentation-list",
+  "documentation-search",
+  "downcase",
+  "echo",
+  "editor-command-line",
+  "editor-cursor-focus",
+  "editor-enter-command-mode",
+  "editor-eval-tlisp",
+  "editor-execute-command-line",
+  "editor-exit-command-mode",
+  "editor-handle-help-prefix",
+  "editor-handle-space",
+  "editor-handle-window-prefix",
+  "editor-reset-space-prefix",
+  "editor-set-command-line",
+  "editor-set-cursor-focus",
+  "editor-set-mode",
+  "editor-set-status",
+  "editor-space-prefix-active-p",
+  "editor-status",
+  "editor-time-now",
+  "editor-transient-timer-start",
+  "editor-transient-timer-stop",
+  "enable-local-variables-p",
+  "eq",
+  "equal",
+  "error",
+  "eval-init-file",
+  "evenp",
+  "exec-lookup",
+  "execute-command",
+  "expt",
+  "file-canonical-path",
+  "file-copy",
+  "file-entry-id",
+  "file-exists-p",
+  "file-glob",
+  "file-mkdir",
+  "file-modtime",
+  "file-realpath",
+  "file-remove",
+  "file-rename",
+  "file-rmdir",
+  "file-save",
+  "file-stat",
+  "file-symlink-p",
+  "filter",
+  "find-char-position",
+  "find-heading-ranges",
+  "find-references",
+  "flash-region",
+  "floor",
+  "fold-by-level",
+  "fold-close",
+  "fold-close-all",
+  "fold-get-ranges",
+  "fold-is-collapsed",
+  "fold-open",
+  "fold-open-all",
+  "fold-toggle",
+  "format",
+  "format-value",
+  "funcall",
+  "functionp",
+  "get-command-documentation",
+  "get-command-documentation-truncated",
+  "get-kill-ring-max",
+  "get-register",
+  "ghost-anchor-set",
+  "ghost-text-clear",
+  "ghost-text-set",
+  "global-minor-mode-active-p",
+  "global-minor-mode-list-active",
+  "global-minor-mode-set",
+  "go-to-definition",
+  "grep-backend-available-p",
+  "grep-backend-get",
+  "grep-backend-set!",
+  "grep-coord-p",
+  "grep-current-gen-get",
+  "grep-exact-keys-p",
+  "grep-generation-get",
+  "grep-hits-get",
+  "grep-rg-detected-set!",
+  "grep-rg-dump",
+  "grep-rg-executable-set!",
+  "grep-rg-filter",
+  "grep-rg-handle",
+  "grep-status-get",
+  "half-page-down",
+  "half-page-up",
+  "hashmap",
+  "hashmap-get",
+  "hashmap-has-key?",
+  "hashmap-keys",
+  "hashmap-set",
+  "hashmap-values",
+  "hashmapp",
+  "help-linkify",
+  "help-scan-references",
+  "help-source-location",
+  "help-symbol-references",
+  "helpgrep-docs-dir",
+  "helpgrep-search",
+  "hex-decode",
+  "hex-encode",
+  "hook-list",
+  "http-cancel",
+  "http-request",
+  "identity",
+  "indent-apply-line",
+  "indent-apply-region",
+  "indent-calculate-column",
+  "indent-get-rules",
+  "indent-set-rules",
+  "info-parse",
+  "info-parse-links",
+  "init-file-path",
+  "invoke-command",
+  "json-encode",
+  "json-read-from-string",
+  "jump-to-first-line",
+  "jump-to-last-line",
+  "jump-to-line",
+  "keymap-active",
+  "keymap-define-key",
+  "keymap-get",
+  "keymap-keys",
+  "keymap-lookup",
+  "keymap-mutable-set!",
+  "keymap-set",
+  "kill-ring-list",
+  "kill-ring-rotate",
+  "kill-ring-save",
+  "kill-ring-yank",
+  "last",
+  "last-command",
+  "length",
+  "line-first-column",
+  "line-next",
+  "line-previous",
+  "list",
+  "list-slice",
+  "listp",
+  "literal-match-spans",
+  "load",
+  "load-path-add",
+  "load-path-list",
+  "log-message",
+  "log-program-run",
+  "log-query",
+  "lsp-diagnostics-clear",
+  "lsp-diagnostics-count",
+  "lsp-diagnostics-current-line",
+  "lsp-diagnostics-for-line",
+  "lsp-diagnostics-has-errors",
+  "lsp-diagnostics-list",
+  "macro-clear",
+  "macro-clear-register",
+  "macro-execute",
+  "macro-execute-last",
+  "macro-last-executed",
+  "macro-list",
+  "macro-record-active",
+  "macro-record-key",
+  "macro-record-register",
+  "macro-record-reset",
+  "macro-record-start",
+  "macro-record-stop",
+  "magic-mode-add",
+  "magic-mode-rules",
+  "major-mode-auto-detect",
+  "major-mode-description",
+  "major-mode-doc",
+  "major-mode-get",
+  "major-mode-hook-add",
+  "major-mode-hook-run",
+  "major-mode-list",
+  "major-mode-magic",
+  "major-mode-register",
+  "major-mode-set",
+  "make-backup-file",
+  "make-process",
+  "make-promise",
+  "make-string",
+  "make-vector",
+  "man-format",
+  "mapcar",
+  "marginalia-annotate-builtin-candidates",
+  "markdown-vault-notes",
+  "match-beginning",
+  "match-bracket-position",
+  "match-end",
+  "match-string",
+  "max",
+  "member",
+  "message",
+  "message-log-level",
+  "message-log-max",
+  "messages-buffer",
+  "min",
+  "minibuffer-active",
+  "minibuffer-backward-delete-char",
+  "minibuffer-clear",
+  "minibuffer-close",
+  "minibuffer-empty-table",
+  "minibuffer-exact-index-bulk",
+  "minibuffer-get",
+  "minibuffer-history-add-to",
+  "minibuffer-history-next",
+  "minibuffer-history-previous",
+  "minibuffer-history-values",
+  "minibuffer-insert-character",
+  "minibuffer-move-point",
+  "minibuffer-refresh-after-input",
+  "minibuffer-scroll-for-selection",
+  "minibuffer-selection-clamp",
+  "minibuffer-set",
+  "minibuffer-state-clear",
+  "minibuffer-state-get",
+  "minibuffer-state-set",
+  "minibuffer-view-clear",
+  "minibuffer-view-publish",
+  "minor-mode-active-p",
+  "minor-mode-global-p",
+  "minor-mode-keymap",
+  "minor-mode-lighter",
+  "minor-mode-list-active",
+  "minor-mode-list-all",
+  "minor-mode-list-lighters",
+  "minor-mode-register",
+  "minor-mode-set",
+  "minor-mode-set-keymap",
+  "minor-mode-set-lighter",
+  "minor-mode-toggle",
+  "mod",
+  "module-exports",
+  "module-list",
+  "module-loaded?",
+  "module-lookup",
+  "module-registry-generation",
+  "nilp",
+  "not",
+  "nth",
+  "null",
+  "number-to-string",
+  "numberp",
+  "observability-buffer",
+  "occur-buffer-name",
+  "occur-set-source",
+  "occur-source-get",
+  "oddp",
+  "orderless-annotation-component-p",
+  "orderless-component-body",
+  "orderless-component-match",
+  "orderless-component-target",
+  "orderless-filter-candidate",
+  "orderless-filter-candidates",
+  "orderless-flex-spans",
+  "orderless-initialism-spans",
+  "orderless-literal-spans",
+  "orderless-match-components",
+  "orderless-negated-component-p",
+  "orderless-nonempty-string-p",
+  "orderless-positive-component-match",
+  "orderless-prefix-spans",
+  "orderless-regexp-spans",
+  "orderless-smart-case-p",
+  "orderless-spans-or-nil",
+  "page-down",
+  "page-up",
+  "paragraph-boundary-position",
+  "partial-completion-matches-p",
+  "partial-completion-spans",
+  "paste-after",
+  "paste-before",
+  "paste-from-register",
+  "plugin-approve",
+  "plugin-clear-submissions",
+  "plugin-info",
+  "plugin-install",
+  "plugin-list",
+  "plugin-reject",
+  "plugin-review-list",
+  "plugin-search",
+  "plugin-show",
+  "plugin-submit",
+  "prefix-numeric-value",
+  "print",
+  "process-close-stdin",
+  "process-cwd",
+  "process-write",
+  "project-detect-root",
+  "project-files-walk",
+  "project-search",
+  "promise-resolved-p",
+  "promise-then",
+  "promise-value",
+  "read-dir",
+  "read-file-content",
+  "read-string",
+  "regexp-quote",
+  "register-get",
+  "register-list",
+  "register-set",
+  "remove-hook",
+  "replace-apply-all",
+  "replace-apply-current",
+  "replace-exit",
+  "replace-find-matches",
+  "replace-regexp-in-string",
+  "replace-show-current",
+  "replace-skip",
+  "replace-state-init",
+  "reverse",
+  "rg-event->hit",
+  "round",
+  "run-hooks",
+  "scan-number-on-line",
+  "scan-visible-column",
+  "scope-at-cursor",
+  "search-backward",
+  "search-clear",
+  "search-clear-highlights",
+  "search-direction-get",
+  "search-find-all-matches",
+  "search-forward",
+  "search-incremental-backspace",
+  "search-incremental-cancel",
+  "search-incremental-finish",
+  "search-incremental-start",
+  "search-incremental-update",
+  "search-pattern-get",
+  "search-set-highlight-ranges",
+  "set-buffer-filename",
+  "set-buffer-modified-p",
+  "set-default-major-mode",
+  "set-enable-local-variables",
+  "set-kill-ring-max",
+  "set-message-log-level",
+  "set-message-log-max",
+  "set-prefix",
+  "set-register",
+  "shell",
+  "shell-alive-p",
+  "shell-command",
+  "shell-exec",
+  "shell-exec-argv",
+  "shell-get-lines",
+  "shell-kill",
+  "shell-list",
+  "shell-resize",
+  "shell-send",
+  "signal",
+  "snippet-current-field",
+  "snippet-exit-internal",
+  "snippet-field-active-p",
+  "snippet-list",
+  "snippet-load-dir",
+  "snippet-lookup",
+  "snippet-next-field-internal",
+  "snippet-parse-body",
+  "snippet-prev-field-internal",
+  "snippet-reload",
+  "snippet-start-expansion",
+  "sort",
+  "split-window",
+  "split-window-below",
+  "split-window-right",
+  "sqrt",
+  "stable-sort",
+  "stagehand-commit-buffer-name",
+  "stagehand-commit-clear",
+  "stagehand-current-index",
+  "stagehand-current-sections",
+  "stagehand-diff-accept",
+  "stagehand-diff-apply-hunk-at",
+  "stagehand-diff-buffer-name",
+  "stagehand-discard-confirm",
+  "stagehand-has-commits-p",
+  "stagehand-log-buffer-name",
+  "stagehand-log-checkout-accept",
+  "stagehand-log-cherry-pick",
+  "stagehand-log-commit-count",
+  "stagehand-log-pick-accept",
+  "stagehand-log-revert",
+  "stagehand-render-row",
+  "stagehand-show-buffer-name",
+  "stagehand-shq",
+  "stagehand-stash-accept",
+  "stagehand-stash-buffer-name",
+  "stagehand-stash-root",
+  "stagehand-stash-rows-get",
+  "stagehand-stash-table",
+  "stagehand-stash-toggle-k-get",
+  "stagehand-stash-toggle-u-get",
+  "stagehand-status-buffer-name",
+  "stagehand-status-folded-p",
+  "stagehand-status-render",
+  "string-append",
+  "string-char-at",
+  "string-contains-p",
+  "string-display-width",
+  "string-downcase",
+  "string-flex-spans",
+  "string-initialism-spans",
+  "string-join",
+  "string-match",
+  "string-match-spans",
+  "string-match-spans-all",
+  "string-prefix-p",
+  "string-printable-p",
+  "string-repeat",
+  "string-replace",
+  "string-split",
+  "string-suffix-p",
+  "string-to-number",
+  "string-toggle-case",
+  "string-trim",
+  "string-upcase",
+  "string<",
+  "string=",
+  "string>",
+  "stringp",
+  "substring",
+  "symbol-at-cursor",
+  "symbol-at-point",
+  "symbol-name",
+  "symbolp",
+  "symbols-in-scope",
+  "syntax-apply-highlights",
+  "syntax-clear-highlights",
+  "syntax-get-language",
+  "syntax-highlight-disable",
+  "syntax-highlight-enable",
+  "syntax-highlight-line",
+  "syntax-highlight-toggle",
+  "syntax-set-language",
+  "syntax-tokenize-line",
+  "tab-close",
+  "tab-count",
+  "tab-list",
+  "tab-new",
+  "tab-switch",
+  "terminal-height-get",
+  "terminal-size",
+  "terminal-width-get",
+  "text-object-region",
+  "tlisp-backtrace",
+  "tlisp-last-error",
+  "tlisp-last-error-json",
+  "tmax-mcp-bridge-path",
+  "tmax-root",
+  "trace",
+  "trace-list",
+  "truncate-display",
+  "ts-capitalize-word",
+  "ts-downcase-word",
+  "ts-open-external",
+  "ts-transpose-chars",
+  "ts-upcase-word",
+  "uncomment-region-lines",
+  "undo-begin",
+  "undo-commit",
+  "undo-get-status",
+  "undo-history-clear",
+  "undo-history-count",
+  "undo-history-push",
+  "untrace",
+  "vertico-annotation-segments-from-spans",
+  "vertico-candidate-segments",
+  "vertico-page-next",
+  "vertico-page-previous",
+  "vertico-row",
+  "vertico-rows-bulk",
+  "vertico-segments-from-spans",
+  "vertico-span-less-p",
+  "viewport-left-get",
+  "viewport-left-set",
+  "viewport-top-get",
+  "viewport-top-set",
+  "visual-delete",
+  "visual-enter-block-mode",
+  "visual-enter-char-mode",
+  "visual-enter-line-mode",
+  "visual-exit",
+  "visual-get-selection",
+  "visual-lowercase",
+  "visual-swap-endpoints",
+  "visual-update-end",
+  "visual-uppercase",
+  "visual-yank",
+  "which-key-active",
+  "which-key-bindings",
+  "which-key-disable",
+  "which-key-enable",
+  "which-key-prefix",
+  "which-key-timeout",
+  "window-balance",
+  "window-close",
+  "window-count",
+  "window-current",
+  "window-height",
+  "window-list",
+  "window-move-focus",
+  "window-next",
+  "window-prev",
+  "window-resize-height",
+  "window-resize-width",
+  "window-rotate",
+  "window-text-width",
+  "window-width",
+  "word-end",
+  "word-end-WORD",
+  "word-next",
+  "word-next-WORD",
+  "word-previous",
+  "word-previous-WORD",
+  "word-previous-end",
+  "word-previous-end-WORD",
+  "write-file-content",
+  "yank-chars",
+  "yank-delete-store",
+  "yank-line",
+  "yank-pop-active",
+  "yank-pop-reset",
+  "yank-register-get",
+  "yank-register-set",
+  "yank-to-line-end",
+  "yank-word",
+  "zerop"
+ ],
+ "daemon": [
+  {
+   "name": "*",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "+",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "-",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "/",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "<",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "<=",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "=",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": ">",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": ">=",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "abs",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "add-hook",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "append",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "append-file",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "apply",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "apropos-command",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "apropos-command-prompt",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "apropos-documentation-search",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "aref",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "aset",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-count-nodes",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-enclosing-block",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-enclosing-function",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-goto-node",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-invalidate",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-next-sibling",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-node-at-cursor",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-node-at-pos",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-node-children",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-node-kind",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-node-text",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-parent",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-parse-buffer",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-prev-sibling",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-root-kinds",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-select-node",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-select-parent",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ast-to-json",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "atom",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "auto-mode-add",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "auto-mode-detect",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "auto-mode-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "basic-spans",
+   "kind": "module",
+   "module": "editor/completion/basic",
+   "keys": []
+  },
+  {
+   "name": "browse-doc-reference",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "browse-git-github-remote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-append",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-append-to",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-count",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-current",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-delete-range",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-detail-candidate",
+   "kind": "module",
+   "module": "editor/commands/buffers",
+   "keys": []
+  },
+  {
+   "name": "buffer-detail-more-recent-p",
+   "kind": "module",
+   "module": "editor/commands/buffers",
+   "keys": []
+  },
+  {
+   "name": "buffer-face-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-faces",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-filename",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-get-char-at-position",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-get-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-get-line-indent",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-get-range",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-insert-at-position",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-line-count",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-line-matches",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-lines",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-list-details",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-modified-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-previous-non-blank-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-read-only-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-replace-range",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-scan-backward-from",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-scan-forward-from",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-set-face",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-set-line-indent",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-set-read-only",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-sexp-before-point",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-switch-silent",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "cache-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "cache-load",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "cache-save",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "cache-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "callable-command-details",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "car",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "cdr",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ceiling",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-angle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-brace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-bracket",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-double-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-paren",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-single-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-tag",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-around-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-angle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-brace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-bracket",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-double-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-paren",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-single-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-tag",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-inner-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-to-line-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "change-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "char-code",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "char-joins-before",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "char-toggle-case",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "clear-messages",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "client-launch-dir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "clipboard-available?",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "clipboard-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "clipboard-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "column-after-chars",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "column-before-chars",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-buffer-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-history-next",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-history-prev",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-kill",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-process-status",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-run",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-send",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comint-signal",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "command-detail-candidate",
+   "kind": "module",
+   "module": "editor/commands/execute-extended-command",
+   "keys": []
+  },
+  {
+   "name": "comment-region-active-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comment-region-lines",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "comment-toggle-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "concat",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-cancel",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-handler-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-pending",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-resolve",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-resolver-kind",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-set-resolve-policy",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-token-mint",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "confirmation-token-revoke",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "cons",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "count-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "count-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "count-reset",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "count-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-enable",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-enabled",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-format",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-percentage",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-report",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-reset",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "coverage-threshold",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "current-module",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "current-time",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "daemon-buffer",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "debugger-frame-id",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "debugger-last-report",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "debugger-on-error",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "debugger-revision-text",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "default-major-mode-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "define-minor-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "defkeymap",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-angle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-brace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-bracket",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-double-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-paren",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-single-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-tag",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-around-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-angle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-brace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-bracket",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-double-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-paren",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-single-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-tag",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-inner-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-other-windows",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "C-w o"
+   ]
+  },
+  {
+   "name": "delete-register-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-to-line-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-to-sentence-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "delete-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-form-data",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-function-complete",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-function-data",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-function-info",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-function-prompt",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-key-data",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-key-prompt",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-mode-data",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-module",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-variable-data",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "describe-variables-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-decode-name",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-encode-name",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-format-listing",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-get-marked",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-insert-lines",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-insert-listing",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-is-directory-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-mark-rows",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-parse-current-entry",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-refresh",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "dired-toggle-mark",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "display-width",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "document-symbols",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "documentation-by-category",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "documentation-categories",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "documentation-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "documentation-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "documentation-search",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "downcase",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "echo",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-command-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-cursor-focus",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-enter-command-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    ":"
+   ]
+  },
+  {
+   "name": "editor-eval-tlisp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-execute-command-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "Enter"
+   ]
+  },
+  {
+   "name": "editor-exit-command-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "Escape"
+   ]
+  },
+  {
+   "name": "editor-handle-help-prefix",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-handle-space",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    " "
+   ]
+  },
+  {
+   "name": "editor-handle-window-prefix",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-reset-space-prefix",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-set-command-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-set-cursor-focus",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-set-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-set-status",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-space-prefix-active-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-status",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-time-now",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-transient-timer-start",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "editor-transient-timer-stop",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "enable-local-variables-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "eq",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "equal",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "error",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "eval-init-file",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "evenp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "exec-lookup",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "execute-command",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "expt",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-canonical-path",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-copy",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-entry-id",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-exists-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-glob",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-mkdir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-modtime",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-realpath",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-remove",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-rename",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-rmdir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-save",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-stat",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "file-symlink-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "filter",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "find-char-position",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "find-heading-ranges",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "find-references",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "flash-region",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "floor",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-by-level",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-close",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-close-all",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-get-ranges",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-is-collapsed",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-open",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-open-all",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "fold-toggle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "format",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "format-value",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "funcall",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "functionp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "get-command-documentation",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "get-command-documentation-truncated",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "get-kill-ring-max",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "get-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ghost-anchor-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ghost-text-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ghost-text-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "global-minor-mode-active-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "global-minor-mode-list-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "global-minor-mode-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "go-to-definition",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "grep-backend-available-p",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-backend-get",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-backend-set!",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-coord-p",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-current-gen-get",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-exact-keys-p",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-generation-get",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-hits-get",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-rg-detected-set!",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-rg-dump",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-rg-executable-set!",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-rg-filter",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-rg-handle",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "grep-status-get",
+   "kind": "module",
+   "module": "editor/commands/grep",
+   "keys": []
+  },
+  {
+   "name": "half-page-down",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "half-page-up",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmap",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmap-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmap-has-key?",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmap-keys",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmap-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmap-values",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hashmapp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "help-linkify",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "help-scan-references",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "help-source-location",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "help-symbol-references",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "helpgrep-docs-dir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "helpgrep-search",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hex-decode",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hex-encode",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "hook-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "http-cancel",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "http-request",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "identity",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "indent-apply-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "indent-apply-region",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "indent-calculate-column",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "indent-get-rules",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "indent-set-rules",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "info-parse",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "info-parse-links",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "init-file-path",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "invoke-command",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "json-encode",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "json-read-from-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "jump-to-first-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "jump-to-last-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "jump-to-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-define-key",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-keys",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-lookup",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-mutable-set!",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "keymap-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "kill-ring-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "kill-ring-rotate",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "kill-ring-save",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "kill-ring-yank",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "last",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "last-command",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "length",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "line-first-column",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "line-next",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "line-previous",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "list-slice",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "listp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "literal-match-spans",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "load",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "load-path-add",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "load-path-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "log-message",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "log-program-run",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "log-query",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "lsp-diagnostics-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "lsp-diagnostics-count",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "lsp-diagnostics-current-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "lsp-diagnostics-for-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "lsp-diagnostics-has-errors",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "lsp-diagnostics-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-clear-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-execute",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-execute-last",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-last-executed",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-record-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-record-key",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-record-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-record-reset",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-record-start",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "macro-record-stop",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "magic-mode-add",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "magic-mode-rules",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-auto-detect",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-description",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-doc",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-hook-add",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-hook-run",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-magic",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "major-mode-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "make-backup-file",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "make-process",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "make-promise",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "make-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "make-vector",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "man-format",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "mapcar",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "marginalia-annotate-builtin-candidates",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "markdown-vault-notes",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "match-beginning",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "match-bracket-position",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "match-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "match-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "max",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "member",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "message",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "message-log-level",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "message-log-max",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "messages-buffer",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "min",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-backward-delete-char",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-close",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-empty-table",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-exact-index-bulk",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-history-add-to",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-history-next",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-history-previous",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-history-values",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-insert-character",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-move-point",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-refresh-after-input",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-scroll-for-selection",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-selection-clamp",
+   "kind": "module",
+   "module": "editor/completion/minibuffer",
+   "keys": []
+  },
+  {
+   "name": "minibuffer-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-state-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-state-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-state-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-view-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minibuffer-view-publish",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-active-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-global-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-keymap",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-lighter",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-list-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-list-all",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-list-lighters",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-set-keymap",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-set-lighter",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "minor-mode-toggle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "mod",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "module-exports",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "module-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "module-loaded?",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "module-lookup",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "module-registry-generation",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "nilp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "not",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "nth",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "null",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "number-to-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "numberp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "observability-buffer",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "occur-buffer-name",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "occur-set-source",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "occur-source-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "oddp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "orderless-annotation-component-p",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-component-body",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-component-match",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-component-target",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-filter-candidate",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-filter-candidates",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "orderless-flex-spans",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-initialism-spans",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-literal-spans",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-match-components",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-negated-component-p",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-nonempty-string-p",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-positive-component-match",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-prefix-spans",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-regexp-spans",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-smart-case-p",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "orderless-spans-or-nil",
+   "kind": "module",
+   "module": "editor/completion/orderless",
+   "keys": []
+  },
+  {
+   "name": "page-down",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "page-up",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "paragraph-boundary-position",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "partial-completion-matches-p",
+   "kind": "module",
+   "module": "editor/completion/partial-completion",
+   "keys": []
+  },
+  {
+   "name": "partial-completion-spans",
+   "kind": "module",
+   "module": "editor/completion/partial-completion",
+   "keys": []
+  },
+  {
+   "name": "paste-after",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "paste-before",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "paste-from-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-approve",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-clear-submissions",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-info",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-install",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-reject",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-review-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-search",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-show",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "plugin-submit",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "prefix-numeric-value",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "print",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "process-close-stdin",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "process-cwd",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "process-write",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "project-detect-root",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "project-files-walk",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "project-search",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "promise-resolved-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "promise-then",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "promise-value",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "read-dir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "read-file-content",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "read-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "regexp-quote",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "register-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "register-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "register-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "remove-hook",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-apply-all",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-apply-current",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-exit",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-find-matches",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-regexp-in-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-show-current",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-skip",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "replace-state-init",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "reverse",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "rg-event->hit",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "round",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "run-hooks",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "scan-number-on-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "scan-visible-column",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "scope-at-cursor",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-backward",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-clear-highlights",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-direction-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-find-all-matches",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-forward",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-incremental-backspace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-incremental-cancel",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-incremental-finish",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-incremental-start",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-incremental-update",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-pattern-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "search-set-highlight-ranges",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-buffer-filename",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-buffer-modified-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-default-major-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-enable-local-variables",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-kill-ring-max",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-message-log-level",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-message-log-max",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-prefix",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "set-register",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-alive-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-command",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-exec",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-exec-argv",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-get-lines",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-kill",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-resize",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "shell-send",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "should-have-been-called",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "should-have-been-called-times",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "signal",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-current-field",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-exit-internal",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-field-active-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-load-dir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-lookup",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-next-field-internal",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-parse-body",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-prev-field-internal",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-reload",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "snippet-start-expansion",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "sort",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "split-window",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "split-window-below",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "C-w s"
+   ]
+  },
+  {
+   "name": "split-window-right",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "C-w v"
+   ]
+  },
+  {
+   "name": "sqrt",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "stable-sort",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "stagehand-commit-buffer-name",
+   "kind": "module",
+   "module": "stagehand/commit",
+   "keys": []
+  },
+  {
+   "name": "stagehand-commit-clear",
+   "kind": "module",
+   "module": "stagehand/commit",
+   "keys": []
+  },
+  {
+   "name": "stagehand-current-index",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-current-sections",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-diff-accept",
+   "kind": "module",
+   "module": "stagehand/diff",
+   "keys": []
+  },
+  {
+   "name": "stagehand-diff-apply-hunk-at",
+   "kind": "module",
+   "module": "stagehand/diff",
+   "keys": []
+  },
+  {
+   "name": "stagehand-diff-buffer-name",
+   "kind": "module",
+   "module": "stagehand/diff",
+   "keys": []
+  },
+  {
+   "name": "stagehand-discard-confirm",
+   "kind": "module",
+   "module": "stagehand/stage",
+   "keys": []
+  },
+  {
+   "name": "stagehand-has-commits-p",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-log-buffer-name",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-log-checkout-accept",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-log-cherry-pick",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-log-commit-count",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-log-pick-accept",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-log-revert",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-render-row",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-show-buffer-name",
+   "kind": "module",
+   "module": "stagehand/log",
+   "keys": []
+  },
+  {
+   "name": "stagehand-shq",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-accept",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-buffer-name",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-root",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-rows-get",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-table",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-toggle-k-get",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-stash-toggle-u-get",
+   "kind": "module",
+   "module": "stagehand/stash",
+   "keys": []
+  },
+  {
+   "name": "stagehand-status-buffer-name",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-status-folded-p",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "stagehand-status-render",
+   "kind": "module",
+   "module": "stagehand/status",
+   "keys": []
+  },
+  {
+   "name": "string-append",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-char-at",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-contains-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-display-width",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-downcase",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-flex-spans",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-initialism-spans",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-join",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-match",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-match-spans",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-match-spans-all",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-prefix-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-printable-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-repeat",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-replace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-split",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-suffix-p",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-to-number",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-toggle-case",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-trim",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string-upcase",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string<",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string=",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "string>",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "stringp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "substring",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "symbol-at-cursor",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "symbol-at-point",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "symbol-name",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "symbolp",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "symbols-in-scope",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-apply-highlights",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-clear-highlights",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-get-language",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-highlight-disable",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-highlight-enable",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-highlight-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-highlight-toggle",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-set-language",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "syntax-tokenize-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tab-close",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tab-count",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tab-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tab-new",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tab-switch",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "terminal-height-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "terminal-size",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "terminal-width-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "text-object-region",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tlisp-backtrace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tlisp-last-error",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tlisp-last-error-json",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tmax-mcp-bridge-path",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "tmax-root",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trace-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt--format",
+   "kind": "module",
+   "module": "editor/trt/assertions",
+   "keys": []
+  },
+  {
+   "name": "trt-coverage-enable",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-coverage-format-report",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-coverage-pct",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-coverage-reset",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-current-file",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-current-stats-ts",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-eval-source",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-exit-code-ts",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-failed-names",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-failed-tests",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-list-directory",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-lookup",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-now-ms",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-read-file",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-record",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-reset-store",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-results-json-ts",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-results-ts",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-test-dir",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "trt-value-to-string",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "truncate-display",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ts-capitalize-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ts-downcase-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ts-open-external",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ts-transpose-chars",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "ts-upcase-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "uncomment-region-lines",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "undo-begin",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "undo-commit",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "undo-get-status",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "undo-history-clear",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "undo-history-count",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "undo-history-push",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "untrace",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "vertico-annotation-segments-from-spans",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "vertico-candidate-segments",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "vertico-page-next",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "vertico-page-previous",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "vertico-row",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "vertico-rows-bulk",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "vertico-segments-from-spans",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "vertico-span-less-p",
+   "kind": "module",
+   "module": "editor/completion/vertico",
+   "keys": []
+  },
+  {
+   "name": "viewport-left-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "viewport-left-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "viewport-top-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "viewport-top-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-delete",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-enter-block-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "C-v"
+   ]
+  },
+  {
+   "name": "visual-enter-char-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "v"
+   ]
+  },
+  {
+   "name": "visual-enter-line-mode",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "V"
+   ]
+  },
+  {
+   "name": "visual-exit",
+   "kind": "typescript",
+   "module": null,
+   "keys": [
+    "Escape",
+    "v",
+    "V"
+   ]
+  },
+  {
+   "name": "visual-get-selection",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-lowercase",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-swap-endpoints",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-update-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-uppercase",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "visual-yank",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "which-key-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "which-key-bindings",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "which-key-disable",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "which-key-enable",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "which-key-prefix",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "which-key-timeout",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-balance",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-close",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-count",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-current",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-height",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-move-focus",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-next",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-prev",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-resize-height",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-resize-width",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-rotate",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-text-width",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "window-width",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-end-WORD",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-next",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-next-WORD",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-previous",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-previous-WORD",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-previous-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "word-previous-end-WORD",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-kill",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-list",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-load",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-move-window",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-new",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-rename",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-save",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "workspace-switch",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "write-file-content",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-chars",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-delete-store",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-line",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-pop-active",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-pop-reset",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-register-get",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-register-set",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-to-line-end",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "yank-word",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "zerop",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  }
+ ]
+}
