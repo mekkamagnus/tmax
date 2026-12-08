@@ -405,12 +405,14 @@ export function createDescribeOps(
   });
 
   // ── the scan of the forms (RFC-052, 6.4) ────────────────────────────────
-  /** One function the scan found, beside the environment of the module it is written in. */
-  type Scanned = ScannedCalls & { env?: TLispEnvironment };
+  /** One function the scan found, beside the environment its name is bound in: the environment of the module it
+   *  is written in, or the global environment for a function written outside every `defmodule` form. */
+  type Scanned = ScannedCalls & { env: TLispEnvironment };
 
-  /** The functions of every loaded module, from the revision the loader kept for it. The environment
-   *  of a module goes with the functions written inside its `defmodule` form; a function written in
-   *  the file outside that form is bound at the global scope and has none. In the order of the
+  /** The functions of every loaded module, from the revision the loader kept for it. A definition is
+   *  kept only while its name is bound to a function in the environment it was defined in (the
+   *  module's, or the global one for a function written outside every `defmodule` form): the scan
+   *  answers the last definition of a name, and the editor binds what runs. In the order of the
    *  modules, and of the forms. */
   const scanModules = (): Scanned[] => {
     const found: Scanned[] = [];
@@ -421,18 +423,23 @@ export function createDescribeOps(
       read.add(revision);
       const forms = access.parsedRevision(revision);
       if (!forms) continue;
-      for (const fn of scanCalls(forms)) found.push({ ...fn, env: record.name === fn.module ? record.env : undefined });
+      for (const fn of scanCalls(forms)) {
+        const env = fn.module === undefined ? access.globalEnv : record.name === fn.module ? record.env : undefined;
+        const value = env?.bindings.get(fn.name);
+        if (env && value?.type === "function") found.push({ ...fn, env });
+      }
     }
     return found;
   };
 
   /** What a call to NAME, written in the function FN, is: its value and its module. Inside its
-   *  module a bare name is what that module defines; elsewhere it is what the help describes; a
-   *  name that is neither has no module and no value. */
+   *  module a bare name is what that module binds it to; elsewhere it is what the help describes.
+   *  A name that is bound to anything but a function has no module and no value: it reaches no
+   *  function, and no other binding of that name is taken in its place. */
   const callTarget = (fn: Scanned, name: string): ResolvedCallable => {
-    const own = fn.env?.bindings.get(name);
-    if (own !== undefined) return { value: own, moduleName: fn.module };
-    return access.resolveDefined(name) ?? { value: createNil() };
+    const own = fn.env.bindings.get(name);
+    const target = own !== undefined ? { value: own, moduleName: fn.module } : access.resolveDefined(name);
+    return target?.value.type === "function" ? target : { value: createNil() };
   };
   const pair = (name: string, module: string | undefined): TLispValue =>
     createList([createString(name), module === undefined ? createNil() : createString(module)]);
@@ -463,8 +470,9 @@ export function createDescribeOps(
     const fn = described(args[0]!.value as string);
     if (!fn) return Either.right(createNil());
     if (!fn.body) return Either.right(createList([]));
-    // the last definition of a name in a module is the one that runs
-    const found = scanModules().filter((entry) => entry.name === fn.shortName && entry.module === fn.module).at(-1);
+    // nil when the definition that runs is not one a loaded module holds (the scan answers the last
+    // definition of a name, and only while it is the one bound)
+    const found = scanModules().find((entry) => entry.name === fn.shortName && entry.module === fn.module);
     if (!found) return Either.right(createNil());
     return Either.right(createList(found.calls.map((name) => {
       const target = callTarget(found, name);

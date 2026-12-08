@@ -124,8 +124,9 @@ class BodyWalk {
 
 /**
  * The functions of parsed forms and what each of them calls. A function is a `defun` form whose
- * name is a symbol, written anywhere in the forms except inside a `quote` or a `defmacro`. Its
- * calls are the heads of the lists of its body that are symbols, when the symbol is neither a
+ * name is a symbol, written anywhere in the forms except inside a `quote`, a `defmacro` or a
+ * `defun` whose name is no symbol. When a module defines a name more than once, only the last
+ * definition is answered: it is the one that runs. Its calls are the heads of the lists of its body that are symbols, when the symbol is neither a
  * special form nor a parameter of the function or of a lambda in its body, and the first
  * argument of a `funcall` when it is a string. The docstring and the `(interactive)` that begins
  * the body are not walked, as the evaluator does not evaluate them.
@@ -133,6 +134,9 @@ class BodyWalk {
 export function scanCalls(forms: TLispValue[]): ScannedCalls[] {
   const found: ScannedCalls[] = [];
   const scanDefun = (els: TLispValue[], module: string | undefined): void => {
+    // the one place that admits a definition: a `defun` whose name is no symbol defines nothing
+    const name = symbolName(els[1]);
+    if (name === undefined) return;
     const params = els[2];
     const bodyStart = els[3]?.type === "string" && els.length > 4 ? 4 : 3;
     const body = els.slice(bodyStart);
@@ -140,7 +144,7 @@ export function scanCalls(forms: TLispValue[]): ScannedCalls[] {
     const formsOfBody = isInteractive(body[0]) ? body.slice(1) : body;
     const walk = new BodyWalk(params, (nested) => scanDefun(nested, module));
     walk.walkAll(formsOfBody);
-    found.push({ name: els[1]!.value as string, ...(module !== undefined ? { module } : {}), calls: walk.calls });
+    found.push({ name, ...(module !== undefined ? { module } : {}), calls: walk.calls });
   };
   const visit = (node: TLispValue | undefined, module: string | undefined): void => {
     const els = cells(node);
@@ -151,12 +155,13 @@ export function scanCalls(forms: TLispValue[]): ScannedCalls[] {
       return;
     }
     if (head === "quote" || head === "quasiquote" || head === "defmacro") return;
-    if (head === "defun" && symbolName(els[1]) !== undefined) {
+    if (head === "defun") {
       scanDefun(els, module);
       return;
     }
     for (const form of els) visit(form, module);
   };
   for (const form of forms) visit(form, undefined);
-  return found;
+  // the last definition of a name in a module is the one that runs
+  return found.filter((fn, i) => !found.some((later, j) => j > i && later.name === fn.name && later.module === fn.module));
 }
