@@ -65,14 +65,11 @@ class BodyWalk {
     }
     const rest = els.slice(1);
     switch (head) {
-      // what these forms hold is data, a name or a string: none of it is a call
+      // what these forms hold is data, or a module and its names: none of it is a call
       case "quote":
       case "quasiquote":
       case "unquote":
       case "unquote-splicing":
-      case "provide":
-      case "featurep":
-      case "require":
       case "require-module":
       // the body of a macro written inside a function runs when the macro expands, not with the function
       case "defmacro":

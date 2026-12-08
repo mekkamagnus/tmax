@@ -168,22 +168,20 @@ Enter on it opens the page of that function, and as it is otherwise."
 one name a line. PAIRS is what `help-callees` or `help-callers` answers: each name with the module
 of the function it reaches. WHEN-NONE is written under the title when PAIRS is an empty list,
 as the page of a function of TypeScript asks; without WHEN-NONE an empty list is no section.
-Empty string when PAIRS is nil, and when PAIRS is an empty list and WHEN-NONE is nil."
-  (if (nilp pairs)
-    ""
-    ;; the call is written in the module: `help-call-name` is known here only (a name given to
-    ;; mapcar as a string is looked up from the outside)
-    (let ((lines (mapcar (lambda (pair) (help-call-name pair)) pairs)))
-      ;; a section with no name is not written, unless WHEN-NONE says what that means
-      (if (and (= (length lines) 0) (nilp when-none))
-        ""
-        (concat "\n\n— " title " —\n"
-              (if (= (length lines) 0)
-                when-none
-                (concat (format "%d" (length lines))
-                        (if (= (length lines) 1) " name" " names")
-                        "\n"
-                        (string-join "\n" lines))))))))
+PAIRS is never nil: the page asks for its sections only for a function it describes."
+  ;; the call is written in the module: `help-call-name` is known here only (a name given to
+  ;; mapcar as a string is looked up from the outside)
+  (let ((lines (mapcar (lambda (pair) (help-call-name pair)) pairs)))
+    ;; a section with no name is not written, unless WHEN-NONE says what that means
+    (if (and (= (length lines) 0) (nilp when-none))
+      ""
+      (concat "\n\n— " title " —\n"
+            (if (= (length lines) 0)
+              when-none
+              (concat (format "%d" (length lines))
+                      (if (= (length lines) 1) " name" " names")
+                      "\n"
+                      (string-join "\n" lines)))))))
 
 (defun help-function-text (name)
   "Return the text of the page of the function NAME: its signature, its
