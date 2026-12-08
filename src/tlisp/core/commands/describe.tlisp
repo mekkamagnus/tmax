@@ -144,21 +144,23 @@ is nil or empty."
 ;; Two sections of the page of a function, in the place the list of the modules that mention the
 ;; name had: what it calls and what calls it, from a scan of the forms of the loaded modules
 ;; (`help-callees`, `help-callers`). One name a line: Tab reaches each. A name is in brackets when
-;; Enter on it opens the page of that function: the help describes it, as the function of the
-;; module the scan reached, and a reference in brackets can hold its name (letters, digits and
-;; hyphens). Any other name is plain text.
+;; Enter on it opens the page of the function every call of that name reaches (`help-call-name`),
+;; and a reference in brackets can hold its name (letters, digits and hyphens). Any other name is
+;; plain text.
 
 (defun help-call-name (pair)
-  "Return the name of PAIR (a name and the module of the function it reaches) in brackets when
-Enter on it opens the page of that function, and as it is otherwise."
+  "Return the name of PAIR in brackets when Enter on it opens the page of the function every call
+of that name reaches, and as it is otherwise. PAIR is (name module described), what `help-callees`
+or `help-callers` answers: DESCRIBED is t when each call reaches the function the help describes
+by NAME; then the page of NAME is the page of the function that is called. Two equal modules
+say nothing: a name bound to a number in a module, and the function of TypeScript of the same
+name, have both no module, and the call reaches only the number."
   (let* ((name (nth 0 pair))
-         (module (nth 1 pair))
-         (data (describe-function-data name))
+         (reached (nth 2 pair))
          ;; the pattern `help-scan-references` reads: a name of letters, digits and hyphens. `ok`
          ;; of the answer says that the pattern reads, not that it matched: the matches are counted.
          (found (string-match-spans-all "^[a-zA-Z][-a-zA-Z0-9]*$" name)))
-    (if (and data
-             (equal (hashmap-get data "module") module)
+    (if (and reached
              (> (length (hashmap-get found "matches")) 0))
       (concat "[" name "]")
       name)))
@@ -166,7 +168,8 @@ Enter on it opens the page of that function, and as it is otherwise."
 (defun help-names-section (title pairs &optional when-none)
   "Format a titled section of names (RFC-052, 6.4): the number of its names under the title, then
 one name a line. PAIRS is what `help-callees` or `help-callers` answers: each name with the module
-of the function it reaches. WHEN-NONE is written under the title when PAIRS is an empty list,
+of the function it reaches, and whether each call reaches the function the help describes by
+that name. WHEN-NONE is written under the title when PAIRS is an empty list,
 as the page of a function of TypeScript asks; without WHEN-NONE an empty list is no section.
 PAIRS is never nil: the page asks for its sections only for a function it describes."
   ;; the call is written in the module: `help-call-name` is known here only (a name given to

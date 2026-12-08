@@ -307,7 +307,7 @@ export function createDescribeOps(
   // ── the scan of the forms (RFC-052, 6.4) ────────────────────────────────
   /** One function the scan found, beside the environment its name is bound in: the environment of the module it
    *  is written in, or the global environment for a function written outside every `defmodule` form. */
-  type Scanned = ScannedCalls & { env: TLispEnvironment };
+  type Scanned = ScannedCalls & { env: TLispEnvironment; value: TLispValue };
 
   /** The functions of every loaded module, from the revision the loader kept for it. A definition is
    *  kept only while it is the one that runs: its name is bound, in the environment it was defined
@@ -326,7 +326,7 @@ export function createDescribeOps(
       for (const fn of scanCalls(forms)) {
         const env = fn.module === undefined ? access.globalEnv : record.name === fn.module ? record.env : undefined;
         const value = env?.bindings.get(fn.name) as TLispFunction | undefined;
-        if (env && value?.type === "function" && value.name === fn.name && value.definitionLocation?.source === revision) found.push({ ...fn, env });
+        if (env && value?.type === "function" && value.name === fn.name && value.definitionLocation?.source === revision) found.push({ ...fn, env, value });
       }
     }
     return found;
@@ -355,28 +355,40 @@ export function createDescribeOps(
     return { value: record.env.lookup(imported.symbol) ?? createNil(), moduleName: imported.moduleName };
   };
 
-  /** What a call to NAME, written in the function FN, reaches: its value and its module, read as the
-   *  evaluator reads the symbol from the environment of FN. A bare name that a `:import` brought in is
-   *  that import; then what the environment binds (the module's own binding, or the chain up to the
-   *  global environment); a name bound to anything but a function reaches no function. A name no
-   *  environment binds is what a command reaches by that name (the public name of a module, or the one
-   *  module that exports it); an alias names the export of its module. What the help can describe by
-   *  other ways (a function only its module defines, from outside it) is not reached by a call. A name
-   *  that reaches no function has no module and no value. */
-  const callTarget = (fn: Scanned, name: string): ResolvedCallable => {
+  /** What the calls to NAME in the function FN reach, one a way of calling: a symbol in the head of a
+   *  list is read from the environment of FN, as the evaluator reads it; a string given to `funcall` is a
+   *  callback, read as `funcall` reads one (`src/tlisp/stdlib.ts`): from the global environment, the public
+   *  name of a module, the one module that exports it. What only the help can describe is not reached.
+   *  A name bound to anything but a function reaches no function, and no other binding of that name
+   *  is taken in its place: such a call is answered with a value that is nil. */
+  const callTargets = (fn: Scanned, name: string): ResolvedCallable[] => {
     const slash = name.indexOf("/");
-    const imported = slash > 0 ? undefined : importedAs(fn.env, name);
-    const own = imported ? undefined : fn.env.bindings.get(name);
-    const target: ResolvedCallable | undefined = imported
-      ? fromImport(imported)
-      : own !== undefined
-        ? { value: own, moduleName: fn.module }
-        : access.resolveCallable(name) ?? (slash > 0 ? fromImport(importedAs(fn.env, name)) : undefined);
-    return target?.value.type === "function" ? target : { value: createNil() };
+    const targets: ResolvedCallable[] = [];
+    if (fn.heads.includes(name)) {
+      const imported = slash > 0 ? undefined : importedAs(fn.env, name);
+      const own = imported ? undefined : fn.env.bindings.get(name);
+      const target = imported
+        ? fromImport(imported)
+        : own !== undefined
+          ? { value: own, moduleName: fn.module }
+          : access.resolveCallable(name) ?? (slash > 0 ? fromImport(importedAs(fn.env, name)) : undefined);
+      targets.push(target ?? { value: createNil() });
+    }
+    if (fn.strings.includes(name)) targets.push(access.resolveCallable(name) ?? { value: createNil() });
+    return targets;
   };
 
-  const pair = (name: string, module: string | undefined): TLispValue =>
-    createList([createString(name), module === undefined ? createNil() : createString(module)]);
+  /** A name of a page with its module and whether it is the function the help describes by that name:
+   *  (NAME MODULE DESCRIBED). TARGETS are what the calls of that name reach. MODULE is the module of the one
+   *  function they all reach, or nil when they reach nothing, or more than one function. DESCRIBED is t when
+   *  every call reaches the function the help describes by NAME: then Enter on the name opens the page of
+   *  the function that is called. Two equal modules, two nil modules too, do not say so: identity does. */
+  const triple = (name: string, targets: ResolvedCallable[]): TLispValue => {
+    const described = describedValue(name);
+    const one = targets.length > 0 && targets.every((target) => target.value.type === "function") && targets.every((target) => target.moduleName === targets[0]!.moduleName);
+    const same = described !== undefined && targets.length > 0 && targets.every((target) => target.value === described);
+    return createList([createString(name), one && targets[0]!.moduleName !== undefined ? createString(targets[0]!.moduleName) : createNil(), createBoolean(same)]);
+  };
 
   /** The function NAME as the help describes it (decision 8): undefined when it is no function.
    *  `body` is false for a function of TypeScript, which has no body in T-Lisp (`bodyEval` is
@@ -389,7 +401,9 @@ export function createDescribeOps(
     return { value, body: fn.bodyEval !== undefined, module: resolved.moduleName, shortName: fn.name ?? name };
   };
 
-  // ── help-callees (NAME) → list of (name module) | nil ──────────────────
+  /** The function NAME as the help describes it (decision 8), undefined when it is no function. */
+  const describedValue = (name: string): TLispValue | undefined => described(name)?.value;
+  // ── help-callees (NAME) → list of (name module described) | nil ─────────
   // What the function NAME calls, in the order of the first appearance in its body (RFC-052,
   // 6.4). nil for a name the help cannot describe, and for a function of T-Lisp whose definition
   // no loaded module holds (nothing is known of what it calls); an empty list for a function of
@@ -408,13 +422,10 @@ export function createDescribeOps(
     // definition of a name, and only while it is the one bound)
     const found = scanModules().find((entry) => entry.name === fn.shortName && entry.module === fn.module);
     if (!found) return Either.right(createNil());
-    return Either.right(createList(found.calls.map((name) => {
-      const target = callTarget(found, name);
-      return pair(name, target.moduleName);
-    })));
+    return Either.right(createList(found.calls.map((name) => triple(name, callTargets(found, name)))));
   });
 
-  // ── help-callers (NAME) → list of (name module) | nil ──────────────────
+  // ── help-callers (NAME) → list of (name module described) | nil ─────────
   // The functions that call the function NAME, in the order of the scan (RFC-052, 6.4): each
   // function of a loaded module whose body calls the same function value. nil for a name the
   // help cannot describe. A function defined in no loaded module is never a caller here.
@@ -426,8 +437,8 @@ export function createDescribeOps(
 
     const fn = described(args[0]!.value as string);
     if (!fn) return Either.right(createNil());
-    const callers = scanModules().filter((entry) => entry.calls.some((name) => callTarget(entry, name).value === fn.value));
-    return Either.right(createList(callers.map((entry) => pair(entry.name, entry.module))));
+    const callers = scanModules().filter((entry) => entry.calls.some((name) => callTargets(entry, name).some((target) => target.value === fn.value)));
+    return Either.right(createList(callers.map((entry) => triple(entry.name, [{ value: entry.value, moduleName: entry.module }]))));
   });
 
   // ── describe-mode-data (&optional mode) → hashmap ─────────────────────
