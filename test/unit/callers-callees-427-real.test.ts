@@ -75,7 +75,7 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
       const sent = raw.slice(since);
       const frames = sent.split(CLEAR_SCREEN).map((f) => f.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, ""));
       const held = frames.findIndex((f) => predicate(f) !== null);
-      throw new Error(`${(error as Error).message}. The client sent ${sent.length} characters in ${frames.length} frames since then; a frame holds the text waited for: ${held < 0 ? "NONE" : `frame ${held} of ${frames.length}, with a mode line: ${MODE_LINE.test(frames[held]!)}`}; the last frame:\n${frames.at(-1)!.slice(0, 1500)}\n[end of the last frame]`);
+      throw new Error(`${(error as Error).message}. The client sent ${sent.length} characters in ${frames.length} frames since then; a frame holds the text waited for: ${held < 0 ? "NONE" : `frame ${held} of ${frames.length}, with a mode line: ${MODE_LINE.test(frames[held]!)}`}; the last frame:\n${frames.at(-1)!.slice(0, 1500)}\n[end of the last frame]\nand the daemon answers: ${await evalOnDaemon("(list (buffer-current) (editor-mode) (cursor-line) (major-mode-get))")}`);
     }
     return seen;
   };
@@ -179,6 +179,9 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
     tuiHandle.onOutput((data: string) => { if (mine === epoch) raw += data; });
     tuiHandle.onExit(() => { ended = true; });
     await waitForFrame(() => "", "the first frame of the client", 0);
+    // the daemon loads the bindings of the editor after it answers: a key sent before they are loaded meets the
+    // fallback keys, and SPC h f opens nothing (the fourth run of the full suite of this issue, both tests)
+    await waitFor(async () => (await evalOnDaemon('(if (describe-function-data "editor-handle-space") t nil)')) === "true", "the bindings of the editor on the daemon", 60_000);
     await sleep(1500); // the client draws its first frame BEFORE it attaches its key listener
   };
 
