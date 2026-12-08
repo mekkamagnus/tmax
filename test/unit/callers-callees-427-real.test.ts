@@ -168,16 +168,33 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
     await sleep(1500); // the client draws its first frame BEFORE it attaches its key listener
   };
 
-  test("THE PROOF: SPC h f shows a page with Calls and Called by; Tab walks the names; Enter opens the page of a name only its module defines; l comes back", async () => {
-    await evalOnDaemon('(require-module "p427-real")');
-    await startClient();
+  /** `SPC h f`, a name typed a key at a time, Enter: the page of the function is in the buffer of the daemon and
+   *  on the screen of the client. Under the load of the full suite a name and its Enter written at once reached the
+   *  prompt before the prompt read them (the first full suite of this issue): each key has its pause, and the page is
+   *  first read on the daemon, then waited for on the screen. */
+  const describeOnClient = async (name: string): Promise<string> => {
     let since = raw.length;
     tuiHandle!.write(" hf"); // SPC h f
     await waitForFrame((text) => (text.includes("Describe function: ") ? text : null), "the prompt on the screen", since);
+    await sleep(800);
     since = raw.length;
-    tuiHandle!.write("p427-real-entry\r");
+    for (const key of name) {
+      tuiHandle!.write(key);
+      await sleep(60);
+    }
+    await sleep(800);
+    tuiHandle!.write("\r");
+    await waitFor(async () => (await evalOnDaemon("(buffer-current)")) === "*Help*" && (await evalOnDaemon("(buffer-line 0)")) === `Function: ${name}`, `the page of ${name} in the buffer of the daemon`, 60_000);
+    return waitForFrame((text) => (text.includes(`Function: ${name}`) ? text : null), `the page of ${name} on the screen`, since);
+  };
+
+  test("THE PROOF: SPC h f shows a page with Calls and Called by; Tab walks the names; Enter opens the page of a name only its module defines; l comes back", async () => {
+    await evalOnDaemon('(require-module "p427-real")');
+    await startClient();
     // the window has 24 rows: the title of the page and the title of the section Calls are on the first screen
-    await waitForFrame((text) => (text.includes("Function: p427-real-entry") && text.includes("— Calls —") ? text : null), "the page and its section Calls on the screen", since);
+    const page = await describeOnClient("p427-real-entry");
+    expect(page).toContain("— Calls —");
+    let since = raw.length;
     const { lines, calls, calledBy } = await sectionsOnDaemon();
     expect(lines[0]).toBe("Function: p427-real-entry");
     // the pairs of the let are not calls; the name no function reaches is plain
@@ -202,13 +219,7 @@ describe("#427 — the real path: the terminal client in a pseudo-terminal of 80
 
   test("a function of TypeScript (concat): its Calls section says so, on the screen and in the buffer; its callers are listed", async () => {
     await startClient();
-    let since = raw.length;
-    tuiHandle!.write(" hf"); // SPC h f
-    await waitForFrame((text) => (text.includes("Describe function: ") ? text : null), "the prompt on the screen", since);
-    since = raw.length;
-    tuiHandle!.write("concat\r");
-    await waitForFrame((text) => (text.includes("Function: concat") ? text : null), "the page of concat on the screen", since);
-    const shown = await waitForFrame((text) => (text.includes("It is a function of TypeScript: it has no body in T-Lisp.") ? text : null), "the sentence of the Calls section on the screen", since);
+    const shown = await describeOnClient("concat");
     expect(shown).toContain("— Calls —");
     const { calls, calledBy } = await sectionsOnDaemon();
     expect(calls).toEqual(["It is a function of TypeScript: it has no body in T-Lisp."]);
