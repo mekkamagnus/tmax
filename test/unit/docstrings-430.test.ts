@@ -25,7 +25,7 @@ const MAIN = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430
 /** The twelve categories of the table on `main` (the record of #429). */
 const CATEGORIES_OF_MAIN = (JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-429/callables-of-main.json"), "utf8")) as { categories: string[] }).categories;
 /** The categories each piece adds to the table, as its spec names them. */
-/** The names of the 1669 callables of a daemon of `main` (`GRADE/430/population-before-all.tsv`): a related name must be one of them or of the editor of the tests. */
+/** The names of the 1673 callables of a daemon of `main` `0c774211` (`GRADE/430/p1b/population-before-main.tsv`): a related name must be one of them or of the editor of the tests. */
 const DAEMON_OF_MAIN = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/callables-of-main.json"), "utf8")) as string[];
 const CATS = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/categories.json"), "utf8")) as Record<string, string[]>;
 const NONE = "No documentation available";
@@ -80,10 +80,10 @@ describe("SPEC-430 S-1: M9, in the editor of the tests", () => {
     expect({ of419Empty: OF_419.every((name) => empty.includes(name)), of419InAPiece: OF_419.some((name) => DOCUMENTED.includes(name)) }).toEqual({ of419Empty: true, of419InAPiece: false });
   }, 60_000);
 
-  test("the fixtures say what main said: 729 names in the editor of the tests, 767 on the daemon (84 of a module, 683 of TypeScript, 2 commands), and no name twice in the pieces", () => {
-    expect({ fixture: MAIN.fixture.length }).toEqual({ fixture: 729 });
-    expect({ daemon: MAIN.daemon.length }).toEqual({ daemon: 767 });
-    expect(MAIN.daemon.reduce((count, entry) => ({ module: count.module + (entry.kind === "module" ? 1 : 0), typescript: count.typescript + (entry.kind === "typescript" ? 1 : 0) }), { module: 0, typescript: 0 })).toEqual({ module: 84, typescript: 683 });
+  test("the fixtures say what main said: 731 names in the editor of the tests, 769 on the daemon (84 of a module, 685 of TypeScript, 2 commands), and no name twice in the pieces", () => {
+    expect({ fixture: MAIN.fixture.length }).toEqual({ fixture: 731 });
+    expect({ daemon: MAIN.daemon.length }).toEqual({ daemon: 769 });
+    expect(MAIN.daemon.reduce((count, entry) => ({ module: count.module + (entry.kind === "module" ? 1 : 0), typescript: count.typescript + (entry.kind === "typescript" ? 1 : 0) }), { module: 0, typescript: 0 })).toEqual({ module: 84, typescript: 685 });
     expect({ twice: DOCUMENTED.filter((name, i, all) => all.indexOf(name) !== i), outside: DOCUMENTED.filter((name) => !OF_MAIN.has(name)), of419: DOCUMENTED.filter((name) => OF_419.includes(name)) }).toEqual({ twice: [], outside: [], of419: [] });
   });
 });

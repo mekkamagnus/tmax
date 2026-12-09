@@ -59,6 +59,7 @@
   "buffer-get-line-indent",
   "buffer-get-range",
   "buffer-insert-at-position",
+  "buffer-languages",
   "buffer-line",
   "buffer-line-count",
   "buffer-line-matches",
@@ -71,6 +72,7 @@
   "buffer-scan-backward-from",
   "buffer-scan-forward-from",
   "buffer-set-face",
+  "buffer-set-languages",
   "buffer-set-line-indent",
   "buffer-set-read-only",
   "buffer-sexp-before-point",
@@ -1086,6 +1088,12 @@
    "keys": []
   },
   {
+   "name": "buffer-languages",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
    "name": "buffer-line",
    "kind": "typescript",
    "module": null,
@@ -1153,6 +1161,12 @@
   },
   {
    "name": "buffer-set-face",
+   "kind": "typescript",
+   "module": null,
+   "keys": []
+  },
+  {
+   "name": "buffer-set-languages",
    "kind": "typescript",
    "module": null,
    "keys": []

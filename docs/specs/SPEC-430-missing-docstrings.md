@@ -8,7 +8,7 @@ And its measure:
 
 > Every landed docstring is true to its function: one check by a second reader that reads the code and the tests, before it lands. A wrong docstring is worse than none.
 
-Every number of section 2 is from `main` at `790e6579`, read on 2026-12-09 by two scripts behind the guard: `GRADE/430/evidence/population.ts` on a private daemon of the binary of `main` (`GRADE/430/population-before-3.log`) and `GRADE/430/probe.test.ts` in the editor of the tests (`GRADE/430/probe-main-2.log`). The names are kept in `test/fixtures/help-430/without-docstring-of-main.json`.
+Every number of section 2 was read first on `main` at `790e6579` (2026-12-09), then again on `main` at `0c774211` (2026-12-10), when piece 1 was put on the main of that moment. The table gives the numbers of `0c774211`. The whole difference between the two readings is the two callables that piece 2 of #423 added, `buffer-languages` and `buffer-set-languages`: both functions of TypeScript, bound to no key, so piece 1 is still 38 names. Two scripts behind the guard read the numbers: `GRADE/430/p1b/evidence/population.ts` on a private daemon of the binary of `main` (`GRADE/430/p1b/population-before-main-1.log`) and `GRADE/430/p1b/probe.test.ts` in the editor of the tests, on the code of `main` (`GRADE/430/p1b/probe-main-1.log`). `GRADE/430/p1b/tools/make-fixture.py` writes what they read into `test/fixtures/help-430/without-docstring-of-main.json` and `test/fixtures/help-430/callables-of-main.json`; given the two readings of 2026-12-09, it writes the two files of that day byte for byte.
 
 ## 1. Goal
 
@@ -16,12 +16,12 @@ The call `(callable-command-details)` lists no name whose `documentation` is emp
 
 ## 2. What happens today
 
-| The count on `main` `790e6579` | On the daemon | In the editor of the tests |
+| The count on `main` `0c774211` | On the daemon | In the editor of the tests |
 |---|---|---|
-| Callables in `(callable-command-details)` | 1669 | 1559 |
-| Callables whose `documentation` is empty | 767 | 729 |
+| Callables in `(callable-command-details)` | 1673 | 1563 |
+| Callables whose `documentation` is empty | 769 | 731 |
 | … of a module (15 modules) | 84 | 83 |
-| … of TypeScript | 683 | 646 |
+| … of TypeScript | 685 | 648 |
 | … bound to a key: by the bare cell `(name)`, or named in a form that a key runs | 11 by a cell, 40 in all | the same 40 |
 | … that are commands | 2 | 2 |
 
@@ -56,13 +56,13 @@ The second reader is an agent in a context of its own, on the same model as the 
 
 ### 3.4 The order, and the pieces
 
-Decision 5 gives the order: those bound to a key first, then module by module, in the order of the list of M-x. The phase is 767 docstrings: too many for one reading by the grader (the grader stops at about 60 000 tokens). So it is landed in pieces that each mean something on their own, each with its own count of ten rounds and its own landing at 9, by the rule of the user for every grading loop (docs/learnings.md, "two rules of the user for every grading loop"). The first piece is on the branch `issue-430`; each next one is on `issue-430-p<k>` from the `main` of that moment.
+Decision 5 gives the order: those bound to a key first, then module by module, in the order of the list of M-x. The phase is 769 docstrings on `main` `0c774211` (767 on `790e6579`): too many for one reading by the grader (the grader stops at about 60 000 tokens). So it is landed in pieces that each mean something on their own, each with its own count of ten rounds and its own landing at 9, by the rule of the user for every grading loop (docs/learnings.md, "two rules of the user for every grading loop"). The first piece is on the branch `issue-430-p1b` (the commits of `issue-430` on the `main` of 2026-12-10); each next one is on `issue-430-p<k>` from the `main` of that moment.
 
 | The piece | What it holds | The names | Its branch |
 |---|---|---|---|
-| 1 | Every callable bound to a key, by a cell or by a form. Functions of TypeScript. | 38 | `issue-430` |
+| 1 | Every callable bound to a key, by a cell or by a form. Functions of TypeScript. | 38 | `issue-430`, then `issue-430-p1b` |
 | 2 and the next | The functions of the modules, module by module, in the order of the first appearance of the module in the list of M-x. | 84 | `issue-430-p2`, … |
-| then | The other functions of TypeScript, by the file that defines them, in pieces of about 130. | 645 | `issue-430-p<k>` |
+| then | The other functions of TypeScript, by the file that defines them, in pieces of about 130. | 647 | `issue-430-p<k>` |
 
 The two names of #419 are in none of them (decision 9): after the last piece M9 reads 2, not 0.
 
@@ -70,12 +70,12 @@ The two names of #419 are in none of them (decision 9): after the last piece M9 
 
 Each criterion is a test in `test/unit/docstrings-430.test.ts` unless it says otherwise. `PIECES` is `test/fixtures/help-430/pieces.json`: the names of each piece, as they are written. `MAIN` is `test/fixtures/help-430/without-docstring-of-main.json`.
 
-- **S-1 M9, in the editor of the tests.** The callables of `(callable-command-details)` whose `documentation` is empty are exactly: the 729 names of `MAIN.fixture`, less every name of `PIECES`. So no piece documents a name outside the population, and no name of the population is left out; after the last piece the two names of #419 remain, and they alone (`MAIN.fixture` is in `without-docstring-of-main.json`).
+- **S-1 M9, in the editor of the tests.** The callables of `(callable-command-details)` whose `documentation` is empty are exactly: the 731 names of `MAIN.fixture`, less every name of `PIECES`. So no piece documents a name outside the population, and no name of the population is left out; after the last piece the two names of #419 remain, and they alone (`MAIN.fixture` is in `without-docstring-of-main.json`).
 - **S-2 Each name of a piece has its line, and the list and the page agree.** For each name of `PIECES`: `documentation` of the list is not empty, has one line, and ends with a period; it is the first line of `docstring` of `(describe-function-data "name")`, and that page does not say `No documentation available`. For a function of a module: the page says `from module <its module>`, so the page is that function's. For a function of TypeScript: the page says no module.
 - **S-3 An entry of the table for each function of TypeScript.** For each name of `PIECES` that is a function of TypeScript: `getDocumentation` answers an entry; its `name` is the name; its `category` is one of the categories of the table, which are the twelve of `main` and the ones the pieces add (`test/fixtures/help-430/categories.json`) and no other; its `signature` begins with `(<name>` and ends with `)`; its `description` is one line that ends with a period; every example reads as one form, a list whose first element is the symbol of the name (read by the parser, never evaluated); every name of `related` is a callable of a daemon of `main` (`test/fixtures/help-430/callables-of-main.json`) or of the editor of the tests, is not the name of its own entry, and is written once; its `type` is `function`.
 - **S-2 The limit, by decision 7 of RFC-052.** A function defined again under the name of a piece shows the docstring of the new definition in the list and on the page, and the page keeps the block of the table (its description, its examples, its related names) under that docstring; defined again without a docstring, it shows the description of the table in both. That is the page of every name of the table on `main` (`describe-function-data`, `describe-ops.ts`), not a path of this issue: the test pins it with one name of the piece and with the names that were in the table before.
 - **S-4 The keys.** For each name of `PIECES` bound to a key by the bare cell `(name)`: the entry of that key in `describe-mode-data` of its mode is the description of the name, and the page of that mode has the line `KEY  →  [(name)]  ; description`. The pages of the modes of the tests of #424, #425 and #428 differ from their record of `main` in these entries and in nothing else (`test/helpers/help-pages-430.ts` names each key).
-- **S-5 The measure on a daemon, recorded.** `GRADE/430/evidence/population.ts` on a private daemon of the build of the piece: the callables whose `documentation` is empty are `767` less the names of `PIECES`; after the last piece, the two names of #419 and no other. With the same call on the binary of `main`: 767 (the "before").
+- **S-5 The measure on a daemon, recorded.** `GRADE/430/evidence/population.ts` on a private daemon of the build of the piece: the callables whose `documentation` is empty are `769` less the names of `PIECES`; after the last piece, the two names of #419 and no other. With the same call on the binary of `main`: 769 (the "before").
 - **S-6 The record of the checks.** `python3 GRADE/430/tools/piece.py final <piece> <batch>` answers 0 for each batch, and `python3 GRADE/430/tools/piece.py record <piece>` answers 0: every name of the piece has a final entry whose last verdict is `true` by a reader whose label is not the label of the writer of the text it read, each sentence is `true`, the tests read are named or their absence is said; and the table says what the final files say. What the scripts do not prove is in 3.3.
 - **S-7 The probes.** Every probe of a piece was evaluated behind the guard, one run a file (`GRADE/430/probes-<piece>-<n>.test.ts`, its log `GRADE/430/probes-p<n>.log`, its answers `probes-<piece>-<n>.out`). The tab read each answer against the expectation of its probe and the description of its name: its verdict is `GRADE/430/checks/<piece>/probes.verdict.json`, one line a probe. A probe that cannot be evaluated without touching the machine (a process, the network, a file outside the private folder) is not proposed; the file names those and says why.
 
@@ -106,7 +106,7 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 - `page-down`, `page-up` and their halves move the cursor and never the viewport, although their comments say scroll.
 - The fold primitives do not check the type of their argument; `fold-is-collapsed` answers the boolean `false`, not `nil`.
 - `error` with one string puts the double quotes of the string in its message.
-- An entry that was there before this phase is wrong: `buffer-create` is said to take an optional argument, and the primitive requires one. This phase checks the docstrings it writes, not the 902 that were there (1669 callables less 767).
+- An entry that was there before this phase is wrong: `buffer-create` is said to take an optional argument, and the primitive requires one. This phase checks the docstrings it writes, not the 904 that were there (1673 callables less 769).
 
 ## 6. The record of the checks
 
@@ -169,5 +169,5 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 - **The block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
 - **The categories of the table.** The table has twelve today. A family of primitives that fits none of them (a string, a file, a process) gets a category of its own; each piece names the ones it adds. The categories are on the page of a function (`Category: …`) and in `documentation-by-category`. The names of the new categories are not decided by the user: the user may rename them.
 - **The two names of #419** (decision 9) stay without a line, so M9 reads 2 after the phase.
-- **The functions that no test names.** On `main`, 264 of the 767 are named by no file under `test/`. Their docstrings are checked against the code alone; the record of each piece says which they are. Whether tests are written for them is not decided here.
+- **The functions that no test names.** On `main` `0c774211`, 264 of the 769 are named by no file under `test/` (`GRADE/430/p1b/index-main-0c774211.log`, read on a clean export of `src` and `test`). Their docstrings are checked against the code alone; the record of each piece says which they are. Whether tests are written for them is not decided here.
 - **The five readers of a docstring that bypass the table** (on #429 and in SPEC-429, section 5): `apropos-command`, `apropos-documentation-search`, `describe-function-info`, `get-command-documentation`, `get-command-documentation-truncated` still answer for a function of TypeScript as they did. Not of #430.
