@@ -806,8 +806,9 @@ names is rejected.
 10.4 Formatting Output
 ======================
 
-The standalone runtime has the ‘format’ of Common Lisp.  The text of its
-control string is written as it is, except after a tilde:
+The standalone runtime has a ‘format’ with five directives of Common
+Lisp.  The text of its control string is written as it is, except after
+a tilde:
 
 ‘~a’
      The next argument as ‘princ’ writes a string: a string without its
@@ -841,17 +842,18 @@ read a percent sign.  The editor has no ‘format’ that reads a tilde: its
      (format t "x: ~d" 3)      ; Writes ‘x: 3’ and gives ‘nil’
 
  -- Function: format destination control-string &rest args
-     Format ARGS by the directives of the control string CONTROL-STRING.
-     DESTINATION ‘nil’ gives a string; DESTINATION ‘t’ writes the text
-     to the standard output, without a newline, and gives ‘nil’.  Any
-     other destination is an error.  Available in the standalone runtime
+     Format ARGS by five directives of the control string
+     CONTROL-STRING.  DESTINATION ‘nil’ gives a string; DESTINATION ‘t’
+     writes the text to the standard output, without a newline, and
+     gives ‘nil’.  The empty list ‘()’ gives a string too.  Any other
+     destination is an error.  Available in the standalone runtime
      profile.
 
  -- Function: prin1-to-string object
      Give, as a string, the text that ‘print’ writes for OBJECT, with
-     each string escaped as Common Lisp writes a string.  A list is
-     written element by element the same way.  Available in the
-     standalone runtime profile.
+     six characters of each string escaped as Common Lisp writes them.
+     A list is written element by element the same way.  Available in
+     the standalone runtime profile.
 
 
 File: tlisp.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
@@ -2340,40 +2342,40 @@ Node: Standard Library10529
 Node: Macro System20460
 Node: Tail Call Optimization21243
 Node: Standalone Runtime21925
-Node: Module System26578
-Node: Editor API --- Buffer28032
-Node: Editor API --- Cursor31222
-Node: Editor API --- Text Editing33312
-Node: Editor API --- Search34941
-Node: Editor API --- Visual36679
-Node: Editor API --- Text Objects37861
-Node: Editor API --- Kill Ring39101
-Node: Editor API --- Undo/Redo39958
-Node: Editor API --- Modes40554
-Node: Editor API --- Files41743
-Node: Editor API --- Key Bindings42675
-Node: Editor API --- Modules43041
-Node: Editor API --- Hooks44052
-Node: Editor API --- Loading44842
-Node: Editor API --- Syntax45757
-Node: Editor API --- Major Modes46696
-Node: Editor API --- Minor Modes48152
-Node: Editor API --- Plugins50375
-Node: Editor API --- Windows51344
-Node: Editor API --- Registers52139
-Node: Editor API --- LSP52938
-Node: Editor API --- Navigation54932
-Node: Editor API --- Count Prefix57158
-Node: Editor API --- Dired57611
-Node: Editor API --- Replace58330
-Node: Editor API --- Indent59150
-Node: Editor API --- Miscellaneous59775
-Node: Editor API --- AST60973
-Node: Editor API --- Clipboard63845
-Node: Editor API --- Terminal & Viewport64582
-Node: Editor API --- Browse URL65467
-Node: Testing Framework66251
-Node: Index67176
+Node: Module System26662
+Node: Editor API --- Buffer28116
+Node: Editor API --- Cursor31306
+Node: Editor API --- Text Editing33396
+Node: Editor API --- Search35025
+Node: Editor API --- Visual36763
+Node: Editor API --- Text Objects37945
+Node: Editor API --- Kill Ring39185
+Node: Editor API --- Undo/Redo40042
+Node: Editor API --- Modes40638
+Node: Editor API --- Files41827
+Node: Editor API --- Key Bindings42759
+Node: Editor API --- Modules43125
+Node: Editor API --- Hooks44136
+Node: Editor API --- Loading44926
+Node: Editor API --- Syntax45841
+Node: Editor API --- Major Modes46780
+Node: Editor API --- Minor Modes48236
+Node: Editor API --- Plugins50459
+Node: Editor API --- Windows51428
+Node: Editor API --- Registers52223
+Node: Editor API --- LSP53022
+Node: Editor API --- Navigation55016
+Node: Editor API --- Count Prefix57242
+Node: Editor API --- Dired57695
+Node: Editor API --- Replace58414
+Node: Editor API --- Indent59234
+Node: Editor API --- Miscellaneous59859
+Node: Editor API --- AST61057
+Node: Editor API --- Clipboard63929
+Node: Editor API --- Terminal & Viewport64666
+Node: Editor API --- Browse URL65551
+Node: Testing Framework66335
+Node: Index67260
 
 End Tag Table
 

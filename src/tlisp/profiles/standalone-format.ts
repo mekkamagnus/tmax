@@ -19,7 +19,7 @@ const evalError = (message: string, details?: Record<string, unknown>): AppError
   details,
 });
 
-/** How the reader writes each of the six characters it escapes after a backslash. */
+/** How the tokenizer of the reader writes each of the six characters it escapes in a string. */
 const ESCAPES: Record<string, string> = {
   "\\": "\\\\",
   '"': '\\"',
@@ -46,7 +46,7 @@ function prin1ToString(value: TLispValue): string {
  * (it reads `%s` and `%d`), bound in that same environment, and this `defun` would replace it.
  */
 export const STANDALONE_FORMAT_SOURCE = `
-;; The format of Common Lisp, for the standalone runtime.
+;; Five directives of the format of Common Lisp, for the standalone runtime.
 ;; Evaluated in the environment of the builtins when the standalone interpreter
 ;; is made (src/tlisp/profiles/standalone.ts): a script and a module both reach
 ;; it. The editor never loads this text: its own format reads %s and %d.
@@ -68,9 +68,9 @@ a decimal point; any other value as ~a writes it."
       (format--aesthetic value)))
 
 (defun format (destination control-string &rest args)
-  "Format ARGS by the directives of CONTROL-STRING, as the format of Common Lisp does, and give the text. DESTINATION nil gives a string; DESTINATION t writes the text to the standard output and gives nil. CONTROL-STRING is written as it is, except after a tilde: ~a writes the next argument as princ writes a string (a string without its quotes, a list element by element the same way, any other value as print writes it); ~s writes it as prin1-to-string does, a string between quotes with its escapes; ~d writes a number that is an integer without a decimal point, and any other argument as ~a does; ~% writes a newline; ~~ writes a tilde. The case of the letter is ignored. ~a, ~s and ~d take one argument each and the arguments left over are ignored. A missing argument, a tilde followed by any other character and a tilde at the end are errors. The format of the editor reads %s and %d: this one does not read a percent sign."
+  "Format ARGS by five directives of CONTROL-STRING, as the format of Common Lisp does. DESTINATION nil gives the text as a string; DESTINATION t writes the text to the standard output and gives nil. CONTROL-STRING is written as it is, except after a tilde: ~a writes the next argument as princ writes a string (a string without its quotes, a list element by element the same way, any other value as print writes it); ~s writes it as prin1-to-string does, a string between quotes with its escapes; ~d writes a number that is an integer without a decimal point, and any other argument as ~a does; ~% writes a newline; ~~ writes a tilde. The case of the letter is ignored. ~a, ~s and ~d take one argument each and the arguments left over are ignored. A missing argument, a tilde followed by any other character and a tilde at the end are errors. The format of the editor reads %s, %d and %%: this one does not read a percent sign."
   (unless (stringp control-string) (error "format requires a control string"))
-  (unless (or (null destination) (eq destination t)) (error "format: the destination is nil or t"))
+  (unless (or (null destination) (eq destination t)) (error "format: the destination is neither nil nor t"))
   (let ((index 0)      ; the character of the control string that is read
         (argument 0)   ; the next argument of ARGS
         (text ""))
@@ -119,7 +119,7 @@ export function registerStandaloneFormat(interpreter: TLispInterpreterImpl): voi
       if (args.length !== 1) return Either.left(evalError("prin1-to-string requires exactly 1 argument", { actual: args.length }));
       return Either.right(createString(prin1ToString(args[0]!)));
     },
-    "Give the text that print writes for OBJECT as a string, with each string escaped as Common Lisp writes a string: a double quote, a newline, a tab, a return and the escape character are written after a backslash, and a backslash as two. A list is written element by element the same way. Any other value is written as print writes it. The format of the standalone writes ~s with it. Available in the standalone runtime profile.",
+    "Give the text that print writes for OBJECT as a string, with six characters of each string escaped as Common Lisp writes them: a double quote, a newline, a tab, a return and the escape character are written after a backslash, and a backslash as two. A list is written element by element the same way. Any other value is written as print writes it. The format of the standalone writes ~s with it. Available in the standalone runtime profile.",
   );
   loadEmbeddedTlisp(interpreter, "standalone-format", STANDALONE_FORMAT_SOURCE);
 }

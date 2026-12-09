@@ -1014,8 +1014,9 @@ module names is rejected.
 @cindex format
 @cindex prin1-to-string
 
-The standalone runtime has the @code{format} of Common Lisp.  The text of
-its control string is written as it is, except after a tilde:
+The standalone runtime has a @code{format} with five directives of Common
+Lisp.  The text of its control string is written as it is, except after a
+tilde:
 
 @table @code
 @item ~a
@@ -1054,18 +1055,19 @@ sign.  The editor has no @code{format} that reads a tilde: its
 @end example
 
 @deffn Function format destination control-string &rest args
-Format @var{args} by the directives of the control string
+Format @var{args} by five directives of the control string
 @var{control-string}.  @var{destination} @code{nil} gives a string;
 @var{destination} @code{t} writes the text to the standard output,
-without a newline, and gives @code{nil}.  Any other destination is an
-error.  Available in the standalone runtime profile.
+without a newline, and gives @code{nil}.  The empty list @code{()} gives a
+string too.  Any other destination is an error.  Available in the
+standalone runtime profile.
 @end deffn
 
 @deffn Function prin1-to-string object
 Give, as a string, the text that @code{print} writes for @var{object},
-with each string escaped as Common Lisp writes a string.  A list is
-written element by element the same way.  Available in the standalone
-runtime profile.
+with six characters of each string escaped as Common Lisp writes them.
+A list is written element by element the same way.  Available in the
+standalone runtime profile.
 @end deffn
 
 @node Module System

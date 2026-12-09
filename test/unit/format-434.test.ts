@@ -98,8 +98,8 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     const { interpreter } = standalone();
     expect(text(interpreter, '(format nil "abc")')).toBe("abc");
     expect(text(interpreter, '(format nil "")')).toBe("");
-    expect(errorOf(interpreter, "(format)")).toContain("lambda expects");
-    expect(errorOf(interpreter, "(format nil)")).toContain("lambda expects");
+    expect(errorOf(interpreter, "(format)")).toBe("lambda expects at least 2 arguments, got 0");
+    expect(errorOf(interpreter, "(format nil)")).toBe("lambda expects at least 2 arguments, got 1");
   });
 
   test("S-2 ~a: a string without its quotes, a list element by element, any other value as print writes it", () => {
@@ -128,6 +128,13 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(text(interpreter, `(format nil "~s" (list 1 "a" (list 2)))`)).toBe(`(1 "a" (2))`);
     expect(text(interpreter, `(format nil "~s" 42)`)).toBe("42");
     expect(text(interpreter, `(format nil "~s" nil)`)).toBe("nil");
+    // the other values of S-2, each its text
+    expect(text(interpreter, `(format nil "~s" '())`)).toBe("()");
+    expect(text(interpreter, `(format nil "~s" t)`)).toBe("t");
+    expect(text(interpreter, `(format nil "~s" 'sym)`)).toBe("sym");
+    expect(text(interpreter, `(format nil "~s" 1.5)`)).toBe("1.5");
+    expect(text(interpreter, `(format nil "~s" (hashmap "k" 1))`)).toBe('{"k" 1}');
+    expect(text(interpreter, `(format nil "~s" (lambda (x) x))`)).toBe("#<function>");
     // the backslash comes from the variable, not from the source: the reader unescapes a string twice on main
     expect(text(interpreter, String.raw`(format nil "~s" (string-append "a\"b" backslash-434 "c"))`)).toBe(String.raw`"a\"b\\c"`);
   });
@@ -143,6 +150,9 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(text(interpreter, `(format nil "~d" "a")`)).toBe("a");
     expect(text(interpreter, `(format nil "~d" nil)`)).toBe("nil");
     expect(text(interpreter, `(format nil "~d" (list 1 2))`)).toBe("(1 2)");
+    // the way of number-to-string, which the row does not change: from 1e21 JavaScript writes an exponent
+    expect(text(interpreter, `(format nil "~d" 9007199254740992)`)).toBe("9007199254740992");
+    expect(text(interpreter, `(format nil "~d" (* 1.0 10000000000000000000000))`)).toBe("1e+22");
   });
 
   test("S-5 ~% writes a newline and ~~ a tilde; neither takes an argument", () => {
@@ -163,9 +173,11 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     const { interpreter } = standalone();
     expect(errorOf(interpreter, `(format nil 1 2)`)).toBe(said("format requires a control string"));
     expect(errorOf(interpreter, `(format nil (list "~a") 1)`)).toBe(said("format requires a control string"));
-    expect(errorOf(interpreter, `(format 1 "~a" 1)`)).toBe(said("format: the destination is nil or t"));
-    expect(errorOf(interpreter, `(format "out" "~a" 1)`)).toBe(said("format: the destination is nil or t"));
-    expect(errorOf(interpreter, `(format 0 "~a" 1)`)).toBe(said("format: the destination is nil or t"));
+    expect(errorOf(interpreter, `(format 1 "~a" 1)`)).toBe(said("format: the destination is neither nil nor t"));
+    expect(errorOf(interpreter, `(format "out" "~a" 1)`)).toBe(said("format: the destination is neither nil nor t"));
+    expect(errorOf(interpreter, `(format 0 "~a" 1)`)).toBe(said("format: the destination is neither nil nor t"));
+    // the arity error comes before the two checks: one argument is neither a destination nor a control string
+    expect(errorOf(interpreter, `(format 1)`)).toBe("lambda expects at least 2 arguments, got 1");
     expect(errorOf(interpreter, `(format nil "~a")`)).toBe(said("format: no argument for ~a"));
     expect(errorOf(interpreter, `(format nil "~s")`)).toBe(said("format: no argument for ~s"));
     expect(errorOf(interpreter, `(format nil "~d")`)).toBe(said("format: no argument for ~d"));
@@ -250,6 +262,9 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     const doc = text(interpreter, `(doc 'format)`);
     expect(doc.split("\n")[0] ?? "").toBe("format (destination control-string &rest args)");
     for (const directive of ["~a", "~s", "~d", "~%", "~~"]) expect(doc).toContain(directive);
+    // what it says of each destination and of the format of the editor is a sentence each
+    expect(doc).toContain("DESTINATION nil gives the text as a string; DESTINATION t writes the text to the standard output and gives nil.");
+    expect(doc).toContain("The format of the editor reads %s, %d and %%: this one does not read a percent sign.");
     expect(doc).not.toContain("No documentation");
   });
 
@@ -331,7 +346,7 @@ describe("SPEC-434 S-17 to S-20: the binary, the manual, the text that is not AS
     expect(info).toContain("-- Function: prin1-to-string object");
   });
 
-  test("S-19 the text that is not ASCII passes as it is: the loop stops on a character, not on a count of units", () => {
+  test("S-19 the text that is not ASCII passes as it is; past its last character the loop reads the empty string and writes nothing", () => {
     const { interpreter } = standalone();
     expect(text(interpreter, `(format nil "~aé😀~a" 1 2)`)).toBe("1é😀2");
     expect(text(interpreter, `(format nil "~a😀" "a")`)).toBe("a😀");
@@ -381,9 +396,11 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
       [`(defun x434 (a &rest) nil)`, "lambda &rest must be followed by the name of its parameter"],
       [`(funcall (lambda (&rest) 1))`, "lambda &rest must be followed by the name of its parameter"],
       [`(defun x434 (&rest a b) nil)`, "lambda &rest parameter must be the last"],
-      [`(defun x434 (&rest 1) nil)`, "lambda &rest parameter must be a symbol"],
+      [`(defun x434 (&rest 1) nil)`, "lambda &rest must be followed by the name of its parameter"],
       [`(defun x434 (a &rest b &rest c) nil)`, "lambda has one &rest parameter"],
       [`(defun x434 (a &rest b &optional c) nil)`, "lambda &rest parameter must be the last"],
+      [`(defun x434 (&rest &optional c) nil)`, "lambda &rest must be followed by the name of its parameter"],
+      [`(funcall (lambda (&rest optional) 1) 2)`, "lambda &rest must be followed by the name of its parameter"],
     ];
     for (const [expression, message] of errors) expect(errorOf(interpreter, expression)).toBe(message);
   });
