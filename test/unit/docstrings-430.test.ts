@@ -179,6 +179,7 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
     // the witness of each refusal is what it refuses; the last row is the control
     const rows: [string, boolean][] = [
       ["or /bin/sh when SHELL is not set (SHELL set to an empty string is not replaced).", false],
+      ["Or /bin/sh when SHELL is not set (SHELL set to an empty string is not replaced).", false], // with a capital letter: refused because `Or` is no verb of the table
       ["With the cursor on a word, move it to the first character of the word before.", false],
       ["For a finite positive COUNT no greater than 2^53, move the cursor down COUNT lines.", false],
       ["move the cursor to the first character of the next word.", false],
