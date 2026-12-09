@@ -34,8 +34,8 @@ const OF_419 = ["split-window-below", "split-window-right"];
 /** Every name the pieces document, once; and the facts of `main` about each. */
 const DOCUMENTED = Object.values(PIECES).flat();
 const OF_MAIN = new Map(MAIN.daemon.map((entry) => [entry.name, entry]));
-/** The modes a key of a piece can be bound in. */
-const MODES = ["normal", "command", "visual", "insert", "help"];
+/** Every mode the editor binds a key in, and no list of the test: the distinct `mode` of the key mappings of the editor (round 2 of 2026-12-10: a list of five modes read a key bound in another mode in none). */
+const modesOfTheEditor = (ed: Editor): string[] => [...new Set([...ed.getKeyMappings().values()].flat().map((mapping) => mapping.mode).filter((mode): mode is string => typeof mode === "string" && mode.length > 0))].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value, or `ERROR …` when it fails. */
 const evalRaw = (ed: Editor, form: string): unknown => {
@@ -208,14 +208,16 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
     expect(categories).toEqual([...new Set([...CATEGORIES_OF_MAIN, ...Object.values(CATS).flat()])].sort());
   }, 60_000);
 
-  test("S-4 each key bound to the bare cell of a name of a piece: describe-mode-data of its mode answers the description, and the page of that mode has the entry with it", async () => {
+  test("S-4 each key bound to the bare cell of a name of a piece: describe-mode-data of every mode the editor binds a key in (the modes of its key mappings, no list of the test) answers the description for the modes that hold that key, and the page of each of them has the entry with it", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const ed = fixture.editor;
     expect(KEYS_OF_430.length).toBeGreaterThan(0); // the witness: a piece with no such key proves nothing here
     for (const [key, name] of KEYS_OF_430) {
       const description = getDocumentation(name)!.description;
       const found: string[] = [];
-      for (const mode of MODES) {
+      const modes = modesOfTheEditor(ed);
+      expect(modes.length).toBeGreaterThan(0); // the witness: no mode, no proof
+      for (const mode of modes) {
         const bindings = evalRaw(ed, `(hashmap-get (describe-mode-data "${mode}") "bindings")`) as string[][];
         const ofKey = bindings.filter(([k, command]) => k === key && command === `(${name})`);
         if (ofKey.length > 0) {

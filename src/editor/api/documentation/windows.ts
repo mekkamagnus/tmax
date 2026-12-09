@@ -24,7 +24,7 @@ export const WINDOWS_DOCUMENTATION: DocumentationEntry[] = [
     name: 'split-window',
     category: 'window',
     signature: '(split-window type)',
-    description: "Split the focused window in two and answer nil. The argument is one string: 'horizontal' divides the height of the focused window and puts the new window under it, 'vertical' divides its width and puts the new window at its right. The new window shows the same buffer, with the cursor and the top line of the focused window, and it comes right after the focused window in the list of windows. The focus stays on the window that was focused. The split is an error that says 'too small to split' when the focused window has fewer than 6 rows, for 'horizontal', or fewer than 20 columns, for 'vertical'. An argument that is missing, is not a string, or is any other string is an error.",
+    description: "Split the focused window in two and answer nil. The argument is one string: 'horizontal' divides the height of the focused window and puts the new window under it, 'vertical' divides its width and puts the new window at its right. The new window shows the same buffer, with the cursor and the top line of the focused window, and it comes right after the focused window in the list of windows. The focus stays on the window that was focused. An error 'No buffer to display in new window' when the editor has no current buffer. The split is an error that says 'too small to split' when the focused window has fewer than 6 rows, for 'horizontal', or fewer than 20 columns, for 'vertical'. An argument that is missing, is not a string, or is any other string is an error.",
     examples: [
       '(split-window "horizontal")',
       '(split-window "vertical")',
@@ -60,7 +60,7 @@ export const WINDOWS_DOCUMENTATION: DocumentationEntry[] = [
     name: 'viewport-left-set',
     category: 'window',
     signature: '(viewport-left-set column)',
-    description: 'Set the left column the editor holds for the viewport (the number viewport-left-get answers) to COLUMN and answer COLUMN; the cursor does not move. COLUMN is a number; a negative COLUMN is taken as 0. An error when there is not exactly one argument or when it is not a number.',
+    description: 'Set the left column the editor holds for the viewport (the number viewport-left-get answers) to COLUMN and answer COLUMN; the cursor does not move. COLUMN is a number; a negative COLUMN is taken as 0, and a COLUMN that is NaN passes the check of the type: it is stored and answered as it is (the printer of the editor shows it as NaN) and is what viewport-left-get answers then. An error when there is not exactly one argument or when it is not a number.',
     examples: [
       '(viewport-left-set 12)',
     ],
