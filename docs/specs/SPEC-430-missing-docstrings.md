@@ -127,32 +127,34 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 
 <!-- record-p1-codex -->
 
-**The reading by codex (2026-12-10; the decision of the user of that day).** This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of codex `read-<k>.json`) and from the files of the record; every number is counted there. So far: 8 reads; 28 of the 38 names read; 44 readings of a name; 294 sentences judged. Codex marked 29 sentences `false` and 0 `unsure`. For 29 of them codex wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of codex, or by a sentence the tab wrote from the code when codex wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens.
-- The names whose last read says `true` and whose text did not change since (the text in the table is that text): **17 of 38**; not read yet: 10; to read again: 11, of which 3 were read `true` and were written again after it to close a class that another name showed (`word-end`, `word-next`, `word-previous`).
-- Who wrote the text of each name as it stands in the drafts: the text of its writer unchanged for 12 names; written again by the tab on 2026-12-09, in the first count, for 9; the true sentences of codex in place of the false ones for 13 (`editor-enter-command-mode`, `editor-execute-command-line`, `editor-set-mode`, `error`, `line-next`, `line-previous`, `set-prefix`, `shell`, `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD`); a sentence written by the tab on 2026-12-10 from the code and a probe for 4 (`fold-open`, `word-end`, `word-next`, `word-previous`).
-- The reads in which codex marked no sentence false: read 3, read 6 (the reads go on until a read marks nothing false; a read that holds only names written again and marks nothing false ends them).
+**The reading by the verifier (2026-12-10; the decision of the user of that day: codex reads first).** codex made 8 reads and `glm-5.4[1m]`, headless and read-only, made the reads 10 to 11 while codex answered its probe with its usage limit (the word of the user of 2026-12-10). This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of the verifier `read-<k>.json`, and each naming its verifier) and from the files of the record; every number is counted there. So far: 10 reads; 31 of the 38 names read; 55 readings of a name; 371 sentences judged. The verifier marked 29 sentences `false` and 1 `unsure`. For 29 of them it wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of the verifier, or by a sentence the tab wrote from the code when it wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens (the runs of glm do not say).
+- The names whose last read says `true`, whose text did not change since, and whose text is in the table: **26 of 38**; not read yet: 7; read `true` and written again after that read, to close a class that another name showed: 0; read `true` and waiting only for the table, because another name of their batch is not true yet: 4 (`editor-enter-command-mode`, `editor-execute-command-line`, `editor-set-mode`, `set-prefix`); whose last read is not `true`: 1 (`shell`)
+- Who wrote the text of each name as it stands in the drafts: the text of its writer unchanged for 12 names; written again by the tab on 2026-12-09, in the first count, for 9; the true sentences of the verifier in place of the false ones for 12 (`editor-enter-command-mode`, `editor-execute-command-line`, `editor-set-mode`, `error`, `line-next`, `line-previous`, `set-prefix`, `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD`); a sentence written by the tab on 2026-12-10 from the code and a probe for 5 (`fold-open`, `shell`, `word-end`, `word-next`, `word-previous`).
+- The reads in which the verifier marked no sentence false: read 3, read 6, read 10, read 11 (the reads go on until a read marks nothing false; a read that holds only names written again and marks nothing false ends them).
 
-| The read | The names | Tokens | Sentences: true / false / unsure |
-|---|---|---|---|
-| 1 | 6 | 117782 | 51 / 2 / 0 |
-| 2 | 6 | 114681 | 27 / 10 / 0 |
-| 3 | 5 | 76144 | 19 / 0 / 0 |
-| 4 | 5 | 111620 | 30 / 5 / 0 |
-| 5 | 6 | 104454 | 37 / 4 / 0 |
-| 6 | 5 | 125110 | 35 / 0 / 0 |
-| 7 | 6 | 124147 | 24 / 6 / 0 |
-| 8 | 5 | 98402 | 42 / 2 / 0 |
+| The read | The verifier | The names | Tokens | Sentences: true / false / unsure |
+|---|---|---|---|---|
+| 1 | codex | 6 | 117782 | 51 / 2 / 0 |
+| 2 | codex | 6 | 114681 | 27 / 10 / 0 |
+| 3 | codex | 5 | 76144 | 19 / 0 / 0 |
+| 4 | codex | 5 | 111620 | 30 / 5 / 0 |
+| 5 | codex | 6 | 104454 | 37 / 4 / 0 |
+| 6 | codex | 5 | 125110 | 35 / 0 / 0 |
+| 7 | codex | 6 | 124147 | 24 / 6 / 0 |
+| 8 | codex | 5 | 98402 | 42 / 2 / 0 |
+| 10 | glm-5.4[1m], headless | 6 | – | 41 / 0 / 1 |
+| 11 | glm-5.4[1m], headless | 5 | – | 35 / 0 / 0 |
 
 | The name | The reads | The verdict of each read | The sentences written again between two reads |
 |---|---|---|---|
-| `delete-other-windows` | — | not read yet | — |
+| `delete-other-windows` | 11 | true | — |
 | `downcase` | 7 | true | — |
-| `editor-enter-command-mode` | 5 | false | — |
-| `editor-execute-command-line` | 5 | false | — |
+| `editor-enter-command-mode` | 5, 10 | false, true | 1 |
+| `editor-execute-command-line` | 5, 10 | false, true | 2 |
 | `editor-exit-command-mode` | 5 | true | — |
 | `editor-handle-space` | 5 | true | — |
-| `editor-set-mode` | 5 | false | — |
-| `error` | 7 | false | — |
+| `editor-set-mode` | 5, 10 | false, true | 1 |
+| `error` | 7, 10 | false, true | 2 |
 | `fold-open` | — | not read yet | — |
 | `half-page-down` | 3 | true | — |
 | `half-page-up` | 3 | true | — |
@@ -163,9 +165,9 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | `page-up` | 3 | true | — |
 | `project-search` | 5 | true | — |
 | `read-string` | 7 | true | — |
-| `set-prefix` | 7 | false | — |
-| `shell` | 7 | false | — |
-| `split-window` | — | not read yet | — |
+| `set-prefix` | 7, 10 | false, true | 3 |
+| `shell` | 7, 10 | false, unsure | 1 |
+| `split-window` | 11 | true | — |
 | `symbol-at-point` | 7 | true | — |
 | `viewport-left-set` | 3 | true | — |
 | `visual-enter-block-mode` | — | not read yet | — |
@@ -173,20 +175,20 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | `visual-enter-line-mode` | — | not read yet | — |
 | `visual-exit` | — | not read yet | — |
 | `visual-update-end` | — | not read yet | — |
-| `window-resize-height` | — | not read yet | — |
+| `window-resize-height` | 11 | true | — |
 | `window-resize-width` | — | not read yet | — |
 | `word-end` | 1, 8 | true, true | 1 |
-| `word-end-WORD` | 1, 8 | true, false | 1 |
+| `word-end-WORD` | 1, 8, 11 | true, false, true | 1, 1 |
 | `word-next` | 1, 8 | true, true | 1 |
-| `word-next-WORD` | 1, 8 | true, false | 1 |
+| `word-next-WORD` | 1, 8, 11 | true, false, true | 1, 1 |
 | `word-previous` | 1, 8 | true, true | 1 |
 | `word-previous-WORD` | 1, 2, 4, 6 | false, false, false, true | 5, 2, 1 |
 | `word-previous-end` | 2, 4, 6 | false, false, true | 3, 1 |
 | `word-previous-end-WORD` | 2, 4, 6 | false, false, true | 3, 1 |
 
-The sentences codex marked `false`, in the order of the reads:
+The sentences the verifier marked `false`, in the order of the reads:
 
-| The read | The name | The sentence, as it was read | What the code does, by codex |
+| The read | The name | The sentence, as it was read | What the code does, by the verifier |
 |---|---|---|---|
 | 1 | `word-previous-WORD` | Move the cursor back to the first character of the run of non-whitespace characters (a WORD, punctuation included) found at or before the character that precedes the cursor, and answer nil. | On the same line the helper decrements the column and then examines currentColumn - 1, so it skips the character immediately preceding the cursor. |
 | 1 | `word-previous-WORD` | So from inside a WORD the cursor stops at its first character, and from its first character, or from whitespace, at the first character of the WORD before. | In "foo bar", column 5 (the second character of bar) moves to column 0 rather than 4; in "aa b c", the whitespace at column 4 also moves to column 0, skipping b. |
@@ -218,6 +220,12 @@ The sentences codex marked `false`, in the order of the reads:
 | 8 | `word-next-WORD` | When no WORD follows, the cursor stops on the last column of the last line (column 0 when that line is empty). | The final character index is translated to that character's starting UTF-16 offset: on the single line "e\u0301", the result is column 0 rather than the final code-unit column 1. |
 | 8 | `word-end-WORD` | When nothing but whitespace follows, the cursor stops on the last column of the last line. | The fallback returns the start of the final character, so a final whitespace character with a combining mark, classified by its whitespace first code point, lands before the final UTF-16 column. |
 
+The sentences the verifier marked `unsure`:
+
+| The read | The name | The sentence | Why reading could not settle it | The probe of the tab |
+|---|---|---|---|---|
+| 10 | `shell` | Each successful call starts a new terminal; a failure to spawn the program propagates as an error. | The first half is true (a new id and a new spawn per call; the id is put in the map only after spawn returns); the second half depends on Bun.spawn, which no line of the repository and no test shows: a throw AT the call is caught by the evaluator and becomes an evaluation error (evaluator.ts:2008-2016), a failure Bun reports later would leave the terminal registered and alive. | see the probes below |
+
 The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor (`GRADE/430/p1b/probes-of.test.ts`, one fresh editor a probe):
 
 | The file | The probes | That agree with what was derived before the run | That differ |
@@ -228,6 +236,7 @@ The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor
 | `GRADE/430/p1b/probes-fold-open.out` | 12 | 0 | 0 |
 | `GRADE/430/p1b/probes-hang.out` | 0 | 0 | 0 |
 | `GRADE/430/p1b/probes-lines-and-characters.out` | 23 | 23 | 0 |
+| `GRADE/430/p1b/probes-shell.out` | 2 | 2 | 0 |
 | `GRADE/430/p1b/probes-word-end-column.out` | 9 | 9 | 0 |
 | `GRADE/430/p1b/probes-word-previous-WORD.out` | 22 | 22 | 0 |
 <!-- end-record-p1-codex -->
@@ -290,7 +299,7 @@ The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor
 
 The reader of a docstring is decided (codex reads first: 3.3). What follows is not decided by the user; the three first are PROPOSALS, and the piece does what is decided and waits:
 
-- **PROPOSAL — the page cuts a long description.** A description is one line (674 characters on average in this piece, 2211 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
+- **PROPOSAL — the page cuts a long description.** A description is one line (693 characters on average in this piece, 2211 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
 - **PROPOSAL — the block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
 - **PROPOSAL — the categories of the table.** The table has twelve today. A family of primitives that fits none of them (a string, a file, a process) gets a category of its own; each piece names the ones it adds. The categories are on the page of a function (`Category: …`) and in `documentation-by-category`. The names of the new categories, `fold` and `string`, are not decided by the user: the user may rename them.
 - **The two names of #419** (decision 9) stay without a line, so M9 reads 2 after the phase.
