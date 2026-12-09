@@ -7,6 +7,7 @@
 import * as fs from "fs";
 import { normalize } from "node:path";
 import { TLispInterpreterImpl } from "../tlisp/interpreter.ts";
+import { loadTlispLibrary } from "../tlisp/library.ts";
 import { FileSystemImpl } from "../core/filesystem.ts";
 import { faceSpansOf } from "../syntax/faces.ts";
 import { languageSpansOf } from "../syntax/highlight-buffer.ts";
@@ -387,6 +388,8 @@ export class Editor {
     editorLog.info('Creating T-Lisp interpreter', { correlationId: initId });
     this.interpreter = new TLispInterpreterImpl();
     editorLog.debug('T-Lisp interpreter created', { correlationId: initId });
+    // The library of T-Lisp (written in T-Lisp), in the environment of the builtins
+    loadTlispLibrary(this.interpreter);
 
     this.interpreter.setModuleLoader(createModuleLoader(this.interpreter, {
       coreRoot: TLISP_CORE_DIR,

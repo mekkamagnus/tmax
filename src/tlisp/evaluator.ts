@@ -131,6 +131,8 @@ function createTailCall(funcExpr: TLispValue, argExprs: TLispValue[], env: TLisp
 interface LambdaParameter {
   name: string;
   optional: boolean;
+  /** The parameter after `&rest` (SPEC-434): it is bound to the list of the arguments left, `()` when there is none. */
+  rest?: boolean;
   defaultExpr?: TLispValue;
   suppliedName?: string;
 }
@@ -1240,9 +1242,21 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
 
     const lambdaParams = parametersResult.right;
     const requiredParams = lambdaParams.filter((param) => !param.optional);
+    const restParam = lambdaParams.find((param) => param.rest);
 
-    // Extract parameter names for signature
-    const paramNames = lambdaParams.map((param) => param.name);
+    // Extract parameter names for signature (`&rest` stays in it, as it was written)
+    const paramNames = lambdaParams.flatMap((param) => param.rest ? ["&rest", param.name] : [param.name]);
+
+    // The call has fewer arguments than the required parameters, or more than the parameters
+    // when no `&rest` collects what is left.
+    const arityError = (args: TLispValue[]): Either<EvalError, never> => Either.left({
+      type: 'EvalError',
+      variant: 'RuntimeError',
+      message: restParam
+        ? `lambda expects at least ${requiredParams.length} arguments, got ${args.length}`
+        : `lambda expects ${requiredParams.length}-${lambdaParams.length} arguments, got ${args.length}`,
+      details: { expectedMin: requiredParams.length, expectedMax: restParam ? undefined : lambdaParams.length, actual: args.length, args }
+    });
 
     // Create closure with tail-call optimization support
     // Raw body evaluator (#129 fix). Binds args, evaluates the body IN TAIL
@@ -1252,13 +1266,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     // drives tail calls flat (no JS stack growth). Catches FunctionReturn here
     // so (return-from ...) exits THIS function with its value (BUG-32).
     const bodyEval = (args: TLispValue[]): Either<EvalError, EvalResult> => {
-      if (args.length < requiredParams.length || args.length > lambdaParams.length) {
-        return Either.left({
-          type: 'EvalError',
-          variant: 'RuntimeError',
-          message: `lambda expects ${requiredParams.length}-${lambdaParams.length} arguments, got ${args.length}`,
-          details: { expectedMin: requiredParams.length, expectedMax: lambdaParams.length, actual: args.length, args }
-        });
+      if (args.length < requiredParams.length || (!restParam && args.length > lambdaParams.length)) {
+        return arityError(args);
       }
 
       // Create new environment for function call
@@ -1277,6 +1286,11 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
             message: "lambda parameter or argument missing",
             details: { paramIndex: i, hasParam: !!param }
           });
+        }
+
+        if (param.rest) {
+          callEnv.define(param.name, createList(args.slice(i)));
+          continue;
         }
 
         const supplied = i < args.length;
@@ -1314,13 +1328,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     };
 
     const asyncLambdaFunction = async (args: TLispValue[], context: EvalContext): Promise<Either<EvalError, TLispValue>> => {
-      if (args.length < requiredParams.length || args.length > lambdaParams.length) {
-        return Either.left({
-          type: 'EvalError',
-          variant: 'RuntimeError',
-          message: `lambda expects ${requiredParams.length}-${lambdaParams.length} arguments, got ${args.length}`,
-          details: { expectedMin: requiredParams.length, expectedMax: lambdaParams.length, actual: args.length, args }
-        });
+      if (args.length < requiredParams.length || (!restParam && args.length > lambdaParams.length)) {
+        return arityError(args);
       }
 
       const callEnv = new TLispEnvironmentImpl(env);
@@ -1336,6 +1345,11 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
             message: "lambda parameter or argument missing",
             details: { paramIndex: i, hasParam: !!param }
           });
+        }
+
+        if (param.rest) {
+          callEnv.define(param.name, createList(args.slice(i)));
+          continue;
         }
 
         const supplied = i < args.length;
@@ -1382,8 +1396,33 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
   private parseLambdaParameters(paramList: TLispValue[]): Either<EvalError, LambdaParameter[]> {
     const params: LambdaParameter[] = [];
     let optional = false;
+    // `&rest` was read and its parameter is not read yet (SPEC-434)
+    let restExpected = false;
+    let restRead = false;
+    const typeError = (message: string, details: Record<string, unknown>): Either<EvalError, never> => Either.left({
+      type: 'EvalError',
+      variant: 'TypeError',
+      message,
+      details
+    });
 
     for (const param of paramList) {
+      if (param.type === "symbol" && param.value === "&rest") {
+        if (restExpected || restRead) return typeError("lambda has one &rest parameter", { param });
+        restExpected = true;
+        continue;
+      }
+
+      if (restRead) return typeError("lambda &rest parameter must be the last", { param });
+
+      if (restExpected) {
+        if (param.type !== "symbol") return typeError("lambda &rest parameter must be a symbol", { paramType: param.type });
+        params.push({ name: param.value as string, optional: true, rest: true });
+        restExpected = false;
+        restRead = true;
+        continue;
+      }
+
       if (param.type === "symbol" && (param.value === "&optional" || param.value === "optional")) {
         optional = true;
         continue;
@@ -1437,6 +1476,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
         details: { paramType: param.type }
       });
     }
+
+    if (restExpected) return typeError("lambda &rest must be followed by the name of its parameter", {});
 
     return Either.right(params);
   }

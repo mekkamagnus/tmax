@@ -48,7 +48,7 @@ const expectString = (value: TLispValue | undefined, name: string): Either<AppEr
  * makes the function value from its name alone. The docstring is put on that value, which is the
  * one `globalEnv.lookup` gives for the name.
  */
-function defineDocumentedBuiltin(
+export function defineDocumentedBuiltin(
   interpreter: TLispInterpreter,
   name: string,
   fn: TLispFunctionImpl,
