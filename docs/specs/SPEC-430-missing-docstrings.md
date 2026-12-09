@@ -83,8 +83,8 @@ Each criterion is a test in `test/unit/docstrings-430.test.ts` unless it says ot
 - **S-2 The limit, by decision 7 of RFC-052.** A function defined again under the name of a piece shows the docstring of the new definition in the list and on the page, and the page keeps the block of the table (its description, its examples, its related names) under that docstring; defined again without a docstring, it shows the description of the table in both. That is the page of every name of the table on `main` (`describe-function-data`, `describe-ops.ts`), not a path of this issue: the test pins it with one name of the piece and with the names that were in the table before.
 - **S-4 The keys.** For each name of `PIECES` bound to a key by the bare cell `(name)`: the entry of that key in `describe-mode-data` of its mode is the description of the name, and the page of that mode has the line `KEY  →  [(name)]  ; description`. The pages of the modes of the tests of #424, #425 and #428 differ from their record of `main` in these entries and in nothing else (`test/helpers/help-pages-430.ts` names each key).
 - **S-5 The measure on a daemon, recorded.** `GRADE/430/evidence/population.ts` on a private daemon of the build of the piece: the callables whose `documentation` is empty are `769` less the names of `PIECES`; after the last piece, the two names of #419 and no other. With the same call on the binary of `main`: 769 (the "before").
-- **S-6 The record of the checks.** `python3 GRADE/430/tools/piece.py final <piece> <batch>` answers 0 for each batch, and `python3 GRADE/430/tools/piece.py record <piece>` answers 0: every name of the piece has a final entry whose last verdict is `true` by a reader whose label is not the label of the writer of the text it read, each sentence is `true`, the tests read are named or their absence is said; and the table says what the final files say. What the scripts do not prove is in 3.3.
-- **S-7 The probes.** Every probe of a piece was evaluated behind the guard, one run a file (`GRADE/430/probes-<piece>-<n>.test.ts`, its log `GRADE/430/probes-p<n>.log`, its answers `probes-<piece>-<n>.out`). The tab read each answer against the expectation of its probe and the description of its name: its verdict is `GRADE/430/checks/<piece>/probes.verdict.json`, one line a probe. A probe that cannot be evaluated without touching the machine (a process, the network, a file outside the private folder) is not proposed; the file names those and says why.
+- **S-6 The record of the checks.** `python3 GRADE/430/tools/piece.py final <piece> <batch>` answers 0 for each batch, and `python3 GRADE/430/tools/piece.py record <piece>` answers 0: every name of the piece has a final entry whose last verdict is `true` by a reader whose label is not the label of the writer of the text it read, each sentence is `true`, the tests read are named or their absence is said; and the table says what the final files say. For the reading by codex: `python3 GRADE/430/p1b/tools/codex-read.py state` answers 0 (the drafts, the final files and the table say the same thing for every name) and `python3 GRADE/430/p1b/tools/codex-record.py --check` answers 0 (every name of the piece has a read of codex whose verdict is `true` on the text that is in the table). What the scripts do not prove is in 3.3.
+- **S-7 The probes.** Every probe of a piece was evaluated behind the guard, one run a file (`GRADE/430/probes-<piece>-<n>.test.ts`, its log `GRADE/430/probes-p<n>.log`, its answers `probes-<piece>-<n>.out`). The tab read each answer against the expectation of its probe and the description of its name: its verdict is `GRADE/430/checks/<piece>/probes.verdict.json`, one line a probe. A probe that cannot be evaluated without touching the machine (a process, the network, a file outside the private folder) is not proposed; the file names those and says why. The probes of 2026-12-10, for every sentence written again after a read of codex, are `GRADE/430/p1b/probes-*.json`, run by `GRADE/430/p1b/probes-of.test.ts` (one fresh editor a probe): a probe states the values its witness forms and the cursor should answer, derived from the code and from the sentence before the run, and the out file says `AGREES` or `DIFFERS` for each. A run that reaches its time limit is written as a hang.
 
 ## 5. Piece 1: the 38 names bound to a key
 
@@ -114,6 +114,121 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 - The fold primitives do not check the type of their argument; `fold-is-collapsed` answers the boolean `false`, not `nil`.
 - `error` with one string puts the double quotes of the string in its message.
 - An entry that was there before this phase is wrong: `buffer-create` is said to take an optional argument, and the primitive requires one. This phase checks the docstrings it writes, not the 904 that were there (1673 callables less 769).
+
+**Seen on the way by the reading of codex (2026-12-10), not changed** (for the user; each was probed on a live editor unless it says "by reading"):
+
+- `word-previous-WORD` (the key `B`) never looks at the character just before the cursor: from the first or the second character of a WORD the cursor goes to the WORD before it, and from whitespace right after a WORD of one character that WORD is skipped (`GRADE/430/p1b/probes-word-previous-WORD.out`).
+- `word-previous-end` and `word-previous-end-WORD` (`ge`, `gE`) land, from inside a word, on the character two characters to its left, which is not the end of a word (`GRADE/430/p1b/probes-lines-and-characters.out`).
+- The ten motions of the piece that take a count accept a count of infinity, or one above 2^53, and never return: the loop that counts has no exit (`GRADE/430/p1b/probes-hang-1.log`: the run reached its limit of 40 seconds; the same form with a small count returns).
+- The default binding of `i` in the normal mode enters the insert mode, but a binding of higher priority wins: in Info, `i` opens the prompt of a node (`test/unit/major-mode-key-precedence.test.ts`; by reading).
+- `editor-execute-command-line` with `wq` answers the signal that quits before the save has ended, and also when the save is refused (by reading, `src/editor/api/bindings-ops.ts:96-116`).
+
+<!-- record-p1-codex -->
+
+**The reading by codex (2026-12-10; the decision of the user of that day).** This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of codex `read-<k>.json`) and from the files of the record; every number is counted there. So far: 8 reads; 28 of the 38 names read; 44 readings of a name; 294 sentences judged. Codex marked 29 sentences `false` and 0 `unsure`. For 29 of them codex wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of codex, or by a sentence the tab wrote from the code when codex wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens.
+- The names whose last read says `true` and whose text did not change since (the text in the table is that text): **17 of 38**; not read yet: 10; to read again: 11, of which 3 were read `true` and were written again after it to close a class that another name showed (`word-end`, `word-next`, `word-previous`).
+- Who wrote the text of each name as it stands in the drafts: the text of its writer unchanged for 12 names; written again by the tab on 2026-12-09, in the first count, for 9; the true sentences of codex in place of the false ones for 13 (`editor-enter-command-mode`, `editor-execute-command-line`, `editor-set-mode`, `error`, `line-next`, `line-previous`, `set-prefix`, `shell`, `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD`); a sentence written by the tab on 2026-12-10 from the code and a probe for 4 (`fold-open`, `word-end`, `word-next`, `word-previous`).
+- The reads in which codex marked no sentence false: read 3, read 6 (the reads go on until a read marks nothing false; a read that holds only names written again and marks nothing false ends them).
+
+| The read | The names | Tokens | Sentences: true / false / unsure |
+|---|---|---|---|
+| 1 | 6 | 117782 | 51 / 2 / 0 |
+| 2 | 6 | 114681 | 27 / 10 / 0 |
+| 3 | 5 | 76144 | 19 / 0 / 0 |
+| 4 | 5 | 111620 | 30 / 5 / 0 |
+| 5 | 6 | 104454 | 37 / 4 / 0 |
+| 6 | 5 | 125110 | 35 / 0 / 0 |
+| 7 | 6 | 124147 | 24 / 6 / 0 |
+| 8 | 5 | 98402 | 42 / 2 / 0 |
+
+| The name | The reads | The verdict of each read | The sentences written again between two reads |
+|---|---|---|---|
+| `delete-other-windows` | — | not read yet | — |
+| `downcase` | 7 | true | — |
+| `editor-enter-command-mode` | 5 | false | — |
+| `editor-execute-command-line` | 5 | false | — |
+| `editor-exit-command-mode` | 5 | true | — |
+| `editor-handle-space` | 5 | true | — |
+| `editor-set-mode` | 5 | false | — |
+| `error` | 7 | false | — |
+| `fold-open` | — | not read yet | — |
+| `half-page-down` | 3 | true | — |
+| `half-page-up` | 3 | true | — |
+| `line-first-column` | 2 | true | — |
+| `line-next` | 2, 4, 6 | false, false, true | 1, 1 |
+| `line-previous` | 2, 4, 6 | false, false, true | 1, 1 |
+| `page-down` | 3 | true | — |
+| `page-up` | 3 | true | — |
+| `project-search` | 5 | true | — |
+| `read-string` | 7 | true | — |
+| `set-prefix` | 7 | false | — |
+| `shell` | 7 | false | — |
+| `split-window` | — | not read yet | — |
+| `symbol-at-point` | 7 | true | — |
+| `viewport-left-set` | 3 | true | — |
+| `visual-enter-block-mode` | — | not read yet | — |
+| `visual-enter-char-mode` | — | not read yet | — |
+| `visual-enter-line-mode` | — | not read yet | — |
+| `visual-exit` | — | not read yet | — |
+| `visual-update-end` | — | not read yet | — |
+| `window-resize-height` | — | not read yet | — |
+| `window-resize-width` | — | not read yet | — |
+| `word-end` | 1, 8 | true, true | 1 |
+| `word-end-WORD` | 1, 8 | true, false | 1 |
+| `word-next` | 1, 8 | true, true | 1 |
+| `word-next-WORD` | 1, 8 | true, false | 1 |
+| `word-previous` | 1, 8 | true, true | 1 |
+| `word-previous-WORD` | 1, 2, 4, 6 | false, false, false, true | 5, 2, 1 |
+| `word-previous-end` | 2, 4, 6 | false, false, true | 3, 1 |
+| `word-previous-end-WORD` | 2, 4, 6 | false, false, true | 3, 1 |
+
+The sentences codex marked `false`, in the order of the reads:
+
+| The read | The name | The sentence, as it was read | What the code does, by codex |
+|---|---|---|---|
+| 1 | `word-previous-WORD` | Move the cursor back to the first character of the run of non-whitespace characters (a WORD, punctuation included) found at or before the character that precedes the cursor, and answer nil. | On the same line the helper decrements the column and then examines currentColumn - 1, so it skips the character immediately preceding the cursor. |
+| 1 | `word-previous-WORD` | So from inside a WORD the cursor stops at its first character, and from its first character, or from whitespace, at the first character of the WORD before. | In "foo bar", column 5 (the second character of bar) moves to column 0 rather than 4; in "aa b c", the whitespace at column 4 also moves to column 0, skipping b. |
+| 2 | `word-previous-end` | Move the cursor to the nearest word character (an ASCII letter, a digit or an underscore) at or to the left of the character two columns before the cursor, and answer nil. | The scanner steps back two characters, whose UTF-16 column widths can exceed one, rather than two columns. |
+| 2 | `word-previous-end` | So from the first character of a word the cursor lands on the last character of the word before, punctuation passed over, and from inside a word on the character two columns to its left, or on the last character of the word before when the cursor is on the second character of its word. | Inside a word the landing is two characters to the left, which need not be two UTF-16 columns. |
+| 2 | `word-previous-end` | The optional argument COUNT is the number of word ends to move to; without it the cursor moves once, and with 0 it does not move. | COUNT repeats the scanner, which can land inside a word rather than at its end; a positive fractional count also produces a whole extra iteration. |
+| 2 | `word-previous-end-WORD` | Move the cursor to the nearest character that is not whitespace at or to the left of the character two columns before the cursor, and answer nil. | The search starts two characters back, rather than two UTF-16 columns back. |
+| 2 | `word-previous-end-WORD` | So from the first character of a WORD (a run of characters that are not whitespace, punctuation included) the cursor lands on the last character of the WORD before, and from inside a WORD on the character two columns to its left, or on the last character of the WORD before when the cursor is on the second character of its WORD. | The interior landing is two characters to the left, which need not be two UTF-16 columns. |
+| 2 | `word-previous-end-WORD` | The optional argument COUNT is the number of WORD ends to move to; without it the cursor moves once, and with 0 it does not move. | COUNT repeats a scanner that can land inside the current WORD, and positive fractional counts are rounded up by the loop. |
+| 2 | `word-previous-WORD` | Move the cursor to the first character of the WORD found by a search backward from two characters before the cursor on its line, or from the last character of the previous line when the cursor is in column 0 or 1, and answer nil (a WORD is a run of characters that are not whitespace, punctuation included: the character just before the cursor is not looked at). | Crossing to the previous line depends on being at character index 0 or 1, not UTF-16 column 0 or 1; after a multi-unit first character this can happen at a larger column. |
+| 2 | `word-previous-WORD` | The optional argument COUNT is the number of WORDs to move; without it the cursor moves once, and with 0 it does not move. | COUNT counts scanner repetitions rather than distinct WORDs traversed, and positive fractional counts are rounded up by the loop. |
+| 2 | `line-next` | Move the cursor down COUNT lines, one line when COUNT is not given, and put it on the first non-blank character of the line reached; the line stops at the last line of the buffer when COUNT goes past it. | The code accepts fractional numbers and loops once for every integer i below COUNT, so a positive fractional count moves ceil(COUNT) lines. |
+| 2 | `line-previous` | Move the cursor up COUNT lines, one line when COUNT is not given, and put it on the first non-blank character of the line reached; the line stops at line 0 when COUNT goes past it. | A positive fractional COUNT is accepted and produces ceil(COUNT) loop iterations rather than COUNT lines. |
+| 4 | `word-previous-WORD` | The optional argument COUNT repeats this backward search; without it the search runs once, a finite positive count is rounded up to a whole number of searches, and a count of 0 or less leaves the cursor in place. | A finite count greater than 2^53 never finishes because the loop counter stops increasing at 2^53. |
+| 4 | `word-previous-end` | The optional argument COUNT repeats this backward search; without it the search runs once, a finite positive count is rounded up to a whole number of searches, and a count of 0 or less leaves the cursor in place. | A finite count greater than 2^53 never finishes because the loop counter stops increasing at 2^53. |
+| 4 | `word-previous-end-WORD` | The optional argument COUNT repeats this backward search; without it the search runs once, a finite positive count is rounded up to a whole number of searches, and a count of 0 or less leaves the cursor in place. | A finite count greater than 2^53 never finishes because the loop counter stops increasing at 2^53. |
+| 4 | `line-next` | Move the cursor down COUNT lines (a COUNT that is not a whole number is rounded up: 1.5 lines are two), one line when COUNT is not given, and put it on the first non-blank character of the line reached; the line stops at the last line of the buffer when COUNT goes past it. | Positive Infinity is accepted but never exits the loop, and a finite count greater than 2^53 also prevents termination because incrementing the loop counter eventually stops changing it. |
+| 4 | `line-previous` | Move the cursor up COUNT lines (a COUNT that is not a whole number is rounded up: 1.5 lines are two), one line when COUNT is not given, and put it on the first non-blank character of the line reached; the line stops at line 0 when COUNT goes past it. | Positive Infinity is accepted but never exits the loop, and a finite count greater than 2^53 also prevents termination because incrementing the loop counter eventually stops changing it. |
+| 5 | `editor-set-mode` | The key 'i' in normal mode uses it to enter insert mode. | The default binding does this, but a higher-priority binding can win: in Info, normal-mode i opens the node prompt instead. |
+| 5 | `editor-enter-command-mode` | The key ':' runs it in normal mode. | This is the default binding, but normal-mode search and pending-state handlers can consume ':' before binding lookup. |
+| 5 | `editor-execute-command-line` | 'marks' writes ':marks' and the table of the marks to the *Messages* buffer and says ':marks — see *Messages* buffer'; the table keeps its header line 'mark  line  col' when no mark is set, and ':marks — no marks set' is said only when the table could not be built (the editor has no way to evaluate T-Lisp, or (vim-marks-format) did not answer a string). | The fallback also occurs when the formatter answers an empty string, and the factory additionally requires a logging callback. |
+| 5 | `editor-execute-command-line` | An empty command line does nothing. | An empty command still clears the command line, sets normal mode, sets buffer focus and answers an empty string. |
+| 7 | `error` | When the first argument is a string that contains %s, %d or %% and there is a second argument, each %s is replaced by the next argument as text, each %d by that argument as a whole number (0 when it is not a number) and each %% by a % sign; a directive with no argument left becomes empty. | %d applies Math.floor rather than validating a whole number, so accepted non-finite numeric values produce Infinity, -Infinity or NaN. |
+| 7 | `error` | When no handler catches the error, the command that ran it fails: the status line says the message and the message is written to *Messages*. | A message exactly equal to EDITOR_QUIT_SIGNAL is rethrown through the quit path before the normal status and message logging. |
+| 7 | `shell` | Each call starts a new terminal. | Each call attempts a fresh spawn, but a spawn failure, such as an unusable working folder or SHELL program, prevents it from starting a terminal. |
+| 7 | `set-prefix` | The keys j, k, w and e in normal mode read their count with vim-count-consume, which does not see this count. | The default bindings use the separate Vim count, but normal-mode handlers can consume these keys for a pending operation or dispatch an overriding binding before reaching those defaults. |
+| 7 | `set-prefix` | set-prefix does not consume the count: it stays until a command resets it. | The stored count can also be overwritten without being reset, including by another set-prefix, count-set, or a typed Vim count digit. |
+| 7 | `set-prefix` | In markdown mode the keys z 1 to z 6 call it with the level N, and markdown-fold-by-level then reads N with prefix-numeric-value. | These are normal-mode markdown bindings, and pending handlers or inner keymaps can intercept their keys before the bindings run. |
+| 8 | `word-next-WORD` | When no WORD follows, the cursor stops on the last column of the last line (column 0 when that line is empty). | The final character index is translated to that character's starting UTF-16 offset: on the single line "e\u0301", the result is column 0 rather than the final code-unit column 1. |
+| 8 | `word-end-WORD` | When nothing but whitespace follows, the cursor stops on the last column of the last line. | The fallback returns the start of the final character, so a final whitespace character with a combining mark, classified by its whitespace first code point, lands before the final UTF-16 column. |
+
+The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor (`GRADE/430/p1b/probes-of.test.ts`, one fresh editor a probe):
+
+| The file | The probes | That agree with what was derived before the run | That differ |
+|---|---|---|---|
+| `GRADE/430/p1b/probes-count.out` | 80 | 80 | 0 |
+| `GRADE/430/p1b/probes-editor.out` | 7 | 7 | 0 |
+| `GRADE/430/p1b/probes-error-set-prefix.out` | 7 | 7 | 0 |
+| `GRADE/430/p1b/probes-fold-open.out` | 12 | 0 | 0 |
+| `GRADE/430/p1b/probes-hang.out` | 0 | 0 | 0 |
+| `GRADE/430/p1b/probes-lines-and-characters.out` | 23 | 23 | 0 |
+| `GRADE/430/p1b/probes-word-end-column.out` | 9 | 9 | 0 |
+| `GRADE/430/p1b/probes-word-previous-WORD.out` | 22 | 22 | 0 |
+<!-- end-record-p1-codex -->
 
 ## 6. The record of the checks
 
@@ -171,10 +286,11 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 
 ## 7. Open
 
-- **Who the second reader is.** Decision 5 asks one check by a second reader. Here the second reader is an agent in a context of its own, on the same model as the writer, that gets none of the notes of the writer; codex reads a sample in each grading round. If the user wants codex to read each docstring, that is a count of about 50 runs of codex for the phase, in batches small enough for its budget.
-- **The page cuts a long description.** A description is one line (636 characters on average in this piece, 2211 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
-- **The block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
-- **The categories of the table.** The table has twelve today. A family of primitives that fits none of them (a string, a file, a process) gets a category of its own; each piece names the ones it adds. The categories are on the page of a function (`Category: …`) and in `documentation-by-category`. The names of the new categories are not decided by the user: the user may rename them.
+The reader of a docstring is decided (codex reads first: 3.3). What follows is not decided by the user; the three first are PROPOSALS, and the piece does what is decided and waits:
+
+- **PROPOSAL — the page cuts a long description.** A description is one line (674 characters on average in this piece, 2211 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
+- **PROPOSAL — the block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
+- **PROPOSAL — the categories of the table.** The table has twelve today. A family of primitives that fits none of them (a string, a file, a process) gets a category of its own; each piece names the ones it adds. The categories are on the page of a function (`Category: …`) and in `documentation-by-category`. The names of the new categories, `fold` and `string`, are not decided by the user: the user may rename them.
 - **The two names of #419** (decision 9) stay without a line, so M9 reads 2 after the phase.
 - **The functions that no test names.** On `main` `0c774211`, 264 of the 769 are named by no file under `test/` (`GRADE/430/p1b/index-main-0c774211.log`, read on a clean export of `src` and `test`). Their docstrings are checked against the code alone; the record of each piece says which they are. Whether tests are written for them is not decided here.
 - **The five readers of a docstring that bypass the table** (on #429 and in SPEC-429, section 5): `apropos-command`, `apropos-documentation-search`, `describe-function-info`, `get-command-documentation`, `get-command-documentation-truncated` still answer for a function of TypeScript as they did. Not of #430.
