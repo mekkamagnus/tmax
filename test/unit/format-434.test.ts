@@ -4,7 +4,8 @@
  * T-Lisp over the primitive `prin1-to-string`. The rows read an interpreter of the standalone
  * profile in process; S-9 and one row of S-14 run the real entry point (src/tlisp/cli.ts) in a
  * child process, with a private TMPDIR, a private HOME and a private socket. S-11 and S-15 read
- * an Editor made after the library file is loaded. S-16 is in tlisp-library-434.test.ts.
+ * an Editor made after the library file is loaded. S-16 is in tlisp-library-434.test.ts (one file:
+ * a spy on the loader is taken off after each row, because every file of a run shares one process).
  * S-21 is the one change to the evaluator both profiles share: `&rest` in the parameters of a
  * `defun` and of a `lambda`, without which no function of T-Lisp can take the signature of CL.
  */
@@ -320,7 +321,11 @@ describe("SPEC-434 S-17 to S-20: the binary, the manual, the text that is not AS
     expect(infoEnd).toBeGreaterThan(infoStart);
     expect(info.slice(infoStart, infoEnd)).toContain("-- Function: format destination control-string &rest args");
     expect(info.slice(infoStart, infoEnd)).toContain("-- Function: prin1-to-string object");
-    // and the parameters of lambda are said in the node of the special form
+    // and the parameters are said in the entry of lambda, where the language is documented; the entry of
+    // defun is the page of the design of RFC-052, which SPEC-428 records: it does not change
+    expect(texinfo).toContain("@code{&optional} begins the parameters that may be left");
+    expect(texinfo).toContain("@code{&rest} @var{name}, which comes last, is bound to the list of");
+    expect(texinfo).toContain("@deffn Special Form defun name params docstring? body...\nDefine a named function in the current environment.\n@example");
     expect(info).toContain("&rest more");
     expect(info).toContain("-- Function: format destination control-string &rest args");
     expect(info).toContain("-- Function: prin1-to-string object");
@@ -366,6 +371,8 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
     expect(interpreter.execute(`(funcall (lambda (a &optional b &rest c) (list a b c)) 1)`)).toEqual({ _tag: "Right", right: list(1, NIL, list()) });
     expect(interpreter.execute(`(funcall (lambda (a &optional (b 9) &rest c) (list a b c)) 1 2 3 4)`)).toEqual({ _tag: "Right", right: list(1, 2, list(3, 4)) });
     expect(errorOf(interpreter, `(funcall (lambda (a &rest b) b))`)).toBe("lambda expects at least 1 arguments, got 0");
+    // the signature of a lambda keeps &rest too
+    expect(text(interpreter, `(progn (defvar f434 (lambda (a &rest b) b)) (doc 'f434))`).split("\n")[0] ?? "").toBe("f434 (a &rest b)");
   });
 
   test("S-21c the parameters that are not a lambda list: each is an error when the function is made", () => {

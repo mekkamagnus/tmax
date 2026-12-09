@@ -128,9 +128,10 @@ next character.
   directive requiring an argument". Here it is an error (3.4).
 - No parameter (`~5d`), no modifier (`~@d`) and no other directive is built:
   the character after the tilde is `5`, `@`, … and is an unknown directive.
-- The loop reads the control string by `string-char-at` and stops on the
-  empty string, not on a count of `length`: `length` counts units and
-  `string-char-at` characters.
+- The loop reads the control string by `string-char-at` from 0 to `length`.
+  `length` counts the units of a string and `string-char-at` its
+  characters: after the last character of a string that has one outside the
+  BMP, the loop reads the empty string one time more and writes nothing.
 
 ### 3.3 The primitive
 
@@ -234,9 +235,8 @@ tree calls it. **This is a proposal**: section 5, item 9.
 
 ## 4. Completion Criteria
 
-Each criterion is one row or more of `test/unit/format-434.test.ts`,
-`test/unit/tlisp-library-434.test.ts` or
-`test/unit/tlisp-library-load-434.test.ts`, unless it says otherwise.
+Each criterion is one row or more of `test/unit/format-434.test.ts` or
+`test/unit/tlisp-library-434.test.ts`, unless it says otherwise.
 
 - **S-1 The name.** In the standalone `(format nil "abc")` gives the string
   `abc` and `(format nil "")` gives `""`. `(format)` and `(format nil)` are
@@ -297,17 +297,19 @@ Each criterion is one row or more of `test/unit/format-434.test.ts`,
   `(format "100%%")` gives `"100%"`. The editor answers `Undefined symbol:
   prin1-to-string`, and `format--aesthetic` is in none of its two
   environments.
-- **S-16 The library file.** (a) Loaded into a `TLispInterpreterImpl`, the
-  file binds no name in the environment of the builtins and none in the
-  global one. (b) Its text is a comment: every line begins with `;;`, and
-  the word `defmodule` is not in it. (c) The editor loads it: with the module
-  of the library replaced by a probe that defines a function and a macro, an
-  `Editor` made after that calls both from the global scope and from a
-  `defmodule`. (d) The standalone loads it the same way. (e) A text that
-  does not evaluate throws an error that names the text and the message.
-  (f) A text that evaluates defines in the environment of the builtins, not
-  in the global one. (c) and (d) are why rows 3 to 6 can put their names in
-  the file.
+- **S-16 The library file and its loading.** (a) Loaded into a
+  `TLispInterpreterImpl`, the file on disk binds no name in the environment
+  of the builtins and none in the global one. (b) Its text is a comment:
+  every line begins with `;;`, and the word `defmodule` is not in it.
+  (c) The editor loads it: an `Editor` made calls `loadTlispLibrary` once,
+  with its own interpreter (a spy on the loader, which still calls the real
+  one). (d) The standalone loads it: `createStandaloneInterpreter` calls the
+  loader once, with its interpreter. (e) A text that does not evaluate
+  throws an error that names the text and the message. (f) A text that
+  evaluates defines in the environment of the builtins, not in the global
+  one: its function and its macro are called from the top level and from a
+  `defmodule`. (c) and (d) say that each profile loads the file; (f) says
+  what rows 3 to 6 can count on when they put their names in it.
 - **S-17 The binary needs no asset.** The script `build:tlisp` of
   `package.json` names no `--asset`. The text of `format` is a string of
   TypeScript that holds the `defun` of `format` and no `defmodule`. The live
@@ -315,8 +317,9 @@ Each criterion is one row or more of `test/unit/format-434.test.ts`,
 - **S-18 The manual.** `docs/tmax/tlisp.texinfo` has
   `@deffn Function format destination control-string &rest args` and
   `@deffn Function prin1-to-string object`, each once, in the chapter
-  "Standalone Runtime"; the entry of `lambda` says `&optional` and `&rest`.
-  `tlisp.info` has `-- Function: format destination control-string &rest
+  "Standalone Runtime"; the entry of `lambda` says `&optional` and `&rest`,
+  and the entry of `defun` is not changed (its page is the design of RFC-052,
+  which S-2 and S-3 of #428 record). `tlisp.info` has `-- Function: format destination control-string &rest
   args` and `-- Function: prin1-to-string object` between its node
   "Standalone Runtime" and its node "Module System".
 - **S-19 The text that is not ASCII.** `(format nil "~aé😀~a" 1 2)` gives
