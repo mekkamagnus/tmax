@@ -35,7 +35,7 @@ const OF_419 = ["split-window-below", "split-window-right"];
 const DOCUMENTED = Object.values(PIECES).flat();
 const OF_MAIN = new Map(MAIN.daemon.map((entry) => [entry.name, entry]));
 /** Every mode the editor binds a key in, and no list of the test: the distinct `mode` of the key mappings of the editor (round 2 of 2026-12-10: a list of five modes read a key bound in another mode in none). */
-const modesOfTheEditor = (ed: Editor): string[] => [...new Set([...ed.getKeyMappings().values()].flat().map((mapping) => mapping.mode).filter((mode): mode is string => typeof mode === "string" && mode.length > 0))].sort();
+const modesOfTheEditor = (ed: Editor): string[] => [...new Set([...ed.getKeyMappings().values()].flat().map((mapping): string | undefined => mapping.mode).filter((mode): mode is string => typeof mode === "string" && mode.length > 0))].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value, or `ERROR …` when it fails. */
 const evalRaw = (ed: Editor, form: string): unknown => {
