@@ -335,7 +335,10 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   (c) Each parameter list that is not right is an error with its message.
   (d) Without `&rest` the arity error is the one of `main`, on both paths of
   the evaluator. (e) The asynchronous path binds `&rest` like the
-  synchronous one. (f) The editor shares the evaluator: a `defun` with
+  synchronous one: a lambda and a `defun` called in the position of the
+  operator on `executeAsync`, with arguments, with none, and with one
+  missing. (`funcall` is a builtin: it calls the synchronous value of the
+  function, and reaches only that path.) (f) The editor shares the evaluator: a `defun` with
   `&rest` there takes its arguments, and the `defun` of the tree is written
   with `&rest`.
 

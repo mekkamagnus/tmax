@@ -398,14 +398,20 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
     expect(asyncResult.left.message).toBe("lambda expects 2-2 arguments, got 1");
   });
 
-  test("S-21e the async path of the evaluator binds &rest the same way", async () => {
+  test("S-21e the asynchronous path of the evaluator binds &rest like the synchronous one", async () => {
+    // a call evaluated on the asynchronous path: the function is called in the position of the operator, not
+    // through `funcall` (a builtin calls the synchronous value of the function)
     const { interpreter } = standalone();
-    const bound = await interpreter.executeAsync!(`(funcall (lambda (a &rest b) b) 1 2 3)`);
-    if (bound._tag !== "Right") throw new Error(`expected a value, got ${bound.left.message}`);
-    expect(bound.right).toEqual(list(2, 3));
-    const missing = await interpreter.executeAsync!(`(funcall (lambda (a &rest b) b))`);
-    if (missing._tag !== "Left") throw new Error(`expected an error, got ${JSON.stringify(missing.right)}`);
-    expect(missing.left.message).toBe("lambda expects at least 1 arguments, got 0");
+    const call = async (expression: string): Promise<{ value?: unknown; error?: string }> => {
+      const result = await interpreter.executeAsync!(expression);
+      return result._tag === "Left" ? { error: result.left.message } : { value: result.right };
+    };
+    expect(await call(`((lambda (a &rest b) b) 1 2 3)`)).toEqual({ value: list(2, 3) });
+    expect(await call(`((lambda (&rest b) b))`)).toEqual({ value: list() });
+    expect(await call(`((lambda (a &rest b) b))`)).toEqual({ error: "lambda expects at least 1 arguments, got 0" });
+    interpreter.execute(`(defun h434 (a &rest b) b)`);
+    expect(await call(`(h434 1 2 3)`)).toEqual({ value: list(2, 3) });
+    expect(await call(`(h434 1)`)).toEqual({ value: list() });
   });
 
   test("S-21f the editor shares the evaluator: a defun with &rest there, and the defun of the tree written for it", async () => {
