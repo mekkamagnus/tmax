@@ -242,7 +242,8 @@ Create local variable bindings. @var{bindings} is a list of @code{(name value)} 
 Create an anonymous function. Optional @var{docstring} after @var{params}.
 In @var{params}, @code{&optional} begins the parameters that may be left
 out, and @code{&rest} @var{name}, which comes last, is bound to the list of
-the arguments that are left (@code{()} when there is none).
+the arguments that are left (@code{()} when there is none).  The parameters
+of a named function are the same.
 @example
 (lambda (x) (* x x))
 (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
@@ -251,8 +252,7 @@ the arguments that are left (@code{()} when there is none).
 @end deffn
 
 @deffn Special Form defun name params docstring? body...
-Define a named function in the current environment. The parameters are
-those of the lambda form above.
+Define a named function in the current environment.
 @example
 (defun square (x)
   (* x x))

@@ -224,14 +224,14 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      Create an anonymous function.  Optional DOCSTRING after PARAMS.  In
      PARAMS, ‘&optional’ begins the parameters that may be left out, and
      ‘&rest’ NAME, which comes last, is bound to the list of the
-     arguments that are left (‘()’ when there is none).
+     arguments that are left (‘()’ when there is none).  The parameters
+     of a named function are the same.
           (lambda (x) (* x x))
           (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
           (funcall (lambda (x &rest more) (list x more)) 1 2 3)  ; => (1 (2 3))
 
  -- Special: Form defun name params docstring? body...
-     Define a named function in the current environment.  The parameters
-     are those of the lambda form above.
+     Define a named function in the current environment.
           (defun square (x)
             (* x x))
           (square 5)  ; => 25
@@ -2335,45 +2335,45 @@ Node: Lexical Structure4524
 Node: Data Types5562
 Node: Evaluation6289
 Node: Special Forms6878
-Node: Quasiquote System9875
-Node: Standard Library10531
-Node: Macro System20462
-Node: Tail Call Optimization21245
-Node: Standalone Runtime21927
-Node: Module System26580
-Node: Editor API --- Buffer28034
-Node: Editor API --- Cursor31224
-Node: Editor API --- Text Editing33314
-Node: Editor API --- Search34943
-Node: Editor API --- Visual36681
-Node: Editor API --- Text Objects37863
-Node: Editor API --- Kill Ring39103
-Node: Editor API --- Undo/Redo39960
-Node: Editor API --- Modes40556
-Node: Editor API --- Files41745
-Node: Editor API --- Key Bindings42677
-Node: Editor API --- Modules43043
-Node: Editor API --- Hooks44054
-Node: Editor API --- Loading44844
-Node: Editor API --- Syntax45759
-Node: Editor API --- Major Modes46698
-Node: Editor API --- Minor Modes48154
-Node: Editor API --- Plugins50377
-Node: Editor API --- Windows51346
-Node: Editor API --- Registers52141
-Node: Editor API --- LSP52940
-Node: Editor API --- Navigation54934
-Node: Editor API --- Count Prefix57160
-Node: Editor API --- Dired57613
-Node: Editor API --- Replace58332
-Node: Editor API --- Indent59152
-Node: Editor API --- Miscellaneous59777
-Node: Editor API --- AST60975
-Node: Editor API --- Clipboard63847
-Node: Editor API --- Terminal & Viewport64584
-Node: Editor API --- Browse URL65469
-Node: Testing Framework66253
-Node: Index67178
+Node: Quasiquote System9873
+Node: Standard Library10529
+Node: Macro System20460
+Node: Tail Call Optimization21243
+Node: Standalone Runtime21925
+Node: Module System26578
+Node: Editor API --- Buffer28032
+Node: Editor API --- Cursor31222
+Node: Editor API --- Text Editing33312
+Node: Editor API --- Search34941
+Node: Editor API --- Visual36679
+Node: Editor API --- Text Objects37861
+Node: Editor API --- Kill Ring39101
+Node: Editor API --- Undo/Redo39958
+Node: Editor API --- Modes40554
+Node: Editor API --- Files41743
+Node: Editor API --- Key Bindings42675
+Node: Editor API --- Modules43041
+Node: Editor API --- Hooks44052
+Node: Editor API --- Loading44842
+Node: Editor API --- Syntax45757
+Node: Editor API --- Major Modes46696
+Node: Editor API --- Minor Modes48152
+Node: Editor API --- Plugins50375
+Node: Editor API --- Windows51344
+Node: Editor API --- Registers52139
+Node: Editor API --- LSP52938
+Node: Editor API --- Navigation54932
+Node: Editor API --- Count Prefix57158
+Node: Editor API --- Dired57611
+Node: Editor API --- Replace58330
+Node: Editor API --- Indent59150
+Node: Editor API --- Miscellaneous59775
+Node: Editor API --- AST60973
+Node: Editor API --- Clipboard63845
+Node: Editor API --- Terminal & Viewport64582
+Node: Editor API --- Browse URL65467
+Node: Testing Framework66251
+Node: Index67176
 
 End Tag Table
 

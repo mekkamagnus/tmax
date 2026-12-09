@@ -1,14 +1,29 @@
 /**
  * @file tlisp-library-434.test.ts
- * @description SPEC-434 S-16a, S-16b and S-16e: the LIBRARY file, a text of T-Lisp without
- * `defmodule` that each profile evaluates in the environment of the builtins when its interpreter
- * is made. It is empty at this row (a comment, no form). The two loads are seen through a probe in
- * tlisp-library-load-434.test.ts: that file replaces the module of the library, which would reach
- * the rows here too if both were in one file.
+ * @description SPEC-434 S-16: the LIBRARY file, a text of T-Lisp without `defmodule` that each
+ * profile evaluates in the environment of the builtins when its interpreter is made. It is empty at
+ * this row (a comment, no form). So the two loads are seen in two halves: a spy on the loader says
+ * that the editor and the standalone call it with their interpreter (it is taken off after each
+ * row: every file of a run shares one process); and `loadEmbeddedTlisp`, given a text that defines
+ * a function and a macro, says where the names go and who calls them.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as library from "../../src/tlisp/library.ts";
 import { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
-import { TLISP_LIBRARY_SOURCE, loadEmbeddedTlisp, loadTlispLibrary } from "../../src/tlisp/library.ts";
+import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
+import type { TLispValue } from "../../src/tlisp/types.ts";
+import { createList, createNumber } from "../../src/tlisp/values.ts";
+import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
+
+/** A text as rows 3 to 6 will put in the library: one function and one macro. */
+const TEXT = `(defun zz-434-library-probe () "The probe of the library." 43)
+(defmacro zz-434-library-macro () 44)
+`;
+/** Calls both from the top level and from inside a module. */
+const CALLS = `(list (zz-434-library-probe) (zz-434-library-macro)
+       (progn (defmodule zz-434-m (export call) (defun call () (list (zz-434-library-probe) (zz-434-library-macro))))
+              (zz-434-m/call)))`;
+const ANSWER: TLispValue = createList([createNumber(43), createNumber(44), createList([createNumber(43), createNumber(44)])]);
 
 /** The names of the environment of the builtins and of the global one. */
 function names(interpreter: TLispInterpreterImpl): { builtins: string[]; global: string[] } {
@@ -16,32 +31,60 @@ function names(interpreter: TLispInterpreterImpl): { builtins: string[]; global:
   return { builtins: sorted(interpreter.builtinsEnv.bindings), global: sorted(interpreter.globalEnv.bindings) };
 }
 
-describe("SPEC-434 S-16: the library file as it is on disk", () => {
-  test("S-16a it holds no form: loaded into an interpreter, it binds no name in the environment of the builtins and none in the global one", () => {
+let fixture: EditorFixture | undefined;
+let spy: ReturnType<typeof spyOn<typeof library, "loadTlispLibrary">> | undefined;
+
+afterEach(() => {
+  spy?.mockRestore();
+  spy = undefined;
+  fixture?.dispose();
+  fixture = undefined;
+});
+
+describe("SPEC-434 S-16: the library file and its loading", () => {
+  test("S-16a the file on disk holds no form: loaded into an interpreter, it binds no name in the environment of the builtins and none in the global one", () => {
     const interpreter = new TLispInterpreterImpl();
     const before = names(interpreter);
     expect(before.builtins.length).toBeGreaterThan(50);
-    loadTlispLibrary(interpreter);
+    library.loadTlispLibrary(interpreter);
     expect(names(interpreter)).toEqual(before);
   });
 
-  test("S-16b its text is a comment: every line begins with two semicolons, and it names no module form", () => {
-    const lines = TLISP_LIBRARY_SOURCE.split("\n").filter((line) => line.trim() !== "");
+  test("S-16b its text is a comment: every line begins with two semicolons, and the word defmodule is not in it", () => {
+    const lines = library.TLISP_LIBRARY_SOURCE.split("\n").filter((line) => line.trim() !== "");
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line.startsWith(";;")).toBe(true);
-    expect(TLISP_LIBRARY_SOURCE).not.toContain("defmodule");
+    expect(library.TLISP_LIBRARY_SOURCE).not.toContain("defmodule");
   });
 
-  test("S-16e a text that does not evaluate throws an error that names its file", () => {
-    expect(() => loadEmbeddedTlisp(new TLispInterpreterImpl(), "zz-434-broken", "(zz-434-no-such-name)"))
+  test("S-16c the editor loads it: an Editor made calls the loader once, with its own interpreter", async () => {
+    spy = spyOn(library, "loadTlispLibrary");
+    fixture = await createEditorFixture({ start: false, loadRealCoreBindings: false });
+    const interpreter = fixture.editor.getInterpreter();
+    expect(spy.mock.calls.length).toBe(1);
+    expect(spy.mock.calls[0]![0]).toBe(interpreter);
+    // and the text it loaded is the file on disk, which defines nothing
+    expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(false);
+  });
+
+  test("S-16d the standalone loads it: registerStandaloneProfile calls the loader once, with its interpreter", () => {
+    spy = spyOn(library, "loadTlispLibrary");
+    const interpreter = createStandaloneInterpreter({ allowShell: false });
+    expect(spy.mock.calls.length).toBe(1);
+    expect(spy.mock.calls[0]![0]).toBe(interpreter);
+    expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(false);
+  });
+
+  test("S-16e a text that does not evaluate throws an error that names its file and the message", () => {
+    expect(() => library.loadEmbeddedTlisp(new TLispInterpreterImpl(), "zz-434-broken", "(zz-434-no-such-name)"))
       .toThrow(/zz-434-broken.*zz-434-no-such-name/);
   });
 
-  test("S-16f a text that evaluates defines in the environment of the builtins, not in the global one", () => {
+  test("S-16f a text that evaluates defines in the environment of the builtins: its function and its macro are called from the top level and from a module", () => {
     const interpreter = new TLispInterpreterImpl();
-    loadEmbeddedTlisp(interpreter, "zz-434-text", "(defun zz-434-text-probe () 1)");
-    expect(interpreter.builtinsEnv.bindings.has("zz-434-text-probe")).toBe(true);
-    expect(interpreter.globalEnv.bindings.has("zz-434-text-probe")).toBe(false);
-    expect(interpreter.execute("(zz-434-text-probe)")).toEqual({ _tag: "Right", right: { type: "number", value: 1 } });
+    library.loadEmbeddedTlisp(interpreter, "zz-434-text", TEXT);
+    expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(true);
+    expect(interpreter.globalEnv.bindings.has("zz-434-library-probe")).toBe(false);
+    expect(interpreter.execute(CALLS)).toEqual({ _tag: "Right", right: ANSWER });
   });
 });

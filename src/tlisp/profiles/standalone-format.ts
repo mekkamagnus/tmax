@@ -74,13 +74,12 @@ a decimal point; any other value as ~a writes it."
   (let ((index 0)      ; the character of the control string that is read
         (argument 0)   ; the next argument of ARGS
         (text ""))
+    ;; length counts the units of a string and string-char-at its characters: after the last
+    ;; character of a string that has one outside the BMP, one character more is read, the empty
+    ;; string, and nothing is written for it.
     (while (< index (length control-string))
       (let ((character (string-char-at control-string index)))
-        (cond ((string= character "")
-               ;; A character outside the BMP is two units for length and one for string-char-at:
-               ;; the empty string says that the characters are over.
-               (setq index (length control-string)))
-              ((string= character "~")
+        (cond ((string= character "~")
                (progn
                  (setq index (+ index 1))
                  (let ((directive (string-downcase (string-char-at control-string index))))
