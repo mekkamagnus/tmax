@@ -39,7 +39,7 @@ The call `(callable-command-details)` lists no name whose `documentation` is emp
 
 ### 3.2 What a description says
 
-It says what the code does: what the function answers, what each argument is, what happens at the boundaries (no argument, an empty text, the first or the last line, a name that is not there), and what the status line says when the function says something there. Its first sentence says what the function does. It does not say what the function could do, should do, or does in another editor. It names no function that is not in the editor.
+It says what the code does: what the function answers, what each argument is, what happens at the boundaries (no argument, an empty text, the first or the last line, a name that is not there), and what the status message says when the function says something there (the status message is the text the screen shows on the row above the status line; the status line itself shows the mode). Its first sentence says what the function does. It does not say what the function could do, should do, or does in another editor. It names no function that is not in the editor.
 
 ### 3.3 How a docstring is written, and how it is checked
 
@@ -124,13 +124,16 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 - The ten motions of the piece that take a count accept a count of infinity, or one above 2^53, and never return: the loop that counts has no exit (`GRADE/430/p1b/probes-hang-1.log`: the run reached its limit of 40 seconds; the same form with a small count returns).
 - The default binding of `i` in the normal mode enters the insert mode, but a binding of higher priority wins: in Info, `i` opens the prompt of a node (`test/unit/major-mode-key-precedence.test.ts`; by reading).
 - `editor-execute-command-line` with `wq` answers the signal that quits before the save has ended, and also when the save is refused (by reading, `src/editor/api/bindings-ops.ts:96-116`).
+- A function that sets a status MESSAGE does not write the status line: the screen shows the message on the row above the status line, and the status line shows the mode, the file and the position of the cursor (`src/client/tui-client.ts:146-160`, `src/frontend/render/status-line.ts`). Ten sentences of six names of this piece said "the status line" for a message; they say the status message now. The entries that were in the table before this phase say it too (for example in `src/editor/api/documentation/editor.ts`): they are not checked by this phase.
+- `(fold-open nil)` acts on line 0, `(fold-open t)` on line 1 and `(fold-open "2")` on line 2: the argument is read with `Number` and its kind is not checked (by reading, `src/editor/tlisp-api.ts:1219`).
+- After `SPC x` the prefix of SPC is no longer active (`editor-space-prefix-active-p` answers `false`): `x` is a prefix of the next level (`GRADE/430/p1b/probes-status.out`).
 
 <!-- record-p1-codex -->
 
-**The reading by the verifier (2026-12-10; the decision of the user of that day: codex reads first).** codex made 8 reads and `glm-5.4[1m]`, headless and read-only, made the reads 10 to 14 while codex answered its probe with its usage limit (the word of the user of 2026-12-10). This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of the verifier `read-<k>.json`, and each naming its verifier) and from the files of the record; every number is counted there. So far: 13 reads; 38 of the 38 names read; 68 readings of a name; 440 sentences judged. The verifier marked 37 sentences `false` and 1 `unsure`. For 37 of them it wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of the verifier, or by a sentence the tab wrote from the code when it wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens (the runs of glm do not say).
-- The names whose last read says `true`, whose text did not change since, and whose text is in the table: **27 of 38**; not read yet: 0; read `true` and written again after that read, to close a class that another name showed: 5 (`editor-execute-command-line`, `editor-handle-space`, `editor-set-mode`, `error`, `read-string`); read `true` and waiting only for the table, because another name of their batch is not true yet: 2 (`visual-enter-char-mode`, `visual-update-end`); whose last read is not `true`: 4 (`visual-enter-block-mode`, `visual-enter-line-mode`, `window-resize-height`, `window-resize-width`)
+**The reading by the verifier (2026-12-10; the decision of the user of that day: codex reads first).** codex made 8 reads and `glm-5.4[1m]`, headless and read-only, made the reads 10 to 16 while codex answered its probe with its usage limit (the word of the user of 2026-12-10). This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of the verifier `read-<k>.json`, and each naming its verifier) and from the files of the record; every number is counted there. So far: 15 reads; 38 of the 38 names read; 78 readings of a name; 499 sentences judged. The verifier marked 37 sentences `false` and 1 `unsure`. For 37 of them it wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of the verifier, or by a sentence the tab wrote from the code when it wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens (the runs of glm do not say).
+- The names whose last read says `true`, whose text did not change since, and whose text is in the table: **38 of 38**; not read yet: 0; read `true` and written again after that read, to close a class that another name showed: 0; read `true` and waiting only for the table, because another name of their batch is not true yet: 0; whose last read is not `true`: 0 ()
 - Who wrote the text of each name as it stands in the drafts: the text of its writer unchanged for 8 names; written again by the tab on 2026-12-09, in the first count, for 5; the true sentences of the verifier in place of the false ones for 15 (`editor-enter-command-mode`, `fold-open`, `line-next`, `line-previous`, `set-prefix`, `visual-enter-char-mode`, `visual-enter-line-mode`, `visual-update-end`, `window-resize-height`, `window-resize-width`, `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD`); a sentence written by the tab on 2026-12-10 from the code and a probe for 10 (`editor-execute-command-line`, `editor-handle-space`, `editor-set-mode`, `error`, `read-string`, `shell`, `visual-enter-block-mode`, `word-end`, `word-next`, `word-previous`).
-- The reads in which the verifier marked no sentence false: read 3, read 6, read 10, read 11 (the reads go on until a read marks nothing false; a read that holds only names written again and marks nothing false ends them).
+- The reads in which the verifier marked no sentence false: read 3, read 6, read 10, read 11, read 15, read 16 (the reads go on until a read marks nothing false; a read that holds only names written again and marks nothing false ends them).
 
 | The read | The verifier | The names | Tokens | Sentences: true / false / unsure |
 |---|---|---|---|---|
@@ -147,17 +150,19 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | 12 | glm-5.4[1m], headless | 5 | – | 20 / 5 / 0 |
 | 13 | glm-5.4[1m], headless | 3 | – | 17 / 1 / 0 |
 | 14 | glm-5.4[1m], headless | 5 | – | 24 / 2 / 0 |
+| 15 | glm-5.4[1m], headless | 5 | – | 32 / 0 / 0 |
+| 16 | glm-5.4[1m], headless | 5 | – | 27 / 0 / 0 |
 
 | The name | The reads | The verdict of each read | The sentences written again between two reads |
 |---|---|---|---|
 | `delete-other-windows` | 11 | true | — |
 | `downcase` | 7 | true | — |
-| `editor-enter-command-mode` | 5, 10 | false, true | 1 |
-| `editor-execute-command-line` | 5, 10 | false, true | 2 |
+| `editor-enter-command-mode` | 5, 10, 15 | false, true, true | 1, 0 |
+| `editor-execute-command-line` | 5, 10, 15 | false, true, true | 2, 4 |
 | `editor-exit-command-mode` | 5 | true | — |
-| `editor-handle-space` | 5 | true | — |
-| `editor-set-mode` | 5, 10 | false, true | 1 |
-| `error` | 7, 10 | false, true | 2 |
+| `editor-handle-space` | 5, 16 | true, true | 3 |
+| `editor-set-mode` | 5, 10, 15 | false, true, true | 1, 1 |
+| `error` | 7, 10, 16 | false, true, true | 2, 1 |
 | `fold-open` | 12, 14 | false, true | 1 |
 | `half-page-down` | 3 | true | — |
 | `half-page-up` | 3 | true | — |
@@ -167,19 +172,19 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | `page-down` | 3 | true | — |
 | `page-up` | 3 | true | — |
 | `project-search` | 5 | true | — |
-| `read-string` | 7 | true | — |
+| `read-string` | 7, 16 | true, true | 1 |
 | `set-prefix` | 7, 10 | false, true | 3 |
 | `shell` | 7, 10, 13 | false, unsure, true | 1, 1 |
 | `split-window` | 11 | true | — |
 | `symbol-at-point` | 7 | true | — |
 | `viewport-left-set` | 3 | true | — |
-| `visual-enter-block-mode` | 12 | false | — |
+| `visual-enter-block-mode` | 12, 15 | false, true | 2 |
 | `visual-enter-char-mode` | 12, 14 | false, true | 1 |
-| `visual-enter-line-mode` | 12 | false | — |
+| `visual-enter-line-mode` | 12, 15 | false, true | 1 |
 | `visual-exit` | 13 | true | — |
 | `visual-update-end` | 13, 14 | false, true | 1 |
-| `window-resize-height` | 11, 14 | true, false | 1 |
-| `window-resize-width` | 12, 14 | false, false | 1 |
+| `window-resize-height` | 11, 14, 16 | true, false, true | 1, 1 |
+| `window-resize-width` | 12, 14, 16 | false, false, true | 1, 1 |
 | `word-end` | 1, 8 | true, true | 1 |
 | `word-end-WORD` | 1, 8, 11 | true, false, true | 1, 1 |
 | `word-next` | 1, 8 | true, true | 1 |
@@ -264,55 +269,55 @@ The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor
 
 ### The record of piece 1
 
-38 names. Written by one agent and read by another, in a context of its own, without the notes of the writer. The record is written by `GRADE/430/tools/piece.py record p1` from the final files under `GRADE/430/checks/p1/`, each checked again against the verdict of the reader that made it true.
+38 names. Written by one agent and read by a reader that is not its writer, without the notes of the writer. The record is written by `GRADE/430/tools/piece.py record p1` from the final files under `GRADE/430/checks/p1/`, each checked again against the verdict of the reader that made it true: the last verdict of every name is that of the verifier of its read (`codex-read-<k>`, or `glm-read-<k>` for a read made while codex was at its usage limit, by the word of the user of 2026-12-10; each document `GRADE/430/p1b/read-<k>.md` names its verifier). The readers of the record:`codex-read-2`, `codex-read-3`, `codex-read-5`, `codex-read-6`, `codex-read-7`, `codex-read-8`, `glm-read-10`, `glm-read-11`, `glm-read-13`, `glm-read-14`, `glm-read-15`, `glm-read-16`.
 
-| The name | Where it is defined | The tests the second reader read | The reading |
+| The name | Where it is defined | The tests the last reader read | The reading |
 |---|---|---|---|
-| `delete-other-windows` | `src/editor/api/window-ops.ts:569-593` | `window-focus-rebind.test.ts` | true at the first reading (reader `p1d-reader-1`) |
-| `downcase` | `src/editor/tlisp-api.ts:1461-1465` | none names it | true at the first reading (reader `p1b-reader-1`) |
-| `editor-enter-command-mode` | `src/editor/api/mode-ops.ts:152-163` | `mx-interactive-only.test.ts` | true at the first reading (reader `p1c-reader-1`) |
-| `editor-execute-command-line` | `src/editor/api/bindings-ops.ts:63-157` | `search-navigation.test.ts`, `architecture-boundaries.test.ts` | written again after the reading 2, then true (reader `p1c-reader-3`) |
-| `editor-exit-command-mode` | `src/editor/api/mode-ops.ts:165-176` | `test-core-bindings-split.test.ts`, `mx-interactive-only.test.ts` | true at the first reading (reader `p1c-reader-1`) |
-| `editor-handle-space` | `src/editor/api/mode-ops.ts:179-189` | `spc-prefix-status.test.ts`, `core-bindings.test.ts`, `which-key-popup.test.ts`, `escape-leaves.test.ts` | written again after the reading 5, then true (reader `p1c-reader-6`) |
-| `editor-set-mode` | `src/editor/api/mode-ops.ts:69-96` | `editor.test.ts`, `core-bindings.test.ts`, `shell-integration.test.ts` | true at the first reading (reader `p1c-reader-1`) |
-| `error` | `src/tlisp/stdlib.ts:840-864` | `trt-self.test.tlisp`, `debugger-buffer.test.ts`, `tlisp-make-promise.test.ts`, `unwind-protect.test.ts` | true at the first reading (reader `p1b-reader-1`) |
-| `fold-open` | `src/editor/tlisp-api.ts:1217-1224` | none names it | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `half-page-down` | `src/editor/api/jump-ops.ts:319-362` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `half-page-up` | `src/editor/api/jump-ops.ts:368-411` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `line-first-column` | `src/editor/api/line-ops.ts:77-99` | `line-navigation.test.ts`, `jump-commands.test.ts` | true at the first reading (reader `p1b-reader-1`) |
-| `line-next` | `src/editor/api/line-ops.ts:254-310` | `line-navigation.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `line-previous` | `src/editor/api/line-ops.ts:191-248` | `line-navigation.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `page-down` | `src/editor/api/jump-ops.ts:221-264` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `page-up` | `src/editor/api/jump-ops.ts:270-313` | `jump-commands.test.ts` | written again after the reading 1, then true (reader `p1b-reader-2`) |
-| `project-search` | `src/editor/api/project-ops.ts:86-130` | `project-ops.test.ts` | true at the first reading (reader `p1c-reader-1`) |
-| `read-string` | `src/editor/tlisp-api.ts:1484-1489` | `markdown-spec-039.test.ts` | true at the first reading (reader `p1c-reader-1`) |
-| `set-prefix` | `src/editor/editor.ts:1396-1402` | none names it | written again after the reading 3, then true (reader `p1c-reader-4`) |
-| `shell` | `src/editor/api/shell-ops.ts:29-40` | `shell-integration.test.ts`, `pty.test.ts` | true at the first reading (reader `p1c-reader-1`) |
-| `split-window` | `src/editor/api/window-ops.ts:124-216` | `window-splitting.test.ts`, `window-hygiene.test.ts`, `window-tree.test.ts`, `window-focus-rebind.test.ts` | true at the first reading (reader `p1d-reader-1`) |
-| `symbol-at-point` | `src/editor/editor.ts:1246-1260` | `special-forms-428.test.ts`, `macro-page-428.test.ts` | written again after the reading 2, then true (reader `p1b-reader-3`) |
-| `viewport-left-set` | `src/editor/api/jump-ops.ts:656-671` | `view-of-next-buffer-420.test.ts`, `selection-face-421.test.ts`, `search-face-422.test.ts` | true at the first reading (reader `p1b-reader-1`) |
-| `visual-enter-block-mode` | `src/editor/api/visual-ops.ts:158-175` | `visual-mode-selection.test.ts`, `visual-block.test.ts` | true at the first reading (reader `p1d-reader-1`) |
-| `visual-enter-char-mode` | `src/editor/api/visual-ops.ts:111-128` | `visual-mode-selection.test.ts`, `editor-instance-isolation.test.ts`, `mx-interactive-only.test.ts` | true at the first reading (reader `p1d-reader-1`) |
-| `visual-enter-line-mode` | `src/editor/api/visual-ops.ts:133-153` | `visual-mode-selection.test.ts`, `indent-ops.test.ts`, `search-face-422.test.ts` | true at the first reading (reader `p1d-reader-1`) |
-| `visual-exit` | `src/editor/api/visual-ops.ts:180-192` | `editor-instance-isolation.test.ts`, `selection-face-421.test.ts`, `test-core-bindings-split.test.ts`, `mx-interactive-only.test.ts` | true at the first reading (reader `p1d-reader-1`) |
-| `visual-update-end` | `src/editor/api/visual-ops.ts:223-241` | `visual-block.test.ts`, `visual-case-ops.test.ts`, `indent-ops.test.ts`, `visual-mode-selection.test.ts` | written again after the reading 1, then true (reader `p1d-reader-2`) |
-| `window-resize-height` | `src/editor/api/window-ops.ts:350-399` | `window-resizing.test.ts`, `window-stored-dims.test.ts`, `window-hygiene.test.ts` | written again after the reading 1, then true (reader `p1d-reader-2`) |
-| `window-resize-width` | `src/editor/api/window-ops.ts:405-451` | `window-resizing.test.ts`, `window-stored-dims.test.ts`, `window-tree.test.ts` | written again after the reading 1, then true (reader `p1d-reader-2`) |
-| `word-end` | `src/editor/api/word-ops.ts:734-788` | `word-navigation.test.ts`, `vim-operator-motion.test.ts` | written again after the reading 2, then true (reader `p1a-reader-3`) |
-| `word-end-WORD` | `src/editor/api/word-ops.ts:898-945` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
-| `word-next` | `src/editor/api/word-ops.ts:614-668` | `word-navigation.test.ts`, `visual-mode-selection.test.ts`, `jump-commands.test.ts`, `count-prefix.test.ts`, `edit-units.test.ts` | written again after the reading 1, then true (reader `p1a-reader-2`) |
-| `word-next-WORD` | `src/editor/api/word-ops.ts:794-841` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
-| `word-previous` | `src/editor/api/word-ops.ts:674-728` | `word-navigation.test.ts`, `vim-operator-motion.test.ts` | written again after the reading 2, then true (reader `p1a-reader-3`) |
-| `word-previous-WORD` | `src/editor/api/word-ops.ts:846-893` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
-| `word-previous-end` | `src/editor/api/word-ops.ts:950-997` | `word-navigation.test.ts` | written again after the reading 1, then true (reader `p1a-reader-2`) |
-| `word-previous-end-WORD` | `src/editor/api/word-ops.ts:1002-1049` | `word-navigation.test.ts` | true at the first reading (reader `p1a-reader-1`) |
+| `delete-other-windows` | `src/editor/api/window-ops.ts:569-593` | `window-focus-rebind.test.ts` | true as first written; read again (reader `glm-read-11`) |
+| `downcase` | `src/editor/tlisp-api.ts:1461-1465` | none names it | true as first written; read again (reader `codex-read-7`) |
+| `editor-enter-command-mode` | `src/editor/api/mode-ops.ts:152-163` | `mx-interactive-only.test.ts`, `mode-leader-canary.test.ts` | written again after the verdict 10, then true (reader `glm-read-15`) |
+| `editor-execute-command-line` | `src/editor/api/bindings-ops.ts:63-157` | `search-navigation.test.ts`, `architecture-boundaries.test.ts`, `mode-leader-canary.test.ts` | written again after the verdict 10, then true (reader `glm-read-15`) |
+| `editor-exit-command-mode` | `src/editor/api/mode-ops.ts:165-176` | none names it | true as first written; read again (reader `codex-read-5`) |
+| `editor-handle-space` | `src/editor/api/mode-ops.ts:179-189` | `spc-prefix-status.test.ts`, `spc-semicolon-mx.test.ts`, `mx-interactive-only.test.ts`, `core-bindings.test.ts` | written again after the verdict 11, then true (reader `glm-read-16`) |
+| `editor-set-mode` | `src/editor/api/mode-ops.ts:69-96` | `migration-validation.test.ts`, `core-bindings.test.ts`, `editor.test.ts`, `shell-integration.test.ts` | written again after the verdict 10, then true (reader `glm-read-15`) |
+| `error` | `src/tlisp/stdlib.ts:840-864` | `trt-self.test.tlisp`, `unwind-protect.test.ts`, `spc-semicolon-mx.test.ts` | written again after the verdict 11, then true (reader `glm-read-16`) |
+| `fold-open` | `src/editor/tlisp-api.ts:1217-1224` | `markdown-commands.test.ts`, `markdown-spec-039.test.ts` | written again after the verdict 10, then true (reader `glm-read-14`) |
+| `half-page-down` | `src/editor/api/jump-ops.ts:319-362` | `jump-commands.test.ts` | written again after the verdict 4, then true (reader `codex-read-3`) |
+| `half-page-up` | `src/editor/api/jump-ops.ts:368-411` | `jump-commands.test.ts` | written again after the verdict 4, then true (reader `codex-read-3`) |
+| `line-first-column` | `src/editor/api/line-ops.ts:77-99` | `line-navigation.test.ts`, `jump-commands.test.ts`, `count-prefix.test.ts`, `vim-bindings-smoke.test.ts` | true as first written; read again (reader `codex-read-2`) |
+| `line-next` | `src/editor/api/line-ops.ts:254-310` | `line-navigation.test.ts` | written again after the verdict 6, then true (reader `codex-read-6`) |
+| `line-previous` | `src/editor/api/line-ops.ts:191-248` | `line-navigation.test.ts` | written again after the verdict 6, then true (reader `codex-read-6`) |
+| `page-down` | `src/editor/api/jump-ops.ts:221-264` | `jump-commands.test.ts` | written again after the verdict 4, then true (reader `codex-read-3`) |
+| `page-up` | `src/editor/api/jump-ops.ts:270-313` | `jump-commands.test.ts` | written again after the verdict 4, then true (reader `codex-read-3`) |
+| `project-search` | `src/editor/api/project-ops.ts:86-130` | `project-ops.test.ts` | true as first written; read again (reader `codex-read-5`) |
+| `read-string` | `src/editor/tlisp-api.ts:1484-1488` | `markdown-spec-039.test.ts` | written again after the verdict 11, then true (reader `glm-read-16`) |
+| `set-prefix` | `src/editor/editor.ts:1396-1402` | `count-prefix.test.ts` | written again after the verdict 8, then true (reader `glm-read-10`) |
+| `shell` | `src/editor/api/shell-ops.ts:29-40` | `terminal-manager.test.ts`, `shell-integration.test.ts` | written again after the verdict 9, then true (reader `glm-read-13`) |
+| `split-window` | `src/editor/api/window-ops.ts:124-216` | `window-splitting.test.ts`, `window-hygiene.test.ts`, `window-tree.test.ts`, `window-focus-rebind.test.ts`, `window-stored-dims.test.ts`, `window-resizing.test.ts` | true as first written; read again (reader `glm-read-11`) |
+| `symbol-at-point` | `src/editor/editor.ts:1248-1262` | `special-forms-428.test.ts`, `macro-page-428.test.ts` | written again after the verdict 7, then true (reader `codex-read-7`) |
+| `viewport-left-set` | `src/editor/api/jump-ops.ts:656-671` | `view-of-next-buffer-420.test.ts`, `search-face-422.test.ts`, `selection-face-421.test.ts` | true as first written; read again (reader `codex-read-3`) |
+| `visual-enter-block-mode` | `src/editor/api/visual-ops.ts:158-175` | `visual-block.test.ts` | written again after the verdict 6, then true (reader `glm-read-15`) |
+| `visual-enter-char-mode` | `src/editor/api/visual-ops.ts:111-128` | `visual-mode-selection.test.ts`, `indent-ops.test.ts` | written again after the verdict 5, then true (reader `glm-read-14`) |
+| `visual-enter-line-mode` | `src/editor/api/visual-ops.ts:133-153` | `indent-ops.test.ts`, `selection-face-421.test.ts`, `search-face-422.test.ts` | written again after the verdict 6, then true (reader `glm-read-15`) |
+| `visual-exit` | `src/editor/api/visual-ops.ts:180-192` | `editor-instance-isolation.test.ts`, `mx-interactive-only.test.ts`, `selection-face-421.test.ts` | true as first written; read again (reader `glm-read-13`) |
+| `visual-update-end` | `src/editor/api/visual-ops.ts:223-241` | `visual-mode-selection.test.ts`, `visual-case-ops.test.ts`, `indent-ops.test.ts`, `visual-block.test.ts` | written again after the verdict 5, then true (reader `glm-read-14`) |
+| `window-resize-height` | `src/editor/api/window-ops.ts:350-399` | `window-resizing.test.ts`, `window-stored-dims.test.ts`, `window-hygiene.test.ts` | written again after the verdict 7, then true (reader `glm-read-16`) |
+| `window-resize-width` | `src/editor/api/window-ops.ts:405-451` | `window-resizing.test.ts`, `window-stored-dims.test.ts`, `window-tree.test.ts` | written again after the verdict 7, then true (reader `glm-read-16`) |
+| `word-end` | `src/editor/api/word-ops.ts:734-788` | `word-navigation.test.ts`, `vim-operator-motion.test.ts`, `edit-units-causes.test.ts`, `edit-units.test.ts` | written again after the verdict 7, then true (reader `codex-read-8`) |
+| `word-end-WORD` | `src/editor/api/word-ops.ts:898-945` | `word-navigation.test.ts` | written again after the verdict 8, then true (reader `glm-read-11`) |
+| `word-next` | `src/editor/api/word-ops.ts:614-668` | `word-navigation.test.ts`, `visual-mode-selection.test.ts`, `jump-commands.test.ts`, `count-prefix.test.ts`, `edit-units-causes.test.ts`, `edit-units.test.ts` | written again after the verdict 7, then true (reader `codex-read-8`) |
+| `word-next-WORD` | `src/editor/api/word-ops.ts:794-841` | `word-navigation.test.ts`, `edit-units-causes.test.ts` | written again after the verdict 8, then true (reader `glm-read-11`) |
+| `word-previous` | `src/editor/api/word-ops.ts:674-728` | `word-navigation.test.ts`, `edit-units-causes.test.ts`, `edit-units.test.ts` | written again after the verdict 7, then true (reader `codex-read-8`) |
+| `word-previous-WORD` | `src/editor/api/word-ops.ts:846-893` | `word-navigation.test.ts`, `character-units.test.ts` | written again after the verdict 6, then true (reader `codex-read-6`) |
+| `word-previous-end` | `src/editor/api/word-ops.ts:950-997` | `word-navigation.test.ts`, `character-units.test.ts` | written again after the verdict 6, then true (reader `codex-read-6`) |
+| `word-previous-end-WORD` | `src/editor/api/word-ops.ts:1002-1049` | `word-navigation.test.ts`, `character-units.test.ts` | written again after the verdict 6, then true (reader `codex-read-6`) |
 <!-- end-record-p1 -->
 
 ## 7. Open
 
 The reader of a docstring is decided (codex reads first: 3.3). What follows is not decided by the user; the three first are PROPOSALS, and the piece does what is decided and waits:
 
-- **PROPOSAL — the page cuts a long description.** A description is one line (711 characters on average in this piece, 2314 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
+- **PROPOSAL — the page cuts a long description.** A description is one line (743 characters on average in this piece, 2390 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
 - **PROPOSAL — the block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
 - **PROPOSAL — the categories of the table.** The table has twelve today. A family of primitives that fits none of them (a string, a file, a process) gets a category of its own; each piece names the ones it adds. The categories are on the page of a function (`Category: …`) and in `documentation-by-category`. The names of the new categories, `fold` and `string`, are not decided by the user: the user may rename them.
 - **The two names of #419** (decision 9) stay without a line, so M9 reads 2 after the phase.
