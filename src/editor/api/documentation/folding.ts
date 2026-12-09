@@ -13,7 +13,7 @@ export const FOLDING_DOCUMENTATION: DocumentationEntry[] = [
     name: 'fold-open',
     category: 'fold',
     signature: '(fold-open line)',
-    description: 'Remove the fold that starts on LINE: the lines it hid are shown again and fold-is-collapsed answers false for LINE (it prints as nil and is falsy, but it is not the value nil: (null X) and (eq X nil) answer nil for it). LINE is a number, a line counted from 0 as cursor-line counts. When no fold starts on LINE nothing changes. An error when there is no argument. The answer is nil.',
+    description: 'Remove the fold that starts on LINE: the lines it hid are shown again, unless another fold still hides them (with the folds from line 0 to line 5 and from line 2 to line 4 closed, (fold-open 0) leaves the fold from line 2 to line 4, so lines 3 and 4 stay hidden), and fold-is-collapsed answers false for LINE (a boolean that prints as nil and is falsy, but it is not the value nil: for that answer X, (null X) and (eq X nil) answer the same boolean false, which prints as nil and is not the value nil either). LINE is a number, a line counted from 0 as cursor-line counts. When no fold starts on LINE nothing changes. An error when there is no argument. The answer is nil.',
     examples: [
       '(fold-open 0)',
     ],

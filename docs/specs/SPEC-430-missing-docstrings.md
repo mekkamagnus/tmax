@@ -127,9 +127,9 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 
 <!-- record-p1-codex -->
 
-**The reading by the verifier (2026-12-10; the decision of the user of that day: codex reads first).** codex made 8 reads and `glm-5.4[1m]`, headless and read-only, made the reads 10 to 11 while codex answered its probe with its usage limit (the word of the user of 2026-12-10). This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of the verifier `read-<k>.json`, and each naming its verifier) and from the files of the record; every number is counted there. So far: 10 reads; 31 of the 38 names read; 55 readings of a name; 371 sentences judged. The verifier marked 29 sentences `false` and 1 `unsure`. For 29 of them it wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of the verifier, or by a sentence the tab wrote from the code when it wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens (the runs of glm do not say).
-- The names whose last read says `true`, whose text did not change since, and whose text is in the table: **26 of 38**; not read yet: 7; read `true` and written again after that read, to close a class that another name showed: 0; read `true` and waiting only for the table, because another name of their batch is not true yet: 4 (`editor-enter-command-mode`, `editor-execute-command-line`, `editor-set-mode`, `set-prefix`); whose last read is not `true`: 1 (`shell`)
-- Who wrote the text of each name as it stands in the drafts: the text of its writer unchanged for 12 names; written again by the tab on 2026-12-09, in the first count, for 9; the true sentences of the verifier in place of the false ones for 12 (`editor-enter-command-mode`, `editor-execute-command-line`, `editor-set-mode`, `error`, `line-next`, `line-previous`, `set-prefix`, `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD`); a sentence written by the tab on 2026-12-10 from the code and a probe for 5 (`fold-open`, `shell`, `word-end`, `word-next`, `word-previous`).
+**The reading by the verifier (2026-12-10; the decision of the user of that day: codex reads first).** codex made 8 reads and `glm-5.4[1m]`, headless and read-only, made the reads 10 to 14 while codex answered its probe with its usage limit (the word of the user of 2026-12-10). This paragraph and this table are written by `GRADE/430/p1b/tools/codex-record.py` from the documents of the reads (`GRADE/430/p1b/read-<k>.md`, each written from the answer of the verifier `read-<k>.json`, and each naming its verifier) and from the files of the record; every number is counted there. So far: 13 reads; 38 of the 38 names read; 68 readings of a name; 440 sentences judged. The verifier marked 37 sentences `false` and 1 `unsure`. For 37 of them it wrote the true sentence and for 0 it wrote none; each sentence `false` was replaced (by the sentence of the verifier, or by a sentence the tab wrote from the code when it wrote none or had left true words out: a bullet below says which text is whose) and was probed on a live editor by the tab before it was read again. A run of codex used 76144 to 125110 tokens (the runs of glm do not say).
+- The names whose last read says `true`, whose text did not change since, and whose text is in the table: **27 of 38**; not read yet: 0; read `true` and written again after that read, to close a class that another name showed: 5 (`editor-execute-command-line`, `editor-handle-space`, `editor-set-mode`, `error`, `read-string`); read `true` and waiting only for the table, because another name of their batch is not true yet: 2 (`visual-enter-char-mode`, `visual-update-end`); whose last read is not `true`: 4 (`visual-enter-block-mode`, `visual-enter-line-mode`, `window-resize-height`, `window-resize-width`)
+- Who wrote the text of each name as it stands in the drafts: the text of its writer unchanged for 8 names; written again by the tab on 2026-12-09, in the first count, for 5; the true sentences of the verifier in place of the false ones for 15 (`editor-enter-command-mode`, `fold-open`, `line-next`, `line-previous`, `set-prefix`, `visual-enter-char-mode`, `visual-enter-line-mode`, `visual-update-end`, `window-resize-height`, `window-resize-width`, `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD`); a sentence written by the tab on 2026-12-10 from the code and a probe for 10 (`editor-execute-command-line`, `editor-handle-space`, `editor-set-mode`, `error`, `read-string`, `shell`, `visual-enter-block-mode`, `word-end`, `word-next`, `word-previous`).
 - The reads in which the verifier marked no sentence false: read 3, read 6, read 10, read 11 (the reads go on until a read marks nothing false; a read that holds only names written again and marks nothing false ends them).
 
 | The read | The verifier | The names | Tokens | Sentences: true / false / unsure |
@@ -144,6 +144,9 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | 8 | codex | 5 | 98402 | 42 / 2 / 0 |
 | 10 | glm-5.4[1m], headless | 6 | – | 41 / 0 / 1 |
 | 11 | glm-5.4[1m], headless | 5 | – | 35 / 0 / 0 |
+| 12 | glm-5.4[1m], headless | 5 | – | 20 / 5 / 0 |
+| 13 | glm-5.4[1m], headless | 3 | – | 17 / 1 / 0 |
+| 14 | glm-5.4[1m], headless | 5 | – | 24 / 2 / 0 |
 
 | The name | The reads | The verdict of each read | The sentences written again between two reads |
 |---|---|---|---|
@@ -155,7 +158,7 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | `editor-handle-space` | 5 | true | — |
 | `editor-set-mode` | 5, 10 | false, true | 1 |
 | `error` | 7, 10 | false, true | 2 |
-| `fold-open` | — | not read yet | — |
+| `fold-open` | 12, 14 | false, true | 1 |
 | `half-page-down` | 3 | true | — |
 | `half-page-up` | 3 | true | — |
 | `line-first-column` | 2 | true | — |
@@ -166,17 +169,17 @@ The 40 callables of `main` that a key runs, by its bare cell or by a form, less 
 | `project-search` | 5 | true | — |
 | `read-string` | 7 | true | — |
 | `set-prefix` | 7, 10 | false, true | 3 |
-| `shell` | 7, 10 | false, unsure | 1 |
+| `shell` | 7, 10, 13 | false, unsure, true | 1, 1 |
 | `split-window` | 11 | true | — |
 | `symbol-at-point` | 7 | true | — |
 | `viewport-left-set` | 3 | true | — |
-| `visual-enter-block-mode` | — | not read yet | — |
-| `visual-enter-char-mode` | — | not read yet | — |
-| `visual-enter-line-mode` | — | not read yet | — |
-| `visual-exit` | — | not read yet | — |
-| `visual-update-end` | — | not read yet | — |
-| `window-resize-height` | 11 | true | — |
-| `window-resize-width` | — | not read yet | — |
+| `visual-enter-block-mode` | 12 | false | — |
+| `visual-enter-char-mode` | 12, 14 | false, true | 1 |
+| `visual-enter-line-mode` | 12 | false | — |
+| `visual-exit` | 13 | true | — |
+| `visual-update-end` | 13, 14 | false, true | 1 |
+| `window-resize-height` | 11, 14 | true, false | 1 |
+| `window-resize-width` | 12, 14 | false, false | 1 |
 | `word-end` | 1, 8 | true, true | 1 |
 | `word-end-WORD` | 1, 8, 11 | true, false, true | 1, 1 |
 | `word-next` | 1, 8 | true, true | 1 |
@@ -219,6 +222,14 @@ The sentences the verifier marked `false`, in the order of the reads:
 | 7 | `set-prefix` | In markdown mode the keys z 1 to z 6 call it with the level N, and markdown-fold-by-level then reads N with prefix-numeric-value. | These are normal-mode markdown bindings, and pending handlers or inner keymaps can intercept their keys before the bindings run. |
 | 8 | `word-next-WORD` | When no WORD follows, the cursor stops on the last column of the last line (column 0 when that line is empty). | The final character index is translated to that character's starting UTF-16 offset: on the single line "e\u0301", the result is column 0 rather than the final code-unit column 1. |
 | 8 | `word-end-WORD` | When nothing but whitespace follows, the cursor stops on the last column of the last line. | The fallback returns the start of the final character, so a final whitespace character with a combining mark, classified by its whitespace first code point, lands before the final UTF-16 column. |
+| 12 | `fold-open` | Remove the fold that starts on LINE: the lines it hid are shown again, unless another fold still hides them (with the folds from line 0 to line 5 and from line 2 to line 4 closed, (fold-open 0) leaves the fold from line 2 to line 4, so lines 3 and 4 stay hidden), and fold-is-collapsed answers false for LINE (it prints as nil and is falsy, but it is not the value nil: (null X) and (eq X nil) answer nil for it). | The example and the first two clauses are true (hidden lines are the union of the ranges; {0 to 5, 2 to 4} minus 0 leaves 3 and 4 hidden). The last clause is not: (null X) and (eq X nil) answer the BOOLEAN false (createBoolean(false), type "boolean"), the same kind of value as X, not the value nil; it prints as nil, as X does. |
+| 12 | `window-resize-width` | When a split that divides widths encloses the focused window, the window grows or shrinks by about DELTA columns inside that split, the other side of the split loses or gains the same columns, and the change stops when one of the two sides has 10 columns left. | The stop at 10 columns holds only when the split has 20 or more columns to divide: below that the bound is 0.5 on both sides, so the ratio is forced to 0.5 and the two sides are made equal (9 and 9 in a split of 19 columns, as a third side-by-side split in an 80-column terminal has), whatever DELTA is. |
+| 12 | `visual-enter-char-mode` | The status line says '-- VISUAL --'. | The function sets the STATUS MESSAGE to '-- VISUAL --', and the screen draws that message on the echo row ABOVE the status line; the status line itself is drawn from the mode table only (it never reads the message) and shows '--VISUAL--', without the spaces, for every visual selection. |
+| 12 | `visual-enter-line-mode` | The status line says '-- VISUAL LINE --'. | The function sets the STATUS MESSAGE to '-- VISUAL LINE --', and the screen draws that message on the echo row ABOVE the status line; the status line has one text for the visual mode, '--VISUAL--', and never shows LINE. |
+| 12 | `visual-enter-block-mode` | The status line says '-- VISUAL BLOCK --'. | The function sets the STATUS MESSAGE to '-- VISUAL BLOCK --', and the screen draws that message on the echo row ABOVE the status line; the status line has one text for the visual mode, '--VISUAL--', and never shows BLOCK. |
+| 13 | `visual-update-end` | The handler of the keys of the visual mode calls it after the command of each key mapped in the visual mode has run, except the key that follows a pending text object (i or a), which is sent to visual-dispatch-text-object without the call, and the default bindings of the motion keys of the visual mode (h, j, k, l, w, b, e, 0, $, G and others) end with a call to it. | The key that follows a pending text object goes to visual-dispatch-text-object without the call only when it is not Escape or C-g: those two fall through to their mapped command (visual-exit), after which the handler makes the call (visual-handler.ts:28, 42-48, 70-73); and a mapped command that THROWS (not one that answers an error, which only sets the status message) skips the call (visual-handler.ts:65-81). |
+| 14 | `window-resize-width` | When a split that divides widths encloses the focused window, the window grows or shrinks by about DELTA columns inside that split, the other side of the split loses or gains the same columns, and the change stops when one of the two sides has 10 columns left; when that split has 20 columns or fewer to divide, its two sides are instead made equal, whatever DELTA is. | With an odd number of columns or fewer than 20 to divide the two sides are not equal: divideRect gives the first side floor(content / 2) and the second side the rest (19 columns to divide give 9 and 10, 15 give 7 and 8); every other part of the sentence is true to the lines read. |
+| 14 | `window-resize-height` | When a split that divides heights encloses the focused window, the window grows or shrinks by about DELTA rows inside that split, the other side of the split loses or gains the same rows, and the change stops when one of the two sides has 3 rows left; when that split has 6 rows or fewer to divide, its two sides are instead made equal, whatever DELTA is. | With an odd number of rows or fewer than 6 to divide the two sides are not equal: divideRect gives the first side floor(content / 2) and the second side the rest (5 rows to divide give 2 and 3, 3 give 1 and 2); every other part of the sentence is true to the lines read. |
 
 The sentences the verifier marked `unsure`:
 
@@ -236,7 +247,9 @@ The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor
 | `GRADE/430/p1b/probes-fold-open.out` | 12 | 0 | 0 |
 | `GRADE/430/p1b/probes-hang.out` | 0 | 0 | 0 |
 | `GRADE/430/p1b/probes-lines-and-characters.out` | 23 | 23 | 0 |
+| `GRADE/430/p1b/probes-resize.out` | 5 | 5 | 0 |
 | `GRADE/430/p1b/probes-shell.out` | 2 | 2 | 0 |
+| `GRADE/430/p1b/probes-status.out` | 11 | 11 | 0 |
 | `GRADE/430/p1b/probes-word-end-column.out` | 9 | 9 | 0 |
 | `GRADE/430/p1b/probes-word-previous-WORD.out` | 22 | 22 | 0 |
 <!-- end-record-p1-codex -->
@@ -299,7 +312,7 @@ The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor
 
 The reader of a docstring is decided (codex reads first: 3.3). What follows is not decided by the user; the three first are PROPOSALS, and the piece does what is decided and waits:
 
-- **PROPOSAL — the page cuts a long description.** A description is one line (693 characters on average in this piece, 2211 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
+- **PROPOSAL — the page cuts a long description.** A description is one line (711 characters on average in this piece, 2314 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
 - **PROPOSAL — the block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
 - **PROPOSAL — the categories of the table.** The table has twelve today. A family of primitives that fits none of them (a string, a file, a process) gets a category of its own; each piece names the ones it adds. The categories are on the page of a function (`Category: …`) and in `documentation-by-category`. The names of the new categories, `fold` and `string`, are not decided by the user: the user may rename them.
 - **The two names of #419** (decision 9) stay without a line, so M9 reads 2 after the phase.
