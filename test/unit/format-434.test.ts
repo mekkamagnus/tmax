@@ -304,7 +304,7 @@ describe("SPEC-434 S-15: the format of the editor does not change, after the lib
 });
 
 describe("SPEC-434 S-17 to S-20: the binary, the manual, the text that is not ASCII, a long list", () => {
-  test("S-17 the binary needs no asset: the text is a string of TypeScript and build:tlisp names none", async () => {
+  test("S-17 the build needs no asset: the text is a string of TypeScript and build:tlisp names none (the binary itself is the live proof)", async () => {
     // taken here, not at the top of the file: on the code of main the module does not exist, and the rows before this one fail on their own
     const { STANDALONE_FORMAT_SOURCE } = await import("../../src/tlisp/profiles/standalone-format.ts");
     const scripts = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
