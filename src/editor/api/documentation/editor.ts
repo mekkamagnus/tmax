@@ -79,10 +79,10 @@ export const EDITOR_DOCUMENTATION: DocumentationEntry[] = [
     name: 'shell',
     category: 'editor',
     signature: '(shell &optional cwd)',
-    description: "or /bin/sh when SHELL is not set (SHELL set to an empty string is not replaced: it names no program). CWD, when it is a string, is the working folder of that program; without it the working folder of the editor process is used. No other program can be given. The arguments are not checked: an argument of another kind than a string is ignored, and the arguments after the first too. The terminal has the width of the terminal of the editor and one row less than its height, one row at least. Answers the id of the terminal, a string that begins with 'term-'. Each successful call starts a new terminal; a failure to spawn the program propagates as an error. The mode and the status line do not change; the command shell-start calls it, keeps the id as the active terminal and enters terminal mode.",
+    description: "Start a new terminal: a pseudo-terminal that runs the program named by the environment variable SHELL, with no argument, or /bin/sh when SHELL is not set (SHELL set to an empty string is not replaced: it names no program). CWD, when it is a string, is the working folder of that program; without it the working folder of the editor process is used. No other program can be given. The arguments are not checked: an argument of another kind than a string is ignored, and the arguments after the first too. The terminal has the width of the terminal of the editor and one row less than its height, one row at least. Answers the id of the terminal, a string that begins with 'term-'. Each successful call starts a new terminal; a failure to spawn the program, or a working folder that cannot be used (one that is not there), answers an error and starts no terminal. The mode and the status line do not change; the command shell-start calls it, keeps the id as the active terminal and enters terminal mode.",
     examples: [
       '(shell)',
-      '(shell "/path/to/my/folder")',
+      '(shell "/")',
     ],
     related: ['shell-list', 'shell-send', 'shell-kill', 'shell-start'],
     type: 'function'

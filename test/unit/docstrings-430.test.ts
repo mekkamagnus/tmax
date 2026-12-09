@@ -63,6 +63,11 @@ const isCallOf = (example: string, name: string): boolean => {
   return rest.length === 0 && head?.type === "symbol" && head.value === name;
 };
 type Entry = { name: string; documentation: string; module?: string };
+/** The verbs the descriptions of the table begin with (`test/fixtures/help-430/first-words.json`): a piece that needs another one adds it there. */
+const FIRST_WORDS = JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-430/first-words.json"), "utf8")) as string[];
+/** Does a description begin with what the function does? A capital letter, then a verb of the table: not a clause (`With the cursor on a word, …`), not the tail of a sentence (`or /bin/sh when …`). */
+const firstWordOf = (description: string): string => (description.match(/^[A-Za-z]+/) ?? [""])[0]!;
+const beginsWithTheAction = (description: string): boolean => /^[A-Z]/.test(description) && FIRST_WORDS.includes(firstWordOf(description));
 const table = (ed: Editor): Entry[] => evalRaw(ed, "(callable-command-details)") as Entry[];
 const pageOf = (ed: Editor, name: string): Record<string, unknown> => evalRaw(ed, `(describe-function-data "${name}")`) as Record<string, unknown>;
 
@@ -162,9 +167,25 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
       const signature = entry!.signature;
       expect({ name, signature, begins: signature.startsWith(`(${name}`) && signature.endsWith(")") && (signature.length === name.length + 2 || signature[name.length + 1] === " ") }).toEqual({ name, signature, begins: true });
       expect({ name, lines: entry!.description.split("\n").length, period: entry!.description.endsWith(".") }).toEqual({ name, lines: 1, period: true });
+      // the first sentence says what the function does (the spec, 3.2): it begins with a capital letter and with one of the verbs the
+      // descriptions of the table begin with (test/fixtures/help-430/first-words.json), never with a clause or with the tail of a sentence
+      expect({ name, begins: beginsWithTheAction(entry!.description) }).toEqual({ name, begins: true });
       expect({ name, examples: entry!.examples.length > 0 && entry!.examples.every((e) => isCallOf(e, name)) }).toEqual({ name, examples: true });
       expect({ name, relatedItself: entry!.related.includes(name), twice: new Set(entry!.related).size !== entry!.related.length }).toEqual({ name, relatedItself: false, twice: false });
     }
+  });
+
+  test("S-3 the first sentence begins with the action: the check refuses the tail of a sentence (round 1 of 2026-12-10: `or /bin/sh when SHELL is not set`), a clause before the verb and a lowercase start, and takes a verb of the table", () => {
+    // the witness of each refusal is what it refuses; the last row is the control
+    const rows: [string, boolean][] = [
+      ["or /bin/sh when SHELL is not set (SHELL set to an empty string is not replaced).", false],
+      ["With the cursor on a word, move it to the first character of the word before.", false],
+      ["For a finite positive COUNT no greater than 2^53, move the cursor down COUNT lines.", false],
+      ["move the cursor to the first character of the next word.", false],
+      ["Move the cursor to the first character of the next word.", true],
+    ];
+    expect(FIRST_WORDS.length).toBeGreaterThan(0); // the witness: no verb, no check
+    for (const [description, expected] of rows) expect({ description, begins: beginsWithTheAction(description) }).toEqual({ description, begins: expected });
   });
 
   test("S-3 every name of related is a callable of the editor; the categories of the table are the twelve of main and the ones the pieces add, and no other", async () => {
