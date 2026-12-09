@@ -1416,7 +1416,10 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
       if (restRead) return typeError("lambda &rest parameter must be the last", { param });
 
       if (restExpected) {
-        if (param.type !== "symbol") return typeError("lambda &rest parameter must be a symbol", { paramType: param.type });
+        // A keyword is not the name of a parameter: `(&rest &optional x)` names no rest parameter.
+        if (param.type !== "symbol" || param.value === "&optional" || param.value === "optional") {
+          return typeError("lambda &rest must be followed by the name of its parameter", { paramType: param.type });
+        }
         params.push({ name: param.value as string, optional: true, rest: true });
         restExpected = false;
         restRead = true;

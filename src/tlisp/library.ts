@@ -27,7 +27,8 @@ export const TLISP_LIBRARY_SOURCE = `;; The library of T-Lisp.
 /**
  * Evaluate an embedded text of T-Lisp in the environment of the BUILTINS of the interpreter.
  * @param interpreter - The interpreter whose environment of the builtins receives the names
- * @param name - The name of the text: an error of the evaluation names `<embedded:name>`
+ * @param name - The name of the text: the definitions it makes have their source at `<embedded:name>`,
+ *   and the error thrown when it does not evaluate begins with the name
  * @param source - The text
  * @throws An error that names the text when it does not evaluate
  */

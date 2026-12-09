@@ -22,7 +22,7 @@ Two things the row needs beside the function:
 
 ## 2. What is on main today (`7e19c843`)
 
-Measured on 2026-12-10 (`GRADE/434/measure-1.log` to `measure-10.log`).
+Measured on 2026-12-10 (`GRADE/434/measure-1.log` to `measure-14.log`).
 
 **`format` and `error`**
 
@@ -43,8 +43,10 @@ Measured on 2026-12-10 (`GRADE/434/measure-1.log` to `measure-10.log`).
   a call of another function. There is one call in a playbook
   (`tmax-use/playbooks/eval-09-mx-command-execution.yaml:60`,
   `(format "test-%d-%s" 42 "ok")`) and none with a tilde. `test/` has no call
-  of the T-Lisp `format`: its 47 lines with `(format` are the argument
-  `format:` of `setFormat` in `test/unit/variable-page-425.test.ts`.
+  of the T-Lisp `format`: its 105 lines that hold `(format`, in ten files,
+  are TypeScript (47 of them the argument `format:` of `setFormat` in
+  `test/unit/variable-page-425.test.ts`); none has `(format` followed by a
+  space or a quote (`measure-13.log`).
 - `error` (`src/tlisp/stdlib.ts`, the builtin `error`) takes `%s`, `%d` and
   `%%` when its first argument is a string that holds one and more arguments
   follow. Otherwise its message is the text of all its arguments, joined by
@@ -60,11 +62,13 @@ Measured on 2026-12-10 (`GRADE/434/measure-1.log` to `measure-10.log`).
   `src/`.
 - **The reader unescapes a string twice**: once in `readString`
   (`src/tlisp/tokenizer.ts`) and again in `parseStringLiteral`
-  (`src/tlisp/parser.ts`). Measured (`measure-9.log`): `(length "a\\b")` is
-  2; `"\\")` is an unterminated string; `(length "\\\\")` is 1; the pattern
-  `"\\b"` finds the letter `b` in `"ab"`. So a string in source reads right
-  for `\n`, `\t`, `\r`, `\e` and `\"`, and not for `\\`. 70 lines of the
-  files `.tlisp` under `src/` write `\\` (one writes `\\\\`).
+  (`src/tlisp/parser.ts`). Measured (`measure-8.log`, `measure-9.log`,
+  `measure-14.log`): `(length "a\\b")` is 2; `(length "a\\\\b")` is 3;
+  `(length "\\\\")` is 1; the pattern `"\\b"` finds the letter `b` in `"ab"`;
+  and `(string-match-spans "\\s" "a b")` gives no span. So a string in source
+  reads right for `\n`, `\t`, `\r`, `\e` and `\"`, and not for `\\`. 70
+  lines of the files `.tlisp` under `src/` write `\\`: 69 exactly two, one
+  four (`measure-13.log`).
 - `(length "😀")` is 2 and `(string-char-at "😀" 1)` is `""`: `length` counts
   the units of the string and `string-char-at` its characters.
 
@@ -80,8 +84,10 @@ Measured on 2026-12-10 (`GRADE/434/measure-1.log` to `measure-10.log`).
   `src/tlisp/core/fikra/adapter.tlisp:240`,
   `(defun fikra-backend-call (method &rest args) ...)`: nothing in the tree
   calls it (`test/unit/fikra-mode.test.ts` reads its name in the file).
-- `(if condition then)` is an error: `if` takes its else. A clause of `cond`
-  has exactly two elements.
+- `(if condition then)` gives `nil` when the condition is false. `if` takes
+  one form after its condition and one else: `(if 1 2 3 4)` is an error. A
+  clause of `cond` has exactly two elements. Neither holds two forms
+  (`measure-13.log`).
 - `defun` defines the name in the environment `execute` is given, and takes a
   docstring after its parameters. A lookup walks the parents only
   (`src/tlisp/environment.ts`).
@@ -128,6 +134,11 @@ next character.
   directive requiring an argument". Here it is an error (3.4).
 - No parameter (`~5d`), no modifier (`~@d`) and no other directive is built:
   the character after the tilde is `5`, `@`, … and is an unknown directive.
+- `~d` writes through `number-to-string`. From 1e21 a number is written as
+  JavaScript writes it: `(* 1.0 10000000000000000000000)` gives `1e+22`,
+  without a decimal point.
+- The helper `format--decimal` has the two cases of `~d`; the helper
+  `format--aesthetic` has the three of `~a`, and recurses into a list.
 - The loop reads the control string by `string-char-at` from 0 to `length`.
   `length` counts the units of a string and `string-char-at` its
   characters: after the last character of a string that has one outside the
@@ -136,11 +147,12 @@ next character.
 ### 3.3 The primitive
 
 `(prin1-to-string object)` gives a string: the text that `print` writes for
-the object, with each string escaped as Common Lisp writes a string. A
-backslash, a double quote, a newline, a tab, a return and the escape
-character are written as `\\`, `\"`, `\n`, `\t`, `\r` and `\e`. A list is
-written element by element the same way. Any other value is written as
-`print` writes it.
+the object, with six characters of each string escaped as Common Lisp
+writes them. A backslash, a double quote, a newline, a tab, a return and
+the escape character are written as `\\`, `\"`, `\n`, `\t`, `\r` and `\e`.
+Any other character of a string is written as it is. A list is written
+element by element the same way. Any other value is written as `print`
+writes it.
 
 It is a primitive because T-Lisp cannot write it: no name gives the text of
 a hashmap or of a function to T-Lisp. The primitive is one function of
@@ -153,17 +165,19 @@ the reader reads the text back: the reader of `main` does not read `\\` back
 ### 3.4 The errors
 
 Each is an error of the evaluation (an `Either.left`), not a thrown
-exception. The message is given to `error` with one argument, and `error`
-writes the text of its argument between quotes.
+exception. Each message but the last is given to `error` with one argument,
+and `error` writes the text of its argument between quotes. The arity error
+comes from the function and has no quotes.
 
 | The call | The message of the `Either.left` |
 |---|---|
 | `(format nil 1 2)` | `"format requires a control string"` |
-| `(format 1 "~a" 1)`, `(format "out" "~a" 1)`, `(format 0 "~a" 1)` | `"format: the destination is nil or t"` |
+| `(format 1 "~a" 1)`, `(format "out" "~a" 1)`, `(format 0 "~a" 1)` | `"format: the destination is neither nil nor t"` |
 | `(format nil "~a")` | `"format: no argument for ~a"` |
 | `(format nil "~x" 1)`, `(format nil "~5d" 1)`, `(format nil "~@a" 1)` | `"format: unknown directive ~x"` (with the character met) |
 | `(format nil "a~")`, `(format nil "~")` | `"format: the control string ends with ~"` |
-| `(format)`, `(format nil)`, `(format 1)` | the arity error of the lambda: `lambda expects at least 2 arguments, got 0` for the first, `… got 1` for the other two |
+| `(format)`, `(format nil)`, `(format 1)` | the arity error of the lambda: `lambda expects at least 2 arguments, got 0` for the first,
+`lambda expects at least 2 arguments, got 1` for the other two |
 
 ### 3.5 `error` does not change
 
@@ -197,8 +211,10 @@ Two texts of T-Lisp, each a string of TypeScript (as the modules of
    throws an error that names the text and the message, as the loading of
    TRT does.
 
-Both loads give `execute` the revision of an embedded text, so that an
-error of the text names `<embedded:…>`.
+Both loads give `execute` the revision of an embedded text: a function
+defined in it has its definition at `<embedded:name>`
+(`definitionLocation.source`), and the error thrown when the text does not
+evaluate begins with the name of the text (`measure-13.log`).
 
 The names are `format`, `format--aesthetic`, `format--decimal` and
 `prin1-to-string`, all bound in the environment of the builtins of the
@@ -218,9 +234,9 @@ none. Before this row `&rest` and `more` were two parameters, both required.
   arguments, got 1`); with `&rest` it is `lambda expects at least 2
   arguments, got 1`.
 - The three errors of a parameter list that is not right:
-  `lambda &rest must be followed by the name of its parameter`,
+  `lambda &rest must be followed by the name of its parameter` (nothing
+  follows `&rest`, a number follows it, or a keyword such as `&optional`),
   `lambda &rest parameter must be the last`,
-  `lambda &rest parameter must be a symbol`,
   `lambda has one &rest parameter`.
 - Both paths of the evaluator bind it: the synchronous and the asynchronous
   one. `&body` is not a keyword.
@@ -239,15 +255,17 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
 `test/unit/tlisp-library-434.test.ts`, unless it says otherwise.
 
 - **S-1 The name.** In the standalone `(format nil "abc")` gives the string
-  `abc` and `(format nil "")` gives `""`. `(format)` and `(format nil)` are
-  errors.
+  `abc` and `(format nil "")` gives `""`. `(format)`, `(format nil)` and
+  `(format 1)` give the arity error of the lambda (`lambda expects at least
+  2 arguments, got 0` and `… got 1`).
 - **S-2 `~a`.** `(format nil "~a" "a\"b")` gives `a"b`.
   `(format nil "~a" (list 1 "a" (list 2)))` gives `(1 a (2))`.
   `(format nil "~a" '())` gives `()`, `nil` gives `nil`, `t` gives `t`,
   `'sym` gives `sym`. `(format nil "~a" 1.5)` gives `1.5`. A hashmap gives the
   text of `print` (`{"k" 1}`). A function gives `#<function>`.
 - **S-3 `~s`.** `(format nil "~s" x)` is `(prin1-to-string x)` for every x of
-  S-2. Of the six characters backslash, quote, newline, tab, return and
+  S-2, and the row gives the text of each: `"a\"b"`, `(1 "a\"b")`, `()`,
+  `nil`, `t`, `sym`, `1.5`, `{"k" 1}`, `#<function>`. Of the six characters backslash, quote, newline, tab, return and
   escape it gives `"\\\"\n\t\r\e"`, a text of 14 characters. The string `a`,
   a quote, `b`, a newline, `c` gives the text of 9 characters `"a\"b\nc"`,
   which is also its literal in T-Lisp. `(format nil "~s" (list 1 "a\"b"))`
@@ -256,14 +274,15 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   of `main` does not read `\\` back (section 2).
 - **S-4 `~d`.** `42` gives `42`, `-7` gives `-7`, `0` gives `0`, `3.0` gives
   `3`, `3.7` gives `3.7`, `-3.7` gives `-3.7`, `"a"` gives `a`, `nil` gives
-  `nil`, `(list 1 2)` gives `(1 2)`.
+  `nil`, `(list 1 2)` gives `(1 2)`. `9007199254740992` is written as it
+  is, and `(* 1.0 10000000000000000000000)` gives `1e+22` (3.2).
 - **S-5 `~%` and `~~`.** `(format nil "a~%b")` gives a newline between `a`
   and `b`; `(format nil "~%")` gives a string of one character;
   `(format nil "~~x~~" 1)` gives `~x~`; `(format nil "~%~~%~a" 7)` gives a
   newline, a tilde, `%`, a newline and `7`.
 - **S-6 The case.** `(format nil "~A ~S ~D" "a" "b" 3)` gives `a "b" 3`.
 - **S-7 The errors.** Each line of the table of 3.4 gives an error with that
-  message: one row a call.
+  message, one row a call; the three arity errors are in the row of S-1.
 - **S-8 The arguments left over.** `(format nil "~a" 1 2 3)` gives `1`,
   `(format nil "abc" 1)` gives `abc` and `(format nil "~~" 1)` gives `~`.
 - **S-9 The destination `t`.** In process `(format t "~a: ~d~%" "x" 3)` gives
@@ -285,7 +304,9 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   on its first line and a docstring that holds the word `escaped`.
 - **S-13 The docstring of `format`.** `(doc 'format)` gives `format
   (destination control-string &rest args)` on its first line and a text that
-  names the five directives on the lines after.
+  names the five directives on the lines after; it says of each destination
+  what the function gives, and that the `format` of the editor reads `%s`,
+  `%d` and `%%`.
 - **S-14 The reach.** In the standalone a `defmodule` calls `format`, and so
   does a script run by the entry point (`tlisp script.tlisp hello` writes
   `hello "b" 3` and a newline). `format` and `prin1-to-string` are bound in
@@ -311,7 +332,8 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   `defmodule`. (c) and (d) say that each profile loads the file; (f) says
   what rows 3 to 6 can count on when they put their names in it.
 - **S-17 The binary needs no asset.** The script `build:tlisp` of
-  `package.json` names no `--asset`. The text of `format` is a string of
+  `package.json` names no `--asset`; no assertion of the row touches the
+  binary, which the live proof of step g sees. The text of `format` is a string of
   TypeScript that holds the `defun` of `format` and no `defmodule`. The live
   proof on `./dist/tlisp` (step g) shows it.
 - **S-18 The manual.** `docs/tmax/tlisp.texinfo` has
@@ -324,7 +346,8 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   "Standalone Runtime" and its node "Module System".
 - **S-19 The text that is not ASCII.** `(format nil "~aé😀~a" 1 2)` gives
   `1é😀2`, `(format nil "~a😀" "a")` gives `a😀` and `(format nil "😀~a" 1)`
-  gives `😀1`.
+  gives `😀1`: past the last character the loop reads the empty string and
+  writes nothing.
 - **S-20 A long list.** `(format nil "~a" x)`, where x is the list of the
   numbers 0 to 4999, gives `(`, those numbers joined by one space, `)`:
   nothing recurses on the length of a list. So does `~s`.
@@ -332,7 +355,8 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   list, `()` when there is none; no argument is an error; `(doc 'r)` keeps
   `&rest` in the signature. (b) A `lambda` with `&rest`, by `funcall` and by
   `apply`; `&optional` before `&rest`, with a default and without one.
-  (c) Each parameter list that is not right is an error with its message.
+  (c) Each parameter list that is not right is an error with its message, a
+  keyword after `&rest` among them.
   (d) Without `&rest` the arity error is the one of `main`, on both paths of
   the evaluator. (e) The asynchronous path binds `&rest` like the
   synchronous one: a lambda and a `defun` called in the position of the
@@ -383,11 +407,15 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
 
 - **The reader unescapes a string twice** (section 2). The 70 lines of
   `.tlisp` under `src/` that write `\\` read as the character after the
-  backslash: the pattern `"\\s"` in
-  `src/tlisp/core/commands/markdown/formatting.tlisp` matches the letter
-  `s`, not a space (`measure-9.log`). A fix changes what those 70 lines
-  mean, in the editor: it is not a change for this row. Row 8 (#440) touches
-  the reader. A proposal for the lead: an issue of its own.
+  backslash: `src/tlisp/core/commands/markdown/formatting.tlisp:61` is
+  `(string-match "\\s" …)`, two backslashes, and the pattern matches the
+  letter `s`, not a space (`measure-13.log`: the line as it is in the file,
+  and `(string-match-spans "\\s" "a b")` gives no span). A fix changes what
+  those 70 lines mean, in the editor: it is not a change for this row. Row 8
+  (#440) touches the reader. A proposal for the lead: an issue of its own.
+- `~d` of a number from 1e21 is written with an exponent (`1e+22`): the way
+  of `number-to-string` and of JavaScript. The reader reads no exponent
+  today (row 8).
 - `(car nil)` is an error (`car requires a list argument`), as correction 10
   of L1-ORDER.md says, and `(car '())` gives `nil`: the two are not one
   value.
@@ -395,6 +423,6 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   its directives only when a second argument follows. Not changed.
 - `error` writes its message between quotes when it has one argument that is
   a string. The messages of 3.4 are seen that way.
-- `if` takes its else and a clause of `cond` has two elements: no clause of
-  `cond` and no `if` of T-Lisp holds two forms.
+- `if` takes one form after its condition and one else, and a clause of
+  `cond` has exactly two elements: neither holds two forms (`progn` does).
 - On `main` the REPL on a pipe reads the first line only (#433 saw it).
