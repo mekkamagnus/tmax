@@ -221,12 +221,17 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
             (+ x y))  ; => 30
 
  -- Special: Form lambda params docstring? body...
-     Create an anonymous function.  Optional DOCSTRING after PARAMS.
+     Create an anonymous function.  Optional DOCSTRING after PARAMS.  In
+     PARAMS, ‘&optional’ begins the parameters that may be left out, and
+     ‘&rest’ NAME, which comes last, is bound to the list of the
+     arguments that are left (‘()’ when there is none).
           (lambda (x) (* x x))
           (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
+          (funcall (lambda (x &rest more) (list x more)) 1 2 3)  ; => (1 (2 3))
 
  -- Special: Form defun name params docstring? body...
-     Define a named function in the current environment.
+     Define a named function in the current environment.  The parameters
+     are those of the lambda form above.
           (defun square (x)
             (* x x))
           (square 5)  ; => 25
@@ -797,6 +802,56 @@ The standalone loader resolves modules in this order:
    Module names map predictably to ‘.tlisp’ paths; for example,
 ‘std/strings’ maps to ‘std/strings.tlisp’.  Path traversal in module
 names is rejected.
+
+10.4 Formatting Output
+======================
+
+The standalone runtime has the ‘format’ of Common Lisp.  The text of its
+control string is written as it is, except after a tilde:
+
+‘~a’
+     The next argument as ‘princ’ writes a string: a string without its
+     quotes; a list with each element written the same way, between
+     parentheses and joined by one space; any other value as ‘print’
+     writes it.
+‘~s’
+     The next argument as ‘prin1-to-string’ writes it: a string between
+     quotes, with a backslash before each backslash, double quote,
+     newline, tab, return and escape character.
+‘~d’
+     The next argument when it is a number that is an integer: in
+     decimal, without a decimal point (‘3.0’ gives ‘3’).  Any other
+     argument is written as ‘~a’ writes it (‘3.7’ gives ‘3.7’).
+‘~%’
+     A newline.
+‘~~’
+     A tilde.
+
+   The case of the letter is ignored (‘~A’ is ‘~a’).  ‘~a’, ‘~s’ and
+‘~d’ take one argument each; arguments left over are ignored.  A missing
+argument, a tilde followed by any other character (‘~x’, ‘~5d’, ‘~@d’)
+and a tilde at the end are errors.  The ‘error’ function keeps its own
+directives ‘%s’, ‘%d’ and ‘%%’: a control string of ‘format’ does not
+read a percent sign.  The editor has no ‘format’ that reads a tilde: its
+‘format’ reads ‘%s’ and ‘%d’.
+
+     (princ (format nil "~a has ~d lines.~%" "notes.txt" 42))
+     Prints: notes.txt has 42 lines.
+     (format nil "~s" "a\"b")  ; => "a\"b", quotes and backslash included
+     (format t "x: ~d" 3)      ; Writes ‘x: 3’ and gives ‘nil’
+
+ -- Function: format destination control-string &rest args
+     Format ARGS by the directives of the control string CONTROL-STRING.
+     DESTINATION ‘nil’ gives a string; DESTINATION ‘t’ writes the text
+     to the standard output, without a newline, and gives ‘nil’.  Any
+     other destination is an error.  Available in the standalone runtime
+     profile.
+
+ -- Function: prin1-to-string object
+     Give, as a string, the text that ‘print’ writes for OBJECT, with
+     each string escaped as Common Lisp writes a string.  A list is
+     written element by element the same way.  Available in the
+     standalone runtime profile.
 
 
 File: tlisp.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
@@ -2137,129 +2192,140 @@ Index
  [index ]
 * Menu:
 
-* assertions:                            Testing Framework.     (line 6)
-* AST:                                   Editor API --- AST.    (line 6)
+* assertions:                            Testing Framework.    (line  6)
+* AST:                                   Editor API --- AST.   (line  6)
 * browse-url:                            Editor API --- Browse URL.
-                                                                (line 6)
-* buffer API:                            Editor API --- Buffer. (line 6)
-* buffer operations:                     Editor API --- Buffer. (line 6)
+                                                               (line  6)
+* buffer API:                            Editor API --- Buffer.
+                                                               (line  6)
+* buffer operations:                     Editor API --- Buffer.
+                                                               (line  6)
 * change:                                Editor API --- Text Editing.
-                                                                (line 6)
+                                                               (line  6)
 * clipboard:                             Editor API --- Kill Ring.
-                                                                (line 6)
+                                                               (line  6)
 * clipboard <1>:                         Editor API --- Clipboard.
-                                                                (line 6)
-* code navigation:                       Editor API --- LSP.    (line 6)
-* comments:                              Lexical Structure.     (line 6)
+                                                               (line  6)
+* code navigation:                       Editor API --- LSP.   (line  6)
+* comments:                              Lexical Structure.    (line  6)
 * count prefix:                          Editor API --- Count Prefix.
-                                                                (line 6)
-* cursor operations:                     Editor API --- Cursor. (line 6)
-* data types:                            Data Types.            (line 6)
-* defmacro:                              Macro System.          (line 6)
-* defmodule:                             Module System.         (line 6)
+                                                               (line  6)
+* cursor operations:                     Editor API --- Cursor.
+                                                               (line  6)
+* data types:                            Data Types.           (line  6)
+* defmacro:                              Macro System.         (line  6)
+* defmodule:                             Module System.        (line  6)
 * delete:                                Editor API --- Text Editing.
-                                                                (line 6)
-* diagnostics:                           Editor API --- LSP.    (line 6)
-* directory editor:                      Editor API --- Dired.  (line 6)
-* dired:                                 Editor API --- Dired.  (line 6)
+                                                               (line  6)
+* diagnostics:                           Editor API --- LSP.   (line  6)
+* directory editor:                      Editor API --- Dired. (line  6)
+* dired:                                 Editor API --- Dired. (line  6)
 * documentation:                         Editor API --- Miscellaneous.
-                                                                (line 6)
-* editor mode:                           Editor API --- Modes.  (line 6)
-* evaluation:                            Evaluation.            (line 6)
+                                                               (line  6)
+* editor mode:                           Editor API --- Modes. (line  6)
+* evaluation:                            Evaluation.           (line  6)
 * features:                              Editor API --- Loading.
-                                                                (line 6)
-* file operations:                       Editor API --- Files.  (line 6)
+                                                               (line  6)
+* file operations:                       Editor API --- Files. (line  6)
+* format:                                Standalone Runtime.   (line 71)
 * GitHub remote:                         Editor API --- Browse URL.
-                                                                (line 6)
+                                                               (line  6)
 * global minor modes:                    Editor API --- Minor Modes.
-                                                                (line 6)
-* hooks:                                 Editor API --- Hooks.  (line 6)
-* identifiers:                           Lexical Structure.     (line 6)
-* incremental search:                    Editor API --- Search. (line 6)
-* indentation:                           Editor API --- Indent. (line 6)
-* introduction:                          Introduction.          (line 6)
+                                                               (line  6)
+* hooks:                                 Editor API --- Hooks. (line  6)
+* identifiers:                           Lexical Structure.    (line  6)
+* incremental search:                    Editor API --- Search.
+                                                               (line  6)
+* indentation:                           Editor API --- Indent.
+                                                               (line  6)
+* introduction:                          Introduction.         (line  6)
 * key bindings:                          Editor API --- Key Bindings.
-                                                                (line 6)
+                                                               (line  6)
 * kill ring:                             Editor API --- Kill Ring.
-                                                                (line 6)
-* lexical structure:                     Lexical Structure.     (line 6)
+                                                               (line  6)
+* lexical structure:                     Lexical Structure.    (line  6)
 * load:                                  Editor API --- Loading.
-                                                                (line 6)
-* LSP:                                   Editor API --- LSP.    (line 6)
-* macro:                                 Quasiquote System.     (line 6)
-* macros:                                Macro System.          (line 6)
+                                                               (line  6)
+* LSP:                                   Editor API --- LSP.   (line  6)
+* macro:                                 Quasiquote System.    (line  6)
+* macros:                                Macro System.         (line  6)
 * major modes:                           Editor API --- Major Modes.
-                                                                (line 6)
+                                                               (line  6)
 * messages:                              Editor API --- Miscellaneous.
-                                                                (line 6)
+                                                               (line  6)
 * minor modes:                           Editor API --- Minor Modes.
-                                                                (line 6)
-* modes:                                 Editor API --- Modes.  (line 6)
+                                                               (line  6)
+* modes:                                 Editor API --- Modes. (line  6)
 * module registry:                       Editor API --- Modules.
-                                                                (line 6)
-* modules:                               Module System.         (line 6)
+                                                               (line  6)
+* modules:                               Module System.        (line  6)
 * modules <1>:                           Editor API --- Modules.
-                                                                (line 6)
+                                                               (line  6)
 * navigation:                            Editor API --- Navigation.
-                                                                (line 6)
+                                                               (line  6)
 * OS clipboard:                          Editor API --- Clipboard.
-                                                                (line 6)
+                                                               (line  6)
 * page navigation:                       Editor API --- Navigation.
-                                                                (line 6)
+                                                               (line  6)
 * paste:                                 Editor API --- Text Editing.
-                                                                (line 6)
+                                                               (line  6)
 * plugins:                               Editor API --- Plugins.
-                                                                (line 6)
+                                                               (line  6)
+* prin1-to-string:                       Standalone Runtime.   (line 71)
 * provide:                               Editor API --- Loading.
-                                                                (line 6)
-* quasiquote:                            Quasiquote System.     (line 6)
+                                                               (line  6)
+* quasiquote:                            Quasiquote System.    (line  6)
 * query replace:                         Editor API --- Replace.
-                                                                (line 6)
+                                                               (line  6)
 * redo:                                  Editor API --- Undo/Redo.
-                                                                (line 6)
+                                                               (line  6)
 * registers:                             Editor API --- Registers.
-                                                                (line 6)
-* REPL:                                  Standalone Runtime.    (line 6)
+                                                               (line  6)
+* REPL:                                  Standalone Runtime.   (line  6)
 * replace:                               Editor API --- Replace.
-                                                                (line 6)
+                                                               (line  6)
 * require:                               Editor API --- Loading.
-                                                                (line 6)
-* require-module:                        Module System.         (line 6)
-* scripts:                               Standalone Runtime.    (line 6)
-* search:                                Editor API --- Search. (line 6)
-* special forms:                         Special Forms.         (line 6)
+                                                               (line  6)
+* require-module:                        Module System.        (line  6)
+* scripts:                               Standalone Runtime.   (line  6)
+* search:                                Editor API --- Search.
+                                                               (line  6)
+* special forms:                         Special Forms.        (line  6)
 * splitting:                             Editor API --- Windows.
-                                                                (line 6)
-* standalone runtime:                    Standalone Runtime.    (line 6)
-* standard library:                      Standard Library.      (line 6)
-* syntax highlighting:                   Editor API --- Syntax. (line 6)
-* syntax tree:                           Editor API --- AST.    (line 6)
-* T-Lisp:                                Introduction.          (line 6)
+                                                               (line  6)
+* standalone runtime:                    Standalone Runtime.   (line  6)
+* standard library:                      Standard Library.     (line  6)
+* syntax highlighting:                   Editor API --- Syntax.
+                                                               (line  6)
+* syntax tree:                           Editor API --- AST.   (line  6)
+* T-Lisp:                                Introduction.         (line  6)
 * tail call optimization:                Tail Call Optimization.
-                                                                (line 6)
+                                                               (line  6)
 * TCO:                                   Tail Call Optimization.
-                                                                (line 6)
+                                                               (line  6)
 * terminal size:                         Editor API --- Terminal & Viewport.
-                                                                (line 6)
-* testing:                               Testing Framework.     (line 6)
+                                                               (line  6)
+* testing:                               Testing Framework.    (line  6)
 * text objects:                          Editor API --- Text Objects.
-                                                                (line 6)
-* tlisp command:                         Standalone Runtime.    (line 6)
+                                                               (line  6)
+* tlisp command:                         Standalone Runtime.   (line  6)
 * TLPA:                                  Editor API --- Plugins.
-                                                                (line 6)
+                                                               (line  6)
 * undo:                                  Editor API --- Undo/Redo.
-                                                                (line 6)
-* unquote:                               Quasiquote System.     (line 6)
+                                                               (line  6)
+* unquote:                               Quasiquote System.    (line  6)
 * viewport:                              Editor API --- Terminal & Viewport.
-                                                                (line 6)
-* visual mode:                           Editor API --- Visual. (line 6)
-* visual selection:                      Editor API --- Visual. (line 6)
+                                                               (line  6)
+* visual mode:                           Editor API --- Visual.
+                                                               (line  6)
+* visual selection:                      Editor API --- Visual.
+                                                               (line  6)
 * windows:                               Editor API --- Windows.
-                                                                (line 6)
+                                                               (line  6)
 * word navigation:                       Editor API --- Navigation.
-                                                                (line 6)
+                                                               (line  6)
 * yank:                                  Editor API --- Text Editing.
-                                                                (line 6)
+                                                               (line  6)
 
 
 Tag Table:
@@ -2269,45 +2335,45 @@ Node: Lexical Structure4524
 Node: Data Types5562
 Node: Evaluation6289
 Node: Special Forms6878
-Node: Quasiquote System9528
-Node: Standard Library10184
-Node: Macro System20115
-Node: Tail Call Optimization20898
-Node: Standalone Runtime21580
-Node: Module System23911
-Node: Editor API --- Buffer25365
-Node: Editor API --- Cursor28555
-Node: Editor API --- Text Editing30645
-Node: Editor API --- Search32274
-Node: Editor API --- Visual34012
-Node: Editor API --- Text Objects35194
-Node: Editor API --- Kill Ring36434
-Node: Editor API --- Undo/Redo37291
-Node: Editor API --- Modes37887
-Node: Editor API --- Files39076
-Node: Editor API --- Key Bindings40008
-Node: Editor API --- Modules40374
-Node: Editor API --- Hooks41385
-Node: Editor API --- Loading42175
-Node: Editor API --- Syntax43090
-Node: Editor API --- Major Modes44029
-Node: Editor API --- Minor Modes45485
-Node: Editor API --- Plugins47708
-Node: Editor API --- Windows48677
-Node: Editor API --- Registers49472
-Node: Editor API --- LSP50271
-Node: Editor API --- Navigation52265
-Node: Editor API --- Count Prefix54491
-Node: Editor API --- Dired54944
-Node: Editor API --- Replace55663
-Node: Editor API --- Indent56483
-Node: Editor API --- Miscellaneous57108
-Node: Editor API --- AST58306
-Node: Editor API --- Clipboard61178
-Node: Editor API --- Terminal & Viewport61915
-Node: Editor API --- Browse URL62800
-Node: Testing Framework63584
-Node: Index64509
+Node: Quasiquote System9875
+Node: Standard Library10531
+Node: Macro System20462
+Node: Tail Call Optimization21245
+Node: Standalone Runtime21927
+Node: Module System26580
+Node: Editor API --- Buffer28034
+Node: Editor API --- Cursor31224
+Node: Editor API --- Text Editing33314
+Node: Editor API --- Search34943
+Node: Editor API --- Visual36681
+Node: Editor API --- Text Objects37863
+Node: Editor API --- Kill Ring39103
+Node: Editor API --- Undo/Redo39960
+Node: Editor API --- Modes40556
+Node: Editor API --- Files41745
+Node: Editor API --- Key Bindings42677
+Node: Editor API --- Modules43043
+Node: Editor API --- Hooks44054
+Node: Editor API --- Loading44844
+Node: Editor API --- Syntax45759
+Node: Editor API --- Major Modes46698
+Node: Editor API --- Minor Modes48154
+Node: Editor API --- Plugins50377
+Node: Editor API --- Windows51346
+Node: Editor API --- Registers52141
+Node: Editor API --- LSP52940
+Node: Editor API --- Navigation54934
+Node: Editor API --- Count Prefix57160
+Node: Editor API --- Dired57613
+Node: Editor API --- Replace58332
+Node: Editor API --- Indent59152
+Node: Editor API --- Miscellaneous59777
+Node: Editor API --- AST60975
+Node: Editor API --- Clipboard63847
+Node: Editor API --- Terminal & Viewport64584
+Node: Editor API --- Browse URL65469
+Node: Testing Framework66253
+Node: Index67178
 
 End Tag Table
 
