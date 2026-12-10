@@ -936,9 +936,11 @@ The macro is looked up in the global scope: a macro defined inside a
 module is not seen by @code{macroexpand-1}, where the evaluator expands
 the call inside the module.  Common Lisp takes an
 optional environment as a second argument of @code{macroexpand} and
-@code{macroexpand-1}, and its @code{read-from-string} gives two values,
-the form and the position after it, and takes an optional @var{start}
-and @var{end}; none of that is built.
+@code{macroexpand-1}, which give a second value that says whether a
+macro ran; its @code{read-from-string} takes more than one argument,
+an optional @var{eof-error-p}, @var{eof-value}, @var{start} and
+@var{end}, and gives two values, the form and the position after it;
+none of that is built.
 The name @code{expand-macro-call} is not a name of Common Lisp.  These
 points are built and not decided.
 
