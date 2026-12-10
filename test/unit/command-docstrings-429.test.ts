@@ -23,17 +23,17 @@ const NONE = "No documentation available";
 const OF_419 = ["split-window-below", "split-window-right"];
 /** The names that came after the record was made: #431 added a function of T-Lisp (`isearch-dispatch-key`) and
  *  a primitive of TypeScript (`search-incremental-active-p`); neither is a command, so the 250 commands are
- *  those of the record. The callables of this source: the 1559 of the record and the two, in the order of the list. */
+ *  those of the record. After #431, the callables were the 1559 of the record and these two, in the order of the list. */
 const OF_431 = ["isearch-dispatch-key", "search-incremental-active-p"];
 /** The names of piece 2 of #423 (brought onto the main of #432): `buffer-set-languages` and `buffer-languages`. */
 const OF_423_P2 = ["buffer-languages", "buffer-set-languages"];
 /** The names of #426 (SPEC-426): the primitive `help-definition-source` and the two commands of the help
  *  buffer, `help-view-source` (the key s) and `help-source-bury`. The commands of this source: the 252, the
- *  250 of the record and the two, in the order of the list. The callables: the 1563 and the three. */
+ *  250 of the record and the two, in the order of the list. After #426, the callables were the 1563 and these three. */
 const OF_426 = ["help-definition-source", "help-source-bury", "help-view-source"];
 /** The names of #435 (SPEC-435): the primitives `eval`, `read-from-string` and `expand-macro-call` and the two functions of
  *  the library written in T-Lisp, `macroexpand-1` and `macroexpand`. None is a command, so the 252 commands are those
- *  above. The callables of this source: the 1571, the 1566 and the five, in the order of the list. */
+ *  above. With #435, the callables are the 1571: the 1566 of main and these five, in the order of the list. */
 const OF_435 = ["eval", "expand-macro-call", "macroexpand", "macroexpand-1", "read-from-string"];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort();
 const ALL = [...MAIN.all, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435].sort();

@@ -667,7 +667,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[macroexpand]", "  Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that"],
       ]);
       const rowNames = [...docRows.keys()];
-      // without the three rows, the page is the record of main
+      // without the rows named by rowNames, the page is the record of main
       expect({ same: withoutRows(docPage, rowNames).join("\n") === withoutRows(mainDocPage, rowNames).join("\n") }).toEqual({ same: true });
       for (const [name, doc] of docRows) {
         const at = docPage.findIndex((l) => isRowOf(l, name));

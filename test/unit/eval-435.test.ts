@@ -141,6 +141,11 @@ describe("SPEC-435 S-1 to S-3: read-from-string", () => {
     // a token is known by its place in the text, not by its value: the string "(" is no list
     expect(value(interpreter, R`(read-from-string "(+ \"(\" 1) \"x")`)).toEqual(["+", "(", 1]);
     expect(value(interpreter, R`(read-from-string "\"(\" \"x")`)).toBe("(");
+    // a quote character inside a string of the first form: the text is read from a file, because the reader
+    // of a source unescapes a string twice
+    const quoted = join(privateTmp, "quote-435.txt");
+    writeFileSync(quoted, '"a\\"b" (x');
+    expect(value(interpreter, `(list (read-from-string (read-file "${quoted}")))`)).toEqual(['a"b']);
   });
 
   test("S-3 the errors: the arguments, a string that does not read, a string that holds no form; the place of a string that does not read", () => {
