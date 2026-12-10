@@ -729,8 +729,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[describe-mode]", [
           "  Show in *Help* the page of the mode of the current buffer: its major mode",
           "with its docstring, each minor mode that is on, and one row for each key that",
-          "acts in the buffer, by level. Bound to SPC h m. On that page, v shows the keys",
-          "of the other major modes and hides them again.",
+          "acts in the buffer, by level. Bound to SPC h m. On that page, v shows the",
+          "list of the other major modes and hides it again.",
         ]],
       ];
       for (const [word, rewritten] of [["form", []], ["describe", of426]] as [string, [string, string[]][]][]) {

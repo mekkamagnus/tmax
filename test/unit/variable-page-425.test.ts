@@ -722,7 +722,10 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
           expect({ label, same: (label === "describe-function help-follow" ? withoutFollowDocstringOf445(mine) : mine) === withoutSourceSection(withoutBracketsOfTheSignature(label, MAIN_PAGE(label))) }).toEqual({ label, same: true });
           continue;
         }
-        expect({ label, same: page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });
+        // SPEC-445 (#445) added lines to the manual above the matches of `key-bind`: the text of the page of helpgrep is
+        // the record and its line numbers moved (with "file:NNN:" cut to "file:" the page is the record)
+        const withoutLineNumbers = (t: string): string => t.replace(/:\d+(?=:)/g, "");
+        expect({ label, same: label === "helpgrep-run key-bind" ? withoutLineNumbers(page(ed, call)) === withoutLineNumbers(MAIN_PAGE(label)) : page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });
       }
       // the page of apropos for a word of the new primitive: the record of main and one row more
       const apropos = page(ed, `(editor/commands/describe/apropos-run "window")`).split("\n");

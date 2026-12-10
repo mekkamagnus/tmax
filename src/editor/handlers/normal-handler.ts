@@ -52,11 +52,14 @@ interface KeyAct {
 }
 
 /** The ONE function of the lookup (`key-binding-resolve`, keymaps.tlisp; #445, RFC-054 3.2):
- *  what a press of KEY reaches in this buffer with nothing pending — the level and whether
- *  it is a command or a prefix — or null when no level answers it. The page of the mode
- *  asks the same function, so the page and the dispatch cannot disagree. */
-function keyAct(exec: (cmd: string) => any, escape: (s: string) => string, key: string): KeyAct | null {
-  const result = exec(`(key-binding-resolve "${escape(key)}")`);
+ *  what a press of KEY reaches in this buffer, in the normal state, with nothing pending — the
+ *  level and whether it is a command or a prefix — or null when no level answers it. The page of
+ *  the mode asks the same function, so the page and the dispatch cannot disagree.
+ *  PRESS is true for the lookup that dispatches the key: the chain of the keymaps is then linked
+ *  where the handler of main linked it. The two questions asked before (is Escape bound, is C-g
+ *  bound in the keymap of the buffer) pass false: they change nothing, as they did on main. */
+function keyAct(exec: (cmd: string) => any, escape: (s: string) => string, key: string, press = false): KeyAct | null {
+  const result = exec(`(key-binding-resolve "${escape(key)}"${press ? " t" : ""})`);
   const right = isRight(result) ? result.right : null;
   if (!right || right.type !== "list") return null;
   const cells = (right.value as { value?: unknown }[]).map((cell) => cell?.value);
@@ -319,7 +322,7 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   // that knows the key and whether it is a command or a prefix. The major mode
   // stands between the inner levels and the editor-mode keymap, as a minor
   // mode does in Emacs; it is not asked when an inner level knows the key.
-  const act = keyAct(exec, escape, lookupKey);
+  const act = keyAct(exec, escape, lookupKey, true);
 
   if (act?.kind === "prefix") {
     if (act.where === "major") {
