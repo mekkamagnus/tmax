@@ -32,14 +32,15 @@ function styleAt(spans: FaceSpans, line: number, column: number): unknown {
 }
 const line = (editor: Editor, n: number): string => String(executeTlisp(editor, `(buffer-line ${n})`).value);
 const count = (editor: Editor): number => Number(executeTlisp(editor, "(buffer-line-count)").value);
-/** Every `[name]` of the page with its line and column, read from the text by the same pattern as help-scan-references. */
+/** Every `[name]` of the page with its line and column, read from the text by the rule of the page since SPEC-445
+ *  (#445): a name is made of the characters the tokenizer gives a symbol. */
 function bracketsOf(editor: Editor): { line: number; column: number; text: string }[] {
   const out: { line: number; column: number; text: string }[] = [];
   for (let n = 0; n < count(editor); n++) {
     // the brackets of the signature of a special form (the third line of its page) name an optional part, not a
     // reference (SPEC-428): they are no name in brackets here
     if (n === 2 && line(editor, 0).startsWith("Special form: ")) continue;
-    for (const m of line(editor, n).matchAll(/\[[a-zA-Z][-a-zA-Z0-9]*\]/g)) out.push({ line: n, column: m.index!, text: m[0] });
+    for (const m of line(editor, n).matchAll(/\[([a-zA-Z_+\-*/=<>!?&#:][a-zA-Z0-9_+\-*/=<>!?&#:]*)\]/g)) out.push({ line: n, column: m.index!, text: m[0] });
   }
   return out;
 }

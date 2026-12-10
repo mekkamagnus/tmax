@@ -836,20 +836,31 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect(await enterAt(minor, page[minor]!.indexOf("t445mm") + 1)).toEqual({ status: NOTHING, first: "Mode: markdown", buffer: "*Help*" });
   });
 
-  /** A name as the reader of T-Lisp reads a symbol: the same rule as the tokenizer (a letter or one of the
-   *  characters of a symbol, then those or a digit). This oracle does not go through the code under test.
+  /** A name made of the characters the tokenizer of T-Lisp gives a symbol: the same rule as the tokenizer (a
+   *  letter or one of the characters of a symbol, then those or a digit). This oracle does not go through the code
+   *  under test.
    *  (`nameColumn` has the same rule, written once more: each row of the page is checked against it.)
    *  The symbols in brackets of a line of a page, with the column of their first letter. */
   const SYMBOL = /^[a-zA-Z_+\-*/=<>!?&#:][a-zA-Z0-9_+\-*/=<>!?&#:]*$/;
   const symbolsInBrackets = (line: string): { name: string; column: number }[] =>
     [...line.matchAll(/\[([^\[\]]+)\]/g)].filter((m) => SYMBOL.test(m[1]!)).map((m) => ({ name: m[1]!, column: m.index! + 1 }));
-  /** The references of the page shown, as the module stores them (what Tab and S-TAB walk): each (LINE NAME). */
+  /** The references of the page shown, as the page stores them (what Tab and S-TAB walk): each (LINE NAME). */
   const storedReferences = (editor: Editor): { line: number; name: string }[] =>
-    // (a module-qualified name in the head of a form is a call: `identity` reads the value)
-    (ev(editor, `(identity ${D}/help-references)`) as unknown[]).map((r) => { const [line, name] = r as [number, string]; return { line, name }; });
-  /** Every symbol in brackets of a page, a line after the other, in the order of the text. */
+    (ev(editor, `(${D}/help-references-list)`) as unknown[]).map((r) => { const [line, name] = r as [number, string]; return { line, name }; });
+  /** The lines of a page outside the definition it shows (the page names no reference in those lines): from the
+   *  title of the page to the line of Source, then from the next title of a section. */
+  const outsideDefinition = (lines: string[]): { line: number; text: string }[] => {
+    const at = lines.findIndex((l) => l.startsWith("— Source —"));
+    const next = at < 0 ? -1 : lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
+    return lines.map((text, line) => ({ line, text })).filter(({ line }) => at < 0 || line <= at || (next >= 0 && line >= next));
+  };
+  /** Every symbol in brackets of a page outside its definition, a line after the other, in the order of the text. */
   const everyReference = (lines: string[]): { line: number; name: string }[] =>
-    lines.flatMap((l, n) => symbolsInBrackets(l).map((m) => ({ line: n, name: m.name })));
+    outsideDefinition(lines).flatMap(({ line, text }) => symbolsInBrackets(text).map((m) => ({ line, name: m.name })));
+  /** Where a walk of Tab from the top stops: the first name of each line outside a definition (Tab goes to the
+   *  next reference by line: `help-find-next-ref`). */
+  const firstOfEachLine = (lines: string[]): { line: number; column: number }[] =>
+    outsideDefinition(lines).flatMap(({ line, text }) => { const first = symbolsInBrackets(text)[0]; return first ? [{ line, column: first.column }] : []; });
   /** Every position Tab stops at, from the top of the page, until the page says there is no next reference. */
   const tabWalk = async (editor: Editor): Promise<{ line: number; column: number }[]> => {
     const stops: { line: number; column: number }[] = [];
@@ -918,11 +929,11 @@ describe("SPEC-445 M1 and D2: a row", () => {
     else expect(primitive).not.toContain(JSON.stringify([line, NAME]));
     // the references of the page are exactly the symbols in brackets of its text: a walk of Tab from the top stops
     // at the first letter of each and nowhere else (so in no cell of "[x y]" or of "[...]")
-    // Tab goes to the next reference by LINE (help-find-next-ref): one stop a line, at its first name
-    const expected = page.flatMap((l, n) => { const first = symbolsInBrackets(l)[0]; return first ? [{ line: n, column: first.column }] : []; });
+    const expected = firstOfEachLine(page); // one stop a line, at its first name
     expect(expected.length).toBeGreaterThan(50); // the witness: the page has its rows
     expect(await tabWalk(ed)).toEqual(expected);
-    // and the references as they are stored are every symbol in brackets of the page, in its order: no more (no
+    // and the references as they are stored are every symbol in brackets of the page (outside a definition), in
+    // its order: no more (no
     // reference in "[x y]" or in "[...]"), no fewer (a second name on a line is stored, though Tab passes it)
     const stored = storedReferences(ed);
     expect(stored).toEqual(everyReference(page));
@@ -945,7 +956,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect(text(own)).not.toContain("is not defined");
     for (const part of ["stagehand", "stagehand/status"]) expect(String(ev(own, `(${D}/help-function-text "${part}")`))).toContain("is not defined.");
     // the references of the editor's own page too are the symbols in brackets of its text
-    const ownExpected = ownPage.flatMap((l, n) => { const first = symbolsInBrackets(l)[0]; return first ? [{ line: n, column: first.column }] : []; });
+    const ownExpected = firstOfEachLine(ownPage);
     executeTlisp(own, "(cursor-move 0 0)");
     for (let n = 0; n < 4 && String(ev(own, "(buffer-current)")) === "*Help*" && text(own).split("\n")[0] !== "Mode: fundamental"; n++) await own.handleKey("l");
     expect(text(own).split("\n")[0]).toBe("Mode: fundamental");
@@ -963,6 +974,37 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect((await tabWalk(example)).some((stop) => stop.line === exampleLine && stop.column > notationAt && stop.column <= notationAt + 5)).toBe(false);
     expect(storedReferences(example)).toEqual(everyReference(examplePage));
     expect(storedReferences(example).some((r) => r.line === exampleLine && r.name === "...")).toBe(false);
+    expect(examplePage.some((l) => l.startsWith("— Source —"))).toBe(true); // the witness: this page shows a definition, whose lines are left out
+    // a placeholder between brackets made of the characters of a symbol is a link (the spec says so): the page of
+    // markdown-complete-link-text says [<name>]
+    const placeholder = await open("markdown");
+    executeTlisp(placeholder, `(${D}/describe-function "markdown-complete-link-text")`);
+    const placeholderPage = text(placeholder).split("\n");
+    const placeholderLine = placeholderPage.findIndex((l) => l.includes("[<name>]"));
+    expect(placeholderLine >= 0).toBe(true); // the witness: the placeholder is on that page
+    const at = placeholderPage[placeholderLine]!.indexOf("[<name>]");
+    const placeholderSpans = ((placeholder.getState() as { faceSpans?: Record<number, { start: number; end: number; style?: unknown; face?: string }[]> }).faceSpans ?? {})[placeholderLine] ?? [];
+    expect(placeholderSpans).toContainEqual({ start: at, end: at + "[<name>]".length, style: { fg: "#61afef" }, face: "help-link" });
+    expect(storedReferences(placeholder)).toEqual(everyReference(placeholderPage));
+    expect(storedReferences(placeholder)).toContainEqual({ line: placeholderLine, name: "<name>" });
+    executeTlisp(placeholder, `(cursor-move ${placeholderLine} ${at + 1})`);
+    executeTlisp(placeholder, '(editor-set-status "")');
+    await placeholder.handleKey("Enter");
+    expect(text(placeholder).split("\n").slice(0, 3)).toEqual(["Function: <name>", "", "<name> is not defined."]);
+    // the lines of a definition name no reference, even when they say a name in brackets: the definition of
+    // help-next-ref says "[name]" in its docstring (the witness), and the page of it stores no reference "name"
+    const defined = await open("fundamental");
+    executeTlisp(defined, `(${D}/describe-function "help-next-ref")`);
+    const definedPage = text(defined).split("\n");
+    const sourceAt = definedPage.findIndex((l) => l.startsWith("— Source —"));
+    const nextTitle = definedPage.findIndex((l, i) => i > sourceAt && /^— .*—$/.test(l));
+    const underTheTitle = definedPage.findIndex((l) => l.includes('the next [name] reference'));
+    expect({ sourceAt: sourceAt > 0, nextTitle: nextTitle > sourceAt, underTheTitle: underTheTitle > 0 && underTheTitle < sourceAt }).toEqual({ sourceAt: true, nextTitle: true, underTheTitle: true });
+    expect(definedPage.slice(sourceAt, nextTitle).filter((l) => l.includes("[name]")).length).toBeGreaterThan(0); // the witness: the definition says "[name]" in its docstring
+    // the docstring under the title is outside the definition: its "[name]" is a reference (as a placeholder made of letters was on main); the definition's is none
+    expect(storedReferences(defined).filter((r) => r.name === "name").map((r) => r.line)).toEqual([underTheTitle]);
+    expect(storedReferences(defined)).toEqual(everyReference(definedPage));
+    expect(await tabWalk(defined)).toEqual(firstOfEachLine(definedPage));
   });
   }
 

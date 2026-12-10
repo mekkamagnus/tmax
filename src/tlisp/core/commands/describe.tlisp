@@ -7,7 +7,7 @@
           info-manual-name info-history-length
           info-follow info-follow-target info-line-target info-back info-forward info-open-manual info--show
           info-manual-table info--manual-accept help-history-clear help-history-length
-          help-value-toggle help-view-source help-source-bury help-references)
+          help-value-toggle help-view-source help-source-bury help-references-list)
 
 ;; describe.tlisp --- SPEC-083 Emacs-style self-documentation.
 ;;
@@ -1086,11 +1086,19 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
     (editor-set-mode "normal")
     help-buffer-name))
 
+(defun help-references-list ()
+  "The references of the page shown in *Help*, as its keys Tab and S-TAB walk
+them: each (LINE NAME), the names in brackets of the page outside the lines of
+the definition it shows, a line after the other. For a program that reads the
+page. Changes nothing."
+  help-references)
+
 (defun help-bracket-names (text)
   "The names in brackets on TEXT (a line of a page), each (START END NAME): the
 text between an opening bracket and the first closing bracket after it is a
-name when it is made of the characters of a symbol (help-symbol-name-p: the
-rule that gives the command of a row of the page of a mode its name); a name of several modules is one
+name when it is made of the characters of a symbol (help-symbol-name-p: one
+of the two rules that give the command of a row of the page of a mode its
+name, with the one cell `(name)'); a name of several modules is one
 name (stagehand/status/stagehand-status). START is the cell of the opening
 bracket, END the cell after the closing bracket. The brackets of the keys `[` and
 ']' of a row, a bracket around words and a notation such as [...] are no name."
