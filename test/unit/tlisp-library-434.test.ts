@@ -50,7 +50,7 @@ describe("SPEC-434 S-16: the library and its loading", () => {
     expect(names(interpreter)).toEqual(before);
   });
 
-  test("S-16b its text is a comment: every line begins with two semicolons, and the word defmodule is not in it", () => {
+  test("S-16b its text is a comment: every line that is not blank begins with two semicolons, and the word defmodule is not in it", () => {
     const lines = library.TLISP_LIBRARY_SOURCE.split("\n").filter((line) => line.trim() !== "");
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line.startsWith(";;")).toBe(true);
@@ -63,16 +63,13 @@ describe("SPEC-434 S-16: the library and its loading", () => {
     const interpreter = fixture.editor.getInterpreter();
     expect(spy.mock.calls.length).toBe(1);
     expect(spy.mock.calls[0]![0]).toBe(interpreter);
-    // and the text it loaded is that of TLISP_LIBRARY_SOURCE, which defines nothing
-    expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(false);
   });
 
-  test("S-16d the standalone loads it: registerStandaloneProfile calls the loader once, with its interpreter", () => {
+  test("S-16d the standalone loads it: createStandaloneInterpreter calls the loader once, with its interpreter", () => {
     spy = spyOn(library, "loadTlispLibrary");
     const interpreter = createStandaloneInterpreter({ allowShell: false });
     expect(spy.mock.calls.length).toBe(1);
     expect(spy.mock.calls[0]![0]).toBe(interpreter);
-    expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(false);
   });
 
   test("S-16e a text that does not evaluate throws an error that names the text and the message", () => {

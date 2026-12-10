@@ -243,7 +243,9 @@ Create an anonymous function. Optional @var{docstring} after @var{params}.
 In @var{params}, @code{&optional} begins the parameters that may be left
 out, and @code{&rest} @var{name}, which comes last, is bound to the list of
 the arguments that are left (@code{()} when there is none).  The parameters
-of a named function are the same.
+of a named function are the same.  @code{&rest} in the parameters of a
+function is built and not decided (@pxref{Standalone Runtime, the
+section Formatting Output}).
 @example
 (lambda (x) (* x x))
 (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
@@ -1020,10 +1022,9 @@ tilde:
 
 @table @code
 @item ~a
-The next argument as @code{princ} writes a string: a string without its
-quotes; a list with each element written the same way, between
-parentheses and joined by one space; any other value as @code{print}
-writes it.
+The next argument: a string without its quotes; a list with each element
+written the same way, between parentheses and joined by one space; any
+other value as @code{print} writes it.
 @item ~s
 The next argument as @code{prin1-to-string} writes it: a string between
 quotes, with a backslash before each backslash, double quote, newline,
@@ -1031,12 +1032,16 @@ tab, return and escape character.
 @item ~d
 The next argument when it is a number that is an integer: in decimal,
 without a decimal point (@code{3.0} gives @code{3}).  Any other argument
-is written as @code{~a} writes it (@code{3.7} gives @code{3.7}).
+is written as @code{~a} writes it (@code{3.7} gives @code{3.7}).  From
+1e21 a number is written as JavaScript writes it (@code{1e+22}).
 @item ~%
 A newline.
 @item ~~
 A tilde.
 @end table
+
+The @code{princ} of T-Lisp writes the strings inside a list between
+quotes; @code{~a} writes them without.
 
 The case of the letter is ignored (@code{~A} is @code{~a}).  @code{~a},
 @code{~s} and @code{~d} take one argument each; arguments left over are

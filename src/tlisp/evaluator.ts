@@ -131,7 +131,7 @@ function createTailCall(funcExpr: TLispValue, argExprs: TLispValue[], env: TLisp
 interface LambdaParameter {
   name: string;
   optional: boolean;
-  /** The parameter after `&rest` (SPEC-434): it is bound to the list of the arguments left, `()` when there is none. */
+  /** The parameter after `&rest`: it is bound to the list of the arguments left, `()` when there is none. */
   rest?: boolean;
   defaultExpr?: TLispValue;
   suppliedName?: string;
@@ -1396,7 +1396,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
   private parseLambdaParameters(paramList: TLispValue[]): Either<EvalError, LambdaParameter[]> {
     const params: LambdaParameter[] = [];
     let optional = false;
-    // `&rest` was read and its parameter is not read yet (SPEC-434)
+    // `&rest` was read and its parameter is not read yet
     let restExpected = false;
     let restRead = false;
     const typeError = (message: string, details: Record<string, unknown>): Either<EvalError, never> => Either.left({
@@ -1419,7 +1419,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
       if (restRead) return typeError("lambda &rest parameter must be the last", { param });
 
       if (restExpected) {
-        // A keyword is not the name of a parameter: `(&rest &optional x)` names no rest parameter.
+        // Only `&optional` and `optional` are refused here: `(&rest &optional x)` names no rest parameter.
+        // Any other symbol is a name, `&key` among them.
         if (param.type !== "symbol" || param.value === "&optional" || param.value === "optional") {
           return typeError("lambda &rest must be followed by the name of its parameter", { paramType: param.type });
         }

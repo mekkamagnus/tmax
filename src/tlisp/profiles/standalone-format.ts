@@ -49,7 +49,7 @@ export const STANDALONE_FORMAT_SOURCE = `
 ;; Five directives of the format of Common Lisp, for the standalone runtime.
 ;; Evaluated in the environment of the builtins when the standalone interpreter
 ;; is made (src/tlisp/profiles/standalone.ts): a script and a module both reach
-;; it. The editor never loads this text: its own format reads %s and %d.
+;; its names. The editor never loads this text: its own format reads %s and %d.
 
 (defun format--aesthetic (value)
   "Give the text that ~a writes for VALUE: a string without its quotes, a list
@@ -68,7 +68,7 @@ a decimal point; any other value as ~a writes it."
       (format--aesthetic value)))
 
 (defun format (destination control-string &rest args)
-  "Format ARGS by five directives of the format of Common Lisp. DESTINATION nil or the empty list gives the text as a string; DESTINATION t writes the text to the standard output and gives nil. CONTROL-STRING is written as it is, except after a tilde: ~a writes the next argument as princ writes a string (a string without its quotes, a list element by element the same way, any other value as print writes it); ~s writes it as prin1-to-string does, a string between quotes with its escapes; ~d writes a number that is an integer without a decimal point, and any other argument as ~a does; ~% writes a newline; ~~ writes a tilde. The case of the letter is ignored. ~a, ~s and ~d take one argument each and the arguments left over are ignored. A missing argument, a tilde followed by any other character and a tilde at the end are errors. The format of the editor reads %s, %d and %%: this one does not read a percent sign."
+  "Format ARGS by five directives of the format of Common Lisp. DESTINATION nil or the empty list gives the text as a string; DESTINATION t writes the text to the standard output and gives nil. CONTROL-STRING is written as it is, except after a tilde: ~a writes the next argument: a string without its quotes, a list element by element the same way, any other value as print writes it; ~s writes it as prin1-to-string does, a string between quotes with its escapes; ~d writes a number that is an integer without a decimal point, and any other argument as ~a does; ~% writes a newline; ~~ writes a tilde. The case of the letter is ignored. ~a, ~s and ~d take one argument each and the arguments left over are ignored. A missing argument, a tilde followed by any other character and a tilde at the end are errors; no parameter (the 5 of ~5d), no modifier (the @ of ~@d) and no other directive is built. The format of the editor reads %s, %d and %%: this one does not read a percent sign."
   (unless (stringp control-string) (error "format requires a control string"))
   (unless (or (null destination) (eq destination t)) (error "format: the destination is neither nil, the empty list nor t"))
   (let ((index 0)      ; the character of the control string that is read
