@@ -1,17 +1,21 @@
 /**
  * @file tlisp-library-434.test.ts
  * @description SPEC-434 S-16: the LIBRARY file, a text of T-Lisp without `defmodule` that each
- * profile evaluates in the environment of the builtins when its interpreter is made. It is empty at
- * this row (a comment, no form). So the two loads are seen in two halves: a spy on the loader says
- * that the editor and the standalone call it with their interpreter (it is taken off after each
- * row: every file of a run shares one process); and `loadEmbeddedTlisp`, given a text that defines
- * a function and a macro, says where the names go and who calls them.
+ * profile evaluates in the environment of the builtins when its interpreter is made. At #434 it was
+ * empty (a comment, no form); #435 put its first two functions in it (`macroexpand-1` and
+ * `macroexpand`), and S-16a and S-16b were written again for that. So the two loads are seen in
+ * two halves: a spy on the loader says that the editor and the standalone call it with their
+ * interpreter (it is taken off after each row: every file of a run shares one process); and
+ * `loadEmbeddedTlisp`, given a text that defines a function and a macro, says where the names go
+ * and who calls them.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { Either } from "../../src/utils/task-either.ts";
 import * as library from "../../src/tlisp/library.ts";
 import * as standaloneFormat from "../../src/tlisp/profiles/standalone-format.ts";
 import { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
+import { TLispParser } from "../../src/tlisp/parser.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { createList, createNumber } from "../../src/tlisp/values.ts";
 import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
@@ -43,18 +47,26 @@ afterEach(() => {
 });
 
 describe("SPEC-434 S-16: the library and its loading", () => {
-  test("S-16a the library holds no form: loaded into an interpreter, it binds no name in the environment of the builtins and none in the global one", () => {
+  test("S-16a the library binds what its text defines and nothing else: loaded into a bare interpreter, the names it adds in the environment of the builtins are those of its forms, and it adds none in the global one", () => {
     const interpreter = new TLispInterpreterImpl();
     const before = names(interpreter);
     expect(before.builtins.length).toBeGreaterThan(50);
     library.loadTlispLibrary(interpreter);
-    expect(names(interpreter)).toEqual(before);
+    const after = names(interpreter);
+    expect(after.global).toEqual(before.global);
+    const added = after.builtins.filter((name) => !before.builtins.includes(name));
+    // the names the text defines: the second element of each top-level form of the text
+    const parsed = new TLispParser().parseProgram(library.TLISP_LIBRARY_SOURCE);
+    if (Either.isLeft(parsed)) throw new Error("the text of the library does not parse");
+    const forms = parsed.right.map((form) => form.value as { type: string; value: { type: string; value: unknown }[] });
+    const defined = forms.map((form) => form.value[1]!).filter((element) => element.type === "symbol").map((element) => element.value as string);
+    expect(defined).toEqual(["macroexpand-1", "macroexpand"]); // the order of the text
+    expect(added).toEqual([...defined].sort()); // the names are read sorted
   });
 
-  test("S-16b its text is a comment: every line that is not blank begins with two semicolons, and the word defmodule is not in it", () => {
-    const lines = library.TLISP_LIBRARY_SOURCE.split("\n").filter((line) => line.trim() !== "");
-    expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines) expect(line.startsWith(";;")).toBe(true);
+  test("S-16b its text is not a module: its first line begins with two semicolons, and the word defmodule is not in it", () => {
+    const [first] = library.TLISP_LIBRARY_SOURCE.split("\n");
+    expect(first!.startsWith(";;")).toBe(true);
     expect(library.TLISP_LIBRARY_SOURCE).not.toContain("defmodule");
   });
 

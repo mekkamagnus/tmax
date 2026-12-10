@@ -877,6 +877,69 @@ Return @var{value}.
 Return the printed name of @var{symbol}.
 @end deffn
 
+@section Code as Data
+
+@cindex code as data
+@cindex eval
+@cindex read-from-string
+@cindex macroexpand
+
+A program can read a form from a string, run it, and expand a call of a
+macro.  The five functions below are in the base environment: the editor
+has them too.
+
+@example
+(eval (read-from-string "(+ 1 2)"))  ; @r{gives 3}
+(defmacro twice (x) `(progn ,x ,x))
+(macroexpand-1 '(twice (print 1)))   ; @r{gives @code{(progn (print 1) (print 1))}}
+@end example
+
+@deffn Function read-from-string string
+Read the first form of @var{string} and give it as data, as a quoted form
+gives the form it quotes; the text after the first form is not read, even
+when it would not read.  An error is signalled when the first form does
+not read and when @var{string} holds no form.  The form keeps its place
+in @var{string}.
+@end deffn
+
+@deffn Function eval form
+Evaluate @var{form} in the global environment and give its value.  A
+variable that a @code{let} or a function binds around the call is not
+seen; a variable of the global scope is.  An error made in the form is
+signalled.  An error the evaluator locates, of a symbol that is not
+defined, carries the place of the form when the form keeps it: for a form
+read by @code{read-from-string}, its line and its column in the string.
+@end deffn
+
+@deffn Function macroexpand-1 form
+Give @var{form} expanded once by the macro bound to its head; the
+arguments of the macro are not evaluated.  A form that is not a call of
+a macro is given as it is.
+@end deffn
+
+@deffn Function macroexpand form
+Give @var{form} expanded by the macro bound to its head, then by the
+macro bound to the head of that expansion, until the head is bound to no
+macro.  The forms inside the result are not expanded.  A macro that
+expands to a call of itself is an error, not a loop without end.
+@end deffn
+
+@deffn Function expand-macro-call form
+Run once the macro bound to the head of @var{form} and give the expansion
+in a list of one element; give @code{nil} when the head of @var{form} is
+bound to no macro.  @code{macroexpand-1} and @code{macroexpand} are
+written in T-Lisp over this primitive.
+@end deffn
+
+The macro is looked up in the global scope: a macro defined inside a
+module is not expanded by @code{macroexpand-1}.  Common Lisp takes an
+optional environment as a second argument of @code{macroexpand} and
+@code{macroexpand-1}, and its @code{read-from-string} gives two values,
+the form and the position after it, and takes an optional @var{start}
+and @var{end}; none of that is built.
+The name @code{expand-macro-call} is not a name of Common Lisp.  These
+points are built and not decided.
+
 @node Macro System
 @chapter Macro System
 

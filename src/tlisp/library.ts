@@ -18,12 +18,36 @@ import { createSourceRevision } from "./source-identity.ts";
  * reaches the text of `standalone-format.ts` as it reaches this library: `registerStandaloneFormat`
  * (`src/tlisp/profiles/standalone-format.ts`) gives that text to `loadEmbeddedTlisp` too.
  *
- * It holds a comment and no form until #435 to #438 put their names in it.
+ * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`.
  */
 export const TLISP_LIBRARY_SOURCE = `;; The library of T-Lisp.
 ;; Loaded in the environment of the builtins when an interpreter is made
 ;; (src/tlisp/library.ts). Not a module: a module, the global scope and a
 ;; script all reach the names defined here.
+
+(defun macroexpand-1 (form)
+  "Give FORM expanded once by the macro bound to its head. The arguments of the macro are not
+evaluated. FORM is given as it is when it is not a list, when the list is empty and when its head
+is bound to no macro in the global scope. An error made by the macro is signalled."
+  (let ((expansion (expand-macro-call form)))
+    (if expansion
+        (nth 0 expansion)
+        form)))
+
+(defun macroexpand (form)
+  "Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that
+expansion, until the head is bound to no macro in the global scope. The forms inside the result
+are not expanded. FORM is given as it is when its head is bound to no macro. A macro that
+expands to a call of itself is an error and not a loop without end: a while of T-Lisp stops after
+100000 turns."
+  (let ((current form)
+        (again t))
+    (while again
+      (let ((expansion (expand-macro-call current)))
+        (if expansion
+            (setq current (nth 0 expansion))
+            (setq again nil))))
+    current))
 `;
 
 /**

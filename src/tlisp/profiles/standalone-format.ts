@@ -8,7 +8,7 @@ import type { AppError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
 import { loadEmbeddedTlisp } from "../library.ts";
 import type { TLispInterpreterImpl } from "../interpreter.ts";
-import { defineDocumentedBuiltin } from "../sys-ops.ts";
+import { defineDocumentedBuiltin } from "../documented-builtin.ts";
 import type { TLispValue } from "../types.ts";
 import { createString, valueToString } from "../values.ts";
 
