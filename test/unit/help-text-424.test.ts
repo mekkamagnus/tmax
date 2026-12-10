@@ -309,9 +309,10 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
       // beside its key: it is compared without those lines (`withoutDocstringsOf429`, which checks each one).
       // The entry of `v` is four lines: the key and the first line of its docstring, then three.
       const MODE_PAGES_OF_425 = ["describe-mode (the current mode)"]; // the page of the mode `help` lists no key: it does not change
-      // Since SPEC-426 a page of a function has another Source section (the definition that runs), and since
-      // SPEC-427 the sections Calls and Called by in the place of the list of the modules: each page of a function
-      // is compared with the record without those two deltas (they are pinned by their own tests)
+      // Since SPEC-426 three of the four describe-function pages have another Source section (the definition that
+      // runs); the undefined-name page remains unchanged. Since SPEC-427 the sections Calls and Called by stand in
+      // the place of the list of the modules. The rest of each page is compared with the record without those two
+      // deltas (they are pinned by their own tests)
       const FUNCTION_PAGES_OF_426 = calls.filter(([name]) => name.startsWith("describe-function ")).map(([name]) => name);
       expect(FUNCTION_PAGES_OF_426.length).toBe(4);
       const VARIABLE_PAGES_OF_425 = ["describe-variable help-pages-probe-var (a defvar made for the record)", "describe-variable help-buffer-name (a variable of a module)"];

@@ -692,7 +692,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       };
       const labels = Object.keys(PAGES_OF_MAIN);
       expect(labels.length).toBe(47);
-      /** The pages of a function that is no special form (their title is `Function: …`), which #426 gives another Source section. */
+      /** Select the describe-function records that are not special forms; only those with a Source section enter the exclusion below. */
       const ofAFunction = (label: string): boolean => label.startsWith("describe-function ") && !label.endsWith("(a special form)");
       const changed: string[] = [];
       const same: string[] = [];
