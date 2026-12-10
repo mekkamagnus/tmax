@@ -722,17 +722,19 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         } else if (label === "apropos-documentation-run terminal") {
           // SPEC-436: the docstring of shell-active-terminal-id said that boundp is not a builtin; #436 made it one,
           // and the sentence was corrected in shell.tlisp. Without the row of that function the page is the record; the
-          // row is read apart: its first line is the one of the record, and its last line is the corrected sentence
+          // row is read apart: whole, against the docstring of the source
           const row = "[shell-active-terminal-id]";
           const live = text.split("\n");
           const record = MAIN_PAGE(label).split("\n");
           expect(withoutRows(live, [row]).join("\n")).toBe(withoutRows(record, [row]).join("\n"));
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
-          expect({ header: live[at], firstLine: live[at + 1], sameFirstLine: live[at + 1] === record[atRecord + 1] }).toEqual({ header: `${row}  (function)`, firstLine: record[atRecord + 1], sameFirstLine: true });
-          expect(live.slice(at, at + 5).join("\n")).not.toContain("boundp is not");
-          expect(live[at + 2]).toContain("boundp was not");
-          expect(live[at + 3]).toBe("a builtin at #201, so TS calls this instead of reading the variable.");
+          // the row of the page is the header and the three lines of the docstring, read from shell.tlisp (the page
+          // indents the first line by two spaces); the record holds the first line as it is and the OLD last line
+          const shell = readFileSync(join(REPO, "src/tlisp/core/commands/shell.tlisp"), "utf8").split("\n");
+          const atDefun = shell.findIndex((line) => line.startsWith("(defun shell-active-terminal-id "));
+          const docstring = shell.slice(atDefun + 1, atDefun + 4).map((line, i) => (i === 0 ? "  " : "") + line.trim().replace(/^"/, "").replace(/"$/, ""));
+          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, ...docstring], firstLineOfTheRecord: docstring[0], lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
           sameAsMain = true;
         }
         (sameAsMain ? same : changed).push(label);

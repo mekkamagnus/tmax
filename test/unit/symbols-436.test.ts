@@ -390,9 +390,16 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
     expect(String(lastError(interpreter))).toContain("symbol-value: the symbol zz436-none has no value");
   });
 
-  test("S-16 the five errors an evaluation makes of a name keep their variant and their message: a lookup that asks does not change them", () => {
+  test("S-16 the five errors an evaluation makes of a name keep their variant and their message: a lookup that asks does not change them, and each question before them leaves the last error as it was", () => {
     const { interpreter } = standalone();
     interpreter.execute(`(defmodule zz436-a (export one) (defvar inner-a 1) (defun one () 1)) (defmodule zz436-b (export one) (defun one () 2))`);
+    /** A question on NAME: its answer, after the row has read that the last error is the same before and after it. */
+    const quietQuestion = (name: string): unknown => {
+      const before = lastError(interpreter);
+      const answer = value(interpreter, `(boundp '${name})`);
+      expect({ name, lastErrorAfter: lastError(interpreter) }).toEqual({ name, lastErrorAfter: before });
+      return answer;
+    };
     for (const [name, expression, message] of [
       ["zz436-none", "zz436-none", "Undefined symbol: zz436-none"],
       ["zz436-none", "(zz436-none 1)", "Undefined symbol: zz436-none"],
@@ -402,17 +409,17 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
       ["zz436-a/inner-a", "zz436-a/inner-a", "Undefined symbol: zz436-a/inner-a"], // no alias of that module is imported here
     ] as const) {
       // the question is made first: it answers nil and makes no error
-      expect({ name, boundp: value(interpreter, `(boundp '${name})`) }).toEqual({ name, boundp: false });
+      expect({ name, boundp: quietQuestion(name) }).toEqual({ name, boundp: false });
       expect({ expression, error: errorWhole(interpreter, expression) }).toEqual({ expression, error: `UndefinedSymbol: ${message}` });
     }
     expect(value(interpreter, `(zz436-a/one)`)).toBe(1);
     // the errors of the path of an ALIAS. The module is imported under an alias: a name it does not export
     interpreter.execute(`(require-module "zz436-a" :as zz436-alias)`);
-    expect({ name: "zz436-alias/inner-a", boundp: value(interpreter, `(boundp 'zz436-alias/inner-a)`) }).toEqual({ name: "zz436-alias/inner-a", boundp: false });
+    expect({ name: "zz436-alias/inner-a", boundp: quietQuestion("zz436-alias/inner-a") }).toEqual({ name: "zz436-alias/inner-a", boundp: false });
     expect(errorWhole(interpreter, "zz436-alias/inner-a")).toBe("UndefinedSymbol: Symbol 'inner-a' not exported from module 'zz436-a'");
     // the third: a module that exports a name it does not define, imported under an alias
     interpreter.execute(`(defmodule zz436-ghost (export one) (defun other () 'other)) (require-module "zz436-ghost" :as zz436-ghost-alias)`);
-    expect({ name: "zz436-ghost-alias/one", boundp: value(interpreter, `(boundp 'zz436-ghost-alias/one)`) }).toEqual({ name: "zz436-ghost-alias/one", boundp: false });
+    expect({ name: "zz436-ghost-alias/one", boundp: quietQuestion("zz436-ghost-alias/one") }).toEqual({ name: "zz436-ghost-alias/one", boundp: false });
     expect(errorWhole(interpreter, "zz436-ghost-alias/one")).toBe("UndefinedSymbol: Exported symbol 'one' not found in module 'zz436-ghost' environment");
     // the registry marks the imported module failed (what the loader does when a module does not load): its export is
     // bound nowhere, an evaluation of the name is the error of a module not loaded, and the question before it

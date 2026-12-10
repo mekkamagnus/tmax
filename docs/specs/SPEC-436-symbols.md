@@ -134,7 +134,8 @@ the row), were made on the code of the row.
   The row makes it false, so the sentence is corrected with two comments
   that said the same (`src/editor/handlers/terminal-handler.ts`,
   `src/editor/editor.ts`); the recorded page is compared without the row of
-  that function (`test/unit/special-forms-428.test.ts`).
+  that function, and the row is read whole against the docstring of the
+  source (`test/unit/special-forms-428.test.ts`).
 
 **What Common Lisp does** (measured on the Common Lisp of this machine, sbcl
 2.5.2: `measure-3-sbcl.log`, `measure-4-sbcl.log`, `measure-5-sbcl.log`)
@@ -474,6 +475,8 @@ an item of section 5: S-2 (point 7), S-5 (3), S-4 and S-6 (4), S-6 (12), S-9 (1,
   a name the module does not export, an export the module's environment
   does not hold, and a module the registry marks failed after it was
   imported (`setFailed`: what the loader does when a module does not load).
+  Each question before an error is read for the last error too, before and
+  after it.
 - **S-17 Where the names live.** An evaluator made without an interpreter
   has not the five; a bare interpreter has them; a definition of the
   global scope hides a name there only; a module sees the ones of the
@@ -511,8 +514,8 @@ In other files:
 - `test/unit/special-forms-428.test.ts`: the recorded page
   `apropos-documentation-run terminal` holds the old docstring of
   `shell-active-terminal-id`; the page is the record without the row of that
-  function, and the row is read for its first line, which did not change,
-  and for the corrected sentence.
+  function; the row is read whole, against the docstring of the source
+  (`shell.tlisp`), and the record is read for its old last line.
 
 ## 5. Open (proposals; nothing here is decided)
 
