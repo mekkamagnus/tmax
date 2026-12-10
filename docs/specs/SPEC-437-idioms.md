@@ -205,7 +205,9 @@ from the left.
 
 - `(push item place)` puts ITEM at the head of the variable PLACE and gives
   the new list. ITEM is evaluated once, before PLACE is read. PLACE must be
-  the name of a bound variable.
+  the name of a bound variable. The order is seen when ITEM gives PLACE its
+  value: `(push (progn (defvar late (list)) 1) late)` is not an error and makes `late` hold
+  `(1)`.
 - A variable that holds `nil` takes its first value: after `(push 1 s)` and
   `(push 2 s)`, a `s` that held `nil` holds `(2 1)`. A variable that holds
   the empty list takes it the same way. The test for `nil` is what the
@@ -238,7 +240,8 @@ from the left.
   and none of them is evaluated: a clause is chosen when one of its keys is
   `equal` to KEY, as the issue states.
 - A clause whose first element is `t` or `otherwise` is always chosen. An
-  empty clause is never chosen.
+  empty clause (`()`) is never chosen, nor is a clause whose keys are the
+  empty list (`(() body)`).
 - The last value of the body is given, and every expression of the body is
   evaluated; a clause with no body gives `nil`. No clause gives `nil`.
 - The expansion is `(let ((g key)) (cond (test body) …))`: the test of a
@@ -451,8 +454,12 @@ Each criterion names the test that checks it, in
     (`touched-2.summary`: the nineteen files that see the names).
 18. **The manual has the twelve entries and `tlisp.info` has them** (S-27).
 19. **Typecheck, the four projects, passes** (`typecheck-2.log`).
-20. **Red before green**: on the library of `main` the file gives 0 pass and
-    32 fail (`red-6.log`).
+20. **Red before green**: on the library of `main` no test of the file
+    passes (`red-final.log`; the first red run, before S-29 and five rows
+    were added, is `red-6.log`: 0 pass, 32 fail).
+21. **The boxes of the six steps of SPEC-054 are ticked**, each step has
+    under it the line that says where the form is built, no other box is
+    ticked and no other step has a note of this row (S-29).
 
 ## 5. Open (proposals; nothing here is decided)
 
