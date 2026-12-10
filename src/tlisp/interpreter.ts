@@ -13,6 +13,7 @@ import { Either } from "../utils/task-either.ts";
 import { ModuleRegistry } from "./module-registry.ts";
 import { tryMacroExpansion, type MacroExpansionResult } from "./evaluator/function-calls.ts";
 import { registerEvalPrimitives } from "./eval-ops.ts";
+import { registerSymbolPrimitives } from "./symbol-ops.ts";
 import { createSourceRevision, stringIdentity } from "./source-identity.ts";
 import { TLispTokenizer, type Token, type TokenizeError } from "./tokenizer.ts";
 import type { CoverageState } from "./coverage-state.ts";
@@ -74,6 +75,7 @@ export class TLispInterpreterImpl implements TLispInterpreter {
     evaluator.setBuiltinsEnv(builtinsEnv);
     this.registerDebugBuiltins();
     registerEvalPrimitives(this);
+    registerSymbolPrimitives(this);
   }
 
   /**
@@ -275,6 +277,15 @@ export class TLispInterpreterImpl implements TLispInterpreter {
   async evalAsync(expr: TLispValue, env?: TLispEnvironment): Promise<Either<EvalError, TLispValue>> {
     const evalEnv = env || this.globalEnv;
     return this.evaluator.evalAsync(expr, evalEnv, createEvalContext());
+  }
+
+  /**
+   * The value the symbol NAME has in `env` (the global environment by default), as an evaluation of
+   * the name resolves it there; undefined when no value is bound to it. No error is made and none is
+   * recorded.
+   */
+  lookupSymbol(name: string, env?: TLispEnvironment): TLispValue | undefined {
+    return this.evaluator.lookupSymbol(name, env || this.globalEnv);
   }
 
   /**

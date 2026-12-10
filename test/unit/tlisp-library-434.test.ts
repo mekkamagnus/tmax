@@ -3,7 +3,8 @@
  * @description SPEC-434 S-16: the LIBRARY file, a text of T-Lisp without `defmodule` that each
  * profile evaluates in the environment of the builtins when its interpreter is made. At #434 it was
  * empty (a comment, no form); #435 put its first two functions in it (`macroexpand-1` and
- * `macroexpand`), and S-16a and S-16b were written again for that. So the two loads are seen in
+ * `macroexpand`), and S-16a and S-16b were written again for that; #436 put `gensym` in it, a
+ * name bound to a lambda by a `defvar`. So the two loads are seen in
  * two halves: a spy on the loader says that the editor and the standalone call it with their
  * interpreter (it is taken off after each row: every file of a run shares one process); and
  * `loadEmbeddedTlisp`, given a text that defines a function and a macro, says where the names go
@@ -56,11 +57,12 @@ describe("SPEC-434 S-16: the library and its loading", () => {
     expect(after.global).toEqual(before.global);
     const added = after.builtins.filter((name) => !before.builtins.includes(name));
     // the names the text defines: the second element of each top-level form of the text
+    // SPEC-436: the third is a defvar, whose value is a lambda (`gensym`); its second element is the name too
     const parsed = new TLispParser().parseProgram(library.TLISP_LIBRARY_SOURCE);
     if (Either.isLeft(parsed)) throw new Error("the text of the library does not parse");
     const forms = parsed.right.map((form) => form.value as { type: string; value: { type: string; value: unknown }[] });
     const defined = forms.map((form) => form.value[1]!).filter((element) => element.type === "symbol").map((element) => element.value as string);
-    expect(defined).toEqual(["macroexpand-1", "macroexpand"]); // the order of the text
+    expect(defined).toEqual(["macroexpand-1", "macroexpand", "gensym"]); // the order of the text
     expect(added).toEqual([...defined].sort()); // the names are read sorted
   });
 

@@ -10,6 +10,7 @@ import { TLispValue, TLispInterpreter, TLispFunctionImpl } from '../../tlisp/typ
 import { Either } from '../../utils/task-either';
 import type { AppError } from '../../error/types';
 import { EVAL_DOCSTRING, EXPAND_MACRO_CALL_DOCSTRING, READ_FROM_STRING_DOCSTRING } from '../../tlisp/eval-ops';
+import { BOUNDP_DOCSTRING, FBOUNDP_DOCSTRING, INTERN_DOCSTRING, SYMBOL_FUNCTION_DOCSTRING, SYMBOL_VALUE_DOCSTRING } from '../../tlisp/symbol-ops';
 
 /**
  * Documentation entry for a function
@@ -486,6 +487,53 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     description: EXPAND_MACRO_CALL_DOCSTRING,
     examples: ["(defmacro twice (x) `(progn ,x ,x))", "(expand-macro-call '(twice 1))  ; gives ((progn 1 1))"],
     related: ['macroexpand-1', 'macroexpand'],
+    type: 'function'
+  },
+  // ── Symbols (SPEC-436): five primitives of TypeScript ────────────────
+  // Each carries its docstring on its function value; the description here is that same string.
+  {
+    name: 'intern',
+    category: 'eval',
+    signature: '(intern string)',
+    description: INTERN_DOCSTRING,
+    examples: ['(eq (intern "x") \'x)  ; gives t', '(eq (intern "x") (intern "x"))  ; gives t'],
+    related: ['gensym', 'boundp', 'symbol-value', 'symbol-function', 'symbol-name'],
+    type: 'function'
+  },
+  {
+    name: 'boundp',
+    category: 'eval',
+    signature: '(boundp symbol)',
+    description: BOUNDP_DOCSTRING,
+    examples: ['(boundp \'car)  ; gives t', '(boundp \'zz-no-such-name)  ; gives nil'],
+    related: ['fboundp', 'symbol-value', 'intern', 'gensym'],
+    type: 'function'
+  },
+  {
+    name: 'fboundp',
+    category: 'eval',
+    signature: '(fboundp symbol)',
+    description: FBOUNDP_DOCSTRING,
+    examples: ['(fboundp \'car)  ; gives t', '(fboundp \'if)  ; gives nil'],
+    related: ['boundp', 'symbol-function', 'intern', 'gensym'],
+    type: 'function'
+  },
+  {
+    name: 'symbol-value',
+    category: 'eval',
+    signature: '(symbol-value symbol)',
+    description: SYMBOL_VALUE_DOCSTRING,
+    examples: ['(symbol-value \'zz-no-such-name)  ; is an error', '(if (boundp \'zz-no-such-name) (symbol-value \'zz-no-such-name) nil)  ; gives nil'],
+    related: ['boundp', 'symbol-function', 'intern', 'gensym'],
+    type: 'function'
+  },
+  {
+    name: 'symbol-function',
+    category: 'eval',
+    signature: '(symbol-function symbol)',
+    description: SYMBOL_FUNCTION_DOCSTRING,
+    examples: ['(funcall (symbol-function \'car) (list 1 2))  ; gives 1', '(if (fboundp \'zz-no-such-name) (symbol-function \'zz-no-such-name) nil)  ; gives nil'],
+    related: ['fboundp', 'symbol-value', 'intern', 'gensym'],
     type: 'function'
   },
   // ── SPEC-080: transpose + word case ───────────────────────────────────

@@ -691,7 +691,84 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
  -- Function: symbol-name symbol
      Return the printed name of SYMBOL.
 
-7.13 Code as Data
+7.13 Symbols
+============
+
+A symbol is its name and nothing else: two symbols are the same when
+their names are.  A program makes the symbol of a name, makes a name no
+call made before, and asks whether a name has a value or a function.
+The six functions below are in both profiles: ‘gensym’ is written in
+T-Lisp, in the library; the other five are primitives of the base
+environment.
+
+     (eq (intern "x") 'x)                ; gives t
+     (gensym)                            ; gives the symbol ‘#:G1’ at its first call
+     (gensym "temp")                     ; gives ‘#:temp2’
+     (boundp 'car)                       ; gives t: a function is a value
+     (fboundp 'if)                       ; gives nil
+     (funcall (symbol-function 'car) (list 1 2))  ; gives 1
+
+ -- Function: intern string
+     Give the symbol whose name is STRING.  Two calls with the same
+     string give the same symbol, the one a source writes under that
+     name.  The string may be empty: the symbol then has an empty name.
+
+ -- Function: gensym [prefix]
+     Give a symbol whose name no call made before: ‘#:G’ and a number
+     for no argument, PREFIX and that number for a string.  The number
+     is 1 at the first call in an interpreter and grows by one at each
+     call.  PREFIX must be a string; another value is an error, and it
+     uses no number.
+
+ -- Function: boundp symbol
+     Give ‘t’ when SYMBOL has a value in the global scope and ‘nil’ when
+     it has none.  A function is a value in T-Lisp, so ‘(boundp 'car)’
+     gives ‘t’.
+
+ -- Function: fboundp symbol
+     Give ‘t’ when SYMBOL has a function in the global scope and ‘nil’
+     when it has none.  ‘(fboundp 'if)’ gives ‘nil’: the evaluator runs
+     ‘if’ itself and no function is bound to its name.  A macro is not a
+     function here, so a name bound to a macro gives ‘nil’.
+
+ -- Function: symbol-value symbol
+     Give the value SYMBOL has in the global scope, the value an
+     evaluation of the name gives there.  An error is signalled when
+     SYMBOL has no value there, and it names the symbol.
+
+ -- Function: symbol-function symbol
+     Give the function bound to SYMBOL in the global scope.  An error is
+     signalled when the value of SYMBOL there is not a function and when
+     it has none, and it names the symbol.
+
+   The value is the one the name has in the global scope.  A name a
+module exports is seen: by its qualified name and, when one module only
+exports it, by its short name.  A name a module does not export and a
+short name that two modules export are not seen.  A keyword is bound to
+itself.  A binding that a ‘let’ or a function makes around the call is
+not seen.  A question that finds nothing is an answer and leaves no
+error behind: ‘tlisp-last-error’ stays as it was.
+
+   Common Lisp differs on the points that follow (measured on sbcl
+2.5.2).  Its ‘gensym’ gives an uninterned symbol, whose number starts
+where the image is and not at 1; here a symbol is its name, so ‘(intern
+"#:G1")’ and a source that writes ‘#:G1’ give the same symbol as the
+first call of ‘gensym’.  Its ‘gensym’ takes an integer too: ‘(gensym 5)’
+gives ‘#:G5’ there; here the prefix must be a string.  It keeps a
+function out of ‘boundp’, and its ‘fboundp’ gives true for a special
+operator and for a macro.  A variable of ‘defvar’ bound by a ‘let’
+around the call is seen by ‘symbol-value’ there.  Its ‘nil’ and ‘t’ are
+symbols; here a source reads them as the values ‘nil’ and ‘t’, and the
+symbol of the name ‘"nil"’ that ‘intern’ gives is not the value ‘nil’.
+Its reader makes a name upper-case, so ‘(intern "x")’ and ‘'x’ are two
+symbols there.  It signals two conditions of its own, ‘unbound-variable’
+and ‘undefined-function’; here the two errors are of the kind
+‘RuntimeError’, and a handler of ‘condition-case’ catches them as
+‘error’.  The six names in the editor, the counter that starts at 1, the
+name ‘#:x1’ for a prefix ‘"x"’, a macro and ‘if’ without a function, and
+the global scope alone are built and not decided.
+
+7.14 Code as Data
 =================
 
 A program can read a form from a string, run it, and expand a call of a
@@ -2283,6 +2360,7 @@ Index
 
 * assertions:                            Testing Framework.   (line   6)
 * AST:                                   Editor API --- AST.  (line   6)
+* boundp:                                Standard Library.    (line 390)
 * browse-url:                            Editor API --- Browse URL.
                                                               (line   6)
 * buffer API:                            Editor API --- Buffer.
@@ -2295,7 +2373,7 @@ Index
                                                               (line   6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                               (line   6)
-* code as data:                          Standard Library.    (line 390)
+* code as data:                          Standard Library.    (line 467)
 * code navigation:                       Editor API --- LSP.  (line   6)
 * comments:                              Lexical Structure.   (line   6)
 * count prefix:                          Editor API --- Count Prefix.
@@ -2316,13 +2394,14 @@ Index
                                                               (line   6)
 * editor mode:                           Editor API --- Modes.
                                                               (line   6)
-* eval:                                  Standard Library.    (line 390)
+* eval:                                  Standard Library.    (line 467)
 * evaluation:                            Evaluation.          (line   6)
 * features:                              Editor API --- Loading.
                                                               (line   6)
 * file operations:                       Editor API --- Files.
                                                               (line   6)
 * format:                                Standalone Runtime.  (line  71)
+* gensym:                                Standard Library.    (line 390)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -2334,6 +2413,7 @@ Index
                                                               (line   6)
 * indentation:                           Editor API --- Indent.
                                                               (line   6)
+* intern:                                Standard Library.    (line 390)
 * introduction:                          Introduction.        (line   6)
 * key bindings:                          Editor API --- Key Bindings.
                                                               (line   6)
@@ -2344,7 +2424,7 @@ Index
                                                               (line   6)
 * LSP:                                   Editor API --- LSP.  (line   6)
 * macro:                                 Quasiquote System.   (line   6)
-* macroexpand:                           Standard Library.    (line 390)
+* macroexpand:                           Standard Library.    (line 467)
 * macros:                                Macro System.        (line   6)
 * major modes:                           Editor API --- Major Modes.
                                                               (line   6)
@@ -2375,7 +2455,7 @@ Index
 * quasiquote:                            Quasiquote System.   (line   6)
 * query replace:                         Editor API --- Replace.
                                                               (line   6)
-* read-from-string:                      Standard Library.    (line 390)
+* read-from-string:                      Standard Library.    (line 467)
 * redo:                                  Editor API --- Undo/Redo.
                                                               (line   6)
 * registers:                             Editor API --- Registers.
@@ -2394,6 +2474,7 @@ Index
                                                               (line   6)
 * standalone runtime:                    Standalone Runtime.  (line   6)
 * standard library:                      Standard Library.    (line   6)
+* symbols:                               Standard Library.    (line 390)
 * syntax highlighting:                   Editor API --- Syntax.
                                                               (line   6)
 * syntax tree:                           Editor API --- AST.  (line   6)
@@ -2436,43 +2517,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System23952
-Node: Tail Call Optimization24735
-Node: Standalone Runtime25417
-Node: Module System31352
-Node: Editor API --- Buffer32806
-Node: Editor API --- Cursor35996
-Node: Editor API --- Text Editing38086
-Node: Editor API --- Search39715
-Node: Editor API --- Visual41453
-Node: Editor API --- Text Objects42635
-Node: Editor API --- Kill Ring43875
-Node: Editor API --- Undo/Redo44732
-Node: Editor API --- Modes45328
-Node: Editor API --- Files46517
-Node: Editor API --- Key Bindings47449
-Node: Editor API --- Modules47815
-Node: Editor API --- Hooks48826
-Node: Editor API --- Loading49616
-Node: Editor API --- Syntax50531
-Node: Editor API --- Major Modes51470
-Node: Editor API --- Minor Modes52926
-Node: Editor API --- Plugins55149
-Node: Editor API --- Windows56118
-Node: Editor API --- Registers56913
-Node: Editor API --- LSP57712
-Node: Editor API --- Navigation59706
-Node: Editor API --- Count Prefix61932
-Node: Editor API --- Dired62385
-Node: Editor API --- Replace63104
-Node: Editor API --- Indent63924
-Node: Editor API --- Miscellaneous64549
-Node: Editor API --- AST65747
-Node: Editor API --- Clipboard68619
-Node: Editor API --- Terminal & Viewport69356
-Node: Editor API --- Browse URL70241
-Node: Testing Framework71025
-Node: Index71950
+Node: Macro System28130
+Node: Tail Call Optimization28913
+Node: Standalone Runtime29595
+Node: Module System35530
+Node: Editor API --- Buffer36984
+Node: Editor API --- Cursor40174
+Node: Editor API --- Text Editing42264
+Node: Editor API --- Search43893
+Node: Editor API --- Visual45631
+Node: Editor API --- Text Objects46813
+Node: Editor API --- Kill Ring48053
+Node: Editor API --- Undo/Redo48910
+Node: Editor API --- Modes49506
+Node: Editor API --- Files50695
+Node: Editor API --- Key Bindings51627
+Node: Editor API --- Modules51993
+Node: Editor API --- Hooks53004
+Node: Editor API --- Loading53794
+Node: Editor API --- Syntax54709
+Node: Editor API --- Major Modes55648
+Node: Editor API --- Minor Modes57104
+Node: Editor API --- Plugins59327
+Node: Editor API --- Windows60296
+Node: Editor API --- Registers61091
+Node: Editor API --- LSP61890
+Node: Editor API --- Navigation63884
+Node: Editor API --- Count Prefix66110
+Node: Editor API --- Dired66563
+Node: Editor API --- Replace67282
+Node: Editor API --- Indent68102
+Node: Editor API --- Miscellaneous68727
+Node: Editor API --- AST69925
+Node: Editor API --- Clipboard72797
+Node: Editor API --- Terminal & Viewport73534
+Node: Editor API --- Browse URL74419
+Node: Testing Framework75203
+Node: Index76128
 
 End Tag Table
 

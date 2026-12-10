@@ -18,7 +18,7 @@ import { createSourceRevision } from "./source-identity.ts";
  * reaches the text of `standalone-format.ts` as it reaches this library: `registerStandaloneFormat`
  * (`src/tlisp/profiles/standalone-format.ts`) gives that text to `loadEmbeddedTlisp` too.
  *
- * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`.
+ * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`, and `gensym`.
  */
 export const TLISP_LIBRARY_SOURCE = `;; The library of T-Lisp.
 ;; Loaded in the environment of the builtins when the interpreter of a profile is made
@@ -48,6 +48,21 @@ error, and not a loop without end."
             (setq current (nth 0 expansion))
             (setq again nil))))
     current))
+
+;; The counter of gensym is a closure: a variable of this file made by defvar would be a variable
+;; of every code of both profiles. It starts at 0 when the file is evaluated, once by interpreter.
+(defvar gensym (let ((counter 0))
+  (lambda (&optional (prefix "G"))
+    "Give a symbol whose name no call made before: #:G and a number for no argument, PREFIX and
+that number for a string. The number is 1 for the first call in an interpreter and grows by one
+at each call. The symbol is not uninterned as in Common Lisp: a symbol of the same name made by
+intern, or written in a source, is the same symbol. PREFIX must be a string; another value is
+an error, and it does not use a number."
+    (if (stringp prefix)
+        (progn
+          (setq counter (+ counter 1))
+          (intern (string-append "#:" prefix (number-to-string counter))))
+        (error "gensym requires a string argument")))))
 `;
 
 /**

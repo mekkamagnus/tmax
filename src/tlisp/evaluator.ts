@@ -140,6 +140,11 @@ interface LambdaParameter {
 // Suite + test-definition shapes now live in `./evaluator/test-forms.ts`
 // (CHORE-44 Change 4 AC4.7) and are re-exported via the import above.
 
+/** The answer `evalSymbol` gives, for `lookupSymbol`, to a name that has no value: no error is made
+ * for it. It stands where an evaluation makes one of its errors, so it is typed as their Either; the
+ * undefined it holds is never a value, `lookupSymbol` takes it by identity. */
+const UNBOUND_SYMBOL: Either<EvalError, TLispValue> = Either.right(undefined as unknown as TLispValue);
+
 /**
  * T-Lisp evaluator for executing T-Lisp expressions
  *
@@ -637,8 +642,13 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
   /**
    * Evaluate a symbol by looking it up in the environment.
    * Supports qualified names (module/name) via import table resolution.
+   *
+   * FOR_LOOKUP is true for `lookupSymbol` alone, a primitive that ASKS whether a name has a value:
+   * a name without one is then `UNBOUND_SYMBOL` and no error is made, because an error of the
+   * evaluator records itself as the last one (`makeError`) and a question leaves no failure behind.
+   * An evaluation keeps its five errors as they were.
    */
-  private evalSymbol(symbol: TLispValue, env: TLispEnvironment): Either<EvalError, TLispValue> {
+  private evalSymbol(symbol: TLispValue, env: TLispEnvironment, forLookup: boolean = false): Either<EvalError, TLispValue> {
     const name = symbol.value as string;
 
     // #208: keyword symbols self-evaluate (CL semantics). make-process /
@@ -682,20 +692,20 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
       if (moduleName) {
         const record = this.moduleRegistry.resolve(moduleName);
         if (!record || record.state !== "loaded") {
-          return Either.left(this.makeError('UndefinedSymbol', 'TL2001', `Module '${moduleName}' not loaded (referenced as '${alias}')`, {
+          return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL2001', `Module '${moduleName}' not loaded (referenced as '${alias}')`, {
             details: { symbol: name, module: moduleName },
           }));
         }
 
         if (!record.exports.has(symName)) {
-          return Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Symbol '${symName}' not exported from module '${moduleName}'`, {
+          return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Symbol '${symName}' not exported from module '${moduleName}'`, {
             details: { symbol: name, module: moduleName, unexported: symName, exports: [...record.exports] },
           }));
         }
 
         const value = record.env.lookup(symName);
         if (value === undefined) {
-          return Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Exported symbol '${symName}' not found in module '${moduleName}' environment`, {
+          return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Exported symbol '${symName}' not found in module '${moduleName}' environment`, {
             details: { symbol: name, module: moduleName },
           }));
         }
@@ -744,7 +754,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     if (value === undefined && slashIdx < 0 && this.moduleRegistry) {
       const exported = this.moduleRegistry.resolveUniqueExport(name);
       if (exported === "ambiguous") {
-        return Either.left(this.makeError('UndefinedSymbol', 'TL1001', `Ambiguous module export: ${name}. Require a module alias or use a full module-qualified name.`, {
+        return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL1001', `Ambiguous module export: ${name}. Require a module alias or use a full module-qualified name.`, {
           details: { symbol: name },
         }));
       }
@@ -754,6 +764,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     }
 
     if (value === undefined) {
+      if (forLookup) return UNBOUND_SYMBOL;
       const helpText = this.suggestSimilarSymbols(name, env);
       return Either.left(this.makeError('UndefinedSymbol', 'TL1001', `Undefined symbol: ${name}`, {
         details: { symbol: name },
@@ -763,6 +774,21 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     }
 
     return Either.right(value);
+  }
+
+  /**
+   * The value the symbol NAME has in ENV, resolved as an evaluation resolves it (`evalSymbol`): the
+   * environments, a keyword, the exports of the modules. Undefined when no value is bound to NAME there.
+   *
+   * Makes no error and records none: a name without a value is an answer here, not the failure of an
+   * evaluation, and what an error of the evaluator leaves behind (`tlisp-last-error`) stays as it
+   * was. For the primitives that ask whether a name has a value or a function
+   * (`src/tlisp/symbol-ops.ts`).
+   */
+  lookupSymbol(name: string, env: TLispEnvironment): TLispValue | undefined {
+    const resolved = this.evalSymbol(createSymbol(name), env, true);
+    if (resolved === UNBOUND_SYMBOL) return undefined;
+    return Either.isRight(resolved) ? resolved.right : undefined;
   }
 
   private isModuleEnvironment(env: TLispEnvironment): boolean {

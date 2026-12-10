@@ -35,8 +35,12 @@ const OF_426 = ["help-definition-source", "help-source-bury", "help-view-source"
  *  the library written in T-Lisp, `macroexpand-1` and `macroexpand`. None is a command, so the 252 commands are those
  *  above. With #435, the callables are the 1571: the 1566 of main and these five, in the order of the list. */
 const OF_435 = ["eval", "expand-macro-call", "macroexpand", "macroexpand-1", "read-from-string"];
+/** The names of #436 (SPEC-436): the primitives `intern`, `boundp`, `fboundp`, `symbol-value` and
+ *  `symbol-function`, and `gensym` of the library written in T-Lisp. None is a command, so the 252 commands are those
+ *  above. With #436, the callables are the 1577: the 1571 and these six, in the order of the list. */
+const OF_436 = ["boundp", "fboundp", "gensym", "intern", "symbol-function", "symbol-value"];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort();
-const ALL = [...MAIN.all, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435].sort();
+const ALL = [...MAIN.all, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -146,7 +150,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, and the names of #426 among them: the 252 commands (the 250 of the record and the two of #426) and the 1571 callables (the 1559 of the record, the two of #431, the two of piece 2 of #423, the three of #426 and the five of #435)", async () => {
+  test("S-3 the list answers the names of main, in the same order, and the names of #426 among them: the 252 commands (the 250 of the record and the two of #426) and the 1577 callables (the 1559 of the record, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435 and the six of #436)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -165,7 +169,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1571 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1577 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
