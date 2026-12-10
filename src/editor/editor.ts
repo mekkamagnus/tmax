@@ -111,7 +111,6 @@ import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../t
 import { createModuleLoader } from "../tlisp/module-loader.ts";
 import { createSourceRevision, type SourceRevision } from "../tlisp/source-identity.ts";
 import type { ModuleExportRecord } from "../tlisp/module-registry.ts";
-import type { SourceRevision } from "../tlisp/source-identity.ts";
 import { createWhichKeyState, DEFAULT_WHICH_KEY_TIMEOUT, type WhichKeyHandle } from "./utils/which-key-state.ts";
 import type { EditorModel, Msg, Cmd, EditorRuntime } from "./functional/index.ts";
 import { initialModel, modelToEditorState, editorStateToModelPatch, update, cursorOnCharacterBoundary } from "./functional/index.ts";

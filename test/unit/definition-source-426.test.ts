@@ -516,8 +516,14 @@ describe("SPEC-426 D-6: the page of a function", () => {
       "— Key bindings —",
       "Enter",
       "",
-      "— References —",
-      "editor/commands/describe",
+      // since SPEC-427 the page says what the function calls, in the place of the list of the modules
+      "— Calls —",
+      "5 names",
+      "[symbol-at-point]",
+      "[nilp]",
+      "string=",
+      "[message]",
+      "[describe-function]",
     ].join("\n"));
     // and the same text for a program
     expect(evalRaw(ed, "(help-function-text \"help-follow\")")).toBe(text);
@@ -834,8 +840,16 @@ describe("SPEC-426 D-7: the definition is code: no face, and no reference to fol
     await ed.handleKey("Tab");
     expect(evalRaw(ed, "(cursor-line)")).toBe(4);
     await ed.handleKey("Tab");
-    // no reference after that one: Tab says so and stays, where it went into the definition before
-    expect({ cursor: evalRaw(ed, "(cursor-line)"), status: ed.getState().statusMessage ?? "" }).toEqual({ cursor: 4, status: "No next reference" });
+    // since SPEC-427 the page holds the names the function calls after its definition: Tab walks from the docstring
+    // to those names and says at the end that there is no next reference. It never stops in the definition
+    expect(Number(evalRaw(ed, "(cursor-line)"))).toBeGreaterThan(last); // the witness: the walk went past the block
+    const visited: number[] = [];
+    for (let taps = 0; taps < 40 && !(ed.getState().statusMessage ?? "").includes("No next reference"); taps++) {
+      visited.push(Number(evalRaw(ed, "(cursor-line)")));
+      await ed.handleKey("Tab");
+    }
+    expect(ed.getState().statusMessage ?? "").toContain("No next reference");
+    for (const at of visited) expect({ at, inTheDefinition: first <= at && at <= last }).toEqual({ at, inTheDefinition: false });
   });
 
   test("D-7 a definition whose lines at the first column look like a title, like the line of Source, and like names in brackets: none of it is a face; the titles after it are", async () => {

@@ -718,7 +718,12 @@ describe("SPEC-427 C-3: help-callers", () => {
     const fixture = await open();
     try {
       expect(evalRaw(fixture.editor, '(help-callers "describe-function")')).toEqual([["help-follow", "editor/commands/describe", true]]);
-      expect(evalRaw(fixture.editor, '(help-callees "describe-function")')).toEqual([["help-show-text", "editor/commands/describe", true], ["help-function-text", "editor/commands/describe", true]]);
+      // since SPEC-426 and #428 the command asks the form first, and its page is composed in four parts
+      expect(evalRaw(fixture.editor, '(help-callees "describe-function")')).toEqual([
+        ["describe-form-data", null, true], ["help-show-text", "editor/commands/describe", true], ["help-form-text", "editor/commands/describe", true],
+        ["help-definition-source", null, true], ["help-function-page", "editor/commands/describe", true], ["help-page-text", "editor/commands/describe", true],
+        ["nth", null, true], ["concat", null, true],
+      ]);
       expect(evalRaw(fixture.editor, '(help-callees "help-follow")')).toEqual([["symbol-at-point", null, true], ["nilp", null, true], ["string=", null, true], ["message", null, true], ["describe-function", "editor/commands/describe", true]]);
       expect(evalRaw(fixture.editor, '(help-callers "help-follow")')).toEqual([]);
     } finally { fixture.dispose(); }
@@ -781,7 +786,9 @@ describe("SPEC-427 C-5: the page of a function says what it calls and what calls
       expect(sectionLines(fixture.editor, CALLS)).toEqual(CALLS_LINES_OF_ENTRY);
       expect(sectionLines(fixture.editor, CALLED_BY)).toEqual(["2 names", "[p427-caller-in-b]", "[p427-caller-in-c]"]);
       // p427-entry is bound to no key: the page has no section of keys, as before
-      expect(lines.filter((line) => line.startsWith("— "))).toEqual(["— Source —", CALLS, CALLED_BY]);
+      // since SPEC-426 one line of Source carries the location of the definition (the face of its path is blue and underlined)
+      expect(lines.filter((line) => line.startsWith("— ")).map((line) => line.replace(/— Source —  .*/, "— Source —  <where>"))).toEqual(["— Source —  <where>", CALLS, CALLED_BY]);
+      expect(lines.find((line) => line.startsWith("— Source —  "))).toMatch(/^— Source —  .*p427-a\.tlisp:15$/);
       // the place of the two sections on a page that has the sections around them: after the keys, before the
       // names related to the function
       const PLACE = ["— Key bindings —", CALLS, CALLED_BY, "— Related —"];
@@ -931,7 +938,8 @@ describe("SPEC-427 C-5: the page of a function says what it calls and what calls
       expect(linkRanges).toContainEqual([at + 2, 0, "[p427-table]".length]);
       expect(linkRanges).toContainEqual([at + 4, 0, "[p427-only-in-a]".length]);
       expect(linkRanges.some((range) => range[0] === at + 5)).toBe(false); // p427-shared is plain
-      expect(faces.filter((face) => face[4] === "help-heading").map((face) => lines[face[0]])).toEqual(["Function: p427-entry", "— Source —", CALLS, CALLED_BY]);
+      // the title of the line of Source is bold (its first ten cells: SPEC-426), and the location on that line is the path
+      expect(faces.filter((face) => face[4] === "help-heading").map((face) => (lines[face[0]] ?? "").replace(/— Source —  .*/, "— Source —  <where>"))).toEqual(["Function: p427-entry", "— Source —  <where>", CALLS, CALLED_BY]);
       expect(linkRanges.length).toBe(CALLS_LINES_OF_ENTRY.filter((line) => line.startsWith("[")).length + 3); // the three of Called by, and the signature
     } finally { fixture.dispose(); }
   });
@@ -956,15 +964,18 @@ describe("SPEC-427 C-6 (M5): the measure of the RFC", () => {
       }
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "help-list-section") "module")')).toBe("editor/commands/describe"); // known inside its module only
       expect(evalRaw(fixture.editor, "(member \"help-list-section\" (mapcar (lambda (d) (hashmap-get d \"name\")) (callable-command-details)))")).toBeNull();
-      // Enter on a name only its module defines: from the page of describe-function, whose calls they are
+      // Enter on a name only its module defines: from the page of describe-function, whose calls they are.
+      // Since SPEC-426 and #428 the command asks the form first and composes its page in four parts: eight calls,
+      // and the first name of the section is the primitive of TypeScript; the private names follow it
       executeTlisp(fixture.editor, `(${D}/describe-function "describe-function")`);
-      expect(sectionLines(fixture.editor, CALLS)).toEqual(["2 names", "[help-show-text]", "[help-function-text]"]);
+      expect(sectionLines(fixture.editor, CALLS)).toEqual(["8 names", "[describe-form-data]", "[help-show-text]", "[help-form-text]", "[help-definition-source]", "[help-function-page]", "[help-page-text]", "[nth]", "[concat]"]);
       expect(sectionLines(fixture.editor, CALLED_BY)).toEqual(["1 name", "[help-follow]"]);
-      // Tab moves to the next reference line by line: the signature of the function comes first
-      for (let tabs = 0; tabs < 2; tabs++) await fixture.editor.handleKey("Tab");
+      // Tab moves to the next reference line by line: the signature of the function comes first, then the first
+      // name of the section: one Tab more than before reaches the second
+      for (let tabs = 0; tabs < 3; tabs++) await fixture.editor.handleKey("Tab");
       expect([evalRaw(fixture.editor, "(cursor-line)"), evalRaw(fixture.editor, "(cursor-column)")]).toEqual([helpLines(fixture.editor).indexOf("[help-show-text]"), 1]);
       await fixture.editor.handleKey("\r");
-      expect(helpLines(fixture.editor).slice(0, 3)).toEqual(["Function: help-show-text", "", "help-show-text (text &optional variable) — from module editor/commands/describe"]);
+      expect(helpLines(fixture.editor).slice(0, 3)).toEqual(["Function: help-show-text", "", "help-show-text (text &optional variable function source lines) — from module editor/commands/describe"]);
       // describe-key is plain, on the core as it is: inside its module the call reaches the command of T-Lisp, and the
       // page the bare name opens is the page of the function of TypeScript of the same name (the class of #419)
       expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "describe-key") "typescript")')).toBe(true); // the witness

@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { withoutDocstringsOf429 } from "../helpers/help-pages-429.ts";
+import { withoutCallsOf427 } from "../helpers/help-pages-427.ts";
 import { SPECIAL_FORMS } from "../../src/tlisp/evaluator/special-form-dispatch.ts";
 import { createDescribeOps } from "../../src/editor/api/describe-ops.ts";
 import { TLispEnvironmentImpl } from "../../src/tlisp/environment.ts";
@@ -583,6 +584,8 @@ describe("SPEC-428 S-2: the manual is not installed", () => {
       // the page does): no function is defined under a name of this test, and a path is written as it is
       resolveDefined: () => undefined,
       displayPath: (location: string) => location,
+      // and the member of #427 (the forms of a revision through the cache of the parser): none is asked here
+      parsedRevision: () => undefined,
       collectVisibleGlobalBindings: () => new Map(),
       globalEnv: new TLispEnvironmentImpl(),
       getMode: () => "normal",
@@ -708,7 +711,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         } else if (ofAFunction(label) && text.includes("— Source —")) {
           // the page of a definition a module holds (`page` makes the line of the file anonymous: `<line>`)
           expect(text).toMatch(/^— Source —  commands\/describe\.tlisp:<line>$/m);
-          sameAsMain = withoutSourceSection(text.split("\n")).join("\n") === withoutSourceSection(MAIN_PAGE(label).split("\n")).join("\n");
+          // and since SPEC-427 the sections Calls and Called by stand in the place of the list of the modules: both sides without them
+          sameAsMain = withoutCallsOf427(withoutSourceSection(text.split("\n")).join("\n"), false) === withoutCallsOf427(withoutSourceSection(MAIN_PAGE(label).split("\n")).join("\n"), true);
         }
         (sameAsMain ? same : changed).push(label);
       }
