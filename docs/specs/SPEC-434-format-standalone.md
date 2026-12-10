@@ -449,8 +449,10 @@ on the code of `main` too (the red log says 4 pass).
   `lambda` says `&optional` and `&rest`, with the mark of the proposal beside
   `&rest` (a cross-reference to the section); the entry of `defun` opens as
   on `main` and ends with one line that sends to the entry of `lambda`
-  ("Its parameters are those of the lambda form above"): S-2, S-3 and the
-  real test of #428 record that page again. The lines the two entries gain
+  ("Its parameters are those of the lambda form above"): four rows of other
+  issues record that page and record it again, each line marked SPEC-434:
+  S-2, S-3 and the real test of #428, and F1-10 of `help-page-faces.test.ts`
+  (the title of the manual is on line 11 of that page now, not on line 9). The lines the two entries gain
   move the line numbers of the page of `helpgrep-run defun`, which the row
   of S-8 of #428 compares without its line numbers. `tlisp.info` has
   `-- Function: format destination control-string &rest args` and
