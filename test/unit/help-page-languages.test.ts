@@ -1,9 +1,17 @@
 /**
  * @file help-page-languages.test.ts
- * @description SPEC-423, piece 2, criterion F2-4: the Source section of the help page of TODAY
- * declares its lines T-Lisp, so they are coloured as a T-Lisp file is on main (#415: a string
- * across lines, a called function, a defined name). The oracle is the tokenizer itself: the
- * same lines in a file `x.tlisp`, drawn by the same renderer.
+ * @description SPEC-423, piece 2, criterion F2-4: the Source section of the help page declares
+ * its lines T-Lisp, so they are coloured as a T-Lisp file is (#415: a string across lines, a
+ * called function, a defined name). The oracle is the tokenizer itself: the same lines in a file
+ * `x.tlisp`, drawn by the same renderer.
+ *
+ * Since SPEC-426 the page of a function shows the whole definition that runs, under one line of
+ * Source that carries its location. That page declares the lines the page counted when it was
+ * composed (`help-page-lines`): never lines looked for in its text. Every other page with a Source
+ * section (the page of a variable, a page written by hand through describe-to-help) declares from
+ * the first line after the blank that follows the path to the last line that is not blank before
+ * the next title of a section. The oracle of a page of a function is the text that
+ * `help-definition-source` answers: the lines declared ARE the definition that runs.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -57,36 +65,53 @@ const openHelp = async (kind: string, name: string): Promise<Editor> => {
   executeTlisp(editor, `(editor/commands/describe/${kind} "${name}")`);
   return editor;
 };
+/** The lines of the definition that runs: the text `help-definition-source` answers for NAME, by its lines. */
+const definitionLines = (editor: Editor, name: string): string[] =>
+  ((executeTlisp(editor, `(hashmap-get (help-definition-source "${name}") "text")`) as unknown as { value: string }).value).split("\n");
 const STRING = "\x1b[38;2;152;195;121m";
 const FUNCTION = "\x1b[38;2;97;175;239m";
 const KEYWORD = "\x1b[38;2;198;120;221m";
 
 describe("SPEC-423 F2-4: the Source section of the help page declares its lines T-Lisp", () => {
-  test("F2-4 the page of a definition of T-Lisp declares its source lines: from the first line after the path to the last before the next section", async () => {
+  test("F2-4 the page of a definition of T-Lisp declares its source lines: the WHOLE definition that runs, from the line after the blank that follows the line of Source to the last before the next section (SPEC-426)", async () => {
     const editor = await openHelp("describe-function", "help-follow");
     const [[first, last, language]] = [languagesOf(editor)[0] as [number, number, string]];
     expect(language).toBe("tlisp");
-    expect(line(editor, first - 3)).toBe("— Source —");
-    expect(line(editor, first - 2)).toMatch(/describe\.tlisp:\d+$/);
-    expect(line(editor, first - 1)).toBe(""); // a blank between the path and the source
-    expect(line(editor, last)).toMatch(/^    \(if /);
+    // since SPEC-426 one line of Source carries the location: the title, two cells, and the path with its line
+    expect(line(editor, first - 2)).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
+    expect(line(editor, first - 1)).toBe(""); // a blank between the line of Source and the definition
+    const definition = definitionLines(editor, "help-follow");
+    expect(definition[0]).toBe("(defun help-follow ()"); // the witness of the oracle: the form that defines the name
+    expect(definition.length).toBeGreaterThan(6); // six lines were the excerpt of the page before SPEC-426
+    // the lines declared are the definition that runs, all of them and no other line
+    expect(Array.from({ length: last - first + 1 }, (_, i) => line(editor, first + i))).toEqual(definition);
+    expect(last).toBe(first + definition.length - 1);
     expect(line(editor, last + 1)).toBe("");
     expect(line(editor, last + 2)).toBe("— Key bindings —");
-    expect(last - first + 1).toBe(6); // the excerpt of the source is up to six lines
+  });
+
+  test("F2-4 a definition made live is declared too: the lines of its whole text, under the line that says that no file holds it", async () => {
+    const editor = await createStartedEditor("");
+    executeTlisp(editor, '(defun probe-languages-426 (x)\n  "Say X."\n  (message x))');
+    executeTlisp(editor, '(editor/commands/describe/describe-function "probe-languages-426")');
+    expect(line(editor, 6)).toBe("— Source —  evaluated live; no file holds it");
+    const definition = definitionLines(editor, "probe-languages-426");
+    expect(languagesOf(editor)).toEqual([[8, 8 + definition.length - 1, "tlisp"]]);
+    expect(Array.from({ length: definition.length }, (_, i) => line(editor, 8 + i))).toEqual(definition);
   });
 
   for (const [renderer, rows] of RENDERERS) {
     for (const wrap of [false, true]) {
       const [width, height] = wrap ? [30, 40] as const : [100, 30] as const;
-      test(`F2-4 ${renderer}, wrap ${wrap ? "on" : "off"}: the six source lines are coloured as a T-Lisp file colours the same lines, cell for cell`, async () => {
+      test(`F2-4 ${renderer}, wrap ${wrap ? "on" : "off"}: the lines of the definition are coloured as a T-Lisp file colours the same lines, cell for cell`, async () => {
         const editor = await openHelp("describe-function", "help-follow");
         executeTlisp(editor, "(cursor-move 0 0)");
         const [first, last] = languagesOf(editor)[0] as [number, number];
         const source = Array.from({ length: last - first + 1 }, (_, i) => line(editor, first + i));
-        // the oracle: the same six lines as a file of T-Lisp, through the same renderer; a seventh
-        // line holds the cursor of the file (the cursor of the page is on its title)
+        // the oracle: the same lines as a file of T-Lisp, through the same renderer; one line more
+        // holds the cursor of the file (the cursor of the page is on its title)
         const file = await createStartedEditor(`${source.join("\n")}\nplain`);
-        executeTlisp(file, "(cursor-move 6 0)");
+        executeTlisp(file, `(cursor-move ${source.length} 0)`);
         const pageRows = rows(frame(editor, wrap), width, height);
         const fileRows = rows(frame(file, wrap, "x.tlisp"), width, height);
         /** The text of a row: its filler rows (`~`) read as empty. */
@@ -105,8 +130,8 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
         expect(firstRow).toBeGreaterThan(0);            // under the title, the signature, the docstring and the Source title
         expect(text(pageRows[firstRow - 1]!)).toBe(""); // the blank between the path and the source
         const onPage = sourceRows(pageRows, firstRow, (t) => t.startsWith("— Key bindings"));
-        const inFile = sourceRows(fileRows, 0, (t) => t === "plain"); // the seventh line of the file holds its cursor
-        expect(onPage.length).toBeGreaterThanOrEqual(6); // six lines, more under wrap
+        const inFile = sourceRows(fileRows, 0, (t) => t === "plain"); // the line after the definition holds the cursor of the file
+        expect(onPage.length).toBeGreaterThanOrEqual(source.length); // a row a line of the definition, more under wrap
         expect(onPage.length).toBe(inFile.length);
         // the rows of the source: the same text and the same codes, cell for cell
         for (let r = 0; r < onPage.length; r++) {
@@ -131,9 +156,10 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
       // line 16: symbol-at-point is called
       expect(codesAt(page[first + 4]!, 21)).toContain(FUNCTION);
       expect(line(editor, first + 4)).toContain("symbol-at-point");
-      // the lines around the source: the title Source (bold by its face), the path (blue and underlined), the blank, the next section
-      // (the path is blue by its face, and `function` is blue too: only a string or a keyword tells a token here)
-      for (const n of [first - 3, first - 2, first - 1, lastOf(editor) + 1]) expect({ n, codes: codesAt(page[n]!, 0).filter((c) => c === STRING || c === KEYWORD) }).toEqual({ n, codes: [] });
+      // the lines around the definition: the line of Source (its title bold and its path blue by their faces, SPEC-426), the blank
+      // under it, the next section and its first line (the path is blue by its face, and `function` is blue too: only a string or a
+      // keyword tells a token here)
+      for (const n of [first - 2, first - 1, lastOf(editor) + 1, lastOf(editor) + 2]) expect({ n, codes: codesAt(page[n]!, 0).filter((c) => c === STRING || c === KEYWORD) }).toEqual({ n, codes: [] });
     });
   }
 
@@ -143,11 +169,12 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
     expect(languagesOf(editor)).toEqual([]);
     expect(count(editor)).toBeGreaterThan(10);
     executeTlisp(editor, '(editor/commands/describe/describe-function "help-follow")');
-    expect(languagesOf(editor)).toEqual([[12, 17, "tlisp"]]);
-    executeTlisp(editor, '(editor/commands/describe/describe-function "cursor-move")'); // a page whose source is at other lines
+    expect(languagesOf(editor)).toEqual([[11, 18, "tlisp"]]); // the eight lines of the definition of help-follow
+    executeTlisp(editor, '(editor/commands/describe/describe-function "help-view-source")'); // a page whose definition is at other lines, and long
     const [first, last] = languagesOf(editor)[0] as [number, number];
-    expect(line(editor, first)).toMatch(/^\(defun cursor-move/);
-    expect(last - first + 1).toBe(6);
+    expect(line(editor, first)).toMatch(/^\(defun help-view-source /);
+    expect(last - first + 1).toBe(definitionLines(editor, "help-view-source").length);
+    expect(last - first + 1).toBeGreaterThan(20);
     executeTlisp(editor, '(editor/commands/describe/describe-function "key-bind")');
     expect(line(editor, 0)).toBe("Function: key-bind");
     expect(languagesOf(editor)).toEqual([]); // a page without a source, after two with one
@@ -161,7 +188,7 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
     executeTlisp(editor, "(cursor-move 0 0)");
     await editor.handleKey("l");
     expect(line(editor, 0)).toBe("Function: help-follow");
-    expect(languagesOf(editor)).toEqual([[12, 17, "tlisp"]]);
+    expect(languagesOf(editor)).toEqual([[11, 18, "tlisp"]]);
     await editor.handleKey("r");
     expect(line(editor, 0)).toBe("Function: key-bind");
     expect(languagesOf(editor)).toEqual([]);

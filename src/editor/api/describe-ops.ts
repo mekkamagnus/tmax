@@ -379,7 +379,7 @@ export function createDescribeOps(
     if (value.type === "function" && value.bodyEval === undefined) {
       return Either.right(createHashmap([["origin", createString("typescript")]]));
     }
-    // a macro keeps no definition location today; RFC-052, 6.5 gives a macro the fields of a function
+    // a macro keeps its definition location as a function does (#428, RFC-052, 6.5); a value that keeps none has no text
     const location = (value as TLispFunction).definitionLocation;
     const revision = location?.source;
     const form = revision ? definitionForm(revision, location.line, location.column) : undefined;

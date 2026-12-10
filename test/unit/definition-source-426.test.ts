@@ -204,11 +204,16 @@ describe("SPEC-426 D-1: help-definition-source answers the definition that runs"
   test("D-1 a macro value with a definition location answers its form, like a function; without one, nil", async () => {
     const ed = await started();
     executeTlisp(ed, '(defmacro probe-426-macro (x) (list (quote +) x 1))');
-    // a macro of today keeps no definition location (RFC-052, 6.5 gives it one): its text was not kept
-    expect(sourceOf(ed, "probe-426-macro")).toBeNull();
+    // since SPEC-428 (#428) a macro keeps its definition location, as a function does (RFC-052, 6.5): this one was
+    // evaluated live, so the primitive answers its form and the text that was evaluated
+    const live = "(defmacro probe-426-macro (x) (list (quote +) x 1))";
+    expect(sourceOf(ed, "probe-426-macro")).toEqual({ origin: "string", text: live, line: 1, column: 1, loaded: live });
     const macro = (ed.getInterpreter().globalEnv.lookup("probe-426-macro") ?? ed.getInterpreter().builtinsEnv.lookup("probe-426-macro")) as { definitionLocation?: unknown };
     expect(macro).toBeDefined(); // the witness: the macro value is found under its name
     const revision: SourceRevision = { identity: { module: "<string>", origin: "string", location: "<string>" }, text: "(defvar probe-426-before 1)\n(defmacro probe-426-macro (x) (list (quote +) x 1))\n" };
+    // a macro value that keeps no definition location answers nil
+    macro.definitionLocation = undefined;
+    expect(sourceOf(ed, "probe-426-macro")).toBeNull();
     macro.definitionLocation = { line: 1, column: revision.text.split("\n")[1]!.indexOf("probe-426-macro"), source: revision }; // the token of the name
     expect(sourceOf(ed, "probe-426-macro")).toEqual({
       origin: "string",
@@ -695,7 +700,8 @@ describe("SPEC-426 D-8: the key s (decision 1, M10)", () => {
     const pages: [string, string, string][] = [
       ["a function of TypeScript", `(${D}/describe-function "key-bind")`, "No text to open for key-bind: it is a function of TypeScript"],
       ["a name that is not defined", `(${D}/describe-function "no-such-name-426")`, "No text to open for no-such-name-426: the editor kept no definition of it"],
-      ["a special form", `(${D}/describe-function "defun")`, "No text to open for defun: the editor kept no definition of it"],
+      // since SPEC-428 (#428) a special form has its page, as a macro has: it is a page no definition of a function was written from
+      ["a special form", `(${D}/describe-function "defun")`, "This page has no definition of a function: s opens the text that was loaded"],
       ["a variable", `(${D}/describe-variable "help-buffer-name")`, "This page has no definition of a function: s opens the text that was loaded"],
       ["a key", `(${D}/describe-key "j")`, "This page has no definition of a function: s opens the text that was loaded"],
       ["a mode", `(${D}/describe-mode "help")`, "This page has no definition of a function: s opens the text that was loaded"],

@@ -134,8 +134,9 @@ lines are code, as it was written, and no rule of the page touches them
         (if (and (> (length text) 3) (string-prefix-p "— " text) (string-suffix-p "—" text))
           (buffer-set-face line 0 line (length text) "help-heading"))
         ;; a title of a section followed by its text on the same line (the line of the manual of a
-        ;; special form): the title alone is bold (RFC-052, 6.5)
-        (let ((width (help-inline-title-width text)))
+        ;; special form): the title alone is bold (RFC-052, 6.5). Not the line of Source of a function,
+        ;; whose title and location have their own rule under it (SPEC-426): one span, not two
+        (let ((width (if (string-prefix-p "— Source —  " text) nil (help-inline-title-width text))))
           (if width (buffer-set-face line 0 line width "help-heading")))
         (if (and (> line 0) (string= (buffer-line (- line 1)) "— Source —"))
           (buffer-set-face line 0 line (length text) "help-path"))
@@ -213,17 +214,22 @@ no title follows to LAST."
 (defun help-set-languages ()
   "Declare T-Lisp the lines of the source of the page of the help buffer (SPEC-423, piece 2):
 from the first line after the blank that follows the path to the last line that is not blank
-before the next title of a section, or before the end of the page."
-  (let* ((last (- (buffer-line-count) 1))
-         (path (help-source-path-line 1 last))
-         (first (if (nilp path) nil (+ path 2)))
-         (title (if (nilp path) nil (help-source-title-line first last)))
-         ;; before the next title: the last line that is not blank (whatever the blank lines)
-         (finish (if (nilp title) (help-last-text-line last) (help-last-text-line (- title 1)))))
+before the next title of a section, or before the end of the page. The page of a function shows
+the definition that runs (SPEC-426): it declares the lines the page counted when it was composed
+(help-page-lines), which are never looked for in its text."
+  (if help-page-lines
     (buffer-set-languages
-      (if (and path (>= finish first))
-        (list (list first finish "tlisp"))
-        (list)))))
+      (list (list (nth 0 help-page-lines) (nth 1 help-page-lines) "tlisp")))
+    (let* ((last (- (buffer-line-count) 1))
+           (path (help-source-path-line 1 last))
+           (first (if (nilp path) nil (+ path 2)))
+           (title (if (nilp path) nil (help-source-title-line first last)))
+           ;; before the next title: the last line that is not blank (whatever the blank lines)
+           (finish (if (nilp title) (help-last-text-line last) (help-last-text-line (- title 1)))))
+      (buffer-set-languages
+        (if (and path (>= finish first))
+          (list (list first finish "tlisp"))
+          (list))))))
 
 ;; ── describe-function ─────────────────────────────────────────────────
 ;; helpful-style section formatters (SPEC-113 / #180).
@@ -352,13 +358,13 @@ and no cursor."
                       (+ source-line 1 (length (string-split text "\n"))))))))))
 
 (defun help-function-text (name &optional source)
-  "Return the text of the page of the function NAME: its signature, its
-docstring, its module, the definition that runs (where it is, and its whole
-text), its key bindings, its references, the related names and the examples;
-or that NAME is not defined. SOURCE is what help-definition-source answered
-for NAME when the caller has it: the page is written from it. NAME is a
-function-name string. For a special form and for a macro: what `help-form-text` returns
-(RFC-052, 6.5). The text is what `describe-function` shows in *Help*.
+  "Return the text of the page of NAME. For a function: its signature, its docstring, its
+module, the definition that runs (where it is, and its whole text), its key bindings, its
+references, the related names and the examples. For a special form and for a macro: what
+`help-form-text` returns (RFC-052, 6.5). Or that NAME is not defined. The docstring and the
+definition come from the same function value: the one that runs when NAME is called. SOURCE is
+what help-definition-source answered for NAME when the caller has it: the page is written from
+it. NAME is a function-name string. The text is what `describe-function` shows in *Help*.
 Changes no buffer, no mode and no cursor."
   (let ((form (describe-form-data name)))
     (if form

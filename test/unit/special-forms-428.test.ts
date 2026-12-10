@@ -183,6 +183,75 @@ const MAIN_PAGE = (label: string): string => normal(PAGES_OF_MAIN[label]!);
 /** A line of a page of apropos or of apropos-documentation where a row begins: the name in brackets, alone
  *  on the line (apropos) or followed by its kind (apropos-documentation). */
 const isRowOf = (line: string, name: string): boolean => line === name || line.startsWith(`${name}  (`);
+/** A page of a function without its Source section (SPEC-426): the section is the line that begins with the
+ *  title Source and the lines up to the next title of a section. Since that change the section is the definition
+ *  that runs under one line of Source; the rest of the page is the record of main. */
+const withoutSourceSection = (lines: string[]): string[] => {
+  const at = lines.findIndex((l) => l.startsWith("— Source —"));
+  if (at < 0) return lines;
+  const next = lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
+  return [...lines.slice(0, at), ...lines.slice(next)];
+};
+/** The page of the current mode and its keys `s`, `q` and `Escape` (SPEC-426). The page lists the keys in the order of the
+ *  editor's table, and a key bound again moves to the end of its group: the three keys are taken out of the page and
+ *  of the record, their delta is stated exactly (`checkKeysOf426`), and the rest is compared in its order. The three
+ *  helpers are those of the tests of SPEC-424 and SPEC-425, word for word (their type is `KeyEntry` here:
+ *  `Entry` is the name of an entry of the manual in this file). */
+/** An entry of a page of a mode: the line of a key (the key, its command in brackets and the first
+ *  line of the docstring of the command) and the other lines of that docstring. */
+type KeyEntry = { key: string; lines: string[] };
+const ENTRY_LINE = /^(\S+(?: \S+)*)  →  \[/;
+const entriesOf = (lines: string[]): KeyEntry[] => {
+  const entries: KeyEntry[] = [];
+  for (const l of lines) {
+    const m = l.match(ENTRY_LINE);
+    if (m) entries.push({ key: m[1]!, lines: [l] });
+    else if (entries.length > 0) entries.at(-1)!.lines.push(l);
+    else entries.push({ key: "", lines: [l] }); // before the first key
+  }
+  return entries;
+};
+/** A page of a mode and its keys `s`, `q` and `Escape`: the page without their entries, the entries of
+ *  each of the three keys in the order of the page, and the first line of the entry that comes before
+ *  the first of them. SPEC-426 binds the three keys again for the major mode help-source. */
+const keysOf426 = (lines: string[]): { page: string[]; keys: Record<string, string[][]>; before: Record<string, string | undefined> } => {
+  const entries = entriesOf(lines);
+  const isOne = (entry: KeyEntry): boolean => ["s", "q", "Escape"].includes(entry.key);
+  const keys: Record<string, string[][]> = {};
+  const before: Record<string, string | undefined> = {};
+  for (const entry of entries) {
+    if (!isOne(entry)) continue;
+    (keys[entry.key] ??= []).push(entry.lines);
+    before[entry.key] ??= entries[entries.indexOf(entry) - 1]?.lines[0];
+  }
+  return { page: entries.filter((entry) => !isOne(entry)).flatMap((entry) => entry.lines), keys, before };
+};
+/** The delta of a page of a mode since SPEC-426, stated exactly: each of the keys `s`, `q` and
+ *  `Escape` holds the entries it held on main, in their order, and one more, at the place named; the
+ *  keys `q` and `Escape` sit where they sat; the key `s` follows the entry of `S-TAB` where it
+ *  followed the entry of `{` on main. */
+const checkKeysOf426 = (now: ReturnType<typeof keysOf426>, was: ReturnType<typeof keysOf426>): void => {
+  const added: Record<string, [string, number]> = {
+    s: ["help-view-source", 0],
+    q: ["help-source-bury", 2],
+    Escape: ["help-source-bury", 1],
+  };
+  for (const key of ["s", "q", "Escape"]) {
+    const [command, at] = added[key]!;
+    const nowEntries = now.keys[key] ?? [];
+    const wasEntries = was.keys[key] ?? [];
+    const newOnes = nowEntries.filter((entry) => entry[0]!.startsWith(`${key}  →  [(${command})]  ; `));
+    expect({ key, newEntries: newOnes.length, oldEntries: wasEntries.length }).toEqual({ key, newEntries: 1, oldEntries: wasEntries.length });
+    expect(wasEntries.length).toBeGreaterThan(0); // the witness: the key was bound on main
+    expect(nowEntries.filter((entry) => !newOnes.includes(entry))).toEqual(wasEntries);
+    expect(nowEntries.length).toBe(wasEntries.length + 1);
+    expect(nowEntries.indexOf(newOnes[0]!)).toBe(at);
+  }
+  expect({ q: now.before.q, was: was.before.q }).toEqual({ q: was.before.q, was: was.before.q });
+  expect({ escape: now.before.Escape, was: was.before.Escape }).toEqual({ escape: was.before.Escape, was: was.before.Escape });
+  expect(now.before.s).toMatch(/^S-TAB  →  \[\(help-prev-ref\)\]/);
+  expect(was.before.s).toMatch(/^\{  →  /);
+};
 /** A page of apropos without the rows of NAMES: a row begins at its line and ends before the line of the
  *  next row. */
 const withoutRows = (lines: string[], names: string[]): string[] => {
@@ -510,6 +579,10 @@ describe("SPEC-428 S-2: the manual is not installed", () => {
     const ops = createDescribeOps({
       getKeyMappings: () => new Map(),
       resolveCallable: (name: string) => (name === "zz-428-m" ? { value: macro, moduleName: "zz/m" } : name === "zz-428-bare" ? { value: bare } : name === "zz-428-empty" ? { value: empty } : name === "key-bind" ? { value: { type: "function", name: "key-bind" } as unknown as TLispValue } : undefined),
+      // the two members of the access since SPEC-426 (the help has its own resolver, and writes a path as
+      // the page does): no function is defined under a name of this test, and a path is written as it is
+      resolveDefined: () => undefined,
+      displayPath: (location: string) => location,
       collectVisibleGlobalBindings: () => new Map(),
       globalEnv: new TLispEnvironmentImpl(),
       getMode: () => "normal",
@@ -579,7 +652,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       const mainDocPage = MAIN_PAGE("apropos-documentation-run form").split("\n");
       const docRows = new Map([
         ["[help-function-text]", "  Return the text of the page of NAME. For a function: its signature, its docstring, its"],
-        ["[describe-function]", "  Show the signature, docstring, source location + excerpt, key bindings,"],
+        // SPEC-426 wrote the docstring of describe-function again: its source is the definition that runs, which the key s opens
+        ["[describe-function]", "  Show the signature, docstring, the definition that runs with where it is,"],
         ["[help-detect-references]", "  Scan the current *Help* buffer for [name] patterns; store in help-references. On the page of a"],
       ]);
       const rowNames = [...docRows.keys()];
@@ -593,7 +667,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 of the 47 pages of the record of main, the 33 pages of the forms, three pages of apropos and the page of helpgrep-run defun change (SPEC-433 added lines to the manual above its matches); each of the other ten is the record, the page of the current mode without the docstrings SPEC-429 gave its keys", async () => {
+  test("S-8 of the 47 pages of the record of main, the 33 pages of the forms, three pages of apropos, the page of helpgrep-run defun change (SPEC-433 added lines to the manual above its matches); the page of help-follow without the Source section SPEC-426 gives it and the page of the current mode without the keys SPEC-426 binds are the record, and each of the other eight is the record", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -611,52 +685,89 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       };
       const labels = Object.keys(PAGES_OF_MAIN);
       expect(labels.length).toBe(47);
+      /** The pages of a function that is no special form (their title is `Function: …`), which #426 gives another Source section. */
+      const ofAFunction = (label: string): boolean => label.startsWith("describe-function ") && !label.endsWith("(a special form)");
       const changed: string[] = [];
       const same: string[] = [];
       for (const label of labels) {
         // as in the record: the page of the mode `help` is made while *Help* is the buffer shown
         if (label === "describe-mode help") executeTlisp(ed, '(describe-function "no-such-name")');
         // SPEC-429: the page of the current mode shows the docstring of each of the eleven commands beside its key; without those lines it is the record
-        const sameAsMain = label === "describe-mode (the current mode)"
-          ? withoutDocstringsOf429(page(ed, callOf(label)).split("\n"), true).join("\n") === withoutDocstringsOf429(MAIN_PAGE(label).split("\n"), false).join("\n")
-          : page(ed, callOf(label)) === MAIN_PAGE(label);
+        // SPEC-426: the page of a function shows the definition that runs under one line of Source, which carries its
+        // location (the witness): without its Source section the rest of the page is the record; the page of the
+        // current mode has the keys `s`, `q` and `Escape`: their delta stated exactly, and without the three keys and the
+        // lines of SPEC-429, it is the record
+        const text = page(ed, callOf(label));
+        let sameAsMain = text === MAIN_PAGE(label);
+        if (label === "describe-mode (the current mode)") {
+          // the cut of #429 is made first, on the page and on the record; then the keys of #426
+          const taken = keysOf426(withoutDocstringsOf429(text.split("\n"), true));
+          const takenGolden = keysOf426(withoutDocstringsOf429(MAIN_PAGE(label).split("\n"), false));
+          checkKeysOf426(taken, takenGolden);
+          sameAsMain = taken.page.join("\n") === takenGolden.page.join("\n");
+        } else if (ofAFunction(label) && text.includes("— Source —")) {
+          // the page of a definition a module holds (`page` makes the line of the file anonymous: `<line>`)
+          expect(text).toMatch(/^— Source —  commands\/describe\.tlisp:<line>$/m);
+          sameAsMain = withoutSourceSection(text.split("\n")).join("\n") === withoutSourceSection(MAIN_PAGE(label).split("\n")).join("\n");
+        }
         (sameAsMain ? same : changed).push(label);
       }
       const ofAForm = (label: string): boolean => label.endsWith("(a special form)");
       expect(changed.filter(ofAForm).length).toBe(33);
       // SPEC-433: lines were added to tlisp.texinfo above the four matches of `defun` that the page of `helpgrep-run defun`
       // shows. Their text is the same; their line numbers moved, so that page is the record no more.
+      // SPEC-426: the page of help-follow is the record without its Source section, the page of the current mode without its
+      // three keys (both counted with the pages that are the record)
       expect(changed.filter((label) => !ofAForm(label)).sort()).toEqual(["apropos-documentation-run form", "apropos-run describe", "apropos-run form", "helpgrep-run defun"]);
-      expect(same.length).toBe(10);
+      expect(same.length).toBe(10); // the eight others, help-follow and the page of the current mode
+      expect(same).toContain("describe-function help-follow");
       // SPEC-433: and by its four line numbers only: with "file:NNN:" cut to "file:", the page is the record
       const withoutLineNumbers = (text: string): string => text.replace(/:\d+(?=:)/g, "");
       expect(withoutLineNumbers(page(ed, callOf("helpgrep-run defun")))).toBe(withoutLineNumbers(MAIN_PAGE("helpgrep-run defun")));
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos for `form` and for `describe`: the record of main, one row more (describe-form-data) and, for `describe`, the row of describe-function with the docstring this change gave it", async () => {
+  test("S-8 the page of apropos for `form` and for `describe`: the record of main, one row more (describe-form-data) and, for `describe`, the rows of describe-function and describe-to-help with the docstrings #426 wrote again", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
-      for (const [word, changed] of [["form", []], ["describe", ["[describe-function]"]]] as const) {
+      // SPEC-426: the two commands whose docstring that change wrote again: what it says of a special form and of a
+      // macro is kept (this change), and its source is the definition that runs, which the key s opens
+      const of426: [string, string[]][] = [
+        ["[describe-function]", [
+          "  Show the signature, docstring, the definition that runs with where it is,",
+          "key bindings, references, related, and examples for the named T-Lisp function, special form",
+          "or macro in *Help* (helpful-style rich layout, SPEC-113). NAME is a function-name",
+          "string. In the help buffer, s opens the text that was loaded. M-x discoverable.",
+        ]],
+        ["[describe-to-help]", [
+          "  Render TITLE + BODY into the reusable *Help* buffer in help-mode (read-only,",
+          "cross-references, history). Creates *Help* if absent and clears it on each call.",
+          "VARIABLE is the name of the variable the page describes when it is the page of",
+          "one: the key v of the help mode needs it. FUNCTION is the name of the function",
+          "whose page it is when it is the page of one: the key s needs it. SOURCE is",
+          "what help-definition-source answered for that function when the page was",
+          "written from it: the key s opens it. LINES is the first and the last line of",
+          "the definition on the page, counted when the page was composed: those lines",
+          "get no face and hold no reference. Returns the buffer name. Used by every describe-* command so the",
+          "surface is consistent.",
+        ]],
+      ];
+      for (const [word, rewritten] of [["form", []], ["describe", of426]] as [string, [string, string[]][]][]) {
         const lines = page(ed, `(editor/commands/describe/apropos-run "${word}")`).split("\n");
         const main = MAIN_PAGE(`apropos-run ${word}`).split("\n");
         // the new primitive has its row: its name and the docstring the page of a function would show
         const row = lines.indexOf("[describe-form-data]");
         expect({ word, row: lines.slice(row, row! + 3) }).toEqual({ word, row: ["[describe-form-data]", "  No documentation available", ""] });
-        // without the rows this change adds or rewrites, the page is the record of main
-        expect({ word, same: withoutRows(lines, ["[describe-form-data]", ...changed]).join("\n") === withoutRows(main, [...changed]).join("\n") }).toEqual({ word, same: true });
+        // the rows #426 writes again: the name, its docstring as the page shows it, and the empty line that ends the row
+        for (const [name, doc] of rewritten) {
+          const at = lines.findIndex((l) => isRowOf(l, name));
+          expect({ word, name, row: lines.slice(at, at! + doc.length + 2) }).toEqual({ word, name, row: [name, ...doc, ""] });
+        }
+        // without the rows this change adds and those #426 writes again, the page is the record of main
+        const names = rewritten.map(([name]) => name);
+        expect({ word, same: withoutRows(lines, ["[describe-form-data]", ...names]).join("\n") === withoutRows(main, names).join("\n") }).toEqual({ word, same: true });
       }
-      // the row of describe-function carries the docstring of this change
-      const describe = page(ed, '(editor/commands/describe/apropos-run "describe")').split("\n");
-      const at = describe.indexOf("[describe-function]");
-      expect({ row: describe.slice(at, at! + 5) }).toEqual({ row: [
-        "[describe-function]",
-        "  Show the signature, docstring, source location + excerpt, key bindings,",
-        "references, related, and examples for the named T-Lisp function, special form",
-        "or macro in *Help* (helpful-style rich layout, SPEC-113). NAME is a",
-        "function-name string. M-x discoverable.",
-      ] });
       expect(MAIN_PAGE("apropos-run describe")).not.toContain("special form");
       // help-form-text, which composes the page, is known inside its module only: apropos does not list it
       expect(page(ed, '(editor/commands/describe/apropos-run "form")')).not.toContain("[help-form-text]");
