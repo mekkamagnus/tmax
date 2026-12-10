@@ -748,10 +748,24 @@ export function searchDocumentation(pattern: string): DocumentationEntry[] {
 }
 
 /**
+ * The entries of the table by name, read once when the module loads: the first entry of a name
+ * is the one read, as the search of the list read before (#430, round 3 of 2026-12-10: the list
+ * of M-x asked the table once for each callable with no docstring of its own, and walked every
+ * entry each time; the phase adds an entry for each, so the walk grew with the table). The
+ * entries are those of the table, not copies.
+ */
+function documentationByName(table: readonly DocumentationEntry[]): ReadonlyMap<string, DocumentationEntry> {
+  const byName = new Map<string, DocumentationEntry>();
+  for (const doc of table) if (!byName.has(doc.name)) byName.set(doc.name, doc);
+  return byName;
+}
+const DOCUMENTATION_BY_NAME: ReadonlyMap<string, DocumentationEntry> = documentationByName(DOCUMENTATION_DATABASE);
+
+/**
  * Get documentation for a specific function
  */
 export function getDocumentation(name: string): DocumentationEntry | null {
-  return DOCUMENTATION_DATABASE.find(doc => doc.name === name) || null;
+  return DOCUMENTATION_BY_NAME.get(name) ?? null;
 }
 
 /**

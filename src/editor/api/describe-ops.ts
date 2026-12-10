@@ -448,8 +448,10 @@ export function createDescribeOps(
   });
 
   /** The record of one variable: its value, its docstring (the third argument of its defvar, when
-   *  it has one), the text of the hand-written table when it has an entry, and the module that
-   *  defines it — nil for a variable of the global chain. ENV is the environment that owns the binding. */
+   *  it has one), and the module that defines it — nil for a variable of the global chain. ENV is
+   *  the environment that owns the binding. The hand-written table is a table of functions: the
+   *  page of a variable never reads it, whatever the name (#430, round 3 of 2026-12-10: a variable
+   *  defined again under the name of a function showed the description of the function). */
   function variableEntry(name: string, env: TLispEnvironment, module: string | undefined): TLispValue {
     const value = env.bindings.get(name)!;
     if (value === undefined) throw new Error(`describe-variable-data: ${name} is not defined in the environment given`);
@@ -461,10 +463,6 @@ export function createDescribeOps(
     const docstring = env.variableDocstrings?.get(name);
     if (docstring !== undefined) {
       entry.push(["docstring", createString(docstring)]);
-    }
-    const doc = getDocumentation(name);
-    if (doc) {
-      entry.push(["documentation", createString(doc.description)]);
     }
     if (module !== undefined) {
       entry.push(["module", createString(module)]);

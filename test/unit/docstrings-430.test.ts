@@ -85,7 +85,7 @@ describe("SPEC-430 S-1: M9, in the editor of the tests", () => {
     expect({ of419Empty: OF_419.every((name) => empty.includes(name)), of419InAPiece: OF_419.some((name) => DOCUMENTED.includes(name)) }).toEqual({ of419Empty: true, of419InAPiece: false });
   }, 60_000);
 
-  test("the fixtures say what main said: 731 names in the editor of the tests, 769 on the daemon (84 of a module, 685 of TypeScript, 2 commands), and no name twice in the pieces", () => {
+  test("the fixtures say what main said: 731 names in the editor of the tests, 769 on the daemon (84 of a module and 685 of TypeScript), and no name twice in the pieces", () => {
     expect({ fixture: MAIN.fixture.length }).toEqual({ fixture: 731 });
     expect({ daemon: MAIN.daemon.length }).toEqual({ daemon: 769 });
     expect(MAIN.daemon.reduce((count, entry) => ({ module: count.module + (entry.kind === "module" ? 1 : 0), typescript: count.typescript + (entry.kind === "typescript" ? 1 : 0) }), { module: 0, typescript: 0 })).toEqual({ module: 84, typescript: 685 });
@@ -158,7 +158,28 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
     for (const { e, page } of both) expect({ name: e.name, block: String(page.documentation).includes(e.description) }).toEqual({ name: e.name, block: true });
   }, 60_000);
 
-  test("S-3 a function of TypeScript has an entry in the table: its name, a category of the table, a signature that begins with the name, one line that ends with a period, a call of the name as every example, related names that are callables, and the type function; a function of a module has no entry", () => {
+  test("S-2 the limit, in a reader of the table by name alone (round 3 of 2026-12-10): the page of a VARIABLE never shows the description of the function of the same name, before and after the variable is defined", async () => {
+    fixture = await createEditorFixture({ initialContent: "" });
+    const ed = fixture.editor;
+    const page = (name: string): unknown => evalRaw(ed, `(hashmap-get (describe-variable-data "${name}") "documentation")`);
+    // the control: the page of the FUNCTION of each name has the description of the table
+    for (const name of ["downcase", "shell", "error"]) {
+      expect({ name, functionPage: evalRaw(ed, `(hashmap-get (describe-function-data "${name}") "docstring")`) }).toEqual({ name, functionPage: getDocumentation(name)!.description });
+      evalRaw(ed, `(defvar ${name} 7)`);
+      expect({ name, value: evalRaw(ed, `(hashmap-get (describe-variable-data "${name}") "value")`), variablePage: page(name) }).toEqual({ name, value: 7, variablePage: null });
+    }
+  }, 60_000);
+
+  test("S-3 the table is one entry a name (round 3 of 2026-12-10: a name twice is read by nobody: the lookup takes the first and the search answers both), and the lookup by name answers the entry of each name of the table", () => {
+    const all = listDocumentation();
+    expect(all.length).toBeGreaterThan(0); // the witness: an empty table proves nothing
+    expect({ entries: all.length, names: new Set(all.map((entry) => entry.name)).size }).toEqual({ entries: all.length, names: all.length });
+    // the same object, not a copy: a reader that changes an entry sees one entry
+    expect(all.filter((entry) => getDocumentation(entry.name) !== entry).map((entry) => entry.name)).toEqual([]);
+    expect({ noSuchName: getDocumentation("zz430-no-such-name") }).toEqual({ noSuchName: null });
+  });
+
+  test("S-3 a function of TypeScript has an entry in the table: its name, a category of the table, a signature that begins with the name, one line that ends with a period that begins with what the function does, a call of the name as every example, related names that are neither the name itself nor twice, and the type function; a function of a module has no entry", () => {
     for (const name of DOCUMENTED) {
       const entry = getDocumentation(name);
       if (OF_MAIN.get(name)!.kind === "module") { expect({ name, entry: entry !== null }).toEqual({ name, entry: false }); continue; }
@@ -189,7 +210,7 @@ describe("SPEC-430 S-2 to S-4: each name of each piece", () => {
     for (const [description, expected] of rows) expect({ description, begins: beginsWithTheAction(description) }).toEqual({ description, begins: expected });
   });
 
-  test("S-3 every name of related is a callable of the editor; the categories of the table are the twelve of main and the ones the pieces add, and no other", async () => {
+  test("S-3 every name of related is a callable of the editor of the tests or of a daemon of main; the categories of the table are the twelve of main and the ones the pieces add, and no other", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     // the callables of the editor of the tests and those of a daemon of main (the runner of the tests is loaded there, not here)
     const callables = new Set([...table(fixture.editor).map((entry) => entry.name), ...DAEMON_OF_MAIN]);
