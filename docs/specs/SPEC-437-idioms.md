@@ -41,8 +41,9 @@ What the row changes beside the twelve names:
 ## 2. What is on main today (`d8bdf552`)
 
 Measured on 2026-12-11. The measures 1c, 2b and 4b were made on the binary
-of `main` (`head=d8bdf552`). `measure-3-sbcl.log`, `measure-5-sbcl.log` and
-`measure-8-sbcl.log` are Common Lisp (sbcl 2.5.2); the measures 5, 6 and 7
+of `main` (`head=d8bdf552`). `measure-3-sbcl.log`, `measure-5-sbcl.log`,
+`measure-8-sbcl.log`, `measure-9-sbcl.log` and `measure-10-sbcl.log` are
+Common Lisp (sbcl 2.5.2); the measures 5, 6 and 7
 were made on the binary of the row.
 
 **The names**
@@ -121,7 +122,13 @@ were made on the binary of the row.
   `(push 1)` and `(pop)` are errors of the number of arguments.
   `(push 0 (car l))` works: the place is general.
 - `(incf c)` gives the new value; on a string it signals
-  `SIMPLE-TYPE-ERROR`.
+  `SIMPLE-TYPE-ERROR`. DELTA is evaluated before PLACE is read: `(let ((c
+  0)) (list (incf c (setq c 100)) c))` gives `(200 200)`, `(let ((c 10))
+  (list (decf c (setq c 100)) c))` gives `(0 0)`, and a place that counts
+  its reads gives `(:DELTA :READ :WRITE)` for both
+  (`measure-9-sbcl.log`, `measure-10-sbcl.log`). For `push` the order is
+  the item, the reading and the writing (`(:ITEM :READ :WRITE)`), and `pop`
+  reads the place once (`measure-10-sbcl.log`).
 - `case` compares with `eql`: `(case 1 (1.0 'float))` gives `NIL` and a
   string written in a clause gives no match, and a copy of it gives no match
   either (`measure-8-sbcl.log`). `(case nil (nil 'is-nil))` gives
@@ -217,8 +224,8 @@ from the left.
 - `(incf place [delta])` adds DELTA to the variable PLACE, 1 when DELTA is
   not written, and gives the new value. `(decf place [delta])` takes DELTA
   from PLACE the same way.
-- PLACE is read before DELTA is evaluated, as sbcl does: `(let ((c 0))
-  (list (incf c (setq c 100)) c))` gives `(100 100)`. DELTA is evaluated
+- DELTA is evaluated before PLACE is read, as Common Lisp does: `(let ((c
+  0)) (list (incf c (setq c 100)) c))` gives `(200 200)`. DELTA is evaluated
   once.
 - A variable that holds no number makes the error of `+` or of `-`.
 
@@ -398,8 +405,8 @@ Each criterion names the test that checks it, in
    or a list; ITEM is evaluated once and first; a place that is not a
    variable, a name without value and a wrong number of arguments are errors
    (S-3 to S-6).
-3. **`incf` and `decf`** give the new value, read PLACE before DELTA, and
-   make the errors of 3.4 and of the arity (S-7, S-8).
+3. **`incf` and `decf`** give the new value, evaluate DELTA before they
+   read PLACE, and make the errors of 3.4 and of the arity (S-7, S-8).
 4. **`case`** chooses by `equal`, with keys that are not evaluated, a
    clause of `t` or `otherwise`, one key alone, the first clause that holds,
    a body of several expressions and a body of none (S-9, S-10).

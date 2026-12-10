@@ -891,11 +891,11 @@ each execution of its call.
 
  -- Macro: incf place [delta]
      Add DELTA to the variable PLACE, 1 when DELTA is not written, and
-     give the new value.  PLACE is read before DELTA is evaluated.
+     give the new value.  DELTA is evaluated before PLACE is read.
 
  -- Macro: decf place [delta]
      Take DELTA from the variable PLACE, 1 when DELTA is not written,
-     and give the new value.  PLACE is read before DELTA is evaluated.
+     and give the new value.  DELTA is evaluated before PLACE is read.
 
  -- Macro: case key clause...
      Evaluate KEY once and give what the first clause whose keys hold it

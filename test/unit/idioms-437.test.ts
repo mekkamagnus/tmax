@@ -209,15 +209,15 @@ describe("SPEC-437 S-3 to S-6: push and pop", () => {
 });
 
 describe("SPEC-437 S-7, S-8: incf and decf", () => {
-  rows("S-7 incf adds to the variable PLACE the number DELTA (1 when it is not written) and gives the new value; decf takes it from PLACE; PLACE is read before DELTA is, and DELTA is evaluated once", [
+  rows("S-7 incf adds to the variable PLACE the number DELTA (1 when it is not written) and gives the new value; decf takes it from PLACE; DELTA is evaluated before PLACE is read, as in Common Lisp, and once", [
     [R`(let ((c 0)) (list (incf c) (incf c 5) c))`, [1, 6, 6]],
     [R`(let ((c 10)) (list (decf c) (decf c 3) c))`, [9, 6, 6]],
     [R`(let ((c 1.5)) (incf c))`, 2.5],
     [R`(let ((c 1)) (decf c 0.25))`, 0.75],
     [R`(let ((c 0)) (decf c))`, -1],
     [R`(let ((c 0) (k 0)) (list (incf c (setq k (+ k 1))) k))`, [1, 1]], // DELTA once
-    [R`(let ((c 0)) (list (incf c (setq c 100)) c))`, [100, 100]], // PLACE is read before DELTA changes it
-    [R`(let ((c 10)) (list (decf c (setq c 100)) c))`, [-90, -90]],
+    [R`(let ((c 0)) (list (incf c (setq c 100)) c))`, [200, 200]], // DELTA is evaluated first, then PLACE is read: sbcl gives (200 200)
+    [R`(let ((c 10)) (list (decf c (setq c 100)) c))`, [0, 0]], // sbcl gives (0 0)
     [R`(progn (defvar zz437-count 0) (incf zz437-count 2) (decf zz437-count) zz437-count)`, 1],
     [R`(let ((c 5)) (incf c -2))`, 3], // a negative DELTA
     [R`(let ((c 5)) (decf c -2))`, 7],
@@ -420,9 +420,9 @@ describe("SPEC-437 S-20, S-21: the expansions", () => {
     const expected: Record<string, string> = {
       "(push 1 s)": "(let ((#:G 1)) (if (null s) (set! s (list #:G)) (set! s (cons #:G s))) s)",
       "(pop s)": "(let ((#:G s)) (if (null #:G) nil (progn (set! s (cdr #:G)) (car #:G))))",
-      "(incf c)": "(let ((#:G c) (#:G 1)) (set! c (+ #:G #:G)))",
-      "(incf c 2)": "(let ((#:G c) (#:G 2)) (set! c (+ #:G #:G)))",
-      "(decf c 2)": "(let ((#:G c) (#:G 2)) (set! c (- #:G #:G)))",
+      "(incf c)": "(let* ((#:G 1) (#:G c)) (set! c (+ #:G #:G)))",
+      "(incf c 2)": "(let* ((#:G 2) (#:G c)) (set! c (+ #:G #:G)))",
+      "(decf c 2)": "(let* ((#:G 2) (#:G c)) (set! c (- #:G #:G)))",
       "(case x (1 'a) ((2 3) 'b 'c) (t 'd))": "(let ((#:G x)) (cond ((equal #:G (quote 1)) (quote a)) ((or (equal #:G (quote 2)) (equal #:G (quote 3))) (progn (quote b) (quote c))) (t (quote d))))",
       "(case x)": "(let ((#:G x)) (cond (nil nil)))",
       "(dotimes (i 3 'done) (print i))": "(let ((i 0) (#:G 3)) (while (< i #:G) (print i) (set! i (+ i 1))) (quote done))",
@@ -575,8 +575,8 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
       reduce: ["Give INITIAL folded by FUNCTION over LIST, from the left", "With no element in LIST the answer is INITIAL", "FUNCTION is called as funcall calls it", "LIST must be a list: nil is not one"],
       push: ["Put ITEM at the head of the variable PLACE and give the new list", "ITEM is evaluated once, before PLACE is read", "A variable that holds nil takes its first value", "PLACE must be the name of a bound variable"],
       pop: ["Give the first element of the variable PLACE and make PLACE the rest of its list", "PLACE is read once", "gives nil and keeps its value"],
-      incf: ["Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "PLACE is read before DELTA is"],
-      decf: ["Take from the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "makes the error of -"],
+      incf: ["Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "DELTA is evaluated before PLACE is read"],
+      decf: ["Take from the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "DELTA is evaluated before PLACE is read", "makes the error of -"],
       case: ["the first clause of CLAUSES whose keys hold KEY gives; nil when no clause holds KEY", "KEY, evaluated once", "or one value alone, none of them evaluated", "A clause whose first element is t or otherwise is always chosen, and an empty clause never", "a clause with no BODY gives nil"],
       ecase: ["as case does, and make an error when no clause holds KEY", "A clause whose first element is t or otherwise is refused", "The error names KEY and the keys of the clauses"],
       dotimes: ["Evaluate BODY with VAR bound to 0, 1, and so on while VAR is less than COUNT, then give RESULT, or nil when RESULT is not written", "(VAR COUNT [RESULT])", "COUNT is evaluated once, before the first turn", "RESULT is evaluated with VAR bound to the value it has when the loop ends", "With a COUNT of zero or less, BODY is not evaluated"],
