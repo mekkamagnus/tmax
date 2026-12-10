@@ -929,8 +929,9 @@ describe("SPEC-445 M1 and D2: a row", () => {
     if (key === "p") {
       executeTlisp(ed, `(cursor-move ${line} ${page[line]!.indexOf(NS) + 1})`);
       await ed.handleKey("Enter");
-      // (the signature line is as the page of a function writes it: help-linkify brackets the names that hold a dash)
-      expect(text(ed).split("\n").slice(0, 5)).toEqual(["Function: t445-ok?", "", "t445-ok? ()", "", "The question-mark command. A second sentence."]);
+      // (the signature line is as the page of a function writes it: since SPEC-435 help-linkify brackets a name
+      // whole, as here with a question mark; before it the line read `t445-ok? ()')
+      expect(text(ed).split("\n").slice(0, 5)).toEqual(["Function: t445-ok?", "", "[t445-ok?] ()", "", "The question-mark command. A second sentence."]);
       for (let n = 0; n < 6 && text(ed).split("\n")[0] !== "Mode: markdown"; n++) await ed.handleKey("l"); // the page of the mode again
       expect(text(ed)).toBe(page.join("\n"));
     }
