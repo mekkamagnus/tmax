@@ -1054,6 +1054,10 @@ sign.  The editor has no @code{format} that reads a tilde: its
 (format t "x: ~d" 3)      ; @r{Writes @code{x: 3} and gives @code{nil}}
 @end example
 
+The quotes and the backslashes of the text @code{~s} writes are not a
+literal to copy into a source file: in source, a string written @code{a},
+two backslashes, @code{b} reads as @code{ab}, without the backslash.
+
 @deffn Function format destination control-string &rest args
 Format @var{args} by five directives of the control string
 @var{control-string}.  @var{destination} @code{nil} gives a string;
@@ -1061,13 +1065,16 @@ Format @var{args} by five directives of the control string
 without a newline, and gives @code{nil}.  The empty list @code{()} gives a
 string too.  Any other destination is an error.  Available in the
 standalone runtime profile.
+
+The destination @code{t}, the empty list as a destination, @code{&rest}
+in the parameters of a function and the name @code{prin1-to-string} are
+built and not decided.
 @end deffn
 
 @deffn Function prin1-to-string object
 Give, as a string, the text that @code{print} writes for @var{object},
-with six characters of each string escaped as Common Lisp writes them.
-A list is written element by element the same way.  Available in the
-standalone runtime profile.
+with six characters of a string escaped, in the object and in each
+element of a list.  Available in the standalone runtime profile.
 @end deffn
 
 @node Module System

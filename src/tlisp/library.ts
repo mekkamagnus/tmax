@@ -14,7 +14,8 @@ import { createSourceRevision } from "./source-identity.ts";
  * Each profile evaluates it in the environment of the BUILTINS when its interpreter is made
  * (`loadTlispLibrary`): the editor in its constructor, the standalone in `registerStandaloneProfile`.
  * A lookup walks the parents only, and a module is a child of that environment, so a name defined
- * here is seen by a module, by the global scope and by a script.
+ * here is seen by a module and by the global scope. A script is evaluated in the global scope,
+ * and reaches the text of `standalone-format.ts` the same way (it goes through `loadEmbeddedTlisp`).
  *
  * It holds a comment and no form until the rows after SPEC-434 put their names in it.
  */

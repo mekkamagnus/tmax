@@ -14,7 +14,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Either } from "../../src/utils/task-either.ts";
-import type { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
+import { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { createList, createNumber, createString } from "../../src/tlisp/values.ts";
@@ -117,7 +117,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(text(interpreter, `(format nil "~a" (list 1 "a" (list nil t)))`)).toBe("(1 a (nil t))");
   });
 
-  test("S-3 ~s: the text of prin1-to-string, a string between quotes with the six escapes of the reader", () => {
+  test("S-3 ~s: the text of prin1-to-string, a string between quotes with six characters escaped", () => {
     const { interpreter } = standalone();
     expect(SIX.length).toBe(14);
     expect(interpreter.execute(`(length ${SIX_VALUE})`)).toEqual({ _tag: "Right", right: { type: "number", value: 6 } });
@@ -135,6 +135,9 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(text(interpreter, `(format nil "~s" 1.5)`)).toBe("1.5");
     expect(text(interpreter, `(format nil "~s" (hashmap "k" 1))`)).toBe('{"k" 1}');
     expect(text(interpreter, `(format nil "~s" (lambda (x) x))`)).toBe("#<function>");
+    // the walk stops at a list: a string inside a hashmap is written as print writes it, quotes and all
+    expect(text(interpreter, String.raw`(format nil "~s" (hashmap "k" "a\"b"))`)).toBe(String.raw`{"k" "a"b"}`);
+    expect(text(interpreter, String.raw`(format nil "~s" (list (hashmap "k" "a\"b")))`)).toBe(String.raw`({"k" "a"b"})`);
     // the backslash comes from the variable, not from the source: the reader unescapes a string twice on main
     expect(text(interpreter, String.raw`(format nil "~s" (string-append "a\"b" backslash-434 "c"))`)).toBe(String.raw`"a\"b\\c"`);
   });
@@ -173,9 +176,9 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     const { interpreter } = standalone();
     expect(errorOf(interpreter, `(format nil 1 2)`)).toBe(said("format requires a control string"));
     expect(errorOf(interpreter, `(format nil (list "~a") 1)`)).toBe(said("format requires a control string"));
-    expect(errorOf(interpreter, `(format 1 "~a" 1)`)).toBe(said("format: the destination is neither nil nor t"));
-    expect(errorOf(interpreter, `(format "out" "~a" 1)`)).toBe(said("format: the destination is neither nil nor t"));
-    expect(errorOf(interpreter, `(format 0 "~a" 1)`)).toBe(said("format: the destination is neither nil nor t"));
+    expect(errorOf(interpreter, `(format 1 "~a" 1)`)).toBe(said("format: the destination is neither nil, the empty list nor t"));
+    expect(errorOf(interpreter, `(format "out" "~a" 1)`)).toBe(said("format: the destination is neither nil, the empty list nor t"));
+    expect(errorOf(interpreter, `(format 0 "~a" 1)`)).toBe(said("format: the destination is neither nil, the empty list nor t"));
     // the arity error comes before the two checks: one argument is neither a destination nor a control string
     expect(errorOf(interpreter, `(format 1)`)).toBe("lambda expects at least 2 arguments, got 1");
     expect(errorOf(interpreter, `(format nil "~a")`)).toBe(said("format: no argument for ~a"));
@@ -210,7 +213,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(run.err).toBe("");
   });
 
-  test("S-10 () as the destination gives a string: it is not nil, and null holds for both", () => {
+  test("S-10 () as the destination gives a string and writes nothing", () => {
     const { interpreter, output } = standalone();
     expect(text(interpreter, `(format '() "~a" 1)`)).toBe("1");
     expect(output).toEqual([]);
@@ -249,6 +252,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(text(interpreter, `(prin1-to-string '())`)).toBe("()");
     expect(text(interpreter, `(prin1-to-string 'sym)`)).toBe("sym");
     expect(text(interpreter, `(prin1-to-string (hashmap "k" 1))`)).toBe('{"k" 1}');
+    expect(text(interpreter, String.raw`(prin1-to-string (hashmap "k" "a\"b"))`)).toBe(String.raw`{"k" "a"b"}`);
     expect(errorOf(interpreter, `(prin1-to-string)`)).toContain("requires exactly 1 argument");
     expect(errorOf(interpreter, `(prin1-to-string 1 2)`)).toContain("requires exactly 1 argument");
     const doc = text(interpreter, `(doc 'prin1-to-string)`);
@@ -263,7 +267,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     expect(doc.split("\n")[0] ?? "").toBe("format (destination control-string &rest args)");
     for (const directive of ["~a", "~s", "~d", "~%", "~~"]) expect(doc).toContain(directive);
     // what it says of each destination and of the format of the editor is a sentence each
-    expect(doc).toContain("DESTINATION nil gives the text as a string; DESTINATION t writes the text to the standard output and gives nil.");
+    expect(doc).toContain("DESTINATION nil or the empty list gives the text as a string; DESTINATION t writes the text to the standard output and gives nil.");
     expect(doc).toContain("The format of the editor reads %s, %d and %%: this one does not read a percent sign.");
     expect(doc).not.toContain("No documentation");
   });
@@ -300,6 +304,8 @@ describe("SPEC-434 S-15: the format of the editor does not change, after the lib
     // the text of the standalone was not loaded here: its helper is in no environment
     expect(interpreter.builtinsEnv.bindings.has("format--aesthetic")).toBe(false);
     expect(interpreter.globalEnv.bindings.has("format--aesthetic")).toBe(false);
+    expect(interpreter.builtinsEnv.bindings.has("format--decimal")).toBe(false);
+    expect(interpreter.globalEnv.bindings.has("format--decimal")).toBe(false);
   });
 });
 
@@ -341,6 +347,11 @@ describe("SPEC-434 S-17 to S-20: the binary, the manual, the text that is not AS
     expect(texinfo).toContain("@code{&optional} begins the parameters that may be left");
     expect(texinfo).toContain("@code{&rest} @var{name}, which comes last, is bound to the list of");
     expect(texinfo).toContain("@deffn Special Form defun name params docstring? body...\nDefine a named function in the current environment.\n@example");
+    // what the manual says of the proposals and of the backslashes
+    expect(texinfo).toContain("@code{prin1-to-string} are\nbuilt and not decided.");
+    expect(texinfo).toContain("reads as @code{ab}, without the backslash.");
+    expect(info).toContain("built and not decided");
+    expect(info).toContain("without the backslash");
     expect(info).toContain("&rest more");
     expect(info).toContain("-- Function: format destination control-string &rest args");
     expect(info).toContain("-- Function: prin1-to-string object");
@@ -429,6 +440,7 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
     interpreter.execute(`(defun h434 (a &rest b) b)`);
     expect(await call(`(h434 1 2 3)`)).toEqual({ value: list(2, 3) });
     expect(await call(`(h434 1)`)).toEqual({ value: list() });
+    expect(await call(`(h434)`)).toEqual({ error: "lambda expects at least 1 arguments, got 0" });
   });
 
   test("S-21f the editor shares the evaluator: a defun with &rest there, and the defun of the tree written for it", async () => {
@@ -438,10 +450,42 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
       interpreter.execute(`(defun ed434 (a &rest more) (length more))`);
       expect(interpreter.execute(`(ed434 1 2 3)`)).toEqual({ _tag: "Right", right: createNumber(2) });
       expect(interpreter.execute(`(ed434 1)`)).toEqual({ _tag: "Right", right: createNumber(0) });
-      // src/tlisp/core/fikra/adapter.tlisp: (defun fikra-backend-call (method &rest args)): its `args` is the list of the arguments left now
+      // the defun of the tree is written with `&rest`: this row reads its text; S-21g calls it
       const adapter = readFileSync(join(ROOT, "src/tlisp/core/fikra/adapter.tlisp"), "utf8");
       expect(adapter).toContain("(defun fikra-backend-call (method &rest args)");
     } finally { fixture.dispose(); }
+  });
+
+  test("S-21g the doors of &rest: a tail call, format by funcall and by apply, a docstring and (interactive), &body, and the defun of the tree called", () => {
+    const { interpreter } = standalone();
+    // a tail call through a function with &rest: the stack does not grow with the calls
+    interpreter.execute(`(defun tail434 (n &rest seen) (if (= n 0) seen (tail434 (- n 1) 5)))`);
+    expect(interpreter.execute(`(tail434 3 1)`)).toEqual({ _tag: "Right", right: list(5) });
+    expect(interpreter.execute(`(tail434 100000)`)).toEqual({ _tag: "Right", right: list(5) });
+    // format itself by funcall and by apply
+    expect(text(interpreter, `(funcall 'format nil "~a: ~d" 'x 3)`)).toBe("x: 3");
+    expect(text(interpreter, `(apply 'format (list nil "~a: ~d" 'x 3))`)).toBe("x: 3");
+    // a docstring, (interactive) and &rest in one defun
+    interpreter.execute(`(defun cmd434 (a &rest more) "The doc of cmd434." (interactive) (length more))`);
+    expect(text(interpreter, `(doc 'cmd434)`)).toBe("cmd434 (a &rest more)\nThe doc of cmd434.");
+    expect(interpreter.execute(`(cmd434 1 2 3)`)).toEqual({ _tag: "Right", right: createNumber(2) });
+    // &body is not a keyword: it is the name of a parameter
+    interpreter.execute(`(defun k434 (a &body b) (list a b))`);
+    expect(errorOf(interpreter, `(k434 1 2)`)).toBe("lambda expects 3-3 arguments, got 2");
+    expect(interpreter.execute(`(k434 1 2 3)`)).toEqual({ _tag: "Right", right: list(1, 3) });
+    // the defun of the tree as its file writes it, with a stand-in for each function it names: `args` is the list
+    const adapter = readFileSync(join(ROOT, "src/tlisp/core/fikra/adapter.tlisp"), "utf8");
+    const from = adapter.indexOf("(defun fikra-backend-call");
+    const bridge = new TLispInterpreterImpl();
+    bridge.execute(`(defvar zz-434-got nil)
+      (defun fikra-backend-start-turn (m) (setq zz-434-got (list 'start-turn m)) 'ok)
+      (defun fikra-backend-abort () (setq zz-434-got (list 'abort)) 'ok)
+      (defun message (a &rest b) nil)
+      ${adapter.slice(from, adapter.indexOf('(provide "fikra-adapter")', from))}`);
+    expect(bridge.execute(`(fikra-backend-call "start-turn" "hello")`)).toEqual({ _tag: "Right", right: { type: "symbol", value: "ok" } });
+    expect(bridge.execute(`zz-434-got`)).toEqual({ _tag: "Right", right: createList([{ type: "symbol", value: "start-turn" }, { type: "string", value: "hello" }]) });
+    expect(bridge.execute(`(fikra-backend-call "abort")`)).toEqual({ _tag: "Right", right: { type: "symbol", value: "ok" } });
+    expect(bridge.execute(`zz-434-got`)).toEqual({ _tag: "Right", right: createList([{ type: "symbol", value: "abort" }]) });
   });
 });
 
