@@ -383,7 +383,12 @@ functions as functions.
 
 ### 3.7 `help-linkify`
 
-A name is bracketed only when it is whole: no ASCII letter, digit,
+The issue says: `help-linkify` puts brackets around the names of
+functions that hold a hyphen, three characters or more, on their word
+boundaries, and the spec checks the page of `macroexpand-1` and of
+`json-read-from-string`, with `read-from-string` among the names. Both
+pages are read (S-14, S-15). What the row changes in the function is one
+thing: a name is bracketed only when it is whole. No ASCII letter, digit,
 underscore or hyphen touches it (a letter that is not ASCII does not stop
 the brackets: `éread-from-string` gives `é[read-from-string]`). The regular
 expression becomes
@@ -437,7 +442,10 @@ run does not put back. The rows that build an item of section 5: S-3 (point
   a list that is not closed, a closing parenthesis, a comment, a string
   that is not closed, an unexpected character. `"42 43"` gives 42.
   `"41 @"` and `"41 \"x"` give 41. `"(+ \"(\" 1) \"x"` gives the list
-  `(+ "(" 1)`: the string `"("` is no list. `'x`, `` `x ``, `,x` and `,@x`,
+  `(+ "(" 1)`: the string `"("` is no list. A quote character inside a
+  string of the first form is read (`"a\"b"` gives `a"b`; the text is
+  read from a file, because the reader of a source unescapes a string
+  twice). `'x`, `` `x ``, `,x` and `,@x`,
   each followed by a text, give the form after them: the head is `quote`,
   `quasiquote`, `unquote` or `unquote-splicing`. (The rows read the value and
   the absence of an error: that the text after the form is tokenized and
@@ -624,7 +632,12 @@ theirs):
    on every page: `eval` and `macroexpand` hold no hyphen and are never
    bracketed, as no such name is on `main`, and the page of `macroexpand-1`
    has no link to the page of `macroexpand`. Nothing is built for a name
-   without a hyphen: a proposal for the user.
+   without a hyphen: taking the rule of the hyphen out would make 72
+   more names candidates, among them words of ordinary prose (`error`,
+   `message`, `format`, `list`, `print`, `info`, `man`, `shell`, `not`,
+   `last`, `load`: `probe-round4b-1.log`), and every page that uses one
+   of them in a sentence would change. A proposal for the user and for
+   the help queue.
 6. **A string that holds no form is an error.** Common Lisp signals
    `END-OF-FILE`; giving `nil` would make `(read-from-string "")` equal to
    `(read-from-string "nil")` (`decisions.md`, point 1).

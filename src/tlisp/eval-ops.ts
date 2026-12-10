@@ -47,8 +47,10 @@ export function registerEvalPrimitives(interpreter: TLispInterpreterImpl): void 
     "eval",
     (args: TLispValue[]): Either<AppError, TLispValue> => {
       if (args.length !== 1) return arityError("eval", args.length);
-      // In the global environment, as in Common Lisp: a form given as data has no lexical scope
-      // around it. The error of the form is given as it is: an error the evaluator locates carries
+      // In the global environment of T-Lisp: a form given as data has no lexical scope around it
+      // and no dynamic one. (Common Lisp evaluates in the null lexical environment and in the
+      // current dynamic environment.) The error of the form is given as it is: an error the
+      // evaluator locates carries
       // the place of the failure when the form has its spans (a form read by `read-from-string`,
       // a form parsed from a file).
       return interpreter.eval(args[0]!);
