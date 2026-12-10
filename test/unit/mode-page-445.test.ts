@@ -779,6 +779,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     /** Enter with the cursor on LINE at COLUMN: the message of the status line, the first line of the page shown and its buffer. */
     const enterAt = async (line: number, column: number): Promise<{ status: string | undefined; first: string; buffer: unknown }> => {
       executeTlisp(ed, `(cursor-move ${line} ${column})`);
+      executeTlisp(ed, '(editor-set-status "")'); // the status is empty before the key: what it holds after was written by that press
       await ed.handleKey("Enter");
       const seen = { status: ed.getState().statusMessage ?? "", first: text(ed).split("\n")[0] ?? "", buffer: ev(ed, "(buffer-current)") };
       // a page was opened: the key l gives the page of the mode again (as many times as pages were opened from it: l goes back one page)
@@ -803,11 +804,12 @@ describe("SPEC-445 M1 and D2: a row", () => {
     for (const [line, column] of [[withOpen, page[withOpen]!.indexOf("[")], [withClose, page[withClose]!.indexOf("]")], [withOpen, page[withOpen]!.indexOf(name) - 1], [withOpen, page[withOpen]!.indexOf(name) + name.length], [bracketKey, 2], [bracketKey, page[bracketKey]!.indexOf("Prefix") + 1]] as const) {
       expect({ line, column, seen: await enterAt(line, column) }).toEqual({ line, column, seen: { status: NOTHING, first: "Mode: markdown", buffer: "*Help*" } });
     }
-    // the opening bracket of a name: no symbol there
-    expect((await enterAt(withOpen, page[withOpen]!.indexOf(name))).status).toBe(NOTHING);
+    // the opening bracket of a name: no link there (the page stays; the status alone would say nothing: it
+    // kept the message of the press before)
+    expect(await enterAt(withOpen, page[withOpen]!.indexOf(name))).toEqual({ status: NOTHING, first: "Mode: markdown", buffer: "*Help*" });
     // the name of a minor mode on its line
     const minor = lineOf("  t445mm "); // the line of the minor mode, under the title of the minor modes
-    expect((await enterAt(minor, page[minor]!.indexOf("t445mm") + 1)).status).toBe(NOTHING);
+    expect(await enterAt(minor, page[minor]!.indexOf("t445mm") + 1)).toEqual({ status: NOTHING, first: "Mode: markdown", buffer: "*Help*" });
   });
 
   test("C6 a name of several modules in brackets is a link as the others: followed whole by Enter, with the colour of a link, reached by Tab, among the references; a bracket around words in a description is no link", async () => {
@@ -822,6 +824,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     /** Enter with the cursor on LINE at COLUMN; a page that opens is left with l, and the page of the mode is back. */
     const enterAt = async (at: number, column: number): Promise<{ status: string; first: string }> => {
       executeTlisp(ed, `(cursor-move ${at} ${column})`);
+      executeTlisp(ed, '(editor-set-status "")'); // the status is empty before the key: what it holds after was written by that press
       await ed.handleKey("Enter");
       const seen = { status: ed.getState().statusMessage ?? "", first: text(ed).split("\n")[0] ?? "" };
       for (let n = 0; n < 6 && String(ev(ed, "(buffer-current)")) === "*Help*" && text(ed).split("\n")[0] !== "Mode: markdown"; n++) await ed.handleKey("l");
