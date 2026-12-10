@@ -737,7 +737,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
             "the render/resize wiring (#201). shell.tlisp owns the defvar; boundp was not",
             "a builtin at #201, so TS calls this instead of reading the variable.",
           ];
-          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, `  ${docstring[0]}`, docstring[1], docstring[2]], firstLineOfTheRecord: `  ${docstring[0]}`, lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
+          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, `  ${docstring[0]!}`, docstring[1]!, docstring[2]!], firstLineOfTheRecord: `  ${docstring[0]!}`, lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
           sameAsMain = true;
         }
         (sameAsMain ? same : changed).push(label);
