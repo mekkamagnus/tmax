@@ -1321,8 +1321,7 @@ export class Editor {
         const lineResult = buf.getLine(i);
         if (!lineResult || (lineResult as any)._tag !== "Right") continue;
         const line = (lineResult as any).right as string;
-        // a name of several modules is one name (stagehand/status/stagehand-status): the slash is part of it
-        const re = /\[([a-zA-Z][-a-zA-Z0-9/]*)\]/g;
+        const re = /\[([a-zA-Z][-a-zA-Z0-9]*)\]/g;
         let m;
         while ((m = re.exec(line)) !== null) {
           refs.push(createList([

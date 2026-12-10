@@ -113,17 +113,11 @@ of the definition on the page, and MODE the page of a mode for the key v
 ;; A page sets its faces each time it is written: the title of the page (its first line)
 ;; and the titles of the sections are bold, the path under the title “Source” is blue
 ;; and underlined, and every name in brackets (the names Enter follows: the same pattern
-;; of a name as help-scan-references) is blue. On the line of Source of a function, which carries
+;; of a name that Enter follows, help-bracket-names) is blue. On the line of Source of a function, which carries
 ;; its location (RFC-052, 6.2), the title is bold and the location after it blue and underlined.
 ;; A page written again has the faces of the new page only: the ranges of the old one go with
 ;; its text when the buffer is emptied. The definition a page of a function shows is code, as it
 ;; was written: no rule of the page touches its lines (SPEC-426).
-(defun help-set-link-faces-on (line matches)
-  "Give the face of a link to every match of MATCHES (a start and an end) on LINE."
-  (mapcar (lambda (m)
-            (buffer-set-face line (hashmap-get m "start") line (hashmap-get m "end") "help-link"))
-          matches))
-
 (defun help-set-faces-from (line last definition)
   "Set the faces of the lines LINE to LAST of the current buffer. DEFINITION is
 the first and the last line of the definition the page shows, or nil: those
@@ -154,10 +148,12 @@ lines are code, as it was written, and no rule of the page touches them
               (buffer-set-face line 12 line (length text) "help-path"))))
         ;; the brackets of the signature of a special form (the third line of its page) are the notation
         ;; of an optional part: they are no name to follow, and have no face (RFC-052, 6.5)
+        ;; the names in brackets are those help-follow follows (help-bracket-names): a name with a
+        ;; slash, a question mark or any other character of a symbol has the face of a link
         (if (and (= line 2) (help-page-of-form-p))
           nil
-          (let ((found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9/]*\\]" text)))
-            (if (hashmap-get found "ok") (help-set-link-faces-on line (hashmap-get found "matches")))))
+          (mapcar (lambda (name) (buffer-set-face line (nth 0 name) line (nth 1 name) "help-link"))
+                  (help-bracket-names text)))
         (help-set-faces-from (+ line 1) last definition)))))
 
 (defun help-page-of-form-p ()
@@ -484,14 +480,19 @@ the text (the rule of the sentence commands, delete-ops.ts)."
 
 (defun help-command-name (action)
   "The name of the command when ACTION is one command cell, `(name)'; nil for
-any other action (a form, a call with arguments). The page invents no name."
+any other action (a form, a call with arguments). Inside the parentheses no
+character of Lisp is a name: no parenthesis and no whitespace, a space, a tab
+or a line break (an action with a line break would cut a row of the page in
+two). The page invents no name."
   (if (> (length action) 2)
     (let ((inner (substring action 1 (- (length action) 1))))
       (if (and (string-prefix-p "(" action)
                (string-suffix-p ")" action)
                (not (string-contains-p "(" inner))
                (not (string-contains-p ")" inner))
-               (not (string-contains-p " " inner)))
+               (not (string-contains-p " " inner))
+               (not (string-contains-p "\\t" inner))
+               (not (string-contains-p "\\n" inner)))
         inner
         nil))
     nil))
@@ -1003,14 +1004,33 @@ the line of Source and of the definition.")
       (help-refs-outside (cdr refs) first last)
       (cons (car refs) (help-refs-outside (cdr refs) first last)))))
 
+(defun help-scan-page-references ()
+  "The names in brackets of the current buffer, each (LINE NAME), from the
+first line: the names help-bracket-names reads, those Enter follows. The
+primitive help-scan-references reads letters, a digit, a dash and a slash
+only: a name with another character (ok?, hashmapp!) was reached by no key."
+  (help-scan-page-references-from 0 (buffer-line-count) (list)))
+
+(defun help-scan-page-references-from (line count refs)
+  "The references of the lines from LINE to COUNT of the current buffer, added
+to REFS (line first)."
+  (if (>= line count)
+    (reverse refs)
+    (help-scan-page-references-from (+ line 1) count
+      (let ((so-far refs))
+        (dolist (name (help-bracket-names (buffer-line line)))
+          (setq so-far (cons (list line (nth 2 name)) so-far)))
+        so-far))))
+
 (defun help-detect-references ()
-  "Scan the current *Help* buffer for [name] patterns; store in help-references. On the page of a
+  "Scan the current *Help* buffer for the names in brackets; store in
+help-references. On the page of a
 special form the brackets of its signature (the third line) name no reference. A bracket inside
 the definition the page shows is code, not a name to follow (SPEC-426): the lines of the definition
 are left out."
   (let ((refs (if help-page-lines
-                 (help-refs-outside (help-scan-references) (nth 0 help-page-lines) (nth 1 help-page-lines))
-                 (help-scan-references))))
+                 (help-refs-outside (help-scan-page-references) (nth 0 help-page-lines) (nth 1 help-page-lines))
+                 (help-scan-page-references))))
     ;; `null`, not `nilp`: the empty list of a page without a reference stays what it is
     (setq help-references
       (if (or (null refs) (not (help-page-of-form-p)))
