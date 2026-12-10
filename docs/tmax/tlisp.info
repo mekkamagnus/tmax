@@ -727,9 +727,9 @@ has them too.
  -- Function: macroexpand form
      Give FORM expanded by the macro bound to its head, then by the
      macro bound to the head of that expansion, until the head is bound
-     to no macro.  The forms inside the result are not expanded.  When
-     every expansion is a call of the same macro again, the loop stops
-     with an error after 100000 turns.
+     to no macro or the loop stops after 100000 turns.  The forms inside
+     the result are not expanded.  When every expansion is a call of the
+     same macro again, that stop is an error.
 
  -- Function: expand-macro-call form
      Run once the macro bound to the head of FORM and give the expansion
@@ -747,12 +747,11 @@ more than one argument, an optional EOF-ERROR-P, EOF-VALUE, START and
 END, and gives two values, the form and the position after it; none of
 that is built.  A ‘return-from’ in a form given to ‘eval’ is an error
 there, and a variable of ‘defvar’ bound by a ‘let’ around the call is
-seen by ‘eval’ there.  A dotted list does not read.  The name
-‘expand-macro-call’ is not a name of Common Lisp.  These points are
-built and not decided.  Built too, and proposals as these: the five
-names in the editor, the error on a string that holds no form, the stop
-after 100000 turns, and the place carried only by an error the evaluator
-locates.
+seen by ‘eval’ there.  A dotted list does not read.  The lookup in the
+global scope and the name ‘expand-macro-call’ are built and not decided.
+Built too, and proposals as these: the five names in the editor, the
+error on a string that holds no form, the stop after 100000 turns, and
+the place carried only by an error the evaluator locates.
 
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
@@ -2437,43 +2436,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System23951
-Node: Tail Call Optimization24734
-Node: Standalone Runtime25416
-Node: Module System31351
-Node: Editor API --- Buffer32805
-Node: Editor API --- Cursor35995
-Node: Editor API --- Text Editing38085
-Node: Editor API --- Search39714
-Node: Editor API --- Visual41452
-Node: Editor API --- Text Objects42634
-Node: Editor API --- Kill Ring43874
-Node: Editor API --- Undo/Redo44731
-Node: Editor API --- Modes45327
-Node: Editor API --- Files46516
-Node: Editor API --- Key Bindings47448
-Node: Editor API --- Modules47814
-Node: Editor API --- Hooks48825
-Node: Editor API --- Loading49615
-Node: Editor API --- Syntax50530
-Node: Editor API --- Major Modes51469
-Node: Editor API --- Minor Modes52925
-Node: Editor API --- Plugins55148
-Node: Editor API --- Windows56117
-Node: Editor API --- Registers56912
-Node: Editor API --- LSP57711
-Node: Editor API --- Navigation59705
-Node: Editor API --- Count Prefix61931
-Node: Editor API --- Dired62384
-Node: Editor API --- Replace63103
-Node: Editor API --- Indent63923
-Node: Editor API --- Miscellaneous64548
-Node: Editor API --- AST65746
-Node: Editor API --- Clipboard68618
-Node: Editor API --- Terminal & Viewport69355
-Node: Editor API --- Browse URL70240
-Node: Testing Framework71024
-Node: Index71949
+Node: Macro System23952
+Node: Tail Call Optimization24735
+Node: Standalone Runtime25417
+Node: Module System31352
+Node: Editor API --- Buffer32806
+Node: Editor API --- Cursor35996
+Node: Editor API --- Text Editing38086
+Node: Editor API --- Search39715
+Node: Editor API --- Visual41453
+Node: Editor API --- Text Objects42635
+Node: Editor API --- Kill Ring43875
+Node: Editor API --- Undo/Redo44732
+Node: Editor API --- Modes45328
+Node: Editor API --- Files46517
+Node: Editor API --- Key Bindings47449
+Node: Editor API --- Modules47815
+Node: Editor API --- Hooks48826
+Node: Editor API --- Loading49616
+Node: Editor API --- Syntax50531
+Node: Editor API --- Major Modes51470
+Node: Editor API --- Minor Modes52926
+Node: Editor API --- Plugins55149
+Node: Editor API --- Windows56118
+Node: Editor API --- Registers56913
+Node: Editor API --- LSP57712
+Node: Editor API --- Navigation59706
+Node: Editor API --- Count Prefix61932
+Node: Editor API --- Dired62385
+Node: Editor API --- Replace63104
+Node: Editor API --- Indent63924
+Node: Editor API --- Miscellaneous64549
+Node: Editor API --- AST65747
+Node: Editor API --- Clipboard68619
+Node: Editor API --- Terminal & Viewport69356
+Node: Editor API --- Browse URL70241
+Node: Testing Framework71025
+Node: Index71950
 
 End Tag Table
 

@@ -73,8 +73,8 @@ not committed: the tree held the code of the row over that commit
 **The errors and their place**
 
 - An error carries a diagnostic only when the evaluator locates it: a symbol
-  that is not defined (code `TL1001`) and a failure of the reader
-  (`TL0001`). The type error of a builtin, the arity error of a `defun` and
+  that is not defined (code `TL1001`) and a failure of the reader (the
+  parser: `TL0001`; the tokenizer: `TL0002`). The type error of a builtin, the arity error of a `defun` and
   a call of `error` carry none, in a source as in a form read from a string
   (`measure-3.log`, `measure-4.log`).
 
@@ -271,8 +271,7 @@ HyperSpec, read on 2026-12-10)
   row changes no rule of the evaluator.
 - **The form runs on the synchronous evaluator on both paths.** `eval`
   calls `interpreter.eval` and never `evalAsync`, and the body of a macro
-  through `expand-macro-call` likewise. No row can tell the two apart:
-  the answers of S-12 are the same on both paths.
+  through `expand-macro-call` likewise. No row of S-12 tells the two apart: its eighteen answers are the same on both paths.
 - `eval` takes exactly one argument: `eval requires exactly 1 argument`.
 - It is the evaluator of the interpreter (`eval(expr, env?)`, the global
   environment by default). The evaluator
@@ -310,7 +309,7 @@ file, each of one parameter `form` (3.6).
   a special form). The forms inside the result are not expanded.
 - `macroexpand` gives `form` expanded by the macro bound to its head, then
   by the macro bound to the head of that expansion, and so on until the
-  head is bound to no macro. A form that is not a macro call is given as it
+  head is bound to no macro or the `while` stops after 100000 turns. A form that is not a macro call is given as it
   is; the forms inside the result are not expanded.
 - The arguments of the macro are not evaluated: `(macroexpand-1 '(m (* 2
   2)))` gives `(* (* 2 2) 10)` for a macro `m` that builds `(* x 10)`.
@@ -399,8 +398,9 @@ expression becomes
   the page reads `json-[read-from-string] ()` (measured: the expression of
   `main` put back for one run, `probe-h1-2.log`; the page with the
   expression of the row: `probe-pages-b-1.log`).
-- The change is seen on every page where a name of today stands inside
-  another: `[describe-function]-at-point` becomes
+- The change is seen on every page where a name of the list (a function
+  whose name holds a hyphen) stands inside another name of the list:
+  `[describe-function]-at-point` becomes
   `[describe-function-at-point]` (under Open, point 5).
 - `macroexpand` is never bracketed on a page: `help-linkify` brackets
   names that hold a hyphen, and it holds none. `macroexpand-1` is
@@ -412,8 +412,8 @@ expression becomes
 A section `Code as Data` closes the chapter `Standard Library` of
 `docs/tmax/tlisp.texinfo`, with the five functions, an example and a
 paragraph on the points where the row differs from Common Lisp, which
-marks what is built and not decided: the points of the paragraph, and in
-one sentence the five names in the editor, the error on a string without
+marks what is built and not decided: the lookup in the global scope and
+the name `expand-macro-call`, and in one sentence the five names in the editor, the error on a string without
 a form, the stop after 100000 turns and the place carried only by an
 error the evaluator locates. The entry of `eval` says where a
 `return-from` in the form stops. `tlisp.info` is built again. No line of
@@ -438,11 +438,12 @@ run does not put back. The rows that build an item of section 5: S-3 (point
   a newline. The head of `'x` is the symbol `quote`, and
   `(eval (read-from-string "'(1 2)"))` gives `(1 2)`.
 - **S-2 The text after the first form.** Seven strings whose first form
-  is a list of three elements give a list of three, whatever follows: a second form,
+  is a list of three elements give that form whole, whatever follows: a second form,
   a list that is not closed, a closing parenthesis, a comment, a string
   that is not closed, an unexpected character. `"42 43"` gives 42.
   `"41 @"` and `"41 \"x"` give 41. `"(+ \"(\" 1) \"x"` gives the list
-  `(+ "(" 1)`: the string `"("` is no list. A quote character inside a
+  `(+ "(" 1)`: the string `"("` is no list. (The seven forms and these
+  four are read whole, by `equal` with the quoted form.) A quote character inside a
   string of the first form is read (`"a\"b"` gives `a"b`; the text is
   read from a file, because the reader of a source unescapes a string
   twice). `'x`, `` `x ``, `,x` and `,@x`,
@@ -451,10 +452,10 @@ run does not put back. The rows that build an item of section 5: S-3 (point
   the absence of an error: that the text after the form is tokenized and
   dropped, not left unread, is said in 3.2.)
 - **S-3 The errors of `read-from-string`.** No argument, two arguments and
-  an argument that is not a string are errors with their messages, and
-  the variant of each is read: of arity `RuntimeError`, of type
-  `TypeError`; a string without a form is `SyntaxError`, without a
-  diagnostic. The
+  an argument that is not a string are errors with their messages; the
+  variant is read for three: no argument `RuntimeError`, a wrong type
+  `TypeError`, a string without a form `SyntaxError` (without a
+  diagnostic). The
   empty string, spaces and a comment only give `read-from-string: the
   string holds no form`. `"("`, `"(a (b"`, `")"`, `"'"`, an unterminated
   string in the first form and `"'@"` give the errors of the reader; `"'"`,
@@ -486,9 +487,9 @@ run does not put back. The rows that build an item of section 5: S-3 (point
 - **S-7 `expand-macro-call`.** It gives the expansion in a list of one
   element, also when the expansion is `nil`; it gives `nil` for a symbol, a
   number, a string, `nil`, `()`, a call of a function and a call of a
-  symbol that is not defined, and that element is `nil` itself; the empty
-  list is true, so `(if (expand-macro-call …) …)` tells a macro that ran
-  from no macro; an error of the macro is signalled, and the snapshot of
+  symbol that is not defined, and that element is `nil` itself; the list
+  of one element is true where `nil` is not, so `(if (expand-macro-call …)
+  …)` tells a macro that ran from no macro; an error of the macro is signalled, and the snapshot of
   the error says that its phase is `macro`; the arity of the macro is
   checked here too (`macro zz435-one expects 1 arguments, got 2`); no
   argument and two are errors (`RuntimeError`).
@@ -540,8 +541,8 @@ run does not put back. The rows that build an item of section 5: S-3 (point
   a module: both paths give 7.
 - **S-13 The docstrings.** `(doc 'name)` gives the docstring of each of
   the five; the first line of each is its signature with its parameter
-  (`eval (form)`, `read-from-string (string)`, …); the first sentence of
-  each says what the name does with its argument; each ends with a point.
+  (`eval (form)`, `read-from-string (string)`, …); the sentences named
+  for each in the row are in it; each ends with a point.
 - **S-14 The pages of the editor.** `describe-function-data` and
   `documentation` give the docstring of each of the five; the signature
   line of each page shows its parameter (`eval (form)`,
@@ -569,15 +570,15 @@ run does not put back. The rows that build an item of section 5: S-3 (point
   `(when t 1)` gives the form, because `when` is no macro call there.
 - **S-17 The manual.** The section `Code as Data` has the five entries
   once; `tlisp.info` has them between the nodes `Standard Library` and
-  `Macro System`; no line of the manual with `defun` was added (nine on
-  `main`, nine here). The paragraph on Common Lisp says that the
+  `Macro System`; the manual has nine lines with the word `defun`, as
+  many as on `main`. The paragraph on Common Lisp says that the
   environment is the optional second argument of `macroexpand` and
   `macroexpand-1`, not of `eval`; the entry of `read-from-string` says
   that the text after the first form is ignored, and the one of
   `macroexpand` that the loop stops when every expansion is a call of the
   same macro.
-- **S-18 The build.** `build:tlisp` names no asset, and the library is a
-  text of TypeScript. What the binary answers is seen by the live proof,
+- **S-18 The build.** The script `build:tlisp` names no asset (`--asset`
+  is not in it), and the library is a text of TypeScript. What the binary answers is seen by the live proof,
   not by this row.
 
 In other files (the records of the editor, changed as #428 and #434 changed

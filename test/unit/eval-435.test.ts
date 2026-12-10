@@ -125,14 +125,13 @@ describe("SPEC-435 S-1 to S-3: read-from-string", () => {
 
   test("S-2 the text after the first form is ignored: a second form, a list that is not closed, a closing parenthesis, a comment, a text that does not read", () => {
     const { interpreter } = standalone();
-    const head = (source: string): unknown => value(interpreter, `(nth 0 (read-from-string ${JSON.stringify(source)}))`);
-    // a list of three elements in each first form: the text after it changes nothing
-    for (const source of ["(+ 1 2) (* 3 4)", "(+ 1 2) (3", "(+ 1 2))", "(1 2 3) ; comment (", "  \n (+ 1 2) \n )", R`(+ 1 2) "abc`, "(+ 1 2) @"]) {
-      expect({ source, length: value(interpreter, `(length (read-from-string ${JSON.stringify(source)}))`) }).toEqual({ source, length: 3 });
+    // a list of three elements in each first form, read whole: the text after it changes nothing
+    for (const [source, form] of [["(+ 1 2) (* 3 4)", "(+ 1 2)"], ["(+ 1 2) (3", "(+ 1 2)"], ["(+ 1 2))", "(+ 1 2)"], ["(1 2 3) ; comment (", "(1 2 3)"], ["  \n (+ 1 2) \n )", "(+ 1 2)"], [R`(+ 1 2) "abc`, "(+ 1 2)"], ["(+ 1 2) @", "(+ 1 2)"]] as const) {
+      expect({ source, same: value(interpreter, `(equal (read-from-string ${JSON.stringify(source)}) '${form})`) }).toEqual({ source, same: true });
     }
-    // each token that reads the form after it, at the top of a string, with a text after the form
-    for (const [source, first] of [["'x  )  (y", "quote"], ["`(x ,y) (z", "quasiquote"], [",x ) (y", "unquote"], [",@x ) (y", "unquote-splicing"]] as const) {
-      expect({ source, first: head(source) }).toEqual({ source, first });
+    // each token that reads the form after it, at the top of a string, with a text after the form: the form whole
+    for (const [source, form] of [["'x  )  (y", "'x"], ["`(x ,y) (z", "`(x ,y)"], [",x ) (y", ",x"], [",@x ) (y)", ",@x"]] as const) {
+      expect({ source, same: value(interpreter, `(equal (read-from-string ${JSON.stringify(source)}) ${form})`) }).toEqual({ source, same: true });
     }
     expect(value(interpreter, `(read-from-string "42 43")`)).toBe(42);
     // a text after the first form that does not read is no error, as in Common Lisp (measured on sbcl 2.5.2)
@@ -226,7 +225,9 @@ describe("SPEC-435 S-4 to S-6: eval", () => {
     const { interpreter } = standalone();
     expect(errorOf(interpreter, `(eval)`)).toBe("eval requires exactly 1 argument");
     expect(errorOf(interpreter, `(eval 1 2)`)).toBe("eval requires exactly 1 argument");
-    expect(located(interpreter, `(eval)`)).toEqual({ variant: "RuntimeError", message: "eval requires exactly 1 argument", primary: null });
+    for (const form of [`(eval)`, `(eval 1 2)`]) {
+      expect({ form, error: located(interpreter, form) }).toEqual({ form, error: { variant: "RuntimeError", message: "eval requires exactly 1 argument", primary: null } });
+    }
   });
 
   test("S-6 the place of an error made in a form given to eval: the line and the column in the string, and the string as its source, for an error the evaluator locates; none for the others, as in a source", () => {
@@ -301,7 +302,7 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     interpreter.execute(MACROS);
     expect(value(interpreter, `(equal (macroexpand-1 '(zz435-inner 3)) '(* 3 10))`)).toBe(true);
     expect(value(interpreter, `(equal (macroexpand-1 '(zz435-outer 3)) '(zz435-inner 3))`)).toBe(true);
-    for (const form of ["'x", "5", R`"s"`, "()", "'(+ 1 2)", "'(zz435-unbound 1)", "'(car (zz435-inner 1))", "(list 'car (* 2 2))", "nil", "(when t 1)"]) {
+    for (const form of ["'x", "5", R`"s"`, "()", "'(+ 1 2)", "'(zz435-unbound 1)", "'(car (zz435-inner 1))", "(list 'car (* 2 2))", "nil", "'(when t 1)"]) {
       expect({ form, same: value(interpreter, `(equal (macroexpand-1 ${form}) ${form})`) }).toEqual({ form, same: true });
     }
     // the arguments are not evaluated: the macro receives the form of the argument
@@ -324,7 +325,7 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     expect(value(interpreter, `(equal (macroexpand '(zz435-outer 3)) '(* 3 10))`)).toBe(true);
     expect(value(interpreter, `(equal (macroexpand '(zz435-inner 3)) '(* 3 10))`)).toBe(true);
     expect(value(interpreter, `(equal (macroexpand '(zz435-nothing)) nil)`)).toBe(true);
-    for (const form of ["'x", "5", "()", "'(+ 1 2)", "'(zz435-unbound 1)", "'(car (zz435-outer 1))", "'(+ 1 (zz435-outer 1))", "nil", "(if t 1 2)"]) {
+    for (const form of ["'x", "5", "()", "'(+ 1 2)", "'(zz435-unbound 1)", "'(car (zz435-outer 1))", "'(+ 1 (zz435-outer 1))", "nil", "'(if t 1 2)"]) {
       expect({ form, same: value(interpreter, `(equal (macroexpand ${form}) ${form})`) }).toEqual({ form, same: true });
     }
     // the forms inside the result are not expanded: the call of the macro inside stays
@@ -348,7 +349,7 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
 });
 
 describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path, the docstrings", () => {
-  test("S-10 the three primitives are bound in the environment of the builtins of every interpreter, with a docstring; the two functions are bound there by the library", () => {
+  test("S-10 the three primitives are bound in the environment of the builtins of a bare interpreter, with a docstring; the two functions are bound there by the library", () => {
     const bare = new TLispInterpreterImpl();
     const PARAMETER: Record<string, string[]> = { eval: ["form"], "read-from-string": ["string"], "expand-macro-call": ["form"] };
     for (const name of ["eval", "read-from-string", "expand-macro-call"]) {
@@ -447,7 +448,7 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     await both(`(progn (defmodule zz435-ret (export run) (defun run () (eval '(return-from zz435-any 7)) 'after))) (zz435-ret/run)`, "7"); // in a function of a module too
   });
 
-  test("S-13 (doc 'name) gives the docstring of each of the five; the first sentence of each says what the name does with its argument", () => {
+  test("S-13 (doc 'name) gives the docstring of each of the five; its first line is its signature, and the sentences named for each are in it", () => {
     const { interpreter } = standalone();
     const expected: Record<string, string[]> = {
       eval: ["eval (form)", "Evaluate FORM in the global environment and give its value", "global environment"],
@@ -596,7 +597,7 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
 });
 
 describe("SPEC-435 S-17: the manual and the build", () => {
-  test("S-17 the manual has a section Code as Data with the five names, tlisp.info has them, and no line was added to the manual with the word defun", () => {
+  test("S-17 the manual has a section Code as Data with the five names, tlisp.info has them, and the manual has nine lines with the word defun, as many as main", () => {
     const manual = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const at = manual.indexOf("@section Code as Data");
     expect(at).toBeGreaterThan(0);
@@ -605,7 +606,7 @@ describe("SPEC-435 S-17: the manual and the build", () => {
       expect({ entry, inTheSection: section.includes(entry) }).toEqual({ entry, inTheSection: true });
     }
     expect(section).not.toContain("defun");
-    // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are the nine of main
+    // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are as many as on main (nine)
     expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(9);
     const info = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
     const from = info.indexOf("Node: Standard Library,");
@@ -615,7 +616,9 @@ describe("SPEC-435 S-17: the manual and the build", () => {
     for (const entry of ["-- Function: eval form", "-- Function: read-from-string string", "-- Function: macroexpand-1 form", "-- Function: macroexpand form", "-- Function: expand-macro-call form"]) {
       expect({ entry, texinfo: manual.split(entry.replace("-- Function: ", "@deffn Function ")).length - 1, info: info.slice(from, to).split(entry).length - 1 }).toEqual({ entry, texinfo: 1, info: 1 });
     }
-    expect(/These\s+points are\s+built and not decided/.test(info.slice(from, to))).toBe(true);
+    // the paragraph marks what is built and not decided: the lookup in the global scope and the name of the primitive
+    expect(/The lookup in the\s+global scope and the name .expand-macro-call. are built and not decided/.test(info.slice(from, to))).toBe(true);
+    expect(/are built and not decided\.\s+Built too, and proposals as these/.test(info.slice(from, to))).toBe(true);
     // the paragraph on Common Lisp is what Common Lisp does: eval takes ONE argument there; the
     // environment is the optional second argument of the two functions of expansion (sbcl 2.5.2,
     // GRADE/435/measure-9-sbcl.log)
@@ -629,7 +632,7 @@ describe("SPEC-435 S-17: the manual and the build", () => {
     expect(section.includes("expands to a call of itself is an error")).toBe(false);
   });
 
-  test("S-18 the build names no asset: build:tlisp has none, and the library is a text of TypeScript (the binary is seen by the live proof)", () => {
+  test("S-18 the script build:tlisp names no asset, and the library is a text of TypeScript (the binary is seen by the live proof)", () => {
     const scripts = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
     expect(scripts["build:tlisp"]).not.toContain("--asset");
     expect(typeof TLISP_LIBRARY_SOURCE).toBe("string");

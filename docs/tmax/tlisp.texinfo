@@ -922,9 +922,9 @@ a macro is given as it is.
 @deffn Function macroexpand form
 Give @var{form} expanded by the macro bound to its head, then by the
 macro bound to the head of that expansion, until the head is bound to no
-macro.  The forms inside the result are not expanded.  When every
-expansion is a call of the same macro again, the loop stops with an
-error after 100000 turns.
+macro or the loop stops after 100000 turns.  The forms inside the result
+are not expanded.  When every expansion is a call of the same macro
+again, that stop is an error.
 @end deffn
 
 @deffn Function expand-macro-call form
@@ -947,8 +947,8 @@ none of that is built.  A @code{return-from} in a form given to
 @code{eval} is an error there, and a variable of @code{defvar} bound by a
 @code{let} around the call is seen by @code{eval} there.  A dotted list
 does not read.
-The name @code{expand-macro-call} is not a name of Common Lisp.  These
-points are built and not decided.  Built too, and proposals as these:
+The lookup in the global scope and the name @code{expand-macro-call}
+are built and not decided.  Built too, and proposals as these:
 the five names in the editor, the error on a string that holds no form,
 the stop after 100000 turns, and the place carried only by an error the
 evaluator locates.
