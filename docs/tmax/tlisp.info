@@ -861,6 +861,12 @@ backslashes, ‘b’ reads as ‘ab’, without the backslash.  A quote written
      destination is an error.  Available in the standalone runtime
      profile.
 
+     ‘&rest’ works in the parameters of a function in the editor too.
+     It is built because ‘format’ needs the signature of Common Lisp; a
+     a function of a configuration whose parameters are written ‘(a
+     &rest more)’ changes, and ‘more’ is the list of the arguments after
+     ‘a’.
+
      The destination ‘t’, the empty list as a destination, ‘&rest’ in
      the parameters of a function and the name ‘prin1-to-string’ are
      built and not decided; so are an argument that is missing and a
@@ -2361,40 +2367,40 @@ Node: Standard Library10732
 Node: Macro System20663
 Node: Tail Call Optimization21446
 Node: Standalone Runtime22128
-Node: Module System27749
-Node: Editor API --- Buffer29203
-Node: Editor API --- Cursor32393
-Node: Editor API --- Text Editing34483
-Node: Editor API --- Search36112
-Node: Editor API --- Visual37850
-Node: Editor API --- Text Objects39032
-Node: Editor API --- Kill Ring40272
-Node: Editor API --- Undo/Redo41129
-Node: Editor API --- Modes41725
-Node: Editor API --- Files42914
-Node: Editor API --- Key Bindings43846
-Node: Editor API --- Modules44212
-Node: Editor API --- Hooks45223
-Node: Editor API --- Loading46013
-Node: Editor API --- Syntax46928
-Node: Editor API --- Major Modes47867
-Node: Editor API --- Minor Modes49323
-Node: Editor API --- Plugins51546
-Node: Editor API --- Windows52515
-Node: Editor API --- Registers53310
-Node: Editor API --- LSP54109
-Node: Editor API --- Navigation56103
-Node: Editor API --- Count Prefix58329
-Node: Editor API --- Dired58782
-Node: Editor API --- Replace59501
-Node: Editor API --- Indent60321
-Node: Editor API --- Miscellaneous60946
-Node: Editor API --- AST62144
-Node: Editor API --- Clipboard65016
-Node: Editor API --- Terminal & Viewport65753
-Node: Editor API --- Browse URL66638
-Node: Testing Framework67422
-Node: Index68347
+Node: Module System28063
+Node: Editor API --- Buffer29517
+Node: Editor API --- Cursor32707
+Node: Editor API --- Text Editing34797
+Node: Editor API --- Search36426
+Node: Editor API --- Visual38164
+Node: Editor API --- Text Objects39346
+Node: Editor API --- Kill Ring40586
+Node: Editor API --- Undo/Redo41443
+Node: Editor API --- Modes42039
+Node: Editor API --- Files43228
+Node: Editor API --- Key Bindings44160
+Node: Editor API --- Modules44526
+Node: Editor API --- Hooks45537
+Node: Editor API --- Loading46327
+Node: Editor API --- Syntax47242
+Node: Editor API --- Major Modes48181
+Node: Editor API --- Minor Modes49637
+Node: Editor API --- Plugins51860
+Node: Editor API --- Windows52829
+Node: Editor API --- Registers53624
+Node: Editor API --- LSP54423
+Node: Editor API --- Navigation56417
+Node: Editor API --- Count Prefix58643
+Node: Editor API --- Dired59096
+Node: Editor API --- Replace59815
+Node: Editor API --- Indent60635
+Node: Editor API --- Miscellaneous61260
+Node: Editor API --- AST62458
+Node: Editor API --- Clipboard65330
+Node: Editor API --- Terminal & Viewport66067
+Node: Editor API --- Browse URL66952
+Node: Testing Framework67736
+Node: Index68661
 
 End Tag Table
 

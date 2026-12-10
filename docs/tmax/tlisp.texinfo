@@ -1074,6 +1074,12 @@ without a newline, and gives @code{nil}.  The empty list @code{()} gives a
 string too.  Any other destination is an error.  Available in the
 standalone runtime profile.
 
+@code{&rest} works in the parameters of a function in the editor too.  It
+is built because @code{format} needs the signature of Common Lisp; a
+a function of a configuration whose parameters are written
+@code{(a &rest more)} changes, and @code{more} is the list of the arguments
+after @code{a}.
+
 The destination @code{t}, the empty list as a destination, @code{&rest}
 in the parameters of a function and the name @code{prin1-to-string} are
 built and not decided; so are an argument that is missing and a directive
