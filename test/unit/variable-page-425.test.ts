@@ -81,6 +81,13 @@ const withoutSourceSection = (text: string): string => {
   const next = lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
   return [...lines.slice(0, at), ...lines.slice(next)].join("\n");
 };
+/** The page of a function whose name holds the name of another: `split-window-below` holds `split-window`. Since
+ *  SPEC-435 `help-linkify` brackets a name only when no hyphen touches it, so the signature line of that page is
+ *  `[split-window-below] ()` where the record of main holds `[split-window]-below ()`. The two pages are compared
+ *  with the brackets of that one line taken off; every other page is compared as it is. */
+const NAME_INSIDE_A_NAME = "describe-function split-window-below (a name shared with a function of TypeScript)";
+const withoutBracketsOfTheSignature = (label: string, page: string): string =>
+  label === NAME_INSIDE_A_NAME ? page.split("\n").map((line, index) => (index === 2 ? line.replace(/[[\]]/g, "") : line)).join("\n") : page;
 /** An entry of a page of a mode: the line of a key (the key, its command in brackets and the first
  *  line of the docstring of the command) and the other lines of that docstring. */
 type Entry = { key: string; lines: string[] };
@@ -780,7 +787,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         // since SPEC-426 a page of a function has another Source section: the definition that runs (the tests of
         // that spec pin it, D-6); the rest of the page is the record of main
         if (label.startsWith("describe-function ")) {
-          expect({ label, same: withoutSourceSection(page(ed, call)) === withoutSourceSection(MAIN_PAGE(label)) }).toEqual({ label, same: true });
+          expect({ label, same: withoutSourceSection(withoutBracketsOfTheSignature(label, page(ed, call))) === withoutSourceSection(withoutBracketsOfTheSignature(label, MAIN_PAGE(label))) }).toEqual({ label, same: true });
           continue;
         }
         expect({ label, same: page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });

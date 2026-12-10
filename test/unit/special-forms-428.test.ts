@@ -647,11 +647,12 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos-documentation for `form` is the record of main and three rows: those of the three functions whose docstring this change rewrote", async () => {
+  test("S-8 the page of apropos-documentation for `form` is the record of main and eight rows: those of the three functions whose docstring this change rewrote, and those of the five names of #435 whose docstring holds the word", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
       // each of the three docstrings now names the special form, and so has the word `form`
+      // SPEC-435: the docstring of each of its five names holds the word too; the row is the name and its first line
       const docPage = page(ed, `(editor/commands/describe/apropos-documentation-run "form")`).split("\n");
       const mainDocPage = MAIN_PAGE("apropos-documentation-run form").split("\n");
       const docRows = new Map([
@@ -659,6 +660,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         // SPEC-426 wrote the docstring of describe-function again: its source is the definition that runs, which the key s opens
         ["[describe-function]", "  Show the signature, docstring, the definition that runs with where it is,"],
         ["[help-detect-references]", "  Scan the current *Help* buffer for [name] patterns; store in help-references. On the page of a"],
+        ["[eval]", "  Evaluate FORM in the global environment and give its value: FORM is data, as a quoted form or the result of read-from-string gives it. A variable that a let or a function binds around the call is not seen; a variable of the global scope is. An error made in the form is signalled; one the evaluator locates, a symbol that is not defined, carries the place the form has in its source, when the form keeps it."],
+        ["[read-from-string]", "  Read the first form of STRING and give it as data, as a quoted form gives the form it quotes; the text after the first form is not read. An error is signalled when the first form does not read and when STRING holds no form. The form keeps its place in STRING: an error of a symbol that is not defined, made in it when it is given to eval, names its line and its column."],
+        ["[expand-macro-call]", "  Run once the macro bound to the head of FORM on the arguments of the form, not evaluated, and give the expansion in a list of one element. Give nil when FORM is not a list, when the list is empty and when its head is bound to no macro in the global environment. An error made by the macro is signalled. macroexpand-1 and macroexpand are written in T-Lisp over this primitive."],
+        ["[macroexpand-1]", "  Give FORM expanded once by the macro bound to its head. The arguments of the macro are not"],
+        ["[macroexpand]", "  Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that"],
       ]);
       const rowNames = [...docRows.keys()];
       // without the three rows, the page is the record of main

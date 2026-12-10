@@ -6,7 +6,8 @@
 import { execSync } from "node:child_process";
 import type { AppError } from "../error/types.ts";
 import { Either } from "../utils/task-either.ts";
-import type { TLispFunction, TLispFunctionImpl, TLispInterpreter, TLispValue } from "./types.ts";
+import { defineDocumentedBuiltin } from "./documented-builtin.ts";
+import type { TLispFunctionImpl, TLispInterpreter, TLispValue } from "./types.ts";
 import { createList, createNil, createNumber, createString } from "./values.ts";
 
 export interface StandaloneSysOptions {
@@ -42,23 +43,6 @@ const expectString = (value: TLispValue | undefined, name: string): Either<AppEr
   }
   return Either.right(value.value as string);
 };
-
-/**
- * Define a builtin WITH the docstring that `(doc 'name)` gives. `defineBuiltin` takes none: it
- * makes the function value from its name alone. The docstring is put on that value, which is the
- * one `globalEnv.lookup` gives for the name.
- */
-export function defineDocumentedBuiltin(
-  interpreter: TLispInterpreter,
-  name: string,
-  fn: TLispFunctionImpl,
-  docstring: string,
-): void {
-  interpreter.defineBuiltin(name, fn);
-  const defined = interpreter.globalEnv.lookup(name);
-  if (defined?.type !== "function") throw new Error(`defineDocumentedBuiltin: ${name} is not a function after defineBuiltin`);
-  (defined as TLispFunction).docstring = docstring;
-}
 
 export function registerSysPrimitives(interpreter: TLispInterpreter, options: StandaloneSysOptions = {}): void {
   const allowProcess = options.allowProcess ?? true;

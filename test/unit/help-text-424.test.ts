@@ -94,6 +94,13 @@ const withoutSourceSection = (lines: string[]): string[] => {
   const next = lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
   return [...lines.slice(0, at), ...lines.slice(next)];
 };
+/** The page of a function whose name holds the name of another: `split-window-below` holds `split-window`. Since
+ *  SPEC-435 `help-linkify` brackets a name only when no hyphen touches it, so the signature line of that page is
+ *  `[split-window-below] ()` where the record of main holds `[split-window]-below ()`. The two pages are compared
+ *  with the brackets of that one line taken off; every other page is compared as it is. */
+const NAME_INSIDE_A_NAME = "describe-function split-window-below (a name shared with a function of TypeScript)";
+const withoutBracketsOfTheSignature = (name: string, lines: string[]): string[] =>
+  name === NAME_INSIDE_A_NAME ? lines.map((line, index) => (index === 2 ? line.replace(/[[\]]/g, "") : line)) : lines;
 /** An entry of a page of a mode: the line of a key (the key, its command in brackets and the first
  *  line of the docstring of the command) and the other lines of that docstring. */
 type Entry = { key: string; lines: string[] };
@@ -318,7 +325,7 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         if (VARIABLE_PAGES_OF_425.includes(name)) continue;
         let text = withoutSpchA(withAnonymousDescribeLines(helpText(fixture.editor)), true);
         if (FUNCTION_PAGES_OF_426.includes(name)) {
-          expect({ name, page: withoutSourceSection(text.split("\n")) }).toEqual({ name, page: withoutSourceSection(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n")) });
+          expect({ name, page: withoutSourceSection(withoutBracketsOfTheSignature(name, text.split("\n"))) }).toEqual({ name, page: withoutSourceSection(withoutBracketsOfTheSignature(name, withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n"))) });
           continue;
         }
         if (MODE_PAGES_OF_425.includes(name)) text = withoutDocstringsOf429(text.split("\n"), true).join("\n");
