@@ -20,6 +20,7 @@ import { loadTlispLibrary, TLISP_LIBRARY_SOURCE } from "../../src/tlisp/library.
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { getDocumentation } from "../../src/editor/api/documentation.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const R = String.raw;
@@ -123,10 +124,10 @@ describe("SPEC-435 S-1 to S-3: read-from-string", () => {
     expect(value(interpreter, `(eval (read-from-string "(+ 1 2)"))`)).toBe(3);
   });
 
-  test("S-2 the text after the first form is not read: a second form, a list that is not closed, a closing parenthesis, a comment, a text that does not read", () => {
+  test("S-2 the text after the first form is ignored: a second form, a list that is not closed, a closing parenthesis, a comment, a text that does not read", () => {
     const { interpreter } = standalone();
     const head = (source: string): unknown => value(interpreter, `(nth 0 (read-from-string ${JSON.stringify(source)}))`);
-    // three tokens in each first form: the text after it changes nothing
+    // a list of three elements in each first form: the text after it changes nothing
     for (const source of ["(+ 1 2) (* 3 4)", "(+ 1 2) (3", "(+ 1 2))", "(1 2 3) ; comment (", "  \n (+ 1 2) \n )", R`(+ 1 2) "abc`, "(+ 1 2) @"]) {
       expect({ source, length: value(interpreter, `(length (read-from-string ${JSON.stringify(source)}))`) }).toEqual({ source, length: 3 });
     }
@@ -243,10 +244,11 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     expect(value(interpreter, `(expand-macro-call '(zz435-inner 3))`)).toEqual([["*", 3, 10]]);
     expect(value(interpreter, `(expand-macro-call '(zz435-inner (* 2 3)))`)).toEqual([["*", ["*", 2, 3], 10]]);
     expect(value(interpreter, `(expand-macro-call '(zz435-outer 3))`)).toEqual([["zz435-inner", 3]]);
-    // the expansion can be nil: the list has one element
-    const nothing = interpreter.execute(`(expand-macro-call '(zz435-nothing))`);
-    if (Either.isLeft(nothing)) throw new Error(nothing.left.message);
-    expect((nothing.right.value as TLispValue[]).length).toBe(1);
+    // the expansion can be nil: the list has one element, and that element is nil
+    expect(value(interpreter, `(expand-macro-call '(zz435-nothing))`)).toEqual([null]);
+    // the empty list is true in T-Lisp: the callers tell "a macro ran" from "no macro" by the list
+    expect(value(interpreter, `(if (expand-macro-call '(zz435-nothing)) 'ran 'no-macro)`)).toBe("ran");
+    expect(value(interpreter, `(if (expand-macro-call '(car 1)) 'ran 'no-macro)`)).toBe("no-macro");
     for (const form of ["'x", "5", R`"s"`, "nil", "()", "'(+ 1 2)", "'(zz435-unbound 1)"]) {
       expect({ form, value: value(interpreter, `(expand-macro-call ${form})`) }).toEqual({ form, value: null });
     }
@@ -285,7 +287,7 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     expect(errorOf(interpreter, `(macroexpand-1 '(zz435-inner 3) 4)`)).toBe("lambda expects 1-1 arguments, got 2");
   });
 
-  test("S-9 macroexpand expands until the head is bound to no macro; a macro that expands to a call of itself is an error", () => {
+  test("S-9 macroexpand expands until the head is bound to no macro; a macro whose every expansion is a call of itself is an error", () => {
     const { interpreter } = standalone();
     interpreter.execute(MACROS);
     expect(value(interpreter, `(equal (macroexpand '(zz435-outer 3)) '(* 3 10))`)).toBe(true);
@@ -304,9 +306,9 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
 
   test("S-9 a macro defined inside a module is not seen: the head is looked up in the global scope", () => {
     const { interpreter } = standalone();
-    interpreter.execute(`(defmodule zz435-mod (export run) (defmacro inner (x) (list '* x 2)) (defun run () (macroexpand-1 '(inner 21))))`);
+    interpreter.execute(`(defmodule zz435-mod (export run) (defmacro inner (x) (list '* x 2)) (defun run () (list (macroexpand-1 '(inner 21)) (inner 21))))`);
     // the evaluator expands the call where the module can see the macro; macroexpand-1 looks in the global scope only
-    expect(value(interpreter, `(equal (zz435-mod/run) '(inner 21))`)).toBe(true);
+    expect(value(interpreter, `(zz435-mod/run)`)).toEqual([["inner", 21], 42]);
     expect(value(interpreter, `(equal (macroexpand-1 '(zz435-mod/inner 21)) '(zz435-mod/inner 21))`)).toBe(true);
     expect(errorOf(interpreter, `(eval (read-from-string "(inner 21)"))`)).toBe("Undefined symbol: inner");
   });
@@ -315,8 +317,10 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
 describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path, the docstrings", () => {
   test("S-10 the three primitives are bound in the environment of the builtins of every interpreter, with a docstring; the two functions are bound there by the library", () => {
     const bare = new TLispInterpreterImpl();
+    const PARAMETER: Record<string, string[]> = { eval: ["form"], "read-from-string": ["string"], "expand-macro-call": ["form"] };
     for (const name of ["eval", "read-from-string", "expand-macro-call"]) {
       const defined = bare.builtinsEnv.bindings.get(name);
+      expect({ name, parameters: (defined as { parameters?: string[] } | undefined)?.parameters }).toEqual({ name, parameters: PARAMETER[name] });
       expect({ name, type: defined?.type, own: typeof (defined as { value?: unknown } | undefined)?.value, documented: typeof (defined as { docstring?: unknown } | undefined)?.docstring, global: bare.globalEnv.bindings.has(name) }).toEqual({ name, type: "function", own: "function", documented: "string", global: false });
       expect(bare.globalEnv.lookup(name)).toBe(defined);
     }
@@ -352,11 +356,13 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     expect(script).toEqual({ code: 0, out: "42", err: "" });
   }, 30000);
 
-  test("S-12 the asynchronous path of the evaluator: the three names answer as on the synchronous one", async () => {
+  test("S-12 the asynchronous path of the evaluator: the five names answer as on the synchronous one, for a value and for an error with its place", async () => {
     const { interpreter } = standalone();
     await interpreter.executeAsync(MACROS);
     // the asynchronous evaluator is asked first; its answer is read again through the synchronous one
-    const show = (result: Either<unknown, TLispValue>): string => JSON.stringify(Either.isLeft(result) ? `ERROR ${String((result.left as { message: string }).message)}` : (() => { const v = result.right; return v.type === "list" ? v.value : v.type === "nil" ? null : v.value; })());
+    const show = (result: Either<unknown, TLispValue>): string => JSON.stringify(Either.isLeft(result)
+      ? (() => { const e = result.left as { message: string; diagnostic?: { primarySpan?: { start: { line: number; column: number } } } }; return `ERROR ${e.message} at ${e.diagnostic?.primarySpan ? `${e.diagnostic.primarySpan.start.line}:${e.diagnostic.primarySpan.start.column}` : "no place"}`; })()
+      : (() => { const v = result.right; return v.type === "list" ? v.value : v.type === "nil" ? null : v.value; })());
     const same = async (expression: string): Promise<void> => {
       const async = await interpreter.executeAsync(expression);
       const sync = interpreter.execute(expression);
@@ -368,14 +374,23 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     await same(`(expand-macro-call '(car))`);
     await same(`(eval (read-from-string "(car 1)"))`);
     await same(`(read-from-string "(")`);
+    // an error of each of the three names of expansion, and of eval and read-from-string
+    await same(`(macroexpand-1 '(zz435-broken))`);
+    await same(`(macroexpand '(zz435-broken))`);
+    await same(`(expand-macro-call '(zz435-broken))`);
+    await same(`(expand-macro-call)`);
+    await same(`(eval 'zz435-undefined)`);
+    await same(`(eval (read-from-string "(+ 1 zz435-undefined)"))`);
+    await same(`(read-from-string "")`);
+    await same(`(read-from-string 5)`);
   });
 
   test("S-13 (doc 'name) gives the docstring of each of the five; the first sentence of each says what the name does with its argument", () => {
     const { interpreter } = standalone();
     const expected: Record<string, string[]> = {
-      eval: ["eval", "Evaluate FORM in the global environment and give its value", "global environment"],
-      "read-from-string": ["read-from-string", "Read the first form of STRING and give it as data", "the text after the first form is not read"],
-      "expand-macro-call": ["expand-macro-call", "Run once the macro bound to the head of FORM", "in a list of one element", "Give nil when FORM is not a list"],
+      eval: ["eval (form)", "Evaluate FORM in the global environment and give its value", "global environment"],
+      "read-from-string": ["read-from-string (string)", "Read the first form of STRING and give it as data", "the text after the first form is ignored"],
+      "expand-macro-call": ["expand-macro-call (form)", "Run once the macro bound to the head of FORM", "in a list of one element", "Give nil when FORM is not a list"],
       "macroexpand-1": ["macroexpand-1 (form)", "Give FORM expanded once by the macro bound to its head", "The arguments of the macro are not"],
       macroexpand: ["macroexpand (form)", "Give FORM expanded by the macro bound to its head", "until the head is bound to no macro"],
     };
@@ -416,13 +431,25 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
     return helpText(ed);
   };
 
-  test("S-14 the editor has the five names: the page of each shows its docstring, and the source of the two written in T-Lisp", async () => {
+  test("S-14 the editor has the five names: each shows its docstring and its parameter on its page; the three primitives have their entry in the table; the two written in T-Lisp show the text of the library", async () => {
     const { editor } = await open();
     try {
       for (const name of FIVE) {
         const data = ev(editor, `(hashmap-get (describe-function-data "${name}") "docstring")`);
         expect({ name, documented: typeof data === "string" && data !== "No documentation available" }).toEqual({ name, documented: true });
         expect({ name, own: ev(editor, `(documentation '${name})`) }).toEqual({ name, own: data });
+      }
+      // the signature line of each of the five: a primitive of TypeScript shows its parameter too
+      const head = (name: string): string[] => page(editor, `(describe-function "${name}")`).split("\n").slice(0, 3);
+      expect(head("macroexpand-1")).toEqual(["Function: macroexpand-1", "", "[macroexpand-1] (form)"]);
+      expect(head("macroexpand")).toEqual(["Function: macroexpand", "", "macroexpand (form)"]);
+      expect(head("eval")).toEqual(["Function: eval", "", "eval (form)"]);
+      expect(head("read-from-string")).toEqual(["Function: read-from-string", "", "[read-from-string] (string)"]);
+      expect(head("expand-macro-call")).toEqual(["Function: expand-macro-call", "", "[expand-macro-call] (form)"]);
+      // the entry of the table: the signature, and the same docstring as the function value
+      for (const [name, signature] of [["eval", "(eval form)"], ["read-from-string", "(read-from-string string)"], ["expand-macro-call", "(expand-macro-call form)"]] as const) {
+        const entry = getDocumentation(name);
+        expect({ name, found: entry !== null, signature: entry?.signature, same: entry?.description === ev(editor, `(hashmap-get (describe-function-data "${name}") "docstring")`) }).toEqual({ name, found: true, signature, same: true });
       }
       // the page of macroexpand-1: its whole name in brackets once, its parameters, its docstring
       const lines = page(editor, '(describe-function "macroexpand-1")').split("\n");
@@ -437,16 +464,21 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
       ]);
       expect(lines.some((line) => line.startsWith("— Source —"))).toBe(true);
       expect(lines.join("\n")).toContain("(expand-macro-call form)");
-      // a function of TypeScript says so in its Source section
-      expect(page(editor, '(describe-function "eval")')).toContain("— Source —  a function of TypeScript");
-      expect(page(editor, '(describe-function "macroexpand")')).not.toContain("a function of TypeScript");
+      // the page of macroexpand shows the text of the library too, and says it is no function of TypeScript
+      const all = page(editor, '(describe-function "macroexpand")');
+      expect({ library: all.includes("(expand-macro-call current)"), typescript: all.includes("a function of TypeScript") }).toEqual({ library: true, typescript: false });
+      // the three primitives say in their Source section that they are functions of TypeScript
+      for (const name of ["eval", "read-from-string", "expand-macro-call"]) {
+        expect({ name, source: page(editor, `(describe-function "${name}")`).includes("— Source —  a function of TypeScript") }).toEqual({ name, source: true });
+      }
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
-  test("S-15 help-linkify brackets a name only when no letter, digit, underscore or hyphen touches it: the page of json-read-from-string is the page of main, and a name that holds another is bracketed whole", async () => {
+  test("S-15 help-linkify brackets a name only when no ASCII letter, digit, underscore or hyphen touches it: the first lines of the page of json-read-from-string are those of main, and a name that holds another is bracketed whole", async () => {
     const { editor } = await open();
     try {
-      // the page of a name of today that holds the new name read-from-string: the page it was on main
+      // the page of a name of today that holds the new name read-from-string: the lines it had on main
+      // (with the expression of main and the new name among the names, the third line reads `json-[read-from-string] ()`: GRADE/435/probe-h1-2.log)
       expect(page(editor, '(describe-function "json-read-from-string")').split("\n").slice(0, 5)).toEqual([
         "Function: json-read-from-string",
         "",
@@ -469,10 +501,12 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
       expect(link("describe-function-at-point and describe-function-data")).toBe("[describe-function-at-point] and [describe-function-data]");
       expect(link("[buffer-insert] buffer-insert buffer-insert_x x_buffer-insert")).toBe("[buffer-insert] [buffer-insert] buffer-insert_x x_buffer-insert");
       expect(link("eval eval-expression evaluate")).toBe("eval [eval-expression] evaluate");
+      // a letter that is not ASCII does not stop the brackets: the expression knows the ASCII letters only
+      expect(link("éread-from-string and read-from-stringé")).toBe("é[read-from-string] and [read-from-string]é");
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
-  test("S-16 the names of today do not change: editor-eval-tlisp evaluates a string as before, and the reader of execute keeps its error", async () => {
+  test("S-16 two names of today do not change: editor-eval-tlisp evaluates a string as before, and the reader of execute keeps its error", async () => {
     const { editor } = await open();
     try {
       expect(ev(editor, `(editor-eval-tlisp "(+ 1 2)")`)).toEqual({ ok: true, value: "3", error: null });
@@ -514,11 +548,15 @@ describe("SPEC-435 S-17: the manual and the build", () => {
     // GRADE/435/measure-9-sbcl.log)
     expect(/optional environment as\s+a second argument of @code\{macroexpand\} and\s+@code\{macroexpand-1\}/.test(section)).toBe(true);
     expect(section.includes("second argument of @code{eval}")).toBe(false);
-    // the entry of read-from-string says that a text after the first form that does not read is no error
-    expect(/the text after the first form is not\s+read, even when it would not read/.test(info.slice(from, to))).toBe(true);
+    // the entry of read-from-string says that the text after the first form is ignored; the one of macroexpand
+    // says that the loop stops when every expansion is a call of the same macro
+    expect(/the text after the first form is ignored/.test(info.slice(from, to))).toBe(true);
+    expect(section.includes("the text after the first form is not read")).toBe(false);
+    expect(/When\s+every expansion is a call of the same macro again/.test(info.slice(from, to))).toBe(true);
+    expect(section.includes("expands to a call of itself is an error")).toBe(false);
   });
 
-  test("S-18 the build needs no asset: the library and the primitives are TypeScript, and build:tlisp names none (the binary is seen by the live proof)", () => {
+  test("S-18 the build names no asset: build:tlisp has none, and the library is a text of TypeScript (the binary is seen by the live proof)", () => {
     const scripts = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
     expect(scripts["build:tlisp"]).not.toContain("--asset");
     expect(typeof TLISP_LIBRARY_SOURCE).toBe("string");

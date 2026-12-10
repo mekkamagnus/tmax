@@ -21,7 +21,7 @@ import { createSourceRevision } from "./source-identity.ts";
  * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`.
  */
 export const TLISP_LIBRARY_SOURCE = `;; The library of T-Lisp.
-;; Loaded in the environment of the builtins when an interpreter is made
+;; Loaded in the environment of the builtins when the interpreter of a profile is made
 ;; (src/tlisp/library.ts). Not a module: a module, the global scope and a
 ;; script all reach the names defined here.
 
@@ -37,9 +37,9 @@ is bound to no macro in the global scope. An error made by the macro is signalle
 (defun macroexpand (form)
   "Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that
 expansion, until the head is bound to no macro in the global scope. The forms inside the result
-are not expanded. FORM is given as it is when its head is bound to no macro. A macro that
-expands to a call of itself is an error and not a loop without end: a while of T-Lisp stops after
-100000 turns."
+are not expanded. FORM is given as it is when its head is bound to no macro. When every
+expansion is a call of the same macro again, the while of T-Lisp stops after 100000 turns: an
+error, and not a loop without end."
   (let ((current form)
         (again t))
     (while again

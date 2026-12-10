@@ -9,6 +9,7 @@ import { createString, createList, createNil } from '../../tlisp/values';
 import { TLispValue, TLispInterpreter, TLispFunctionImpl } from '../../tlisp/types';
 import { Either } from '../../utils/task-either';
 import type { AppError } from '../../error/types';
+import { EVAL_DOCSTRING, EXPAND_MACRO_CALL_DOCSTRING, READ_FROM_STRING_DOCSTRING } from '../../tlisp/eval-ops';
 
 /**
  * Documentation entry for a function
@@ -458,6 +459,35 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     related: ['eval-expression', 'eval-last-sexp'],
     type: 'function'
   },
+  // ── Code as data (SPEC-435): three primitives of TypeScript ──────────
+  // Each carries its docstring on its function value; the description here is that same string.
+  {
+    name: 'eval',
+    category: 'eval',
+    signature: '(eval form)',
+    description: EVAL_DOCSTRING,
+    examples: ['(eval (read-from-string "(+ 1 2)"))'],
+    related: ['read-from-string', 'macroexpand-1', 'macroexpand', 'editor-eval-tlisp'],
+    type: 'function'
+  },
+  {
+    name: 'read-from-string',
+    category: 'eval',
+    signature: '(read-from-string string)',
+    description: READ_FROM_STRING_DOCSTRING,
+    examples: ['(read-from-string "(+ 1 2)")', '(eval (read-from-string "(+ 1 2)"))'],
+    related: ['eval', 'json-read-from-string'],
+    type: 'function'
+  },
+  {
+    name: 'expand-macro-call',
+    category: 'eval',
+    signature: '(expand-macro-call form)',
+    description: EXPAND_MACRO_CALL_DOCSTRING,
+    examples: ["(expand-macro-call '(when t 1))"],
+    related: ['macroexpand-1', 'macroexpand'],
+    type: 'function'
+  },
   // ── SPEC-080: transpose + word case ───────────────────────────────────
   {
     name: 'transpose-chars',
@@ -741,8 +771,10 @@ export function getDocumentation(name: string): DocumentationEntry | null {
  * The docstring of the function NAME: its own when it has one, else the description of its entry here,
  * undefined when it has neither. The precedence of the two readers that come here (RFC-052, 6.6): the
  * list of M-x (`callable-command-details`) and the page of a function (`describe-function-data`). A
- * function of TypeScript cannot carry a docstring, so the table speaks for it; a function that has one is
- * never covered by the table. OWN is the `docstring` of the function value. The readers that read the
+ * function of TypeScript cannot carry a docstring, so the table speaks for it; a function that has one
+ * needs no entry, and has none, save the three of code as data (`eval`, `read-from-string`,
+ * `expand-macro-call`), whose entry keeps their signature, their examples and their related names
+ * and gives the same string as their description. OWN is the `docstring` of the function value. The readers that read the
  * docstring of the function value alone do not come here (`apropos-command`,
  * `apropos-documentation-search`, `describe-function-info`, `get-command-documentation`,
  * `get-command-documentation-truncated`): SPEC-429, section 5, names them.
