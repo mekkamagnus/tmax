@@ -90,7 +90,7 @@ In these three captures the docstring under the title and the line of the module
 
 Input: `mode-help.txt` with N-pattern for the counts on the page; `src/tlisp/core` and `src/editor/api/documentation.ts` on `main` `390ad1c5` with the commands of section 8 for B-repository.
 
-| B-key-spellings | The spellings of the keys on the page | `mode-help.txt`; N-text | `Enter` and `RET`; `Tab` and `<Tab>`; `g t` and `gt`; `m-;` and `m-:` beside `M-c`; `SPC` printed as a blank |
+| B-key-spellings | The spellings of the keys on the page | `mode-help.txt`; N-text | `Enter` and `RET`; `Tab` and `<Tab>`; `g t` and `gt`; `SPC` printed as a blank |
 | B-backslash | The key that ends the terminal, in the description of `shell-start` | `shell.tlisp:14` and `mode-help.txt:324` | in the source: `Press C-\\ to return to the editor.`; on the page: `Press C- to return to the editor.` |
 
 B-key-spellings records the spellings of the keys that differ and the blank. B-backslash records the key that was lost; the path that reads a backslash is in the ledger (1.8).
