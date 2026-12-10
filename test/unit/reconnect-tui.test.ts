@@ -653,9 +653,11 @@ describe("#301 the real TUI client across a socket outage", () => {
     await waitFor(() => standIn.openConnections() === 0, "the refused connection to be torn down", 3_000);
     expect(currentFrame().text).toMatch(MISMATCH);
     // …and a resize keeps THAT banner: it is not replaced by the generic one (grading round 2).
+    // The banner is drawn after the mode line (last, so nothing draws over it): the wait is for
+    // the banner itself — a frame read between the two has its mode line and no banner yet.
     const atResize = raw.length;
     tui!.resize(WIDE.cols, WIDE.rows);
-    const resized = await waitForFrame(() => true, "a frame after the resize", 5_000, atResize);
+    const resized = await waitForFrame((f) => MISMATCH.test(rowText(f, WIDE.rows - 2)), "the banner after the resize", 5_000, atResize);
     expect(rowText(resized, WIDE.rows - 2)).toMatch(MISMATCH);
     expect(rowText(resized, WIDE.rows - 2)).not.toContain("daemon disconnected —");
     tui!.write("q");
@@ -748,9 +750,11 @@ describe("#301 the real TUI client across a socket outage", () => {
       expect(rowText(cancelled, kind.inputRow)).toBe(DISCONNECTED);
       expect(ended).toBe(false);
       await sleep(200);
+      // The banner is drawn after the mode line (last, so nothing draws over it): the wait is for
+      // the banner itself — a frame read between the two has its mode line and no banner yet.
       const atResize = raw.length;
       tui!.resize(WIDE.cols, WIDE.rows);
-      const resized = await waitForFrame(() => true, "a frame after the resize", 5_000, atResize);
+      const resized = await waitForFrame((f) => rowText(f, kind.wideInputRow) === DISCONNECTED, "the banner after the resize", 5_000, atResize);
       expect(rowText(resized, kind.wideInputRow)).toBe(DISCONNECTED);
 
       tui!.write("q"); // quit
