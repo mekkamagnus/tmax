@@ -1407,6 +1407,9 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     });
 
     for (const param of paramList) {
+      // `&rest` in the parameters of a defun and a lambda (SPEC-434, a proposal). Before it the keyword
+      // was known to defmacro only, and `(a &rest more)` made two parameters, `&rest` and `more`: a
+      // function written with it changes, into an arity error or with `&rest` bound to the second argument.
       if (param.type === "symbol" && param.value === "&rest") {
         if (restExpected || restRead) return typeError("lambda has one &rest parameter", { param });
         restExpected = true;
@@ -1420,6 +1423,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
         if (param.type !== "symbol" || param.value === "&optional" || param.value === "optional") {
           return typeError("lambda &rest must be followed by the name of its parameter", { paramType: param.type });
         }
+        // optional, so that it is not among the required parameters
         params.push({ name: param.value as string, optional: true, rest: true });
         restExpected = false;
         restRead = true;

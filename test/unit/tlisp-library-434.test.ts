@@ -41,8 +41,8 @@ afterEach(() => {
   fixture = undefined;
 });
 
-describe("SPEC-434 S-16: the library file and its loading", () => {
-  test("S-16a the file on disk holds no form: loaded into an interpreter, it binds no name in the environment of the builtins and none in the global one", () => {
+describe("SPEC-434 S-16: the library and its loading", () => {
+  test("S-16a the library holds no form: loaded into an interpreter, it binds no name in the environment of the builtins and none in the global one", () => {
     const interpreter = new TLispInterpreterImpl();
     const before = names(interpreter);
     expect(before.builtins.length).toBeGreaterThan(50);
@@ -63,7 +63,7 @@ describe("SPEC-434 S-16: the library file and its loading", () => {
     const interpreter = fixture.editor.getInterpreter();
     expect(spy.mock.calls.length).toBe(1);
     expect(spy.mock.calls[0]![0]).toBe(interpreter);
-    // and the text it loaded is the file on disk, which defines nothing
+    // and the text it loaded is that of TLISP_LIBRARY_SOURCE, which defines nothing
     expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(false);
   });
 
@@ -75,7 +75,7 @@ describe("SPEC-434 S-16: the library file and its loading", () => {
     expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(false);
   });
 
-  test("S-16e a text that does not evaluate throws an error that names its file and the message", () => {
+  test("S-16e a text that does not evaluate throws an error that names the text and the message", () => {
     expect(() => library.loadEmbeddedTlisp(new TLispInterpreterImpl(), "zz-434-broken", "(zz-434-no-such-name)"))
       .toThrow(/zz-434-broken.*zz-434-no-such-name/);
   });
@@ -86,5 +86,8 @@ describe("SPEC-434 S-16: the library file and its loading", () => {
     expect(interpreter.builtinsEnv.bindings.has("zz-434-library-probe")).toBe(true);
     expect(interpreter.globalEnv.bindings.has("zz-434-library-probe")).toBe(false);
     expect(interpreter.execute(CALLS)).toEqual({ _tag: "Right", right: ANSWER });
+    // a function of the text has its definition in a source of its own, named after the text
+    const probe = interpreter.builtinsEnv.bindings.get("zz-434-library-probe") as { definitionLocation?: { source?: { identity?: unknown } } };
+    expect(probe.definitionLocation?.source?.identity).toEqual({ module: "zz-434-text", origin: "embedded", location: "<embedded:zz-434-text>" });
   });
 });

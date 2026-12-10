@@ -4,10 +4,14 @@
 **Date:** 2026-12-10
 **Branch:** `l1-434`, from `main` `7e19c843`
 
+The measures, the decisions and the logs this spec names (`GRADE/434/…`,
+`L1-ORDER.md`) are records of the worktree and are not committed: every fact
+this spec states is written here.
+
 ## 1. Goal
 
-The standalone runtime (`tlisp`) gets the `format` of Common Lisp with five
-directives: `~a`, `~s`, `~d`, `~%` and `~~`. The function is written in T-Lisp,
+The standalone runtime (`tlisp`) gets a `format` with five directives of the
+format of Common Lisp: `~a`, `~s`, `~d`, `~%` and `~~`. The function is written in T-Lisp,
 in a file without `defmodule`, over one new primitive, `prin1-to-string`.
 
 Two things the row needs beside the function:
@@ -127,7 +131,8 @@ next character.
   and `~D` are the three directives.
 - CLHS 22.3.2.2 (`~D`): "If arg is not an integer, it is printed in ~A
   format". A number is an integer here when it equals its floor. `3.0` gives
-  `3`; `3.7` gives `3.7`; `"a"` gives `a`.
+  `3`; `3.7` gives `3.7`; `"a"` gives `a`. **`3.0` giving `3` is a proposal**:
+  section 5, item 10.
 - CLHS 22.3.10.2: "it is permissible for one or more args to remain
   unprocessed by a directive; such args are ignored".
 - CLHS 22.3.10.2: "The consequences are undefined if no arg remains for a
@@ -136,23 +141,37 @@ next character.
   the character after the tilde is `5`, `@`, … and is an unknown directive.
 - `~d` writes through `number-to-string`. From 1e21 a number is written as
   JavaScript writes it: `(* 1.0 10000000000000000000000)` gives `1e+22`,
-  without a decimal point.
+  without a decimal point. A number that is not finite is not fixed by this
+  row: `Infinity` equals its floor and goes through `number-to-string`
+  (`(string-to-number "Infinity")` gives `Infinity`); no expression tried
+  makes `NaN` (`(string-to-number "NaN")` is an error). `-0.0` gives `0`.
+  (`measure-16.log`, `measure-17.log`.)
 - The helper `format--decimal` has the two cases of `~d`; the helper
   `format--aesthetic` has the three of `~a`, and recurses into a list.
 - The loop reads the control string by `string-char-at` from 0 to `length`.
   `length` counts the units of a string and `string-char-at` its
   characters: after the last character of a string that has one outside the
   BMP, the loop reads the empty string one time more and writes nothing.
+- No cost is promised. Each turn of the loop reads the whole control string
+  by `length` and by `string-char-at` (which makes an array of the string),
+  and copies the text made so far by `string-append`: the cost grows with
+  the square of the length of the control string. Measured
+  (`measure-15.log`): 1,000 characters take about 40 ms, 3,000 about 180 ms,
+  10,000 between 0.9 and 1.4 s. The primitive at the root is
+  `string-char-at`; what `format` does with it stays in T-Lisp.
 
 ### 3.3 The primitive
 
 `(prin1-to-string object)` gives a string: the text that `print` writes for
-the object, with six characters of each string escaped as Common Lisp
-writes them. A backslash, a double quote, a newline, a tab, a return and
-the escape character are written as `\\`, `\"`, `\n`, `\t`, `\r` and `\e`.
-Any other character of a string is written as it is. A list is written
-element by element the same way. Any other value is written as `print`
-writes it.
+the object, with six characters of a string escaped, in the object and in
+each element of a list. A backslash, a double quote, a newline, a tab, a
+return and the escape character are written as `\\`, `\"`, `\n`, `\t`, `\r`
+and `\e`. Any other character of a string is written as it is. A list is
+written element by element the same way. Any other value is written as
+`print` writes it: the walk stops at a list, so a string inside a hashmap
+keeps its quotes (`(hashmap "k" "a\"b")` gives `{"k" "a"b"}`). The six are
+the six of the reader of T-Lisp (`tokenizer.ts`); **they are not the list of
+Common Lisp**: a proposal, section 5, item 10.
 
 It is a primitive because T-Lisp cannot write it: no name gives the text of
 a hashmap or of a function to T-Lisp. The primitive is one function of
@@ -172,7 +191,7 @@ comes from the function and has no quotes.
 | The call | The message of the `Either.left` |
 |---|---|
 | `(format nil 1 2)` | `"format requires a control string"` |
-| `(format 1 "~a" 1)`, `(format "out" "~a" 1)`, `(format 0 "~a" 1)` | `"format: the destination is neither nil nor t"` |
+| `(format 1 "~a" 1)`, `(format "out" "~a" 1)`, `(format 0 "~a" 1)` | `"format: the destination is neither nil, the empty list nor t"` |
 | `(format nil "~a")` | `"format: no argument for ~a"` |
 | `(format nil "~x" 1)`, `(format nil "~5d" 1)`, `(format nil "~@a" 1)` | `"format: unknown directive ~x"` (with the character met) |
 | `(format nil "a~")`, `(format nil "~")` | `"format: the control string ends with ~"` |
@@ -206,15 +225,19 @@ Two texts of T-Lisp, each a string of TypeScript (as the modules of
    calls it with the file. The editor calls that where it makes its
    interpreter (`src/editor/editor.ts`, after `new TLispInterpreterImpl()`)
    and the standalone calls it in `registerStandaloneProfile`. A name
-   defined there is seen by a module, by the global scope and by a script
-   (L1-ORDER.md, correction 17). If the text does not evaluate, the load
+   defined there is seen by a module and by the global scope (L1-ORDER.md,
+   correction 17). A script is evaluated in the global scope, and reaches
+   the text of `format` the same way, through `loadEmbeddedTlisp` (S-14).
+   If the text does not evaluate, the load
    throws an error that names the text and the message, as the loading of
    TRT does.
 
 Both loads give `execute` the revision of an embedded text: a function
 defined in it has its definition at `<embedded:name>`
-(`definitionLocation.source`), and the error thrown when the text does not
-evaluate begins with the name of the text (`measure-13.log`).
+(`definitionLocation.source.identity.location`), and the error thrown when
+the text does not evaluate begins with the name of the text
+(`measure-13.log`). The editor's `format` is bound in that same environment
+(section 2), which is why the first text is never loaded there.
 
 The names are `format`, `format--aesthetic`, `format--decimal` and
 `prin1-to-string`, all bound in the environment of the builtins of the
@@ -239,20 +262,33 @@ none. Before this row `&rest` and `more` were two parameters, both required.
   `lambda &rest parameter must be the last`,
   `lambda has one &rest parameter`.
 - Both paths of the evaluator bind it: the synchronous and the asynchronous
-  one. `&body` is not a keyword.
+  one. `&body` is not a keyword: `(defun k (a &body b) …)` has three
+  parameters, `&body` one of them. A tail call through a function with
+  `&rest` does not grow the stack, and `&rest` goes with a docstring and
+  with `(interactive)`.
 - `&rest` stays in the parameters of the function, so `(doc 'r)` gives
   `r (a &rest more)`.
 
 The change is in `src/tlisp/evaluator.ts` (`parseLambdaParameters`, the two
 binding loops and the arity check), which both profiles share: the editor
-has it too. One `defun` of the tree changes with it: `fikra-backend-call`,
-whose `args` is now the list its body expects (`(car args)`). Nothing in the
-tree calls it. **This is a proposal**: section 5, item 9.
+has it too. The `defun` of the tree written with `&rest`, `fikra-backend-call`
+(`src/tlisp/core/fikra/adapter.tlisp`), changes with it: its `args` is now
+the list its body reads (`(car args)`). Nothing in the tree calls it; it is
+exported, so a configuration can. A `defun` of a user's configuration written
+with `&rest` changes the same way: before, three parameters were required and
+`&rest` was bound to the second argument; with fewer it was an arity error.
+No document of the tree says whether `&rest` works in a `defun`
+(`docs/learnings.md` says it of `&optional`). **This is a proposal**: section
+5, item 9.
 
 ## 4. Completion Criteria
 
 Each criterion is one row or more of `test/unit/format-434.test.ts` or
-`test/unit/tlisp-library-434.test.ts`, unless it says otherwise.
+`test/unit/tlisp-library-434.test.ts`, unless it says otherwise. S-3, S-4,
+S-7, S-9, S-10, S-12, S-15 and S-21 build items of section 5 (10; 10; 2 and
+3; 1; 4; 5 and 10; 5; 9): each of those points is a proposal, marked
+here once. The four rows of S-18 read two documents and no code, so they are
+green on the code of `main` too.
 
 - **S-1 The name.** In the standalone `(format nil "abc")` gives the string
   `abc` and `(format nil "")` gives `""`. `(format)`, `(format nil)` and
@@ -262,27 +298,31 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   `(format nil "~a" (list 1 "a" (list 2)))` gives `(1 a (2))`.
   `(format nil "~a" '())` gives `()`, `nil` gives `nil`, `t` gives `t`,
   `'sym` gives `sym`. `(format nil "~a" 1.5)` gives `1.5`. A hashmap gives the
-  text of `print` (`{"k" 1}`). A function gives `#<function>`.
+  text of `print` (`{"k" 1}`). An anonymous function gives `#<function>`.
 - **S-3 `~s`.** `(format nil "~s" x)` is `(prin1-to-string x)` for every x of
   S-2, and the row gives the text of each: `"a\"b"`, `(1 "a\"b")`, `()`,
   `nil`, `t`, `sym`, `1.5`, `{"k" 1}`, `#<function>`. Of the six characters backslash, quote, newline, tab, return and
   escape it gives `"\\\"\n\t\r\e"`, a text of 14 characters. The string `a`,
   a quote, `b`, a newline, `c` gives the text of 9 characters `"a\"b\nc"`,
   which is also its literal in T-Lisp. `(format nil "~s" (list 1 "a\"b"))`
-  gives `(1 "a\"b")`. The six characters are made in the row by
+  gives `(1 "a\"b")`. The walk stops at a list: `(format nil "~s" (hashmap
+  "k" "a\"b"))` gives `{"k" "a"b"}`. The six characters are made in the row by
   `string-append` from a variable that holds a backslash, because the reader
   of `main` does not read `\\` back (section 2).
 - **S-4 `~d`.** `42` gives `42`, `-7` gives `-7`, `0` gives `0`, `3.0` gives
   `3`, `3.7` gives `3.7`, `-3.7` gives `-3.7`, `"a"` gives `a`, `nil` gives
   `nil`, `(list 1 2)` gives `(1 2)`. `9007199254740992` is written as it
   is, and `(* 1.0 10000000000000000000000)` gives `1e+22` (3.2).
+  `(string-to-number "Infinity")` gives `Infinity` and `-0.0` gives `0`.
 - **S-5 `~%` and `~~`.** `(format nil "a~%b")` gives a newline between `a`
   and `b`; `(format nil "~%")` gives a string of one character;
   `(format nil "~~x~~" 1)` gives `~x~`; `(format nil "~%~~%~a" 7)` gives a
   newline, a tilde, `%`, a newline and `7`.
 - **S-6 The case.** `(format nil "~A ~S ~D" "a" "b" 3)` gives `a "b" 3`.
 - **S-7 The errors.** Each line of the table of 3.4 gives an error with that
-  message, one row a call; the three arity errors are in the row of S-1.
+  message, one row a call. `(format)` and `(format nil)` are in the row of
+  S-1, and `(format 1)` in the row of S-7, where it comes before the two
+  checks.
 - **S-8 The arguments left over.** `(format nil "~a" 1 2 3)` gives `1`,
   `(format nil "abc" 1)` gives `abc` and `(format nil "~~" 1)` gives `~`.
 - **S-9 The destination `t`.** In process `(format t "~a: ~d~%" "x" 3)` gives
@@ -299,28 +339,29 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
 - **S-12 The primitive.** The standalone has `prin1-to-string`.
   `(prin1-to-string 42)` gives `42`; of the six characters of S-3 it gives
   the same text of 14 characters; `(prin1-to-string (list "a" 2))` gives
-  `("a" 2)`; `(prin1-to-string '())` gives `()`. It takes one argument: none
+  `("a" 2)`; `(prin1-to-string '())` gives `()`; `(prin1-to-string (hashmap
+  "k" "a\"b"))` gives `{"k" "a"b"}`. It takes one argument: none
   and two are errors. `(doc 'prin1-to-string)` gives `prin1-to-string` alone
   on its first line and a docstring that holds the word `escaped`.
 - **S-13 The docstring of `format`.** `(doc 'format)` gives `format
   (destination control-string &rest args)` on its first line and a text that
-  names the five directives on the lines after; it says of each destination
-  what the function gives, and that the `format` of the editor reads `%s`,
-  `%d` and `%%`.
+  names the five directives on the lines after; it says of `nil` (with the
+  empty list) and of `t` what the function gives, and that the `format` of
+  the editor reads `%s`, `%d` and `%%`.
 - **S-14 The reach.** In the standalone a `defmodule` calls `format`, and so
   does a script run by the entry point (`tlisp script.tlisp hello` writes
   `hello "b" 3` and a newline). `format` and `prin1-to-string` are bound in
   the environment of the builtins (`interpreter.builtinsEnv.bindings`), not
   in the global one.
-- **S-15 The `format` of the editor.** After the library file is loaded (it
-  is, when an `Editor` is made): `(format "%s-%d" "a" 2)` gives `"a-2"`,
+- **S-15 The `format` of the editor.** After the library is loaded (it is,
+  when an `Editor` is made): `(format "%s-%d" "a" 2)` gives `"a-2"`,
   `(format "~~x~~" 1)` gives `"~~x~~"`, `(format "~a" 1)` gives `"~a"`,
   `(format "100%%")` gives `"100%"`. The editor answers `Undefined symbol:
-  prin1-to-string`, and `format--aesthetic` is in none of its two
-  environments.
-- **S-16 The library file and its loading.** (a) Loaded into a
-  `TLispInterpreterImpl`, the file on disk binds no name in the environment
-  of the builtins and none in the global one. (b) Its text is a comment:
+  prin1-to-string`, and `format--aesthetic` and `format--decimal` are in
+  neither of its two environments.
+- **S-16 The library and its loading.** (a) Loaded into a
+  `TLispInterpreterImpl`, the library binds no name in the environment of
+  the builtins and none in the global one. (b) Its text is a comment:
   every line begins with `;;`, and the word `defmodule` is not in it.
   (c) The editor loads it: an `Editor` made calls `loadTlispLibrary` once,
   with its own interpreter (a spy on the loader, which still calls the real
@@ -329,8 +370,10 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   throws an error that names the text and the message. (f) A text that
   evaluates defines in the environment of the builtins, not in the global
   one: its function and its macro are called from the top level and from a
-  `defmodule`. (c) and (d) say that each profile loads the file; (f) says
-  what rows 3 to 6 can count on when they put their names in it.
+  `defmodule`, and the function has its definition at
+  `<embedded:zz-434-text>`. (c) and (d) say that each profile loads the
+  text; (f) says what rows 3 to 6 can count on when they put their names in
+  it.
 - **S-17 The binary needs no asset.** The script `build:tlisp` of
   `package.json` names no `--asset`; no assertion of the row touches the
   binary, which the live proof of step g sees. The text of `format` is a string of
@@ -339,11 +382,17 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
 - **S-18 The manual.** `docs/tmax/tlisp.texinfo` has
   `@deffn Function format destination control-string &rest args` and
   `@deffn Function prin1-to-string object`, each once, in the chapter
-  "Standalone Runtime"; the entry of `lambda` says `&optional` and `&rest`,
-  and the entry of `defun` is not changed (its page is the design of RFC-052,
-  which S-2 and S-3 of #428 record). `tlisp.info` has `-- Function: format destination control-string &rest
-  args` and `-- Function: prin1-to-string object` between its node
-  "Standalone Runtime" and its node "Module System".
+  "Standalone Runtime"; the section says that the destination `t`, the empty
+  list, `&rest` and the name `prin1-to-string` are built and not decided,
+  and that a backslash written as two does not read back; the entry of
+  `lambda` says `&optional` and `&rest`, and the entry of `defun` is not
+  changed (its page is the design of RFC-052, which S-2 and S-3 of #428
+  record). The five lines the entry of `lambda` gains move the line numbers
+  of the page of `helpgrep-run defun`, which the row of S-8 of #428 compares
+  without its line numbers. `tlisp.info` has `-- Function: format
+  destination control-string &rest args` and `-- Function: prin1-to-string
+  object` between its node "Standalone Runtime" and its node "Module
+  System".
 - **S-19 The text that is not ASCII.** `(format nil "~aé😀~a" 1 2)` gives
   `1é😀2`, `(format nil "~a😀" "a")` gives `a😀` and `(format nil "😀~a" 1)`
   gives `😀1`: past the last character the loop reads the empty string and
@@ -360,11 +409,18 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   (d) Without `&rest` the arity error is the one of `main`, on both paths of
   the evaluator. (e) The asynchronous path binds `&rest` like the
   synchronous one: a lambda and a `defun` called in the position of the
-  operator on `executeAsync`, with arguments, with none, and with one
-  missing. (`funcall` is a builtin: it calls the synchronous value of the
-  function, and reaches only that path.) (f) The editor shares the evaluator: a `defun` with
-  `&rest` there takes its arguments, and the `defun` of the tree is written
-  with `&rest`.
+  operator on `executeAsync`, with arguments, and each with one missing.
+  (`funcall` is a builtin: it calls the synchronous value of the
+  function, and reaches only that path.) (f) The editor shares the
+  evaluator: a `defun` with `&rest` there takes its arguments; the row reads
+  the text of the `defun` of the tree, and (g) calls it. (g) The doors of
+  `&rest`: a tail call through a function with `&rest`, three times and
+  100,000 times; `format` by `funcall` and by `apply`; a `defun` with
+  `&rest`, a docstring and `(interactive)` called and read by `doc`; `&body`
+  is the name of a parameter; and the `defun` of the tree
+  (`fikra-backend-call`), evaluated as its file writes it beside a stand-in
+  for each function it names: `"start-turn"` hands `"hello"` to
+  `fikra-backend-start-turn` and `"abort"` calls `fikra-backend-abort`.
 
 ## 5. Open (proposals; nothing here is decided)
 
@@ -390,7 +446,8 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   This row adds no name to the editor.
 6. **`~s` and `print` differ on a string.** `~s` writes `"a\"b"`, which the
   reader reads back; `print` writes `"a"b"`, which it does not. `print`
-  escapes nothing on `main` today. Not filed, not changed.
+  escapes nothing on `main` today. Not filed, not changed. (A backslash
+  written as two does not read back as one: section 6.)
 7. **The helpers `format--aesthetic` and `format--decimal`** are names of
   the standalone that CL does not have. They are internal (a double dash);
   `apropos` lists them.
@@ -400,8 +457,17 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   builds it because `format` needs the signature of CL and no other form of
   the function is possible (`decisions.md`, point 11). It is a change to the
   evaluator, which the editor shares, and the user did not ask for it. It
-  changes one `defun` of the tree, `fikra-backend-call`, from a function of
-  three required parameters into the function its body was written for.
+  changes the `defun` of the tree `fikra-backend-call`, from a function of
+  three required parameters into the function its body was written for, and
+  every `defun` of a user's configuration that is written with `&rest`.
+10. **`~s` and `~d` differ from CL at two points, and no `formatter`.**
+  `~d` gives `3` for `3.0` (3.2, S-4), where CL writes `3.0` in `~a` (CLHS
+  22.3.2.2): T-Lisp has one kind of number, and a number that equals its
+  floor is written without a point. `~s` and `prin1-to-string` write a
+  newline, a tab, a return and the escape character after a backslash (3.3):
+  the six escapes of the reader of T-Lisp, where CL writes those four as
+  they are. A control string that is a function (the `formatter` of CL) is
+  not accepted (3.1).
 
 ## 6. Seen on the way (not filed, not changed)
 
@@ -425,4 +491,11 @@ Each criterion is one row or more of `test/unit/format-434.test.ts` or
   a string. The messages of 3.4 are seen that way.
 - `if` takes one form after its condition and one else, and a clause of
   `cond` has exactly two elements: neither holds two forms (`progn` does).
+- The `chat` branch of `fikra-backend-call` (`(cdr (car (last messages)))`)
+  stops on `cdr requires a list argument` when it is called with a list of
+  two messages (`measure-17.log`): its body reads `last` as CL's. Before
+  this row the function could not be called with two arguments at all. Not
+  changed.
+- The cost of the loop of `format` grows with the square of the length of
+  the control string (3.2). Not changed.
 - On `main` the REPL on a pipe reads the first line only (#433 saw it).
