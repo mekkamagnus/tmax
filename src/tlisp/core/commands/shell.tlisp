@@ -28,8 +28,8 @@ Keys go to the PTY. Press C-\\ to return to the editor."
 
 (defun shell-active-terminal-id ()
   "The active terminal id (nil when not in terminal mode) — TS-side hook for
-the render/resize wiring (#201). shell.tlisp owns the defvar; boundp is not
-a builtin here, so TS must call this instead of reading the variable."
+the render/resize wiring (#201). shell.tlisp owns the defvar; boundp was not
+a builtin at #201, so TS calls this instead of reading the variable."
   *active-terminal*)
 
 (defun shell-mode-active-p ()

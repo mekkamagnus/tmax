@@ -903,21 +903,26 @@ environment.
 
 @deffn Function intern string
 Give the symbol whose name is @var{string}.  Two calls with the same
-string give the same symbol, the one a source writes under that name
-(the names @code{nil} and @code{t} excepted: a source reads them as the
-values @code{nil} and @code{t}).  The string may be empty: the symbol
-then has an empty name.  It takes one argument and no package.
+string give the same symbol.  A source that writes the whole string as
+one symbol gives the same symbol (the names @code{nil} and @code{t}
+excepted: a source reads them as the values @code{nil} and @code{t}).
+Any string is taken, an empty one too: the name of the symbol need not
+read back as that symbol.  It takes one argument and no package.
 @end deffn
 
 @deffn Function gensym @r{[}prefix@r{]}
 Give a symbol whose name is @code{#:G} and the number of the call for no
 argument, @var{prefix} and that number for a string.  The number is 1 at
 the first call in an interpreter and grows by one at each call that is
-accepted.  The name is the prefix and the number with nothing between
-them: a prefix @code{x1} at the first call and the prefix @code{x} at
-the eleventh give one name, @code{#:x11}, and so one symbol.
-@var{prefix} must be a string; another value is an error, and it uses no
-number.
+accepted.  No call gives a name an earlier call of the same interpreter
+made: the name is the prefix and the number with nothing between them,
+and when they give a name that was made before (a prefix @code{x1} at
+the first call and the prefix @code{x} at the eleventh give both
+@code{x11}), the name gains a @code{#} at its end, as many as needed.
+The symbol is not uninterned as in Common Lisp: a symbol of the same
+name made by @code{intern}, or written in a source when that name reads
+as one symbol, is the same symbol.  @var{prefix} must be a string;
+another value is an error, and it uses no number.
 @end deffn
 
 @deffn Function boundp symbol
@@ -950,9 +955,11 @@ The value is the one the name has in the global scope.  A name that a
 module exports and defines is seen: by its qualified name, under an
 alias the module was imported with, and by its short name when one
 module only exports it.  An export that the module declares and does not
-define is bound nowhere.  When a module does not export a name, or two
-modules export one short name, that name has only the value, if any,
-that the environments bind to it.  A keyword is bound to itself.  A
+define is bound nowhere.  A name imported selectively is seen by its
+short name, before a definition of the global scope under that name.
+When a module does not export a name, or two modules export one short
+name, that name has only the value, if any, that the environments bind
+to it.  A keyword is bound to itself.  A
 binding that a @code{let} or a function makes around the call is not
 seen.  A question that finds nothing is an answer and leaves no error
 behind: @code{tlisp-last-error} stays as it was.
@@ -961,8 +968,9 @@ Common Lisp differs on the points that follow (measured on sbcl 2.5.2).
 Its @code{gensym} gives an uninterned symbol, whose number starts where
 the image is and not at 1; here a symbol is its name, so
 @code{(intern "#:G1")} and a source that writes @code{#:G1} give the same
-symbol as the first call of @code{gensym}, and two prefixes can give one
-symbol.  Its @code{gensym} takes an integer too: @code{(gensym 5)} gives
+symbol as the first call of @code{gensym}.  Two of its prefixes can give
+one name there too, and it gives two symbols; here the second name gains
+a @code{#}.  Its @code{gensym} takes an integer too: @code{(gensym 5)} gives
 @code{#:G5} there; here the prefix must be a string.  Its @code{intern}
 takes a package as a second argument; here it takes one argument.  It
 keeps a function out of @code{boundp}, and its @code{fboundp} gives true
@@ -977,7 +985,8 @@ two symbols there.  It signals two conditions of its own,
 errors are of the kind @code{RuntimeError}, and a handler of
 @code{condition-case} catches them as @code{error}.
 The six names in the editor, the counter that starts at 1, the name
-@code{#:x1} for a prefix @code{"x"}, a macro and @code{if} without a
+@code{#:x1} for a prefix @code{"x"}, the @code{#} at the end of a name
+made before, a macro and @code{if} without a
 function, and the global scope alone are built and not decided.
 
 @section Code as Data

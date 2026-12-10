@@ -719,6 +719,21 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           // the page of a definition a module holds (`page` makes the line of the file anonymous: `<line>`)
           expect(text).toMatch(/^— Source —  commands\/describe\.tlisp:<line>$/m);
           sameAsMain = withoutSourceSection(text.split("\n")).join("\n") === withoutSourceSection(MAIN_PAGE(label).split("\n")).join("\n");
+        } else if (label === "apropos-documentation-run terminal") {
+          // SPEC-436: the docstring of shell-active-terminal-id said that boundp is not a builtin; #436 made it one,
+          // and the sentence was corrected in shell.tlisp. Without the row of that function the page is the record; the
+          // row is read apart: its first line is the one of the record, and its last line is the corrected sentence
+          const row = "[shell-active-terminal-id]";
+          const live = text.split("\n");
+          const record = MAIN_PAGE(label).split("\n");
+          expect(withoutRows(live, [row]).join("\n")).toBe(withoutRows(record, [row]).join("\n"));
+          const at = live.findIndex((line) => isRowOf(line, row));
+          const atRecord = record.findIndex((line) => isRowOf(line, row));
+          expect({ header: live[at], firstLine: live[at + 1], sameFirstLine: live[at + 1] === record[atRecord + 1] }).toEqual({ header: `${row}  (function)`, firstLine: record[atRecord + 1], sameFirstLine: true });
+          expect(live.slice(at, at + 5).join("\n")).not.toContain("boundp is not");
+          expect(live[at + 2]).toContain("boundp was not");
+          expect(live[at + 3]).toBe("a builtin at #201, so TS calls this instead of reading the variable.");
+          sameAsMain = true;
         }
         (sameAsMain ? same : changed).push(label);
       }

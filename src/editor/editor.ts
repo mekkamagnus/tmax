@@ -214,7 +214,7 @@ export class Editor {
   private cachedTerminalId: string | undefined;
 
   /** #201: the active shell-mode terminal id (shell.tlisp's exported getter —
-   *  boundp is not a builtin, so the defvar can't be read inline from TS). */
+   *  boundp was not a builtin at #201, so TS does not read the defvar inline). */
   private activeTerminalId(): string | undefined {
     if (this.model.mode !== "terminal") {
       this.cachedTerminalId = undefined;

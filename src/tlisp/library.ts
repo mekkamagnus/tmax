@@ -49,21 +49,27 @@ error, and not a loop without end."
             (setq again nil))))
     current))
 
-;; The counter of gensym is a closure: a variable of this file made by defvar would be a variable
-;; of every code of both profiles. It starts at 0 when the file is evaluated, once by interpreter.
-(defvar gensym (let ((counter 0))
+;; The counter of gensym and the names it made are a closure: a variable of this file made by defvar
+;; would be a variable of every code of both profiles. Both start empty when the file is evaluated,
+;; once by interpreter.
+(defvar gensym (let ((counter 0) (made (list)))
   (lambda (&optional (prefix "G"))
     "Give a symbol whose name is #:G and the number of the call for no argument, PREFIX and that
 number for a string. The number is 1 for the first call in an interpreter and grows by one at
-each call that is accepted. The name is the prefix and the number with nothing between them: a
-prefix x1 at the first call and the prefix x at the eleventh give one name, #:x11, and so one
-symbol. The symbol is not uninterned as in Common Lisp: a symbol of the same name made by
-intern, or written in a source, is the same symbol. PREFIX must be a string; another value is
-an error, and it does not use a number."
+each call that is accepted. No call gives a name an earlier call of the same interpreter made:
+when the prefix and the number give a name that was made before (a prefix x1 at the first call
+and the prefix x at the eleventh give both x11), the name gains a # at its end, as many as
+needed. The symbol is not uninterned as in Common Lisp: a symbol of the same name made by
+intern, or written in a source when that name reads as one symbol, is the same symbol. PREFIX
+must be a string; another value is an error, and it does not use a number."
     (if (stringp prefix)
         (progn
           (setq counter (+ counter 1))
-          (intern (string-append "#:" prefix (number-to-string counter))))
+          (let ((name (string-append "#:" prefix (number-to-string counter))))
+            (while (member name made)
+              (setq name (string-append name "#")))
+            (setq made (cons name made))
+            (intern name)))
         (error "gensym requires a string argument")))))
 `;
 
