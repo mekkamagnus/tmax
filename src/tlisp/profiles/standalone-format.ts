@@ -19,7 +19,7 @@ const evalError = (message: string, details?: Record<string, unknown>): AppError
   details,
 });
 
-/** How the tokenizer of the reader writes each of the six characters it escapes in a string. */
+/** The six characters the reader of a string unescapes (`readString` in `tokenizer.ts`), each with the text it is written with here. */
 const ESCAPES: Record<string, string> = {
   "\\": "\\\\",
   '"': '\\"',

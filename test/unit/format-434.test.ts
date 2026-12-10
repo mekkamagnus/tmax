@@ -232,6 +232,8 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(errorOf(interpreter, `(error "%s-%d" "a" 2)`)).toBe("a-2");
     expect(errorOf(interpreter, `(error "%s%%" 100)`)).toBe("100%");
     expect(errorOf(interpreter, `(error "x~a")`)).toContain("x~a");
+    expect(errorOf(interpreter, `(error "a" 2)`)).toBe(`"a" 2`);
+    expect(errorOf(interpreter, `(error "100%%")`)).toBe(`"100%%"`);
     expect(text(interpreter, `(format nil "%s-%d" "a" 2)`)).toBe("%s-%d");
     expect(text(interpreter, `(format nil "100%%" 100)`)).toBe("100%%");
   });
@@ -248,6 +250,8 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
       expect(message(`(error "%s-%d" "a" 2)`)).toBe("a-2");
       expect(message(`(error "%s%%" 100)`)).toBe("100%");
       expect(message(`(error "x~a")`)).toContain("x~a");
+      expect(message(`(error "a" 2)`)).toBe(`"a" 2`);
+      expect(message(`(error "100%%")`)).toBe(`"100%%"`);
     } finally { fixture.dispose(); }
   });
 
@@ -268,11 +272,13 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(errorOf(interpreter, `(prin1-to-string 1 2)`)).toContain("requires exactly 1 argument");
     const doc = text(interpreter, `(doc 'prin1-to-string)`);
     expect(doc.split("\n")[0] ?? "").toBe("prin1-to-string");
-    expect(doc).toContain("escaped");
+    expect(doc).toContain("six characters of a string escaped, in the object and in each element of a list");
+    expect(doc).toContain("a backslash as two");
+    expect(doc).toContain("The format of the standalone writes ~s with it");
     expect(doc).not.toContain("no docstring");
   });
 
-  test("S-13 (doc 'format) gives its signature and a docstring that names the five directives", () => {
+  test("S-13 (doc 'format) gives its signature and a docstring that names the five directives; the docstrings of the two helpers say what they write", () => {
     const { interpreter } = standalone();
     const doc = text(interpreter, `(doc 'format)`);
     expect(doc.split("\n")[0] ?? "").toBe("format (destination control-string &rest args)");
@@ -281,7 +287,17 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(doc).toContain("DESTINATION nil or the empty list gives the text as a string; DESTINATION t writes the text to the standard output and gives nil.");
     expect(doc).toContain("The format of the editor reads %s, %d and %%: this one does not read a percent sign.");
     expect(doc).toContain("no parameter (the 5 of ~5d), no modifier (the @ of ~@d) and no other directive is built.");
+    // the first clause: what ~a writes
+    expect(doc).toContain("~a writes the next argument: a string without its quotes, a list element by element the same way, any other value as print writes it");
     expect(doc).not.toContain("No documentation");
+    const aesthetic = text(interpreter, `(doc 'format--aesthetic)`);
+    expect(aesthetic.split("\n")[0] ?? "").toBe("format--aesthetic (value)");
+    expect(aesthetic).toContain("a string without its quotes");
+    expect(aesthetic).toContain("any other value as print writes it");
+    const decimal = text(interpreter, `(doc 'format--decimal)`);
+    expect(decimal.split("\n")[0] ?? "").toBe("format--decimal (value)");
+    expect(decimal).toContain("a number that is an integer");
+    expect(decimal).toContain("any other value as ~a writes it");
   });
 
   test("S-14 the reach: a module and a script call format; it is bound in the environment of the builtins", () => {
@@ -318,6 +334,20 @@ describe("SPEC-434 S-15: the format of the editor does not change", () => {
     expect(interpreter.globalEnv.bindings.has("format--aesthetic")).toBe(false);
     expect(interpreter.builtinsEnv.bindings.has("format--decimal")).toBe(false);
     expect(interpreter.globalEnv.bindings.has("format--decimal")).toBe(false);
+    // what section 2 of the spec says of that builtin: an argument that is missing gives an empty string,
+    // %d gives the floor of a number and 0 for anything else, one argument at least and a string first
+    expect(executeTlisp(fixture.editor, `(format "%s-%d" "a")`)).toEqual({ type: "string", value: "a-" });
+    expect(executeTlisp(fixture.editor, `(format "%d" 2.7)`)).toEqual({ type: "string", value: "2" });
+    expect(executeTlisp(fixture.editor, `(format "%d" (quote x))`)).toEqual({ type: "string", value: "0" });
+    const message = (expression: string): string => {
+      const result = fixture.editor.getInterpreter().execute(expression);
+      if (Either.isRight(result)) throw new Error(`expected an error, got ${JSON.stringify(result.right)}: ${expression}`);
+      return result.left.message;
+    };
+    expect(message(`(format)`)).toBe("format requires at least 1 argument");
+    expect(message(`(format 1)`)).toBe("format first argument must be a string");
+    // and the builtin is bound in the environment of the builtins of the editor
+    expect(interpreter.builtinsEnv.bindings.get("format")?.type).toBe("function");
   });
 });
 
@@ -358,7 +388,11 @@ describe("SPEC-434 S-17 to S-20: the build, the manual, the text that is not ASC
     // defun is the page of the design of RFC-052, which SPEC-428 records: it does not change
     expect(texinfo).toContain("@code{&optional} begins the parameters that may be left");
     expect(texinfo).toContain("@code{&rest} @var{name}, which comes last, is bound to the list of");
+    // the entry of defun opens as on main and ends with a line that sends to the entry of lambda: S-2 and S-3 of
+    // #428 record that page again
     expect(texinfo).toContain("@deffn Special Form defun name params docstring? body...\nDefine a named function in the current environment.\n@example");
+    expect(texinfo).toContain("Its parameters are those of the @code{lambda} form above.");
+    expect(texinfo).toContain("@code{format--aesthetic} and @code{format--decimal} beside @code{format}.");
     // what the manual says of the proposals and of the backslashes
     expect(texinfo).toContain("in the parameters of a function and the name @code{prin1-to-string} are\nbuilt and not decided; so are an argument that is missing");
     expect(texinfo).toContain("A quote\nwritten @code{\\\"} does read back.");
