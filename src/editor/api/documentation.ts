@@ -484,7 +484,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     category: 'eval',
     signature: '(expand-macro-call form)',
     description: EXPAND_MACRO_CALL_DOCSTRING,
-    examples: ["(expand-macro-call '(when t 1))"],
+    examples: ["(defmacro twice (x) `(progn ,x ,x))", "(expand-macro-call '(twice 1))  ; gives ((progn 1 1))"],
     related: ['macroexpand-1', 'macroexpand'],
     type: 'function'
   },

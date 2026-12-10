@@ -169,7 +169,7 @@ HyperSpec, read on 2026-12-10)
 
 - The three primitives are defined by `registerEvalPrimitives`, called from
   the constructor of `TLispInterpreterImpl` right after its debug
-  primitives (`src/tlisp/interpreter.ts:75`). Each profile builds a
+  primitives. Each profile builds a
   `TLispInterpreterImpl`, so each has them. A module sees them: a lookup
   walks the parents, and the environment of the builtins is the parent of
   the global one.
@@ -252,9 +252,19 @@ HyperSpec, read on 2026-12-10)
 - The form is evaluated as a source is: a macro call in it is expanded, a
   `defun` or a `defmacro` in it defines a name of the global scope, an
   error made in it is signalled.
+- **A `return-from` in the form is not stopped by `eval`.** It is the
+  non-local exit of the evaluator: it returns from the function around the
+  call, whatever name it names, as a `return-from` written in a source
+  does. `(defun f () (eval '(return-from g 7)) 'after)` gives 7 for
+  `(f)`, and `(list 'a (f) 'b)` gives `(a 7 b)`
+  (`probe-round2c-1.log`, ten shapes). Where no function is around the
+  call, it is the error `return-from: 'g' has no enclosing function`. In
+  Common Lisp the same form is an error in every shape (`return for
+  unknown block`, `measure-10-sbcl.log`): under Open, point 13. The row
+  changes no rule of the evaluator.
 - `eval` takes exactly one argument: `eval requires exactly 1 argument`.
 - It is the evaluator of the interpreter (`eval(expr, env?)`, the global
-  environment by default, `src/tlisp/interpreter.ts:269`). The evaluator
+  environment by default). The evaluator
   has two paths, the synchronous one and the asynchronous one; the
   primitive is the same on both (S-12).
 
@@ -276,7 +286,8 @@ form, which are not evaluated.
   The error carries the snapshot of the evaluation with the phase `macro`.
 - It takes exactly one argument. It is the `tryMacroExpansion` of the
   evaluator, run in the phase `macro` of the current evaluation, as the
-  evaluator runs a macro (`interpreter.ts:259`).
+  evaluator runs a macro (the method `expandMacroCall` of the interpreter,
+  which takes the form alone and looks in the global environment).
 - It is not a name of Common Lisp (under Open, point 1).
 
 **`macroexpand-1`** and **`macroexpand`** are two `defun`s of the library
@@ -391,30 +402,36 @@ built again. No line of the section holds the word `defun`.
 
 Each criterion is one or more rows of `test/unit/eval-435.test.ts`, unless
 it says otherwise; S-18 reads two files and no code, and the binary is seen
-by the live proof. The rows that build an item of section 5: S-3 (point
+by the live proof. One row passes on the code of `main` and says why: S-17
+reads the manual and the info file, which the red run does not put back
+(`red-1.log`: 2 pass, 18 fail; the other row that passed there was S-12
+before its answer was written in the row). The rows that build an item of section 5: S-3 (point
 6), S-6 (9), S-7 (1, 8), S-8 and the first S-9 (2; 7 and 8 for S-9), S-10
 (4), S-15 (5). Each of those points is a proposal, marked here once.
 
-- **S-1 The first form as data.** For fourteen texts (`(+ 1 2)`,
-  `(a (b c) d)`, `'(a b)`, `''x`, `()`, `t`, `nil`, `42`, `-7`, a string, a
-  call of a symbol that is not defined, …) `(equal (read-from-string text)
-  'text)` holds. `(read-from-string "42")` gives 42, `"nil"` gives `nil`,
-  and a string with the escape `\n` gives a newline. The head of `'x` is
-  the symbol `quote`; `(eval (read-from-string "'(1 2)"))` gives what
-  `'(1 2)` gives.
+- **S-1 The first form as data.** For fifteen texts (`(+ 1 2)`,
+  `(a (b c) d)`, `'(a b)`, `''x`, `` `(a ,b) ``, `()`, `t`, `nil`, `42`,
+  `-7`, a string, a call of a symbol that is not defined, …)
+  `(equal (read-from-string text) 'text)` holds. `(read-from-string "42")`
+  gives 42, `"nil"` gives `nil`, and a string with the escape `\n` gives
+  a newline. The head of `'x` is the symbol `quote`, and
+  `(eval (read-from-string "'(1 2)"))` gives `(1 2)`.
 - **S-2 The text after the first form.** Seven strings whose first form
   is a list of three elements give a list of three, whatever follows: a second form,
   a list that is not closed, a closing parenthesis, a comment, a string
   that is not closed, an unexpected character. `"42 43"` gives 42.
   `"41 @"` and `"41 \"x"` give 41. `"(+ \"(\" 1) \"x"` gives the list
-  `(+ "(" 1)`: the string `"("` is no list. (The rows read the value and
+  `(+ "(" 1)`: the string `"("` is no list. `'x`, `` `x ``, `,x` and `,@x`,
+  each followed by a text, give the form after them: the head is `quote`,
+  `quasiquote`, `unquote` or `unquote-splicing`. (The rows read the value and
   the absence of an error: that the text after the form is tokenized and
   dropped, not left unread, is said in 3.2.)
 - **S-3 The errors of `read-from-string`.** No argument, two arguments and
   an argument that is not a string are errors with their messages. The
   empty string, spaces and a comment only give `read-from-string: the
   string holds no form`. `"("`, `"(a (b"`, `")"`, `"'"`, an unterminated
-  string in the first form and `"'@"` give the errors of the parser. The
+  string in the first form and `"'@"` give the errors of the parser; `"'"`,
+  `` "`" ``, `","` and `",@"` alone give `Unexpected end of input`. The
   place of a failure of the reader is in the string (line and column, the
   string as the source); a string without a form has no diagnostic.
 - **S-4 `eval` in the global environment.** `(eval (read-from-string "(+
@@ -422,7 +439,9 @@ by the live proof. The rows that build an item of section 5: S-3 (point
   variable is seen (also under a `let` that binds the same name); a
   variable of a `let` around the call is not (`Undefined symbol`). A
   `defun` and a `defmacro` made by `eval` define names of the global scope;
-  a `setq` in a form changes a global variable. A number, a string, `nil`
+  a `setq` in a form changes a global variable. A `return-from` in the
+  form gives 7 from the function around the call and `(a 7 b)` from a
+  function around that one; at the top level it is the error. A number, a string, `nil`
   and `()` give themselves. An error made in the
   form is the error of the form, from a quoted form and from a string.
 - **S-5 The arity of `eval`.** `(eval)` and `(eval 1 2)` give `eval
@@ -444,15 +463,18 @@ by the live proof. The rows that build an item of section 5: S-3 (point
   the error says that its phase is `macro`; no argument and two are
   errors.
 - **S-8 `macroexpand-1`.** It expands once (`(zz-outer 3)` gives
-  `(zz-inner 3)`, not `(* 3 10)`); eight forms that are not macro calls
-  are given as they are; the arguments are not evaluated; the head may come
-  from a variable and the form from a string; `(eval (macroexpand-1 x))`
-  gives the value of the call; an error of the macro and its arity are
-  signalled; its own arity is that of a `defun`.
+  `(zz-inner 3)`, not `(* 3 10)`); ten forms that are not macro calls are
+  given as they are (`nil`, `(when t 1)`, calls of functions, a form built
+  by `list`, …); the arguments are not evaluated; the head may come from a
+  variable and the form from a string; `(eval (macroexpand-1 '(zz-outer 3)))`
+  gives 30; an error of the macro and its arity are signalled; its own
+  arity is that of a `defun`.
 - **S-9 `macroexpand`.** It expands until the head is bound to no macro;
-  seven forms that are not macro calls are given as they are, two of them
-  with a macro call inside; `(eval (macroexpand x))` gives the value of
-  the call; an error of the macro is signalled. A macro whose every
+  nine forms that are not macro calls are given as they are (`nil`,
+  `(if t 1 2)`, …), two of them with a macro call inside; a macro call
+  inside the result is not expanded: `(zz435-outer (zz435-inner 1))` gives
+  `(* (zz435-inner 1) 10)`; `(eval (macroexpand '(zz435-outer 3)))` gives
+  30; an error of the macro is signalled. A macro whose every
   expansion is a call of itself gives `while loop exceeded maximum
   iterations`.
 - **S-9 A macro inside a module.** Inside the module `macroexpand-1` gives
@@ -467,22 +489,24 @@ by the live proof. The rows that build an item of section 5: S-3 (point
   the two functions there and none in the global one. A `defun` of
   `macroexpand-1` and of `eval` in the global scope hides them at the top
   level, and `expand-macro-call` still answers: it is bound in no global
-  scope. In the standalone `(apropos
+  scope. A module defined after those `defun`s still sees the ones of the
+  builtins: its `eval` gives 3 and its `macroexpand-1` the expansion. In
+  the standalone `(apropos
   "macroexpand")` gives the two names and `(apropos "read-from")` gives
   one; a lookup in the global environment finds each of the five.
 - **S-11 The reach.** `funcall`, `apply` and `mapcar` take each of the
-  five names. Two modules call the names, the second each of the five
+  five names: the fifteen cells are read. Two modules call the names, the second each of the five
   itself, the primitive of expansion among them. The entry
   point (`src/tlisp/cli.ts`, a child process) evaluates a form read from a
   string (`-e` prints `3`), expands a macro and prints it, and a script
   evaluates its first argument and prints `42`.
-- **S-12 The asynchronous path.** For sixteen expressions `executeAsync`
+- **S-12 The asynchronous path.** For seventeen expressions `executeAsync`
   and `execute` each give the answer written in the row: a value of each
   of the five names, and an error of each (the message and its place when
   the error has one, or that it has none). The two paths are read against
   that answer, never one against the other: two paths that fail the same
-  way would pass such a comparison (this row passed on the code of `main`
-  before the change, when no name was bound).
+  way would pass such a comparison. The last expression is the
+  `return-from` of 3.3 through `eval`: both paths give 7.
 - **S-13 The docstrings.** `(doc 'name)` gives the docstring of each of
   the five; the first line of each is its signature with its parameter
   (`eval (form)`, `read-from-string (string)`, …); the first sentence of
@@ -571,7 +595,11 @@ theirs):
    where a name of today stands inside another at a hyphen (238 pairs of
    names): the whole name is bracketed, where a part was. One recorded
    line of a page changes with them (4). The issue asks only that the page
-   of `macroexpand-1` be checked.
+   of `macroexpand-1` be checked, and says that the new names are bracketed
+   on every page: `eval` and `macroexpand` hold no hyphen and are never
+   bracketed, as no such name is on `main`, and the page of `macroexpand-1`
+   has no link to the page of `macroexpand`. Nothing is built for a name
+   without a hyphen: a proposal for the user.
 6. **A string that holds no form is an error.** Common Lisp signals
    `END-OF-FILE`; giving `nil` would make `(read-from-string "")` equal to
    `(read-from-string "nil")` (`decisions.md`, point 1).
@@ -604,6 +632,13 @@ theirs):
     asks; the two other scans would change the keys of 13 pages and the
     references of 67: a row of its own. A proposal for the lead: an issue
     of its own.
+13. **A `return-from` in a form given to `eval` returns from the function
+    around the call.** It is the non-local exit of the evaluator, which
+    `eval` does not stop (3.3). In Common Lisp the form is an error in
+    every shape: `return for unknown block` (`measure-10-sbcl.log`).
+    Nothing is built: the rule of a non-local exit is the evaluator's, and
+    a boundary at `eval` would make it differ from the evaluator, which
+    expands a macro without one. A proposal for the user.
 
 ## 6. Seen on the way (not filed, not changed)
 

@@ -739,11 +739,12 @@ has them too.
    The macro is looked up in the global scope: a macro defined inside a
 module is not seen by ‘macroexpand-1’, where the evaluator expands the
 call inside the module.  Common Lisp takes an optional environment as a
-second argument of ‘macroexpand’ and ‘macroexpand-1’, and its
-‘read-from-string’ gives two values, the form and the position after it,
-and takes an optional START and END; none of that is built.  The name
-‘expand-macro-call’ is not a name of Common Lisp.  These points are
-built and not decided.
+second argument of ‘macroexpand’ and ‘macroexpand-1’, which give a
+second value that says whether a macro ran; its ‘read-from-string’ takes
+more than one argument, an optional EOF-ERROR-P, EOF-VALUE, START and
+END, and gives two values, the form and the position after it; none of
+that is built.  The name ‘expand-macro-call’ is not a name of Common
+Lisp.  These points are built and not decided.
 
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
@@ -2428,43 +2429,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System23296
-Node: Tail Call Optimization24079
-Node: Standalone Runtime24761
-Node: Module System30696
-Node: Editor API --- Buffer32150
-Node: Editor API --- Cursor35340
-Node: Editor API --- Text Editing37430
-Node: Editor API --- Search39059
-Node: Editor API --- Visual40797
-Node: Editor API --- Text Objects41979
-Node: Editor API --- Kill Ring43219
-Node: Editor API --- Undo/Redo44076
-Node: Editor API --- Modes44672
-Node: Editor API --- Files45861
-Node: Editor API --- Key Bindings46793
-Node: Editor API --- Modules47159
-Node: Editor API --- Hooks48170
-Node: Editor API --- Loading48960
-Node: Editor API --- Syntax49875
-Node: Editor API --- Major Modes50814
-Node: Editor API --- Minor Modes52270
-Node: Editor API --- Plugins54493
-Node: Editor API --- Windows55462
-Node: Editor API --- Registers56257
-Node: Editor API --- LSP57056
-Node: Editor API --- Navigation59050
-Node: Editor API --- Count Prefix61276
-Node: Editor API --- Dired61729
-Node: Editor API --- Replace62448
-Node: Editor API --- Indent63268
-Node: Editor API --- Miscellaneous63893
-Node: Editor API --- AST65091
-Node: Editor API --- Clipboard67963
-Node: Editor API --- Terminal & Viewport68700
-Node: Editor API --- Browse URL69585
-Node: Testing Framework70369
-Node: Index71294
+Node: Macro System23397
+Node: Tail Call Optimization24180
+Node: Standalone Runtime24862
+Node: Module System30797
+Node: Editor API --- Buffer32251
+Node: Editor API --- Cursor35441
+Node: Editor API --- Text Editing37531
+Node: Editor API --- Search39160
+Node: Editor API --- Visual40898
+Node: Editor API --- Text Objects42080
+Node: Editor API --- Kill Ring43320
+Node: Editor API --- Undo/Redo44177
+Node: Editor API --- Modes44773
+Node: Editor API --- Files45962
+Node: Editor API --- Key Bindings46894
+Node: Editor API --- Modules47260
+Node: Editor API --- Hooks48271
+Node: Editor API --- Loading49061
+Node: Editor API --- Syntax49976
+Node: Editor API --- Major Modes50915
+Node: Editor API --- Minor Modes52371
+Node: Editor API --- Plugins54594
+Node: Editor API --- Windows55563
+Node: Editor API --- Registers56358
+Node: Editor API --- LSP57157
+Node: Editor API --- Navigation59151
+Node: Editor API --- Count Prefix61377
+Node: Editor API --- Dired61830
+Node: Editor API --- Replace62549
+Node: Editor API --- Indent63369
+Node: Editor API --- Miscellaneous63994
+Node: Editor API --- AST65192
+Node: Editor API --- Clipboard68064
+Node: Editor API --- Terminal & Viewport68801
+Node: Editor API --- Browse URL69686
+Node: Testing Framework70470
+Node: Index71395
 
 End Tag Table
 

@@ -243,12 +243,12 @@ export class TLispInterpreterImpl implements TLispInterpreter {
    * whose head is a macro (the primitive `expand-macro-call`, src/tlisp/eval-ops.ts). The
    * arguments are not evaluated, and the body of the macro runs in the phase `macro` of the
    * current evaluation.
+   * The head of the form is looked up in the global environment.
    * @param form - The form
-   * @param env - The environment the head of the form is looked up in (the global environment by default)
    * @returns `macro` with the expansion; `error` with the error made by the body of the macro;
    *   `regular-call` when the form is not a list, is empty, or its head is bound to no macro
    */
-  expandMacroCall(form: TLispValue, env: TLispEnvironment = this.globalEnv): MacroExpansionResult {
+  expandMacroCall(form: TLispValue): MacroExpansionResult {
     if (form.type !== "list") {
       return { kind: "regular-call" };
     }
@@ -257,7 +257,7 @@ export class TLispInterpreterImpl implements TLispInterpreter {
       return { kind: "regular-call" };
     }
     const debugState = this.evaluator.getDebugState();
-    return tryMacroExpansion(env, head, argExprs, (expand) =>
+    return tryMacroExpansion(this.globalEnv, head, argExprs, (expand) =>
       debugState.withPhase(debugState.getCurrentEvaluation(), "macro", expand));
   }
 
