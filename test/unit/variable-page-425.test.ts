@@ -797,7 +797,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         const [label, call] = ["describe-mode (the current mode)", "(describe-mode)"] as const;
         // and the keys s, q and Escape since SPEC-426: their delta is stated exactly (checkKeysOf426), and the
         // rest of the page is compared with the record. SPEC-429: the page shows the docstring of fourteen
-        // commands beside their key; that cut is made first, on the page and on the record
+        // keys beside their key; that cut is made first, on the page and on the record
         const golden = withoutDocstringsOf429(withoutDocstringsOfSpchA(MAIN_PAGE(label).split("\n"), false), false);
         const taken = keysOf426(withoutDocstringsOf429(withoutDocstringsOfSpchA(page(ed, call).split("\n"), true), true));
         const takenGolden = keysOf426(golden);

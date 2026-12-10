@@ -667,7 +667,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 of the 47 pages of the record of main, the 33 pages of the forms, three pages of apropos, the page of helpgrep-run defun change (SPEC-433 added lines to the manual above its matches); the page of help-follow without the Source section SPEC-426 gives it and the page of the current mode without the keys SPEC-426 binds are the record, and each of the other eight is the record", async () => {
+  test("S-8 of the 47 pages of the record of main, the 33 pages of the forms, three pages of apropos, the page of helpgrep-run defun change (SPEC-433 added lines to the manual above its matches); the page of help-follow without the Source section SPEC-426 gives it and the page of the current mode without the keys SPEC-426 binds and without the docstrings SPEC-429 gave its keys are the record, and each of the other eight is the record", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -731,14 +731,15 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     const fixture = await open();
     try {
       const ed = fixture.editor;
-      // SPEC-426: the two commands whose docstring that change wrote again: what it says of a special form and of a
+      // SPEC-426: the two functions whose docstring that change wrote again: what it says of a special form and of a
       // macro is kept (this change), and its source is the definition that runs, which the key s opens
       const of426: [string, string[]][] = [
         ["[describe-function]", [
           "  Show the signature, docstring, the definition that runs with where it is,",
-          "key bindings, references, related, and examples for the named T-Lisp function, special form",
-          "or macro in *Help* (helpful-style rich layout, SPEC-113). NAME is a function-name",
-          "string. In the help buffer, s opens the text that was loaded. M-x discoverable.",
+          "key bindings, references, related, and examples for the named T-Lisp function in *Help*",
+          "(helpful-style rich layout, SPEC-113); for a special form and for a macro, the page of the",
+          "form (RFC-052, 6.5). NAME is a function-name string. In the help buffer, s opens the text",
+          "that was loaded on the page of a function. M-x discoverable.",
         ]],
         ["[describe-to-help]", [
           "  Render TITLE + BODY into the reusable *Help* buffer in help-mode (read-only,",

@@ -146,18 +146,18 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
       executeTlisp(editor, "(cursor-move 0 0)");
       const [first] = languagesOf(editor)[0] as [number];
       const page = rows(frame(editor, false), 100, 30);
-      // line 12 of the page: (defun help-follow ()  — `help-follow` is the defined name; `defun` the keyword
+      // line 11 of the page: (defun help-follow ()  — `help-follow` is the defined name; `defun` the keyword
       expect(line(editor, first)).toBe("(defun help-follow ()");
       expect(codesAt(page[first]!, 1)).toContain(KEYWORD);
       expect(codesAt(page[first]!, 7)).toContain(FUNCTION);
-      // lines 13 and 14: the docstring opens on one and closes on the other
+      // lines 12 and 13: the docstring opens on one and closes on the other
       expect(codesAt(page[first + 1]!, 4)).toContain(STRING);
       expect(codesAt(page[first + 2]!, 10)).toContain(STRING);
-      // line 16: symbol-at-point is called
+      // line 15: symbol-at-point is called
       expect(codesAt(page[first + 4]!, 21)).toContain(FUNCTION);
       expect(line(editor, first + 4)).toContain("symbol-at-point");
       // the lines around the definition: the line of Source (its title bold and its path blue by their faces, SPEC-426), the blank
-      // under it, the next section and its first line (the path is blue by its face, and `function` is blue too: only a string or a
+      // under it, the blank before the next section and the title of that section (the path is blue by its face, and `function` is blue too: only a string or a
       // keyword tells a token here)
       for (const n of [first - 2, first - 1, lastOf(editor) + 1, lastOf(editor) + 2]) expect({ n, codes: codesAt(page[n]!, 0).filter((c) => c === STRING || c === KEYWORD) }).toEqual({ n, codes: [] });
     });
