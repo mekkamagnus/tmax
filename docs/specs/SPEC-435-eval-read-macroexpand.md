@@ -627,11 +627,11 @@ theirs):
    row breaks the page of `json-read-from-string`. It changes every page
    where a name of today stands inside another at a hyphen (238 pairs of
    names): the whole name is bracketed, where a part was. One recorded
-   line of a page changes with them (4). The issue asks only that the page
-   of `macroexpand-1` be checked, and says that the new names are bracketed
-   on every page: `eval` and `macroexpand` hold no hyphen and are never
-   bracketed, as no such name is on `main`, and the page of `macroexpand-1`
-   has no link to the page of `macroexpand`. Nothing is built for a name
+   line of a page changes with them (4). The issue asks that the page of
+   `macroexpand-1` and the page of `json-read-from-string` be checked
+   (3.7), and both are. `eval` and `macroexpand` hold no hyphen and are
+   never bracketed, as no such name is on `main`: the page of
+   `macroexpand-1` has no link to the page of `macroexpand`. Nothing is built for a name
    without a hyphen: taking the rule of the hyphen out would make 72
    more names candidates, among them words of ordinary prose (`error`,
    `message`, `format`, `list`, `print`, `info`, `man`, `shell`, `not`,
