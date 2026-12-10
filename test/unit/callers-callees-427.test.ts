@@ -294,6 +294,14 @@ const PROBES: Record<string, string> = {
   (export p427-calls-shadowed)
   (defun p427-own-fn (x) x)
   (defun p427-calls-shadowed () (concat "x") (string-append "a") (p427-blocked) (p427-own-fn 1)))`,
+  // the name of a builtin, called from a module and from the global scope in the file of that module: the
+  // module environment is a child of the environment of the builtins, not of the global one
+  "p427-gs": `
+(defmodule p427-gs
+  (export p427-calls-builtin)
+  (defun p427-calls-builtin () (concat "a" "b")))
+
+(defun p427-global-calls-concat () "At the global scope, in the file of a module." (concat "a" "b"))`,
   // calls read as the evaluator reads their symbol: aliases, names brought in by an import, and names that
   // only the help can describe (a function another module defines in private), which a call does not reach
   "p427-imp-d": `
@@ -609,6 +617,44 @@ describe("SPEC-427 C-2: help-callees", () => {
       expect((evalRaw(fixture.editor, '(help-callees "p427-entry")') as Triple[]).find((pair) => pair[0] === "p427-by-name")).toEqual(["p427-by-name", null, false]);
       // the callers follow the calls: the function of p427-a is called by the one that asks for it by a string
       expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[0] === "p427-calls-by-string")).toEqual([["p427-calls-by-string", "p427-calls", true]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a function of the user at the global scope, under the name of a builtin: a module that calls the name reaches the builtin, and is no caller of the function of the user; a function of the global scope reaches the user's", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-gs");
+      // before the user writes the name again, both reach the builtin, which the help describes
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-builtin")')).toEqual([["concat", null, true]]);
+      expect(evalRaw(fixture.editor, '(help-callees "p427-global-calls-concat")')).toEqual([["concat", null, true]]);
+      executeTlisp(fixture.editor, '(defun concat (x y) "Written by the user, at the global scope." nil)');
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "concat") "docstring")')).toBe("Written by the user, at the global scope."); // the witness: the help describes the function of the user
+      // the module: its environment is a child of the environment of the builtins, not of the global one, so the call
+      // reaches the builtin, which the help does not describe under that name any more: plain, and no caller
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-builtin")')).toEqual([["concat", null, false]]);
+      // the global scope: the global environment is in the chain of its functions, so the call reaches the user's function
+      expect(evalRaw(fixture.editor, '(help-callees "p427-global-calls-concat")')).toEqual([["concat", null, true]]);
+      const callers = (evalRaw(fixture.editor, '(help-callers "concat")') as Triple[]).filter((pair) => pair[0].startsWith("p427-"));
+      expect(callers).toEqual([["p427-global-calls-concat", null, true]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a callback whose name binds something in the global environment reaches that binding, as funcall reads one: an alias beside an exact global binding does not take its place", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-calls");
+      evalRaw(fixture.editor, '(require-module "p427-a" :as g)');
+      expect(fixture.editor.getInterpreter().globalEnv.moduleImports?.get("g")?.moduleName).toBe("p427-a"); // the witness: the alias is in the global environment
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-global-alias")')).toEqual([["funcall", null, true], ["g/p427-entry", "p427-a", false]]); // the witness: before, the name reaches the export of the alias
+      // a function of the global scope under a name with a slash: the global environment binds it, and funcall reads the
+      // global environment first
+      evalRaw(fixture.editor, '(defun g/p427-entry () "At the global scope, under a name with a slash." nil)');
+      expect(fixture.editor.getInterpreter().globalEnv.bindings.get("g/p427-entry")?.type).toBe("function"); // the witness
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-global-alias")')).toEqual([["funcall", null, true], ["g/p427-entry", null, true]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-entry")') as Triple[]).filter((pair) => pair[0] === "p427-calls-global-alias")).toEqual([]);
+      // a binding that is no function is read the same: the call reaches the number, so it reaches no function
+      evalRaw(fixture.editor, '(defvar g/p427-entry 3 "A number where there was a function.")');
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-global-alias")')).toEqual([["funcall", null, true], ["g/p427-entry", null, false]]);
     } finally { fixture.dispose(); }
   });
 

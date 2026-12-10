@@ -167,6 +167,10 @@ export interface DescribeOpsAccess {
   /** The forms of a revision, through the cache of the parser (RFC-052, 6.4): undefined when its
    *  text does not read. */
   parsedRevision: (revision: SourceRevision) => TLispValue[] | undefined;
+  /** What a name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol
+   *  (RFC-052, 6.4): a public name `module/name`, or, for a bare name, the one module that exports it. The
+   *  global environment is not read here. */
+  resolveExported: (name: string) => ResolvedCallable | undefined;
   /** Snapshot of the visible global variable bindings (name → value). */
   collectVisibleGlobalBindings: () => Map<string, TLispValue>;
   /** The raw global environment (for a single direct `lookup`). */
@@ -455,6 +459,17 @@ export function createDescribeOps(
     return { value: record.env.lookup(imported.symbol) ?? createNil(), moduleName: imported.moduleName };
   };
 
+  /** What the environments above ENV bind under NAME: the environment of the builtins for a function of a
+   *  module, the global environment and the builtins for a function of the global scope. A binding there
+   *  has no module. */
+  const above = (env: TLispEnvironment, name: string): ResolvedCallable | undefined => {
+    for (let scope = env.parent; scope; scope = scope.parent) {
+      const value = scope.bindings.get(name);
+      if (value !== undefined) return { value };
+    }
+    return undefined;
+  };
+
   /** What the calls to NAME in the function FN reach, one a way of calling: a symbol in the head of a
    *  list is read from the environment of FN, as the evaluator reads it; a string given to `funcall` is a
    *  callback, read as `funcall` reads one (`src/tlisp/stdlib.ts`): from the global environment, the public
@@ -465,24 +480,36 @@ export function createDescribeOps(
     const slash = name.indexOf("/");
     const targets: ResolvedCallable[] = [];
     if (fn.heads.includes(name)) {
-      const imported = slash > 0 ? undefined : importedAs(fn.env, name);
+      // as the evaluator reads a symbol in the environment of the function (`evalSymbol`): a public name
+      // `module/name` first; then an import of the chain of that environment; then what the chain binds — the
+      // global environment is in the chain of a function of the global scope only: a module environment is a
+      // child of the environment of the builtins, not of the global one; then, for a bare name, the one
+      // module that exports it
+      const publicName = slash > 0 ? access.resolveExported(name) : undefined;
+      const imported = publicName ? undefined : importedAs(fn.env, name);
       const own = imported ? undefined : fn.env.bindings.get(name);
-      const target = imported
-        ? fromImport(imported)
-        : own !== undefined
-          ? { value: own, moduleName: fn.module }
-          : access.resolveCallable(name) ?? (slash > 0 ? fromImport(importedAs(fn.env, name)) : undefined);
-      targets.push(target ?? { value: createNil() });
+      const target = publicName
+        ?? (imported
+          ? fromImport(imported)
+          : own !== undefined
+            ? { value: own, moduleName: fn.module }
+            : above(fn.env, name) ?? (slash > 0 ? undefined : access.resolveExported(name)))
+        ?? { value: createNil() };
+      targets.push(target);
     }
     if (fn.strings.includes(name)) targets.push(callbackTarget(name));
     return targets;
   };
 
   /** What a callback NAME reaches, as `funcall` reads one from the global environment: the binding of the
-   *  global environment, the public name of a module, the one module that exports it; and, for `alias/name`,
-   *  the export of the module of that alias when the global environment has it — read before the public name
-   *  is kept, as `funcall` reads it. A name that reaches nothing is answered with a value that is nil. */
+   *  global environment first; then the public name of a module, the one module that exports it; and, for
+   *  `alias/name`, the export of the module of that alias when the global environment has it — read before the
+   *  public name is kept, as `funcall` reads it, and only when the global environment binds nothing under the
+   *  name. A name that reaches nothing is answered with a value that is nil. */
   const callbackTarget = (name: string): ResolvedCallable => {
+    // funcall reads the global environment first: when its chain binds the name, that is what the call reaches
+    const global = access.globalEnv.lookup(name);
+    if (global !== undefined) return { value: global };
     const byName = access.resolveCallable(name);
     const byAlias = name.indexOf("/") > 0 ? fromImport(importedAs(access.globalEnv, name)) : undefined;
     return (byAlias && byAlias.value.type !== "nil" ? byAlias : undefined) ?? byName ?? { value: createNil() };
