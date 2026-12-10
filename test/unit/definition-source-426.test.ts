@@ -504,7 +504,10 @@ describe("SPEC-426 D-6: the page of a function", () => {
       "",
       "[help-follow] () — from module editor/commands/describe",
       "",
-      "Describe the symbol at point in *Help* and push onto history.",
+      // the docstring of help-follow: four lines since SPEC-445 (#445)
+      "Describe the symbol at point in *Help* and push onto history. On the page",
+      "of a mode, only a name in brackets is followed: a cell that is no link (the",
+      "name of a minor mode, `Prefix', `Unnamed action') says so.",
       "Bound to RET in help-mode.",
       "",
       "From module: editor/commands/describe",
@@ -704,7 +707,8 @@ describe("SPEC-426 D-8: the key s (decision 1, M10)", () => {
       ["a special form", `(${D}/describe-function "defun")`, "This page has no definition of a function: s opens the text that was loaded"],
       ["a variable", `(${D}/describe-variable "help-buffer-name")`, "This page has no definition of a function: s opens the text that was loaded"],
       ["a key", `(${D}/describe-key "j")`, "This page has no definition of a function: s opens the text that was loaded"],
-      ["a mode", `(${D}/describe-mode "help")`, "This page has no definition of a function: s opens the text that was loaded"],
+      // since SPEC-445 (#445) the page of the mode is the page of the buffer that is current and takes no argument
+      ["a mode", `(${D}/describe-mode)`, "This page has no definition of a function: s opens the text that was loaded"],
       ["apropos", `(${D}/apropos-run "window")`, "This page has no definition of a function: s opens the text that was loaded"],
     ];
     for (const [page, show, message] of pages) {
@@ -764,29 +768,38 @@ describe("SPEC-426 D-8: the key s (decision 1, M10)", () => {
 });
 
 describe("SPEC-426 D-10: the page of a mode has the entries of the keys this spec binds", () => {
-  test("D-10 on the page of the current mode: s, q and Escape for the help-source mode, each with the docstring of its command", async () => {
+  test("D-10 on the page of a mode: s, q and Escape for the help-source mode, each with the first sentence of the docstring of its command (SPEC-445: one row a key that acts)", async () => {
     const ed = await started();
-    executeTlisp(ed, `(${D}/describe-function "help-follow")`); // the page of a mode names the major mode of the buffer shown: *Help*, as in the record of main
-    executeTlisp(ed, `(${D}/describe-mode)`);
-    const lines = helpText(ed).split("\n");
-    /** The entry of a key on the page of a mode, as the page writes it: the key, its command in brackets and the first
-     *  line of the docstring of the command on one line; then the other lines of that docstring. */
-    const entryOf = (key: string, command: string): string[] => {
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`); // the page of a mode names the major mode of the buffer shown: *Help*
+    /** The row of a key on the page of a mode since SPEC-445 (#445): the key, its command in brackets and the first
+     *  sentence of the docstring of the command. Before it the entry was `KEY  →  [(COMMAND)]  ; …` and the whole docstring. */
+    const firstSentence = (text: string): string => { const joined = text.split("\n").map((line) => line.trim()).join(" "); const at = joined.search(/[.!?]( |$)/); return at < 0 ? joined : joined.slice(0, at + 1); };
+    const rowOf = (lines: string[], key: string, command: string): string => {
       const doc = String(evalRaw(ed, `(documentation '${command})`));
       expect(doc).not.toContain("No documentation"); // the witness: the command has a docstring
-      return [`${key}  →  [(${command})]  ; ${doc.split("\n")[0]}`, ...doc.split("\n").slice(1)];
+      const rows = lines.filter((line) => line.startsWith(`  ${key} `) && line.includes(`[${command}]`));
+      expect({ key, command, rows: rows.length }).toEqual({ key, command, rows: 1 }); // one row a key
+      expect({ key, command, sentence: rows[0]!.slice(rows[0]!.indexOf("]") + 5) }).toEqual({ key, command, sentence: firstSentence(doc) });
+      return rows[0]!;
     };
-    for (const [key, command] of [["s", "help-view-source"], ["q", "help-source-bury"], ["Escape", "help-source-bury"]] as const) {
-      const entry = entryOf(key, command);
-      const at = lines.indexOf(entry[0]!);
-      expect({ key, found: at >= 0 }).toEqual({ key, found: true });
-      expect({ key, entry: lines.slice(at, at + entry.length) }).toEqual({ key, entry });
-      // the entry ends where the next key begins: the line after it is the line of another key
-      expect({ key, next: lines[at + entry.length] }).toMatchObject({ key, next: expect.stringMatching(/^\S.*  →  \[/) });
-    }
-    // the keys `s` that were on the page of main are still there: the search of the man page, and the substitute of the normal mode
-    expect(lines.some((l) => l.startsWith("s  →  [(man-search)]  ; "))).toBe(true);
-    expect(lines.some((l) => l.startsWith("s  →  [(progn (vim-delete-char"))).toBe(true);
+    // in *Help* (the major mode help) the key s opens the source; q and Escape are those of the help buffer
+    executeTlisp(ed, `(${D}/describe-mode)`);
+    const help = helpText(ed).split("\n");
+    for (const [key, command] of [["s", "help-view-source"], ["q", "help-bury"], ["Escape", "help-bury"]] as const) rowOf(help, key, command);
+    // the keys `s` of other modes that do not act in a help buffer are on no row (the decision of the user: only the keys that act)
+    expect(help.filter((line) => /\[(man-search|help-source-bury)\]/.test(line))).toEqual([]);
+    expect(help.some((line) => line.startsWith("  s ") && line.includes("vim-delete-char"))).toBe(false);
+    // in the buffer of the source (the major mode help-source; s opens it from the page of a function): the two
+    // keys this spec binds there, q and Escape; the key s there is the substitute of the state, on one row
+    executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+    executeTlisp(ed, "(cursor-move 0 0)");
+    await ed.handleKey("s");
+    expect(evalRaw(ed, "(major-mode-get)")).toBe("help-source");
+    executeTlisp(ed, `(${D}/describe-mode)`);
+    const source = helpText(ed).split("\n");
+    expect(source[0]).toBe("Mode: help-source");
+    for (const [key, command] of [["q", "help-source-bury"], ["Escape", "help-source-bury"]] as const) rowOf(source, key, command);
+    expect(source.filter((line) => line.startsWith("  s "))).toEqual(["  s          Unnamed action    -"]);
   });
 });
 

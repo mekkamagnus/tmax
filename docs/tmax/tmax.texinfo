@@ -824,8 +824,14 @@ A plain @code{:w} (no filename) keeps the mode set when the file was opened.
 @subheading Inspecting the active mode
 @cindex describe-mode
 
-@kbd{SPC h m} (@code{describe-mode}) shows the active major mode, its
-documentation, and its key bindings.
+@kbd{SPC h m} (@code{describe-mode}) shows the page of the mode of the current
+buffer: the major mode with its documentation, each minor mode that is on with
+one sentence on what it does, and one row for each key that acts in the buffer
+--- the key, its command and the first sentence of its documentation --- under
+the heading of the mode or of the editor state that binds it.  @kbd{Enter} on a
+row opens the page of the command.  One line gives the number of the keys the
+other major modes bind, which do not act here; @kbd{v} shows them and hides
+them again.
 
 @node Minor Modes
 @section Minor Modes

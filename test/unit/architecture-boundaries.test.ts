@@ -58,7 +58,9 @@ describe("T-Lisp architecture boundaries", () => {
       "relative-line-numbers-mode",
     ];
 
-    expect(normal).toContain("keymap-ref");
+    // #445: the handler asks the ONE function of the lookup (key-binding-resolve, in keymaps.tlisp);
+    // the keymaps themselves are read there, not in the handler
+    expect(normal).toContain("key-binding-resolve");
     expect(normal).toContain("vim-operator-pending-p");
     for (const token of forbiddenNormalPolicy) {
       expect(normal, token).not.toContain(token);

@@ -669,7 +669,8 @@ v hides them, and a row for each of those keys."
 minor mode that is on has one line; then one row for each key that acts in the
 buffer, under the heading of its level (the major mode, the keymap of the
 buffer, each minor mode that binds keys, the state of the editor), and a line
-with the number of the keys of the other major modes. The rows are what
+with the number of the rows of the other major modes (their keys, which do
+not act here). The rows are what
 key-binding-resolve answers. When the keys of the other modes are shown on the
 page (help-page-mode), they are on the text. The text is what `describe-mode`
 shows in *Help*. Changes no buffer, no mode and no cursor."

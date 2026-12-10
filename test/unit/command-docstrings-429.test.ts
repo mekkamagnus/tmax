@@ -15,7 +15,6 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, minibufferRowText, moveCursor, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { getDocumentation } from "../../src/editor/api/documentation.ts";
-import { KEYS_OF_429, withoutDocstringsOf429 } from "../helpers/help-pages-429.ts";
 
 const MAIN =JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/help-429/callables-of-main.json"), "utf8")) as { commands: string[]; all: string[]; categories: string[] };
 const NONE = "No documentation available";
@@ -40,7 +39,12 @@ const OF_435 = ["eval", "expand-macro-call", "macroexpand", "macroexpand-1", "re
  *  above. With #436, the callables are the 1577: the 1571 and these six, in the order of the list. */
 const OF_436 = ["boundp", "fboundp", "gensym", "intern", "symbol-function", "symbol-value"];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort();
-const ALL = [...MAIN.all, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436].sort();
+/** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
+ *  callables, and eight names enter: the one function of the lookup, the two primitives of the table of the
+ *  key mappings and the functions of the levels. No command of M-x changes (the 252). */
+const GONE_OF_445 = ["describe-binding-line"];
+const OF_445 = ["key-binding-resolve", "key-table-lookup", "key-table-other-modes", "keymap-all-keys", "keymap-bindings-local", "keymap-first-level", "keymap-inner-levels", "minor-mode-levels"];
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -112,33 +116,6 @@ describe("SPEC-429 S-1: the table has an entry for each of the eleven commands",
   });
 });
 
-describe("SPEC-429 the helper of the delta of the page of the current mode (test/helpers/help-pages-429.ts)", () => {
-  const table_ = getDocumentation("undo")!.description;
-  const withUndo = `u  →  [(undo)]  ; ${table_}`;
-  /** The problems the helper names when it refuses a page (the texts of its `problems`), or what it answers. */
-  const of = (lines: string[], documented: boolean, every = true): unknown => {
-    try { return withoutDocstringsOf429(lines, documented, every); }
-    catch (error) { return `REFUSED: ${[...String(error).matchAll(/"[^"]*(?:no entry|entries|bare, without its docstring|with a docstring on the record of main)[^"]*"/g)].filter((m) => !m[0].includes("REFUSED")).map((m) => m[0].slice(1, -1)).join(" | ")}`; }
-  };
-  // a page with two keys that are not of #429 and the entry of `u`: on both codes the same two lines
-  const page = (undoLine: string): string[] => ["SPC h m  →  [(describe-mode)]  ; Show the keys of the current mode.", undoLine, `q  →  [(editor-quit)]  ; ${getDocumentation("editor-quit")!.description}`];
-
-  test("the helper cuts the entry with its docstring on this code and writes it as main did; every key must be there when asked", () => {
-    expect(of(page(withUndo), true, false)).toEqual(page("u  →  [(undo)]"));
-    expect(of(page("u  →  [(undo)]"), false, false)).toEqual(page("u  →  [(undo)]"));
-    // the other thirteen keys are missing: each one is named
-    expect(of([withUndo], true, true)).toBe(`REFUSED: ${KEYS_OF_429.filter(([key]) => key !== "u").map(([key]) => `${key}: no entry`).join(" | ")}`);
-  });
-
-  test("the helper refuses a bare entry on this code, an entry with a docstring on the record of main, and the entry twice; a text it does not name is left as it is", () => {
-    expect(of(page("u  →  [(undo)]"), true, false)).toBe("REFUSED: u: bare, without its docstring");
-    expect(of(page(withUndo), false, false)).toBe("REFUSED: u: with a docstring on the record of main");
-    expect(of(page(withUndo).concat([withUndo]), true, false)).toBe("REFUSED: u: 2 entries");
-    expect(of(page(`u  →  [(undo)]  ; another text`), true, false)).toEqual(page(`u  →  [(undo)]  ; another text`));
-    expect(of(["v  →  [(visual-enter-char-mode)]", "SPC x u  →  [(undo)]  ; nothing of these keys"], true, false)).toEqual(["v  →  [(visual-enter-char-mode)]", "SPC x u  →  [(undo)]  ; nothing of these keys"]); // a page that lists none of the keys: nothing is cut
-  });
-});
-
 describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
@@ -150,7 +127,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, and the names of #426 among them: the 252 commands (the 250 of the record and the two of #426) and the 1577 callables (the 1559 of the record, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435 and the six of #436)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1584 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 and the eight of SPEC-445)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -169,7 +146,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1577 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1584 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
@@ -383,11 +360,10 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
 });
 
 describe("SPEC-429 S-7: the other readers of the table, for each of the eleven", () => {
-  test("S-7 documentation, the page, describe-key-data, describe-mode-data, documentation-get, documentation-search, documentation-by-category, documentation-list; and the page of the current mode shows it beside the key", async () => {
+  test("S-7 documentation, the page, describe-key-data, documentation-get, documentation-search, documentation-by-category, documentation-list; and the page of the mode shows the first sentence beside each key, without asking describe-mode-data (SPEC-445)", async () => {
     const fixture = await createEditorFixture({ initialContent: "" });
     try {
       const ed = fixture.editor;
-      const modeBindings = (evalRaw(ed, '(hashmap-get (describe-mode-data "normal") "bindings")') as string[][]);
       for (const { name, key, category, description } of ELEVEN) {
         expect({ name, key, bound: table(ed, true).find((entry) => entry.name === name)?.bindings.includes(key) }).toEqual({ name, key, bound: true });
         expect({ name, documentation: evalRaw(ed, `(documentation '${name})`) }).toEqual({ name, documentation: description });
@@ -395,9 +371,6 @@ describe("SPEC-429 S-7: the other readers of the table, for each of the eleven",
         const byKey = evalRaw(ed, `(describe-key-data "${key}" "normal")`) as { command: string; docstring: string };
         expect({ name, key, command: byKey?.command }).toEqual({ name, key, command: `(${name})` });
         expect({ name, key, docstring: byKey?.docstring }).toEqual({ name, key, docstring: description });
-        const inMode = modeBindings.filter(([k, command]) => k === key && command === `(${name})`);
-        expect({ name, key, docstrings: [...new Set(inMode.map(([, , , docstring]) => docstring))], count: inMode.length }).toEqual({ name, key, docstrings: [description], count: inMode.length });
-        expect(inMode.length > 0).toBe(true);
         expect({ name, get: String(evalRaw(ed, `(documentation-get "${name}")`)).includes(description) }).toEqual({ name, get: true });
         const bySearch = evalRaw(ed, `(documentation-search "${name}")`) as string[][];
         expect({ name, search: bySearch.some(([n]) => n === name) }).toEqual({ name, search: true });
@@ -406,12 +379,31 @@ describe("SPEC-429 S-7: the other readers of the table, for each of the eleven",
         const listed = evalRaw(ed, "(documentation-list)") as string[][];
         expect({ name, listed: listed.some(([n]) => n === name) }).toEqual({ name, listed: true });
       }
-      expect(modeBindings.length).toBeGreaterThan(0);
-      // the page of the current mode: the description beside each key of the eleven (the one delta of the
-      // pages that the tests of #424, #425 and #428 compare with the record of main)
-      evalRaw(ed, '(progn (editor/commands/describe/describe-mode) (buffer-switch "*Help*"))');
-      const page = (executeTlisp(ed, "(buffer-text)") as { value?: unknown }).value as string;
-      expect(KEYS_OF_429.filter(([key, name]) => !page.split("\n").includes(`${key}  →  [(${name})]  ; ${descriptionOf(name)}`)).map(([, name]) => name)).toEqual([]);
+      // The page of the mode (SPEC-445): one row for each key that acts in the buffer, with the name of the
+      // command in brackets and the first sentence of its description. The eleven keys all act in this
+      // buffer, under the state of the editor. The page asks `documentation` and the primitive of the table
+      // of the keys; it does not ask describe-mode-data any more: that primitive is replaced by one that
+      // counts its calls, and the page is the same.
+      const escaped = (key: string): string => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const firstSentence = (text: string): string => { const at = text.search(/[.!?]( |$)/); return at < 0 ? text : text.slice(0, at + 1); };
+      const lines = (): string[] => String(evalRaw(ed, "(editor/commands/describe/help-mode-text)")).split("\n");
+      const page = lines();
+      expect(page.length).toBeGreaterThan(20); // the witness: the page has its rows
+      for (const { name, key, description } of ELEVEN) {
+        const row = new RegExp(`^  ${escaped(key)} +\\[${name}\\] {4}${escaped(firstSentence(description))}$`);
+        expect({ name, key, rows: page.filter((l) => row.test(l)).length }).toEqual({ name, key, rows: 1 });
+      }
+      const interp = ed.getInterpreter() as unknown as { defineBuiltin: (name: string, f: (args: unknown[]) => unknown) => void };
+      const counted = (name: string): { calls: () => number } => { let calls = 0; interp.defineBuiltin(name, () => { calls++; return null; }); return { calls: () => calls }; };
+      // the page is composed first, then its calls are read (the order of the two matters: a count read
+      // before the call is always zero)
+      const asked = (name: string): { calls: number; same: boolean } => {
+        const counter = counted(name);
+        const text = lines().join("\n");
+        return { calls: counter.calls(), same: text === page.join("\n") };
+      };
+      expect(asked("describe-mode-data")).toEqual({ calls: 0, same: true });
+      expect(asked("key-table-other-modes")).toEqual({ calls: 1, same: false }); // the witness of the replacement: a primitive the page does ask
     } finally { fixture.dispose(); }
   }, 60_000);
 });
