@@ -328,11 +328,13 @@ one key."
 
 ;; The levels, asked in the order of the normal handler. The key is one the
 ;; handler can name, and the beginning of a sequence is a prefix. The state of
-;; the editor is asked through its own keymap (keymap-prefix-own-p, keymap-ref-own):
+;; the editor is asked through its own keymap (keymap-prefix-p, keymap-ref-own):
 ;; no level inner to it knows the key there, so its own answer is the answer of
-;; the chain; the chain itself is linked only for a press, and only where the
-;; handler of main linked it (current-keymap, after the levels inner to the
-;; state and the binding the major mode declares itself did not answer).
+;; the chain (keymap-prefix-p on that keymap alone keeps the rule of the chain:
+;; a binding wins over a prefix of the same keymap); the chain itself is linked
+;; only for a press, and only where the handler of main linked it (current-keymap,
+;; after the levels inner to the state and the binding the major mode declares
+;; itself did not answer).
 (defun key-binding-levels (key press)
   (let* ((inner (keymap-first-level (keymap-inner-levels) key))
             (major (major-mode-get))
@@ -349,7 +351,9 @@ one key."
            (inner (progn (keymap-link-for-press press) inner))
            ;; the binding the major mode declares itself: the handler of main returned here, before it linked the chain
            (own (list "major" major "command" own))
-           ((keymap-prefix-own-p state key) (progn (keymap-link-for-press press) (list "state" (editor-mode) "prefix")))
+           ;; keymap-prefix-p on the keymap of the state alone: a binding of the state wins over a prefix of the
+           ;; state (SPC e is a command and the beginning of SPC e b), as it did in the walk of the chain
+           ((keymap-prefix-p state key) (progn (keymap-link-for-press press) (list "state" (editor-mode) "prefix")))
            ((hashmap-get table "prefix") (progn (keymap-link-for-press press) (list "major" major "prefix")))
            (t (let ((here (keymap-ref-own state key)))
                 (keymap-link-for-press press)
