@@ -179,7 +179,8 @@ each element of a list. A backslash, a double quote, a newline, a tab, a
 return and the escape character are written as `\\`, `\"`, `\n`, `\t`, `\r`
 and `\e`. Any other character of a string is written as it is. A list is
 written element by element the same way. Any other value is written as
-`print` writes it: the walk stops at a list, so a string inside a hashmap
+`print` writes it: the walk goes into a list and stops at any other
+composite value, so a string inside a hashmap
 keeps its quotes (`(hashmap "k" "a\"b")` gives `{"k" "a"b"}`). The six are
 the six of the reader of T-Lisp (`tokenizer.ts`); **they are not the list of
 Common Lisp**: a proposal, section 5, item 10.
@@ -204,7 +205,7 @@ comes from the function and has no quotes.
 | `(format nil 1 2)` | `"format requires a control string"` |
 | `(format 1 "~a" 1)`, `(format "out" "~a" 1)`, `(format 0 "~a" 1)` | `"format: the destination is neither nil, the empty list nor t"` |
 | `(format nil "~a")` | `"format: no argument for ~a"` |
-| `(format nil "~x" 1)`, `(format nil "~5d" 1)`, `(format nil "~@a" 1)` | `"format: unknown directive ~x"` (with the character met) |
+| `(format nil "~x" 1)`, `(format nil "~5d" 1)`, `(format nil "~@a" 1)` | `"format: unknown directive ~x"` (the letter in lower case: `~X` gives `~x` too) |
 | `(format nil "a~")`, `(format nil "~")` | `"format: the control string ends with ~"` |
 | `(format)`, `(format nil)`, `(format 1)` | the arity error of the lambda: `lambda expects at least 2 arguments, got 0` for the first,
 `lambda expects at least 2 arguments, got 1` for the other two |
@@ -257,7 +258,10 @@ comment: 3.7).
    editor name nor `require-module`. The REPL
    (`src/tlisp/repl.ts`) makes its interpreter by
    `createStandaloneInterpreter`: `format` is bound there too (by reading;
-   no row: on a pipe the REPL does not end, section 6).
+   no row: on a pipe the REPL does not end, section 6). Both texts are
+   evaluated in the scope current where the interpreter is made (`execute`
+   is given no scope): nothing at this row, since the library holds no
+   form.
    If the text does not evaluate, the load
    throws an error that names the text and the message, as the loading of
    TRT does.
@@ -347,8 +351,11 @@ on the code of `main` too (the red log says 4 pass).
   escape it gives `"\\\"\n\t\r\e"`, a text of 14 characters. The string `a`,
   a quote, `b`, a newline, `c` gives the text of 9 characters `"a\"b\nc"`,
   which is also its literal in T-Lisp. `(format nil "~s" (list 1 "a\"b"))`
-  gives `(1 "a\"b")`. The walk stops at a list: `(format nil "~s" (hashmap
-  "k" "a\"b"))` gives `{"k" "a"b"}`. The six characters are made in the row by
+  gives `(1 "a\"b")`. The walk goes into a list and stops at a hashmap:
+  `(format nil "~s" (hashmap
+  "k" "a\"b"))` gives `{"k" "a"b"}`.
+  `(format nil "~X" 1)` gives the error of `~x`: the letter of the message is in
+  lower case. The six characters are made in the row by
   `string-append` from a variable that holds a backslash, because the reader
   of `main` does not read `\\` back (section 2).
 - **S-4 `~d`.** `42` gives `42`, `-7` gives `-7`, `0` gives `0`, `3.0` gives
@@ -459,8 +466,9 @@ on the code of `main` too (the red log says 4 pass).
   `-- Function: prin1-to-string object` between its node "Standalone
   Runtime" and its node "Module System". It is rebuilt with the makeinfo
   7.3 that made the file of `main`; its diff is wide because the tag table
-  now holds line numbers of four digits, and the tool pads and wraps every
-  entry: the content of the rest is the same.
+  went from line numbers of one digit to two (`(line 71)`), and the tool
+  pads and wraps every entry: outside the tag table the diff holds the
+  entry of `lambda`, the line of `defun` and the new section only.
 - **S-19 The text that is not ASCII.** `(format nil "~aé😀~a" 1 2)` gives
   `1é😀2`, `(format nil "~a😀" "a")` gives `a😀` and `(format nil "😀~a" 1)`
   gives `😀1`: past the last character the loop reads the empty string and
@@ -523,8 +531,10 @@ on the code of `main` too (the red log says 4 pass).
 7. **The helpers `format--aesthetic` and `format--decimal`** are names of
   the standalone that CL does not have. They are internal (a double dash);
   `apropos` lists them.
-8. **The library file is empty at this row.** What goes in it is written in
-  the issues #435 to #438, not here.
+8. **What goes into the library file.** The file and its loading in each
+  profile are what section 1 says the row needs, and are built. The file is
+  empty at this row; what goes into it is written in the issues #435 to
+  #438, not here, and is not decided by this spec.
 9. **`&rest` works in `defun` and `lambda`, in both profiles.** The row
   builds it because `format` needs the signature of CL and no other form of
   the function is possible (`decisions.md`, point 11). It is a change to the

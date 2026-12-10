@@ -140,7 +140,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(text(interpreter, `(format nil "~s" 1.5)`)).toBe("1.5");
     expect(text(interpreter, `(format nil "~s" (hashmap "k" 1))`)).toBe('{"k" 1}');
     expect(text(interpreter, `(format nil "~s" (lambda (x) x))`)).toBe("#<function>");
-    // the walk stops at a list: a string inside a hashmap is written as print writes it, quotes and all
+    // the walk goes into a list and stops at a hashmap: a string inside one is written as print writes it, quotes and all
     expect(text(interpreter, String.raw`(format nil "~s" (hashmap "k" "a\"b"))`)).toBe(String.raw`{"k" "a"b"}`);
     expect(text(interpreter, String.raw`(format nil "~s" (list (hashmap "k" "a\"b")))`)).toBe(String.raw`({"k" "a"b"})`);
     // the backslash comes from the variable, not from the source: the reader unescapes a string twice on main
@@ -194,6 +194,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(errorOf(interpreter, `(format nil "~d")`)).toBe(said("format: no argument for ~d"));
     expect(errorOf(interpreter, `(format nil "~a~a" 1)`)).toBe(said("format: no argument for ~a"));
     expect(errorOf(interpreter, `(format nil "~x" 1)`)).toBe(said("format: unknown directive ~x"));
+    expect(errorOf(interpreter, `(format nil "~X" 1)`)).toBe(said("format: unknown directive ~x"));
     expect(errorOf(interpreter, `(format nil "~5d" 1)`)).toBe(said("format: unknown directive ~5"));
     expect(errorOf(interpreter, `(format nil "~@a" 1)`)).toBe(said("format: unknown directive ~@"));
     expect(errorOf(interpreter, `(format nil "~:a" 1)`)).toBe(said("format: unknown directive ~:"));
@@ -384,8 +385,7 @@ describe("SPEC-434 S-17 to S-20: the build, the manual, the text that is not ASC
     expect(infoEnd).toBeGreaterThan(infoStart);
     expect(info.slice(infoStart, infoEnd)).toContain("-- Function: format destination control-string &rest args");
     expect(info.slice(infoStart, infoEnd)).toContain("-- Function: prin1-to-string object");
-    // and the parameters are said in the entry of lambda, where the language is documented; the entry of
-    // defun is the page of the design of RFC-052, which SPEC-428 records: it does not change
+    // and the parameters are said in the entry of lambda, where the language is documented
     expect(texinfo).toContain("@code{&optional} begins the parameters that may be left");
     expect(texinfo).toContain("@code{&rest} @var{name}, which comes last, is bound to the list of");
     // the entry of defun opens as on main and ends with a line that sends to the entry of lambda: S-2 and S-3 of
