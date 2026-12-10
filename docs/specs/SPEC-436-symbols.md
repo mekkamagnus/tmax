@@ -391,7 +391,7 @@ in the manual.
   the six (S-21). Whether a recorded page is the record is read by the
   recorded tests that compare pages with their record
   (`special-forms-428`, `help-text-424`, `variable-page-425`, `eval-435`);
-  they pass on the head (the run of the eight files, `green-final.log`). The price of the absent words is a sentence of
+  they pass on the head (the run of the nine files, `green-final-2.log`). The price of the absent words is a sentence of
   `fboundp` that says "the evaluator runs if itself" where "a special form"
   would be plainer.
 
