@@ -105,8 +105,9 @@ async function settle(ed: Editor): Promise<void> {
   ed.spacePressed = false;
 }
 /** Press KEY (a key as a level spells it, a sequence of keys) through the handler: what the handler
- *  asked the editor to run, and the prefix it holds after the press; then nothing is left pending. */
-async function press(ed: Editor, calls: string[], key: string): Promise<{ asked: string[]; prefix: string }> {
+ *  asked the editor to run, the prefix it holds and the line of status after the press; then
+ *  nothing is left pending. */
+async function press(ed: Editor, calls: string[], key: string): Promise<{ asked: string[]; prefix: string; status: string }> {
   const before = calls.length;
   for (const part of key === " " ? [key] : key.split(" ")) await ed.handleKey(part);
   const asked = calls.slice(before);
@@ -344,7 +345,7 @@ describe("SPEC-445: the handler asks the one function", () => {
   test("C3 the keys of no row: a digit alone feeds the count; C-g and Escape with nothing pending ask for no command", async () => {
     const ed = await open("markdown, a minor mode and a keymap of the buffer");
     const calls = record(ed);
-    expect([null, false]).toContain(ev(ed, "(vim-count-active-p)"));
+    expect(ev(ed, "(vim-count-active-p)") === null || ev(ed, "(vim-count-active-p)") === false).toBe(true);
     // pressed by hand: the settle of a press clears what is pending, the count too
     await ed.handleKey("5");
     expect({ asked: calls, count: ev(ed, "(vim-count-active-p)") }).toEqual({ asked: [], count: true });
@@ -352,7 +353,7 @@ describe("SPEC-445: the handler asks the one function", () => {
     expect((await press(ed, calls, "C-g")).asked).toEqual([]);
     expect((await press(ed, calls, "Escape")).asked).toEqual([]);
     // and 0, a key of the state, is asked for when no count is being typed
-    expect((await press(ed, calls, "0")).asked).toEqual([resolve(ed, "0")?.[3]]);
+    expect((await press(ed, calls, "0")).asked).toEqual([String(resolve(ed, "0")![3])]);
   });
 
   test("C3 C-g: the keymap of the buffer binds it; a minor mode binds it and the buffer has no keymap; nothing binds it", async () => {
@@ -384,7 +385,7 @@ describe("SPEC-445: the handler asks the one function", () => {
     for (let n = 0; n < 3; n++) {
       const answer = resolve(ed, "C-g");
       const pressed = (await press(ed, record(ed), "C-g")).asked;
-      expect(pressed).toEqual(answer?.[2] === "command" ? [answer[3]] : []);
+      expect(pressed).toEqual(answer?.[2] === "command" ? [answer[3]!] : []);
       seen.push(pressed[0] ?? "nothing");
     }
     expect(seen.length).toBe(3);
@@ -439,7 +440,7 @@ describe("SPEC-445 M1: the page is what the one function answers", () => {
       for (const [key, answer] of answers) {
         const rows = page.rows.filter((row) => row.key === key);
         const row = rows[0];
-        if (rows.length !== 1 || row.name !== nameColumn(answer) || row.heading !== headingOf(ed, answer)) wrong.push({ key, answer, rows });
+        if (rows.length !== 1 || !row || row.name !== nameColumn(answer) || row.heading !== headingOf(ed, answer)) wrong.push({ key, answer, rows });
       }
       expect(wrong).toEqual([]);
       expect(page.rows.map((row) => row.key).filter((key) => !answers.has(key))).toEqual([]);
@@ -534,7 +535,8 @@ describe("SPEC-445 M1 and D2: a row", () => {
 });
 
 /** The cells of a row. */
-const pick = (row: Row): Row => ({ key: row.key, name: row.name, description: row.description });
+type Cells = Pick<Row, "key" | "name" | "description">;
+const pick = (row: Row): Cells => ({ key: row.key, name: row.name, description: row.description });
 /** The order of a list of keys (RFC-054, 3.1): a key alone before a sequence; then the spelling. */
 const byKey = (a: string, b: string): number => (a.split(" ").length - b.split(" ").length) || (a < b ? -1 : a > b ? 1 : 0);
 
@@ -556,10 +558,10 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
   test("C8 the title names the major mode, with its docstring", async () => {
     const help = await open("help");
     expect(thePage(help).title).toBe("Mode: help");
-    expect(thePage(help).doc).toBe(ev(help, '(major-mode-description "help")'));
+    expect(thePage(help).doc).toBe(String(ev(help, '(major-mode-description "help")')));
     const md = await open("markdown");
     expect(thePage(md).title).toBe("Mode: markdown");
-    expect(thePage(md).doc).toBe(ev(md, '(major-mode-description "markdown")'));
+    expect(thePage(md).doc).toBe(String(ev(md, '(major-mode-description "markdown")')));
     const fund = await open("fundamental");
     expect(thePage(fund).title).toBe("Mode: fundamental");
   });
