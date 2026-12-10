@@ -362,9 +362,11 @@ describe("#301 the real TUI client across a socket outage", () => {
     expect(rowText(cancelled, ROWS - 2)).toBe(DISCONNECTED);
     expect(ended).toBe(false); // cancel is not quit
     await sleep(200);
+    // The banner is drawn after the mode line (last, so nothing draws over it): the wait is for
+    // the banner itself — a frame read between the two has its mode line and no banner yet.
     const atResize = raw.length;
     tui!.resize(WIDE.cols, WIDE.rows);
-    const resized = await waitForFrame(() => true, "a frame after the resize", 5_000, atResize);
+    const resized = await waitForFrame((f) => rowText(f, WIDE.rows - 2) === DISCONNECTED, "the banner after the resize", 5_000, atResize);
     expect(rowText(resized, WIDE.rows - 2)).toBe(DISCONNECTED);
     tui!.write("q"); // quit
     await waitFor(() => ended, "the client to quit", 8_000);
