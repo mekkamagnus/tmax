@@ -239,41 +239,71 @@ chain). See keymap-inner-lookup for prefixes."
   (let ((local (buffer-keymap (buffer-name))))
     (if (hashmapp local) (hashmap-get local "mode") nil)))
 
-(defun key-binding-resolve (key)
-  "What a press of KEY reaches in the buffer that is current, with nothing
-pending and no macro being recorded (#445; RFC-054, 3.2): the ONE function the
-normal handler and the page of the mode ask. The answer is (WHERE NAME KIND
-ACTION): WHERE is \"buffer\" (the keymap of the buffer), \"minor\" (a minor
-mode), \"major\" (the major mode) or \"state\" (the state of the editor);
-NAME names the level; KIND is \"command\", and ACTION is what the binding
-holds, or \"prefix\", and KEY begins a sequence there. nil when no level
-answers KEY. The levels are asked in the order of the handler: the keymap of
-the buffer and the minor modes (the first that knows KEY decides), the binding
-the major mode declares itself, a prefix, the keymap of the state, the wider
-rows of the major mode. The keys the handler takes before it asks the levels
-are answered as the handler takes them: C-g is read of the keymap of the
+(defun keymap-intercepted-after-first-p (parts)
+  "t when one of PARTS, the keys of a sequence after its first, is Escape or C-g."
+  (if (null parts)
+    nil
+    (if (member (car parts) (list "Escape" "C-g"))
+      t
+      (keymap-intercepted-after-first-p (cdr parts)))))
+
+(defun keymap-sequence-intercepted-p (key)
+  "t when a key of the sequence KEY after its first is Escape or C-g: with a
+prefix pending, the normal handler takes those two keys before it asks the
+levels (it cancels what is pending), so the sequence cannot be typed. KEY alone
+is no sequence: Escape or C-g bound alone is not intercepted."
+  (keymap-intercepted-after-first-p (cdr (string-split key " "))))
+
+(defun keymap-link-for-press (press)
+  "Link the chain of the keymaps (current-keymap) when PRESS is t; answer nil.
+The lookup of a press links the chain where the handler of main linked it. The
+page of the mode and a program ask without PRESS and change nothing."
+  (progn
+    (if press (current-keymap) nil)
+    nil))
+
+(defun key-binding-resolve (key &optional press)
+  "What a press of KEY reaches in the buffer that is current, with the editor
+in its normal state, nothing pending and no macro being recorded (#445;
+RFC-054, 3.2): the ONE function the normal handler and the page of the mode
+ask. In another state of the editor it answers nil for every key: the other
+states have their own dispatch, which this function does not read. The answer
+is (WHERE NAME KIND ACTION): WHERE is \"buffer\" (the keymap of the buffer),
+\"minor\" (a minor mode), \"major\" (the major mode) or \"state\" (the state of
+the editor); NAME names the level; KIND is \"command\", and ACTION is what the
+binding holds, or \"prefix\", and KEY begins a sequence there. nil when no
+level answers KEY. The levels are asked in the order of the handler: the keymap
+of the buffer and the minor modes (the first that knows KEY decides), the
+binding the major mode declares itself, a prefix, the keymap of the state, the
+wider rows of the major mode. The keys the handler takes before it asks the
+levels are answered as the handler takes them: C-g is read of the keymap of the
 buffer alone; Escape is a binding only when the keymap of the buffer, a minor
-mode or the major mode binds it; a digit alone is never a binding. A key the
-handler cannot name (keymap-named-key-p) answers nil. A sequence is asked
+mode or the major mode binds it; a digit 1 to 9 alone is never a binding. A key
+the handler cannot name (keymap-named-key-p) answers nil. A sequence is asked
 whole (\"SPC h f\") or by its beginning (\"SPC h\", a prefix), and a sequence
-acts only when its beginning is a prefix: a row of two keys whose first key is
-bound to nothing and begins no sequence cannot be typed.
-Changes no buffer, no mode and no cursor. It links the parent fields of the
-keymaps of the chain, as current-keymap does: C-g is then read of the keymap
-of the buffer through the chain the last lookup linked."
+acts only when its beginning is a prefix and no key of it after the first is
+Escape or C-g: a row of two keys whose first key is bound to nothing and begins
+no sequence cannot be typed, and one that goes on with Escape cannot either.
+PRESS is t when the normal handler dispatches a press of KEY: then the chain of
+the keymaps is linked where the handler of main linked it, for every answer
+but a binding the major mode declares itself (C-g is then read of the keymap
+of the buffer through the parents that were linked). Without PRESS the function
+changes nothing at all: no buffer, no mode, no cursor, no keymap."
   (cond
-    ;; the handler reads C-g of the keymap of the buffer, through the chain the lookups linked
+    ((not (string= (editor-mode) "normal")) nil)
+    ;; the handler reads C-g of the keymap of the buffer, through the parents linked before
     ((string= key "C-g")
      (let ((here (keymap-ref (buffer-keymap (buffer-name)) key)))
        (if (stringp here) (list "buffer" (keymap-own-name) "command" here) nil)))
     ((keymap-digit-alone-p key) nil)
     ((not (keymap-named-key-p key)) nil)
+    ((keymap-sequence-intercepted-p key) nil)
     (t
      (let ((beginning (keymap-key-beginning key)))
        (if (and beginning
                 (not (key-binding-prefix-p (key-binding-resolve beginning))))
          nil
-         (key-binding-levels key))))))
+         (key-binding-levels key press))))))
 
 (defun key-binding-prefix-p (answer)
   "t when ANSWER, what key-binding-resolve answered, says a prefix."
@@ -297,26 +327,35 @@ one key."
     (if (null prefixes) nil (nth (- (length prefixes) 1) prefixes))))
 
 ;; The levels, asked in the order of the normal handler. The key is one the
-;; handler can name, and the beginning of a sequence is a prefix.
-(defun key-binding-levels (key)
+;; handler can name, and the beginning of a sequence is a prefix. The state of
+;; the editor is asked through its own keymap (keymap-prefix-own-p, keymap-ref-own):
+;; no level inner to it knows the key there, so its own answer is the answer of
+;; the chain; the chain itself is linked only for a press, and only where the
+;; handler of main linked it (current-keymap, after the levels inner to the
+;; state and the binding the major mode declares itself did not answer).
+(defun key-binding-levels (key press)
   (let* ((inner (keymap-first-level (keymap-inner-levels) key))
             (major (major-mode-get))
             (table (key-table-lookup key major))
             (own (hashmap-get table "own"))
-            (here (keymap-ref (current-keymap) key))
             (wide (hashmap-get table "binding"))
+            (state (mode-keymap))
             ;; with nothing pending, Escape is a key of the buffer's keymap or of a mode when one of them BINDS it
             (escape-bound (or (and inner (string= (nth 2 inner) "command")) own)))
        (if (and (string= key "Escape") (not escape-bound))
          nil
          (cond
-           (inner inner)
+           ;; a level inner to the major mode knows the key: the handler of main linked the chain before it ran the key
+           (inner (progn (keymap-link-for-press press) inner))
+           ;; the binding the major mode declares itself: the handler of main returned here, before it linked the chain
            (own (list "major" major "command" own))
-           ((keymap-prefix-p (current-keymap) key) (list "state" (editor-mode) "prefix"))
-           ((hashmap-get table "prefix") (list "major" major "prefix"))
-           ((stringp here) (list "state" (editor-mode) "command" here))
-           (wide (list "major" major "command" wide))
-           (t nil)))))
+           ((keymap-prefix-own-p state key) (progn (keymap-link-for-press press) (list "state" (editor-mode) "prefix")))
+           ((hashmap-get table "prefix") (progn (keymap-link-for-press press) (list "major" major "prefix")))
+           (t (let ((here (keymap-ref-own state key)))
+                (keymap-link-for-press press)
+                (if (stringp here)
+                  (list "state" (editor-mode) "command" here)
+                  (if wide (list "major" major "command" wide) nil))))))))
 
 (defun keymap-key-prefixes (key)
   "The beginnings of KEY that are shorter than KEY: (\"SPC h f\") gives

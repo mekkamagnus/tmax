@@ -453,13 +453,14 @@ Bound to SPC h f. M-x discoverable via this docstring."
 ;; description (RFC-054, 1.1).
 (defvar help-page-mode nil
   "The page of a mode that is shown in *Help*: (MAJOR SHOWN), where MAJOR is
-the major mode of the page, SHOWN t while the keys of the other major modes are
-on the page and nil while they are hidden; nil for every other page. The key v
+the major mode of the page, SHOWN t while the list of the other major modes is
+on the page and nil while it is hidden; nil for every other page. The key v
 of the help mode reads it (RFC-054, 3.1; the decision of the user: one count,
 v shows them).")
-(defvar help-others-title "Keys of other modes that do not act here: "
-  "The start of the last line of the page of a mode: the number of the keys of
-the other major modes, and what v does with them.")
+(defvar help-others-title "Keys of other major modes: "
+  "The start of the last line of the page of a mode: the number of the rows of
+the table of the keys that belong to other major modes, and what v does with
+them.")
 
 (defun help-first-sentence (text)
   "The first sentence of TEXT, or nil when TEXT is nil or empty: the lines
@@ -597,9 +598,11 @@ the docstring of its function (`NAME-mode'); a dash when it has none."
             (minor-mode-list-active))))
 
 (defun help-other-mode-rows (major)
-  "The lines of the keys of the other major modes, for the page of the mode of
-MAJOR: the key, the command in brackets (or `Unnamed action') and the name of
-its mode; sorted by the mode, then by the key."
+  "The lines of the list of the other major modes, for the page of the mode of
+MAJOR: one for each row of the table of the keys whose major mode is another
+one (the key, the command in brackets or `Unnamed action', and the name of its
+mode); sorted by the mode, then by the key. A row is a row of the table: the
+same key and command can act in a buffer of MAJOR by a row of its own."
   (let* ((rows (mapcar (lambda (row) (list (nth 0 row) (nth 1 row) (nth 2 row)))
                        (key-table-other-modes major)))
          (sorted (sort (lambda (a b)
@@ -618,8 +621,8 @@ its mode; sorted by the mode, then by the key."
 
 (defun help-others-count-line (major shown)
   "The line of the count of the page of the mode of MAJOR: the number of the
-rows of the keys of the other major modes, and what v does with them (SHOWN is
-t when they are on the page)."
+rows of the table of the keys that belong to the other major modes, and what v
+does with them (SHOWN is t when they are on the page)."
   (concat help-others-title
           (number-to-string (length (key-table-other-modes major)))
           (if shown "   (v hides them)" "   (v shows them)")))
@@ -649,16 +652,16 @@ and no empty line at the end."
   (help-without-last-blank (help-until-others (string-split text "\n"))))
 
 (defun help-others-hidden (text major)
-  "The page TEXT of the mode of MAJOR with the keys of the other major modes
+  "The page TEXT of the mode of MAJOR with the list of the other major modes
 hidden: TEXT up to its line of the count, an empty line, and that line saying
 that v shows them."
   (concat (string-join "\n" (help-page-before-others text))
           "\n\n" (help-others-count-line major nil)))
 
 (defun help-others-shown (text major)
-  "The page TEXT of the mode of MAJOR with the keys of the other major modes
+  "The page TEXT of the mode of MAJOR with the list of the other major modes
 shown: TEXT up to its line of the count, an empty line, that line saying that
-v hides them, and a row for each of those keys."
+v hides them, and a row for each of the rows of that list."
   (concat (string-join "\n" (help-page-before-others text))
           "\n\n" (help-others-count-line major t) "\n"
           (string-join "\n" (help-other-mode-rows major))))
@@ -669,10 +672,12 @@ v hides them, and a row for each of those keys."
 minor mode that is on has one line; then one row for each key that acts in the
 buffer, under the heading of its level (the major mode, the keymap of the
 buffer, each minor mode that binds keys, the state of the editor), and a line
-with the number of the rows of the other major modes (their keys, which do
-not act here). The rows are what
-key-binding-resolve answers. When the keys of the other modes are shown on the
-page (help-page-mode), they are on the text. The text is what `describe-mode`
+with the number of the rows of the table of the keys that belong to the other
+major modes. The rows are what key-binding-resolve answers, and it answers in
+the normal state of the editor only: with the editor in another state the page
+lists no key and says so (a person reads this page in *Help*, which is always
+in the normal state). When the list of the other major modes is shown on the
+page (help-page-mode), it is on the text. The text is what `describe-mode`
 shows in *Help*. Changes no buffer, no mode and no cursor."
   (let* ((major (major-mode-get))
          (rows (help-mode-answers))
@@ -692,8 +697,11 @@ shows in *Help*. Changes no buffer, no mode and no cursor."
                   ""
                   (concat "— Minor modes —\n" (string-join "\n" minors) "\n\n"))
                 "— Keys that act in this buffer —\n"
+                ;; `null`, not the list itself: an empty list is truthy to `if`
                 (if (null lists)
-                  ""
+                  (if (string= (editor-mode) "normal")
+                    ""
+                    "The keys are listed for the normal state of the editor only.\n\n")
                   (concat (string-join "\n\n" lists) "\n\n"))
                 (help-others-count-line major nil)))))
       (if (and help-page-mode (nth 1 help-page-mode))
@@ -703,8 +711,8 @@ shows in *Help*. Changes no buffer, no mode and no cursor."
 (defun describe-mode ()
   "Show in *Help* the page of the mode of the current buffer: its major mode
 with its docstring, each minor mode that is on, and one row for each key that
-acts in the buffer, by level. Bound to SPC h m. On that page, v shows the keys
-of the other major modes and hides them again."
+acts in the buffer, by level. Bound to SPC h m. On that page, v shows the
+list of the other major modes and hides it again."
   (interactive)
   (setq help-page-mode (list (major-mode-get) nil))
   (help-show-text (help-mode-text) nil nil nil nil help-page-mode))
@@ -823,23 +831,41 @@ Bound to SPC h v. M-x discoverable via this docstring."
 
 ;; ── describe-key ──────────────────────────────────────────────────────
 (defun help-key-text (key)
-  "Return the text of the page of the key KEY: the command it runs in the
-current editor mode and that command's docstring, or that KEY is unbound in
-this mode. KEY is a key string (e.g. \"j\"). The text is what `describe-key`
-shows in *Help*. Changes no buffer, no mode and no cursor."
-  (let ((result (describe-key-data key)))
-    (if (nilp result)
-      (help-page-text
-        (concat "Key: " key)
-        (concat key " is unbound in this mode."))
-      (let ((command (hashmap-get result "command"))
-            (mode (hashmap-get result "mode"))
-            (doc (hashmap-get result "docstring")))
-        (help-page-text
-          (concat "Key: " key)
-          (concat
-            key " runs the command [" command "] (in " mode " mode).\n\n"
-            (help-linkify doc)))))))
+  "Return the text of the page of the key KEY in the buffer that is current:
+the command it runs there and that command's docstring; that KEY begins a
+sequence of keys; or that KEY is unbound in this mode. With the editor in its
+normal state the command is what key-binding-resolve answers, the ONE function
+the page of the mode asks (SPC h m): the two pages cannot disagree. In another
+state the page is the row of the table of the keys for that state, as before.
+KEY is a key string (e.g. \"j\"). The text is what `describe-key` shows in
+*Help*. Changes no buffer, no mode and no cursor."
+  (let* ((asked (string= (editor-mode) "normal"))
+         (act (if asked (key-binding-resolve key) nil))
+         ;; the row of the table: its docstring and its mode are kept for a command the one function names
+         (row (describe-key-data key)))
+    (cond
+      ;; a prefix: no command runs; the keys that follow it are on the page of the mode
+      ((and act (string= (nth 2 act) "prefix"))
+       (help-page-text
+         (concat "Key: " key)
+         (concat key " begins a sequence of keys in this buffer.")))
+      ;; no level answers KEY in this buffer (a row of another major mode is on no page of a key of this
+      ;; buffer); in another state than normal, a key that has no row in the table of that state
+      ((or (and asked (null act)) (and (not asked) (nilp row)))
+       (help-page-text
+         (concat "Key: " key)
+         (concat key " is unbound in this mode.")))
+      (t (let* ((command (if act (nth 3 act) (hashmap-get row "command")))
+                (name (if act (help-command-name command) nil))
+                (doc (if (and name (documentation name))
+                       (documentation name)
+                       (if (nilp row) "No documentation available" (hashmap-get row "docstring"))))
+                (mode (if (nilp row) (editor-mode) (hashmap-get row "mode"))))
+           (help-page-text
+             (concat "Key: " key)
+             (concat
+               key " runs the command [" command "] (in " mode " mode).\n\n"
+               (help-linkify doc))))))))
 
 (defun describe-key (key)
   "Show the command a key runs, plus that command's docstring, in *Help*.
@@ -1025,10 +1051,20 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
     help-buffer-name))
 
 (defun help-cursor-in-brackets-p ()
-  "t when the cursor is between brackets on its line: there are more opening
-than closing brackets before the cursor."
-  (let ((before (substring (buffer-line (cursor-line)) 0 (cursor-column))))
-    (> (- (length (string-split before "[")) 1) (- (length (string-split before "]")) 1))))
+  "t when the cursor is on a name in brackets on its line: inside one `[name]`
+of the line (the pattern of the references of a page), from its first letter
+to its closing bracket. A bracket that is not around a name is no link: the
+keys `[` and `]' of a row of the page of a mode, a bracket of a description."
+  (let ((col (cursor-column))
+        (inside nil)
+        (found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9]*\\]" (buffer-line (cursor-line)))))
+    (if (hashmap-get found "ok")
+      (dolist (span (hashmap-get found "matches"))
+        ;; a span begins at its opening bracket and ends after its closing bracket
+        (if (and (> col (hashmap-get span "start"))
+                 (< col (hashmap-get span "end")))
+          (setq inside t))))
+    inside))
 
 (defun help-follow ()
   "Describe the symbol at point in *Help* and push onto history. On the page
@@ -1039,9 +1075,9 @@ Bound to RET in help-mode."
   (if (and help-page-mode (not (help-cursor-in-brackets-p)))
     (message "Nothing to open here: Enter follows a name in brackets")
     (let ((name (symbol-at-point)))
-    (if (or (nilp name) (string= name ""))
-      (message "No symbol at cursor")
-      (describe-function name)))))
+      (if (or (nilp name) (string= name ""))
+        (message "No symbol at cursor")
+        (describe-function name)))))
 
 (defun help-find-next-ref (refs cur-line)
   ;; `null`, not `nilp`: an empty list is not nil here. With nilp the walk
@@ -1103,8 +1139,8 @@ there (RFC-052, 6.5: a name of the text of the manual can begin inside an exampl
     (cons (car lst) (help-history-replace (- n 1) entry (cdr lst)))))
 
 (defun help-other-keys-toggle ()
-  "On the page of a mode in *Help*: show the keys of the other major modes
-when they are hidden, and hide them when they are shown (RFC-054, 3.1; the
+  "On the page of a mode in *Help*: show the list of the other major modes
+when it is hidden, and hide it when it is shown (RFC-054, 3.1; the
 decision of the user: one count, v shows). The page is written again in its
 place: nothing is added to the history, and the entry of the history takes the
 new text and the new state."
@@ -1126,7 +1162,7 @@ new text and the new state."
 (defun help-value-toggle ()
   "In *Help*, on the page of a variable: put its value on one line, however
 long, when it is broken where the window ends; and break it again. On the page
-of a mode, show the keys of the other major modes and hide them again
+of a mode, show the list of the other major modes and hide it again
 (help-other-keys-toggle). The page is written again in its place: nothing is
 added to the history. On another page, a message. Bound to v in help-mode."
   (interactive)

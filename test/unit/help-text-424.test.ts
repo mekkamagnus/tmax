@@ -300,6 +300,14 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           expect({ name, row: row >= 0 ? lines.slice(row, row + 3) : null }).toEqual({ name, row: ["[window-text-width]", "  No documentation available", ""] });
           text = lines.filter((_, i) => i < row || i > row + 2).join("\n");
         }
+        // SPEC-445 (#445) added lines to the manual above the matches of `key-bind` (the page of the mode is described
+        // there): the text of the page of helpgrep is the same and its line numbers moved, so with "file:NNN:" cut
+        // to "file:" the page is the record (as SPEC-433 did for `defun` in test/unit/special-forms-428.test.ts)
+        if (name === "helpgrep-run key-bind") {
+          const withoutLineNumbers = (t: string): string => t.replace(/:\d+(?=:)/g, "");
+          expect({ name, page: withoutLineNumbers(text) }).toEqual({ name, page: withoutLineNumbers(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false)) });
+          continue;
+        }
         expect({ name, page: text }).toEqual({ name, page: withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false) });
       }
     } finally { fixture.dispose(); }

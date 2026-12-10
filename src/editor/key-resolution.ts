@@ -117,10 +117,10 @@ export interface KeyTableAnswer {
 }
 
 /**
- * What the table of the key mappings (the rows `key-bind` fills) says about KEY in MAJOR-MODE:
- * the three lookups the normal mode made itself before #445. A major mode that binds nothing
- * (`fundamental`, or none) answers nothing: the table has no row for it, and the rows of no
- * major mode do not act there.
+ * What the table of the key mappings (the rows `key-bind` fills) says about KEY in MAJOR-MODE
+ * for the NORMAL state of the editor: the three lookups the normal handler made itself before
+ * #445. A major mode that binds nothing (`fundamental`, or none) answers nothing: the table has
+ * no row for it, and the rows of no major mode do not act there.
  */
 export function keyTableAnswer(
   keyMappings: ReadonlyMap<string, KeyMapping[]>, lookupKey: string, majorMode: string
@@ -134,8 +134,9 @@ export function keyTableAnswer(
 }
 
 /**
- * The rows of the table whose major mode is another one than MAJOR-MODE: the keys that do not
- * act in a buffer of that mode. Each is [key, command, majorMode], a row of the table.
+ * The rows of the table whose major mode is another one than MAJOR-MODE. Each is
+ * [key, command, majorMode], a row of the table: whether the key and the command also act
+ * in a buffer of MAJOR-MODE (by a row of its own) is not asked here.
  */
 export function keyTableOtherModes(
   keyMappings: ReadonlyMap<string, KeyMapping[]>, majorMode: string
