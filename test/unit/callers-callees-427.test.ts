@@ -309,6 +309,37 @@ const PROBES: Record<string, string> = {
 (defmodule p427-uniq
   (export p427-calls-unique)
   (defun p427-calls-unique () (p427-exported-once)))`,
+  // a public name whose module name is also an alias in the global environment (the alias leads to a module
+  // that exports the name bound to nil, and to one that exports it and binds nothing); and an import of a
+  // name its module declares and does not bind: read as funcall and the evaluator read them
+  "p427-pub": `
+(defmodule p427-pub
+  (export p427-pub-fn)
+  (defun p427-pub-fn () "The public function." nil))`,
+  "p427-pub2": `
+(defmodule p427-pub2
+  (export p427-pub2-fn)
+  (defun p427-pub2-fn () "The second public function." nil))`,
+  "p427-nilx": `
+(defmodule p427-nilx
+  (export p427-pub-fn)
+  (defvar p427-pub-fn nil "Bound to nil under the name of a public function."))`,
+  "p427-absx": `
+(defmodule p427-absx
+  (export p427-pub2-fn))`,
+  "p427-abs": `
+(defmodule p427-abs
+  (export p427-abs-fn))`,
+  "p427-imp-unbound": `
+(defmodule p427-imp-unbound
+  (require-module "p427-abs" :import (p427-abs-fn))
+  (export p427-imp-unbound-caller p427-imp-unbound-calls-callbacks p427-imp-unbound-what)
+  (defun p427-abs-fn () "Of the module that imports the name, after the import." nil)
+  (defun p427-imp-unbound-caller () (p427-abs-fn))
+  (defun p427-imp-unbound-what () p427-abs-fn)
+  (defun p427-imp-unbound-calls-callbacks ()
+    (funcall "p427-pub/p427-pub-fn")
+    (funcall "p427-pub2/p427-pub2-fn")))`,
   // calls read as the evaluator reads their symbol: aliases, names brought in by an import, and names that
   // only the help can describe (a function another module defines in private), which a call does not reach
   "p427-imp-d": `
@@ -678,6 +709,53 @@ describe("SPEC-427 C-2: help-callees", () => {
       expect(registry.resolveUniqueExport("p427-exported-once")).toMatchObject({ moduleName: "p427-gs" });
       expect(evalRaw(fixture.editor, '(help-callees "p427-calls-unique")')).toEqual([["p427-exported-once", "p427-gs", true]]);
       expect((evalRaw(fixture.editor, '(help-callers "p427-exported-once")') as Triple[]).filter((pair) => pair[0] === "p427-calls-unique")).toEqual([["p427-calls-unique", "p427-uniq", true]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a callback whose name is a public name and has an alias in the global environment: funcall lets the alias take the place of the public name — an export bound to nil is reached, an export that binds nothing reaches nothing", async () => {
+    const fixture = await open();
+    try {
+      for (const name of ["p427-pub", "p427-pub2", "p427-nilx", "p427-absx", "p427-imp-unbound"]) load(fixture.editor, name);
+      // before the aliases: the two public functions
+      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-unbound-calls-callbacks")')).toEqual([["funcall", null, true], ["p427-pub/p427-pub-fn", "p427-pub", true], ["p427-pub2/p427-pub2-fn", "p427-pub2", true]]);
+      evalRaw(fixture.editor, '(require-module "p427-nilx" :as p427-pub)');
+      evalRaw(fixture.editor, '(require-module "p427-absx" :as p427-pub2)');
+      const registry = fixture.editor.getInterpreter().moduleRegistry;
+      // the witnesses: the aliases are in the global environment; one module binds the name to nil, the other does not bind it
+      expect(fixture.editor.getInterpreter().globalEnv.moduleImports?.get("p427-pub")?.moduleName).toBe("p427-nilx");
+      expect(fixture.editor.getInterpreter().globalEnv.moduleImports?.get("p427-pub2")?.moduleName).toBe("p427-absx");
+      expect(registry.resolve("p427-nilx")!.env.bindings.get("p427-pub-fn")?.type).toBe("nil");
+      expect(registry.resolve("p427-absx")!.env.bindings.has("p427-pub2-fn")).toBe(false);
+      expect(registry.resolve("p427-pub")!.exports.has("p427-pub-fn")).toBe(true); // the witness: the public name is a real one
+      // what funcall does, live: the nil value is what the alias exports, and it is not a function; the other name reaches nothing
+      expect(String(evalRaw(fixture.editor, '(funcall "p427-pub/p427-pub-fn")'))).toMatch(/^ERROR/);
+      expect(String(evalRaw(fixture.editor, '(funcall "p427-pub2/p427-pub2-fn")'))).toMatch(/^ERROR RuntimeError: Undefined function: p427-pub2\/p427-pub2-fn/);
+      // the scan says the same: neither call reaches the public function
+      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-unbound-calls-callbacks")')).toEqual([["funcall", null, true], ["p427-pub/p427-pub-fn", null, false], ["p427-pub2/p427-pub2-fn", null, false]]);
+      for (const name of ["p427-pub/p427-pub-fn", "p427-pub2/p427-pub2-fn"]) {
+        expect((evalRaw(fixture.editor, `(help-callers "${name}")`) as Triple[]).filter((pair) => pair[0] === "p427-imp-unbound-calls-callbacks")).toEqual([]);
+      }
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 an import of a name its module declares and does not bind: the evaluator passes over the import and reads what the chain of the caller binds; the scan says the same", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-abs");
+      load(fixture.editor, "p427-imp-unbound");
+      const registry = fixture.editor.getInterpreter().moduleRegistry;
+      // the witnesses: the import is there; the module it names exports the name and binds nothing; the caller binds it
+      expect(registry.resolve("p427-imp-unbound")!.env.moduleImports?.get("p427-abs")?.importedSymbols?.has("p427-abs-fn")).toBe(true);
+      expect(registry.resolve("p427-abs")!.exports.has("p427-abs-fn")).toBe(true);
+      expect(registry.resolve("p427-abs")!.env.bindings.has("p427-abs-fn")).toBe(false);
+      expect(registry.resolve("p427-imp-unbound")!.env.bindings.get("p427-abs-fn")?.type).toBe("function");
+      // what the evaluator does in that module, live: the name is the function of the module that imports it
+      const reached = fixture.editor.getInterpreter().execute("(p427-imp-unbound-what)");
+      expect((reached as { right: { type: string } }).right.type).toBe("function");
+      // the help describes that bare name as the function of the one module that defines it in private (decision 8): the
+      // witness; so the call reaches the function the help describes, and its name is in brackets
+      expect(evalRaw(fixture.editor, '(hashmap-get (describe-function-data "p427-abs-fn") "module")')).toBe("p427-imp-unbound");
+      expect(evalRaw(fixture.editor, '(help-callees "p427-imp-unbound-caller")')).toEqual([["p427-abs-fn", "p427-imp-unbound", true]]);
     } finally { fixture.dispose(); }
   });
 

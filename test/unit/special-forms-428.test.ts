@@ -586,7 +586,7 @@ describe("SPEC-428 S-2: the manual is not installed", () => {
       resolveDefined: () => undefined,
       displayPath: (location: string) => location,
       // and the members of #427 (`parsedRevision`, the forms of a revision through the cache of the parser;
-      // `publicName` and `uniqueExport`, the last two steps of the lookup of a symbol): none is asked here
+      // `publicName` and `uniqueExport`, the public-qualified and unique-bare registry lookups): none is asked here
       parsedRevision: () => undefined,
       publicName: () => undefined,
       uniqueExport: () => undefined,
@@ -701,7 +701,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         if (label === "describe-mode help") executeTlisp(ed, '(describe-function "no-such-name")');
         // SPEC-429: the page of the current mode shows the docstring of each of the eleven commands beside its key; without those lines it is the record
         // SPEC-426: the page of a function shows the definition that runs under one line of Source, which carries its
-        // location (the witness): without its Source section the rest of the page is the record; the page of the
+        // location (the witness): after excluding its Source section and applying the SPEC-427 section exclusions on both sides, the
+        // remaining text matches the record; the page of the
         // current mode has the keys `s`, `q` and `Escape`: their delta stated exactly, and without the three keys and the
         // lines of SPEC-429, it is the record
         const text = page(ed, callOf(label));

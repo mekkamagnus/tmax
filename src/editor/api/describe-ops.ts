@@ -9,25 +9,15 @@
  * buffer, minibuffer prompts, mode switching) lives in
  * `src/tlisp/core/commands/describe.tlisp`.
  *
- * These primitives deliberately do NOT mutate editor state. They read three
- * things the editor owns and threads in via accessors (mirroring the
- * `createMajorModeOps(getCurrentMajorMode)` injection pattern, since
- * `keyMappings`, `resolveCallable`, and the global environment are NOT on the
- * `EditorAPIContext`):
- *
- * - the editor's `keyMappings` map (key → KeyMapping[]),
- * - the editor's `resolveCallable(name)` callable resolver (returns the
- *   function value + module origin for a command name), and
- *   `resolveDefined(name)` (the same, then a function that only one loaded module
- *   defines: what a page of the help describes, RFC-052 decision 8), the parsed
- *   forms of a revision (`parsedRevision`, RFC-052 6.4), and
- * - the editor's `collectVisibleGlobalBindings()` snapshot (the variable
- *   environment chain, used by `describe-variable`).
+ * These primitives deliberately do NOT mutate editor state. They read editor-owned state
+ * through the `DescribeOpsAccess` queries below: key mappings, callable and registry resolution,
+ * parsed revisions, environments, module records, mode state, manual text and source-path
+ * formatting.
  *
  * Plus the deterministic state reads `getMode` / `getCurrentMajorMode`
  * available through {@link EditorModelAccess} / ctx callbacks.
  *
- * The existing `describe-key` / `describe-function` on `editor.ts` are
+ * The existing `describe-key` / `describe-function-info` on `editor.ts` are
  * `defineRaw` calls; this module provides the SPEC-083-shaped primitives the
  * T-Lisp command library composes. The legacy `describe-key` on `editor.ts`
  * answers what `describe-key-data` answers, in its list of four (RFC-052
@@ -445,11 +435,18 @@ export function createDescribeOps(
     const slash = name.indexOf("/");
     for (let scope: TLispEnvironment | undefined = env; scope; scope = scope.parent) {
       if (!scope.moduleImports) continue;
-      const imported = slash > 0 ? scope.moduleImports.get(name.slice(0, slash)) : [...scope.moduleImports.values()].find((imp) => imp.importedSymbols?.has(name));
+      // a name brought in by a `:import` is an import the evaluator can read only while its module is loaded and
+      // binds the name (a nil value is a binding): one that declares the name and binds nothing is passed over,
+      // as the evaluator passes over it, to the next import and then to what the chain binds
+      const imported = slash > 0
+        ? scope.moduleImports.get(name.slice(0, slash))
+        : [...scope.moduleImports.values()].find((imp) => imp.importedSymbols?.has(name) && binds(access.listModules().find((entry) => entry.name === imp.moduleName && entry.state === "loaded"), name));
       if (imported) return { moduleName: imported.moduleName, symbol: slash > 0 ? name.slice(slash + 1) : name, byAlias: slash > 0 };
     }
     return undefined;
   };
+  /** Whether a loaded module RECORD binds NAME in its environment (a nil value is a binding). */
+  const binds = (record: { env: TLispEnvironment } | undefined, name: string): boolean => record !== undefined && record.env.lookup(name) !== undefined;
 
   /** What an import reaches: the export its module holds under the symbol. An alias reaches an export
    *  only; a name brought in by a `:import` is read in the environment of its module, as the evaluator
@@ -504,17 +501,33 @@ export function createDescribeOps(
   };
 
   /** What a callback NAME reaches, as `funcall` reads one from the global environment: the binding of the
-   *  global environment first; then the public name of a module, the one module that exports it; and, for
-   *  `alias/name`, the export of the module of that alias when the global environment has it — read before the
-   *  public name is kept, as `funcall` reads it, and only when the global environment binds nothing under the
-   *  name. A name that reaches nothing is answered with a value that is nil. */
+   *  global environment first; then, for a name with a slash, the public name of a module — which an alias of
+   *  the global environment takes the place of when its module is loaded, exports the name and binds it (a nil
+   *  value is reached: `funcall` returns it), and which it discards when the alias exports the name and binds
+   *  nothing (`funcall` reaches nothing); for a bare name, the one module that exports it. A name that reaches
+   *  nothing is answered with a value that is nil. */
   const callbackTarget = (name: string): ResolvedCallable => {
-    // funcall reads the global environment first: when its chain binds the name, that is what the call reaches
     const global = access.globalEnv.lookup(name);
     if (global !== undefined) return { value: global };
-    const byName = access.resolveCallable(name);
-    const byAlias = name.indexOf("/") > 0 ? fromImport(importedAs(access.globalEnv, name)) : undefined;
-    return (byAlias && byAlias.value.type !== "nil" ? byAlias : undefined) ?? byName ?? { value: createNil() };
+
+    const slash = name.indexOf("/");
+    let target = slash > 0 ? access.publicName(name) : undefined;
+    if (slash > 0) {
+      const alias = name.slice(0, slash);
+      const symbol = name.slice(slash + 1);
+      for (let scope: TLispEnvironment | undefined = access.globalEnv; scope; scope = scope.parent) {
+        const imported = scope.moduleImports?.get(alias);
+        if (!imported) continue;
+        const record = access.listModules().find((entry) => entry.name === imported.moduleName);
+        if (!record || !record.exports.has(symbol)) continue;
+        const value = record.env.lookup(symbol);
+        target = value === undefined ? undefined : { value, moduleName: record.name };
+        if (target) return target;
+      }
+    } else if (slash < 0) {
+      target = access.uniqueExport(name);
+    }
+    return target ?? { value: createNil() };
   };
 
   /** A name of a page with its module and whether it is the function the help describes by that name:

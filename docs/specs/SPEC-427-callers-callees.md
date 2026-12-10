@@ -2,7 +2,7 @@
 
 **Status:** Proposed 2026-12-08; rebased 2026-12-10 onto `main` `38555b02` (the `main` of #426 and #428), and the two findings of the last verdict on the branch fixed. Issue: #427. The design is RFC-052 (`docs/rfcs/RFC-052-help-after-helpful.html`), section 6.4; its measure is M5 (section 9); its decisions are those of section 11: decision 3 (callers and callees only: a scan of the forms; the list of the modules that mention the name leaves the page) and decision 8 (a function that only one module defines is described, and its name is in brackets on a page).
 
-Every number of section 2 is from `main` at `85f85fe6`, read on the code of this branch by `GRADE/427/probe/facts-final.test.ts` (`GRADE/427/probe-facts-final-6.log`), in an editor of the tests that has its modules of the start loaded. The numbers of 3.8, of C-7 and of section 5 are read again on the `main` of the rebase (`GRADE/427b/probe/facts.test.ts`, `probe-facts-1.log`). An editor that loaded more modules (the modes of files it opened, fikra) has more.
+Every number of section 2 is from `main` at `85f85fe6`, read on the code of this branch by `GRADE/427/probe/facts-final.test.ts` (`GRADE/427/probe-facts-final-6.log`), in an editor of the tests that has its modules of the start loaded. The numbers of 3.8, of C-7 and of section 5 are read again on the `main` of the rebase (`GRADE/427b/probe/facts.test.ts`, `GRADE/427b/probe/facts-1.log`). An editor that loaded more modules (the modes of files it opened, fikra) has more.
 
 ## 1. Goal
 
@@ -10,7 +10,7 @@ Each page of a function says what it calls and what calls it. Each name in brack
 
 ## 2. What happens today
 
-Every sentence of this section and of 3.8 is from `main` at `85f85fe6`, the `main` this spec was written on. SPEC-426 and #428 landed after it: section 7 of SPEC-426 and 3.6 and 3.8 here say what they changed.
+Every sentence of this section is from `main` at `85f85fe6`, the `main` this spec was written on. SPEC-426 and #428 landed after it: section 7 of SPEC-426 and 3.6 and 3.8 here say what they changed.
 
 | What a person does today | What they get |
 |---|---|
@@ -51,7 +51,7 @@ A new primitive (`src/editor/api/describe-ops.ts`). It takes a name, a string, a
 The module of a pair is the module of the function the call reaches from where it is written, read as the evaluator reads the symbol (`src/tlisp/evaluator.ts`, the lookup of a symbol):
 
 0. a name with a slash is read first as a public name `module/name`: the export of a loaded module under that name;
-1. a name that an import brought into a module of the chain of the caller is that import — read before the binding of the module itself: a bare name that a `:import` brought in, or `alias/name`, the import of that alias when the chain of the caller has it;
+1. a name that an import brought into a module of the chain of the caller is that import — read before the binding of the module itself: a bare name that a `:import` brought in, while its module is loaded and binds the name (one that declares the name and binds nothing is passed over, as the evaluator passes over it, to the next import and to what the chain binds), or `alias/name`, the import of that alias when the chain of the caller has it;
 2. then what the chain of the environment of the caller binds: the binding of the module of the caller, private or exported, and above it the environment of the builtins — the global environment is in the chain of a function of the global scope alone, since a module environment is a child of the environment of the builtins, not of the global one;
 3. a bare name that no environment binds is what the one module that exports it exports; two modules that export the name reach nothing;
 4. a name with a slash that is neither a public name nor an import is a binding of that very name in the chain of the caller (a function of the global scope written under a name with a slash).
@@ -60,7 +60,7 @@ The global environment is never read first, as a command reads it: a call in a m
 
 What only the help can describe is not reached by a call: a function another module defines in private, by its bare name or by `module/name`.
 
-A name called as the head of a list is read by the four steps above. A string given to `funcall` is a callback, read as `funcall` reads one (`src/tlisp/stdlib.ts`): from the global environment, then the public name of a module, then the one module that exports it — never the private binding of the module of the caller. For `alias/name`, the aliases of the global environment are read, before the public name is kept, as `funcall` reads them; an alias of the module of the caller alone is not one for a string. A name called both ways keeps both: `help-callers` counts the caller when either reaches the function, and the pair has a module only when both reach one function of one module. The scan keeps the two ways apart (`heads` and `strings`).
+A name called as the head of a list is read by the four steps above. A string given to `funcall` is a callback, read as `funcall` reads one (`src/tlisp/stdlib.ts`): from the global environment, then the public name of a module, then the one module that exports it — never the private binding of the module of the caller. For `alias/name`, an alias of the global environment takes the place of the public name when its module is loaded, exports the name and binds it (an export bound to nil is reached: `funcall` returns it), and discards it when the alias exports the name and binds nothing (`funcall` reaches nothing); an alias of the module of the caller alone is not one for a string. A name called both ways keeps both: `help-callers` counts the caller when either reaches the function, and the pair has a module only when both reach one function of one module. The scan keeps the two ways apart (`heads` and `strings`).
 
 A name that reaches no function has no module; a name bound to anything but a function reaches none, and no other binding of that name is taken in its place.
 
@@ -109,9 +109,9 @@ Measured in an editor of the tests on the `main` of the rebase (115 modules load
 | `help-callees` | 9 ms | 97 ms |
 | `help-callers` | 17 ms | 135 ms |
 | A page of a function, asked a second time | 34 ms | 220 ms |
-| What the page of `main` at `85f85fe6` read instead (`help-symbol-references`, `help-source-location`: every file of every module, twice) | 5 and 5 ms | the same |
+| What the page of `main` at `85f85fe6` read instead (`help-symbol-references`, `help-source-location`: every file of every module, twice) | 5 and 5 ms | not measured separately |
 
-The cache of the parser keeps 256 parses, and it holds 256 after the start of the editor. The first page of a function after the cache is emptied parses the revisions again (220 ms), and from then on a page reads the forms in memory (34 ms) until the keys of a session have pushed them out one by one. Which revisions the cache holds after the start is not read by the probe: it reads its size only (the first count read 42 of the 110).
+The parser cache holds at most 256 parses. The probe observed 256 entries after scanning the revisions and querying the function population; it did not measure cache occupancy immediately after startup or identify which revisions were resident then (the first count read 42 of the 110 revisions there). The first page of a function after the cache is emptied parses the revisions again (220 ms), and from then on a page reads the forms in memory (34 ms) until the keys of a session have pushed them out one by one.
 
 ## 4. Completion Criteria
 

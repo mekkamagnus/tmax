@@ -281,8 +281,8 @@ is nil or empty."
   "Return the text of the page of the special form or the macro FORM describes: FORM is what
 `describe-form-data` answers for a name. A special form: its signature, the text of its entry
 in the T-Lisp manual and the node of that entry; one line when the manual has no entry for it;
-one line when the manual is not installed. A macro: the page of a function (its signature, its docstring, its module, its source
-location and its references) with Macro in the title. Changes no buffer, no mode and no cursor."
+one line when the manual is not installed. A macro: its signature, its docstring, its module, its source
+location and its references, with Macro in the title. Changes no buffer, no mode and no cursor."
   (let ((name (hashmap-get form "name"))
         (text (hashmap-get form "text")))
     (if (string= (hashmap-get form "kind") "special-form")
