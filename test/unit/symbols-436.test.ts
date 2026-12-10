@@ -7,7 +7,7 @@
  * S-18 run the real entry point (src/tlisp/cli.ts) in a child process, with a private TMPDIR, a private
  * HOME and a private socket; S-21 reads an Editor. The list of the callables of the editor is
  * `test/unit/command-docstrings-429.test.ts` (S-3, S-4) and the library is
- * `test/unit/tlisp-library-434.test.ts` (S-16).
+ * `test/unit/tlisp-library-434.test.ts` (S-16a).
  *
  * Every expected answer here was read from a run of the code on this branch (the measures under
  * GRADE/436/, and the first runs of this file, whose red rows are kept); what Common Lisp does was
@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Either } from "../../src/utils/task-either.ts";
 import { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
+import { createEvaluatorWithBuiltins } from "../../src/tlisp/evaluator.ts";
 import { loadTlispLibrary, TLISP_LIBRARY_SOURCE } from "../../src/tlisp/library.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
@@ -71,6 +72,7 @@ const lastError = (interpreter: TLispInterpreterImpl): unknown => value(interpre
 const NAMES = `(defvar zz436-v 3)
 (defun zz436-f (a) a)
 (defmacro zz436-m (x) (list '+ x 1))
+(defvar zz436-n nil)
 (defmodule zz436-mod (export run inner-var) (defvar inner-var 7) (defvar hidden 8) (defun inner () 9) (defun run () 10))`;
 
 /** A name of NAMES, how it is written, and the two answers of the global scope (GRADE/436/measure-5.log, section 6). */
@@ -79,6 +81,7 @@ const TABLE: [string, string, boolean, boolean][] = [
   ["a special form", "'if", false, false],
   ["another special form", "'let", false, false],
   ["a variable", "'zz436-v", true, false],
+  ["a variable bound to nil", "'zz436-n", true, false],
   ["a function of the global scope", "'zz436-f", true, true],
   ["a macro", "'zz436-m", true, false],
   ["a name bound nowhere", "'zz436-undefined", false, false],
@@ -148,6 +151,9 @@ describe("SPEC-436 S-1, S-2: intern", () => {
     expect(value(interpreter, `(symbolp (intern ""))`)).toBe(true);
     expect(value(interpreter, `(length (symbol-name (intern "")))`)).toBe(0);
     expect(value(interpreter, `(eq (intern "") (intern ""))`)).toBe(true);
+    // what princ writes for two such names: nothing, and the name with its space (GRADE/436/measure-9b.log)
+    const printed = cli(["-e", `(princ "[") (princ (intern "")) (princ "]") (princ "\\n") (princ (intern "a b")) (princ "\\n")`]);
+    expect(printed).toEqual({ code: 0, out: "[]\na b\nnil\n", err: "" });
   });
 
   test("S-2 the names nil and t are not symbols here: intern gives a symbol of that name which is not the value; a keyword is the symbol of its name", () => {
@@ -230,7 +236,7 @@ describe("SPEC-436 S-4 to S-8: gensym", () => {
     loadTlispLibrary(bare);
     expect([value(bare, `(symbol-name (gensym))`), value(bare, `(symbol-name (gensym))`)]).toEqual(["#:G1", "#:G2"]);
     // the names `counter` and `prefix` bound around the call do not reach the closure; a parameter of the
-    // caller named prefix is not the prefix of the lambda: the default G is used (GRADE/436/measure-9.log)
+    // caller named prefix is not the prefix of the lambda: the default G is used (GRADE/436/measure-9b.log)
     const { interpreter } = standalone();
     expect(value(interpreter, `(let ((counter 999) (prefix "let")) (list (symbol-name (gensym)) (symbol-name (gensym))))`)).toEqual(["#:G1", "#:G2"]);
     interpreter.execute("(defun zz436-caller (prefix) (symbol-name (gensym)))");
@@ -285,12 +291,13 @@ describe("SPEC-436 S-9, S-10: boundp and fboundp", () => {
 });
 
 describe("SPEC-436 S-12, S-13: symbol-value and symbol-function", () => {
-  test("S-12 symbol-value gives the value of the name in the global scope: a number, nil, a function, a macro, a keyword, an export of a module", () => {
+  test("S-12 symbol-value gives the value of the name in the global scope: a number, nil, a string, a function, a macro, a keyword, an export of a module", () => {
     const { interpreter } = standalone();
     interpreter.execute(NAMES);
-    interpreter.execute(`(defvar zz436-n nil) (defmodule zz436-c (export only) (defun only () 'c))`);
+    interpreter.execute(`(defvar zz436-string "s") (defmodule zz436-c (export only) (defun only () 'c))`);
     expect(value(interpreter, `(symbol-value 'zz436-v)`)).toBe(3);
     expect(value(interpreter, `(symbol-value 'zz436-n)`)).toBe(null);
+    expect(value(interpreter, `(symbol-value 'zz436-string)`)).toBe("s");
     expect(value(interpreter, `(eq (symbol-value 'car) car)`)).toBe(true);
     expect(value(interpreter, `(eq (symbol-value 'zz436-f) zz436-f)`)).toBe(true);
     expect(value(interpreter, `(eq (symbol-value 'zz436-m) zz436-m)`)).toBe(true); // a macro is a value too
@@ -391,7 +398,12 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
     expect(errorWhole(interpreter, "zz436-a/one")).toBe("UndefinedSymbol: Module 'zz436-a' not loaded (referenced as 'zz436-a')");
   });
 
-  test("S-17 the five primitives are bound in the environment of the builtins of a bare interpreter, with a docstring and their parameter; gensym is bound there by the library; a definition of the global scope hides a name there only", () => {
+  test("S-17 the five primitives are bound in the environment of the builtins of a bare interpreter, with a docstring and their parameter, and an evaluator made without an interpreter has them not; gensym is bound there by the library; a definition of the global scope hides a name there only", () => {
+    // an evaluator made by createEvaluatorWithBuiltins() alone has no interpreter: neither of its environments has
+    // the five (car is there: the environments are the ones of the builtins)
+    const alone = createEvaluatorWithBuiltins();
+    for (const name of FIVE) expect({ name, builtins: alone.builtinsEnv.lookup(name)?.type, global: alone.env.lookup(name)?.type }).toEqual({ name, builtins: undefined, global: undefined });
+    expect(alone.builtinsEnv.lookup("car")?.type).toBe("function");
     const bare = new TLispInterpreterImpl();
     const PARAMETER: Record<string, string[]> = { intern: ["string"], boundp: ["symbol"], fboundp: ["symbol"], "symbol-value": ["symbol"], "symbol-function": ["symbol"] };
     for (const name of FIVE) {

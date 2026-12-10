@@ -11,8 +11,8 @@ this spec states is written here.
 ## 1. Goal
 
 A program reads names at run time in both profiles. It makes the symbol of a
-name (`intern`), makes a name no call made before (`gensym`), asks whether a
-name has a value (`boundp`) or a function (`fboundp`), and reads that value
+name (`intern`), makes a symbol whose name is a prefix and a number
+(`gensym`), asks whether a name has a value (`boundp`) or a function (`fboundp`), and reads that value
 (`symbol-value`) or that function (`symbol-function`).
 
 - **`intern`, `boundp`, `fboundp`, `symbol-value` and `symbol-function`** are
@@ -38,9 +38,12 @@ What the row changes beside the six names:
 
 Measured on 2026-12-11 (`GRADE/436/measure-1.log`, `measure-2.log`,
 `measure-4.log`; `measure-3-sbcl.log` and `measure-4-sbcl.log` for Common
-Lisp). The measures made before the first commit of the row carry
-`head=b15c74ab`; those made on the code of the row say `dirty=N` or name a
-commit of the row.
+Lisp). The measures 1, 2 and 4 were made on the code of `main`
+(`head=b15c74ab`). The measures 5, 6 and 9 were made on the code of the row
+before its first commit: their first line says `head=b15c74ab` and no count
+of the files not committed. The measures 7 (`dirty=5`) and 8c
+(`dirty=11`), and the measures 9b, 10, 11 and 12 (which name a commit of
+the row), were made on the code of the row.
 
 **The names**
 
@@ -212,7 +215,7 @@ commit of the row.
   second argument (under Open, point 9).
 - The printer is not changed: a symbol prints its name as it is written, so
   `(intern "")` prints nothing and `(intern "a b")` prints `a b`, which do
-  not read back as those symbols (section 6).
+  not read back as those symbols (section 6; S-1 reads what `princ` writes).
 
 ### 3.3 `gensym`
 
@@ -265,7 +268,7 @@ the method `lookupSymbol(name, env?)` of `TLispInterpreterImpl`
 env)` with the global environment. The reason is measured (section 2): 881
 of the 1577 callables of the editor are bound in no environment, and a
 lookup of the environments alone would answer that `car` is bound and that
-`describe-function` is not.
+`describe-function` is not (`measure-4.log`, section 1).
 
 - **One resolver.** `evalSymbol` keeps its code and takes a third parameter,
   `forLookup`, false for every evaluation. `lookupSymbol` calls it with
@@ -377,9 +380,10 @@ in the manual.
 - **No docstring of the six holds a word of a recorded page of apropos**
   (`form`, `window`, `describe`, `terminal`), so the pages of
   `apropos-documentation-run` for `form` and for `terminal` have no row of
-  the six (S-21). Whether a recorded page is the record is read by the six
-  recorded tests that compare those pages; they pass on the head (the run
-  of the eight files). The price of the absent words is a sentence of
+  the six (S-21). Whether a recorded page is the record is read by the
+  recorded tests that compare pages with their record
+  (`special-forms-428`, `help-text-424`, `variable-page-425`, `eval-435`);
+  they pass on the head (the run of the eight files, `green-final.log`). The price of the absent words is a sentence of
   `fboundp` that says "the evaluator runs if itself" where "a special form"
   would be plainer.
 
@@ -402,14 +406,14 @@ says which rows pass there. One does, S-22: it reads the manual and the
 info file, which the red run does not put back (it puts back `src` only).
 The fourth row of S-21 would pass on an editor without the six names, so
 it asserts first that each of the six has a docstring. The rows that build
-an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-11
+an item of section 5: S-2 (point 7), S-5 (3), S-4 and S-6 (4), S-6 (12), S-9 (1, 2), S-11
 (5), S-13 (2, 8), S-17 (6), S-21 (6, 10, 11).
 
 - **S-1 `intern`.** The issue's criterion: `(eq (intern "x") 'x)` is `t`.
   Two calls with one string give one symbol; two strings give two; the
   symbol of a name built at run time is the one of the source; the case of a
   letter counts; `#:G1` reads as one symbol; an empty string gives a symbol
-  of an empty name. The two names that are not symbols are in S-2.
+  of an empty name, which `princ` writes as nothing. The two names that are not symbols are in S-2.
 - **S-2 The names `nil` and `t`.** They are not symbols; `intern` gives a
   symbol of that name which is not the value; a keyword is the symbol of its
   name.
@@ -428,7 +432,7 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-11
 - **S-8 What `gensym` prints**: `princ` and `print` write `#:G1`, through
   the entry point.
 - **S-9 `boundp` and `fboundp`.** One table: a primitive, two
-  special forms, a variable, a function, a macro, a name bound nowhere, a
+  special forms, a variable, a variable bound to `nil`, a function, a macro, a name bound nowhere, a
   keyword, the symbol of the name `nil` and that of the name `t`, the names
   of a module by their qualified and by their short name, a missing export,
   a module not loaded, `gensym` and `intern`.
@@ -436,7 +440,7 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-11
 - **S-11 The modules.** Two exports of one short name, one export, a name
   not exported; the same module imported under an alias; a binding of the
   global scope under such a name is seen.
-- **S-12 `symbol-value`.** A number, `nil`, a function, a macro, a keyword,
+- **S-12 `symbol-value`.** A number, `nil`, a string, a function, a macro, a keyword,
   the export of a module; the binding of a `let` is not seen.
 - **S-13 `symbol-function`.** The function of a primitive, of a `defun`, of
   `gensym`; a number, a string, a variable bound to `nil`, a macro, a name
@@ -454,7 +458,8 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-11
   a name the module does not export, an export the module's environment
   does not hold, and a module the registry marks failed after it was
   imported (`setFailed`: what the loader does when a module does not load).
-- **S-17 Where the names live.** A bare interpreter; a definition of the
+- **S-17 Where the names live.** An evaluator made without an interpreter
+  has not the five; a bare interpreter has them; a definition of the
   global scope hides a name there only; a module sees the ones of the
   builtins; `apropos`.
 - **S-18 The reach.** `funcall`, `apply` and `mapcar` take the six names; a
