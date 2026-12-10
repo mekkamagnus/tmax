@@ -191,15 +191,19 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
   test("F1-10 (SPEC-428) the line of the manual has its title bold and the rest of the line plain; the page of a form without an entry has one span, the title of the page", async () => {
     const editor = await openHelp("defun");
     const spans = spansOf(editor);
-    expect(line(editor, 9)).toBe("— Manual —  T-Lisp manual, node “Special Forms”");
-    expect(styleAt(spans, 9, 0)).toEqual(HEADING);       // the first dash of the title
-    expect(styleAt(spans, 9, 9)).toEqual(HEADING);       // the last dash of the title
-    expect(styleAt(spans, 9, 10)).toBeUndefined();       // the cell after the title
-    expect(styleAt(spans, 9, 12)).toBeUndefined();       // the first cell of the text
-    expect(styleAt(spans, 9, line(editor, 9).length - 1)).toBeUndefined();
-    expect(spans[9]!.length).toBe(1);
-    // the signature, the text and the example have no face
-    for (const n of [2, 4, 5, 6, 7]) expect(spans[n] ?? []).toEqual([]);
+    // SPEC-434: the entry of defun in the manual ends with one line more ("Its parameters are those of the
+    // lambda form above"), so the title of the manual is on line 11 of the page, not on line 9
+    const manual = 11;
+    expect(line(editor, 9)).toBe("Its parameters are those of the ‘lambda’ form above.");
+    expect(line(editor, manual)).toBe("— Manual —  T-Lisp manual, node “Special Forms”");
+    expect(styleAt(spans, manual, 0)).toEqual(HEADING);       // the first dash of the title
+    expect(styleAt(spans, manual, 9)).toEqual(HEADING);       // the last dash of the title
+    expect(styleAt(spans, manual, 10)).toBeUndefined();       // the cell after the title
+    expect(styleAt(spans, manual, 12)).toBeUndefined();       // the first cell of the text
+    expect(styleAt(spans, manual, line(editor, manual).length - 1)).toBeUndefined();
+    expect(spans[manual]!.length).toBe(1);
+    // the signature, the text, the example and the last line of the entry have no face
+    for (const n of [2, 4, 5, 6, 7, 9, 10]) expect(spans[n] ?? []).toEqual([]);
     executeTlisp(editor, '(editor/commands/describe/describe-function "when")');
     const after = spansOf(editor);
     expect(line(editor, 0)).toBe("Special form: when");
