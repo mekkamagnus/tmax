@@ -303,8 +303,8 @@ The probes of the tab on 2026-12-10, evaluated behind the guard on a live editor
 | `GRADE/430/p1b/probes-round-1-heights.out` | 16 | 16 | 0 |
 | `GRADE/430/p1b/probes-round-1-kind.out` | 3 | 3 | 0 |
 | `GRADE/430/p1b/probes-round-1.out` | 21 | 21 | 0 |
-| `GRADE/430/p1b/probes-round-2.out` | 8 | 7 | 1 |
-| `GRADE/430/p1b/probes-round-2b.out` | 15 | 14 | 1 |
+| `GRADE/430/p1b/probes-round-2.out` | 5 | 5 | 0 |
+| `GRADE/430/p1b/probes-round-2b.out` | 15 | 15 | 0 |
 | `GRADE/430/p1b/probes-shell.out` | 2 | 2 | 0 |
 | `GRADE/430/p1b/probes-status.out` | 11 | 11 | 0 |
 | `GRADE/430/p1b/probes-word-end-column.out` | 9 | 9 | 0 |
@@ -369,7 +369,7 @@ Three files hold answers and no verdict word: `GRADE/430/p1b/rounding-of-the-bou
 
 ## 7. Open
 
-The reader of a docstring is decided (codex reads first: 3.3). **OPEN BEFORE THE LANDING:** the read by codex of the names whose last read is by `glm-5.4[1m]` (the record of section 5 counts them and names them); codex answered its probe with its usage limit all day (`GRADE/430/p1b/codex-probes.log`). By 3.3 and S-6 the landing waits for it, unless the user decides otherwise. What follows is not decided by the user; the three first are PROPOSALS, and the piece does what is decided and waits:
+The reader of a docstring is decided (codex reads first: 3.3). **OPEN BEFORE THE LANDING:** the read by codex of the names whose last read is by `glm-5.4[1m]` (the record of section 5 counts them and names them); codex answered its probe with its usage limit all day (`GRADE/430/p1b/codex-probes.log`). This is a rule of the lead, not a decision of the user, as the lead wrote it on 2026-12-10 (`QUEUE-2.md`, the section of the verifier, f): it stands at the first step at which the probe of codex answers OK, before the landing and whatever round the count is at; **if codex is still away at the landing, the piece lands as read, and the closing comment says which reads and which rounds each verifier made.** What follows is not decided by the user; the three first are PROPOSALS, and the piece does what is decided and waits:
 
 - **PROPOSAL — the page cuts a long description.** A description is one line (844 characters on average in this piece, 2390 at most). The buffer `*Help*` does not wrap a line: on a terminal of 80 cells the page of a function and the page of a mode show about its first 70 characters (`GRADE/430/p1b/evidence/after/pages.txt`), as they do for the eleven entries of #429 and the sixty-one that were there. The list of M-x shows the first line, which begins with what the function does. Whether a description of the table should be written in short lines, as the docstrings of T-Lisp are, is not decided: RFC-052 (6.1) says that a line longer than the window is cut as today.
 - **PROPOSAL — the block of the table under a redefinition.** By decision 7 the table speaks for a function defined again under the name of a piece when the new definition has no docstring, and the page keeps the block of the table under the docstring of the new definition when it has one (S-2). This is how the page treats every name of the table today. Whether the block should leave the page of a definition made live is for the user.
