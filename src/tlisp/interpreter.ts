@@ -198,8 +198,8 @@ export class TLispInterpreterImpl implements TLispInterpreter {
    * the whole string, so that an error the evaluator locates, made in the form later, carries its
    * line and its column in the string (the primitive `read-from-string`, src/tlisp/eval-ops.ts).
    * @param source - The string
-   * @returns The first form; the error of the parser, with the place of the failure in the string,
-   *   when the first form does not read; an error without a place when the string holds no form
+   * @returns The first form; the error of the reader (its tokenizer or its parser), with the place
+   *   of the failure in the string, when the first form does not read; an error without a place when the string holds no form
    */
   readFromString(source: string): Either<EvalError, TLispValue> {
     const revision = createSourceRevision(stringIdentity(), source);

@@ -5,7 +5,7 @@
  * and `macroexpand` are written in T-Lisp over the primitive, in the library file of SPEC-434. The
  * rows read an interpreter of the standalone profile in process; S-11 runs the real entry point
  * (src/tlisp/cli.ts) in a child process, with a private TMPDIR, a private HOME and a private
- * socket; S-14 and S-15 read an Editor. The list of the callables of the editor is
+ * socket; S-14 to S-16 read an Editor. The list of the callables of the editor is
  * `test/unit/command-docstrings-429.test.ts` (S-3, S-4), the page of apropos-documentation for
  * `form` is `test/unit/special-forms-428.test.ts` (S-8), and the library is
  * `test/unit/tlisp-library-434.test.ts` (S-16).
@@ -149,6 +149,10 @@ describe("SPEC-435 S-1 to S-3: read-from-string", () => {
     expect(errorOf(interpreter, `(read-from-string "a" "b")`)).toBe("read-from-string requires exactly 1 argument");
     expect(errorOf(interpreter, `(read-from-string 5)`)).toBe("read-from-string requires a string argument");
     expect(errorOf(interpreter, `(read-from-string 'sym)`)).toBe("read-from-string requires a string argument");
+    // the variant of each error: of arity, of type, and the one the row makes for a string without a form
+    expect(located(interpreter, `(read-from-string)`)).toEqual({ variant: "RuntimeError", message: "read-from-string requires exactly 1 argument", primary: null });
+    expect(located(interpreter, `(read-from-string 5)`)).toEqual({ variant: "TypeError", message: "read-from-string requires a string argument", primary: null });
+    expect(located(interpreter, `(read-from-string "")`)).toEqual({ variant: "SyntaxError", message: "read-from-string: the string holds no form", primary: null });
     for (const source of ["", "   ", "; a comment only"]) {
       expect({ source, error: errorOf(interpreter, `(read-from-string ${JSON.stringify(source)})`) }).toEqual({ source, error: "read-from-string: the string holds no form" });
     }
@@ -206,12 +210,18 @@ describe("SPEC-435 S-4 to S-6: eval", () => {
     expect(value(interpreter, `(zz435-escape)`)).toBe(7);
     interpreter.execute(`(defun zz435-around () (list 'a (zz435-escape) 'b))`);
     expect(value(interpreter, `(zz435-around)`)).toEqual(["a", 7, "b"]);
+    // a parameter of a function around the call is a binding of the caller too: not seen
+    interpreter.execute(`(defun zz435-param (zz435-lexical) (eval 'zz435-lexical))`);
+    expect(errorOf(interpreter, `(zz435-param 13)`)).toBe("Undefined symbol: zz435-lexical");
+    interpreter.execute(`(defun zz435-param-global (zz435-global) (eval 'zz435-global))`);
+    expect(value(interpreter, `(zz435-param-global 99)`)).toBe(20);
   });
 
   test("S-5 eval takes one argument", () => {
     const { interpreter } = standalone();
     expect(errorOf(interpreter, `(eval)`)).toBe("eval requires exactly 1 argument");
     expect(errorOf(interpreter, `(eval 1 2)`)).toBe("eval requires exactly 1 argument");
+    expect(located(interpreter, `(eval)`)).toEqual({ variant: "RuntimeError", message: "eval requires exactly 1 argument", primary: null });
   });
 
   test("S-6 the place of an error made in a form given to eval: the line and the column in the string, and the string as its source, for an error the evaluator locates; none for the others, as in a source", () => {
@@ -275,6 +285,10 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     expect(inPhase.left.snapshot?.phase).toBe("macro");
     expect(errorOf(interpreter, `(expand-macro-call)`)).toBe("expand-macro-call requires exactly 1 argument");
     expect(errorOf(interpreter, `(expand-macro-call 1 2)`)).toBe("expand-macro-call requires exactly 1 argument");
+    expect(located(interpreter, `(expand-macro-call)`)).toEqual({ variant: "RuntimeError", message: "expand-macro-call requires exactly 1 argument", primary: null });
+    // the arity of the macro is checked by the primitive itself
+    interpreter.execute(`(defmacro zz435-one (a) a)`);
+    expect(errorOf(interpreter, `(expand-macro-call '(zz435-one 1 2))`)).toBe("macro zz435-one expects 1 arguments, got 2");
   });
 
   test("S-8 macroexpand-1 expands once; a form that is not a macro call is given as it is", () => {
@@ -290,7 +304,6 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     // the head may come from a variable, the form from a string
     expect(value(interpreter, `(let ((head 'zz435-inner)) (equal (macroexpand-1 (list head 3)) '(* 3 10)))`)).toBe(true);
     expect(value(interpreter, `(equal (macroexpand-1 (read-from-string "(zz435-inner 3)")) '(* 3 10))`)).toBe(true);
-    // the value of the expansion is the value of the call
     expect(value(interpreter, `(eval (macroexpand-1 '(zz435-outer 3)))`)).toBe(30); // the value of the expansion is the value of the call
     // the errors
     expect(errorOf(interpreter, `(macroexpand-1 '(zz435-broken))`)).toBe("car requires a list argument");
@@ -367,7 +380,7 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     expect(value(interpreter, `(apply 'eval (list '(* 2 3)))`)).toBe(6);
     expect(value(interpreter, `(mapcar 'eval (list '(+ 1 2) '(* 2 3)))`)).toEqual([3, 6]);
     expect(value(interpreter, `(mapcar 'macroexpand-1 (list '(+ 1 2) '(zz435-inner 1)))`)).toEqual([["+", 1, 2], ["*", 1, 10]]);
-    // the three names that were not read through funcall, apply and mapcar
+    // the other cells of the fifteen: read-from-string, expand-macro-call and macroexpand under the three
     expect(value(interpreter, `(funcall 'read-from-string "(+ 1 2)")`)).toEqual(["+", 1, 2]);
     expect(value(interpreter, `(funcall 'expand-macro-call '(zz435-inner 3))`)).toEqual([["*", 3, 10]]);
     expect(value(interpreter, `(funcall 'macroexpand-1 '(zz435-outer 3))`)).toEqual(["zz435-inner", 3]);
@@ -426,6 +439,7 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     await both(`(read-from-string "(")`, "ERROR Unmatched opening parenthesis at 0:0");
     await both(`(read-from-string "")`, "ERROR read-from-string: the string holds no form at no place");
     await both(`(progn (defun zz435-escape () (eval '(return-from zz435-any 7)) 'after)) (zz435-escape)`, "7"); // the non-local exit crosses eval
+    await both(`(progn (defmodule zz435-ret (export run) (defun run () (eval '(return-from zz435-any 7)) 'after))) (zz435-ret/run)`, "7"); // in a function of a module too
   });
 
   test("S-13 (doc 'name) gives the docstring of each of the five; the first sentence of each says what the name does with its argument", () => {
@@ -474,6 +488,12 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
     return helpText(ed);
   };
 
+  /** The examples and the related names of the three entries of the table, as `src/editor/api/documentation.ts` writes them. */
+  const ENTRY: Record<string, { examples: string[]; related: string[] }> = {
+    eval: { examples: [`(eval (read-from-string "(+ 1 2)"))`], related: ["read-from-string", "macroexpand-1", "macroexpand", "editor-eval-tlisp"] },
+    "read-from-string": { examples: [`(read-from-string "(+ 1 2)")`, `(eval (read-from-string "(+ 1 2)"))`], related: ["eval", "json-read-from-string"] },
+    "expand-macro-call": { examples: ["(defmacro twice (x) `(progn ,x ,x))", "(expand-macro-call '(twice 1))  ; gives ((progn 1 1))"], related: ["macroexpand-1", "macroexpand"] },
+  };
   test("S-14 the editor has the five names: each shows its docstring and its parameter on its page; the three primitives have their entry in the table; the two written in T-Lisp show the text of the library", async () => {
     const { editor } = await open();
     try {
@@ -493,6 +513,8 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
       for (const [name, signature] of [["eval", "(eval form)"], ["read-from-string", "(read-from-string string)"], ["expand-macro-call", "(expand-macro-call form)"]] as const) {
         const entry = getDocumentation(name);
         expect({ name, found: entry !== null, signature: entry?.signature, same: entry?.description === ev(editor, `(hashmap-get (describe-function-data "${name}") "docstring")`) }).toEqual({ name, found: true, signature, same: true });
+        // the other fields of the entry: its category, its examples, its related names
+        expect({ name, category: entry?.category, examples: entry?.examples, related: entry?.related }).toEqual({ name, category: "eval", examples: ENTRY[name].examples, related: ENTRY[name].related });
       }
       // the page of macroexpand-1: its whole name in brackets once, its parameters, its docstring
       const lines = page(editor, '(describe-function "macroexpand-1")').split("\n");

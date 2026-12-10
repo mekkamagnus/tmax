@@ -713,10 +713,11 @@ has them too.
      Evaluate FORM in the global environment and give its value.  A
      variable that a ‘let’ or a function binds around the call is not
      seen; a variable of the global scope is.  An error made in the form
-     is signalled.  An error the evaluator locates, of a symbol that is
-     not defined, carries the place of the form when the form keeps it:
-     for a form read by ‘read-from-string’, its line and its column in
-     the string.
+     is signalled.  A ‘return-from’ in the form returns from the
+     function around the call; Common Lisp makes it an error.  An error
+     the evaluator locates, of a symbol that is not defined, carries the
+     place of the form when the form keeps it: for a form read by
+     ‘read-from-string’, its line and its column in the string.
 
  -- Function: macroexpand-1 form
      Give FORM expanded once by the macro bound to its head; the
@@ -733,8 +734,9 @@ has them too.
  -- Function: expand-macro-call form
      Run once the macro bound to the head of FORM and give the expansion
      in a list of one element; give ‘nil’ when the head of FORM is bound
-     to no macro.  ‘macroexpand-1’ and ‘macroexpand’ are written in
-     T-Lisp over this primitive.
+     to no macro.  An error made by the macro is signalled.
+     ‘macroexpand-1’ and ‘macroexpand’ are written in T-Lisp over this
+     primitive.
 
    The macro is looked up in the global scope: a macro defined inside a
 module is not seen by ‘macroexpand-1’, where the evaluator expands the
@@ -743,8 +745,14 @@ second argument of ‘macroexpand’ and ‘macroexpand-1’, which give a
 second value that says whether a macro ran; its ‘read-from-string’ takes
 more than one argument, an optional EOF-ERROR-P, EOF-VALUE, START and
 END, and gives two values, the form and the position after it; none of
-that is built.  The name ‘expand-macro-call’ is not a name of Common
-Lisp.  These points are built and not decided.
+that is built.  A ‘return-from’ in a form given to ‘eval’ is an error
+there, and a variable of ‘defvar’ bound by a ‘let’ around the call is
+seen by ‘eval’ there.  A dotted list does not read.  The name
+‘expand-macro-call’ is not a name of Common Lisp.  These points are
+built and not decided.  Built too, and proposals as these: the five
+names in the editor, the error on a string that holds no form, the stop
+after 100000 turns, and the place carried only by an error the evaluator
+locates.
 
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
@@ -2429,43 +2437,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System23397
-Node: Tail Call Optimization24180
-Node: Standalone Runtime24862
-Node: Module System30797
-Node: Editor API --- Buffer32251
-Node: Editor API --- Cursor35441
-Node: Editor API --- Text Editing37531
-Node: Editor API --- Search39160
-Node: Editor API --- Visual40898
-Node: Editor API --- Text Objects42080
-Node: Editor API --- Kill Ring43320
-Node: Editor API --- Undo/Redo44177
-Node: Editor API --- Modes44773
-Node: Editor API --- Files45962
-Node: Editor API --- Key Bindings46894
-Node: Editor API --- Modules47260
-Node: Editor API --- Hooks48271
-Node: Editor API --- Loading49061
-Node: Editor API --- Syntax49976
-Node: Editor API --- Major Modes50915
-Node: Editor API --- Minor Modes52371
-Node: Editor API --- Plugins54594
-Node: Editor API --- Windows55563
-Node: Editor API --- Registers56358
-Node: Editor API --- LSP57157
-Node: Editor API --- Navigation59151
-Node: Editor API --- Count Prefix61377
-Node: Editor API --- Dired61830
-Node: Editor API --- Replace62549
-Node: Editor API --- Indent63369
-Node: Editor API --- Miscellaneous63994
-Node: Editor API --- AST65192
-Node: Editor API --- Clipboard68064
-Node: Editor API --- Terminal & Viewport68801
-Node: Editor API --- Browse URL69686
-Node: Testing Framework70470
-Node: Index71395
+Node: Macro System23951
+Node: Tail Call Optimization24734
+Node: Standalone Runtime25416
+Node: Module System31351
+Node: Editor API --- Buffer32805
+Node: Editor API --- Cursor35995
+Node: Editor API --- Text Editing38085
+Node: Editor API --- Search39714
+Node: Editor API --- Visual41452
+Node: Editor API --- Text Objects42634
+Node: Editor API --- Kill Ring43874
+Node: Editor API --- Undo/Redo44731
+Node: Editor API --- Modes45327
+Node: Editor API --- Files46516
+Node: Editor API --- Key Bindings47448
+Node: Editor API --- Modules47814
+Node: Editor API --- Hooks48825
+Node: Editor API --- Loading49615
+Node: Editor API --- Syntax50530
+Node: Editor API --- Major Modes51469
+Node: Editor API --- Minor Modes52925
+Node: Editor API --- Plugins55148
+Node: Editor API --- Windows56117
+Node: Editor API --- Registers56912
+Node: Editor API --- LSP57711
+Node: Editor API --- Navigation59705
+Node: Editor API --- Count Prefix61931
+Node: Editor API --- Dired62384
+Node: Editor API --- Replace63103
+Node: Editor API --- Indent63923
+Node: Editor API --- Miscellaneous64548
+Node: Editor API --- AST65746
+Node: Editor API --- Clipboard68618
+Node: Editor API --- Terminal & Viewport69355
+Node: Editor API --- Browse URL70240
+Node: Testing Framework71024
+Node: Index71949
 
 End Tag Table
 
