@@ -218,6 +218,7 @@ form, which are not evaluated.
   that is not defined).
 - An error made by the body of the macro is signalled with its message; so
   is the arity of the macro: `macro zz-one expects 1 arguments, got 2`.
+  The error carries the snapshot of the evaluation with the phase `macro`.
 - It takes exactly one argument. It is the `tryMacroExpansion` of the
   evaluator, run in the phase `macro` of the current evaluation, as the
   evaluator runs a macro (`interpreter.ts:252`).
@@ -360,8 +361,9 @@ of section 5: each of those points is a proposal, marked here once.
 - **S-7 `expand-macro-call`.** It gives the expansion in a list of one
   element, also when the expansion is `nil`; it gives `nil` for a symbol, a
   number, a string, `nil`, `()`, a call of a function and a call of a
-  symbol that is not defined; an error of the macro is signalled; no
-  argument and two are errors.
+  symbol that is not defined; an error of the macro is signalled, and the
+  snapshot of the error says that its phase is `macro`; no argument and two
+  are errors.
 - **S-8 `macroexpand-1`.** It expands once (`(zz-outer 3)` gives
   `(zz-inner 3)`, not `(* 3 10)`); eight forms that are not macro calls
   are given as they are; the arguments are not evaluated; the head may come
