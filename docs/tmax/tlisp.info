@@ -225,7 +225,9 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      PARAMS, ‘&optional’ begins the parameters that may be left out, and
      ‘&rest’ NAME, which comes last, is bound to the list of the
      arguments that are left (‘()’ when there is none).  The parameters
-     of a named function are the same.
+     of a named function are the same.  ‘&rest’ in the parameters of a
+     function is built and not decided (*note the section Formatting
+     Output: Standalone Runtime.).
           (lambda (x) (* x x))
           (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
           (funcall (lambda (x &rest more) (list x more)) 1 2 3)  ; => (1 (2 3))
@@ -811,10 +813,9 @@ Lisp.  The text of its control string is written as it is, except after
 a tilde:
 
 ‘~a’
-     The next argument as ‘princ’ writes a string: a string without its
-     quotes; a list with each element written the same way, between
-     parentheses and joined by one space; any other value as ‘print’
-     writes it.
+     The next argument: a string without its quotes; a list with each
+     element written the same way, between parentheses and joined by one
+     space; any other value as ‘print’ writes it.
 ‘~s’
      The next argument as ‘prin1-to-string’ writes it: a string between
      quotes, with a backslash before each backslash, double quote,
@@ -822,11 +823,15 @@ a tilde:
 ‘~d’
      The next argument when it is a number that is an integer: in
      decimal, without a decimal point (‘3.0’ gives ‘3’).  Any other
-     argument is written as ‘~a’ writes it (‘3.7’ gives ‘3.7’).
+     argument is written as ‘~a’ writes it (‘3.7’ gives ‘3.7’).  From
+     1e21 a number is written as JavaScript writes it (‘1e+22’).
 ‘~%’
      A newline.
 ‘~~’
      A tilde.
+
+   The ‘princ’ of T-Lisp writes the strings inside a list between
+quotes; ‘~a’ writes them without.
 
    The case of the letter is ignored (‘~A’ is ‘~a’).  ‘~a’, ‘~s’ and
 ‘~d’ take one argument each; arguments left over are ignored.  A missing
@@ -2344,45 +2349,45 @@ Node: Lexical Structure4524
 Node: Data Types5562
 Node: Evaluation6289
 Node: Special Forms6878
-Node: Quasiquote System9873
-Node: Standard Library10529
-Node: Macro System20460
-Node: Tail Call Optimization21243
-Node: Standalone Runtime21925
-Node: Module System27014
-Node: Editor API --- Buffer28468
-Node: Editor API --- Cursor31658
-Node: Editor API --- Text Editing33748
-Node: Editor API --- Search35377
-Node: Editor API --- Visual37115
-Node: Editor API --- Text Objects38297
-Node: Editor API --- Kill Ring39537
-Node: Editor API --- Undo/Redo40394
-Node: Editor API --- Modes40990
-Node: Editor API --- Files42179
-Node: Editor API --- Key Bindings43111
-Node: Editor API --- Modules43477
-Node: Editor API --- Hooks44488
-Node: Editor API --- Loading45278
-Node: Editor API --- Syntax46193
-Node: Editor API --- Major Modes47132
-Node: Editor API --- Minor Modes48588
-Node: Editor API --- Plugins50811
-Node: Editor API --- Windows51780
-Node: Editor API --- Registers52575
-Node: Editor API --- LSP53374
-Node: Editor API --- Navigation55368
-Node: Editor API --- Count Prefix57594
-Node: Editor API --- Dired58047
-Node: Editor API --- Replace58766
-Node: Editor API --- Indent59586
-Node: Editor API --- Miscellaneous60211
-Node: Editor API --- AST61409
-Node: Editor API --- Clipboard64281
-Node: Editor API --- Terminal & Viewport65018
-Node: Editor API --- Browse URL65903
-Node: Testing Framework66687
-Node: Index67612
+Node: Quasiquote System10013
+Node: Standard Library10669
+Node: Macro System20600
+Node: Tail Call Optimization21383
+Node: Standalone Runtime22065
+Node: Module System27302
+Node: Editor API --- Buffer28756
+Node: Editor API --- Cursor31946
+Node: Editor API --- Text Editing34036
+Node: Editor API --- Search35665
+Node: Editor API --- Visual37403
+Node: Editor API --- Text Objects38585
+Node: Editor API --- Kill Ring39825
+Node: Editor API --- Undo/Redo40682
+Node: Editor API --- Modes41278
+Node: Editor API --- Files42467
+Node: Editor API --- Key Bindings43399
+Node: Editor API --- Modules43765
+Node: Editor API --- Hooks44776
+Node: Editor API --- Loading45566
+Node: Editor API --- Syntax46481
+Node: Editor API --- Major Modes47420
+Node: Editor API --- Minor Modes48876
+Node: Editor API --- Plugins51099
+Node: Editor API --- Windows52068
+Node: Editor API --- Registers52863
+Node: Editor API --- LSP53662
+Node: Editor API --- Navigation55656
+Node: Editor API --- Count Prefix57882
+Node: Editor API --- Dired58335
+Node: Editor API --- Replace59054
+Node: Editor API --- Indent59874
+Node: Editor API --- Miscellaneous60499
+Node: Editor API --- AST61697
+Node: Editor API --- Clipboard64569
+Node: Editor API --- Terminal & Viewport65306
+Node: Editor API --- Browse URL66191
+Node: Testing Framework66975
+Node: Index67900
 
 End Tag Table
 

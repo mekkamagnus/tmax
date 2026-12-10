@@ -22,7 +22,7 @@ Two things the row needs beside the function:
   both profiles share (3.7).
 - **The LIBRARY file**: a text of T-Lisp without `defmodule`, empty at this
   row, that each profile evaluates in the environment of the builtins when
-  its interpreter is made. Rows 3 to 6 put their names in it (3.6).
+  its interpreter is made. #435 to #438 put their names in it (3.6).
 
 ## 2. What is on main today (`7e19c843`)
 
@@ -121,12 +121,14 @@ next character.
 
 | Directive | What it writes | Takes an argument |
 |---|---|---|
-| `~a` | The argument as `princ` writes a string: a string without its quotes; a list with each element written the same way, between parentheses and joined by one space; any other value as `print` writes it | yes |
+| `~a` | The argument: a string without its quotes; a list with each element written the same way, between parentheses and joined by one space; any other value as `print` writes it | yes |
 | `~s` | The argument as `(prin1-to-string argument)` writes it (3.3) | yes |
 | `~d` | A number that is an integer, in decimal, without a decimal point; any other argument as `~a` writes it | yes |
 | `~%` | A newline | no |
 | `~~` | A tilde | no |
 
+- The `princ` of T-Lisp writes the strings inside a list between quotes;
+  `~a` writes them without.
 - CLHS 22.3: "The case of the directive character is ignored": `~A`, `~S`
   and `~D` are the three directives.
 - CLHS 22.3.2.2 (`~D`): "If arg is not an integer, it is printed in ~A
@@ -159,6 +161,10 @@ next character.
   (`measure-15.log`): 1,000 characters take about 40 ms, 3,000 about 180 ms,
   10,000 between 0.9 and 1.4 s. The primitive at the root is
   `string-char-at`; what `format` does with it stays in T-Lisp.
+- The nesting of a list has a limit under `~a`, whose recursion is in
+  T-Lisp: a list nested 2,000 deep is written, and one nested 5,000 deep
+  stops on the error `Maximum call stack size exceeded`. Under `~s` the
+  recursion is in TypeScript, and 5,000 deep is written (`measure-19.log`).
 
 ### 3.3 The primitive
 
@@ -210,7 +216,13 @@ one only.
 ### 3.6 Where the code is
 
 Two texts of T-Lisp, each a string of TypeScript (as the modules of
-`src/tlisp/stdlib-assets.ts` are), so that the binary needs no asset.
+`src/tlisp/stdlib-assets.ts` are), so that the binary needs no asset. The
+row changes seven files of `src`: the two new ones below,
+`src/tlisp/profiles/standalone.ts` (the two loads),
+`src/tlisp/sys-ops.ts` (`defineDocumentedBuiltin` is exported, and nothing
+else changes there), `src/editor/editor.ts` (the load) and
+`src/tlisp/evaluator.ts` (3.7) and `src/tlisp/core/trt/cli.tlisp` (one
+comment: 3.7).
 
 1. `src/tlisp/profiles/standalone-format.ts`: `format` and its helpers
    `format--aesthetic` (`~a`) and `format--decimal` (`~d`).
@@ -227,7 +239,9 @@ Two texts of T-Lisp, each a string of TypeScript (as the modules of
    and the standalone calls it in `registerStandaloneProfile`. A name
    defined there is seen by a module and by the global scope (L1-ORDER.md,
    correction 17). A script is evaluated in the global scope, and reaches
-   the text of `format` the same way, through `loadEmbeddedTlisp` (S-14).
+   the text of `format` as it reaches this library:
+   `registerStandaloneFormat` (`src/tlisp/profiles/standalone-format.ts`)
+   gives that text to `loadEmbeddedTlisp` too (S-14).
    If the text does not evaluate, the load
    throws an error that names the text and the message, as the loading of
    TRT does.
@@ -258,7 +272,7 @@ none. Before this row `&rest` and `more` were two parameters, both required.
   arguments, got 1`.
 - The three errors of a parameter list that is not right:
   `lambda &rest must be followed by the name of its parameter` (nothing
-  follows `&rest`, a number follows it, or a keyword such as `&optional`),
+  follows `&rest`, a number follows it, or `&optional` or `optional`),
   `lambda &rest parameter must be the last`,
   `lambda has one &rest parameter`.
 - Both paths of the evaluator bind it: the synchronous and the asynchronous
@@ -266,8 +280,15 @@ none. Before this row `&rest` and `more` were two parameters, both required.
   parameters, `&body` one of them. A tail call through a function with
   `&rest` does not grow the stack, and `&rest` goes with a docstring and
   with `(interactive)`.
-- `&rest` stays in the parameters of the function, so `(doc 'r)` gives
-  `r (a &rest more)`.
+- `&rest` stays in the parameters of the function. In the standalone
+  `(doc 'r)` gives `r (a &rest more)`. In the editor the two readers of a
+  signature, `describe-function-info` and `describe-function-data`, join
+  the parameters as written and give the same line. Only `&optional` and
+  `optional` are refused after `&rest`: any other symbol is a name, `&key`
+  among them (`(&rest &key x)` stops on "must be the last").
+- The comment of `trt-run` (`src/tlisp/core/trt/cli.tlisp`) gave the
+  absence of `&rest` in a `defun` as the reason of the macro; the row cuts
+  that clause and keeps the macro.
 
 The change is in `src/tlisp/evaluator.ts` (`parseLambdaParameters`, the two
 binding loops and the arity check), which both profiles share: the editor
@@ -285,10 +306,12 @@ No document of the tree says whether `&rest` works in a `defun`
 
 Each criterion is one row or more of `test/unit/format-434.test.ts` or
 `test/unit/tlisp-library-434.test.ts`, unless it says otherwise. S-3, S-4,
-S-7, S-9, S-10, S-12, S-15 and S-21 build items of section 5 (10; 10; 2 and
-3; 1; 4; 5 and 10; 5; 9): each of those points is a proposal, marked
-here once. The four rows of S-18 read two documents and no code, so they are
-green on the code of `main` too.
+S-7, S-9, S-10, S-12, S-15, S-16 and S-21 build items of section 5 (10; 10;
+2 and 3; 1; 4; 5 and 10; 5; 8; 9): each of those points is a proposal,
+marked here once. Item 7 (`apropos` lists the helpers) has no row: it is in
+the live proof. The row of S-18 reads two documents and no code, and "S-11
+in the editor", S-15 and S-21d pin what must not change: the four are green
+on the code of `main` too (the red log says 4 pass).
 
 - **S-1 The name.** In the standalone `(format nil "abc")` gives the string
   `abc` and `(format nil "")` gives `""`. `(format)`, `(format nil)` and
@@ -353,8 +376,9 @@ green on the code of `main` too.
   `hello "b" 3` and a newline). `format` and `prin1-to-string` are bound in
   the environment of the builtins (`interpreter.builtinsEnv.bindings`), not
   in the global one.
-- **S-15 The `format` of the editor.** After the library is loaded (it is,
-  when an `Editor` is made): `(format "%s-%d" "a" 2)` gives `"a-2"`,
+- **S-15 The `format` of the editor.** In an `Editor` (S-16c sees that it
+  has loaded the library; this row would pass with none):
+  `(format "%s-%d" "a" 2)` gives `"a-2"`,
   `(format "~~x~~" 1)` gives `"~~x~~"`, `(format "~a" 1)` gives `"~a"`,
   `(format "100%%")` gives `"100%"`. The editor answers `Undefined symbol:
   prin1-to-string`, and `format--aesthetic` and `format--decimal` are in
@@ -362,7 +386,8 @@ green on the code of `main` too.
 - **S-16 The library and its loading.** (a) Loaded into a
   `TLispInterpreterImpl`, the library binds no name in the environment of
   the builtins and none in the global one. (b) Its text is a comment:
-  every line begins with `;;`, and the word `defmodule` is not in it.
+  every line that is not blank begins with `;;`, and the word `defmodule`
+  is not in it.
   (c) The editor loads it: an `Editor` made calls `loadTlispLibrary` once,
   with its own interpreter (a spy on the loader, which still calls the real
   one). (d) The standalone loads it: `createStandaloneInterpreter` calls the
@@ -372,8 +397,8 @@ green on the code of `main` too.
   one: its function and its macro are called from the top level and from a
   `defmodule`, and the function has its definition at
   `<embedded:zz-434-text>`. (c) and (d) say that each profile loads the
-  text; (f) says what rows 3 to 6 can count on when they put their names in
-  it.
+  text; (f) says what #435 to #438 can count on when they put their names
+  in it.
 - **S-17 The binary needs no asset.** The script `build:tlisp` of
   `package.json` names no `--asset`; no assertion of the row touches the
   binary, which the live proof of step g sees. The text of `format` is a string of
@@ -385,9 +410,10 @@ green on the code of `main` too.
   "Standalone Runtime"; the section says that the destination `t`, the empty
   list, `&rest` and the name `prin1-to-string` are built and not decided,
   and that a backslash written as two does not read back; the entry of
-  `lambda` says `&optional` and `&rest`, and the entry of `defun` is not
+  `lambda` says `&optional` and `&rest`, with the mark of the proposal beside
+  `&rest` (a cross-reference to the section), and the entry of `defun` is not
   changed (its page is the design of RFC-052, which S-2 and S-3 of #428
-  record). The five lines the entry of `lambda` gains move the line numbers
+  record). The lines the entry of `lambda` gains (seven) move the line numbers
   of the page of `helpgrep-run defun`, which the row of S-8 of #428 compares
   without its line numbers. `tlisp.info` has `-- Function: format
   destination control-string &rest args` and `-- Function: prin1-to-string
@@ -404,15 +430,18 @@ green on the code of `main` too.
   list, `()` when there is none; no argument is an error; `(doc 'r)` keeps
   `&rest` in the signature. (b) A `lambda` with `&rest`, by `funcall` and by
   `apply`; `&optional` before `&rest`, with a default and without one.
-  (c) Each parameter list that is not right is an error with its message, a
-  keyword after `&rest` among them.
+  (c) Each parameter list that is not right is an error with its message,
+  `&optional` after `&rest` among them; and `(&rest &key x)` stops on "must
+  be the last": `&key` is the name of a parameter.
   (d) Without `&rest` the arity error is the one of `main`, on both paths of
   the evaluator. (e) The asynchronous path binds `&rest` like the
   synchronous one: a lambda and a `defun` called in the position of the
   operator on `executeAsync`, with arguments, and each with one missing.
   (`funcall` is a builtin: it calls the synchronous value of the
   function, and reaches only that path.) (f) The editor shares the
-  evaluator: a `defun` with `&rest` there takes its arguments; the row reads
+  evaluator: a `defun` with `&rest` there takes its arguments, and the two
+  readers of a signature of the editor (`describe-function-info`,
+  `describe-function-data`) give `ed434 (a &rest more)`; the row reads
   the text of the `defun` of the tree, and (g) calls it. (g) The doors of
   `&rest`: a tail call through a function with `&rest`, three times and
   100,000 times; `format` by `funcall` and by `apply`; a `defun` with

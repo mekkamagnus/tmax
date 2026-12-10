@@ -93,7 +93,7 @@ function cli(args: string[]): { code: number | null; out: string; err: string } 
   return { code: result.exitCode, out: decode(result.stdout), err: decode(result.stderr) };
 }
 
-describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
+describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both profiles", () => {
   test("S-1 the name: plain text is the result, nil as the destination gives a string", () => {
     const { interpreter } = standalone();
     expect(text(interpreter, '(format nil "abc")')).toBe("abc");
@@ -156,6 +156,9 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     // the way of number-to-string, which the row does not change: from 1e21 JavaScript writes an exponent
     expect(text(interpreter, `(format nil "~d" 9007199254740992)`)).toBe("9007199254740992");
     expect(text(interpreter, `(format nil "~d" (* 1.0 10000000000000000000000))`)).toBe("1e+22");
+    // a number that is not fixed by this row: Infinity equals its floor and goes through number-to-string; -0 is written 0
+    expect(text(interpreter, `(format nil "~d" (string-to-number "Infinity"))`)).toBe("Infinity");
+    expect(text(interpreter, `(format nil "~d" -0.0)`)).toBe("0");
   });
 
   test("S-5 ~% writes a newline and ~~ a tilde; neither takes an argument", () => {
@@ -269,6 +272,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
     // what it says of each destination and of the format of the editor is a sentence each
     expect(doc).toContain("DESTINATION nil or the empty list gives the text as a string; DESTINATION t writes the text to the standard output and gives nil.");
     expect(doc).toContain("The format of the editor reads %s, %d and %%: this one does not read a percent sign.");
+    expect(doc).toContain("no parameter (the 5 of ~5d), no modifier (the @ of ~@d) and no other directive is built.");
     expect(doc).not.toContain("No documentation");
   });
 
@@ -288,7 +292,7 @@ describe("SPEC-434 S-1 to S-14: format in the standalone", () => {
   });
 });
 
-describe("SPEC-434 S-15: the format of the editor does not change, after the library file is loaded", () => {
+describe("SPEC-434 S-15: the format of the editor does not change", () => {
   let fixture: EditorFixture;
   beforeAll(async () => { fixture = await createEditorFixture({ start: false, loadRealCoreBindings: false }); });
   afterAll(() => { fixture.dispose(); });
@@ -309,8 +313,8 @@ describe("SPEC-434 S-15: the format of the editor does not change, after the lib
   });
 });
 
-describe("SPEC-434 S-17 to S-20: the binary, the manual, the text that is not ASCII, a long list", () => {
-  test("S-17 the build needs no asset: the text is a string of TypeScript and build:tlisp names none (the binary itself is the live proof)", async () => {
+describe("SPEC-434 S-17 to S-20: the build, the manual, the text that is not ASCII, a long list", () => {
+  test("S-17 the build needs no asset: the text is a string of TypeScript and build:tlisp names none (the binary is seen by the live proof, step g)", async () => {
     // taken here, not at the top of the file: on the code of main the module does not exist, and the rows before this one fail on their own
     const { STANDALONE_FORMAT_SOURCE } = await import("../../src/tlisp/profiles/standalone-format.ts");
     const scripts = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
@@ -353,6 +357,9 @@ describe("SPEC-434 S-17 to S-20: the binary, the manual, the text that is not AS
     expect(info).toContain("built and not decided");
     expect(info).toContain("without the backslash");
     expect(info).toContain("&rest more");
+    // the entry of lambda carries the mark of the proposal too
+    expect(texinfo).toContain("function is built and not decided (@pxref{Standalone Runtime, the\nsection Formatting Output}).");
+    expect(info).toContain("*note the section Formatting");
     expect(info).toContain("-- Function: format destination control-string &rest args");
     expect(info).toContain("-- Function: prin1-to-string object");
   });
@@ -411,6 +418,8 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
       [`(defun x434 (a &rest b &rest c) nil)`, "lambda has one &rest parameter"],
       [`(defun x434 (a &rest b &optional c) nil)`, "lambda &rest parameter must be the last"],
       [`(defun x434 (&rest &optional c) nil)`, "lambda &rest must be followed by the name of its parameter"],
+      // any other symbol is a name: `&key` names the rest parameter, and `x` after it is one too many
+      [`(defun x434 (&rest &key x) nil)`, "lambda &rest parameter must be the last"],
       [`(funcall (lambda (&rest optional) 1) 2)`, "lambda &rest must be followed by the name of its parameter"],
     ];
     for (const [expression, message] of errors) expect(errorOf(interpreter, expression)).toBe(message);
@@ -450,6 +459,9 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
       interpreter.execute(`(defun ed434 (a &rest more) (length more))`);
       expect(interpreter.execute(`(ed434 1 2 3)`)).toEqual({ _tag: "Right", right: createNumber(2) });
       expect(interpreter.execute(`(ed434 1)`)).toEqual({ _tag: "Right", right: createNumber(0) });
+      // the two readers of a signature in the editor join the parameters as written
+      expect(executeTlisp(fixture.editor, `(hashmap-get (describe-function-data "ed434") "signature")`)).toEqual({ type: "string", value: "ed434 (a &rest more)" });
+      expect(executeTlisp(fixture.editor, `(nth 1 (describe-function-info "ed434"))`)).toEqual({ type: "string", value: "ed434 (a &rest more)" });
       // the defun of the tree is written with `&rest`: this row reads its text; S-21g calls it
       const adapter = readFileSync(join(ROOT, "src/tlisp/core/fikra/adapter.tlisp"), "utf8");
       expect(adapter).toContain("(defun fikra-backend-call (method &rest args)");
@@ -473,7 +485,8 @@ describe("SPEC-434 S-21: &rest in the parameters of a defun and of a lambda", ()
     interpreter.execute(`(defun k434 (a &body b) (list a b))`);
     expect(errorOf(interpreter, `(k434 1 2)`)).toBe("lambda expects 3-3 arguments, got 2");
     expect(interpreter.execute(`(k434 1 2 3)`)).toEqual({ _tag: "Right", right: list(1, 3) });
-    // the defun of the tree as its file writes it, with a stand-in for each function it names: `args` is the list
+    // the defun of the tree as its file writes it, with a stand-in for each function it names: `args` is the list of
+    // the arguments after `method`, which each stand-in receives
     const adapter = readFileSync(join(ROOT, "src/tlisp/core/fikra/adapter.tlisp"), "utf8");
     const from = adapter.indexOf("(defun fikra-backend-call");
     const bridge = new TLispInterpreterImpl();

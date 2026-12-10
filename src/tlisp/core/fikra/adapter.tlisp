@@ -237,7 +237,6 @@ paused action) is DENIED and the pause stays parked."
 
 ;; Legacy bridge: chat(messages, options) → start-turn(last message). Kept so
 ;; pre-#216 callers keep working; #216 rebinds everything to threads.
-;; Since SPEC-434 `args` is the list of the arguments after `method`.
 (defun fikra-backend-call (method &rest args)
   (if (string= method "start-turn")
     (fikra-backend-start-turn (car args))
