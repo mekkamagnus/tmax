@@ -2199,12 +2199,14 @@ export class Editor {
       },
       // the forms of a revision, through the cache of the parser (RFC-052, 6.4)
       parsedRevision: (revision) => this.interpreter.parsedRevision(revision)?.map((form) => form.value),
-      // what a name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol: a
-      // public name of a module, then the one module that exports a bare name (the global environment is not read)
-      resolveExported: (n) => {
+      // what a name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol:
+      // the public name of a module for a name with a slash, the one module that exports a bare name (the
+      // global environment is not read)
+      publicName: (n) => {
         const publicExport = this.interpreter.moduleRegistry.resolvePublicName(n);
-        if (publicExport) return { value: publicExport.value, moduleName: publicExport.moduleName };
-        if (n.includes("/")) return undefined;
+        return publicExport ? { value: publicExport.value, moduleName: publicExport.moduleName } : undefined;
+      },
+      uniqueExport: (n) => {
         const exported = this.interpreter.moduleRegistry.resolveUniqueExport(n);
         return exported && exported !== "ambiguous" ? { value: exported.value, moduleName: exported.moduleName } : undefined;
       },

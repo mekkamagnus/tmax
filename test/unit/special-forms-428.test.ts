@@ -586,7 +586,8 @@ describe("SPEC-428 S-2: the manual is not installed", () => {
       displayPath: (location: string) => location,
       // and the member of #427 (the forms of a revision through the cache of the parser): none is asked here
       parsedRevision: () => undefined,
-      resolveExported: () => undefined,
+      publicName: () => undefined,
+      uniqueExport: () => undefined,
       collectVisibleGlobalBindings: () => new Map(),
       globalEnv: new TLispEnvironmentImpl(),
       getMode: () => "normal",

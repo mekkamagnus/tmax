@@ -298,10 +298,17 @@ const PROBES: Record<string, string> = {
   // module environment is a child of the environment of the builtins, not of the global one
   "p427-gs": `
 (defmodule p427-gs
-  (export p427-calls-builtin)
-  (defun p427-calls-builtin () (concat "a" "b")))
+  (export p427-calls-builtin p427-exported-once)
+  (defun p427-calls-builtin () (concat "a" "b"))
+  (defun p427-exported-once () "Exported by one module, imported by none." nil))
 
 (defun p427-global-calls-concat () "At the global scope, in the file of a module." (concat "a" "b"))`,
+  // a bare name that no environment of the function binds, which one module exports: the last step of the
+  // lookup of a symbol
+  "p427-uniq": `
+(defmodule p427-uniq
+  (export p427-calls-unique)
+  (defun p427-calls-unique () (p427-exported-once)))`,
   // calls read as the evaluator reads their symbol: aliases, names brought in by an import, and names that
   // only the help can describe (a function another module defines in private), which a call does not reach
   "p427-imp-d": `
@@ -655,6 +662,22 @@ describe("SPEC-427 C-2: help-callees", () => {
       // a binding that is no function is read the same: the call reaches the number, so it reaches no function
       evalRaw(fixture.editor, '(defvar g/p427-entry 3 "A number where there was a function.")');
       expect(evalRaw(fixture.editor, '(help-callees "p427-calls-global-alias")')).toEqual([["funcall", null, true], ["g/p427-entry", null, false]]);
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-2 a bare name that no environment of the function binds and one module exports: the call reaches that export, as the evaluator reads a symbol when the chain binds nothing", async () => {
+    const fixture = await open();
+    try {
+      load(fixture.editor, "p427-gs");
+      load(fixture.editor, "p427-uniq");
+      // the witnesses: no environment of the function binds the name, and one module exports it
+      const registry = fixture.editor.getInterpreter().moduleRegistry;
+      expect(fixture.editor.getInterpreter().globalEnv.bindings.has("p427-exported-once")).toBe(false);
+      expect(registry.resolve("p427-uniq")!.env.bindings.has("p427-exported-once")).toBe(false);
+      expect(registry.resolve("p427-uniq")!.env.moduleImports?.size ?? 0).toBe(0);
+      expect(registry.resolveUniqueExport("p427-exported-once")).toMatchObject({ moduleName: "p427-gs" });
+      expect(evalRaw(fixture.editor, '(help-callees "p427-calls-unique")')).toEqual([["p427-exported-once", "p427-gs", true]]);
+      expect((evalRaw(fixture.editor, '(help-callers "p427-exported-once")') as Triple[]).filter((pair) => pair[0] === "p427-calls-unique")).toEqual([["p427-calls-unique", "p427-uniq", true]]);
     } finally { fixture.dispose(); }
   });
 

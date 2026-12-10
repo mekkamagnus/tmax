@@ -167,10 +167,13 @@ export interface DescribeOpsAccess {
   /** The forms of a revision, through the cache of the parser (RFC-052, 6.4): undefined when its
    *  text does not read. */
   parsedRevision: (revision: SourceRevision) => TLispValue[] | undefined;
-  /** What a name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol
-   *  (RFC-052, 6.4): a public name `module/name`, or, for a bare name, the one module that exports it. The
-   *  global environment is not read here. */
-  resolveExported: (name: string) => ResolvedCallable | undefined;
+  /** What a name with a slash reaches when the chain of an environment binds nothing, as the evaluator reads
+   *  a symbol (RFC-052, 6.4): the public name `module/name` of a loaded module. The global environment is not
+   *  read here. */
+  publicName: (name: string) => ResolvedCallable | undefined;
+  /** What a bare name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol
+   *  (RFC-052, 6.4): the one module that exports it; undefined when no module exports it, or more than one. */
+  uniqueExport: (name: string) => ResolvedCallable | undefined;
   /** Snapshot of the visible global variable bindings (name → value). */
   collectVisibleGlobalBindings: () => Map<string, TLispValue>;
   /** The raw global environment (for a single direct `lookup`). */
@@ -485,7 +488,7 @@ export function createDescribeOps(
       // global environment is in the chain of a function of the global scope only: a module environment is a
       // child of the environment of the builtins, not of the global one; then, for a bare name, the one
       // module that exports it
-      const publicName = slash > 0 ? access.resolveExported(name) : undefined;
+      const publicName = slash > 0 ? access.publicName(name) : undefined;
       const imported = publicName ? undefined : importedAs(fn.env, name);
       const own = imported ? undefined : fn.env.bindings.get(name);
       const target = publicName
@@ -493,7 +496,7 @@ export function createDescribeOps(
           ? fromImport(imported)
           : own !== undefined
             ? { value: own, moduleName: fn.module }
-            : above(fn.env, name) ?? (slash > 0 ? undefined : access.resolveExported(name)))
+            : above(fn.env, name) ?? (slash > 0 ? undefined : access.uniqueExport(name)))
         ?? { value: createNil() };
       targets.push(target);
     }
