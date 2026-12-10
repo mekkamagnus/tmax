@@ -53,9 +53,11 @@ error, and not a loop without end."
 ;; of every code of both profiles. It starts at 0 when the file is evaluated, once by interpreter.
 (defvar gensym (let ((counter 0))
   (lambda (&optional (prefix "G"))
-    "Give a symbol whose name no call made before: #:G and a number for no argument, PREFIX and
-that number for a string. The number is 1 for the first call in an interpreter and grows by one
-at each call. The symbol is not uninterned as in Common Lisp: a symbol of the same name made by
+    "Give a symbol whose name is #:G and the number of the call for no argument, PREFIX and that
+number for a string. The number is 1 for the first call in an interpreter and grows by one at
+each call that is accepted. The name is the prefix and the number with nothing between them: a
+prefix x1 at the first call and the prefix x at the eleventh give one name, #:x11, and so one
+symbol. The symbol is not uninterned as in Common Lisp: a symbol of the same name made by
 intern, or written in a source, is the same symbol. PREFIX must be a string; another value is
 an error, and it does not use a number."
     (if (stringp prefix)

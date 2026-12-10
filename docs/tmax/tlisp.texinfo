@@ -885,8 +885,9 @@ Return the printed name of @var{symbol}.
 @cindex boundp
 
 A symbol is its name and nothing else: two symbols are the same when
-their names are.  A program makes the symbol of a name, makes a name no
-call made before, and asks whether a name has a value or a function.
+their names are.  A program makes the symbol of a name, makes a symbol
+whose name is a prefix and a number, and asks whether a name has a value
+or a function.
 The six functions below are in both profiles: @code{gensym} is written
 in T-Lisp, in the library; the other five are primitives of the base
 environment.
@@ -902,14 +903,19 @@ environment.
 
 @deffn Function intern string
 Give the symbol whose name is @var{string}.  Two calls with the same
-string give the same symbol, the one a source writes under that name.
-The string may be empty: the symbol then has an empty name.
+string give the same symbol, the one a source writes under that name
+(the names @code{nil} and @code{t} excepted: a source reads them as the
+values @code{nil} and @code{t}).  The string may be empty: the symbol
+then has an empty name.  It takes one argument and no package.
 @end deffn
 
 @deffn Function gensym @r{[}prefix@r{]}
-Give a symbol whose name no call made before: @code{#:G} and a number
-for no argument, @var{prefix} and that number for a string.  The number
-is 1 at the first call in an interpreter and grows by one at each call.
+Give a symbol whose name is @code{#:G} and the number of the call for no
+argument, @var{prefix} and that number for a string.  The number is 1 at
+the first call in an interpreter and grows by one at each call that is
+accepted.  The name is the prefix and the number with nothing between
+them: a prefix @code{x1} at the first call and the prefix @code{x} at
+the eleventh give one name, @code{#:x11}, and so one symbol.
 @var{prefix} must be a string; another value is an error, and it uses no
 number.
 @end deffn
@@ -940,10 +946,13 @@ is signalled when the value of @var{symbol} there is not a function and
 when it has none, and it names the symbol.
 @end deffn
 
-The value is the one the name has in the global scope.  A name a module
-exports is seen: by its qualified name and, when one module only exports
-it, by its short name.  A name a module does not export and a short name
-that two modules export are not seen.  A keyword is bound to itself.  A
+The value is the one the name has in the global scope.  A name that a
+module exports and defines is seen: by its qualified name, under an
+alias the module was imported with, and by its short name when one
+module only exports it.  An export that the module declares and does not
+define is bound nowhere.  When a module does not export a name, or two
+modules export one short name, that name has only the value, if any,
+that the environments bind to it.  A keyword is bound to itself.  A
 binding that a @code{let} or a function makes around the call is not
 seen.  A question that finds nothing is an answer and leaves no error
 behind: @code{tlisp-last-error} stays as it was.
@@ -952,17 +961,19 @@ Common Lisp differs on the points that follow (measured on sbcl 2.5.2).
 Its @code{gensym} gives an uninterned symbol, whose number starts where
 the image is and not at 1; here a symbol is its name, so
 @code{(intern "#:G1")} and a source that writes @code{#:G1} give the same
-symbol as the first call of @code{gensym}.  Its @code{gensym} takes an
-integer too: @code{(gensym 5)} gives @code{#:G5} there; here the prefix
-must be a string.  It keeps a function out of @code{boundp}, and its
-@code{fboundp} gives true for a special operator and for a macro.  A
-variable of @code{defvar} bound by a @code{let} around the call is seen
-by @code{symbol-value} there.  Its @code{nil} and @code{t} are symbols;
-here a source reads them as the values @code{nil} and @code{t}, and the
-symbol of the name @code{"nil"} that @code{intern} gives is not the value
-@code{nil}.  Its reader makes a name upper-case, so @code{(intern "x")}
-and @code{'x} are two symbols there.  It signals two conditions of its
-own, @code{unbound-variable} and @code{undefined-function}; here the two
+symbol as the first call of @code{gensym}, and two prefixes can give one
+symbol.  Its @code{gensym} takes an integer too: @code{(gensym 5)} gives
+@code{#:G5} there; here the prefix must be a string.  Its @code{intern}
+takes a package as a second argument; here it takes one argument.  It
+keeps a function out of @code{boundp}, and its @code{fboundp} gives true
+for a special operator and for a macro.  A variable of @code{defvar}
+bound by a @code{let} around the call is seen by @code{symbol-value}
+there.  Its @code{nil} and @code{t} are symbols; here a source reads them
+as the values @code{nil} and @code{t}, and the symbol of the name
+@code{"nil"} that @code{intern} gives is not the value @code{nil}.  Its
+reader makes a name upper-case, so @code{(intern "x")} and @code{'x} are
+two symbols there.  It signals two conditions of its own,
+@code{unbound-variable} and @code{undefined-function}; here the two
 errors are of the kind @code{RuntimeError}, and a handler of
 @code{condition-case} catches them as @code{error}.
 The six names in the editor, the counter that starts at 1, the name

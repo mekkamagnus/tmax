@@ -695,11 +695,11 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
 ============
 
 A symbol is its name and nothing else: two symbols are the same when
-their names are.  A program makes the symbol of a name, makes a name no
-call made before, and asks whether a name has a value or a function.
-The six functions below are in both profiles: ‘gensym’ is written in
-T-Lisp, in the library; the other five are primitives of the base
-environment.
+their names are.  A program makes the symbol of a name, makes a symbol
+whose name is a prefix and a number, and asks whether a name has a value
+or a function.  The six functions below are in both profiles: ‘gensym’
+is written in T-Lisp, in the library; the other five are primitives of
+the base environment.
 
      (eq (intern "x") 'x)                ; gives t
      (gensym)                            ; gives the symbol ‘#:G1’ at its first call
@@ -711,14 +711,18 @@ environment.
  -- Function: intern string
      Give the symbol whose name is STRING.  Two calls with the same
      string give the same symbol, the one a source writes under that
-     name.  The string may be empty: the symbol then has an empty name.
+     name (the names ‘nil’ and ‘t’ excepted: a source reads them as the
+     values ‘nil’ and ‘t’).  The string may be empty: the symbol then
+     has an empty name.  It takes one argument and no package.
 
  -- Function: gensym [prefix]
-     Give a symbol whose name no call made before: ‘#:G’ and a number
-     for no argument, PREFIX and that number for a string.  The number
-     is 1 at the first call in an interpreter and grows by one at each
-     call.  PREFIX must be a string; another value is an error, and it
-     uses no number.
+     Give a symbol whose name is ‘#:G’ and the number of the call for no
+     argument, PREFIX and that number for a string.  The number is 1 at
+     the first call in an interpreter and grows by one at each call that
+     is accepted.  The name is the prefix and the number with nothing
+     between them: a prefix ‘x1’ at the first call and the prefix ‘x’ at
+     the eleventh give one name, ‘#:x11’, and so one symbol.  PREFIX
+     must be a string; another value is an error, and it uses no number.
 
  -- Function: boundp symbol
      Give ‘t’ when SYMBOL has a value in the global scope and ‘nil’ when
@@ -741,28 +745,33 @@ environment.
      signalled when the value of SYMBOL there is not a function and when
      it has none, and it names the symbol.
 
-   The value is the one the name has in the global scope.  A name a
-module exports is seen: by its qualified name and, when one module only
-exports it, by its short name.  A name a module does not export and a
-short name that two modules export are not seen.  A keyword is bound to
-itself.  A binding that a ‘let’ or a function makes around the call is
-not seen.  A question that finds nothing is an answer and leaves no
-error behind: ‘tlisp-last-error’ stays as it was.
+   The value is the one the name has in the global scope.  A name that a
+module exports and defines is seen: by its qualified name, under an
+alias the module was imported with, and by its short name when one
+module only exports it.  An export that the module declares and does not
+define is bound nowhere.  When a module does not export a name, or two
+modules export one short name, that name has only the value, if any,
+that the environments bind to it.  A keyword is bound to itself.  A
+binding that a ‘let’ or a function makes around the call is not seen.  A
+question that finds nothing is an answer and leaves no error behind:
+‘tlisp-last-error’ stays as it was.
 
    Common Lisp differs on the points that follow (measured on sbcl
 2.5.2).  Its ‘gensym’ gives an uninterned symbol, whose number starts
 where the image is and not at 1; here a symbol is its name, so ‘(intern
 "#:G1")’ and a source that writes ‘#:G1’ give the same symbol as the
-first call of ‘gensym’.  Its ‘gensym’ takes an integer too: ‘(gensym 5)’
-gives ‘#:G5’ there; here the prefix must be a string.  It keeps a
-function out of ‘boundp’, and its ‘fboundp’ gives true for a special
-operator and for a macro.  A variable of ‘defvar’ bound by a ‘let’
-around the call is seen by ‘symbol-value’ there.  Its ‘nil’ and ‘t’ are
-symbols; here a source reads them as the values ‘nil’ and ‘t’, and the
-symbol of the name ‘"nil"’ that ‘intern’ gives is not the value ‘nil’.
-Its reader makes a name upper-case, so ‘(intern "x")’ and ‘'x’ are two
-symbols there.  It signals two conditions of its own, ‘unbound-variable’
-and ‘undefined-function’; here the two errors are of the kind
+first call of ‘gensym’, and two prefixes can give one symbol.  Its
+‘gensym’ takes an integer too: ‘(gensym 5)’ gives ‘#:G5’ there; here the
+prefix must be a string.  Its ‘intern’ takes a package as a second
+argument; here it takes one argument.  It keeps a function out of
+‘boundp’, and its ‘fboundp’ gives true for a special operator and for a
+macro.  A variable of ‘defvar’ bound by a ‘let’ around the call is seen
+by ‘symbol-value’ there.  Its ‘nil’ and ‘t’ are symbols; here a source
+reads them as the values ‘nil’ and ‘t’, and the symbol of the name
+‘"nil"’ that ‘intern’ gives is not the value ‘nil’.  Its reader makes a
+name upper-case, so ‘(intern "x")’ and ‘'x’ are two symbols there.  It
+signals two conditions of its own, ‘unbound-variable’ and
+‘undefined-function’; here the two errors are of the kind
 ‘RuntimeError’, and a handler of ‘condition-case’ catches them as
 ‘error’.  The six names in the editor, the counter that starts at 1, the
 name ‘#:x1’ for a prefix ‘"x"’, a macro and ‘if’ without a function, and
@@ -2373,7 +2382,7 @@ Index
                                                               (line   6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                               (line   6)
-* code as data:                          Standard Library.    (line 467)
+* code as data:                          Standard Library.    (line 476)
 * code navigation:                       Editor API --- LSP.  (line   6)
 * comments:                              Lexical Structure.   (line   6)
 * count prefix:                          Editor API --- Count Prefix.
@@ -2394,7 +2403,7 @@ Index
                                                               (line   6)
 * editor mode:                           Editor API --- Modes.
                                                               (line   6)
-* eval:                                  Standard Library.    (line 467)
+* eval:                                  Standard Library.    (line 476)
 * evaluation:                            Evaluation.          (line   6)
 * features:                              Editor API --- Loading.
                                                               (line   6)
@@ -2424,7 +2433,7 @@ Index
                                                               (line   6)
 * LSP:                                   Editor API --- LSP.  (line   6)
 * macro:                                 Quasiquote System.   (line   6)
-* macroexpand:                           Standard Library.    (line 467)
+* macroexpand:                           Standard Library.    (line 476)
 * macros:                                Macro System.        (line   6)
 * major modes:                           Editor API --- Major Modes.
                                                               (line   6)
@@ -2455,7 +2464,7 @@ Index
 * quasiquote:                            Quasiquote System.   (line   6)
 * query replace:                         Editor API --- Replace.
                                                               (line   6)
-* read-from-string:                      Standard Library.    (line 467)
+* read-from-string:                      Standard Library.    (line 476)
 * redo:                                  Editor API --- Undo/Redo.
                                                               (line   6)
 * registers:                             Editor API --- Registers.
@@ -2517,43 +2526,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System28130
-Node: Tail Call Optimization28913
-Node: Standalone Runtime29595
-Node: Module System35530
-Node: Editor API --- Buffer36984
-Node: Editor API --- Cursor40174
-Node: Editor API --- Text Editing42264
-Node: Editor API --- Search43893
-Node: Editor API --- Visual45631
-Node: Editor API --- Text Objects46813
-Node: Editor API --- Kill Ring48053
-Node: Editor API --- Undo/Redo48910
-Node: Editor API --- Modes49506
-Node: Editor API --- Files50695
-Node: Editor API --- Key Bindings51627
-Node: Editor API --- Modules51993
-Node: Editor API --- Hooks53004
-Node: Editor API --- Loading53794
-Node: Editor API --- Syntax54709
-Node: Editor API --- Major Modes55648
-Node: Editor API --- Minor Modes57104
-Node: Editor API --- Plugins59327
-Node: Editor API --- Windows60296
-Node: Editor API --- Registers61091
-Node: Editor API --- LSP61890
-Node: Editor API --- Navigation63884
-Node: Editor API --- Count Prefix66110
-Node: Editor API --- Dired66563
-Node: Editor API --- Replace67282
-Node: Editor API --- Indent68102
-Node: Editor API --- Miscellaneous68727
-Node: Editor API --- AST69925
-Node: Editor API --- Clipboard72797
-Node: Editor API --- Terminal & Viewport73534
-Node: Editor API --- Browse URL74419
-Node: Testing Framework75203
-Node: Index76128
+Node: Macro System28828
+Node: Tail Call Optimization29611
+Node: Standalone Runtime30293
+Node: Module System36228
+Node: Editor API --- Buffer37682
+Node: Editor API --- Cursor40872
+Node: Editor API --- Text Editing42962
+Node: Editor API --- Search44591
+Node: Editor API --- Visual46329
+Node: Editor API --- Text Objects47511
+Node: Editor API --- Kill Ring48751
+Node: Editor API --- Undo/Redo49608
+Node: Editor API --- Modes50204
+Node: Editor API --- Files51393
+Node: Editor API --- Key Bindings52325
+Node: Editor API --- Modules52691
+Node: Editor API --- Hooks53702
+Node: Editor API --- Loading54492
+Node: Editor API --- Syntax55407
+Node: Editor API --- Major Modes56346
+Node: Editor API --- Minor Modes57802
+Node: Editor API --- Plugins60025
+Node: Editor API --- Windows60994
+Node: Editor API --- Registers61789
+Node: Editor API --- LSP62588
+Node: Editor API --- Navigation64582
+Node: Editor API --- Count Prefix66808
+Node: Editor API --- Dired67261
+Node: Editor API --- Replace67980
+Node: Editor API --- Indent68800
+Node: Editor API --- Miscellaneous69425
+Node: Editor API --- AST70623
+Node: Editor API --- Clipboard73495
+Node: Editor API --- Terminal & Viewport74232
+Node: Editor API --- Browse URL75117
+Node: Testing Framework75901
+Node: Index76826
 
 End Tag Table
 

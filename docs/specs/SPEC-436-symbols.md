@@ -128,19 +128,24 @@ commit of the row.
   `test/fixtures/help-428/pages-of-main.json`).
 
 **What Common Lisp does** (measured on the Common Lisp of this machine, sbcl
-2.5.2: `measure-3-sbcl.log`, `measure-4-sbcl.log`)
+2.5.2: `measure-3-sbcl.log`, `measure-4-sbcl.log`, `measure-5-sbcl.log`)
 
 - `(gensym)` gives `#:G97`, `#:G102`, `#:G107`: a number that starts where
   the image is. `(gensym "x")` gives the symbol of the name `"x118"`, which
   sbcl prints `#:|x118|`. A symbol of `gensym` is uninterned:
   `(eq (gensym) (intern (symbol-name (gensym))))` gives `NIL`.
+- The name is the prefix and the number there too. With the counter of
+  sbcl bound by hand, `(gensym "x1")` at 1 and `(gensym "x")` at 11 give
+  both the name `"x11"`, and the two symbols are not the same (`eq` gives `NIL`)
+  (`measure-5-sbcl.log`): the same name, two symbols.
 - `(gensym 5)` gives `#:G5` (sbcl takes an integer there); `(gensym 'x)` and
   `(gensym #\a)` signal `SIMPLE-TYPE-ERROR`; `(gensym "x" "y")` signals
   `SIMPLE-PROGRAM-ERROR`.
 - `intern` takes a string: `(intern 'x)` and `(intern 5)` signal
-  `SIMPLE-TYPE-ERROR`. The reader makes a name upper-case there:
-  `(eq (intern "x") 'x)` gives `NIL` and `(eq (intern "x") (intern "x"))`
-  gives `T`.
+  `SIMPLE-TYPE-ERROR`, and a second argument is a package (`(intern "x" "y")`
+  signals `PACKAGE-DOES-NOT-EXIST`). The reader makes a name upper-case
+  there: `(eq (intern "x") 'x)` gives `NIL` and
+  `(eq (intern "x") (intern "x"))` gives `T`.
 - `(boundp 'v)` gives `T` for a variable, `NIL` for a function, a macro,
   `car`, `if` and a name without value; `T` for `nil`, `t` and `:key`.
 - `(fboundp 'f)`, `(fboundp 'm)`, `(fboundp 'car)` and `(fboundp 'if)` all
@@ -189,21 +194,25 @@ commit of the row.
 
 `(intern string)` gives the symbol whose name is `string`.
 
-- A symbol is its name: two calls with the same string give the same symbol,
-  `(eq (intern "x") 'x)` gives `t`, and `(eq (intern "x") (intern "y"))`
-  gives `nil`. A name is read as it is written: `(intern "X")` is not `'x`.
+- A symbol is its name: two calls with the same string give the same
+  symbol, and for a name that is not `nil` or `t` it is the symbol a source
+  writes under that name: `(eq (intern "x") 'x)` gives `t`.
+  `(eq (intern "x") (intern "y"))` gives `nil`. A name is read as it is
+  written: `(intern "X")` is not `'x`.
 - The string may be empty; the symbol then has an empty name. Any string is
   taken, spaces included.
 - **The names `nil` and `t` are not symbols in T-Lisp.** `(intern "nil")`
   gives a symbol whose name is `nil`; it is not the value `nil`
   (`(eq (intern "nil") nil)` gives `nil`), and `(symbol-name (intern "nil"))`
-  gives `"nil"`. A source that writes `nil` gives the value. In Common Lisp
-  `(eq (intern "NIL") nil)` gives `T` (under Open, point 7).
+  gives `"nil"`. A source that writes `nil` gives the value, not that
+  symbol. In Common Lisp `(eq (intern "NIL") nil)` gives `T` (under Open,
+  point 7).
 - It takes exactly one argument and a string; another argument is an error
-  (3.7). It takes no package: T-Lisp has none.
+  (3.7). It takes no package argument: Common Lisp takes a package as a
+  second argument (under Open, point 9).
 - The printer is not changed: a symbol prints its name as it is written, so
   `(intern "")` prints nothing and `(intern "a b")` prints `a b`, which do
-  not read back (section 6).
+  not read back as those symbols (section 6).
 
 ### 3.3 `gensym`
 
@@ -212,67 +221,82 @@ commit of the row.
 number of the call. The value is a symbol.
 
 - **The counter is a closure of the library file**, a `let` around the
-  `lambda` (in `TLISP_LIBRARY_SOURCE`, `src/tlisp/library.ts`). The library is evaluated in the
-  environment of the builtins once by interpreter, so the counter starts at 1
-  with each interpreter. No name reaches it: a `let` of the caller that binds
-  `counter` changes nothing.
+  `lambda` (in `TLISP_LIBRARY_SOURCE`, `src/tlisp/library.ts`). The library
+  is evaluated in the environment of the builtins once by interpreter, so
+  the counter starts at 1 with each interpreter. No name reaches it: a
+  `let` of the caller that binds `counter` changes nothing, and a parameter
+  of the caller named `prefix` does not change the default (S-7).
 - **`gensym` is bound by a `defvar` to the lambda.** The issue asks that the
-  counter be no variable of the library; a `defvar` is the form of the top
-  level that binds a lambda under a name. In the editor `describe-variable`
-  answers for `gensym` (`gensym is #<function anonymous>`), as it answers for
-  `car`; `describe-variables-list` leaves it out, as it leaves out every name
-  whose value is a function.
+  counter be a closure, not a variable of the library; a `defvar` is the
+  form of the top level that binds a lambda under a name. In the editor
+  `describe-variable` answers for `gensym` (`gensym is #<function
+  anonymous>`, `measure-7.log`), and `describe-variables-list` does not
+  name it (S-21).
 - **It is not uninterned.** A symbol is its name: `(intern "#:G1")` gives
   the same symbol as the first call of `gensym`, and a source that writes
   `'#:G1` gives it too (S-5). The limit is under Open in the issue; under
   Open, point 3.
+- **Two prefixes can give one symbol.** The name is the prefix and the
+  number with nothing between them: the first call with the prefix `"x1"`
+  and the eleventh with the prefix `"x"` both give `#:x11`, which is one
+  symbol (S-5). So `gensym` does not make a name that no call made before:
+  it makes a name from a prefix and the number of the call. Common Lisp
+  makes the same name from the same two calls and gives two symbols, since
+  its symbols are uninterned (`measure-5-sbcl.log`). A delimiter between
+  the prefix and the number, or a check of the names already made, is not
+  built (under Open, point 3).
 - `prefix` may be empty: `(gensym "")` gives `#:6` at the sixth call. The
   default is `"G"`.
-- **A prefix that is not a string is an error** and uses no number: the next
-  call that is accepted gets the next number (S-6). The message is
+- **A prefix that is not a string is an error** and uses no number: the
+  next call that is accepted gets the next number (S-6). The message is
   `"gensym requires a string argument"`, between the quotes that `error`
-  puts on a string, and its variant is `RuntimeError`: `gensym` is a
-  function of T-Lisp, and `error` is how a function of T-Lisp signals.
+  puts on a string without a directive, and its variant is `RuntimeError`:
+  `gensym` is a function of T-Lisp, and `error` is how a function of T-Lisp
+  signals.
 - Another number of arguments than zero or one is the arity error of a
   lambda: `lambda expects 0-1 arguments, got 2`.
-- It prints its name: `print` writes `#:G1`.
+- It prints its name: `princ` and `print` write `#:G1` (S-8).
 
 ### 3.4 What "has a value in the global scope" means: `lookupSymbol`
 
 The four primitives that take a symbol read the value of the name through
 the method `lookupSymbol(name, env?)` of `TLispInterpreterImpl`
-(`src/tlisp/interpreter.ts`),
-which calls `TLispEvaluator.lookupSymbol(name, env)` with the global
-environment. The reason is measured (section 2): 881 of the 1577 callables of
-the editor are bound in no environment, and a lookup of the environments
-alone would answer that `car` is bound and that `describe-function` is not.
+(`src/tlisp/interpreter.ts`), which calls `TLispEvaluator.lookupSymbol(name,
+env)` with the global environment. The reason is measured (section 2): 881
+of the 1577 callables of the editor are bound in no environment, and a
+lookup of the environments alone would answer that `car` is bound and that
+`describe-function` is not.
 
 - **One resolver.** `evalSymbol` keeps its code and takes a third parameter,
   `forLookup`, false for every evaluation. `lookupSymbol` calls it with
   `true`. So a name has a value for the primitives exactly when an evaluation
-  of that name in the global scope gives one: a keyword is bound to itself; a
-  name a module exports is bound by its qualified name, when one module only
-  exports it by its short name, and under an alias the module was imported
-  with; a short name that two modules export is bound nowhere; a name a
-  module does not export is bound nowhere.
+  of that name in the global scope gives one:
+  - a keyword is bound to itself;
+  - a name that a module exports and defines is bound by its qualified
+    name, under an alias the module was imported with, and, when one module
+    only exports it, by its short name;
+  - an export that the module declares and does not define is bound nowhere;
+  - when a module does not export a name, or two modules export one short
+    name, that name has only the value, if any, that the environments bind
+    to it.
 - **No error is made and none is recorded.** At the five places where
   `evalSymbol` makes an error, a lookup gives `UNBOUND_SYMBOL` instead
   (the constant is taken by identity), and `lookupSymbol` gives `undefined`.
   The five places are: a module not loaded under its alias, a name not
   exported through that alias, an export the environment of the module does
   not hold, an ambiguous export, and a name bound nowhere. `makeError` is
-  not called, so `tlisp-last-error` stays as it was: `(boundp 'zz)` answering `nil` leaves
-  no failure behind (S-15). An evaluation keeps its five errors, their
-  messages and their places (S-16).
-- **Nothing is allocated on the path of an evaluation.** `evalSymbol` runs
-  for every symbol of every evaluation; `UNBOUND_SYMBOL` is one constant,
-  taken by identity, and the suggestion of similar names (`suggestSimilarSymbols`)
-  is made for an evaluation only.
+  not called, so `tlisp-last-error` stays as it was: `(boundp 'zz)`
+  answering `nil` leaves no failure behind (S-15). An evaluation keeps its
+  five errors, their variant and their message (S-16).
+- **The change adds no allocation to the path of an evaluation.**
+  `evalSymbol` runs for every symbol of every evaluation;
+  `UNBOUND_SYMBOL` is one constant, taken by identity, and the suggestion
+  of similar names (`suggestSimilarSymbols`) is made for an evaluation only.
 - **The environment of the caller is not seen.** A primitive receives its
   arguments and not the environment of its caller, as for #435 (under Open,
   point 5): a binding that a `let` or a parameter of a function makes around
   the call is not seen, and the global value answers. A variable defined
-  inside a module and not exported is not seen from outside.
+  inside a module and not exported is not read through its module.
 
 ### 3.5 `boundp` and `fboundp`
 
@@ -333,8 +357,8 @@ function and `nil` when it is not or there is none.
 The library file holds the `defvar` of `gensym` after the two `defun`s of
 #435. It uses `let`, `lambda` with `&optional`, `if`, `stringp`, `setq`,
 `intern`, `string-append`, `number-to-string` and `error`. The page of
-`gensym` in the editor shows `gensym (prefix)` and, as its Source, the lambda
-at `<embedded:tlisp-library>:33`.
+`gensym` in the editor shows `gensym (prefix)` and, as its Source, the
+lambda at `<embedded:tlisp-library>` (`measure-7.log`).
 
 The text adds no line with the word `defun` to the manual: the library is not
 in the manual.
@@ -343,26 +367,31 @@ in the manual.
 
 - Each of the five primitives has its page: its signature with its parameter
   (`intern (string)`, `[symbol-value] (symbol)`), its docstring, a Source
-  section that says it is a function of TypeScript, and the Related and
-  Examples of its entry.
+  section that says it is a function of TypeScript, and the Related and the
+  Examples of its entry (S-21). The page of `gensym` shows its docstring and
+  the lambda.
 - **The category of the five entries is `eval`** (under Open, point 10): a
   new category would be a thirteenth, and S-1 of #429 records the twelve.
 - `gensym` has no entry: its docstring is in its definition, as for the two
   functions of #435.
 - **No docstring of the six holds a word of a recorded page of apropos**
-  (`form`, `window`, `describe`, `terminal`), so no recorded page changes
-  (S-21). The price is a sentence of `fboundp` that says "the evaluator runs
-  if itself" where "a special form" would be plainer.
+  (`form`, `window`, `describe`, `terminal`), so the pages of
+  `apropos-documentation-run` for `form` and for `terminal` have no row of
+  the six (S-21). Whether a recorded page is the record is read by the six
+  recorded tests that compare those pages; they pass on the head (the run
+  of the eight files). The price of the absent words is a sentence of
+  `fboundp` that says "the evaluator runs if itself" where "a special form"
+  would be plainer.
 
 ### 3.10 The manual
 
 A section `Symbols` stands in the chapter `Standard Library`, after the entry
-of `symbol-name` and before `Code as Data`,
-with the six entries, an example, a paragraph on what the global scope sees,
-and a paragraph on the points where Common Lisp differs, which ends by naming
-what is built and not decided. `tlisp.info` is built again. No line of the
-section holds the word `defun`: the page of `helpgrep-run defun` is a
-recorded page, and the manual keeps its nine lines with that word.
+of `symbol-name` and before `Code as Data`, with the six entries, an
+example, a paragraph on what the global scope sees, and a paragraph on the
+points where Common Lisp differs, which ends by naming what is built and
+not decided. `tlisp.info` is built again. No line of the section holds the
+word `defun`: the page of `helpgrep-run defun` is a recorded page, and the
+manual keeps its nine lines with that word (S-22).
 
 ## 4. Completion Criteria
 
@@ -373,35 +402,40 @@ says which rows pass there. One does, S-22: it reads the manual and the
 info file, which the red run does not put back (it puts back `src` only).
 The fourth row of S-21 would pass on an editor without the six names, so
 it asserts first that each of the six has a docstring. The rows that build
-an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-13
-(2, 8), S-17 (6), S-21 (6, 10, 11).
+an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-11
+(5), S-13 (2, 8), S-17 (6), S-21 (6, 10, 11).
 
 - **S-1 `intern`.** The issue's criterion: `(eq (intern "x") 'x)` is `t`.
   Two calls with one string give one symbol; two strings give two; the
   symbol of a name built at run time is the one of the source; the case of a
   letter counts; `#:G1` reads as one symbol; an empty string gives a symbol
-  of an empty name.
+  of an empty name. The two names that are not symbols are in S-2.
 - **S-2 The names `nil` and `t`.** They are not symbols; `intern` gives a
   symbol of that name which is not the value; a keyword is the symbol of its
   name.
 - **S-3 The arity and the type of `intern`.**
 - **S-4 The names `gensym` gives.** `#:G1`, `#:G2`, `#:x3`, `#:x4`, `#:G5`,
   `#:6`, `#:temp7` at the first seven calls of one interpreter, and `#:G1` in each new one.
-- **S-5 No call gives the symbol of another.** The issue's two tests:
-  `(eq (gensym) (gensym))` is `nil` and `(eq (gensym "x") 'x)` is `nil`; the
-  symbol is the one `intern` gives for its name.
+- **S-5 The symbols of two calls.** The issue's two tests:
+  `(eq (gensym) (gensym))` is `nil` and `(eq (gensym "x") 'x)` is `nil`; two
+  calls with one prefix give two symbols; the symbol is the one `intern`
+  gives for its name; the first call with the prefix `"x1"` and the eleventh
+  with the prefix `"x"` give ONE symbol.
 - **S-6 The errors of `gensym`.** A wrong prefix, another number of
   arguments; a refused call uses no number.
 - **S-7 One counter by interpreter.** A bare interpreter has no `gensym`
   until the library is loaded; no name of the caller reaches the counter.
-- **S-8 What `gensym` prints**, through the entry point.
+- **S-8 What `gensym` prints**: `princ` and `print` write `#:G1`, through
+  the entry point.
 - **S-9 `boundp` and `fboundp`.** One table: a primitive, two
   special forms, a variable, a function, a macro, a name bound nowhere, a
-  keyword, the symbol of the name `nil`, five names of a module, a missing
-  export, a module not loaded, `gensym` and `intern`.
+  keyword, the symbol of the name `nil` and that of the name `t`, the names
+  of a module by their qualified and by their short name, a missing export,
+  a module not loaded, `gensym` and `intern`.
 - **S-10 The environment of the caller is not seen.**
 - **S-11 The modules.** Two exports of one short name, one export, a name
-  not exported; the same module imported under an alias.
+  not exported; the same module imported under an alias; a binding of the
+  global scope under such a name is seen.
 - **S-12 `symbol-value`.** A number, `nil`, a function, a macro, a keyword,
   the export of a module; the binding of a `let` is not seen.
 - **S-13 `symbol-function`.** The function of a primitive, of a `defun`, of
@@ -413,8 +447,8 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-13
   `RuntimeError`; a handler catches them as `error`.
 - **S-15 A question leaves no error behind.** `tlisp-last-error` stays as it
   was, and one that was there stays.
-- **S-16 The five errors of an evaluation are as they were**, after a
-  question on the same name. Three of them are made on the path of an
+- **S-16 The five errors of an evaluation keep their variant and their
+  message**, after a question on the same name. Three of them are made on the path of an
   ALIAS, which the first attack showed no row reached (two mutations
   survived, `mutations/attack-1.log`; `measure-10.log` to `measure-12.log`):
   a name the module does not export, an export the module's environment
@@ -431,15 +465,18 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-13
   the other.
 - **S-20 The docstrings.** `(doc 'name)` gives the signature and the
   sentences of each of the six.
-- **S-21 The editor.** The pages and the data of the six; the five entries
-  of the table; the Source section of each; the names answer for a function
-  of the editor; the page of variable of `gensym`; each of the six has a
-  docstring, and none holds a word of a recorded page of apropos, so no
-  recorded page changes.
+- **S-21 The editor.** The pages and the data of the six; the docstring of
+  each is on its page; the five entries of the table, with their Related
+  and their Examples on the page; the Source section of each; the names
+  answer for a function of the editor; the page of variable of `gensym`;
+  each of the six has a docstring, and none holds a word of a recorded page
+  of apropos, so the pages of `form` and of `terminal` have no row of the
+  six.
 - **S-22 The manual.** The section `Symbols` has the six entries once;
   `tlisp.info` has them between the nodes `Standard Library` and `Macro
-  System`; the manual has nine lines with the word `defun`; the paragraph on
-  Common Lisp says what sbcl answers.
+  System`; the manual has nine lines with the word `defun`; three sentences
+  of the paragraph on Common Lisp are read (the integer that `gensym` takes,
+  a variable of `defvar` under a `let`, the package of `intern`).
 - **S-23 The build.** `build:tlisp` names no asset, and the library is a
   text of TypeScript.
 
@@ -463,7 +500,12 @@ In other files:
 3. **A symbol of `gensym` is not uninterned**, as the issue says. The counter
    starts at 1 with each interpreter, and `(gensym "x")` gives `#:x<n>`: two
    proposals of the issue. Common Lisp starts where its image is, and a
-   symbol of its `gensym` is its own.
+   symbol of its `gensym` is its own. **Two prefixes can give one symbol:**
+   the name is the prefix and the number with nothing between them, so
+   `(gensym "x1")` at the first call and `(gensym "x")` at the eleventh give
+   `#:x11`. Common Lisp makes the same name there and gives two symbols
+   (`measure-5-sbcl.log`). A delimiter between the prefix and the number, or
+   a check of the names already made, is not built.
 4. **The prefix of `gensym` must be a string.** sbcl takes an integer too
    (`(gensym 5)` gives `#:G5`); here it is an error. A prefix that is empty
    is accepted.
@@ -471,9 +513,13 @@ In other files:
    a `let` or a parameter of a function makes around the call is not seen;
    the global value answers. In Common Lisp a variable of `defvar` bound by
    a `let` is seen (measured: 9). A primitive receives no environment of its
-   caller (SPEC-435, Open 2). A name a module exports is seen, by its
-   qualified name and by its short name when one module only exports it; the
-   modules are not a point of Common Lisp.
+   caller (SPEC-435, Open 2). What the modules give is read as an evaluation
+   reads it: a name a module exports and defines, by its qualified name, by
+   its short name when one module only exports it, and under an alias; an
+   export the module declares and does not define is bound nowhere; a short
+   name that two modules export, and a name a module does not export, have
+   only the value, if any, that the environments bind to them. The modules
+   are not a point of Common Lisp.
 6. **The six names go into the editor too.** They are free there and the rule
    of the issue puts them into the shared code. The editor gets six
    callables (the 1571 and the six: 1577) and six names a configuration can
@@ -489,20 +535,21 @@ In other files:
    kind `RuntimeError`. Common Lisp signals `unbound-variable` and
    `undefined-function`, which a handler names. T-Lisp has no condition of
    their own: a handler of `condition-case` catches them as `error`.
-9. **`intern` takes a string and one argument, and no package.** As in Common
-   Lisp, which signals a type error for a symbol. T-Lisp has no package.
+9. **`intern` takes a string and one argument, and no package.** Common
+    Lisp signals a type error for a symbol too, and takes a package as a
+    second argument (measured: `(intern "x" "y")` reaches the package and
+    signals `PACKAGE-DOES-NOT-EXIST`). `intern` here takes one argument.
 10. **The category of the five entries of the table is `eval`.** No document
     says where the primitives of symbols belong. A new category would be the
     thirteenth.
 11. **`gensym` is bound by a `defvar` to a lambda.** Its page shows `gensym
-    (prefix)` (the `&optional` of the lambda is not on the signature, as on
-    no signature of a function of T-Lisp today) and the lambda as its Source;
-    the page of variable says `gensym is #<function anonymous>`. A `defun`
-    cannot hold the counter.
+    (prefix)` (the `&optional` of the lambda is not on the signature) and the
+    lambda as its Source; the page of variable says `gensym is #<function
+    anonymous>`. The issue asks that the counter be a closure.
 12. **A wrong prefix of `gensym` is the error `error` makes.** Its message is
     `"gensym requires a string argument"` between quotes and its variant is
     `RuntimeError`, where a primitive of TypeScript signals a `TypeError`.
-    The quotes are those of `error` on a string, for every function of T-Lisp.
+    The quotes are those `error` puts on a string without a directive.
 13. **Three sentences of the tree say that `boundp` is not a builtin.** They
     were true until this row: `src/editor/handlers/terminal-handler.ts:79`,
     `src/editor/editor.ts:217` and the docstring of `shell-active-terminal-id`
@@ -524,5 +571,5 @@ In other files:
 - **The page of `symbol-value` links to `symbol-function`** and the other way
   round: `help-linkify` brackets a whole name that holds a hyphen (SPEC-435,
   3.7). `intern`, `boundp` and `gensym` hold none and are never bracketed.
-- **`macrop` is bound in no profile**, and `fdefinition` and `make-symbol`
-  neither. Not in the issue.
+- **`macrop`, `fdefinition` and `make-symbol` are not bound in the
+  standalone interpreter.** Not in the issue.

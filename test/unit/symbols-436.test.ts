@@ -3,15 +3,15 @@
  * @description SPEC-436: names at run time. `intern`, `boundp`, `fboundp`, `symbol-value` and
  * `symbol-function` are primitives of TypeScript in the BASE environment, so both profiles have them;
  * `gensym` is written in T-Lisp over `intern`, in the library file of SPEC-434, where a `defvar`
- * binds it to a lambda. The rows read an interpreter of the standalone profile in process; S-14 runs
- * the real entry point (src/tlisp/cli.ts) in a child process, with a private TMPDIR, a private HOME
- * and a private socket; S-17 reads an Editor. The list of the callables of the editor is
+ * binds it to a lambda. The rows read an interpreter of the standalone profile in process; S-8 and
+ * S-18 run the real entry point (src/tlisp/cli.ts) in a child process, with a private TMPDIR, a private
+ * HOME and a private socket; S-21 reads an Editor. The list of the callables of the editor is
  * `test/unit/command-docstrings-429.test.ts` (S-3, S-4) and the library is
  * `test/unit/tlisp-library-434.test.ts` (S-16).
  *
- * Every expected answer here was read from the code on this branch (GRADE/436/measure-5.log,
- * measure-6.log, measure-7.log); what Common Lisp does was measured on sbcl 2.5.2
- * (GRADE/436/measure-3-sbcl.log, measure-4-sbcl.log).
+ * Every expected answer here was read from a run of the code on this branch (the measures under
+ * GRADE/436/, and the first runs of this file, whose red rows are kept); what Common Lisp does was
+ * measured on sbcl 2.5.2 (GRADE/436/measure-3-sbcl.log, measure-4-sbcl.log).
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -84,6 +84,7 @@ const TABLE: [string, string, boolean, boolean][] = [
   ["a name bound nowhere", "'zz436-undefined", false, false],
   ["a keyword: bound to itself", "':key", true, false],
   ["the symbol of the name nil, which is not the value nil", `(intern "nil")`, false, false],
+  ["the symbol of the name t, which is not the value t", `(intern "t")`, false, false],
   ["a function the module exports", "'zz436-mod/run", true, true],
   ["a variable the module exports", "'zz436-mod/inner-var", true, false],
   ["a function the module does not export", "'zz436-mod/inner", false, false],
@@ -127,7 +128,7 @@ function cli(args: string[]): { code: number | null; out: string; err: string } 
 }
 
 describe("SPEC-436 S-1, S-2: intern", () => {
-  test("S-1 intern gives the symbol of a string: the same symbol for the same string, and the one a source writes under that name", () => {
+  test("S-1 intern gives the symbol of a string: the same symbol for the same string, and, for a name that is not nil or t, the one a source writes under that name", () => {
     const { interpreter } = standalone();
     expect(value(interpreter, `(eq (intern "x") 'x)`)).toBe(true);
     expect(value(interpreter, `(eq (intern "x") (intern "x"))`)).toBe(true);
@@ -176,7 +177,7 @@ describe("SPEC-436 S-1, S-2: intern", () => {
 });
 
 describe("SPEC-436 S-4 to S-8: gensym", () => {
-  test("S-4 gensym gives a symbol whose name no call made before: #:G and a number for no argument, the prefix and that number for a string; one number a call", () => {
+  test("S-4 gensym gives a symbol whose name is #:G and the number of the call for no argument, the prefix and that number for a string; one number a call", () => {
     const { interpreter } = standalone();
     // each call in its own interpreter is the first one: #:G1
     expect(value(interpreter, `(symbol-name (gensym))`)).toBe("#:G1");
@@ -187,7 +188,7 @@ describe("SPEC-436 S-4 to S-8: gensym", () => {
     expect(names).toEqual(["#:G1", "#:G2", "#:x3", "#:x4", "#:G5", "#:6", "#:temp7"]);
   });
 
-  test("S-5 two calls of gensym never give the same symbol, and the symbol of a prefix is not the symbol of the prefix", () => {
+  test("S-5 two calls of gensym with one prefix give two symbols, the symbol of a prefix is not the symbol of the prefix, and two prefixes can give one symbol", () => {
     const { interpreter } = standalone();
     expect(value(interpreter, `(eq (gensym) (gensym))`)).toBe(false);
     expect(value(interpreter, `(eq (gensym "x") (gensym "x"))`)).toBe(false);
@@ -199,19 +200,27 @@ describe("SPEC-436 S-4 to S-8: gensym", () => {
     expect(value(first, `(let ((made (gensym "q"))) (list (symbol-name made) (eq made (intern (symbol-name made))) (eq (intern "#:q1") made)))`)).toEqual(["#:q1", true, true]);
     const second = standalone().interpreter;
     expect(value(second, `(let ((made (gensym))) (list (symbol-name made) (eq made '#:G1)))`)).toEqual(["#:G1", true]);
+    // the limit: the name is the prefix and the number with nothing between them, and a symbol is its name,
+    // so the first call with the prefix x1 and the eleventh with the prefix x give ONE symbol
+    const colliding = standalone().interpreter;
+    expect(value(colliding, `(symbol-name (defvar zz436-first-of-x1 (gensym "x1")))`)).toBe("#:x11");
+    colliding.execute(`(let ((i 0)) (while (< i 9) (gensym "other") (setq i (+ i 1))))`);
+    expect(value(colliding, `(let ((eleventh (gensym "x"))) (list (symbol-name eleventh) (eq zz436-first-of-x1 eleventh)))`)).toEqual(["#:x11", true]);
   });
 
-  test("S-6 the errors of gensym: a prefix that is not a string, and another number of arguments than zero or one", () => {
+  test("S-6 the errors of gensym: a prefix that is not a string, and another number of arguments than zero or one; a refused call uses no number", () => {
     const { interpreter } = standalone();
     for (const expression of ["(gensym 5)", "(gensym 'x)", "(gensym nil)", "(funcall gensym 5)", "(apply gensym (list 7))"]) {
       expect({ expression, error: errorWhole(interpreter, expression) }).toEqual({ expression, error: 'RuntimeError: "gensym requires a string argument"' }); // the text between the quotes `error` puts on a string
     }
     expect(errorOf(interpreter, `(gensym "a" "b")`)).toBe("lambda expects 0-1 arguments, got 2");
     expect(errorOf(interpreter, `(gensym "a" "b" "c")`)).toBe("lambda expects 0-1 arguments, got 3");
-    // a call that is refused uses no number
+    // three refused calls, each on its own (a program stops at its first error); none uses a number
     const one = standalone().interpreter;
-    one.execute("(gensym 5) (gensym 'x) (gensym \"a\" \"b\")");
-    expect(value(one, `(symbol-name (gensym "x"))`)).toBe("#:x1");
+    expect(errorOf(one, "(gensym 5)")).toBe('"gensym requires a string argument"');
+    expect(errorOf(one, "(gensym 'x)")).toBe('"gensym requires a string argument"');
+    expect(errorOf(one, '(gensym "a" "b")')).toBe("lambda expects 0-1 arguments, got 2");
+    expect(value(one, `(symbol-name (gensym "x"))`)).toBe("#:x1"); // the number of the first call that is accepted
   });
 
   test("S-7 the counter is one by interpreter: each starts at 1, a bare interpreter has no gensym until the library is loaded, and no name of the caller reaches the counter", () => {
@@ -228,11 +237,13 @@ describe("SPEC-436 S-4 to S-8: gensym", () => {
     expect([value(interpreter, `(zz436-caller "p")`), value(interpreter, `(zz436-caller "q")`)]).toEqual(["#:G3", "#:G4"]);
   });
 
-  test("S-8 gensym prints its name: princ writes #:G1 for the first call of a script", () => {
+  test("S-8 gensym prints its name: princ and print write #:G1 for the first call of a script", () => {
     const run = cli(["-e", `(princ (gensym)) (princ "\\n") (princ (list (gensym) (gensym "q")))`]);
     expect(run).toEqual({ code: 0, out: "#:G1\n(#:G2 #:q3)nil\n", err: "" }); // princ gives nil, and -e prints the value
     const symbol = cli(["-e", `(princ (intern "x")) (princ "\\n") (princ (symbol-name (gensym "temp")))`]);
     expect(symbol).toEqual({ code: 0, out: "x\n#:temp1nil\n", err: "" });
+    const printed = cli(["-e", "(print (gensym))"]);
+    expect(printed).toEqual({ code: 0, out: "#:G1\nnil\n", err: "" }); // print writes the name and a newline
   });
 });
 
@@ -256,7 +267,7 @@ describe("SPEC-436 S-9, S-10: boundp and fboundp", () => {
     expect(value(interpreter, `(zz436-arg 1)`)).toEqual([false, false, 1]);
   });
 
-  test("S-11 a short name that two modules export is bound nowhere (the evaluator calls it an ambiguous export); a short name that one module exports is bound; a name a module does not export is bound nowhere", () => {
+  test("S-11 a short name that two modules export and a name a module does not export give no value from the modules (the evaluator calls the first an ambiguous export); a short name that one module exports is bound; a binding of the global scope under such a name is seen", () => {
     const { interpreter } = standalone();
     interpreter.execute(`(defmodule zz436-a (export one) (defvar inner-a 1) (defun one () 'a)) (defmodule zz436-b (export one) (defvar inner-b 2) (defun one () 'b)) (defmodule zz436-c (export only) (defun only () 'c))`);
     expect(value(interpreter, `(list (boundp 'one) (fboundp 'one) (boundp 'only) (fboundp 'only) (boundp 'zz436-a/one) (fboundp 'zz436-b/one))`)).toEqual([false, false, true, true, true, true]);
@@ -267,6 +278,9 @@ describe("SPEC-436 S-9, S-10: boundp and fboundp", () => {
     // the module imported under an alias: the name through the alias is bound, and a name it does not export is not
     interpreter.execute(`(require-module "zz436-a" :as zz436-a)`);
     expect(value(interpreter, `(list (boundp 'zz436-a/one) (fboundp 'zz436-a/one) (boundp 'zz436-a/inner-a) (fboundp 'zz436-a/inner-a) (funcall (symbol-function 'zz436-a/one)))`)).toEqual([true, true, false, false, "a"]);
+    // a binding of the GLOBAL scope under such a short name is seen: the environments answer before the modules
+    interpreter.execute(`(defvar one 5) (defvar inner-a 6)`);
+    expect(value(interpreter, `(list (boundp 'one) (symbol-value 'one) (fboundp 'one) (boundp 'inner-a) (symbol-value 'inner-a) (boundp 'inner-b) one)`)).toEqual([true, 5, false, true, 6, false, 5]);
   });
 });
 
@@ -342,7 +356,7 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
     expect(String(lastError(interpreter))).toContain("symbol-value: the symbol zz436-none has no value");
   });
 
-  test("S-16 the five errors an evaluation makes of a name are as they were: a lookup that asks does not change them", () => {
+  test("S-16 the five errors an evaluation makes of a name keep their variant and their message: a lookup that asks does not change them", () => {
     const { interpreter } = standalone();
     interpreter.execute(`(defmodule zz436-a (export one) (defvar inner-a 1) (defun one () 1)) (defmodule zz436-b (export one) (defun one () 2))`);
     for (const [name, expression, message] of [
@@ -355,17 +369,17 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
     ] as const) {
       // the question is made first: it answers nil and makes no error
       expect({ name, boundp: value(interpreter, `(boundp '${name})`) }).toEqual({ name, boundp: false });
-      expect({ expression, message: errorOf(interpreter, expression) }).toEqual({ expression, message });
+      expect({ expression, error: errorWhole(interpreter, expression) }).toEqual({ expression, error: `UndefinedSymbol: ${message}` });
     }
     expect(value(interpreter, `(zz436-a/one)`)).toBe(1);
-    // the two errors of the path of an ALIAS. The module is imported under an alias: a name it does not export
+    // the errors of the path of an ALIAS. The module is imported under an alias: a name it does not export
     interpreter.execute(`(require-module "zz436-a" :as zz436-a)`);
     expect({ name: "zz436-a/inner-a", boundp: value(interpreter, `(boundp 'zz436-a/inner-a)`) }).toEqual({ name: "zz436-a/inner-a", boundp: false });
-    expect(errorOf(interpreter, "zz436-a/inner-a")).toBe("Symbol 'inner-a' not exported from module 'zz436-a'");
+    expect(errorWhole(interpreter, "zz436-a/inner-a")).toBe("UndefinedSymbol: Symbol 'inner-a' not exported from module 'zz436-a'");
     // the third: a module that exports a name it does not define, imported under an alias
     interpreter.execute(`(defmodule zz436-ghost (export one) (defun other () 'other)) (require-module "zz436-ghost" :as zz436-ghost)`);
     expect({ name: "zz436-ghost/one", boundp: value(interpreter, `(boundp 'zz436-ghost/one)`) }).toEqual({ name: "zz436-ghost/one", boundp: false });
-    expect(errorOf(interpreter, "zz436-ghost/one")).toBe("Exported symbol 'one' not found in module 'zz436-ghost' environment");
+    expect(errorWhole(interpreter, "zz436-ghost/one")).toBe("UndefinedSymbol: Exported symbol 'one' not found in module 'zz436-ghost' environment");
     // the registry marks the imported module failed (what the loader does when a module does not load): its export is
     // bound nowhere, an evaluation of the name is the error of a module not loaded, and the question before it
     // leaves the last error as it was
@@ -374,7 +388,7 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
     expect(String(before)).toContain("Exported symbol 'one' not found in module 'zz436-ghost' environment"); // the last error is that of the evaluation just above
     expect(value(interpreter, `(list (boundp 'zz436-a/one) (fboundp 'zz436-a/one))`)).toEqual([false, false]);
     expect(lastError(interpreter)).toBe(before);
-    expect(errorOf(interpreter, "zz436-a/one")).toBe("Module 'zz436-a' not loaded (referenced as 'zz436-a')");
+    expect(errorWhole(interpreter, "zz436-a/one")).toBe("UndefinedSymbol: Module 'zz436-a' not loaded (referenced as 'zz436-a')");
   });
 
   test("S-17 the five primitives are bound in the environment of the builtins of a bare interpreter, with a docstring and their parameter; gensym is bound there by the library; a definition of the global scope hides a name there only", () => {
@@ -465,8 +479,8 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
   test("S-20 (doc 'name) gives the docstring of each of the six; its first line is its signature, and the sentences named for each are in it", () => {
     const { interpreter } = standalone();
     const expected: Record<string, string[]> = {
-      intern: ["intern (string)", "Give the symbol whose name is STRING", "Two calls with the same string give the same symbol", "The string may be empty"],
-      gensym: ["gensym (prefix)", "Give a symbol whose name no call made before", "The number is 1 for the first call in an interpreter", "is not uninterned as in Common Lisp", "PREFIX must be a string"],
+      intern: ["intern (string)", "Give the symbol whose name is STRING", "Two calls with the same string give the same symbol", "the names nil and t excepted", "The string may be empty"],
+      gensym: ["gensym (prefix)", "Give a symbol whose name is #:G and the number of the call", "The number is 1 for the first call in an interpreter", "prefix x1 at the first call and the prefix x at the eleventh give one name", "is not uninterned as in Common Lisp", "PREFIX must be a string"],
       boundp: ["boundp (symbol)", "has a value in the global scope", "(boundp 'car) gives t"],
       fboundp: ["fboundp (symbol)", "has a function in the global scope", "(fboundp 'if) gives nil", "a name bound to a macro gives nil"],
       "symbol-value": ["symbol-value (symbol)", "Give the value SYMBOL has in the global scope", "it names SYMBOL"],
@@ -520,13 +534,20 @@ describe("SPEC-436 S-21: the editor", () => {
     "symbol-function": { examples: [R`(funcall (symbol-function 'car) (list 1 2))  ; gives 1`, R`(if (fboundp 'zz-no-such-name) (symbol-function 'zz-no-such-name) nil)  ; gives nil`], related: ["fboundp", "symbol-value", "intern", "gensym"] },
   };
 
-  test("S-21 the editor has the six names: each shows its docstring and its parameter on its page; the five primitives have their entry in the table; gensym shows the lambda of the library", async () => {
+  test("S-21 the editor has the six names: each shows its docstring and its parameter on its page; the five primitives have their entry in the table, with its Related and its Examples on the page; gensym shows the lambda of the library", async () => {
     const { editor } = await open();
     try {
       for (const name of SIX) {
         const data = ev(editor, `(hashmap-get (describe-function-data "${name}") "docstring")`);
         expect({ name, documented: typeof data === "string" && data !== "No documentation available" }).toEqual({ name, documented: true });
         expect({ name, own: ev(editor, `(documentation '${name})`) }).toEqual({ name, own: data });
+      }
+      // the page shows the docstring: its first line is on the page
+      for (const name of SIX) {
+        const docstring = String(ev(editor, `(documentation '${name})`));
+        // the page puts brackets around a name that holds a hyphen: they are taken off before the first line is looked for
+        const firstLine = docstring.split("\n")[0]!;
+        expect({ name, onThePage: page(editor, `(describe-function "${name}")`).replaceAll("[", "").replaceAll("]", "").includes(firstLine) }).toEqual({ name, onThePage: true });
       }
       // the signature line of each: a name that holds a hyphen is in brackets, as on every page
       const head = (name: string): string[] => page(editor, `(describe-function "${name}")`).split("\n").slice(0, 3);
@@ -549,8 +570,13 @@ describe("SPEC-436 S-21: the editor", () => {
       }
       const all = page(editor, '(describe-function "gensym")');
       expect({ source: all.includes("— Source —  <embedded:tlisp-library>:"), lambda: all.includes('(lambda (&optional (prefix "G"))'), intern: all.includes('(intern (string-append "#:" prefix (number-to-string counter)))') }).toEqual({ source: true, lambda: true, intern: true });
-      // the page of a name that holds a hyphen links to the others that hold one
-      expect(page(editor, '(describe-function "symbol-function")')).toContain("Related: fboundp, [symbol-value], intern, gensym");
+      // the page of each of the five shows the Related and the Examples of its entry; a name that holds a
+      // hyphen is in brackets in the line of the related names
+      for (const name of FIVE) {
+        const all = page(editor, `(describe-function "${name}")`);
+        const relatedLine = all.split("\n").find((line) => line.startsWith("Related: "))?.replaceAll("[", "").replaceAll("]", "") ?? "NO LINE OF RELATED NAMES";
+        expect({ name, sections: all.includes("— Related —") && all.includes("— Examples —"), related: relatedLine, examples: ENTRY[name]!.examples.map((e) => all.includes(e)) }).toEqual({ name, sections: true, related: `Related: ${ENTRY[name]!.related.join(", ")}`, examples: ENTRY[name]!.examples.map(() => true) });
+      }
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
@@ -562,7 +588,7 @@ describe("SPEC-436 S-21: the editor", () => {
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
-  test("S-21 gensym is a variable of the environment of the builtins whose value is a function: its page of variable says so, and it is in no list of variables", async () => {
+  test("S-21 gensym is a variable of the environment of the builtins whose value is a function: its page of variable says so, and describe-variables-list does not name it", async () => {
     const { editor } = await open();
     try {
       expect(page(editor, '(describe-variable "gensym")').split("\n").slice(0, 3)).toEqual(["Variable: gensym", "", "gensym is #<function anonymous>"]);
@@ -592,7 +618,7 @@ describe("SPEC-436 S-21: the editor", () => {
 });
 
 describe("SPEC-436 S-22, S-23: the manual and the build", () => {
-  test("S-22 the manual has a section Symbols with the six entries, tlisp.info has them, and the manual has nine lines with the word defun, as many as main", () => {
+  test("S-22 the manual has a section Symbols with the six entries, tlisp.info has them, the manual has nine lines with the word defun (the count that S-17 of eval-435 records), and three sentences of the paragraph on Common Lisp say what sbcl answers", () => {
     const manual = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const at = manual.indexOf("@section Symbols");
     expect(at).toBeGreaterThan(0);
@@ -615,8 +641,10 @@ describe("SPEC-436 S-22, S-23: the manual and the build", () => {
     expect(/are built and not decided\./.test(between)).toBe(true);
     expect(/The six names in the\s+editor, the counter that starts at 1/.test(section)).toBe(true);
     // the paragraph on Common Lisp says what sbcl answers (GRADE/436/measure-3-sbcl.log, measure-4-sbcl.log)
-    expect(/Its @code\{gensym\} takes an\s+integer too: @code\{\(gensym 5\)\} gives @code\{#:G5\} there/.test(section)).toBe(true);
-    expect(/A\s+variable of @code\{defvar\} bound by a @code\{let\} around the call is seen\s+by @code\{symbol-value\} there/.test(section)).toBe(true);
+    expect(/Its @code\{gensym\} takes an\s+integer too: @code\{\(gensym 5\)\} gives\s+@code\{#:G5\} there/.test(section)).toBe(true);
+    expect(/A\s+variable of @code\{defvar\}\s+bound by a @code\{let\} around the call is seen by @code\{symbol-value\}\s+there/.test(section)).toBe(true);
+    expect(/Its @code\{intern\}\s+takes a package as a second argument; here it takes one argument\./.test(section)).toBe(true);
+    expect(/two prefixes can give one\s+symbol\./.test(section)).toBe(true);
     expect(section.includes("takes a symbol too")).toBe(false);
     expect(section.includes("seven points")).toBe(false);
   });
