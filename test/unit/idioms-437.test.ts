@@ -169,6 +169,7 @@ describe("SPEC-437 S-3 to S-6: push and pop", () => {
     [R`(let ((s '(3 4))) (push 2 s))`, [2, 3, 4]],
     [R`(let ((s nil) (k 0)) (list (push (setq k (+ k 1)) s) k))`, [[1], 1]], // ITEM once
     [R`(let ((s nil)) (push (progn (setq s (list 9)) 1) s))`, [1, 9]], // ITEM first, then PLACE is read
+    [R`(progn (push (progn (defvar zz437-late (list)) 1) zz437-late) zz437-late)`, [1]], // the place is read after the item made it a variable
     [R`(progn (defvar zz437-stack nil) (push 1 zz437-stack) (push 2 zz437-stack))`, [2, 1]], // a variable of the global scope
     [R`(let ((s nil)) (push (list 1 2) s))`, [[1, 2]]],
     [R`(let ((s nil)) (dotimes (i 3) (push i s)) s)`, [2, 1, 0]],
@@ -260,7 +261,9 @@ describe("SPEC-437 S-9, S-10: case", () => {
     [R`(case (list 1 2) (((1 2)) 'is-list) (t 'no))`, "is-list"],
     [R`(case '(1) (((1)) 'is-list) (t 'no))`, "is-list"],
     [R`(case 3 (1 'a) (t 'middle) (3 'last))`, "middle"], // a clause of t is chosen wherever it stands
-    [R`(case 3 (() 'never) (t 'other))`, "other"], // an empty clause is never chosen
+    [R`(case 3 (() 'never) (t 'other))`, "other"], // a clause that holds no key is never chosen
+    [R`(case 3 () (t 'other))`, "other"], // an empty clause is never chosen
+    [R`(case 3 ())`, null],
     [R`(case nil (nil 'is-nil) (t 'no))`, "is-nil"], // nil written alone is the key nil
     [R`(case 5 (nil 'is-nil) (t 'no))`, "no"],
     [R`(case 5)`, null], // no clause
@@ -573,7 +576,7 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
     expect(doc.endsWith(String((interpreter.builtinsEnv.bindings.get("reduce") as unknown as { docstring: string }).docstring))).toBe(true);
     const sentences: Record<string, string[]> = {
       reduce: ["Give INITIAL folded by FUNCTION over LIST, from the left", "With no element in LIST the answer is INITIAL", "FUNCTION is called as funcall calls it", "LIST must be a list: nil is not one"],
-      push: ["Put ITEM at the head of the variable PLACE and give the new list", "ITEM is evaluated once, before PLACE is read", "A variable that holds nil takes its first value", "PLACE must be the name of a bound variable"],
+      push: ["Put ITEM at the head of the variable PLACE and give the new list", "ITEM is evaluated once, before PLACE is read", "A variable that holds nil takes its first value: after (push 1 s) and (push 2 s), a s that held nil holds (2 1)", "PLACE must be the name of a bound variable"],
       pop: ["Give the first element of the variable PLACE and make PLACE the rest of its list", "PLACE is read once", "gives nil and keeps its value"],
       incf: ["Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "DELTA is evaluated before PLACE is read"],
       decf: ["Take from the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "DELTA is evaluated before PLACE is read", "makes the error of -"],
