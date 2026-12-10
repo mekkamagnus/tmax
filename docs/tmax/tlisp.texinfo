@@ -906,9 +906,11 @@ holds no form.  The form keeps its place in @var{string}.
 Evaluate @var{form} in the global environment and give its value.  A
 variable that a @code{let} or a function binds around the call is not
 seen; a variable of the global scope is.  An error made in the form is
-signalled.  An error the evaluator locates, of a symbol that is not
-defined, carries the place of the form when the form keeps it: for a form
-read by @code{read-from-string}, its line and its column in the string.
+signalled.  A @code{return-from} in the form returns from the function
+around the call; Common Lisp makes it an error.  An error the evaluator
+locates, of a symbol that is not defined, carries the place of the form
+when the form keeps it: for a form read by @code{read-from-string}, its
+line and its column in the string.
 @end deffn
 
 @deffn Function macroexpand-1 form
@@ -928,8 +930,9 @@ error after 100000 turns.
 @deffn Function expand-macro-call form
 Run once the macro bound to the head of @var{form} and give the expansion
 in a list of one element; give @code{nil} when the head of @var{form} is
-bound to no macro.  @code{macroexpand-1} and @code{macroexpand} are
-written in T-Lisp over this primitive.
+bound to no macro.  An error made by the macro is signalled.
+@code{macroexpand-1} and @code{macroexpand} are written in T-Lisp over
+this primitive.
 @end deffn
 
 The macro is looked up in the global scope: a macro defined inside a
@@ -940,9 +943,15 @@ optional environment as a second argument of @code{macroexpand} and
 macro ran; its @code{read-from-string} takes more than one argument,
 an optional @var{eof-error-p}, @var{eof-value}, @var{start} and
 @var{end}, and gives two values, the form and the position after it;
-none of that is built.
+none of that is built.  A @code{return-from} in a form given to
+@code{eval} is an error there, and a variable of @code{defvar} bound by a
+@code{let} around the call is seen by @code{eval} there.  A dotted list
+does not read.
 The name @code{expand-macro-call} is not a name of Common Lisp.  These
-points are built and not decided.
+points are built and not decided.  Built too, and proposals as these:
+the five names in the editor, the error on a string that holds no form,
+the stop after 100000 turns, and the place carried only by an error the
+evaluator locates.
 
 @node Macro System
 @chapter Macro System
