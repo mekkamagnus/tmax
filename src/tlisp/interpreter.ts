@@ -30,11 +30,11 @@ import { renderDiagnostic } from "./diagnostic-renderer.ts";
 const PARSE_CACHE_MAX = 256;
 
 /**
- * The offset after the last token of the first form of `tokens`, or -1 when they hold no complete
- * form. The first form ends at the first token that leaves no list open, unless the token is one
- * that reads the form after it (`'x`, `` `x ``, `,x`, `,@x`). A token is known by the first
- * character of its text in SOURCE: a string token begins with its quote, whatever it holds, and
- * is no list.
+ * The offset after the first token of TOKENS after which no list is open, or -1 when no token
+ * leaves one: the caller then gives the whole text to the reader, which says whether it is a form.
+ * The first form ends at such a token, unless the token is one that reads the form after it
+ * (`'x`, `` `x ``, `,x`, `,@x`). A token is known by the first character of its text in SOURCE: a
+ * string token begins with its quote, whatever it holds, and is no list.
  */
 function endOfFirstForm(source: string, tokens: Token[]): number {
   let depth = 0;
@@ -192,13 +192,13 @@ export class TLispInterpreterImpl implements TLispInterpreter {
 
   /**
    * Read the first form of a string and return it as data: what `quote` gives for a form written
-   * in a source. The text after the first form is not read. The spans of the form name a revision
-   * of the whole string, so that an error made in the form later carries its line and its column
-   * in the string (the primitive `read-from-string`, src/tlisp/eval-ops.ts).
+   * in a source. The text after the first form is ignored: none of it is parsed, and a failure of
+   * the tokenizer there is no error, as in Common Lisp. The spans of the form name a revision of
+   * the whole string, so that an error the evaluator locates, made in the form later, carries its
+   * line and its column in the string (the primitive `read-from-string`, src/tlisp/eval-ops.ts).
    * @param source - The string
-   * @returns The first form; the error of the reader when the first form does not read (the error
-   *   `execute` gives for a source that does not read); an error when the string holds no form.
-   *   A text after the first form that does not read is no error, as in Common Lisp
+   * @returns The first form; the error of the parser, with the place of the failure in the string,
+   *   when the first form does not read; an error without a place when the string holds no form
    */
   readFromString(source: string): Either<EvalError, TLispValue> {
     const revision = createSourceRevision(stringIdentity(), source);
@@ -209,7 +209,7 @@ export class TLispInterpreterImpl implements TLispInterpreter {
     if (Either.isRight(tokenized)) {
       tokens = tokenized.right;
     } else {
-      // The tokenizer reads the whole string and stops at its first failure. The failure counts
+      // The tokenizer scans the whole string and stops at its first failure. The failure counts
       // only when the first form is not complete before it: the tokens before it are read again
       // from the text before the failure.
       failure = tokenized.left;
@@ -238,12 +238,13 @@ export class TLispInterpreterImpl implements TLispInterpreter {
   }
 
   /**
-   * Expand a macro call once, as the evaluator does before it evaluates a list whose head is a
-   * macro (the primitive `expand-macro-call`, src/tlisp/eval-ops.ts). The arguments are not
-   * evaluated, and the body of the macro runs in the phase `macro` of the current evaluation.
+   * Expand a macro call once, with the function the evaluator uses before it evaluates a list
+   * whose head is a macro (the primitive `expand-macro-call`, src/tlisp/eval-ops.ts). The
+   * arguments are not evaluated, and the body of the macro runs in the phase `macro` of the
+   * current evaluation.
    * @param form - The form
    * @param env - The environment the head of the form is looked up in (the global environment by default)
-   * @returns The kind of the call: `macro` with the expansion or the error of the macro body;
+   * @returns `macro` with the expansion; `error` with the error made by the body of the macro;
    *   `regular-call` when the form is not a list, is empty, or its head is bound to no macro
    */
   expandMacroCall(form: TLispValue, env: TLispEnvironment = this.globalEnv): MacroExpansionResult {

@@ -1332,8 +1332,8 @@ export class Editor {
       let result = text;
       for (const name of names) {
         const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        // A name is whole when no letter, digit, underscore or hyphen touches it: one function name
-        // is not bracketed inside another (`read-from-string` in `json-read-from-string`,
+        // A name is whole when no ASCII letter, digit, underscore or hyphen touches it: one function
+        // name is not bracketed inside another (`read-from-string` in `json-read-from-string`,
         // `macroexpand` in `macroexpand-1`).
         const re = new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_\\]-])`, "g");
         result = result.replace(re, `[${name}]`);
