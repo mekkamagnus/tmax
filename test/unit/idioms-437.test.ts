@@ -668,6 +668,8 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
       /A source of this\s+dialect reads @code\{\(cons 1 nil\)\} as an error/,
       /whether @code\{\(cons 1 nil\)\} makes a\s+list are built and not decided\./,
       /The place of @code\{push\}, @code\{pop\}, @code\{incf\} and @code\{decf\} is a\s+variable alone/,
+      /folded by @var\{function\} over @var\{list\}, from the\s+left\./,
+      /the loop runs while the variable is less than the\s+count\./,
     ]) expect({ sentence: String(sentence), found: sentence.test(section) }).toEqual({ sentence: String(sentence), found: true });
   });
 
@@ -685,8 +687,11 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
     }
     // the steps of the forms that another row builds or that nothing built: no box was ticked by this row
     for (const n of ["1", "2", "3", "6", "10", "12"]) {
-      expect({ step: n, notes: of(n).split("\n").filter((line) => line.includes("#437")).length }).toEqual({ step: n, notes: 0 });
+      const section = of(n);
+      expect({ step: n, notes: section.split("\n").filter((line) => line.includes("#437")).length, ticked: section.split("\n").filter((line) => line.startsWith("- [x]")).length }).toEqual({ step: n, notes: 0, ticked: 0 });
     }
+    // the whole file: sixteen boxes are ticked (main had none), the sixteen of the six steps
+    expect(spec.split("\n").filter((line) => line.startsWith("- [x]")).length).toBe(16);
     expect(steps.map((m) => m[1])).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]);
   });
 
