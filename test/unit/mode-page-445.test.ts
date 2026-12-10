@@ -14,8 +14,17 @@
  *   levels and every beginning of those keys, read from the keymaps and from the table directly.
  */
 
-import { describe, test, expect } from "bun:test";
+import { afterEach, beforeEach, describe, test, expect } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
+import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { TmaxServer } from "../../src/server/server.ts";
+import { spawn as spawnPty, type PTYHandle } from "../../src/core/pty.ts";
+import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
+
+const REPO = join(import.meta.dir, "../..");
 
 type Editor = Awaited<ReturnType<typeof createStartedEditor>>;
 type Answer = [string, string, string, string?];
@@ -56,7 +65,10 @@ const LEVELS = `(progn
   (defun t445-minor-h () "The key h of the minor mode. A second sentence." nil)
   (defun t445-nodoc () nil)
   (defun t445-local-n () "The key n of the keymap of the buffer. A second sentence." nil)
-  (defun t445-minor-ww () "Two w of the minor mode. A second sentence." nil)
+  (defun t445-minor-ww () "Two w of the minor mode, v2.5 ready. A second sentence." nil)
+  (defun t445-major-j () "The key j of the major mode. A second sentence." nil)
+  (defun t445-minor-j () "The key j of the minor mode. A second sentence." nil)
+  (defun t445mm-mode () "The minor mode of the test. A second sentence." nil)
   (defun t445-minor-comma () "The comma of the minor mode. A second sentence." nil)
   (minor-mode-register "t445mm" "a minor mode of the test" "T445")
   (keymap-register "t445mm-map" (keymap-init "t445mm-map"))
@@ -67,6 +79,16 @@ const LEVELS = `(progn
   (keymap-set-key (keymap-named "t445mm-map") "w w" "(t445-minor-ww)")
   (keymap-set-key (keymap-named "t445mm-map") "," "(t445-minor-comma)")
   (keymap-set-key (keymap-named "t445mm-map") "5" "(t445-minor-h)")
+  (keymap-set-key (keymap-named "t445mm-map") "j" "(t445-minor-j)")
+  ;; keys the handler cannot name: a keymap holds them, and no press reaches them
+  (keymap-set-key (keymap-named "t445mm-map") " x" "(t445-minor-h)")
+  (keymap-set-key (keymap-named "t445mm-map") "y " "(t445-minor-h)")
+  (keymap-set-key (keymap-named "t445mm-map") "x  y" "(t445-minor-h)")
+  ;; the table of the key mappings: a row the major mode markdown declares itself
+  (key-bind "j" "(t445-major-j)" "normal" "markdown")
+  ;; a minor mode whose function has no docstring
+  (minor-mode-register "t445bare" "a minor mode whose function has no docstring" "B445")
+  (minor-mode-set "t445bare" t)
   (minor-mode-set-keymap "t445mm" "t445mm-map")
   (minor-mode-set "t445mm" t)
   (${K}/buffer-set-keymap (buffer-current) (keymap-init "t445-local"))
@@ -168,8 +190,8 @@ function readPage(page: string, keys: string[]): Page {
   };
 }
 
-/** The keys the levels hold, read from the keymaps and from the table, and every beginning of them. */
-function candidates(ed: Editor): string[] {
+/** The keys the levels hold, read from the keymaps and from the table, with every spelling they have. */
+function heldKeys(ed: Editor): string[] {
   const keys = new Set<string>();
   const own = (map: string): void => {
     const pairs = (ev(ed, `(${K}/keymap-bindings-local ${map})`) ?? []) as [string, string][];
@@ -182,9 +204,19 @@ function candidates(ed: Editor): string[] {
   }
   own(`(let ((chain (${K}/keymap-chain))) (nth (- (length chain) 1) chain))`);
   for (const row of (ev(ed, "(key-bindings)") as [string, string?][] ?? [])) keys.add(row[0]!);
-  // a key written with angle brackets (<Tab>) is the key of the name in them when that name is a key too
-  const all = new Set([...keys].filter((key) => !(key.startsWith("<") && key.endsWith(">") && keys.has(key.slice(1, -1)))));
-  for (const key of all) {
+  return [...keys];
+}
+/** The keys the levels hold and every beginning of those keys; a key the levels write twice (once with
+ *  angle brackets, `<Tab>`, once bare) is kept in the spelling that is not in brackets, as the page does. */
+function candidates(ed: Editor): string[] {
+  const held = heldKeys(ed);
+  const all = new Set<string>();
+  for (const key of held) {
+    const bare = key.startsWith("<") && key.endsWith(">") ? key.slice(1, -1) : null;
+    if (bare !== null && held.includes(bare)) continue;
+    all.add(key);
+  }
+  for (const key of [...all]) {
     const parts = key.split(" ");
     for (let n = 1; n < parts.length; n++) all.add(parts.slice(0, n).join(" "));
   }
@@ -256,6 +288,11 @@ describe("SPEC-445: the one function answers with the level of the key", () => {
     expect(resolve(ed, "w")).toEqual(["minor", "t445mm", "prefix"]);
     // the major mode has , as a prefix: the binding of the minor mode hides it
     expect(resolve(ed, ",")).toEqual(["minor", "t445mm", "command", "(t445-minor-comma)"]);
+    // the major mode declares j (a row of the table): the binding of the minor mode hides it; with the
+    // minor mode off, the row of the major mode acts
+    expect(resolve(ed, "j")).toEqual(["minor", "t445mm", "command", "(t445-minor-j)"]);
+    executeTlisp(ed, '(minor-mode-set "t445mm" nil)');
+    expect(resolve(ed, "j")).toEqual(["major", "markdown", "command", "(t445-major-j)"]);
   });
 
   test("C2 a prefix at each of the four levels answers prefix with its level", async () => {
@@ -305,6 +342,18 @@ describe("SPEC-445: the one function answers with the level of the key", () => {
     expect(resolve(ed, "0")?.slice(0, 2)).toEqual(["state", "normal"]);
     // in a sequence a digit is a key of the levels
     expect(resolve(ed, "SPC 5")).toBeNull();
+    // the space bar is one key, named by one space: it is asked (the leader SPC is another key)
+    expect(resolve(fund, " ")).not.toBeNull();
+    expect(resolve(fund, " ")?.slice(0, 2)).toEqual(["state", "normal"]);
+    expect(resolve(fund, "SPC")).toEqual(["state", "normal", "prefix"]);
+    // a key the handler cannot name is never asked, though a level holds it: a space at an end, two
+    // spaces beside each other (the minor mode holds the three: the witness is read of its keymap)
+    const kmap = `(keymap-named "t445mm-map")`;
+    for (const key of [" x", "y ", "x  y"]) {
+      expect({ key, held: ev(ed, `(${K}/keymap-ref-own ${kmap} ${JSON.stringify(key)})`) }).toEqual({ key, held: "(t445-minor-h)" });
+      expect({ key, answer: resolve(ed, key) }).toEqual({ key, answer: null });
+    }
+    expect({ key: "", answer: resolve(ed, "") }).toEqual({ key: "", answer: null });
   });
 
   test("C2 the one function changes nothing: the buffer, the mode, the cursor, the text, the prefix", async () => {
@@ -455,7 +504,8 @@ describe("SPEC-445 M1 and D2: a row", () => {
     const page = thePage(ed);
     const row = (key: string): Row => { const r = page.rows.find((x) => x.key === key); expect(r, `no row for ${key}`).toBeDefined(); return r!; };
     expect(pick(row("g l"))).toEqual({ key: "g l", name: "[t445-local-n]", description: "The key n of the keymap of the buffer." });
-    expect(pick(row("w w"))).toEqual({ key: "w w", name: "[t445-minor-ww]", description: "Two w of the minor mode." });
+    // a full stop with no digit after it ends the sentence; a full stop inside a number does not
+    expect(pick(row("w w"))).toEqual({ key: "w w", name: "[t445-minor-ww]", description: "Two w of the minor mode, v2.5 ready." });
     expect(pick(row(","))).toEqual({ key: ",", name: "[t445-minor-comma]", description: "The comma of the minor mode." });
     // an action that is not one named command: no brackets, no description
     expect(pick(row("k"))).toEqual({ key: "k", name: "Unnamed action", description: "-" });
@@ -487,10 +537,25 @@ describe("SPEC-445 M1 and D2: a row", () => {
 
   test("C5 the key of the other spelling is not on the page: the page spells a key as its level does", async () => {
     // the keymap of the state holds RET and the help mode holds Enter (one spelling for each key is piece 2, #448)
-    const ed = await open("help");
-    const keys = thePage(ed).rows.map((row) => row.key);
+    const help = await open("help");
+    const keys = thePage(help).rows.map((row) => row.key);
     expect(keys.includes("RET")).toBe(true);
     expect(keys.filter((key) => key === "Enter").length).toBe(1);
+  });
+
+  test("C5 a key the table writes with angle brackets (<Tab>) is on one row, spelled as the level that binds it spells it (Tab)", async () => {
+    // markdown-mode.tlisp binds "<Tab>"; the table is asked for the bare name too (majorModeLookupKeys)
+    const ed = await open("markdown");
+    const held = heldKeys(ed);
+    const bracketed = held.filter((key) => key.startsWith("<") && key.endsWith(">"));
+    expect(bracketed).toContain("<Tab>"); // the witness: the table holds the second spelling
+    expect(bracketed.every((key) => held.includes(key.slice(1, -1)))).toBe(true); // and the name in them is a key too
+    expect(candidates(ed).includes("<Tab>")).toBe(false);
+    const keys = thePage(ed).rows.map((row) => row.key);
+    expect(keys.filter((key) => key.startsWith("<") && key.endsWith(">"))).toEqual([]); // the second spelling is on no row
+    expect(keys.filter((key) => key === "Tab").length).toBe(1);
+    expect(resolve(ed, "Tab")).not.toBeNull();
+    expect((list(ed, `(${K}/keymap-all-keys)`) as string[]).includes("<Tab>")).toBe(false);
   });
 
   test("C5 a name in brackets is a link and Unnamed action is not: Enter on the row", async () => {
@@ -546,6 +611,9 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     const active = list(ed, "(minor-mode-list-active)");
     expect(active.includes("t445mm")).toBe(true);
     const expected = active.map((name): [string, string] => [name, firstSentence(documentation(ed, `${name}-mode`))]);
+    // the witnesses of the two cuts: a minor mode whose docstring has two sentences, and one whose function has none
+    expect(expected.find(([name]) => name === "t445mm")).toEqual(["t445mm", "The minor mode of the test."]);
+    expect(expected.find(([name]) => name === "t445bare")).toEqual(["t445bare", "-"]);
     expect(expected.some(([, sentence]) => sentence !== "-")).toBe(true);
     expect(thePage(ed).minors).toEqual(expected);
     // with no minor mode on, the page has no section of the minor modes
@@ -573,6 +641,8 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     expect(others.length).toBeGreaterThan(20);
     expect(others.some(([, , mode]) => mode === "help")).toBe(false);
     expect(text(ed).split("\n").at(-1)).toBe(`Keys of other modes that do not act here: ${others.length}   (v shows them)`);
+    // an empty line separates the keys that act from the line of the count
+    expect(text(ed).split("\n").at(-2)).toBe("");
     const keyWidth = Math.max(...others.map(([key]) => key.length)) + 2;
     const rowOf = ([key, command, mode]: [string, string, string]): string => `  ${key.padEnd(keyWidth)}${/^\(([^\s()]+)\)$/.exec(command) ? `[${command.slice(1, -1)}]` : "Unnamed action"}    ${mode}`;
     // the line of the count: on the hidden page it is the last line; on the page shown, the rows of the list follow it
@@ -584,6 +654,7 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     const lines = text(ed).split("\n");
     expect(lines.filter((line) => others.some((other) => line === rowOf(other).trimEnd())).length).toBe(others.length);
     expect(lines[lines.length - others.length - 1]).toBe(`Keys of other modes that do not act here: ${others.length}   (v hides them)`);
+    expect(lines[lines.length - others.length - 2]).toBe("");
     // v hides it again
     await ed.handleKey("v");
     expect(text(ed).split("\n").at(-1)).toBe(`Keys of other modes that do not act here: ${others.length}   (v shows them)`);
@@ -598,6 +669,9 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     expect(text(ed).startsWith("Function: help-follow")).toBe(true);
     await ed.handleKey("l");
     expect(text(ed)).toBe(shown);
+    // the page come back by l is still the page of the mode with its list shown: v hides it there too
+    await ed.handleKey("v");
+    expect(text(ed).split("\n").at(-1)).toBe(`Keys of other modes that do not act here: ${others.length}   (v shows them)`);
   });
 
   test("C9 a page that is not the page of a mode keeps the answer of v to a page without a variable", async () => {
@@ -629,4 +703,88 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
       expect({ name, lines: lines.length, rows: page.rows.length, headings, other: other.slice(0, 12) }).toEqual({ name, lines: page.rows.length + headings + fixed, rows: page.rows.length, headings, other: other.slice(0, 12) });
     }
   });
+});
+/** The real path (RFC-054-ORDER, step c: "for a key (`v`, `/`, Escape, a change of width) a real client"):
+ *  the terminal client in a pseudo-terminal, on a daemon of this process (`test/helpers/tui-client-pty.ts`).
+ *  The terminal has 260 rows, more than the page of the mode has lines: the whole page is on the screen
+ *  at once. (On the wire of a real client the rows below the first ones are blank once the window has
+ *  scrolled, on any buffer: a limit of main, left to the user with piece 2 of #423. A proof that needs
+ *  the end of a scrolled page cannot read it there.) */
+describe("#445 — the real path: the terminal client in a pseudo-terminal of 100 by 260", () => {
+  const COLS = 100;
+  const ROWS = 260;
+  /** The line of the count of the other modes, with its number and what v does. */
+  const COUNT = /Keys of other modes that do not act here: (\d+)\s+\((v shows them|v hides them)\)/;
+  /** A row of the list of the other modes: the key, the command in brackets (or `Unnamed action`), the name of its mode. */
+  const ROW_OF_OTHER = /(?:\[[a-zA-Z0-9/-]+\]|Unnamed action) {4}[a-z]+(?:-[a-z]+)* *$/;
+  /** A row of a list of the keys that act: the key, its name, four spaces and a description or a dash. */
+  const ROW_OF_KEY = /^ {2}\S.*(?:\[[a-zA-Z0-9/-]+\]|Unnamed action|Prefix) {4}\S/;
+  /** The lines of a screen without the gutter of the line numbers. */
+  const lines = (frame: ScreenFrame): string[] => frame.text.split("\n").map((line) => line.replace(/^ *\d+ *│/, "").trimEnd());
+  const rowsOfOthers = (frame: ScreenFrame): string[] => lines(frame).filter((line) => ROW_OF_OTHER.test(line));
+  const rowsOfKeys = (frame: ScreenFrame): string[] => lines(frame).filter((line) => ROW_OF_KEY.test(line) && !ROW_OF_OTHER.test(line));
+  let server: TmaxServer | undefined;
+  let sockPath: string;
+  let isoHome: string;
+  let previousHome: string | undefined;
+  let previousAutosave: string | undefined;
+  let client: PtyTuiClient | undefined;
+
+  beforeEach(async () => {
+    isoHome = mkdtempSync(join(tmpdir(), "i445-home-"));
+    previousHome = process.env.HOME;
+    previousAutosave = process.env.TMAX_WORKSPACE_AUTOSAVE_MS;
+    process.env.HOME = isoHome;
+    process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
+    server = new TmaxServer(testSocketPath("mode-page-445-real"), true);
+    await server.start();
+    sockPath = (server as unknown as { socketPath: string }).socketPath;
+  });
+
+  afterEach(async () => {
+    await client?.stop();
+    client = undefined;
+    if (server) { await (server as unknown as { shutdown: () => Promise<void> }).shutdown?.(); server = undefined; }
+    restoreClientEnv(previousHome, previousAutosave);
+    rmSync(isoHome, { recursive: true, force: true });
+  });
+
+  test("THE PROOF: SPC h m shows the page of the mode on the screen with its line of the count; v shows the keys of the other modes under it, and v hides them again", async () => {
+    // a buffer of three lines is on the screen when the client starts (the witness key of takeKeys moves on its first line)
+    executeTlisp((server as unknown as { editor: Editor }).editor, '(progn (buffer-create "notes.txt") (switch-to-buffer "notes.txt") (buffer-insert-at-position 0 0 "one two\nthree\nfour\n") (cursor-move 0 0) nil)');
+    client = startTuiInPty(sockPath, isoHome, COLS, ROWS);
+    await client.waitForFrame(() => true, "the first frame of the client", client.mark());
+    await client.takeKeys(); // no key of the test is written before the client takes one
+    /** Press KEYS on the client and give the first screen they produce that PREDICATE accepts. */
+    const press = async (keys: string, what: string, predicate: (frame: ScreenFrame) => boolean): Promise<ScreenFrame> => {
+      const mark = client!.mark();
+      client!.write(keys);
+      return client!.waitForFrame(predicate, what, mark, 30_000);
+    };
+    const title = (f: ScreenFrame): boolean => lines(f).includes("Mode: fundamental");
+    const page = await press(" hm", "the page of the mode on the screen, whole", (f) => title(f) && /v shows them/.test(f.text));
+    const count = Number(COUNT.exec(page.text)![1]);
+    const ownRows = rowsOfKeys(page);
+    expect(count).toBeGreaterThan(20);
+    expect(ownRows.length).toBeGreaterThan(100); // the whole list of the keys that act is on the screen
+    expect(lines(page).includes("— Keys that act in this buffer —")).toBe(true);
+    expect(lines(page).includes("— Minor modes —")).toBe(true);
+    expect({ what: COUNT.exec(page.text)![2], rowsOfOthers: rowsOfOthers(page).length }).toEqual({ what: "v shows them", rowsOfOthers: 0 });
+    // v shows the keys of the other modes: rows of that list are on the screen, under the line of the count
+    const shown = await press("v", "the keys of the other modes on the screen", (f) => title(f) && /v hides them/.test(f.text));
+    const shownRows = rowsOfOthers(shown);
+    expect(COUNT.exec(shown.text)![1]).toBe(String(count));
+    expect(shownRows.length).toBeGreaterThanOrEqual(10);
+    expect(shownRows.length).toBeLessThan(count); // the list is longer than the rows the screen has left
+    // the page above the line of the count is the same page
+    const above = (f: ScreenFrame): string[] => { const all = lines(f); return all.slice(0, all.findIndex((line) => line.startsWith("Keys of other modes"))); };
+    expect(above(shown)).toEqual(above(page));
+    expect(rowsOfKeys(shown)).toEqual(ownRows);
+    // v hides them again: the screen is the screen of the page first shown
+    const hidden = await press("v", "the keys of the other modes hidden again", (f) => title(f) && /v shows them/.test(f.text));
+    expect({ what: COUNT.exec(hidden.text)![2], rowsOfOthers: rowsOfOthers(hidden).length, ownRows: rowsOfKeys(hidden).length })
+      .toEqual({ what: "v shows them", rowsOfOthers: 0, ownRows: ownRows.length });
+    expect(rowsOfKeys(hidden)).toEqual(ownRows);
+    expect(lines(hidden).filter((line) => line.startsWith("Keys of other modes"))).toEqual([`Keys of other modes that do not act here: ${count}   (v shows them)`]);
+  }, 180_000);
 });

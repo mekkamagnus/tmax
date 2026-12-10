@@ -14,14 +14,14 @@ import type { Editor } from "../../src/editor/editor.ts";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
 
 describe("#253: describe-mode help rendering", () => {
-  it("binding lines render readably — no [object Object], real key → command lines", async () => {
+  it("binding lines render readably — no [object Object], one row a key: the key, the command in brackets and the first sentence of its description (SPEC-445)", async () => {
     const editor = await createStartedEditor("");
     executeTlisp(editor, "(describe-mode)");
     const text = executeTlisp(editor, "(buffer-text)").value as string;
     expect(text).not.toContain("[object Object]");
-    // A representative binding line: q is bound to macro-handle-q in normal mode.
-    expect(text).toMatch(/q {2}→ {2}\[\(macro-handle-q\)\]/);
-    expect(text).toContain("Key bindings:");
+    // A representative row: q is bound to macro-handle-q in the state of the editor normal.
+    expect(text).toMatch(/^  q +\[macro-handle-q\] {4}Top-level binding for the q key\.$/m);
+    expect(text).toContain("— Keys that act in this buffer —");
   });
 
   it("the help view is named *Help* in the status line after describe-mode", async () => {

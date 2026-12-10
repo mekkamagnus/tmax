@@ -102,7 +102,9 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
 
   for (const [renderer, rows] of RENDERERS) {
     for (const wrap of [false, true]) {
-      const [width, height] = wrap ? [30, 40] as const : [100, 30] as const;
+      // under wrap the definition of help-follow (twelve lines since SPEC-445) takes more rows than the
+      // screen had (40): the screen is taller, and the row below proves that the whole definition is on it
+      const [width, height] = wrap ? [30, 80] as const : [100, 30] as const;
       test(`F2-4 ${renderer}, wrap ${wrap ? "on" : "off"}: the lines of the definition are coloured as a T-Lisp file colours the same lines, cell for cell`, async () => {
         const editor = await openHelp("describe-function", "help-follow");
         executeTlisp(editor, "(cursor-move 0 0)");
@@ -129,6 +131,7 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
         const firstRow = pageRows.findIndex((r) => text(r) === source[0]!.slice(0, width - 1).trimEnd());
         expect(firstRow).toBeGreaterThan(0);            // under the title, the signature, the docstring and the Source title
         expect(text(pageRows[firstRow - 1]!)).toBe(""); // the blank between the path and the source
+        expect(pageRows.slice(firstRow).some((r) => text(r).startsWith("— Key bindings"))).toBe(true); // the section after the definition is on the screen: the definition is whole
         const onPage = sourceRows(pageRows, firstRow, (t) => t.startsWith("— Key bindings"));
         const inFile = sourceRows(fileRows, 0, (t) => t === "plain"); // the line after the definition holds the cursor of the file
         expect(onPage.length).toBeGreaterThanOrEqual(source.length); // a row a line of the definition, more under wrap
@@ -146,16 +149,21 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
       executeTlisp(editor, "(cursor-move 0 0)");
       const [first] = languagesOf(editor)[0] as [number];
       const page = rows(frame(editor, false), 100, 30);
-      // line 11 of the page: (defun help-follow ()  — `help-follow` is the defined name; `defun` the keyword
+      // the first line of the definition: (defun help-follow ()  — `help-follow` is the defined name; `defun` the keyword
       expect(line(editor, first)).toBe("(defun help-follow ()");
       expect(codesAt(page[first]!, 1)).toContain(KEYWORD);
       expect(codesAt(page[first]!, 7)).toContain(FUNCTION);
-      // lines 12 and 13: the docstring opens on one and closes on the other
+      // the docstring opens on the second line of the definition and closes on the fifth (four lines since SPEC-445)
+      expect(line(editor, first + 1)).toMatch(/^  "Describe the symbol/);
+      expect(line(editor, first + 4)).toBe('Bound to RET in help-mode."');
+      expect(line(editor, first + 3)).not.toMatch(/"$/); // a line inside the string does not close it
       expect(codesAt(page[first + 1]!, 4)).toContain(STRING);
       expect(codesAt(page[first + 2]!, 10)).toContain(STRING);
-      // line 15: symbol-at-point is called
-      expect(codesAt(page[first + 4]!, 21)).toContain(FUNCTION);
-      expect(line(editor, first + 4)).toContain("symbol-at-point");
+      expect(codesAt(page[first + 3]!, 10)).toContain(STRING);
+      expect(codesAt(page[first + 4]!, 10)).toContain(STRING);
+      // the ninth line: symbol-at-point is called
+      expect(line(editor, first + 8)).toBe("    (let ((name (symbol-at-point)))");
+      expect(codesAt(page[first + 8]!, 17)).toContain(FUNCTION);
       // the lines around the definition: the line of Source (its title bold and its path blue by their faces, SPEC-426), the blank
       // under it, the blank before the next section and the title of that section (the path is blue by its face, and `function` is blue too: only a string or a
       // keyword tells a token here)
@@ -169,7 +177,7 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
     expect(languagesOf(editor)).toEqual([]);
     expect(count(editor)).toBeGreaterThan(10);
     executeTlisp(editor, '(editor/commands/describe/describe-function "help-follow")');
-    expect(languagesOf(editor)).toEqual([[11, 18, "tlisp"]]); // the eight lines of the definition of help-follow
+    expect(languagesOf(editor)).toEqual([[13, 24, "tlisp"]]); // the twelve lines of the definition of help-follow (SPEC-445)
     executeTlisp(editor, '(editor/commands/describe/describe-function "help-view-source")'); // a page whose definition is at other lines, and long
     const [first, last] = languagesOf(editor)[0] as [number, number];
     expect(line(editor, first)).toMatch(/^\(defun help-view-source /);
@@ -188,7 +196,7 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
     executeTlisp(editor, "(cursor-move 0 0)");
     await editor.handleKey("l");
     expect(line(editor, 0)).toBe("Function: help-follow");
-    expect(languagesOf(editor)).toEqual([[11, 18, "tlisp"]]);
+    expect(languagesOf(editor)).toEqual([[13, 24, "tlisp"]]);
     await editor.handleKey("r");
     expect(line(editor, 0)).toBe("Function: key-bind");
     expect(languagesOf(editor)).toEqual([]);

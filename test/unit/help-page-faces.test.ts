@@ -168,12 +168,12 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     expect(signature.startsWith("[help-follow] ()")).toBe(true);
     expect(styleAt(spans, 2, 12)).toEqual(LINK);         // the closing bracket
     expect(styleAt(spans, 2, 13)).toBeUndefined();       // the blank after it
-    // the docstring lines (4 and 5), the module line (7) and the lines of the definition have no face;
-    // the line of Source (9) carries its location since SPEC-426
-    expect(line(editor, 8)).toBe("");
-    expect(line(editor, 9)).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
-    expect(line(editor, 20)).toBe("— Key bindings —"); // the witness: the definition is the lines 11 to 18
-    for (const n of [1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24]) {
+    // the docstring lines (4 to 6: SPEC-445 gave it two more), the module line (9) and the lines of the
+    // definition have no face; the line of Source (11) carries its location since SPEC-426
+    expect(line(editor, 10)).toBe("");
+    expect(line(editor, 11)).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
+    expect(line(editor, 26)).toBe("— Key bindings —"); // the witness: the definition is the lines 13 to 24
+    for (const n of [1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 30]) {
       expect({ n, text: line(editor, n), spans: spans[n] ?? [] }).toEqual({ n, text: line(editor, n), spans: [] });
     }
   });
