@@ -134,8 +134,8 @@ the row), were made on the code of the row.
   The row makes it false, so the sentence is corrected with two comments
   that said the same (`src/editor/handlers/terminal-handler.ts`,
   `src/editor/editor.ts`); the recorded page is compared without the row of
-  that function, and the row is read whole against the docstring of the
-  source (`test/unit/special-forms-428.test.ts`).
+  that function, and the row is read whole, against three lines written
+  in the test (`test/unit/special-forms-428.test.ts`).
 
 **What Common Lisp does** (measured on the Common Lisp of this machine, sbcl
 2.5.2: `measure-3-sbcl.log`, `measure-4-sbcl.log`, `measure-5-sbcl.log`)
@@ -514,8 +514,9 @@ In other files:
 - `test/unit/special-forms-428.test.ts`: the recorded page
   `apropos-documentation-run terminal` holds the old docstring of
   `shell-active-terminal-id`; the page is the record without the row of that
-  function; the row is read whole, against the docstring of the source
-  (`shell.tlisp`), and the record is read for its old last line.
+  function; the row is read whole (the three lines of its docstring are
+  written in the test, never read from the source), and the record is read
+  for its old last line.
 
 ## 5. Open (proposals; nothing here is decided)
 

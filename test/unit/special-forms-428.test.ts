@@ -729,12 +729,15 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           expect(withoutRows(live, [row]).join("\n")).toBe(withoutRows(record, [row]).join("\n"));
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
-          // the row of the page is the header and the three lines of the docstring, read from shell.tlisp (the page
-          // indents the first line by two spaces); the record holds the first line as it is and the OLD last line
-          const shell = readFileSync(join(REPO, "src/tlisp/core/commands/shell.tlisp"), "utf8").split("\n");
-          const atDefun = shell.findIndex((line) => line.startsWith("(defun shell-active-terminal-id "));
-          const docstring = shell.slice(atDefun + 1, atDefun + 4).map((line, i) => (i === 0 ? "  " : "") + line.trim().replace(/^"/, "").replace(/"$/, ""));
-          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, ...docstring], firstLineOfTheRecord: docstring[0], lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
+          // the row of the page is the header and the three lines of the docstring, WRITTEN here (never read from
+          // shell.tlisp: a mutation written into that file would make the row pass); the page indents the first line
+          // by two spaces. The record holds the first line as it is and the OLD last line
+          const docstring = [
+            "The active terminal id (nil when not in terminal mode) — TS-side hook for",
+            "the render/resize wiring (#201). shell.tlisp owns the defvar; boundp was not",
+            "a builtin at #201, so TS calls this instead of reading the variable.",
+          ];
+          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, `  ${docstring[0]}`, docstring[1], docstring[2]], firstLineOfTheRecord: `  ${docstring[0]}`, lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
           sameAsMain = true;
         }
         (sameAsMain ? same : changed).push(label);
