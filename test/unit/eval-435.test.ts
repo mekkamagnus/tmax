@@ -130,7 +130,7 @@ describe("SPEC-435 S-1 to S-3: read-from-string", () => {
       expect({ source, same: value(interpreter, `(equal (read-from-string ${JSON.stringify(source)}) '${form})`) }).toEqual({ source, same: true });
     }
     // each token that reads the form after it, at the top of a string, with a text after the form: the form whole
-    for (const [source, form] of [["'x  )  (y", "'x"], ["`(x ,y) (z", "`(x ,y)"], [",x ) (y", ",x"], [",@x ) (y)", ",@x"]] as const) {
+    for (const [source, form] of [["'x  )  (y", "'(quote x)"], ["`(x ,y) (z", "'(quasiquote (x (unquote y)))"], [",x ) (y", "'(unquote x)"], [",@x ) (y)", "'(unquote-splicing x)"]] as const) {
       expect({ source, same: value(interpreter, `(equal (read-from-string ${JSON.stringify(source)}) ${form})`) }).toEqual({ source, same: true });
     }
     expect(value(interpreter, `(read-from-string "42 43")`)).toBe(42);
@@ -618,7 +618,7 @@ describe("SPEC-435 S-17: the manual and the build", () => {
     }
     // the paragraph marks what is built and not decided: the lookup in the global scope and the name of the primitive
     expect(/The lookup in the\s+global scope and the name .expand-macro-call. are built and not decided/.test(info.slice(from, to))).toBe(true);
-    expect(/are built and not decided\.\s+Built too, and proposals as these/.test(info.slice(from, to))).toBe(true);
+    expect(/are built and not decided\.\s+Built\s+too, and proposals as these/.test(info.slice(from, to))).toBe(true);
     // the paragraph on Common Lisp is what Common Lisp does: eval takes ONE argument there; the
     // environment is the optional second argument of the two functions of expansion (sbcl 2.5.2,
     // GRADE/435/measure-9-sbcl.log)
@@ -628,7 +628,7 @@ describe("SPEC-435 S-17: the manual and the build", () => {
     // says that the loop stops when every expansion is a call of the same macro
     expect(/the text after the first form is ignored/.test(info.slice(from, to))).toBe(true);
     expect(section.includes("the text after the first form is not read")).toBe(false);
-    expect(/When\s+every expansion is a call of the same macro again/.test(info.slice(from, to))).toBe(true);
+    expect(/When\s+every\s+expansion is a call of the\s+same macro\s+again, that stop is an error/.test(info.slice(from, to))).toBe(true);
     expect(section.includes("expands to a call of itself is an error")).toBe(false);
   });
 
