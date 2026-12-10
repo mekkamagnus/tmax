@@ -587,7 +587,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos-documentation for `form` is the record of main and eight rows: those of the three functions whose docstring this change rewrote, and those of the five names of #435 whose docstring holds the word, without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
+  test("S-8 the page of apropos-documentation for `form` is the record of main and nine rows (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, and that of help-references-list, which SPEC-445 added), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -599,7 +599,9 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[help-function-text]", "  Return the text of the page of NAME. For a function: its signature, its docstring, its"],
         // SPEC-426 wrote the docstring of describe-function again: its source is the definition that runs, which the key s opens
         ["[describe-function]", "  Show the signature, docstring, the definition that runs with where it is,"],
-        ["[help-detect-references]", "  Scan the current *Help* buffer for [name] patterns; store in help-references. On the page of a"],
+        // SPEC-445 (#445) wrote the docstring of help-detect-references again, and added help-references-list
+        ["[help-detect-references]", "  Scan the current *Help* buffer for the names in brackets; store in"],
+        ["[help-references-list]", "  The references of the page shown in *Help*, as its keys Tab and S-TAB walk"],
         ["[eval]", "  Evaluate FORM in the global environment and give its value: FORM is data, as a quoted form or the result of read-from-string gives it. A variable that a let or a function binds around the call is not seen; a variable of the global scope is. An error made in the form is signalled; one the evaluator locates, a symbol that is not defined, carries the place the form has in its source, when the form keeps it. A return-from in the form returns from the function around the call."],
         ["[read-from-string]", "  Read the first form of STRING and give it as data, as a quoted form gives the form it quotes; the text after the first form is ignored. An error is signalled when the first form does not read and when STRING holds no form. The form keeps its place in STRING: an error the evaluator locates, a symbol that is not defined, made in it when it is given to eval, names its line and its column."],
         ["[expand-macro-call]", "  Run once the macro bound to the head of FORM on the arguments of the form, not evaluated, and give the expansion in a list of one element. Give nil when FORM is not a list, when the list is empty and when its head is bound to no macro in the global environment. An error made by the macro is signalled. macroexpand-1 and macroexpand are written in T-Lisp over this primitive."],
@@ -610,7 +612,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // SPEC-445: describe-binding-line is gone (the page of the mode writes its rows another way); its row
       // is on the record and not on the page
       expect({ onMain: mainDocPage.some((l) => isRowOf(l, "[describe-binding-line]")), onPage: docPage.some((l) => isRowOf(l, "[describe-binding-line]")) }).toEqual({ onMain: true, onPage: false });
-      // without the eight rows (and that one on the record), the page is the record of main
+      // without the nine rows (and that one on the record), the page is the record of main
       expect({ same: withoutRows(docPage, rowNames).join("\n") === withoutRows(mainDocPage, [...rowNames, "[describe-binding-line]"]).join("\n") }).toEqual({ same: true });
       for (const [name, doc] of docRows) {
         const at = docPage.findIndex((l) => isRowOf(l, name));

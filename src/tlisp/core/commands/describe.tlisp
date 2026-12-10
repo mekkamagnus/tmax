@@ -495,9 +495,9 @@ as [...] are no command names. An empty text is no name."
 (defun help-command-name (action)
   "The name of the command when ACTION is one command cell, `(name)', and NAME
 is made of the characters of a symbol (help-symbol-name-p); nil for any other
-action: a form, a call
-with arguments, an action with a whitespace inside the parentheses (one with a
-line break would cut a row of the page in two). The page invents no name."
+action: a form, a call with arguments, an action with a whitespace inside the
+parentheses (one with a line break would cut a row of the page in two). The
+page invents no name."
   (if (> (length action) 2)
     (let ((inner (substring action 1 (- (length action) 1))))
       (if (and (string-prefix-p "(" action)
@@ -1016,11 +1016,11 @@ the line of Source and of the definition.")
 
 (defun help-scan-page-references ()
   "The names in brackets of the current buffer, each (LINE NAME), from the
-first line: the names help-bracket-names reads, those Enter follows. Before,
-the page read the primitive help-scan-references, which knows a letter, digits,
-a dash and a slash only: a name with another character (a question mark) had
-no reference here, so Tab did not reach it; and no name had the face of a link
-unless it began with a letter."
+first line: the names help-bracket-names reads, those Enter follows. Until
+commit bbcfe0f0 the page read the primitive help-scan-references, which knows a
+letter, digits, a dash and a slash only (on main it had no slash): a name with
+another character (a question mark) had no reference here, so Tab did not
+reach it; and no name had the face of a link unless it began with a letter."
   (help-scan-page-references-from 0 (buffer-line-count) (list)))
 
 (defun help-scan-page-references-from (line count refs)
@@ -1036,9 +1036,9 @@ to REFS (line first)."
 
 (defun help-detect-references ()
   "Scan the current *Help* buffer for the names in brackets; store in
-help-references. On the page of a
-special form the brackets of its signature (the third line) name no reference. A bracket inside
-the definition the page shows is code, not a name to follow (SPEC-426): the lines of the definition
+help-references. On the page of a special form the brackets of its signature
+(the third line) name no reference. A bracket inside the definition the page
+shows is code, not a name to follow (SPEC-426): the lines of the definition
 are left out."
   (let ((refs (if help-page-lines
                  (help-refs-outside (help-scan-page-references) (nth 0 help-page-lines) (nth 1 help-page-lines))
@@ -1088,9 +1088,10 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
 
 (defun help-references-list ()
   "The references of the page shown in *Help*, as its keys Tab and S-TAB walk
-them: each (LINE NAME), the names in brackets of the page outside the lines of
-the definition it shows, a line after the other. For a program that reads the
-page. Changes nothing."
+them: each (LINE NAME), the names in brackets of the page, a line after the
+other, outside the lines of the definition it shows and, on the page of a
+special form, outside the brackets of its signature (the third line), which
+name an optional part. For a program that reads the page. Changes nothing."
   help-references)
 
 (defun help-bracket-names (text)

@@ -828,17 +828,18 @@ describe("SPEC-426 D-7: the definition is code: no face, and no reference to fol
     return { first, last: first + wanted.length - 1, source: first - 2 };
   };
 
-  test("D-7 a definition with a name in brackets in its docstring (help-detect-references): no face on its lines, and Tab does not stop in it", async () => {
+  test("D-7 a definition with a name in brackets in its docstring (help-next-ref): no face on its lines, and Tab does not stop in it", async () => {
+    // (the witness was help-detect-references until SPEC-445, #445, wrote its docstring again without a bracket)
     const ed = await started();
-    executeTlisp(ed, `(${D}/describe-function "help-detect-references")`);
-    const text = defunIn(readCore("commands/describe.tlisp"), "help-detect-references").text;
+    executeTlisp(ed, `(${D}/describe-function "help-next-ref")`);
+    const text = defunIn(readCore("commands/describe.tlisp"), "help-next-ref").text;
     expect(text).toContain("[name]"); // the witness: the definition has what the rule of the links looks for
     const spans = spansOf(ed);
     const { first, last, source } = definitionOnPage(ed, text);
     expect([styleAt(spans, source, 0), styleAt(spans, source, 12)]).toEqual([HEADING, PATH]); // the line of Source has its faces
     for (let n = first; n <= last; n++) expect({ line: n, text: line(ed, n), spans: spans[n] ?? [] }).toEqual({ line: n, text: line(ed, n), spans: [] });
     // the references of the page: the line of the signature is one; the definition holds none
-    expect(line(ed, 2)).toMatch(/^\[help-detect-references\] \(\)/);
+    expect(line(ed, 2)).toMatch(/^\[help-next-ref\] \(\)/);
     expect(styleAt(spans, 2, 0)).toEqual({ fg: "#61afef" });
     // the docstring of the page holds the same words in brackets: that one is a reference; the next is sought after it
     expect(line(ed, 4)).toContain("[name]");

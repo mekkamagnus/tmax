@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, test, expect } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
@@ -88,7 +89,7 @@ const LEVELS = `(progn
   (keymap-set-key (keymap-named "t445mm-map") "w Escape" "(t445-minor-h)")
   (keymap-set-key (keymap-named "t445mm-map") "w C-g" "(t445-minor-h)")
   ;; a name of several modules (one name in brackets), and a description with a bracket around words and a notation
-  (defun t445-bracket-words () "Press [x y] or [...] to go. A second sentence." nil)
+  (defun t445-bracket-words () "Press [x y], [...], [1x] or [.hidden] to go. A second sentence." nil)
   (keymap-set-key (keymap-named "t445mm-map") "b" "(t445/namespaced/t445-ns)")
   (keymap-set-key (keymap-named "t445mm-map") "v" "(t445-bracket-words)")
   ;; a command whose name ends with a question mark, defined: its page has its docstring
@@ -847,12 +848,32 @@ describe("SPEC-445 M1 and D2: a row", () => {
   /** The references of the page shown, as the page stores them (what Tab and S-TAB walk): each (LINE NAME). */
   const storedReferences = (editor: Editor): { line: number; name: string }[] =>
     (ev(editor, `(${D}/help-references-list)`) as unknown[]).map((r) => { const [line, name] = r as [number, string]; return { line, name }; });
-  /** The lines of a page outside the definition it shows (the page names no reference in those lines): from the
-   *  title of the page to the line of Source, then from the next title of a section. */
+  /** The lines of the definition a page shows, found as the page composes them: its line of Source names the file
+   *  and the first line of the definition there; the definition is read from that file (from its first line to the
+   *  line that closes the form) and has as many lines on the page, after the line of Source and a blank. The
+   *  lines on the page are compared with the lines of the file (the witness). A page without a line of Source
+   *  shows no definition. */
+  const definitionOnThePage = (lines: string[]): { first: number; last: number } | null => {
+    const at = lines.findIndex((l) => l.startsWith("— Source —  "));
+    if (at < 0) return null;
+    const where = /^— Source —  (\S+):(\d+)$/.exec(lines[at]!)!;
+    const file = readFileSync(join(import.meta.dir, "../../src/tlisp/core", where[1]!), "utf8").split("\n");
+    const from = Number(where[2]) - 1;
+    let depth = 0;
+    let count = 0;
+    for (let i = from; i < file.length && depth > 0 || i === from; i++) {
+      count++;
+      for (const ch of file[i]!.replace(/"[^"]*"/g, "")) { if (ch === "(") depth++; else if (ch === ")") depth--; }
+      if (depth <= 0) break;
+    }
+    expect(count).toBeGreaterThan(0);
+    expect({ blank: lines[at + 1], onThePage: lines.slice(at + 2, at + 2 + count) }).toEqual({ blank: "", onThePage: file.slice(from, from + count) }); // the witness: the definition is on the page as the file holds it
+    return { first: at + 2, last: at + 2 + count - 1 };
+  };
+  /** The lines of a page outside the definition it shows (the definition names no reference). */
   const outsideDefinition = (lines: string[]): { line: number; text: string }[] => {
-    const at = lines.findIndex((l) => l.startsWith("— Source —"));
-    const next = at < 0 ? -1 : lines.findIndex((l, i) => i > at && /^— .*—$/.test(l));
-    return lines.map((text, line) => ({ line, text })).filter(({ line }) => at < 0 || line <= at || (next >= 0 && line >= next));
+    const definition = definitionOnThePage(lines);
+    return lines.map((text, line) => ({ line, text })).filter(({ line }) => !definition || line < definition.first || line > definition.last);
   };
   /** Every symbol in brackets of a page outside its definition, a line after the other, in the order of the text. */
   const everyReference = (lines: string[]): { line: number; name: string }[] =>
@@ -915,13 +936,18 @@ describe("SPEC-445 M1 and D2: a row", () => {
     }
     expect((await enterAt(line, page[line]!.indexOf(NS) + NS.length - 1)).first).toBe(`Function: ${NAME}`); // on the closing bracket too
     // a bracket around words in a description is no name: not followed, not a reference
-    const words = page.findIndex((l) => l.startsWith("  v ") && l.includes("Press [x y] or [...] to go."));
+    const words = page.findIndex((l) => l.startsWith("  v ") && l.includes("Press [x y], [...], [1x] or [.hidden] to go."));
     expect(words >= 0).toBe(true); // the witness: the description with its brackets, on its row
     const bracket = page[words]!.indexOf("[x y]");
     for (const column of [bracket, bracket + 1, bracket + 3, bracket + 4]) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" }); // its opening bracket, x, y, its closing bracket
-    // the notation [...] of the same description is no name either
-    const dots = page[words]!.indexOf("[...]");
-    for (const column of [dots, dots + 1, dots + 4]) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" });
+    // the notation [...] of the same description is no name either; nor a token that begins with a digit or with a
+    // point (the tokenizer does not begin a symbol with them), though the rest of it is made of its characters
+    for (const token of ["[...]", "[1x]", "[.hidden]"]) {
+      const from = page[words]!.indexOf(token);
+      expect(from >= 0).toBe(true); // the witness: the token is on the row
+      for (let column = from; column <= from + token.length; column++) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" });
+      expect(symbolsInBrackets(page[words]!).some((m) => m.column > from && m.column <= from + token.length)).toBe(false);
+    }
     // the primitive help-scan-references (which the page reads no more) knows the slash too: its references
     // hold a name of several modules and not a name with a question mark (its alphabet, said in the spec)
     const primitive = (ev(ed, "(help-scan-references)") as unknown[]).map((r) => JSON.stringify(r));
@@ -938,7 +964,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     const stored = storedReferences(ed);
     expect(stored).toEqual(everyReference(page));
     expect(stored.length).toBeGreaterThan(expected.length); // the witness: a line with two names is on the page
-    expect(stored.filter((r) => r.name === "x y" || r.name === "...")).toEqual([]);
+    expect(stored.filter((r) => ["x y", "...", "1x", ".hidden"].includes(r.name))).toEqual([]);
     expect(text(ed)).toBe(page.join("\n")); // the walk changed nothing
     expect((await enterAt(words, page[words]!.indexOf("[t445-bracket-words]") + 1)).first).toBe("Function: t445-bracket-words"); // the name of the command of that row is a link
     // the editor's own keymaps: SPC g runs a command of several modules
@@ -992,7 +1018,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     await placeholder.handleKey("Enter");
     expect(text(placeholder).split("\n").slice(0, 3)).toEqual(["Function: <name>", "", "<name> is not defined."]);
     // the lines of a definition name no reference, even when they say a name in brackets: the definition of
-    // help-next-ref says "[name]" in its docstring (the witness), and the page of it stores no reference "name"
+    // help-next-ref says "[name]" in its docstring (the witness), and its definition contributes no reference "name"
     const defined = await open("fundamental");
     executeTlisp(defined, `(${D}/describe-function "help-next-ref")`);
     const definedPage = text(defined).split("\n");
