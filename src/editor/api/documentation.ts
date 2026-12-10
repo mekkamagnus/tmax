@@ -771,10 +771,11 @@ export function getDocumentation(name: string): DocumentationEntry | null {
  * The docstring of the function NAME: its own when it has one, else the description of its entry here,
  * undefined when it has neither. The precedence of the two readers that come here (RFC-052, 6.6): the
  * list of M-x (`callable-command-details`) and the page of a function (`describe-function-data`). A
- * function of TypeScript cannot carry a docstring, so the table speaks for it; a function that has one
- * needs no entry, and has none, save the three of code as data (`eval`, `read-from-string`,
- * `expand-macro-call`), whose entry keeps their signature, their examples and their related names
- * and gives the same string as their description. OWN is the `docstring` of the function value. The readers that read the
+ * builtin of TypeScript made by `defineBuiltin` carries no docstring: for those the table speaks. A
+ * builtin made with `defineDocumentedBuiltin` carries one, as a `defun` does, and needs no entry;
+ * the three of code as data (`eval`, `read-from-string`, `expand-macro-call`) have an entry none
+ * the less, which keeps their signature, their examples and their related names and gives the same
+ * string as their description. OWN is the `docstring` of the function value. The readers that read the
  * docstring of the function value alone do not come here (`apropos-command`,
  * `apropos-documentation-search`, `describe-function-info`, `get-command-documentation`,
  * `get-command-documentation-truncated`): SPEC-429, section 5, names them.

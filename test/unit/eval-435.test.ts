@@ -178,6 +178,9 @@ describe("SPEC-435 S-4 to S-6: eval", () => {
     expect(value(interpreter, `(eval '(+ 1 2))`)).toBe(3);
     expect(value(interpreter, `(eval 'zz435-global)`)).toBe(11);
     expect(value(interpreter, `(let ((zz435-global 12)) (eval 'zz435-global))`)).toBe(11);
+    // a global variable changes through a form given to eval
+    expect(value(interpreter, `(eval '(setq zz435-global 20))`)).toBe(20);
+    expect(value(interpreter, `(eval 'zz435-global)`)).toBe(20);
     expect(errorOf(interpreter, `(let ((zz435-lexical 13)) (eval 'zz435-lexical))`)).toBe("Undefined symbol: zz435-lexical");
     // a function made by eval is a function of the global scope after
     expect(value(interpreter, `(eval '(defun zz435-made (x) (* x 2)))`)).toBe("zz435-made");
@@ -331,6 +334,9 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
       expect({ name, type: defined?.type, documented: typeof (defined as { docstring?: unknown } | undefined)?.docstring, global: bare.globalEnv.bindings.has(name) }).toEqual({ name, type: "function", documented: "string", global: false });
     }
     expect(value(bare, `(equal (macroexpand-1 '(+ 1 2)) '(+ 1 2))`)).toBe(true);
+    // a definition of the global scope hides a name for the global scope, and only there
+    bare.execute(`(defun macroexpand-1 (x) 'mine-1) (defun eval (x) 'mine-eval)`);
+    expect(value(bare, `(list (macroexpand-1 '(+ 1 2)) (eval '(+ 1 2)) (expand-macro-call '(car)))`)).toEqual(["mine-1", "mine-eval", null]);
     // the standalone: apropos sees the five
     const { interpreter } = standalone();
     expect(value(interpreter, `(apropos "macroexpand")`)).toEqual(["macroexpand", "macroexpand-1"]);
@@ -338,15 +344,28 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     for (const name of FIVE) expect(interpreter.globalEnv.lookup(name)).toBe(interpreter.builtinsEnv.bindings.get(name));
   });
 
-  test("S-11 the reach: funcall, apply and mapcar take the names; a module calls the three; the entry point evaluates a form read from a string", () => {
+  test("S-11 the reach: funcall, apply and mapcar take the five names; a module calls the five; the entry point evaluates a form read from a string", () => {
     const { interpreter } = standalone();
     interpreter.execute(MACROS);
     expect(value(interpreter, `(funcall 'eval '(+ 20 3))`)).toBe(23);
     expect(value(interpreter, `(apply 'eval (list '(* 2 3)))`)).toBe(6);
     expect(value(interpreter, `(mapcar 'eval (list '(+ 1 2) '(* 2 3)))`)).toEqual([3, 6]);
     expect(value(interpreter, `(mapcar 'macroexpand-1 (list '(+ 1 2) '(zz435-inner 1)))`)).toEqual([["+", 1, 2], ["*", 1, 10]]);
+    // the three names that were not read through funcall, apply and mapcar
+    expect(value(interpreter, `(funcall 'read-from-string "(+ 1 2)")`)).toEqual(["+", 1, 2]);
+    expect(value(interpreter, `(funcall 'expand-macro-call '(zz435-inner 3))`)).toEqual([["*", 3, 10]]);
+    expect(value(interpreter, `(funcall 'macroexpand '(zz435-outer 3))`)).toEqual(["*", 3, 10]);
+    expect(value(interpreter, `(apply 'read-from-string (list "(* 2 3)"))`)).toEqual(["*", 2, 3]);
+    expect(value(interpreter, `(apply 'expand-macro-call (list '(zz435-inner 3)))`)).toEqual([["*", 3, 10]]);
+    expect(value(interpreter, `(apply 'macroexpand-1 (list '(zz435-outer 3)))`)).toEqual(["zz435-inner", 3]);
+    expect(value(interpreter, `(mapcar 'read-from-string (list "1" "(a b)"))`)).toEqual([1, ["a", "b"]]);
+    expect(value(interpreter, `(mapcar 'expand-macro-call (list '(zz435-inner 1) '(car 1)))`)).toEqual([[["*", 1, 10]], null]);
+    expect(value(interpreter, `(mapcar 'macroexpand (list '(zz435-outer 1) '(zz435-nothing)))`)).toEqual([["*", 1, 10], null]);
     expect(value(interpreter, `(defmodule zz435-reach (export run) (defun run () (list (eval (read-from-string "(+ 1 3)")) (equal (macroexpand '(zz435-outer 2)) '(* 2 10)) (length (read-from-string "(a b) tail")))))`)).toBe("zz435-reach");
     expect(value(interpreter, `(zz435-reach/run)`)).toEqual([4, true, 2]);
+    // a module calls each of the five names itself, the primitive of expansion among them
+    interpreter.execute(`(defmodule zz435-direct (export run) (defun run () (list (expand-macro-call '(car)) (expand-macro-call '(zz435-outer 1)) (macroexpand-1 '(zz435-outer 1)) (macroexpand '(zz435-outer 1)) (read-from-string "(+ 2 2)") (eval (read-from-string "(+ 1 1)")))))`);
+    expect(value(interpreter, `(zz435-direct/run)`)).toEqual([null, [["zz435-inner", 1]], ["zz435-inner", 1], ["*", 1, 10], ["+", 2, 2], 2]);
     const run = cli(["-e", `(eval (read-from-string "(+ 1 2)"))`]);
     expect(run).toEqual({ code: 0, out: "3\n", err: "" });
     const macro = cli(["-e", `${MACROS.replaceAll("\n", " ")} (princ (format nil "~s" (macroexpand '(zz435-outer 3))))`]);
@@ -356,33 +375,38 @@ describe("SPEC-435 S-10 to S-13: both profiles, the reach, the asynchronous path
     expect(script).toEqual({ code: 0, out: "42", err: "" });
   }, 30000);
 
-  test("S-12 the asynchronous path of the evaluator: the five names answer as on the synchronous one, for a value and for an error with its place", async () => {
+  test("S-12 the asynchronous path of the evaluator: the five names answer what is expected of them, for a value and for an error with its place, as the synchronous path does", async () => {
     const { interpreter } = standalone();
     await interpreter.executeAsync(MACROS);
-    // the asynchronous evaluator is asked first; its answer is read again through the synchronous one
-    const show = (result: Either<unknown, TLispValue>): string => JSON.stringify(Either.isLeft(result)
-      ? (() => { const e = result.left as { message: string; diagnostic?: { primarySpan?: { start: { line: number; column: number } } } }; return `ERROR ${e.message} at ${e.diagnostic?.primarySpan ? `${e.diagnostic.primarySpan.start.line}:${e.diagnostic.primarySpan.start.column}` : "no place"}`; })()
-      : (() => { const v = result.right; return v.type === "list" ? v.value : v.type === "nil" ? null : v.value; })());
-    const same = async (expression: string): Promise<void> => {
-      const async = await interpreter.executeAsync(expression);
-      const sync = interpreter.execute(expression);
-      expect({ expression, async: show(async), sync: show(sync) }).toEqual({ expression, async: show(sync), sync: show(sync) });
+    // the expected answer is written beside each expression: both paths are read against it, never one
+    // against the other (two paths that fail the same way would pass a comparison of the two)
+    const plainOf = (v: TLispValue): unknown => v.type === "list" ? (v.value as TLispValue[]).map(plainOf) : v.type === "nil" ? null : "value" in v ? v.value : v;
+    const text = (result: Either<unknown, TLispValue>): string => {
+      if (Either.isRight(result)) return JSON.stringify(plainOf(result.right));
+      const e = result.left as { message: string; diagnostic?: { primarySpan?: { start: { line: number; column: number } } } };
+      return `ERROR ${e.message} at ${e.diagnostic?.primarySpan ? `${e.diagnostic.primarySpan.start.line}:${e.diagnostic.primarySpan.start.column}` : "no place"}`;
     };
-    await same(`(eval (read-from-string "(+ 1 2)"))`);
-    await same(`(macroexpand-1 '(zz435-inner 3))`);
-    await same(`(macroexpand '(zz435-outer 3))`);
-    await same(`(expand-macro-call '(car))`);
-    await same(`(eval (read-from-string "(car 1)"))`);
-    await same(`(read-from-string "(")`);
-    // an error of each of the three names of expansion, and of eval and read-from-string
-    await same(`(macroexpand-1 '(zz435-broken))`);
-    await same(`(macroexpand '(zz435-broken))`);
-    await same(`(expand-macro-call '(zz435-broken))`);
-    await same(`(expand-macro-call)`);
-    await same(`(eval 'zz435-undefined)`);
-    await same(`(eval (read-from-string "(+ 1 zz435-undefined)"))`);
-    await same(`(read-from-string "")`);
-    await same(`(read-from-string 5)`);
+    const both = async (expression: string, expected: string): Promise<void> => {
+      const async = text(await interpreter.executeAsync(expression));
+      const sync = text(interpreter.execute(expression));
+      expect({ expression, async, sync, expected }).toEqual({ expression, async: expected, sync: expected, expected });
+    };
+    await both(`(eval (read-from-string "(+ 1 2)"))`, "3");
+    await both(`(macroexpand-1 '(zz435-inner 3))`, '["*",3,10]');
+    await both(`(macroexpand '(zz435-outer 3))`, '["*",3,10]');
+    await both(`(expand-macro-call '(car))`, "null");
+    await both(`(expand-macro-call '(zz435-nothing))`, "[null]");
+    await both(`(read-from-string "(+ 1 zz435-undefined)")`, '["+",1,"zz435-undefined"]'); // reading does not evaluate
+    await both(`(macroexpand-1 '(zz435-broken))`, "ERROR car requires a list argument at no place");
+    await both(`(macroexpand '(zz435-broken))`, "ERROR car requires a list argument at no place");
+    await both(`(expand-macro-call '(zz435-broken))`, "ERROR car requires a list argument at no place");
+    await both(`(expand-macro-call)`, "ERROR expand-macro-call requires exactly 1 argument at no place");
+    await both(`(read-from-string 5)`, "ERROR read-from-string requires a string argument at no place");
+    await both(`(eval (read-from-string "(car 1)"))`, "ERROR car requires a list argument at no place");
+    await both(`(eval 'zz435-undefined)`, "ERROR Undefined symbol: zz435-undefined at 0:7");
+    await both(`(eval (read-from-string "(+ 1 zz435-undefined)"))`, "ERROR Undefined symbol: zz435-undefined at 0:5");
+    await both(`(read-from-string "(")`, "ERROR Unmatched opening parenthesis at 0:0");
+    await both(`(read-from-string "")`, "ERROR read-from-string: the string holds no form at no place");
   });
 
   test("S-13 (doc 'name) gives the docstring of each of the five; the first sentence of each says what the name does with its argument", () => {
@@ -503,6 +527,8 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
       expect(link("eval eval-expression evaluate")).toBe("eval [eval-expression] evaluate");
       // a letter that is not ASCII does not stop the brackets: the expression knows the ASCII letters only
       expect(link("éread-from-string and read-from-stringé")).toBe("é[read-from-string] and [read-from-string]é");
+      // a digit or an ASCII letter on either side: the name is not whole, and is not bracketed
+      expect(link("1read-from-string read-from-string1 aread-from-string read-from-stringa Aread-from-string read-from-stringA")).toBe("1read-from-string read-from-string1 aread-from-string read-from-stringa Aread-from-string read-from-stringA");
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
@@ -516,8 +542,8 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
       const result = editor.getInterpreter().execute("(a (b)") as unknown as { _tag: string; left?: { message: string; diagnostic?: { primarySpan?: { start: { line: number; column: number } } } } };
       expect({ tag: result._tag, message: result.left?.message, place: result.left?.diagnostic?.primarySpan ? [result.left.diagnostic.primarySpan.start.line, result.left.diagnostic.primarySpan.start.column] : null }).toEqual({ tag: "Left", message: "Expected ')' to close list", place: [0, 0] });
       // the code as data in the editor
-      expect(ev(editor, `(eval (read-from-string "(buffer-line-count)"))`)).toEqual(ev(editor, "(buffer-line-count)"));
-      expect(ev(editor, "(macroexpand-1 '(when t 1))")).toEqual(ev(editor, "'(when t 1)"));
+      expect({ through: ev(editor, `(eval (read-from-string "(buffer-line-count)"))`), direct: ev(editor, "(buffer-line-count)") }).toEqual({ through: 4, direct: 4 }); // four lines in the buffer: its text ends with a newline
+      expect({ expanded: ev(editor, "(macroexpand-1 '(when t 1))"), form: ev(editor, "'(when t 1)") }).toEqual({ expanded: ["when", true, 1], form: ["when", true, 1] }); // `when` is not a macro call here
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 });

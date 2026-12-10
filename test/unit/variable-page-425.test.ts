@@ -786,6 +786,9 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         if (label === "describe-mode help") executeTlisp(ed, '(describe-function "help-follow")');
         // since SPEC-426 a page of a function has another Source section: the definition that runs (the tests of
         // that spec pin it, D-6); the rest of the page is the record of main
+        // SPEC-435: the comparison below takes the brackets off that one line; the line itself is read here, on
+        // the page and in the record of main
+        if (label === NAME_INSIDE_A_NAME) expect({ label, live: page(ed, call).split("\n")[2], record: MAIN_PAGE(label).split("\n")[2] }).toEqual({ label, live: "[split-window-below] ()", record: "[split-window]-below ()" });
         if (label.startsWith("describe-function ")) {
           expect({ label, same: withoutSourceSection(withoutBracketsOfTheSignature(label, page(ed, call))) === withoutSourceSection(withoutBracketsOfTheSignature(label, MAIN_PAGE(label))) }).toEqual({ label, same: true });
           continue;
