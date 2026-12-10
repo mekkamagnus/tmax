@@ -216,7 +216,7 @@ HyperSpec, read on 2026-12-10)
   error made in it is signalled.
 - `eval` takes exactly one argument: `eval requires exactly 1 argument`.
 - It is the evaluator of the interpreter (`eval(expr, env?)`, the global
-  environment by default, `src/tlisp/interpreter.ts:262`). The evaluator
+  environment by default, `src/tlisp/interpreter.ts:268`). The evaluator
   has two paths, the synchronous one and the asynchronous one; the
   primitive is the same on both (S-12).
 
@@ -238,7 +238,7 @@ form, which are not evaluated.
   The error carries the snapshot of the evaluation with the phase `macro`.
 - It takes exactly one argument. It is the `tryMacroExpansion` of the
   evaluator, run in the phase `macro` of the current evaluation, as the
-  evaluator runs a macro (`interpreter.ts:252`).
+  evaluator runs a macro (`interpreter.ts:258`).
 - It is not a name of Common Lisp (under Open, point 1).
 
 **`macroexpand-1`** and **`macroexpand`** are two `defun`s of the library
