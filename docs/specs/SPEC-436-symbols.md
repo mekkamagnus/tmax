@@ -24,8 +24,8 @@ name has a value (`boundp`) or a function (`fboundp`), and reads that value
 
 What the row changes beside the six names:
 
-- **One way to read the value of a name** (`TLispEvaluator.lookupSymbol`,
-  `src/tlisp/evaluator.ts:788`): the resolution an evaluation makes of a
+- **One way to read the value of a name** (the method `lookupSymbol` of
+  `TLispEvaluator`, `src/tlisp/evaluator.ts`): the resolution an evaluation makes of a
   symbol, without making an error when the name has no value. It is the
   code of `evalSymbol` with a third parameter (3.4). The five errors an
   evaluation makes of a name that has no value are as they were.
@@ -62,8 +62,8 @@ commit of the row.
   `nil`, `(symbol-name 't)` is the error `symbol-name requires a symbol or
   string`, and `(defvar nil 1)` is refused (`measure-2.log`, sections 1 and
   6). They are bound in no environment.
-- A keyword is a symbol that evaluates to itself (`src/tlisp/evaluator.ts:658`,
-  #208): `':key` gives the symbol `:key`.
+- A keyword is a symbol that evaluates to itself (the method `evalSymbol` of
+  `TLispEvaluator`, #208): `':key` gives the symbol `:key`.
 - A special form is bound to no name: `if`, `let`, `quote` and `defun` are
   in neither environment; the evaluator knows them by its table of 33
   (`SPECIAL_FORMS`, `src/tlisp/evaluator/special-form-dispatch.ts`). A
@@ -75,7 +75,8 @@ commit of the row.
 
 **How a name is resolved**
 
-- `evalSymbol` (`src/tlisp/evaluator.ts:651`) resolves a name in an
+- The method `evalSymbol` of `TLispEvaluator` (`src/tlisp/evaluator.ts`)
+  resolves a name in an
   environment in this order: a keyword gives itself; a name with a slash is
   first a public name of the registry; an alias of an import gives the
   export of its module; a selective import gives the export; then the
@@ -167,8 +168,7 @@ commit of the row.
 | `gensym` | T-Lisp, the library file | environment of the builtins, by the library | yes | yes |
 
 - The five primitives are defined by `registerSymbolPrimitives`, called from
-  the constructor of `TLispInterpreterImpl` (`src/tlisp/interpreter.ts:78`)
-  right after the primitives of #435. Each profile builds a
+  the constructor of `TLispInterpreterImpl` right after the primitives of #435. Each profile builds a
   `TLispInterpreterImpl`, so each has them; a module sees them.
 - The six names were free in both profiles, so they go into the shared code
   and the editor has them too (the rule of the issue; under Open, point 6).
@@ -212,7 +212,7 @@ commit of the row.
 number of the call. The value is a symbol.
 
 - **The counter is a closure of the library file**, a `let` around the
-  `lambda` (`src/tlisp/library.ts:54`). The library is evaluated in the
+  `lambda` (in `TLISP_LIBRARY_SOURCE`, `src/tlisp/library.ts`). The library is evaluated in the
   environment of the builtins once by interpreter, so the counter starts at 1
   with each interpreter. No name reaches it: a `let` of the caller that binds
   `counter` changes nothing.
@@ -240,7 +240,8 @@ number of the call. The value is a symbol.
 ### 3.4 What "has a value in the global scope" means: `lookupSymbol`
 
 The four primitives that take a symbol read the value of the name through
-`TLispInterpreterImpl.lookupSymbol(name, env?)` (`src/tlisp/interpreter.ts:287`),
+the method `lookupSymbol(name, env?)` of `TLispInterpreterImpl`
+(`src/tlisp/interpreter.ts`),
 which calls `TLispEvaluator.lookupSymbol(name, env)` with the global
 environment. The reason is measured (section 2): 881 of the 1577 callables of
 the editor are bound in no environment, and a lookup of the environments
@@ -250,14 +251,17 @@ alone would answer that `car` is bound and that `describe-function` is not.
   `forLookup`, false for every evaluation. `lookupSymbol` calls it with
   `true`. So a name has a value for the primitives exactly when an evaluation
   of that name in the global scope gives one: a keyword is bound to itself; a
-  name a module exports is bound by its qualified name and, when one module
-  only exports it, by its short name; a short name that two modules export
-  is bound nowhere; a name a module does not export is bound nowhere.
+  name a module exports is bound by its qualified name, when one module only
+  exports it by its short name, and under an alias the module was imported
+  with; a short name that two modules export is bound nowhere; a name a
+  module does not export is bound nowhere.
 - **No error is made and none is recorded.** At the five places where
   `evalSymbol` makes an error, a lookup gives `UNBOUND_SYMBOL` instead
-  (`src/tlisp/evaluator.ts:695`, `:701`, `:708`, `:757`, `:767`), and
-  `lookupSymbol` gives `undefined`. `makeError` is not called, so
-  `tlisp-last-error` stays as it was: `(boundp 'zz)` answering `nil` leaves
+  (the constant is taken by identity), and `lookupSymbol` gives `undefined`.
+  The five places are: a module not loaded under its alias, a name not
+  exported through that alias, an export the environment of the module does
+  not hold, an ambiguous export, and a name bound nowhere. `makeError` is
+  not called, so `tlisp-last-error` stays as it was: `(boundp 'zz)` answering `nil` leaves
   no failure behind (S-15). An evaluation keeps its five errors, their
   messages and their places (S-16).
 - **Nothing is allocated on the path of an evaluation.** `evalSymbol` runs
@@ -353,7 +357,7 @@ in the manual.
 ### 3.10 The manual
 
 A section `Symbols` stands in the chapter `Standard Library`, after the entry
-of `symbol-name` and before `Code as Data` (`docs/tmax/tlisp.texinfo:880`),
+of `symbol-name` and before `Code as Data`,
 with the six entries, an example, a paragraph on what the global scope sees,
 and a paragraph on the points where Common Lisp differs, which ends by naming
 what is built and not decided. `tlisp.info` is built again. No line of the
@@ -363,7 +367,12 @@ recorded page, and the manual keeps its nine lines with that word.
 ## 4. Completion Criteria
 
 Each criterion is one or more rows of `test/unit/symbols-436.test.ts`, unless
-it says otherwise; the binary is seen by the live proof. The rows that build
+it says otherwise; the binary is seen by the live proof. The red run of the
+head (`red-final.log`: the test file of the head on the code of `main`)
+says which rows pass there. One does, S-22: it reads the manual and the
+info file, which the red run does not put back (it puts back `src` only).
+The fourth row of S-21 would pass on an editor without the six names, so
+it asserts first that each of the six has a docstring. The rows that build
 an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-13
 (2, 8), S-17 (6), S-21 (6, 10, 11).
 
@@ -392,20 +401,25 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-13
   export, a module not loaded, `gensym` and `intern`.
 - **S-10 The environment of the caller is not seen.**
 - **S-11 The modules.** Two exports of one short name, one export, a name
-  not exported.
+  not exported; the same module imported under an alias.
 - **S-12 `symbol-value`.** A number, `nil`, a function, a macro, a keyword,
   the export of a module; the binding of a `let` is not seen.
 - **S-13 `symbol-function`.** The function of a primitive, of a `defun`, of
-  `gensym`; a number, a string, `nil`, a macro, a name bound nowhere and a
-  special form are an error that names the symbol; the errors of
-  `symbol-value` on a name without value.
+  `gensym`; a number, a string, a variable bound to `nil`, a macro, a name
+  bound nowhere and a special form are an error that names the symbol; the
+  errors of `symbol-value` on a name without value.
 - **S-14 The errors of the four.** No argument, two arguments, a string, a
   number, `nil` and `t` as the argument; the two that miss are
   `RuntimeError`; a handler catches them as `error`.
 - **S-15 A question leaves no error behind.** `tlisp-last-error` stays as it
   was, and one that was there stays.
 - **S-16 The five errors of an evaluation are as they were**, after a
-  question on the same name.
+  question on the same name. Three of them are made on the path of an
+  ALIAS, which the first attack showed no row reached (two mutations
+  survived, `mutations/attack-1.log`; `measure-10.log` to `measure-12.log`):
+  a name the module does not export, an export the module's environment
+  does not hold, and a module the registry marks failed after it was
+  imported (`setFailed`: what the loader does when a module does not load).
 - **S-17 Where the names live.** A bare interpreter; a definition of the
   global scope hides a name there only; a module sees the ones of the
   builtins; `apropos`.
@@ -419,8 +433,9 @@ an item of section 5: S-2 (point 7), S-5 (3), S-6 (4, 12), S-9 (1, 2), S-13
   sentences of each of the six.
 - **S-21 The editor.** The pages and the data of the six; the five entries
   of the table; the Source section of each; the names answer for a function
-  of the editor; the page of variable of `gensym`; no recorded page of
-  apropos changes.
+  of the editor; the page of variable of `gensym`; each of the six has a
+  docstring, and none holds a word of a recorded page of apropos, so no
+  recorded page changes.
 - **S-22 The manual.** The section `Symbols` has the six entries once;
   `tlisp.info` has them between the nodes `Standard Library` and `Macro
   System`; the manual has nine lines with the word `defun`; the paragraph on

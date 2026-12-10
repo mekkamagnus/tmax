@@ -264,6 +264,9 @@ describe("SPEC-436 S-9, S-10: boundp and fboundp", () => {
     expect(value(interpreter, `(list (boundp 'zz436-a/inner-a) (boundp 'inner-a) (boundp 'inner-b) (boundp 'zz436-a/no-such) (boundp 'none/one))`)).toEqual([false, false, false, false, false]);
     // the two names of one export by their short name: the evaluator gives the function, and so does symbol-function
     expect(value(interpreter, `(list (funcall (symbol-function 'only)) (funcall (symbol-function 'zz436-a/one)) (funcall (symbol-value 'zz436-b/one)))`)).toEqual(["c", "a", "b"]);
+    // the module imported under an alias: the name through the alias is bound, and a name it does not export is not
+    interpreter.execute(`(require-module "zz436-a" :as zz436-a)`);
+    expect(value(interpreter, `(list (boundp 'zz436-a/one) (fboundp 'zz436-a/one) (boundp 'zz436-a/inner-a) (fboundp 'zz436-a/inner-a) (funcall (symbol-function 'zz436-a/one)))`)).toEqual([true, true, false, false, "a"]);
   });
 });
 
@@ -291,7 +294,7 @@ describe("SPEC-436 S-12, S-13: symbol-value and symbol-function", () => {
     expect(value(interpreter, `(funcall (symbol-function '+) 1 2)`)).toBe(3);
     expect(value(interpreter, `(eq (symbol-function 'zz436-f) zz436-f)`)).toBe(true);
     expect(value(interpreter, `(symbol-name (funcall (symbol-function 'gensym) "z"))`)).toBe("#:z1");
-    interpreter.execute(`(defvar zz436-num 1) (defvar zz436-string "s")`);
+    interpreter.execute(`(defvar zz436-num 1) (defvar zz436-string "s") (defvar zz436-n nil)`);
     for (const [what, name] of [["a number", "zz436-num"], ["a string", "zz436-string"], ["nil", "zz436-n"], ["a macro", "zz436-m"], ["a name bound nowhere", "zz436-undefined"], ["a special form", "if"]] as const) {
       expect({ what, error: errorOf(interpreter, `(symbol-function '${name})`) }).toEqual({ what, error: `symbol-function: the symbol ${name} has no function` });
     }
@@ -355,6 +358,23 @@ describe("SPEC-436 S-14 to S-17: the errors, the paths, where the names live", (
       expect({ expression, message: errorOf(interpreter, expression) }).toEqual({ expression, message });
     }
     expect(value(interpreter, `(zz436-a/one)`)).toBe(1);
+    // the two errors of the path of an ALIAS. The module is imported under an alias: a name it does not export
+    interpreter.execute(`(require-module "zz436-a" :as zz436-a)`);
+    expect({ name: "zz436-a/inner-a", boundp: value(interpreter, `(boundp 'zz436-a/inner-a)`) }).toEqual({ name: "zz436-a/inner-a", boundp: false });
+    expect(errorOf(interpreter, "zz436-a/inner-a")).toBe("Symbol 'inner-a' not exported from module 'zz436-a'");
+    // the third: a module that exports a name it does not define, imported under an alias
+    interpreter.execute(`(defmodule zz436-ghost (export one) (defun other () 'other)) (require-module "zz436-ghost" :as zz436-ghost)`);
+    expect({ name: "zz436-ghost/one", boundp: value(interpreter, `(boundp 'zz436-ghost/one)`) }).toEqual({ name: "zz436-ghost/one", boundp: false });
+    expect(errorOf(interpreter, "zz436-ghost/one")).toBe("Exported symbol 'one' not found in module 'zz436-ghost' environment");
+    // the registry marks the imported module failed (what the loader does when a module does not load): its export is
+    // bound nowhere, an evaluation of the name is the error of a module not loaded, and the question before it
+    // leaves the last error as it was
+    (interpreter.moduleRegistry as unknown as { setFailed(name: string): void }).setFailed("zz436-a");
+    const before = lastError(interpreter);
+    expect(String(before)).toContain("Exported symbol 'one' not found in module 'zz436-ghost' environment"); // the last error is that of the evaluation just above
+    expect(value(interpreter, `(list (boundp 'zz436-a/one) (fboundp 'zz436-a/one))`)).toEqual([false, false]);
+    expect(lastError(interpreter)).toBe(before);
+    expect(errorOf(interpreter, "zz436-a/one")).toBe("Module 'zz436-a' not loaded (referenced as 'zz436-a')");
   });
 
   test("S-17 the five primitives are bound in the environment of the builtins of a bare interpreter, with a docstring and their parameter; gensym is bound there by the library; a definition of the global scope hides a name there only", () => {
@@ -555,7 +575,10 @@ describe("SPEC-436 S-21: the editor", () => {
     try {
       editor.getInterpreter().execute('(progn (require-module "editor/commands/describe") t)');
       for (const name of SIX) {
-        const docstring = String(ev(editor, `(documentation '${name})`));
+        const documented = ev(editor, `(documentation '${name})`);
+        const docstring = typeof documented === "string" ? documented : "";
+        // the witness of the row: the six have a docstring in the editor (on the code of main they have none)
+        expect({ name, documented: docstring.length > 0 }).toEqual({ name, documented: true });
         // the page of apropos-documentation for a word lists each callable whose docstring holds it; `form` and
         // `terminal` are recorded pages (test/unit/special-forms-428.test.ts, S-8; test/fixtures/help-428)
         expect({ name, words: docstring.match(/\b(form|window|describe|terminal)\b/gi) }).toEqual({ name, words: null });
