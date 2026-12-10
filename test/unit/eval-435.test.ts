@@ -514,7 +514,7 @@ describe("SPEC-435 S-14 to S-16: the editor", () => {
         const entry = getDocumentation(name);
         expect({ name, found: entry !== null, signature: entry?.signature, same: entry?.description === ev(editor, `(hashmap-get (describe-function-data "${name}") "docstring")`) }).toEqual({ name, found: true, signature, same: true });
         // the other fields of the entry: its category, its examples, its related names
-        expect({ name, category: entry?.category, examples: entry?.examples, related: entry?.related }).toEqual({ name, category: "eval", examples: ENTRY[name].examples, related: ENTRY[name].related });
+        expect({ name, category: entry?.category, examples: entry?.examples, related: entry?.related }).toEqual({ name, category: "eval", examples: ENTRY[name]!.examples, related: ENTRY[name]!.related });
       }
       // the page of macroexpand-1: its whole name in brackets once, its parameters, its docstring
       const lines = page(editor, '(describe-function "macroexpand-1")').split("\n");
