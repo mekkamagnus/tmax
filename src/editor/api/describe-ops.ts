@@ -160,16 +160,15 @@ export interface DescribeOpsAccess {
   getKeyMappings: () => Map<string, KeyMapping[]>;
   /** Resolve a command/function NAME to its function value + module origin. */
   resolveCallable: (name: string) => ResolvedCallable | undefined;
-  /** Resolve the function a page of the help describes (RFC-052, 6.1; decision 8): what `resolveCallable`
   /** The function a page of the help describes (RFC-052, decision 8): what `resolveCallable`
    *  finds, then a function that only one loaded module defines and does not export. */
   resolveDefined: (name: string) => ResolvedCallable | undefined;
   /** The forms of a revision, through the cache of the parser (RFC-052, 6.4): undefined when its
    *  text does not read. */
   parsedRevision: (revision: SourceRevision) => TLispValue[] | undefined;
-  /** What a name with a slash reaches when the chain of an environment binds nothing, as the evaluator reads
-   *  a symbol (RFC-052, 6.4): the public name `module/name` of a loaded module. The global environment is not
-   *  read here. */
+  /** What a name with a slash reaches first, as the evaluator reads a symbol (RFC-052, 6.4), before anything
+   *  the chain binds: the public name `module/name` of a loaded module. The global environment is not read
+   *  here. */
   publicName: (name: string) => ResolvedCallable | undefined;
   /** What a bare name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol
    *  (RFC-052, 6.4): the one module that exports it; undefined when no module exports it, or more than one. */
@@ -462,9 +461,9 @@ export function createDescribeOps(
     return { value: record.env.lookup(imported.symbol) ?? createNil(), moduleName: imported.moduleName };
   };
 
-  /** What the environments above ENV bind under NAME: the environment of the builtins for a function of a
-   *  module, the global environment and the builtins for a function of the global scope. A binding there
-   *  has no module. */
+  /** What the environments above ENV bind under NAME: the environment of the builtins, for a function of a
+   *  module as for a function of the global scope (the binding of the global environment is the `own` of the
+   *  latter). A binding there has no module. */
   const above = (env: TLispEnvironment, name: string): ResolvedCallable | undefined => {
     for (let scope = env.parent; scope; scope = scope.parent) {
       const value = scope.bindings.get(name);
@@ -478,7 +477,7 @@ export function createDescribeOps(
    *  callback, read as `funcall` reads one (`src/tlisp/stdlib.ts`): from the global environment, the public
    *  name of a module, the one module that exports it. What only the help can describe is not reached.
    *  A name bound to anything but a function reaches no function, and no other binding of that name
-   *  is taken in its place: such a call is answered with a value that is nil. */
+   *  is taken in its place: such a call is answered with the value it is bound to, which is no function. */
   const callTargets = (fn: Scanned, name: string): ResolvedCallable[] => {
     const slash = name.indexOf("/");
     const targets: ResolvedCallable[] = [];

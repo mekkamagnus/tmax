@@ -10,7 +10,7 @@ Each page of a function says what it calls and what calls it. Each name in brack
 
 ## 2. What happens today
 
-Every sentence of this section and of 3.8 is from `main` at `85f85fe6`, the `main` this spec was written on. SPEC-426 and #428 landed after it: section 7 says what they changed here.
+Every sentence of this section and of 3.8 is from `main` at `85f85fe6`, the `main` this spec was written on. SPEC-426 and #428 landed after it: section 7 of SPEC-426 and 3.6 and 3.8 here say what they changed.
 
 | What a person does today | What they get |
 |---|---|
@@ -50,10 +50,13 @@ A new primitive (`src/editor/api/describe-ops.ts`). It takes a name, a string, a
 
 The module of a pair is the module of the function the call reaches from where it is written, read as the evaluator reads the symbol (`src/tlisp/evaluator.ts`, the lookup of a symbol):
 
-1. a bare name that a `:import` brought into a module of the chain of the caller is that import — read before the binding of the module itself;
-2. then what the environment binds: the binding of the module of the caller, private or exported, or the chain up to the global environment;
-3. a name no environment binds is what a command reaches by that name (3.5, the first three steps): the public name of a module, or the one module that exports it; two modules that export the name reach nothing;
-4. `alias/name` is the export of that name in the module the alias names, when the chain of the caller has that alias.
+0. a name with a slash is read first as a public name `module/name`: the export of a loaded module under that name;
+1. a name that an import brought into a module of the chain of the caller is that import — read before the binding of the module itself: a bare name that a `:import` brought in, or `alias/name`, the import of that alias when the chain of the caller has it;
+2. then what the chain of the environment of the caller binds: the binding of the module of the caller, private or exported, and above it the environment of the builtins — the global environment is in the chain of a function of the global scope alone, since a module environment is a child of the environment of the builtins, not of the global one;
+3. a bare name that no environment binds is what the one module that exports it exports; two modules that export the name reach nothing;
+4. a name with a slash that is neither a public name nor an import is a binding of that very name in the chain of the caller (a function of the global scope written under a name with a slash).
+
+The global environment is never read first, as a command reads it: a call in a module reaches what the evaluator reaches from the module.
 
 What only the help can describe is not reached by a call: a function another module defines in private, by its bare name or by `module/name`.
 

@@ -186,7 +186,8 @@ const MAIN_PAGE = (label: string): string => normal(PAGES_OF_MAIN[label]!);
 const isRowOf = (line: string, name: string): boolean => line === name || line.startsWith(`${name}  (`);
 /** A page of a function without its Source section (SPEC-426): the section is the line that begins with the
  *  title Source and the lines up to the next title of a section. Since that change the section is the definition
- *  that runs under one line of Source; the rest of the page is the record of main. */
+ *  that runs under one line of Source; the rest of the page is the record of main without the two sections
+ *  SPEC-427 gives it (the page of a function has Calls and Called by where the record has References). */
 const withoutSourceSection = (lines: string[]): string[] => {
   const at = lines.findIndex((l) => l.startsWith("— Source —"));
   if (at < 0) return lines;
@@ -584,7 +585,8 @@ describe("SPEC-428 S-2: the manual is not installed", () => {
       // the page does): no function is defined under a name of this test, and a path is written as it is
       resolveDefined: () => undefined,
       displayPath: (location: string) => location,
-      // and the member of #427 (the forms of a revision through the cache of the parser): none is asked here
+      // and the members of #427 (`parsedRevision`, the forms of a revision through the cache of the parser;
+      // `publicName` and `uniqueExport`, the last two steps of the lookup of a symbol): none is asked here
       parsedRevision: () => undefined,
       publicName: () => undefined,
       uniqueExport: () => undefined,
@@ -672,7 +674,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 of the 47 pages of the record of main, the 33 pages of the forms, three pages of apropos, the page of helpgrep-run defun change (SPEC-433 added lines to the manual above its matches); the page of help-follow without the Source section SPEC-426 gives it and the page of the current mode without the keys SPEC-426 binds and without the docstrings SPEC-429 gave its keys are the record, and each of the other eight is the record", async () => {
+  test("S-8 of the 47 pages of the record of main, the 33 pages of the forms, three pages of apropos, the page of helpgrep-run defun change (SPEC-433 added lines to the manual above its matches); the page of help-follow without the Source section SPEC-426 gives it and without the sections SPEC-427 gives it, and the page of the current mode without the keys SPEC-426 binds and without the docstrings SPEC-429 gave its keys, are the record, and each of the other eight is the record", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -722,8 +724,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       expect(changed.filter(ofAForm).length).toBe(33);
       // SPEC-433: lines were added to tlisp.texinfo above the four matches of `defun` that the page of `helpgrep-run defun`
       // shows. Their text is the same; their line numbers moved, so that page is the record no more.
-      // SPEC-426: the page of help-follow is the record without its Source section, the page of the current mode without its
-      // three keys (both counted with the pages that are the record)
+      // SPEC-426 and SPEC-427: the page of help-follow is the record without its Source section and without its two
+      // sections, the page of the current mode without its three keys (both counted with the pages that are the record)
       expect(changed.filter((label) => !ofAForm(label)).sort()).toEqual(["apropos-documentation-run form", "apropos-run describe", "apropos-run form", "helpgrep-run defun"]);
       expect(same.length).toBe(10); // the eight others, help-follow and the page of the current mode
       expect(same).toContain("describe-function help-follow");
@@ -742,7 +744,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       const of426: [string, string[]][] = [
         ["[describe-function]", [
           "  Show the signature, docstring, the definition that runs with where it is,",
-          "key bindings, references, related, and examples for the named T-Lisp function in *Help*",
+          "key bindings, what the function calls and what calls it, related, and examples for the named T-Lisp function in *Help*",
           "(helpful-style rich layout, SPEC-113); for a special form and for a macro, the page of the",
           "form (RFC-052, 6.5). NAME is a function-name string. In the help buffer, s opens the text",
           "that was loaded on the page of a function. M-x discoverable.",

@@ -2199,9 +2199,9 @@ export class Editor {
       },
       // the forms of a revision, through the cache of the parser (RFC-052, 6.4)
       parsedRevision: (revision) => this.interpreter.parsedRevision(revision)?.map((form) => form.value),
-      // what a name reaches when the chain of an environment binds nothing, as the evaluator reads a symbol:
-      // the public name of a module for a name with a slash, the one module that exports a bare name (the
-      // global environment is not read)
+      // what a name reaches from the registry, as the evaluator reads a symbol: the public name of a module
+      // for a name with a slash, read first; and, for a bare name the chain binds nothing, the one module that
+      // exports it (the global environment is not read)
       publicName: (n) => {
         const publicExport = this.interpreter.moduleRegistry.resolvePublicName(n);
         return publicExport ? { value: publicExport.value, moduleName: publicExport.moduleName } : undefined;

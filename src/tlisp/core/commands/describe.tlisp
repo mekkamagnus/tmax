@@ -418,8 +418,8 @@ and no cursor."
 
 (defun help-function-text (name &optional source)
   "Return the text of the page of NAME. For a function: its signature, its docstring, its
-module, the definition that runs (where it is, and its whole text), its key bindings, its
-references, the related names and the examples. For a special form and for a macro: what
+module, the definition that runs (where it is, and its whole text), its key bindings, the names it
+calls, the functions that call it, the related names and the examples. For a special form and for a macro: what
 `help-form-text` returns (RFC-052, 6.5). Or that NAME is not defined. The docstring and the
 definition come from the same function value: the one that runs when NAME is called. SOURCE is
 what help-definition-source answered for NAME when the caller has it: the page is written from
@@ -433,7 +433,7 @@ Changes no buffer, no mode and no cursor."
 
 (defun describe-function (name)
   "Show the signature, docstring, the definition that runs with where it is,
-key bindings, references, related, and examples for the named T-Lisp function in *Help*
+key bindings, what the function calls and what calls it, related, and examples for the named T-Lisp function in *Help*
 (helpful-style rich layout, SPEC-113); for a special form and for a macro, the page of the
 form (RFC-052, 6.5). NAME is a function-name string. In the help buffer, s opens the text
 that was loaded on the page of a function. M-x discoverable."
