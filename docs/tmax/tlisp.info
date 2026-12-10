@@ -849,6 +849,122 @@ Built too, and proposals as these: the five names in the editor, the
 error on a string that holds no form, the stop after 100000 turns, and
 the place carried only by an error the evaluator locates.
 
+7.15 Idioms
+===========
+
+A program folds a list, counts, stacks values, chooses by a value, and
+binds functions for a part of its code with these twelve names.  All are
+written in T-Lisp, in the library, and are in both profiles: ‘reduce’ is
+a function and the other eleven are macros.  A macro is run again at
+each execution of its call.
+
+     (reduce (lambda (a b) (+ a b)) 0 '(1 2 3))   ; gives 6
+     (let ((s nil)) (push 1 s) (push 2 s) s)      ; gives (2 1)
+     (let ((s '(1 2))) (list (pop s) s))          ; gives (1 (2))
+     (let ((c 0)) (list (incf c 5) (decf c) c))   ; gives (5 4 4)
+     (case 2 ((1 2) 'low) (3 'three))             ; gives low
+     (ecase 9 (1 'a) (2 'b))                      ; is an error that names 9 and (1 2)
+     (let ((n 0)) (dotimes (i 3) (setq n (+ n i))) n)  ; gives 3
+     (labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))  ; gives 120
+     (flet ((double (x) (* x 2))) (double 21))    ; gives 42
+     (let ((c 0)) (prog1 (setq c 1) (setq c 2)))  ; gives 1, and c is 2
+
+ -- Function: reduce function initial list
+     Give INITIAL folded by FUNCTION over LIST, from the left.  FUNCTION
+     is called with the value so far and one element of LIST, for each
+     element in the order of the list, and what it gives is the value so
+     far; the value after the last element is the answer.  With no
+     element the answer is INITIAL.  FUNCTION is called as ‘funcall’
+     calls it: a lambda or the name of a function.  LIST must be a list;
+     ‘nil’ is not one.
+
+ -- Macro: push item place
+     Put ITEM at the head of the variable PLACE and give the new list.
+     ITEM is evaluated once, before PLACE is read.  A variable that
+     holds ‘nil’ takes its first value, as one that holds the empty
+     list.  PLACE must be the name of a bound variable.
+
+ -- Macro: pop place
+     Give the first element of the variable PLACE and make PLACE the
+     rest of its list.  A variable that holds ‘nil’, or the empty list,
+     gives ‘nil’ and keeps its value.
+
+ -- Macro: incf place [delta]
+     Add DELTA to the variable PLACE, 1 when DELTA is not written, and
+     give the new value.  PLACE is read before DELTA is evaluated.
+
+ -- Macro: decf place [delta]
+     Take DELTA from the variable PLACE, 1 when DELTA is not written,
+     and give the new value.  PLACE is read before DELTA is evaluated.
+
+ -- Macro: case key clause...
+     Evaluate KEY once and give what the first clause whose keys hold it
+     gives; ‘nil’ when no clause holds it.  A clause is ‘(keys
+     body...)’: KEYS is a list of values, or one value alone, and none
+     of them is evaluated.  A clause is chosen when one of its keys is
+     ‘equal’ to the key.  A clause whose first element is ‘t’ or
+     ‘otherwise’ is always chosen; an empty clause never is.  The last
+     value of the body is given; a clause with no body gives ‘nil’.
+
+ -- Macro: ecase key clause...
+     As ‘case’, and an error when no clause holds the key.  The error
+     names the key and the keys of the clauses.  A clause whose first
+     element is ‘t’ or ‘otherwise’ is an error: it would hide the first
+     one.
+
+ -- Macro: dotimes (var count [result]) body...
+     Evaluate the body with VAR bound to 0, 1, and so on while VAR is
+     less than COUNT, then give RESULT, or ‘nil’ when it is not written.
+     COUNT is evaluated once, before the first turn.  RESULT is
+     evaluated with VAR bound to the value it has when the loop ends.
+     With a COUNT of zero or less the body is not evaluated.
+
+ -- Macro: labels ((name params body)...) body...
+     Evaluate the body with each NAME bound to its function, and give
+     the last value of the body.  Each function sees every NAME of the
+     list, so they can call each other.  The names are bound in the body
+     and in these functions only.
+
+ -- Macro: flet ((name params body)...) body...
+     Evaluate the body with each NAME bound to its function, and give
+     the last value of the body.  Each function is made before the names
+     are bound, so it does not see the other names of the list: a name
+     called inside one of them is the one outside this ‘flet’.
+
+ -- Macro: prog1 expression...
+     Evaluate the expressions in their order and give the value of the
+     first.
+
+ -- Macro: prog2 first second expression...
+     Evaluate the expressions in their order and give the value of the
+     second.
+
+   The place of ‘push’, ‘pop’, ‘incf’ and ‘decf’ is a variable alone:
+‘(car l)’ is refused and the error says so.  A body of no expression
+gives ‘nil’ in ‘dotimes’, ‘labels’ and ‘flet’.  A loop has no name to
+leave: the block and the return of Common Lisp are not built.
+
+   Common Lisp differs on the points that follow (measured on sbcl
+2.5.2).  Its ‘reduce’ takes the list second and the initial value after
+‘:initial-value’; here the three arguments are positional.  Its ‘case’
+compares with ‘eql’, so a string that is not the same object gives no
+match and ‘(case 1 (1.0 'float))’ gives ‘nil’; here the comparison is
+‘equal’.  A clause written ‘(nil body)’ never matches there; here ‘nil’
+alone is the key ‘nil’.  It refuses a clause of ‘t’ that is not the last
+one, and its ‘ecase’ gives ‘t’ for a key that never matches; here the
+first is chosen wherever it stands, and the second is refused.  Its
+‘dotimes’ takes an integer only and signals a type error for ‘2.5’; here
+the loop runs while the variable is less than the count.  Its ‘push’ and
+‘pop’ take the car of a list as a place.  Its ‘ecase’ signals
+‘case-failure’; here the error is of the kind ‘RuntimeError’, and a
+handler of ‘condition-case’ catches it as ‘error’.  A source of this
+dialect reads ‘(cons 1 nil)’ as an error: ‘nil’ is not a list, which is
+why ‘push’ tests for ‘nil’.  The positional ‘reduce’, the comparison
+with ‘equal’, a clause of ‘nil’ that matches, a clause of ‘t’ wherever
+it stands, the count of ‘dotimes’ that is not an integer, the variable
+alone as a place, the names in the editor, and whether ‘(cons 1 nil)’
+makes a list are built and not decided.
+
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
 
@@ -2386,6 +2502,7 @@ Index
                                                               (line   6)
 * buffer operations:                     Editor API --- Buffer.
                                                               (line   6)
+* case:                                  Standard Library.    (line 548)
 * change:                                Editor API --- Text Editing.
                                                               (line   6)
 * clipboard:                             Editor API --- Kill Ring.
@@ -2400,6 +2517,7 @@ Index
 * cursor operations:                     Editor API --- Cursor.
                                                               (line   6)
 * data types:                            Data Types.          (line   6)
+* decf:                                  Standard Library.    (line 548)
 * defmacro:                              Macro System.        (line   6)
 * defmodule:                             Module System.       (line   6)
 * delete:                                Editor API --- Text Editing.
@@ -2411,6 +2529,8 @@ Index
                                                               (line   6)
 * documentation:                         Editor API --- Miscellaneous.
                                                               (line   6)
+* dotimes:                               Standard Library.    (line 548)
+* ecase:                                 Standard Library.    (line 548)
 * editor mode:                           Editor API --- Modes.
                                                               (line   6)
 * eval:                                  Standard Library.    (line 486)
@@ -2419,6 +2539,7 @@ Index
                                                               (line   6)
 * file operations:                       Editor API --- Files.
                                                               (line   6)
+* flet:                                  Standard Library.    (line 548)
 * format:                                Standalone Runtime.  (line  71)
 * gensym:                                Standard Library.    (line 390)
 * GitHub remote:                         Editor API --- Browse URL.
@@ -2428,6 +2549,8 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                               (line   6)
 * identifiers:                           Lexical Structure.   (line   6)
+* idioms:                                Standard Library.    (line 548)
+* incf:                                  Standard Library.    (line 548)
 * incremental search:                    Editor API --- Search.
                                                               (line   6)
 * indentation:                           Editor API --- Indent.
@@ -2438,6 +2561,7 @@ Index
                                                               (line   6)
 * kill ring:                             Editor API --- Kill Ring.
                                                               (line   6)
+* labels:                                Standard Library.    (line 548)
 * lexical structure:                     Lexical Structure.   (line   6)
 * load:                                  Editor API --- Loading.
                                                               (line   6)
@@ -2468,15 +2592,20 @@ Index
                                                               (line   6)
 * plugins:                               Editor API --- Plugins.
                                                               (line   6)
+* pop:                                   Standard Library.    (line 548)
 * prin1-to-string:                       Standalone Runtime.  (line  71)
+* prog1:                                 Standard Library.    (line 548)
+* prog2:                                 Standard Library.    (line 548)
 * provide:                               Editor API --- Loading.
                                                               (line   6)
+* push:                                  Standard Library.    (line 548)
 * quasiquote:                            Quasiquote System.   (line   6)
 * query replace:                         Editor API --- Replace.
                                                               (line   6)
 * read-from-string:                      Standard Library.    (line 486)
 * redo:                                  Editor API --- Undo/Redo.
                                                               (line   6)
+* reduce:                                Standard Library.    (line 548)
 * registers:                             Editor API --- Registers.
                                                               (line   6)
 * REPL:                                  Standalone Runtime.  (line   6)
@@ -2536,43 +2665,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System29486
-Node: Tail Call Optimization30269
-Node: Standalone Runtime30951
-Node: Module System36886
-Node: Editor API --- Buffer38340
-Node: Editor API --- Cursor41530
-Node: Editor API --- Text Editing43620
-Node: Editor API --- Search45249
-Node: Editor API --- Visual46987
-Node: Editor API --- Text Objects48169
-Node: Editor API --- Kill Ring49409
-Node: Editor API --- Undo/Redo50266
-Node: Editor API --- Modes50862
-Node: Editor API --- Files52051
-Node: Editor API --- Key Bindings52983
-Node: Editor API --- Modules53349
-Node: Editor API --- Hooks54360
-Node: Editor API --- Loading55150
-Node: Editor API --- Syntax56065
-Node: Editor API --- Major Modes57004
-Node: Editor API --- Minor Modes58460
-Node: Editor API --- Plugins60683
-Node: Editor API --- Windows61652
-Node: Editor API --- Registers62447
-Node: Editor API --- LSP63246
-Node: Editor API --- Navigation65240
-Node: Editor API --- Count Prefix67466
-Node: Editor API --- Dired67919
-Node: Editor API --- Replace68638
-Node: Editor API --- Indent69458
-Node: Editor API --- Miscellaneous70083
-Node: Editor API --- AST71281
-Node: Editor API --- Clipboard74153
-Node: Editor API --- Terminal & Viewport74890
-Node: Editor API --- Browse URL75775
-Node: Testing Framework76559
-Node: Index77484
+Node: Macro System35740
+Node: Tail Call Optimization36523
+Node: Standalone Runtime37205
+Node: Module System43140
+Node: Editor API --- Buffer44594
+Node: Editor API --- Cursor47784
+Node: Editor API --- Text Editing49874
+Node: Editor API --- Search51503
+Node: Editor API --- Visual53241
+Node: Editor API --- Text Objects54423
+Node: Editor API --- Kill Ring55663
+Node: Editor API --- Undo/Redo56520
+Node: Editor API --- Modes57116
+Node: Editor API --- Files58305
+Node: Editor API --- Key Bindings59237
+Node: Editor API --- Modules59603
+Node: Editor API --- Hooks60614
+Node: Editor API --- Loading61404
+Node: Editor API --- Syntax62319
+Node: Editor API --- Major Modes63258
+Node: Editor API --- Minor Modes64714
+Node: Editor API --- Plugins66937
+Node: Editor API --- Windows67906
+Node: Editor API --- Registers68701
+Node: Editor API --- LSP69500
+Node: Editor API --- Navigation71494
+Node: Editor API --- Count Prefix73720
+Node: Editor API --- Dired74173
+Node: Editor API --- Replace74892
+Node: Editor API --- Indent75712
+Node: Editor API --- Miscellaneous76337
+Node: Editor API --- AST77535
+Node: Editor API --- Clipboard80407
+Node: Editor API --- Terminal & Viewport81144
+Node: Editor API --- Browse URL82029
+Node: Testing Framework82813
+Node: Index83738
 
 End Tag Table
 
