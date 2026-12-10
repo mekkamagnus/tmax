@@ -115,6 +115,11 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(text(interpreter, `(format nil "~a" (lambda (x) x))`)).toBe("#<function>");
     // every value print writes without a quote around it: ~a writes the same
     expect(text(interpreter, `(format nil "~a" (list 1 "a" (list nil t)))`)).toBe("(1 a (nil t))");
+    // "as print writes it": the same values through print, read from the standard output that the row keeps
+    const { interpreter: printed, output } = standalone();
+    printed.execute(`(print (hashmap "k" 1))`);
+    printed.execute(`(print (lambda (x) x))`);
+    expect(output.join("")).toBe('{"k" 1}\n#<function>\n');
   });
 
   test("S-3 ~s: the text of prin1-to-string, a string between quotes with six characters escaped", () => {
@@ -255,6 +260,9 @@ describe("SPEC-434 S-1 to S-14: format in the standalone, and the error of both 
     expect(text(interpreter, `(prin1-to-string '())`)).toBe("()");
     expect(text(interpreter, `(prin1-to-string 'sym)`)).toBe("sym");
     expect(text(interpreter, `(prin1-to-string (hashmap "k" 1))`)).toBe('{"k" 1}');
+    const { interpreter: printed, output } = standalone();
+    printed.execute(`(print (hashmap "k" 1))`);
+    expect(output.join("")).toBe(`{"k" 1}\n`);
     expect(text(interpreter, String.raw`(prin1-to-string (hashmap "k" "a\"b"))`)).toBe(String.raw`{"k" "a"b"}`);
     expect(errorOf(interpreter, `(prin1-to-string)`)).toContain("requires exactly 1 argument");
     expect(errorOf(interpreter, `(prin1-to-string 1 2)`)).toContain("requires exactly 1 argument");
@@ -352,7 +360,8 @@ describe("SPEC-434 S-17 to S-20: the build, the manual, the text that is not ASC
     expect(texinfo).toContain("@code{&rest} @var{name}, which comes last, is bound to the list of");
     expect(texinfo).toContain("@deffn Special Form defun name params docstring? body...\nDefine a named function in the current environment.\n@example");
     // what the manual says of the proposals and of the backslashes
-    expect(texinfo).toContain("@code{prin1-to-string} are\nbuilt and not decided.");
+    expect(texinfo).toContain("in the parameters of a function and the name @code{prin1-to-string} are\nbuilt and not decided; so are an argument that is missing");
+    expect(texinfo).toContain("A quote\nwritten @code{\\\"} does read back.");
     expect(texinfo).toContain("reads as @code{ab}, without the backslash.");
     expect(info).toContain("built and not decided");
     expect(info).toContain("without the backslash");
@@ -378,6 +387,11 @@ describe("SPEC-434 S-17 to S-20: the build, the manual, the text that is not ASC
     const expected = `(${Array.from({ length: 5000 }, (_, i) => String(i)).join(" ")})`;
     expect(text(interpreter, `(format nil "~a" ${made})`)).toBe(expected);
     expect(text(interpreter, `(format nil "~s" ${made})`)).toBe(expected);
+    // the nesting of a list: under ~s the walk is flat (5,000 deep is written); under ~a it is a recursion of T-Lisp
+    interpreter.execute(`(defun nest434 (n acc) (if (= n 0) acc (nest434 (- n 1) (list acc))))`);
+    expect(interpreter.execute(`(length (format nil "~s" (nest434 5000 'x)))`)).toEqual({ _tag: "Right", right: createNumber(10001) });
+    expect(interpreter.execute(`(length (format nil "~a" (nest434 2000 'x)))`)).toEqual({ _tag: "Right", right: createNumber(4001) });
+    expect(errorOf(interpreter, `(format nil "~a" (nest434 5000 'x))`)).toBe("Maximum call stack size exceeded.");
   });
 });
 
