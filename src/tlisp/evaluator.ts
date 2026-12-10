@@ -1408,8 +1408,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
 
     for (const param of paramList) {
       // `&rest` in the parameters of a defun and a lambda (SPEC-434, a proposal). Before it the keyword
-      // was known to defmacro only, and `(a &rest more)` made two parameters, `&rest` and `more`: a
-      // function written with it changes, into an arity error or with `&rest` bound to the second argument.
+      // was known to defmacro only, and `(a &rest more)` made two parameters, `&rest` and `more`, so a
+      // function written with it met an arity error or had `&rest` bound to the second argument.
       if (param.type === "symbol" && param.value === "&rest") {
         if (restExpected || restRead) return typeError("lambda has one &rest parameter", { param });
         restExpected = true;

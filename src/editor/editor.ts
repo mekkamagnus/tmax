@@ -388,7 +388,8 @@ export class Editor {
     editorLog.info('Creating T-Lisp interpreter', { correlationId: initId });
     this.interpreter = new TLispInterpreterImpl();
     editorLog.debug('T-Lisp interpreter created', { correlationId: initId });
-    // The library of T-Lisp (written in T-Lisp), in the environment of the builtins
+    // The library of T-Lisp (written in T-Lisp), in the environment of the builtins. It is loaded before
+    // any name of the editor API is bound: a top-level form of the library cannot call one.
     loadTlispLibrary(this.interpreter);
 
     this.interpreter.setModuleLoader(createModuleLoader(this.interpreter, {

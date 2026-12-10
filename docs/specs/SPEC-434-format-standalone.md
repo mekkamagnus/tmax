@@ -37,7 +37,8 @@ Measured on 2026-12-10 (`GRADE/434/measure-1.log` to `measure-14.log`).
   the first must be a string; an argument that is missing gives an empty
   string; `%d` writes the floor of a number and `0` for anything else. It is
   bound in the environment of the builtins (in an `Editor`,
-  `interpreter.builtinsEnv.bindings` holds `format`).
+  `interpreter.builtinsEnv.bindings` holds `format`). S-15 pins each of
+  these six facts.
 - **The search for a tilde in a control string of the editor.** The body of
   the issue gives 38 calls in `src/` and one in a playbook, 0 with a tilde.
   I find 37 calls in the files `.tlisp` under `src/`, each with its control
@@ -131,8 +132,9 @@ next character.
   `~a` writes them without.
 - CLHS 22.3: "The case of the directive character is ignored": `~A`, `~S`
   and `~D` are the three directives.
-- CLHS 22.3.2.2 (`~D`): "If arg is not an integer, it is printed in ~A
-  format". A number is an integer here when it equals its floor. `3.0` gives
+- CLHS 22.3.2.2 (`~D`; the page `22_cbb.htm` of the HyperSpec is titled
+  "22.3.2.2 Tilde D: Decimal", read on 2026-12-10): "If arg is not an
+  integer, it is printed in ~A format". A number is an integer here when it equals its floor. `3.0` gives
   `3`; `3.7` gives `3.7`; `"a"` gives `a`. **`3.0` giving `3` is a proposal**:
   section 5, item 10.
 - CLHS 22.3.10.2: "it is permissible for one or more args to remain
@@ -246,8 +248,13 @@ comment: 3.7).
    `registerStandaloneFormat` (`src/tlisp/profiles/standalone-format.ts`)
    gives that text to `loadEmbeddedTlisp` too (S-14). In the standalone
    `registerStandaloneFormat` runs before `loadTlispLibrary`, so a
-   top-level form of the library can call `format` (by reading the two lines:
-a spy does not see a call made inside the same module). The REPL
+   top-level form of the library can call `format` (S-16d sees the order
+   of the two calls; what a spy does not see is the call of
+   `loadEmbeddedTlisp` inside `library.ts`). Two limits of a top-level form
+   of the library, by reading: in the editor the library is loaded before
+   any name of the editor API is bound, and in the standalone the module
+   loader is set after both loads, so such a form can call neither an
+   editor name nor `require-module`. The REPL
    (`src/tlisp/repl.ts`) makes its interpreter by
    `createStandaloneInterpreter`: `format` is bound there too (by reading;
    no row: on a pipe the REPL does not end, section 6).
@@ -369,8 +376,9 @@ on the code of `main` too (the red log says 4 pass).
 - **S-11 `error`.** In the standalone `(error "%s-%d" "a" 2)` signals `a-2`,
   `(error "%s%%" 100)` signals `100%`, and `(error "x~a")` signals a message
   that holds `x~a`. `(format nil "%s-%d" "a" 2)` gives `%s-%d` and
-  `(format nil "100%%" 100)` gives `100%%`. In the editor the three calls of
-  `error` give the same.
+  `(format nil "100%%" 100)` gives `100%%`; `(error "a" 2)` signals the
+  message `"a" 2` and `(error "100%%")`, with one argument, signals
+  `"100%%"`. In the editor the five calls of `error` give the same.
 - **S-12 The primitive.** The standalone has `prin1-to-string`.
   `(prin1-to-string 42)` gives `42`; of the six characters of S-3 it gives
   the same text of 14 characters; `(prin1-to-string (list "a" 2))` gives
@@ -378,12 +386,19 @@ on the code of `main` too (the red log says 4 pass).
   "k" "a\"b"))` gives `{"k" "a"b"}`. `(print (hashmap "k" 1))` writes the
   same text as `(prin1-to-string (hashmap "k" 1))`. It takes one argument: none
   and two are errors. `(doc 'prin1-to-string)` gives `prin1-to-string` alone
-  on its first line and a docstring that holds the word `escaped`.
+  on its first line and a docstring that says "six characters of a string
+  escaped, in the object and in each element of a list", "a backslash as
+  two" and "The format of the standalone writes ~s with it".
 - **S-13 The docstring of `format`.** `(doc 'format)` gives `format
   (destination control-string &rest args)` on its first line and a text that
   names the five directives on the lines after; it says of `nil` (with the
   empty list) and of `t` what the function gives, and that the `format` of
-  the editor reads `%s`, `%d` and `%%`.
+  the editor reads `%s`, `%d` and `%%`; and the row reads its first clause,
+  what `~a` writes. The docstrings of the two helpers are read too:
+  `(doc 'format--aesthetic)` begins with `format--aesthetic (value)` and
+  says "a string without its quotes" and "any other value as print writes
+  it"; `(doc 'format--decimal)` begins with `format--decimal (value)` and
+  says "a number that is an integer" and "any other value as ~a writes it".
 - **S-14 The reach.** In the standalone a `defmodule` calls `format`, and so
   does a script run by the entry point (`tlisp script.tlisp hello` writes
   `hello "b" 3` and a newline). `format` and `prin1-to-string` are bound in
@@ -393,9 +408,13 @@ on the code of `main` too (the red log says 4 pass).
   has loaded the library; this row would pass with none):
   `(format "%s-%d" "a" 2)` gives `"a-2"`,
   `(format "~~x~~" 1)` gives `"~~x~~"`, `(format "~a" 1)` gives `"~a"`,
-  `(format "100%%")` gives `"100%"`. The editor answers `Undefined symbol:
-  prin1-to-string`, and `format--aesthetic` and `format--decimal` are in
-  neither of its two environments.
+  `(format "100%%")` gives `"100%"`; `(format "%s-%d" "a")` gives `"a-"`,
+  `(format "%d" 2.7)` gives `"2"`, `(format "%d" 'x)` gives `"0"`; `(format)`
+  gives the error `format requires at least 1 argument` and `(format 1)`
+  the error `format first argument must be a string`. The editor answers
+  `Undefined symbol: prin1-to-string`; `format--aesthetic` and
+  `format--decimal` are in neither of its two environments; and its own
+  `format` is bound in the environment of the builtins.
 - **S-16 The library and its loading.** (a) Loaded into a
   `TLispInterpreterImpl`, the library binds no name in the environment of
   the builtins and none in the global one. (b) Its text is a comment:
@@ -404,7 +423,8 @@ on the code of `main` too (the red log says 4 pass).
   (c) The editor loads it: an `Editor` made calls `loadTlispLibrary` once,
   with its own interpreter (a spy on the loader, which still calls the real
   one). (d) The standalone loads it: `createStandaloneInterpreter` calls the
-  loader once, with its interpreter. (e) A text that does not evaluate
+  loader once, with its interpreter, and after `registerStandaloneFormat`
+  ran (two spies: the order of their calls). (e) A text that does not evaluate
   throws an error that names the text and the message. (f) A text that
   evaluates defines in the environment of the builtins, not in the global
   one: its function and its macro are called from the top level and from a
@@ -427,14 +447,18 @@ on the code of `main` too (the red log says 4 pass).
   absence of `formatter` are built and not decided; and that a backslash
   written as two does not read back where a quote does; the entry of
   `lambda` says `&optional` and `&rest`, with the mark of the proposal beside
-  `&rest` (a cross-reference to the section), and the entry of `defun` is not
-  changed (its page is the design of RFC-052, which S-2 and S-3 of #428
-  record). The lines the entry of `lambda` gains (seven) move the line numbers
-  of the page of `helpgrep-run defun`, which the row of S-8 of #428 compares
-  without its line numbers. `tlisp.info` has `-- Function: format
-  destination control-string &rest args` and `-- Function: prin1-to-string
-  object` between its node "Standalone Runtime" and its node "Module
-  System".
+  `&rest` (a cross-reference to the section); the entry of `defun` opens as
+  on `main` and ends with one line that sends to the entry of `lambda`
+  ("Its parameters are those of the lambda form above"): S-2, S-3 and the
+  real test of #428 record that page again. The lines the two entries gain
+  move the line numbers of the page of `helpgrep-run defun`, which the row
+  of S-8 of #428 compares without its line numbers. `tlisp.info` has
+  `-- Function: format destination control-string &rest args` and
+  `-- Function: prin1-to-string object` between its node "Standalone
+  Runtime" and its node "Module System". It is rebuilt with the makeinfo
+  7.3 that made the file of `main`; its diff is wide because the tag table
+  now holds line numbers of four digits, and the tool pads and wraps every
+  entry: the content of the rest is the same.
 - **S-19 The text that is not ASCII.** `(format nil "~aé😀~a" 1 2)` gives
   `1é😀2`, `(format nil "~a😀" "a")` gives `a😀` and `(format nil "😀~a" 1)`
   gives `😀1`: past the last character the loop reads the empty string and
@@ -491,9 +515,9 @@ on the code of `main` too (the red log says 4 pass).
   escapes nothing and does not change. Does the editor profile get the name?
   This row adds no name to the editor.
 6. **`~s` and `print` differ on a string.** `~s` writes `"a\"b"`, which the
-  reader reads back; `print` writes `"a"b"`, which it does not. `print`
-  escapes nothing on `main` today. Not filed, not changed. (A backslash
-  written as two does not read back as one: section 6.)
+  reader reads back; `print` writes `"a"b"`, which it does not. Nothing is
+  built here: `print` escapes nothing on `main` today and is not changed.
+  (A backslash written as two does not read back as one: section 6.)
 7. **The helpers `format--aesthetic` and `format--decimal`** are names of
   the standalone that CL does not have. They are internal (a double dash);
   `apropos` lists them.

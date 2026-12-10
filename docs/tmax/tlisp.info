@@ -238,6 +238,8 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
             (* x x))
           (square 5)  ; => 25
 
+     Its parameters are those of the ‘lambda’ form above.
+
  -- Special: Form defmacro name params body...
      Define a macro.  The body is evaluated at expansion time, not call
      time.
@@ -863,7 +865,9 @@ backslashes, ‘b’ reads as ‘ab’, without the backslash.  A quote written
      the parameters of a function and the name ‘prin1-to-string’ are
      built and not decided; so are an argument that is missing and a
      directive that is not built being errors, ‘~d’ giving ‘3’ for
-     ‘3.0’, the six escapes of ‘~s’, and the absence of ‘formatter’.
+     ‘3.0’, the six escapes of ‘~s’, the absence of ‘formatter’, the
+     difference of ‘~s’ and ‘print’ on a string, and the two names
+     ‘format--aesthetic’ and ‘format--decimal’ beside ‘format’.
 
  -- Function: prin1-to-string object
      Give, as a string, the text that ‘print’ writes for OBJECT, with
@@ -2352,45 +2356,45 @@ Node: Lexical Structure4524
 Node: Data Types5562
 Node: Evaluation6289
 Node: Special Forms6878
-Node: Quasiquote System10013
-Node: Standard Library10669
-Node: Macro System20600
-Node: Tail Call Optimization21383
-Node: Standalone Runtime22065
-Node: Module System27535
-Node: Editor API --- Buffer28989
-Node: Editor API --- Cursor32179
-Node: Editor API --- Text Editing34269
-Node: Editor API --- Search35898
-Node: Editor API --- Visual37636
-Node: Editor API --- Text Objects38818
-Node: Editor API --- Kill Ring40058
-Node: Editor API --- Undo/Redo40915
-Node: Editor API --- Modes41511
-Node: Editor API --- Files42700
-Node: Editor API --- Key Bindings43632
-Node: Editor API --- Modules43998
-Node: Editor API --- Hooks45009
-Node: Editor API --- Loading45799
-Node: Editor API --- Syntax46714
-Node: Editor API --- Major Modes47653
-Node: Editor API --- Minor Modes49109
-Node: Editor API --- Plugins51332
-Node: Editor API --- Windows52301
-Node: Editor API --- Registers53096
-Node: Editor API --- LSP53895
-Node: Editor API --- Navigation55889
-Node: Editor API --- Count Prefix58115
-Node: Editor API --- Dired58568
-Node: Editor API --- Replace59287
-Node: Editor API --- Indent60107
-Node: Editor API --- Miscellaneous60732
-Node: Editor API --- AST61930
-Node: Editor API --- Clipboard64802
-Node: Editor API --- Terminal & Viewport65539
-Node: Editor API --- Browse URL66424
-Node: Testing Framework67208
-Node: Index68133
+Node: Quasiquote System10076
+Node: Standard Library10732
+Node: Macro System20663
+Node: Tail Call Optimization21446
+Node: Standalone Runtime22128
+Node: Module System27749
+Node: Editor API --- Buffer29203
+Node: Editor API --- Cursor32393
+Node: Editor API --- Text Editing34483
+Node: Editor API --- Search36112
+Node: Editor API --- Visual37850
+Node: Editor API --- Text Objects39032
+Node: Editor API --- Kill Ring40272
+Node: Editor API --- Undo/Redo41129
+Node: Editor API --- Modes41725
+Node: Editor API --- Files42914
+Node: Editor API --- Key Bindings43846
+Node: Editor API --- Modules44212
+Node: Editor API --- Hooks45223
+Node: Editor API --- Loading46013
+Node: Editor API --- Syntax46928
+Node: Editor API --- Major Modes47867
+Node: Editor API --- Minor Modes49323
+Node: Editor API --- Plugins51546
+Node: Editor API --- Windows52515
+Node: Editor API --- Registers53310
+Node: Editor API --- LSP54109
+Node: Editor API --- Navigation56103
+Node: Editor API --- Count Prefix58329
+Node: Editor API --- Dired58782
+Node: Editor API --- Replace59501
+Node: Editor API --- Indent60321
+Node: Editor API --- Miscellaneous60946
+Node: Editor API --- AST62144
+Node: Editor API --- Clipboard65016
+Node: Editor API --- Terminal & Viewport65753
+Node: Editor API --- Browse URL66638
+Node: Testing Framework67422
+Node: Index68347
 
 End Tag Table
 

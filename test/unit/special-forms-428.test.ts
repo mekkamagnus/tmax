@@ -135,7 +135,8 @@ const WITHOUT_ENTRY = THE_33.filter((name) => !(name in MANUAL_READ.entries));
 
 /** Six entries, written by hand from the manual: the two readers cannot be wrong in the same way. */
 const BY_HAND: Record<string, Entry> = {
-  "defun": { node: "Special Forms", text: "Define a named function in the current environment.\n(defun square (x)\n  (* x x))\n(square 5)  ; => 25" },
+  // SPEC-434: the entry of defun ends with a line that sends to the entry of lambda
+  "defun": { node: "Special Forms", text: "Define a named function in the current environment.\n(defun square (x)\n  (* x x))\n(square 5)  ; => 25\n\nIts parameters are those of the ‘lambda’ form above." },
   "quote": { node: "Special Forms", text: "Return EXPR without evaluating it.\n(quote x)    ; => x\n'(1 2 3)     ; => (1 2 3)" },
   "quasiquote": { node: "Quasiquote System", text: "Template quotation -- like ‘quote’ but allows selective evaluation.\n`(a b c)              ; => (a b c)" },
   "require-module": { node: "Special Forms", text: "Load MODULE and register an import in the current scope.  With\n‘:as’, exported names are referenced as ‘alias/name’.  With\n‘:import’, selected exported names are imported unqualified.\n(require-module std/strings :as s)\n(s/join \",\" (list \"a\" \"b\"))" },
@@ -410,6 +411,9 @@ describe("SPEC-428 S-3: the page of a special form", () => {
         "(defun square (x)",
         "  (* x x))",
         "(square 5)  ; => 25",
+        "",
+        // SPEC-434: the entry of defun ends with a line that sends to the entry of lambda
+        "Its parameters are those of the ‘lambda’ form above.",
         "",
         "— Manual —  T-Lisp manual, node “Special Forms”",
       ]);

@@ -9,6 +9,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as library from "../../src/tlisp/library.ts";
+import * as standaloneFormat from "../../src/tlisp/profiles/standalone-format.ts";
 import { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
@@ -65,13 +66,18 @@ describe("SPEC-434 S-16: the library and its loading", () => {
     expect(spy.mock.calls[0]![0]).toBe(interpreter);
   });
 
-  test("S-16d the standalone loads it: createStandaloneInterpreter calls the loader once, with its interpreter, ", () => {
+  test("S-16d the standalone loads it: createStandaloneInterpreter calls the loader once, with its interpreter, after format is defined", () => {
+    // both loads are calls into another module, which a spy sees; what a spy does not see is the call of
+    // `loadEmbeddedTlisp` inside `library.ts`
     spy = spyOn(library, "loadTlispLibrary");
-    const interpreter = createStandaloneInterpreter({ allowShell: false });
-    expect(spy.mock.calls.length).toBe(1);
-    expect(spy.mock.calls[0]![0]).toBe(interpreter);
-    // (the order of this load against the definition of `format` is in the two lines of
-    // `registerStandaloneProfile`: a spy does not see a call made inside the same module)
+    const formatSpy = spyOn(standaloneFormat, "registerStandaloneFormat");
+    try {
+      const interpreter = createStandaloneInterpreter({ allowShell: false });
+      expect(spy.mock.calls.length).toBe(1);
+      expect(spy.mock.calls[0]![0]).toBe(interpreter);
+      expect(formatSpy.mock.calls.length).toBe(1);
+      expect(formatSpy.mock.invocationCallOrder[0]!).toBeLessThan(spy.mock.invocationCallOrder[0]!);
+    } finally { formatSpy.mockRestore(); }
   });
 
   test("S-16e a text that does not evaluate throws an error that names the text and the message", () => {

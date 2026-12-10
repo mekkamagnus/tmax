@@ -40,6 +40,9 @@ const DEFUN_PAGE = [
   "  (* x x))",
   "(square 5)  ; => 25",
   "",
+  // SPEC-434: the entry of defun ends with a line that sends to the entry of lambda
+  "Its parameters are those of the ‘lambda’ form above.",
+  "",
   "— Manual —  T-Lisp manual, node “Special Forms”",
 ];
 

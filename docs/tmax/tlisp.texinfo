@@ -260,6 +260,8 @@ Define a named function in the current environment.
   (* x x))
 (square 5)  ; => 25
 @end example
+
+Its parameters are those of the @code{lambda} form above.
 @end deffn
 
 @deffn Special Form defmacro name params body...
@@ -1076,7 +1078,9 @@ The destination @code{t}, the empty list as a destination, @code{&rest}
 in the parameters of a function and the name @code{prin1-to-string} are
 built and not decided; so are an argument that is missing and a directive
 that is not built being errors, @code{~d} giving @code{3} for @code{3.0},
-the six escapes of @code{~s}, and the absence of @code{formatter}.
+the six escapes of @code{~s}, the absence of @code{formatter}, the
+difference of @code{~s} and @code{print} on a string, and the two names
+@code{format--aesthetic} and @code{format--decimal} beside @code{format}.
 @end deffn
 
 @deffn Function prin1-to-string object
