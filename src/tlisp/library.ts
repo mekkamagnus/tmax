@@ -18,7 +18,9 @@ import { createSourceRevision } from "./source-identity.ts";
  * reaches the text of `standalone-format.ts` as it reaches this library: `registerStandaloneFormat`
  * (`src/tlisp/profiles/standalone-format.ts`) gives that text to `loadEmbeddedTlisp` too.
  *
- * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`, and `gensym`.
+ * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`, `gensym`, and
+ * the twelve idioms of SPEC-054 (#437): `reduce` and the eleven macros `push`, `pop`, `incf`, `decf`,
+ * `case`, `ecase`, `dotimes`, `labels`, `flet`, `prog1` and `prog2`, each written in T-Lisp.
  */
 export const TLISP_LIBRARY_SOURCE = `;; The library of T-Lisp.
 ;; Loaded in the environment of the builtins when the interpreter of a profile is made
@@ -71,6 +73,208 @@ must be a string; another value is an error, and it does not use a number."
             (setq made (cons name made))
             (intern name)))
         (error "gensym requires a string argument")))))
+
+;; SPEC-437: the twelve idioms of SPEC-054 (from here)
+(defun reduce (function initial list)
+  "Give INITIAL folded by FUNCTION over LIST, from the left. FUNCTION is called with the value so far and
+one element of LIST, for each element of LIST in its order, and what it gives is the value so far. With no
+element in LIST the answer is INITIAL. FUNCTION is called as funcall calls it. LIST must be a list: nil is
+not one. A FUNCTION that is not callable, or that takes other arguments, makes the error of its call."
+  (if (atom list)
+      (error "reduce requires a function, an initial value and a list")
+      (let ((so-far initial)
+            (rest list))
+        (while (not (null rest))
+          (setq so-far (funcall function so-far (car rest)))
+          (setq rest (cdr rest)))
+        so-far)))
+
+;; The place of push, pop, incf and decf is the name of a variable alone. A place of any other kind (the car
+;; of a list, an element of a vector), which Common Lisp takes, is out of the scope of RFC-016 and is not built.
+
+(defmacro push (item place)
+  "Put ITEM at the head of the variable PLACE and give the new list. ITEM is evaluated once, before PLACE
+is read. A variable that holds nil takes its first value: after (push 1 s) and (push 2 s), a s that held
+nil holds (2 1). PLACE must be the name of a bound variable."
+  (if (symbolp place)
+      (let ((value (gensym)))
+        \`(let ((,value ,item))
+           (if (null ,place)
+               (set! ,place (list ,value))
+               (set! ,place (cons ,value ,place)))
+           ,place))
+      (error "push requires the name of a variable as its place")))
+
+(defmacro pop (place)
+  "Give the first element of the variable PLACE and make PLACE the rest of its list. PLACE is read once.
+A variable that holds nil, or the empty list, gives nil and keeps its value. PLACE must be the name of a
+bound variable."
+  (if (symbolp place)
+      (let ((value (gensym)))
+        \`(let ((,value ,place))
+           (if (null ,value)
+               nil
+               (progn (set! ,place (cdr ,value)) (car ,value)))))
+      (error "pop requires the name of a variable as its place")))
+
+(defmacro incf (&rest args)
+  "Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value. PLACE
+is read before DELTA is. A variable that holds no number makes the error of +."
+  (if (not (and (>= (length args) 1) (<= (length args) 2)))
+      (error "incf takes a variable and at most one delta")
+      (if (symbolp (car args))
+          (let ((old (gensym)) (delta (gensym)))
+            \`(let ((,old ,(car args)) (,delta ,(if (null (cdr args)) 1 (car (cdr args)))))
+               (set! ,(car args) (+ ,old ,delta))))
+          (error "incf requires the name of a variable as its place"))))
+
+(defmacro decf (&rest args)
+  "Take from the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value.
+PLACE is read before DELTA is. A variable that holds no number makes the error of -."
+  (if (not (and (>= (length args) 1) (<= (length args) 2)))
+      (error "decf takes a variable and at most one delta")
+      (if (symbolp (car args))
+          (let ((old (gensym)) (delta (gensym)))
+            \`(let ((,old ,(car args)) (,delta ,(if (null (cdr args)) 1 (car (cdr args)))))
+               (set! ,(car args) (- ,old ,delta))))
+          (error "decf requires the name of a variable as its place"))))
+
+(defmacro case (&rest args)
+  "Give what the first clause of CLAUSES whose keys hold KEY gives; nil when no clause holds KEY. The
+first argument is KEY, evaluated once. Each other argument is a clause (KEYS BODY...): KEYS is a list of
+values, or one value alone, none of them evaluated; a clause is chosen when one of them is equal to KEY.
+A clause whose first element is t or otherwise is always chosen, and an empty clause never. The BODY of
+the chosen clause is evaluated and its last value is given; a clause with no BODY gives nil."
+  (if (null args)
+      (error "case takes a key and its clauses")
+      (let ((expression (lambda (forms)
+                          (if (null forms)
+                              nil
+                              (if (null (cdr forms))
+                                  (car forms)
+                                  (cons 'progn forms)))))
+            (test (lambda (keys given)
+                    (if (or (eq keys t) (eq keys 'otherwise))
+                        t
+                        (let ((chosen (list)) (each (if (listp keys) keys (list keys))))
+                          (while (not (null each))
+                            (setq chosen (cons (list 'equal given (list 'quote (car each))) chosen))
+                            (setq each (cdr each)))
+                          (if (null (cdr chosen))
+                              (car chosen)
+                              (cons 'or (reverse chosen)))))))
+            (key (gensym))
+            (built (list))
+            (clauses (cdr args)))
+        (while (not (null clauses))
+          (if (not (listp (car clauses)))
+              (error "each clause of case must be a list")
+              (let ((clause (car clauses)))
+                (setq built (cons (if (null clause)
+                                     (list nil nil)
+                                     (list (test (car clause) key) (expression (cdr clause))))
+                                 built))))
+          (setq clauses (cdr clauses)))
+        \`(let ((,key ,(car args)))
+           (cond ,@(if (null built) (list (list nil nil)) (reverse built)))))))
+
+(defmacro ecase (&rest args)
+  "Give what the first clause of CLAUSES whose keys hold KEY gives, as case does, and make an error when
+no clause holds KEY. The first argument is KEY, evaluated once. Each other argument is a clause (KEYS
+BODY...). A clause whose first element is t or otherwise is refused: it would hide the error. The error
+names KEY and the keys of the clauses."
+  (if (null args)
+      (error "ecase takes a key and its clauses")
+      (let ((key (gensym)) (wanted (list)) (clauses (cdr args)) (kept (list)))
+        (while (not (null clauses))
+          (let ((clause (car clauses)))
+            (if (not (listp clause))
+                (error "each clause of ecase must be a list")
+                (if (or (eq (car clause) t) (eq (car clause) 'otherwise))
+                    (error "ecase takes no clause of t or otherwise")
+                    (progn
+                      (setq wanted (append wanted (if (listp (car clause)) (car clause) (list (car clause)))))
+                      (setq kept (cons clause kept))))))
+          (setq clauses (cdr clauses)))
+        \`(let ((,key ,(car args)))
+           (case ,key ,@(reverse kept)
+             (t (error 'ecase: ,key 'fell 'through 'the 'ecase 'expression: 'wanted 'one 'of ',wanted)))))))
+
+(defmacro dotimes (&rest args)
+  "Evaluate BODY with VAR bound to 0, 1, and so on while VAR is less than COUNT, then give RESULT, or nil
+when RESULT is not written. The first argument is the list (VAR COUNT [RESULT]). COUNT is evaluated
+once, before the first turn. RESULT is evaluated with VAR bound to the value it has when the loop ends.
+With a COUNT of zero or less, BODY is not evaluated."
+  (if (or (null args) (not (listp (car args))) (< (length (car args)) 2) (> (length (car args)) 3) (not (symbolp (car (car args)))))
+      (error "dotimes takes the list (VAR COUNT [RESULT]) and a body")
+      (let ((limit (gensym)))
+        \`(let ((,(car (car args)) 0) (,limit ,(car (cdr (car args)))))
+           (while (< ,(car (car args)) ,limit)
+             ,@(if (null (cdr args)) (list nil) (cdr args))
+             (set! ,(car (car args)) (+ ,(car (car args)) 1)))
+           ,(if (= (length (car args)) 3) (car (cdr (cdr (car args)))) nil)))))
+
+(defmacro labels (&rest args)
+  "Evaluate BODY with each NAME of BINDINGS bound to a function, and give its last value. The first
+argument is a list of bindings (NAME PARAMETERS BODY...). Each function sees every NAME of the list, so
+the functions can call each other; the NAMEs are bound in BODY and in these functions only. A BODY of no
+expression gives nil."
+  (if (or (null args) (not (listp (car args))))
+      (error "labels takes a list of bindings and a body")
+      (let ((bindings (car args)) (made (list)) (given (list)))
+        (while (not (null bindings))
+          (let ((binding (car bindings)))
+            (if (not (and (listp binding) (>= (length binding) 2) (symbolp (car binding)) (listp (car (cdr binding)))))
+                (error "each binding of labels must be (NAME PARAMETERS BODY...)")
+                (let ((body (cdr (cdr binding))))
+                  (setq made (cons (list (car binding) nil) made))
+                  (setq given (cons (list 'set! (car binding)
+                                          (cons 'lambda (cons (car (cdr binding)) (if (null body) (list nil) body))))
+                                    given)))))
+          (setq bindings (cdr bindings)))
+        \`(let ,(reverse made)
+           ,@(reverse given)
+           ,@(if (null (cdr args)) (list nil) (cdr args))))))
+
+(defmacro flet (&rest args)
+  "Evaluate BODY with each NAME of BINDINGS bound to a function, and give its last value. The first
+argument is a list of bindings (NAME PARAMETERS BODY...). Each function is made before the NAMEs are
+bound, so it does not see the other NAMEs of the list: a NAME called inside one of them is the one
+outside this flet. A BODY of no expression gives nil."
+  (if (or (null args) (not (listp (car args))))
+      (error "flet takes a list of bindings and a body")
+      (let ((bindings (car args)) (made (list)))
+        (while (not (null bindings))
+          (let ((binding (car bindings)))
+            (if (not (and (listp binding) (>= (length binding) 2) (symbolp (car binding)) (listp (car (cdr binding)))))
+                (error "each binding of flet must be (NAME PARAMETERS BODY...)")
+                (let ((body (cdr (cdr binding))))
+                  (setq made (cons (list (car binding)
+                                       (cons 'lambda (cons (car (cdr binding)) (if (null body) (list nil) body))))
+                                 made)))))
+          (setq bindings (cdr bindings)))
+        \`(let ,(reverse made)
+           ,@(if (null (cdr args)) (list nil) (cdr args))))))
+
+(defmacro prog1 (&rest args)
+  "Evaluate EXPRESSION and every expression after it, in their order, and give the value of EXPRESSION."
+  (if (null args)
+      (error "prog1 takes at least one expression")
+      (let ((value (gensym)))
+        \`(let ((,value ,(car args)))
+           ,@(cdr args)
+           ,value))))
+
+(defmacro prog2 (&rest args)
+  "Evaluate EXPRESSION, the expression after it and every expression after that, in their order, and give
+the value of the second."
+  (if (or (null args) (null (cdr args)))
+      (error "prog2 takes at least two expressions")
+      (let ((value (gensym)))
+        \`(let ((,value (progn ,(car args) ,(car (cdr args)))))
+           ,@(cdr (cdr args))
+           ,value))))
+;; SPEC-437: the twelve idioms of SPEC-054 (to here)
 `;
 
 /**

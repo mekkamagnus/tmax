@@ -182,13 +182,15 @@ describe("SPEC-428 S-4: a macro keeps its docstring, its parameters and its loca
         for (const record of interp.moduleRegistry.listModules()) for (const [name, value] of record.env.bindings) if (value?.type === "macro") names.push(`${record.name}/${name}`);
         return names.sort();
       };
-      // before the framework is loaded, the editor holds no macro value at all (every binding of every
-      // environment is read, not the one name the framework defines first)
+      // before the framework is loaded, the editor holds the eleven macro values of its library and no
+      // other (every binding of every environment is read, not the one name the framework defines first).
+      // SPEC-437: the eleven macros of the library written in T-Lisp (src/tlisp/library.ts), read sorted
+      const OF_THE_LIBRARY = ["case", "decf", "dotimes", "ecase", "flet", "incf", "labels", "pop", "prog1", "prog2", "push"];
       expect(macroValue(ed, "deftest")).toBeUndefined();
-      expect(macroValues()).toEqual([]);
+      expect(macroValues()).toEqual(OF_THE_LIBRARY);
       expect(await loadTrtFramework(ed.getInterpreter())).toBe(true);
-      // after it: the six, and no other
-      expect(macroValues()).toEqual(["deftest", "deftest-async", "editor/trt/assertions/defassertion", "trt-run", "trt-run-json", "use-fixtures"]);
+      // after it: the six, and the eleven of the library, and no other
+      expect(macroValues()).toEqual([...OF_THE_LIBRARY, "deftest", "deftest-async", "editor/trt/assertions/defassertion", "trt-run", "trt-run-json", "use-fixtures"].sort());
       const wrong: string[] = [];
       for (const [name, form] of Object.entries(byName)) {
         // the form: a parameter list, then one body form, with a docstring before it or without

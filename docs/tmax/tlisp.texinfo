@@ -1065,6 +1065,157 @@ the five names in the editor, the error on a string that holds no form,
 the stop after 100000 turns, and the place carried only by an error the
 evaluator locates.
 
+@section Idioms
+
+@cindex idioms
+@cindex reduce
+@cindex push
+@cindex pop
+@cindex incf
+@cindex decf
+@cindex case
+@cindex ecase
+@cindex dotimes
+@cindex labels
+@cindex flet
+@cindex prog1
+@cindex prog2
+
+A program folds a list, counts, stacks values, chooses by a value, and
+binds functions for a part of its code with these twelve names.  All are
+written in T-Lisp, in the library, and are in both profiles: @code{reduce}
+is a function and the other eleven are macros.  A macro is run again at
+each execution of its call.
+
+@example
+(reduce (lambda (a b) (+ a b)) 0 '(1 2 3))   ; @r{gives 6}
+(let ((s nil)) (push 1 s) (push 2 s) s)      ; @r{gives (2 1)}
+(let ((s '(1 2))) (list (pop s) s))          ; @r{gives (1 (2))}
+(let ((c 0)) (list (incf c 5) (decf c) c))   ; @r{gives (5 4 4)}
+(case 2 ((1 2) 'low) (3 'three))             ; @r{gives low}
+(ecase 9 (1 'a) (2 'b))                      ; @r{is an error that names 9 and (1 2)}
+(let ((n 0)) (dotimes (i 3) (setq n (+ n i))) n)  ; @r{gives 3}
+(labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))  ; @r{gives 120}
+(flet ((double (x) (* x 2))) (double 21))    ; @r{gives 42}
+(let ((c 0)) (prog1 (setq c 1) (setq c 2)))  ; @r{gives 1, and c is 2}
+@end example
+
+@deffn Function reduce function initial list
+Give @var{initial} folded by @var{function} over @var{list}, from the
+left.  @var{function} is called with the value so far and one element of
+@var{list}, for each element in the order of the list, and what it gives
+is the value so far; the value after the last element is the answer.
+With no element the answer is @var{initial}.  @var{function} is called
+as @code{funcall} calls it: a lambda or the name of a function.
+@var{list} must be a list; @code{nil} is not one.
+@end deffn
+
+@deffn Macro push item place
+Put @var{item} at the head of the variable @var{place} and give the new
+list.  @var{item} is evaluated once, before @var{place} is read.  A
+variable that holds @code{nil} takes its first value, as one that holds
+the empty list.  @var{place} must be the name of a bound variable.
+@end deffn
+
+@deffn Macro pop place
+Give the first element of the variable @var{place} and make
+@var{place} the rest of its list.  A variable that holds @code{nil}, or
+the empty list, gives @code{nil} and keeps its value.
+@end deffn
+
+@deffn Macro incf place @r{[}delta@r{]}
+Add @var{delta} to the variable @var{place}, 1 when @var{delta} is not
+written, and give the new value.  @var{place} is read before
+@var{delta} is evaluated.
+@end deffn
+
+@deffn Macro decf place @r{[}delta@r{]}
+Take @var{delta} from the variable @var{place}, 1 when @var{delta} is
+not written, and give the new value.  @var{place} is read before
+@var{delta} is evaluated.
+@end deffn
+
+@deffn Macro case key clause...
+Evaluate @var{key} once and give what the first clause whose keys hold
+it gives; @code{nil} when no clause holds it.  A clause is
+@code{(keys body...)}: @var{keys} is a list of values, or one value
+alone, and none of them is evaluated.  A clause is chosen when one of
+its keys is @code{equal} to the key.  A clause whose first element is
+@code{t} or @code{otherwise} is always chosen; an empty clause never
+is.  The last value of the body is given; a clause with no body gives
+@code{nil}.
+@end deffn
+
+@deffn Macro ecase key clause...
+As @code{case}, and an error when no clause holds the key.  The error
+names the key and the keys of the clauses.  A clause whose first
+element is @code{t} or @code{otherwise} is an error: it would hide the
+first one.
+@end deffn
+
+@deffn Macro dotimes (var count @r{[}result@r{]}) body...
+Evaluate the body with @var{var} bound to 0, 1, and so on while
+@var{var} is less than @var{count}, then give @var{result}, or
+@code{nil} when it is not written.  @var{count} is evaluated once,
+before the first turn.  @var{result} is evaluated with @var{var} bound
+to the value it has when the loop ends.  With a @var{count} of zero or
+less the body is not evaluated.
+@end deffn
+
+@deffn Macro labels ((name params body)...) body...
+Evaluate the body with each @var{name} bound to its function, and give
+the last value of the body.  Each function sees every @var{name} of the
+list, so they can call each other.  The names are bound in the body and
+in these functions only.
+@end deffn
+
+@deffn Macro flet ((name params body)...) body...
+Evaluate the body with each @var{name} bound to its function, and give
+the last value of the body.  Each function is made before the names are
+bound, so it does not see the other names of the list: a name called
+inside one of them is the one outside this @code{flet}.
+@end deffn
+
+@deffn Macro prog1 expression...
+Evaluate the expressions in their order and give the value of the
+first.
+@end deffn
+
+@deffn Macro prog2 first second expression...
+Evaluate the expressions in their order and give the value of the
+second.
+@end deffn
+
+The place of @code{push}, @code{pop}, @code{incf} and @code{decf} is a
+variable alone: @code{(car l)} is refused and the error says so.  A
+body of no expression gives @code{nil} in @code{dotimes}, @code{labels}
+and @code{flet}.  A loop has no name to leave: the block and the return
+of Common Lisp are not built.
+
+Common Lisp differs on the points that follow (measured on sbcl 2.5.2).
+Its @code{reduce} takes the list second and the initial value after
+@code{:initial-value}; here the three arguments are positional.  Its
+@code{case} compares with @code{eql}, so a string that is not the same
+object gives no match and @code{(case 1 (1.0 'float))} gives
+@code{nil}; here the comparison is @code{equal}.  A clause written
+@code{(nil body)} never matches there; here @code{nil} alone is the key
+@code{nil}.  It refuses a clause of @code{t} that is not the last one,
+and its @code{ecase} gives @code{t} for a key that never matches; here
+the first is chosen wherever it stands, and the second is refused.  Its
+@code{dotimes} takes an integer only and signals a type error for
+@code{2.5}; here the loop runs while the variable is less than the
+count.  Its @code{push} and @code{pop} take the car of a list as a
+place.  Its @code{ecase} signals @code{case-failure}; here the error is
+of the kind @code{RuntimeError}, and a handler of
+@code{condition-case} catches it as @code{error}.  A source of this
+dialect reads @code{(cons 1 nil)} as an error: @code{nil} is not a list,
+which is why @code{push} tests for @code{nil}.
+The positional @code{reduce}, the comparison with @code{equal}, a clause
+of @code{nil} that matches, a clause of @code{t} wherever it stands, the
+count of @code{dotimes} that is not an integer, the variable alone as a
+place, the names in the editor, and whether @code{(cons 1 nil)} makes a
+list are built and not decided.
+
 @node Macro System
 @chapter Macro System
 

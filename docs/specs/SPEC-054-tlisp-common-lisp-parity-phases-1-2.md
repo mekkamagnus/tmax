@@ -100,19 +100,23 @@ IMPORTANT: Execute every step in order, top to bottom.
 
 ### Step 4 — `reduce` stdlib builtin (Phase 2.1)
 
-- [ ] In `src/tlisp/stdlib.ts` `registerStdlibFunctions`, add `reduce` next to `mapcar`/`filter` (~198). Signature `(reduce fn init list)` — **positional**, NOT CL's keyword form. Accumulate `fn` left-to-right over `list` starting from `init`, using the existing `call(args[0]!, [acc, item])` pattern.
-- [ ] Validation: exactly 3 args, `args[0]` callable, `args[2]` a list; else throw with a message matching the `"reduce requires a function, initial value, and list"` style of neighbors.
-- [ ] Tests: `(reduce (lambda (a b) (+ a b)) 0 '(1 2 3))` → `6`; `(reduce (lambda (a b) (cons b a)) nil '(1 2 3))` → `(3 2 1)`; empty list returns `init`.
+- [x] In `src/tlisp/stdlib.ts` `registerStdlibFunctions`, add `reduce` next to `mapcar`/`filter` (~198). Signature `(reduce fn init list)` — **positional**, NOT CL's keyword form. Accumulate `fn` left-to-right over `list` starting from `init`, using the existing `call(args[0]!, [acc, item])` pattern.
+- [x] Validation: exactly 3 args, `args[0]` callable, `args[2]` a list; else throw with a message matching the `"reduce requires a function, initial value, and list"` style of neighbors.
+- [x] Tests: `(reduce (lambda (a b) (+ a b)) 0 '(1 2 3))` → `6`; `(reduce (lambda (a b) (cons b a)) nil '(1 2 3))` → `(3 2 1)`; empty list returns `init`.
+
+> Built by #437 (SPEC-437): `reduce` is a function written in T-Lisp in the library file, `src/tlisp/library.ts` (rule d of L1-ORDER.md holds over `src/tlisp/stdlib.ts` here). It takes exactly three arguments and refuses a list that is not a list; the function is called as `funcall` calls it, and one that is not callable makes the error of its call. The test whose initial value is `nil` is written with `(list)`: `(cons 1 nil)` is an error in T-Lisp. The tests are `test/unit/idioms-437.test.ts` (S-1, S-2).
 
 ### Step 5 — `push` / `pop` / `incf` / `decf` macros (Phase 2.2)
 
-- [ ] Register in `builtinsEnv` as macros (variable-place-only; RFC-016 restricts "place" to a symbol naming a variable).
+- [x] Register in `builtinsEnv` as macros (variable-place-only; RFC-016 restricts "place" to a symbol naming a variable).
   - `(incf x)` / `(incf x n)` → read `x`, add 1 or `n`, `(set! x …)`.
   - `(decf x)` / `(decf x n)` → same, subtract.
   - `(push x place)` → `(set! place (cons x place))`.
   - `(pop place)` → return `(car place)`, then `(set! place (cdr place))`.
-- [ ] Document in a comment that generalized `setf` places are Tier 4 / out of scope.
-- [ ] Tests: `(defvar c 0) (incf c) (incf c 5)` → `c` is `6`; `(defvar s nil) (push 1 s) (push 2 s)` → `(2 1)`; `(pop s)` returns `2` and leaves `s` as `(1)`.
+- [x] Document in a comment that generalized `setf` places are Tier 4 / out of scope.
+- [x] Tests: `(defvar c 0) (incf c) (incf c 5)` → `c` is `6`; `(defvar s nil) (push 1 s) (push 2 s)` → `(2 1)`; `(pop s)` returns `2` and leaves `s` as `(1)`.
+
+> Built by #437 (SPEC-437): the four are macros written in T-Lisp in `src/tlisp/library.ts`, bound in the environment of the builtins. `push` tests for `nil` before it conses, since `nil` is not a list in T-Lisp; a place that is not the name of a variable is refused by each of the four. The tests are `test/unit/idioms-437.test.ts` (S-3 to S-8).
 
 ### Step 6 — `format` subset builtin (Phase 2.3)
 
@@ -133,20 +137,26 @@ IMPORTANT: Execute every step in order, top to bottom.
 
 ### Step 7 — `case` / `ecase` macros (Phase 2.4)
 
-- [ ] Register in `builtinsEnv`. `(case key (vals form…) … (t form…))` — `vals` is a list of literal values matched against `key` by `equal`; `t` clause is the default. `(ecase key …)` — same, but signals `EvalError` if no clause matches and there is no `t` clause.
-- [ ] Implement as a macro that expands to a `cond` chain over `(equal key 'v)` tests, with the `t` clause as the fallback.
-- [ ] Tests: dispatch to the matching clause; `t` default fires when no match; `ecase` errors on no-match-without-default; a clause with a list of values matches any of them.
+- [x] Register in `builtinsEnv`. `(case key (vals form…) … (t form…))` — `vals` is a list of literal values matched against `key` by `equal`; `t` clause is the default. `(ecase key …)` — same, but signals `EvalError` if no clause matches and there is no `t` clause.
+- [x] Implement as a macro that expands to a `cond` chain over `(equal key 'v)` tests, with the `t` clause as the fallback.
+- [x] Tests: dispatch to the matching clause; `t` default fires when no match; `ecase` errors on no-match-without-default; a clause with a list of values matches any of them.
+
+> Built by #437 (SPEC-437): the two are macros written in T-Lisp in `src/tlisp/library.ts`. `case` expands to a `cond` chain over `(equal key 'v)` tests, with the clause of `t` as it stands in the source; `ecase` expands to a call of `case` whose last clause makes the error with `error`, an error of the kind `RuntimeError`. The tests are `test/unit/idioms-437.test.ts` (S-9 to S-12).
 
 ### Step 8 — `dotimes` macro (Phase 2.5)
 
-- [ ] Register in `builtinsEnv`. `(dotimes (var count [result]) body…)` — bind `var` from `0` to `count-1`, run body each iteration; optional `result` form evaluated and returned after the loop. Desugar to `while` + a counter (or a TS builtin loop if the macro desugaring is awkward — prefer macro per RFC-016).
-- [ ] Tests: `(dotimes (i 3) (push i acc))` accumulates `(2 1 0)`; `result` form returned; `count` of `0` runs zero times and returns the `result`/`nil`.
+- [x] Register in `builtinsEnv`. `(dotimes (var count [result]) body…)` — bind `var` from `0` to `count-1`, run body each iteration; optional `result` form evaluated and returned after the loop. Desugar to `while` + a counter (or a TS builtin loop if the macro desugaring is awkward — prefer macro per RFC-016).
+- [x] Tests: `(dotimes (i 3) (push i acc))` accumulates `(2 1 0)`; `result` form returned; `count` of `0` runs zero times and returns the `result`/`nil`.
+
+> Built by #437 (SPEC-437): the macro is written in T-Lisp in `src/tlisp/library.ts` and expands to a `let` and a `while` with a counter. The tests are `test/unit/idioms-437.test.ts` (S-13, S-14).
 
 ### Step 9 — `labels` / `flet` (Phase 2.6)
 
-- [ ] Register in `builtinsEnv`. `(labels ((name (params) body…) …) body…)` — mutually recursive local functions (bindings see each other). `(flet ((name (params) body…) …) body…)` — non-recursive (bindings do not see each other).
-- [ ] RFC-016 allows either an evaluator special form or a macro. Prefer a macro implemented via `let` + `set!` of function values if the environment supports the needed indirection; only add an evaluator special form if a macro cannot express mutual recursion. Document the choice in a comment.
-- [ ] Tests: `labels` with two mutually-recursive functions computes correctly (e.g., a tiny even?/odd? pair); `flet` binding shadows a global and does **not** see its sibling binding.
+- [x] Register in `builtinsEnv`. `(labels ((name (params) body…) …) body…)` — mutually recursive local functions (bindings see each other). `(flet ((name (params) body…) …) body…)` — non-recursive (bindings do not see each other).
+- [x] RFC-016 allows either an evaluator special form or a macro. Prefer a macro implemented via `let` + `set!` of function values if the environment supports the needed indirection; only add an evaluator special form if a macro cannot express mutual recursion. Document the choice in a comment.
+- [x] Tests: `labels` with two mutually-recursive functions computes correctly (e.g., a tiny even?/odd? pair); `flet` binding shadows a global and does **not** see its sibling binding.
+
+> Built by #437 (SPEC-437): the two are macros written in T-Lisp in `src/tlisp/library.ts`, implemented with `let` and `set!` of function values; the evaluator has no new special form. The tests are `test/unit/idioms-437.test.ts` (S-15 to S-17).
 
 ### Step 10 — `gensym` + `macroexpand` (Phase 2.7)
 
@@ -156,8 +166,10 @@ IMPORTANT: Execute every step in order, top to bottom.
 
 ### Step 11 — `prog1` / `prog2` macros (Phase 2.8)
 
-- [ ] Register in `builtinsEnv`. `(prog1 first rest…)` → evaluate all, return the first's value. `(prog2 first second rest…)` → evaluate all, return the second's value. Trivial desugar to `let` + `progn`.
-- [ ] Tests: return value and side-effect ordering.
+- [x] Register in `builtinsEnv`. `(prog1 first rest…)` → evaluate all, return the first's value. `(prog2 first second rest…)` → evaluate all, return the second's value. Trivial desugar to `let` + `progn`.
+- [x] Tests: return value and side-effect ordering.
+
+> Built by #437 (SPEC-437): the two are macros written in T-Lisp in `src/tlisp/library.ts`. The tests are `test/unit/idioms-437.test.ts` (S-18, S-19).
 
 ### Step 12 — Validation
 
