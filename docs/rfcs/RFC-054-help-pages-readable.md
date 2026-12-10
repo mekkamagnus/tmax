@@ -33,7 +33,9 @@ The page of `SPC h m` got **3 of 10** for readability and **3 of 10** on the com
 - At the edge of the window a line is cut with `...`, and the rest of that line is lost.
 - The reader of a docstring takes a backslash out twice, so one sentence lost its key.
 
-The design has seven parts: a mode page with one row for each key that acts in the buffer, by mode; five faces on every help page; rules for the text of a description, held by a test and a reader, and the repair of that reader; one spelling for a key; no text lost at the edge of the window; the same on the other pages; a search in a help page.
+The counts of the captures in this summary use N-text and N-page (section 8). The two grades are judgements that were written down.
+
+The design has seven parts: with one row for each key that acts in the buffer, by mode; five faces on every help page; rules for the text of a description, held by a test and a reader, and the repair of that reader; one spelling for a key; no text lost at the edge of the window; the same on the other pages; a search in a help page.
 
 ## 1. What is wrong today
 
@@ -81,7 +83,7 @@ On every page the docstring under the title, the keys and the line of the module
 | A file of TypeScript | "(handled by macro-dispatch-record in normal-handler.ts)" | 1 line |
 | A note on a sync stub | "read-string is a sync stub" | 2 lines |
 | A known limitation with a call to make by hand | "Known limitation: if the SetDescribeKeyPending next-key dispatch is not yet wired end-to-end, drive (describe-key "j") directly via eval" | 2 lines, under `SPC h k` and under `C-h k` |
-| A line that says where a command is bound | "Bound to RET in help-mode.", "Bound to SPC h f. M-x discoverable via this docstring." | 20 lines on the mode page; 44 lines in 8 files on `main` for `Bound to`, 36 in 8 for `Bound to` and a key, 10 lines in 3 files for the line on M-x |
+| A line that says where a command is bound | "Bound to RET in help-mode.", "Bound to SPC h f. M-x discoverable via this docstring." | 20 lines on the mode page; 44 lines in 8 files on `main` for `Bound to`, 36 in 8 for `Bound to` and a key, 10 lines in 3 files for the line on M-x (N-pattern, section 8) |
 | A description under another key | `C-h f  →  [(describe-function-at-point)]  ; … Bound to SPC h f.` | on the mode page |
 | A form in the place of a command | `[(vim-delete-char (vim-count-consume 1))]` | 107 rows |
 | The value a command returns | "Returns the buried name." | 12 lines |
@@ -142,7 +144,7 @@ The proposal keeps the description beside the key and a heading that names the s
 | 1.3: one key with several names; `SPC` as a blank | 3.4 (R6) |
 | 1.3: the backslash taken out twice | 3.4 (the repair of the reader) |
 | 1.4: text lost at the edge of the window | 3.5 |
-| 1.5: the docstring and the module on the page more than once | 3.6 |
+| 1.5: the docstring and the module on the page more than once | 3.6; checked by M10 |
 | 1.5: `RET` in the docstring and `Enter` in the list | 3.4 (R3, R6) |
 
 Each weakness named in section 1 has an answer in the design (section 3) and a way to be checked (section 4). A weakness that the design does not answer would be named here as an exclusion: there is none.
@@ -272,6 +274,8 @@ In a help buffer, `/` asks for a word and keeps the rows that hold it. A second 
 
 ## 4. How each part is checked
 
+The counts of M1, M3 and M7 that are written again use N-text (section 8).
+
 | # | Measure | What it reads | Today | Done when |
 |---|---|---|---|---|
 | M1 | The keys of a help buffer on its mode page | the text of the page | 259 distinct keys on 292 rows | each key that acts on one row; the nine keys of help mode on the first nine rows of its list |
@@ -283,6 +287,7 @@ In a help buffer, `/` asks for a word and keeps the rows that hold it. A second 
 | M7 | The lines of the mode page of a help buffer | the text of the page | 475 | under 80 |
 | M8 | The search | a test that drives the keys through a real client | none | `/` and a word keep the rows that hold it; a second `/` shows every row |
 | M9 | The backslash of a key in a docstring | a test | `C- ` on the page | the text of the help keeps the backslash of the key of `shell-start` |
+| M10 | A repeat on the page of a function | the whole text of the page of `help-follow`, definition included | the docstring is on the page twice and the module three times | the docstring once, under the title: its copy in the definition that is shown is left out; the module once, in the line of the signature |
 
 Each measure keeps what it reads on a private editor, behind the guard: a capture, the result of a test, or the written decisions of a reader.
 
@@ -327,7 +332,7 @@ The six other decisions (1, 4, 7, 8, 9, 10) are not touched. When a section of t
 - **A key that depends on a state:** a key of the operator-pending state is not in the four levels. The page names the states it does not list.
 - **The docstrings of the user** in `init.tlisp`: the test of 3.4 reads the editor, not the files, and says which docstring breaks a rule without changing it.
 - **A test through a real client under the load of the suite** can lose a typed key (#426, #427, #428, #429). The test of the search (M8) is read alone and in the suite.
-- **A page written again at each width** costs at each change of the width of the window. The page of a variable does it today for one value.
+- **A page written again at each width** costs work each time the window changes its width. Today the page of a variable fits its value when the page is composed or toggled: `help-variable-page-fit` composes it again to take the width of the gutter into account. To write a page again when the window changes its width is new work, proposed by section 3.5.
 
 **Open (proposals, until the user decides)**
 
