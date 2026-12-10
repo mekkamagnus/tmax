@@ -161,9 +161,12 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
       expect(codesAt(page[first + 2]!, 10)).toContain(STRING);
       expect(codesAt(page[first + 3]!, 10)).toContain(STRING);
       expect(codesAt(page[first + 4]!, 10)).toContain(STRING);
-      // the ninth line: symbol-at-point is called
-      expect(line(editor, first + 8)).toBe("    (let ((name (symbol-at-point)))");
-      expect(codesAt(page[first + 8]!, 17)).toContain(FUNCTION);
+      // the ninth line: symbol-at-point is called (since SPEC-445, #445, inside a name in brackets the whole
+      // name is followed first: the line reads it with help-bracket-name-at-cursor)
+      expect(line(editor, first + 8)).toBe("    (let ((name (or (help-bracket-name-at-cursor) (symbol-at-point))))");
+      const called = line(editor, first + 8)!.indexOf("symbol-at-point"); // the column is read from the line, not counted
+      expect(called).toBeGreaterThan(0);
+      expect(codesAt(page[first + 8]!, called)).toContain(FUNCTION);
       // the lines around the definition: the line of Source (its title bold and its path blue by their faces, SPEC-426), the blank
       // under it, the blank before the next section and the title of that section (the path is blue by its face, and `function` is blue too: only a string or a
       // keyword tells a token here)

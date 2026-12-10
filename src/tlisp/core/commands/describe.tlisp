@@ -1094,6 +1094,11 @@ of the page of a mode, a bracket around words in a description."
     t
     nil))
 
+;; Inside a name in brackets help-follow follows the whole name (a name of
+;; several modules is one name: the word at the cursor would be its first
+;; part). The comment stands above the definition: the page of a function
+;; shows the definition as it is written, and two lines of comment in the body
+;; would be on that page.
 (defun help-follow ()
   "Describe the symbol at point in *Help* and push onto history. On the page
 of a mode, only a name in brackets is followed: a cell that is no link (the
@@ -1102,8 +1107,6 @@ Bound to RET in help-mode."
   (interactive)
   (if (and help-page-mode (not (help-cursor-in-brackets-p)))
     (message "Nothing to open here: Enter follows a name in brackets")
-    ;; inside a name in brackets the whole name is followed (a name of several
-    ;; modules is one name: the word at the cursor would be its first part)
     (let ((name (or (help-bracket-name-at-cursor) (symbol-at-point))))
       (if (or (nilp name) (string= name ""))
         (message "No symbol at cursor")
