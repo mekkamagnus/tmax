@@ -87,14 +87,20 @@ const LEVELS = `(progn
   ;; sequences that go on with Escape or with C-g: the minor mode holds them, no press reaches them
   (keymap-set-key (keymap-named "t445mm-map") "w Escape" "(t445-minor-h)")
   (keymap-set-key (keymap-named "t445mm-map") "w C-g" "(t445-minor-h)")
-  ;; a name of several modules (one name in brackets), and a description with a bracket around words
-  (defun t445-bracket-words () "Press [x y] to go. A second sentence." nil)
+  ;; a name of several modules (one name in brackets), and a description with a bracket around words and a notation
+  (defun t445-bracket-words () "Press [x y] or [...] to go. A second sentence." nil)
   (keymap-set-key (keymap-named "t445mm-map") "b" "(t445/namespaced/t445-ns)")
   (keymap-set-key (keymap-named "t445mm-map") "v" "(t445-bracket-words)")
-  ;; actions with a line break and with a tab inside their parentheses, and a name with a question mark
+  ;; a command whose name ends with a question mark, defined: its page has its docstring
+  (defun t445-ok? () "The question-mark command. A second sentence." nil)
+  (keymap-set-key (keymap-named "t445mm-map") "p" "(t445-ok?)")
+  ;; actions with a line break, a tab, a carriage return and a no-break space inside their parentheses (the whitespace
+  ;; of the reader), and an action whose name has a point: no symbol, so no command name
   (keymap-set-key (keymap-named "t445mm-map") "o" (concat "(message" "\n" "x)"))
   (keymap-set-key (keymap-named "t445mm-map") "c" (concat "(message" "\t" "x)"))
-  (keymap-set-key (keymap-named "t445mm-map") "p" "(t445/ok?)")
+  (keymap-set-key (keymap-named "t445mm-map") "r" (concat "(message" "\r" "x)"))
+  (keymap-set-key (keymap-named "t445mm-map") "z" (concat "(message" "\u00a0" "x)"))
+  (keymap-set-key (keymap-named "t445mm-map") "d" "(t445.not-a-symbol)")
   ;; keys with a bracket beside the name in brackets of the row
   (keymap-set-key (keymap-named "t445mm-map") "w [" "(t445-minor-h)")
   (keymap-set-key (keymap-named "t445mm-map") "w ]" "(t445-minor-h)")
@@ -257,7 +263,8 @@ function thePage(ed: Editor): Page {
 const nameColumn = (answer: Answer): string => {
   if (answer[2] === "prefix") return "Prefix";
   const cell = /^(\([^\s()]+\))$/.exec(answer[3] ?? "");
-  return cell ? `[${cell[1]!.slice(1, -1)}]` : "Unnamed action";
+  const name = cell?.[1]!.slice(1, -1) ?? "";
+  return /^[a-zA-Z_+\-*/=<>!?&#:][a-zA-Z0-9_+\-*/=<>!?&#:]*$/.test(name) ? `[${name}]` : "Unnamed action"; // a command name is a symbol
 };
 /** The heading of the list of a level, as the page writes it. */
 const headingOf = (ed: Editor, answer: Answer): string => {
@@ -711,10 +718,16 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect(pick(row("SPC h"))).toEqual({ key: "SPC h", name: "Prefix", description: "-" });
     // an action with a line break or with a tab inside its parentheses is no named command: the row says
     // `Unnamed action`, and the page stays one line a row (the keymap holds the action as it was given)
-    for (const [key, action] of [["o", "(message\nx)"], ["c", "(message\tx)"]] as const) {
-      expect({ key, action: resolve(ed, key)?.[3] }).toEqual({ key, action });
-      expect(pick(row(key))).toEqual({ key, name: "Unnamed action", description: "-" });
+    // the whitespace of the reader: a space is that of a form with arguments; a line break, a tab, a carriage return
+    // and a no-break space are the other members of the class (each built from the character itself)
+    for (const [key, action] of [["o", "(message\nx)"], ["c", "(message\tx)"], ["r", "(message\rx)"], ["z", "(message\u00a0x)"]] as const) {
+      expect({ key, held: resolve(ed, key)?.[3] }).toEqual({ key, held: action });
+      expect({ key, row: pick(row(key)) }).toEqual({ key, row: { key, name: "Unnamed action", description: "-" } });
     }
+    expect(String(ev(ed, `(${K}/keymap-ref-own (keymap-named "t445mm-map") "z")`)).includes("\u00a0")).toBe(true); // the witness: the no-break space is in the keymap
+    // a command name is a symbol: an action whose name has a point is no named command (the page invents no name)
+    expect(resolve(ed, "d")?.[3]).toBe("(t445.not-a-symbol)");
+    expect(pick(row("d"))).toEqual({ key: "d", name: "Unnamed action", description: "-" });
     // no form is shown: not as a row of the old page, and not the action of a row without a name
     const textOfPage = String(ev(ed, `(${D}/help-mode-text)`));
     expect(textOfPage.includes("→  [")).toBe(false);
@@ -823,7 +836,28 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect(await enterAt(minor, page[minor]!.indexOf("t445mm") + 1)).toEqual({ status: NOTHING, first: "Mode: markdown", buffer: "*Help*" });
   });
 
-  for (const [key, NS] of [["b", "[t445/namespaced/t445-ns]"], ["p", "[t445/ok?]"]] as const) {
+  /** A name as the reader of T-Lisp reads a symbol: the same rule as the tokenizer (a letter or one of the
+   *  characters of a symbol, then those or a digit). This oracle does not go through the code under test.
+   *  (`nameColumn` has the same rule, written once more: each row of the page is checked against it.)
+   *  The symbols in brackets of a line of a page, with the column of their first letter. */
+  const SYMBOL = /^[a-zA-Z_+\-*/=<>!?&#:][a-zA-Z0-9_+\-*/=<>!?&#:]*$/;
+  const symbolsInBrackets = (line: string): { name: string; column: number }[] =>
+    [...line.matchAll(/\[([^\[\]]+)\]/g)].filter((m) => SYMBOL.test(m[1]!)).map((m) => ({ name: m[1]!, column: m.index! + 1 }));
+  /** Every position Tab stops at, from the top of the page, until the page says there is no next reference. */
+  const tabWalk = async (editor: Editor): Promise<{ line: number; column: number }[]> => {
+    const stops: { line: number; column: number }[] = [];
+    executeTlisp(editor, "(cursor-move 0 0)");
+    for (let n = 0; n < 800; n++) {
+      executeTlisp(editor, '(editor-set-status "")');
+      await editor.handleKey("Tab");
+      if ((editor.getState().statusMessage ?? "").includes("No next reference")) break;
+      const at = { line: Number(ev(editor, "(cursor-line)")), column: Number(ev(editor, "(cursor-column)")) };
+      if (stops.some((seen) => seen.line === at.line && seen.column === at.column)) break; // a stop seen twice: the walk ends
+      stops.push(at);
+    }
+    return stops;
+  };
+  for (const [key, NS] of [["b", "[t445/namespaced/t445-ns]"], ["p", "[t445-ok?]"]] as const) {
   test(`C6 the name in brackets on the row of the key ${key} (${NS}) is a link as the others: followed whole by Enter, with the colour of a link, reached by Tab, among the references; a bracket around words in a description is no link`, async () => {
     const ed = await open("markdown, a minor mode and a keymap of the buffer");
     executeTlisp(ed, `(${D}/describe-mode)`);
@@ -831,7 +865,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect(page[0]).toBe("Mode: markdown");
     const NAME = NS.slice(1, -1);
     const line = page.findIndex((l) => l.startsWith(`  ${key} `) && l.includes(NS));
-    expect({ line, row: line >= 0 ? page[line] : null }).toEqual({ line, row: expect.stringMatching(new RegExp(`^  ${key} +\\${NS[0]}${NAME.replace("?", "\\?")}\\${NS.at(-1)} {4}-$`)) }); // the witness: the row, with the whole name in brackets
+    expect({ line, row: line >= 0 ? page[line] : null }).toEqual({ line, row: expect.stringMatching(new RegExp(`^  ${key} +\\${NS[0]}${NAME.replace("?", "\\?")}\\${NS.at(-1)} {4}`)) }); // the witness: the row, with the whole name in brackets
     const NOTHING = "Nothing to open here: Enter follows a name in brackets";
     /** Enter with the cursor on LINE at COLUMN; a page that opens is left with l, and the page of the mode is back. */
     const enterAt = async (at: number, column: number): Promise<{ status: string; first: string }> => {
@@ -852,19 +886,31 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect({ line: ev(ed, "(cursor-line)"), column: ev(ed, "(cursor-column)"), at: page[line]!.indexOf(NS) + 1 }).toEqual({ line, column: page[line]!.indexOf(NS) + 1, at: page[line]!.indexOf(NS) + 1 });
     const followed = await enterAt(line, page[line]!.indexOf(NS) + 1);
     expect(followed.first).toBe(`Function: ${NAME}`);
+    // a command that exists opens its page with its docstring (the witness that a page was opened, not only named)
+    if (key === "p") {
+      executeTlisp(ed, `(cursor-move ${line} ${page[line]!.indexOf(NS) + 1})`);
+      await ed.handleKey("Enter");
+      // (the signature line is as the page of a function writes it: help-linkify brackets the names that hold a dash)
+      expect(text(ed).split("\n").slice(0, 5)).toEqual(["Function: t445-ok?", "", "t445-ok? ()", "", "The question-mark command. A second sentence."]);
+      for (let n = 0; n < 6 && text(ed).split("\n")[0] !== "Mode: markdown"; n++) await ed.handleKey("l"); // the page of the mode again
+      expect(text(ed)).toBe(page.join("\n"));
+    }
     expect((await enterAt(line, page[line]!.indexOf(NS) + NS.length - 1)).first).toBe(`Function: ${NAME}`); // on the closing bracket too
     // a bracket around words in a description is no name: not followed, not a reference
-    const words = page.findIndex((l) => l.startsWith("  v ") && l.includes("Press [x y] to go."));
-    expect(words >= 0).toBe(true); // the witness: the description with its bracket, on its row
+    const words = page.findIndex((l) => l.startsWith("  v ") && l.includes("Press [x y] or [...] to go."));
+    expect(words >= 0).toBe(true); // the witness: the description with its brackets, on its row
     const bracket = page[words]!.indexOf("[x y]");
     for (const column of [bracket, bracket + 1, bracket + 3, bracket + 4]) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" }); // its opening bracket, x, y, its closing bracket
-    // and Tab does not stop inside it: from the line above that row, Tab goes to the next reference, which is not a cell of "[x y]"
-    executeTlisp(ed, `(cursor-move ${words - 1} 0)`);
-    await ed.handleKey("Tab");
-    const next = { line: Number(ev(ed, "(cursor-line)")), column: Number(ev(ed, "(cursor-column)")) };
-    const inside = next.line === words && next.column > bracket && next.column <= bracket + 4;
-    expect({ next, inside }).toEqual({ next, inside: false });
-    expect(next.line).toBeGreaterThanOrEqual(words); // Tab went on: the witness that the key was taken
+    // the notation [...] of the same description is no name either
+    const dots = page[words]!.indexOf("[...]");
+    for (const column of [dots, dots + 1, dots + 4]) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" });
+    // the references of the page are exactly the symbols in brackets of its text: a walk of Tab from the top stops
+    // at the first letter of each and nowhere else (so in no cell of "[x y]" or of "[...]")
+    // Tab goes to the next reference by LINE (help-find-next-ref): one stop a line, at its first name
+    const expected = page.flatMap((l, n) => { const first = symbolsInBrackets(l)[0]; return first ? [{ line: n, column: first.column }] : []; });
+    expect(expected.length).toBeGreaterThan(50); // the witness: the page has its rows
+    expect(await tabWalk(ed)).toEqual(expected);
+    expect(text(ed)).toBe(page.join("\n")); // the walk changed nothing
     expect((await enterAt(words, page[words]!.indexOf("[t445-bracket-words]") + 1)).first).toBe("Function: t445-bracket-words"); // the name of the command of that row is a link
     // the editor's own keymaps: SPC g runs a command of several modules
     const own = await open("fundamental");
@@ -880,6 +926,22 @@ describe("SPEC-445 M1 and D2: a row", () => {
     expect(text(own).split("\n").slice(0, 3)).toEqual(["Function: stagehand-status", "", "[stagehand-status] () — from module stagehand/status"]);
     expect(text(own)).not.toContain("is not defined");
     for (const part of ["stagehand", "stagehand/status"]) expect(String(ev(own, `(${D}/help-function-text "${part}")`))).toContain("is not defined.");
+    // the references of the editor's own page too are the symbols in brackets of its text
+    const ownExpected = ownPage.flatMap((l, n) => { const first = symbolsInBrackets(l)[0]; return first ? [{ line: n, column: first.column }] : []; });
+    executeTlisp(own, "(cursor-move 0 0)");
+    for (let n = 0; n < 4 && String(ev(own, "(buffer-current)")) === "*Help*" && text(own).split("\n")[0] !== "Mode: fundamental"; n++) await own.handleKey("l");
+    expect(text(own).split("\n")[0]).toBe("Mode: fundamental");
+    expect(await tabWalk(own)).toEqual(ownExpected);
+    // a notation between brackets is no name: the example of browse-url says [...]; it has no face of a link there
+    const example = await open("fundamental");
+    executeTlisp(example, `(${D}/describe-function "browse-url")`);
+    const examplePage = text(example).split("\n");
+    const exampleLine = examplePage.findIndex((l) => l.includes("[...]"));
+    expect(exampleLine >= 0).toBe(true); // the witness: the notation is on the page of the editor's own help
+    const exampleSpans = ((example.getState() as { faceSpans?: Record<number, { start: number; end: number; face?: string }[]> }).faceSpans ?? {})[exampleLine] ?? [];
+    const notationAt = examplePage[exampleLine]!.indexOf("[...]");
+    expect(exampleSpans.filter((span) => span.face === "help-link" && span.start < notationAt + 5 && span.end > notationAt)).toEqual([]);
+    expect((await tabWalk(example)).some((stop) => stop.line === exampleLine && stop.column > notationAt && stop.column <= notationAt + 5)).toBe(false);
   });
   }
 

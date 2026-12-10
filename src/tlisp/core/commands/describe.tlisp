@@ -478,21 +478,29 @@ the text (the rule of the sentence commands, delete-ops.ts)."
   "SENTENCE when it says something, and a dash when it is nil or empty."
   (if (and sentence (not (string= sentence ""))) sentence "-"))
 
+(defun help-symbol-name-p (text)
+  "t when TEXT is a name the reader of T-Lisp reads as one symbol (the rule
+of the tokenizer): it begins with a letter or one of _ + - * / = < > ! ? & # :,
+and every other character is one of those or a digit. A whitespace, a
+parenthesis, a bracket, a point or a quote makes it no symbol: a form with
+arguments, an action cut by a line break or a carriage return, and a notation
+between brackets such as [...] are no command names. An empty text is no name."
+  (let ((found (string-match-spans-all "^[a-zA-Z_+*/=<>!?&#:-][a-zA-Z0-9_+*/=<>!?&#:-]*$" text)))
+    ;; `length`, not the list itself: the matches of a pattern that matches nothing are an empty list, which is truthy
+    (if (hashmap-get found "ok")
+      (> (length (hashmap-get found "matches")) 0)
+      nil)))
+
 (defun help-command-name (action)
-  "The name of the command when ACTION is one command cell, `(name)'; nil for
-any other action (a form, a call with arguments). Inside the parentheses no
-character of Lisp is a name: no parenthesis and no whitespace, a space, a tab
-or a line break (an action with a line break would cut a row of the page in
-two). The page invents no name."
+  "The name of the command when ACTION is one command cell, `(name)', and NAME
+is a symbol (help-symbol-name-p); nil for any other action: a form, a call
+with arguments, an action with a whitespace inside the parentheses (one with a
+line break would cut a row of the page in two). The page invents no name."
   (if (> (length action) 2)
     (let ((inner (substring action 1 (- (length action) 1))))
       (if (and (string-prefix-p "(" action)
                (string-suffix-p ")" action)
-               (not (string-contains-p "(" inner))
-               (not (string-contains-p ")" inner))
-               (not (string-contains-p " " inner))
-               (not (string-contains-p "\\t" inner))
-               (not (string-contains-p "\\n" inner)))
+               (help-symbol-name-p inner))
         inner
         nil))
     nil))
@@ -1006,9 +1014,10 @@ the line of Source and of the definition.")
 
 (defun help-scan-page-references ()
   "The names in brackets of the current buffer, each (LINE NAME), from the
-first line: the names help-bracket-names reads, those Enter follows. The
-primitive help-scan-references reads letters, a digit, a dash and a slash
-only: a name with another character (ok?, hashmapp!) was reached by no key."
+first line: the names help-bracket-names reads, those Enter follows. Before,
+the page read the primitive help-scan-references, which knows a letter, digits
+and a dash only: a name with a slash or a question mark had no reference here,
+so it had no face of a link and Tab did not reach it."
   (help-scan-page-references-from 0 (buffer-line-count) (list)))
 
 (defun help-scan-page-references-from (line count refs)
@@ -1077,21 +1086,21 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
 (defun help-bracket-names (text)
   "The names in brackets on TEXT (a line of a page), each (START END NAME): the
 text between an opening bracket and the first closing bracket after it is a
-name when help-command-name accepts it (no space, no parenthesis), as it
-accepts the name of the command of a row of the page of a mode; a name of
-several modules is one name (stagehand/status/stagehand-status). START is the
-cell of the opening bracket, END the cell after the closing bracket. The
-brackets of the keys `[` and `]' of a row and a bracket around words are no
-name."
+name when it is a symbol (help-symbol-name-p: the rule that gives the command
+of a row of the page of a mode its name); a name of several modules is one
+name (stagehand/status/stagehand-status). START is the cell of the opening
+bracket, END the cell after the closing bracket. The brackets of the keys `[` and
+']' of a row, a bracket around words and a notation such as [...] are no name."
   ;; four backslashes in the source make the one of the pattern: the reader reads a backslash twice
   (let ((found (string-match-spans-all "\\\\[[^[() ]+?\\\\]" text))
         (names (list)))
     (if (hashmap-get found "ok")
       (dolist (span (hashmap-get found "matches"))
-        ;; the name is what stands between the brackets: help-command-name reads it as the action `(name)'
-        (let ((name (help-command-name (concat "(" (substring text (+ (hashmap-get span "start") 1) (- (hashmap-get span "end") 1)) ")"))))
-          (if name
-            (setq names (cons (list (hashmap-get span "start") (hashmap-get span "end") name) names))))))
+        ;; the name is what stands between the brackets, when it is a symbol
+        (let ((inner (substring text (+ (hashmap-get span "start") 1) (- (hashmap-get span "end") 1))))
+          (let ((name (if (help-symbol-name-p inner) inner nil)))
+            (if name
+              (setq names (cons (list (hashmap-get span "start") (hashmap-get span "end") name) names)))))))
     (reverse names)))
 
 (defun help-bracket-name-at-cursor ()
@@ -1109,7 +1118,7 @@ its opening bracket, up to its closing bracket), or nil."
   "t when the cursor is on a name in brackets on its line: inside one of the
 names help-bracket-names reads, from its first letter to its closing bracket.
 A bracket that is not around a name is no link: the keys `[` and `]' of a row
-of the page of a mode, a bracket around words in a description."
+of the page of a mode, a bracket around words in a description, a notation."
   (if (help-bracket-name-at-cursor)
     t
     nil))
