@@ -2,7 +2,7 @@
   (export describe-to-help
           help-function-text help-variable-text help-key-text help-mode-text
           apropos-text apropos-documentation-text helpgrep-text documentation
-          describe-function describe-mode describe-variable describe-key describe-function-at-point describe-variable-at-point describe-key-at-point describe-binding-line apropos apropos-documentation apropos-run apropos-documentation-run cheatsheet helpgrep helpgrep-run helpgrep-jump help-follow help-next-ref help-prev-ref help-back help-forward help-bury help-detect-references help-history-push describe-function-table describe-variable-table info info-next info-prev info-up info-top info-bury info-menu info-goto-node info--render-node info--menu-accept
+          describe-function describe-mode describe-variable describe-key describe-function-at-point describe-variable-at-point describe-key-at-point apropos apropos-documentation apropos-run apropos-documentation-run cheatsheet helpgrep helpgrep-run helpgrep-jump help-follow help-next-ref help-prev-ref help-back help-forward help-bury help-detect-references help-history-push describe-function-table describe-variable-table info info-next info-prev info-up info-top info-bury info-menu info-goto-node info--render-node info--menu-accept
           info-tlisp info-manual-nodes info-menu-links info-menu-table info-node-table info--goto-accept
           info-manual-name info-history-length
           info-follow info-follow-target info-line-target info-back info-forward info-open-manual info--show
@@ -39,7 +39,7 @@ new origin. nil until help was opened from another buffer.")
 session was opened (#375): q puts it back.")
 
 ;; ── Shared renderer ───────────────────────────────────────────────────
-(defun describe-to-help (title body &optional variable function source lines)
+(defun describe-to-help (title body &optional variable function source lines mode)
   "Render TITLE + BODY into the reusable *Help* buffer in help-mode (read-only,
 cross-references, history). Creates *Help* if absent and clears it on each call.
 VARIABLE is the name of the variable the page describes when it is the page of
@@ -48,7 +48,9 @@ whose page it is when it is the page of one: the key s needs it. SOURCE is
 what help-definition-source answered for that function when the page was
 written from it: the key s opens it. LINES is the first and the last line of
 the definition on the page, counted when the page was composed: those lines
-get no face and hold no reference. Returns the buffer name. Used by every describe-* command so the
+get no face and hold no reference. MODE is what help-page-mode holds when the
+page is the page of a mode (#445): the key v of the help mode needs it.
+Returns the buffer name. Used by every describe-* command so the
 surface is consistent."
   (progn
     ;; #375: remember where this help session was opened from. A page opened
@@ -57,8 +59,9 @@ surface is consistent."
       (setq help-return-id (buffer-id))
       (setq help-return-cursor (list (cursor-line) (cursor-column))))
     ;; Push current page onto help history before rendering the new one.
-    (help-history-push title body variable function source lines)
+    (help-history-push title body variable function source lines mode)
     (setq help-page-variable variable)
+    (setq help-page-mode mode)
     (setq help-page-function function)
     (setq help-page-source source)
     (setq help-page-lines lines)
@@ -94,16 +97,17 @@ surface is consistent."
   "Return the text of a page of the help: TITLE, an empty line, BODY."
   (concat title "\n\n" body))
 
-(defun help-show-text (text &optional variable function source lines)
+(defun help-show-text (text &optional variable function source lines mode)
   "Show TEXT in the *Help* buffer. TEXT is what the function of a tool that
 returns a text answers (for example `help-function-text`): the page a person
 reads and the text a program reads are one composition. VARIABLE is the name of
 the variable the page describes when it is the page of one; FUNCTION the name of
 the function whose page it is when it is the page of one, SOURCE what
 help-definition-source answered for it, and LINES the first and the last line
-of the definition on the page."
+of the definition on the page, and MODE the page of a mode for the key v
+(#445)."
   (let ((parts (string-split text "\n\n")))
-    (describe-to-help (nth 0 parts) (string-join "\n\n" (cdr parts)) variable function source lines)))
+    (describe-to-help (nth 0 parts) (string-join "\n\n" (cdr parts)) variable function source lines mode)))
 
 ;; ── the faces of the page (SPEC-423) ───────────────────────────────────
 ;; A page sets its faces each time it is written: the title of the page (its first line)
@@ -441,48 +445,268 @@ Bound to SPC h f. M-x discoverable via this docstring."
     "describe-function-history"
     "describe-function"))
 
-;; ── describe-mode ─────────────────────────────────────────────────────
-(defun describe-binding-line (binding)
-  "Format one describe-mode binding entry [key command mode docstring] into a
-readable line for *Help*."
-  (let ((key (nth 0 binding))
-        (command (nth 1 binding))
-        (doc (nth 3 binding)))
-    (concat
-      key "  →  [" command "]"
-      (if (or (nilp doc) (string= doc "No documentation available"))
-        ""
-        (concat "  ; " doc)))))
+;; ── the page of the mode (#445; RFC-054, 3.1) ──────────────────────────
+;; One row for each key that acts in the buffer, by level. The rows are what
+;; key-binding-resolve answers (keymaps.tlisp), the ONE function the normal
+;; handler asks. Before #445 the page held every binding of the state of the
+;; editor, from every major mode, and a raw form where a binding had no
+;; description (RFC-054, 1.1).
+(defvar help-page-mode nil
+  "The page of a mode that is shown in *Help*: (MAJOR SHOWN), where MAJOR is
+the major mode of the page, SHOWN t while the keys of the other major modes are
+on the page and nil while they are hidden; nil for every other page. The key v
+of the help mode reads it (RFC-054, 3.1; the decision of the user: one count,
+v shows them).")
+(defvar help-others-title "Keys of other modes that do not act here: "
+  "The start of the last line of the page of a mode: the number of the keys of
+the other major modes, and what v does with them.")
 
-(defun help-mode-text (&optional mode)
-  "Return the text of the page of the editor mode MODE (the current one when
-none is given): the major mode of the buffer, the editor mode, and each key
-bound in that editor mode with its command and docstring. The text is what
-`describe-mode` shows in *Help*. Changes no buffer, no mode and no cursor."
-  (let ((result (describe-mode-data (or mode (editor-mode)))))
-    (let ((editor (hashmap-get result "editor-mode"))
-          (major (hashmap-get result "major-mode"))
-          (bindings (hashmap-get result "bindings")))
-      (let ((desc (major-mode-description major)))
-        (help-page-text
-          (concat "Mode: " editor)
-          (concat
-            "Major mode: " major
-            (if (string= desc "") "" (concat " — " desc))
-            "\n"
-            "Editor mode: " editor "\n\n"
-            "Key bindings:\n"
-            ;; #253: string-join the mapcar result (the codebase idiom — concat
-            ;; alone stringifies the LIST as [object Object],[object Object],…).
-            (string-join "\n" (mapcar "describe-binding-line" bindings))))))))
+(defun help-first-sentence (text)
+  "The first sentence of TEXT, or nil when TEXT is nil or empty: the lines
+are joined by one space, and the sentence ends at the first full stop,
+question mark or exclamation mark that is followed by a space or by the end of
+the text (the rule of the sentence commands, delete-ops.ts)."
+  (if (or (nilp text) (string= text ""))
+    nil
+    (let* ((joined (string-join " " (filter (lambda (line) (not (string= line "")))
+                                            (mapcar (lambda (line) (string-trim line))
+                                                    (string-split text "\n")))))
+           (found (string-match-spans-all "[.!?]( |$)" joined))
+           (matches (if (hashmap-get found "ok") (hashmap-get found "matches") (list))))
+      (if (or (null matches) (= (length matches) 0))
+        joined
+        (substring joined 0 (+ (hashmap-get (nth 0 matches) "start") 1))))))
 
-(defun describe-mode (&optional mode)
-  "Describe the current buffer's major mode and every key bound in the editor
-minor mode (default: the current editor mode). Renders the major mode, editor
-mode, and each binding (key → command ; docstring) into *Help*. Bound to
-SPC h m. M-x discoverable via this docstring."
+(defun help-or-dash (sentence)
+  "SENTENCE when it says something, and a dash when it is nil or empty."
+  (if (and sentence (not (string= sentence ""))) sentence "-"))
+
+(defun help-command-name (action)
+  "The name of the command when ACTION is one command cell, `(name)'; nil for
+any other action (a form, a call with arguments). The page invents no name."
+  (if (> (length action) 2)
+    (let ((inner (substring action 1 (- (length action) 1))))
+      (if (and (string-prefix-p "(" action)
+               (string-suffix-p ")" action)
+               (not (string-contains-p "(" inner))
+               (not (string-contains-p ")" inner))
+               (not (string-contains-p " " inner)))
+        inner
+        nil))
+    nil))
+
+(defun help-key-less-p (a b)
+  "t when the key A comes before the key B in a list of the help (RFC-054,
+3.1): a key alone before a sequence of keys; then by the spelling, compared by
+the ASCII table."
+  (let ((na (length (string-split a " ")))
+        (nb (length (string-split b " "))))
+    (if (= na nb) (string< a b) (< na nb))))
+
+(defun help-mode-answers ()
+  "What acts in the buffer that is current, for the page of the mode: for
+every key the levels hold and every beginning of those keys
+(keymap-all-keys), the answer of key-binding-resolve; only the keys that act.
+Each row is (KEY WHERE NAME KIND ACTION), and the rows are sorted by the key."
+  (let ((rows (list)))
+    (dolist (key (editor/keymaps/keymap-all-keys))
+      (let ((answer (editor/keymaps/key-binding-resolve key)))
+        (if answer (setq rows (cons (cons key answer) rows)))))
+    (sort (lambda (a b) (help-key-less-p (car a) (car b))) rows)))
+
+(defun help-longest (strings longest)
+  "The length of the longest of STRINGS, or LONGEST when it is larger."
+  (if (null strings)
+    longest
+    (help-longest (cdr strings)
+                  (if (> (length (car strings)) longest) (length (car strings)) longest))))
+
+(defun help-spaces (n)
+  "N spaces (at most forty)."
+  (substring "                                        " 0 n))
+
+(defun help-mode-row (row width)
+  "The line of one key on the page of the mode: the key, the name of its
+command in brackets (a link: Enter opens the page of the command) and the
+first sentence of the description of the command (the decision of the user:
+one sentence a row). A key that begins a sequence has `Prefix' where a command
+has its name, and an action that is not one named command has `Unnamed
+action': no brackets, no link and no description. A dash when there is no
+description. WIDTH is the width of the column of the keys. No form is shown."
+  (let* ((key (car row))
+         (kind (nth 2 (cdr row)))
+         (name (if (string= kind "command") (help-command-name (nth 3 (cdr row))) nil)))
+    (concat "  " key (help-spaces (- width (length key)))
+            (cond
+              ((string= kind "prefix") "Prefix")
+              (name (concat "[" name "]"))
+              (t "Unnamed action"))
+            "    "
+            (help-or-dash (if name (help-first-sentence (documentation name)) nil)))))
+
+(defun help-mode-levels ()
+  "The levels of the page of the mode, in the order of its lists, each as
+(WHERE NAME): the major mode; then the levels inner to it, in the order of the
+lookup (the keymap of the buffer, the minor modes that are on, the last one
+turned on first); then the state of the editor."
+  (cons (list "major" (major-mode-get))
+        (append (mapcar (lambda (level) (list (nth 0 level) (nth 1 level)))
+                        (editor/keymaps/keymap-inner-levels))
+                (list (list "state" (editor-mode))))))
+
+(defun help-mode-level-title (level)
+  "The heading of the list of one level of the page of the mode."
+  (let ((where (nth 0 level))
+        (name (nth 1 level)))
+    (cond
+      ((string= where "major")
+       (concat (string-upcase (substring name 0 1)) (substring name 1) " mode"))
+      ((string= where "minor") name)
+      ((string= where "buffer")
+       (if (and name (not (string= name "")))
+         (concat "The keymap of this buffer: " name)
+         "The keymap of this buffer"))
+      (t (concat "The state of the editor: " name)))))
+
+(defun help-level-of-p (level row)
+  "t when the level LEVEL answers the key of ROW (a row of help-mode-answers)."
+  (let ((where (nth 0 (cdr row)))
+        (name (nth 1 (cdr row))))
+    (and (string= where (nth 0 level))
+         (if (nth 1 level)
+           (and name (string= name (nth 1 level)))
+           (null name)))))
+
+(defun help-mode-list (level rows width)
+  "The lines of the list of one LEVEL of the page of the mode: its heading and
+one row for each of its ROWS; nil when the level has no row on the page."
+  (let ((mine (filter (lambda (row) (help-level-of-p level row)) rows)))
+    (if (null mine)
+      nil
+      (concat "  " (help-mode-level-title level) "\n"
+              (string-join "\n" (mapcar (lambda (row) (help-mode-row row width)) mine))))))
+
+(defun help-minor-mode-lines ()
+  "One line for each minor mode that is on: its name and the first sentence of
+the docstring of its function (`NAME-mode'); a dash when it has none."
+  (let ((width (+ 2 (help-longest (minor-mode-list-active) 0))))
+    (mapcar (lambda (name)
+              (concat "  " name (help-spaces (- width (length name)))
+                      (help-or-dash (help-first-sentence
+                                      (documentation (concat name "-mode"))))))
+            (minor-mode-list-active))))
+
+(defun help-other-mode-rows (major)
+  "The lines of the keys of the other major modes, for the page of the mode of
+MAJOR: the key, the command in brackets (or `Unnamed action') and the name of
+its mode; sorted by the mode, then by the key."
+  (let* ((rows (mapcar (lambda (row) (list (nth 0 row) (nth 1 row) (nth 2 row)))
+                       (key-table-other-modes major)))
+         (sorted (sort (lambda (a b)
+                         (if (string= (nth 2 a) (nth 2 b))
+                           (help-key-less-p (nth 0 a) (nth 0 b))
+                           (string< (nth 2 a) (nth 2 b))))
+                       rows))
+         (width (+ 2 (help-longest (mapcar (lambda (row) (nth 0 row)) rows) 0))))
+    (mapcar (lambda (row)
+              (let* ((key (nth 0 row))
+                     (name (help-command-name (nth 1 row))))
+                (concat "  " key (help-spaces (- width (length key)))
+                        (if name (concat "[" name "]") "Unnamed action")
+                        "    " (nth 2 row))))
+            sorted)))
+
+(defun help-others-count-line (major shown)
+  "The line of the count of the page of the mode of MAJOR: the number of the
+rows of the keys of the other major modes, and what v does with them (SHOWN is
+t when they are on the page)."
+  (concat help-others-title
+          (number-to-string (length (key-table-other-modes major)))
+          (if shown "   (v hides them)" "   (v shows them)")))
+
+(defun help-until-others (lines)
+  "The lines of LINES up to the first that begins the line of the count of the
+other modes, that line left out."
+  (if (or (null lines) (string-prefix-p help-others-title (car lines)))
+    (list)
+    (cons (car lines) (help-until-others (cdr lines)))))
+
+(defun help-all-but-last (lines)
+  "LINES without their last line."
+  (if (or (null lines) (null (cdr lines)))
+    (list)
+    (cons (car lines) (help-all-but-last (cdr lines)))))
+
+(defun help-without-last-blank (lines)
+  "LINES without their last line when it is empty."
+  (if (and lines (string= (nth (- (length lines) 1) lines) ""))
+    (help-all-but-last lines)
+    lines))
+
+(defun help-page-before-others (text)
+  "TEXT up to its line of the count of the other modes: every line before it,
+and no empty line at the end."
+  (help-without-last-blank (help-until-others (string-split text "\n"))))
+
+(defun help-others-hidden (text major)
+  "The page TEXT of the mode of MAJOR with the keys of the other major modes
+hidden: TEXT up to its line of the count, an empty line, and that line saying
+that v shows them."
+  (concat (string-join "\n" (help-page-before-others text))
+          "\n\n" (help-others-count-line major nil)))
+
+(defun help-others-shown (text major)
+  "The page TEXT of the mode of MAJOR with the keys of the other major modes
+shown: TEXT up to its line of the count, an empty line, that line saying that
+v hides them, and a row for each of those keys."
+  (concat (string-join "\n" (help-page-before-others text))
+          "\n\n" (help-others-count-line major t) "\n"
+          (string-join "\n" (help-other-mode-rows major))))
+
+(defun help-mode-text ()
+  "Return the text of the page of the mode of the buffer that is current
+(#445; RFC-054, 3.1): its title names the major mode, with its docstring; each
+minor mode that is on has one line; then one row for each key that acts in the
+buffer, under the heading of its level (the major mode, the keymap of the
+buffer, each minor mode that binds keys, the state of the editor), and a line
+with the number of the keys of the other major modes. The rows are what
+key-binding-resolve answers. When the keys of the other modes are shown on the
+page (help-page-mode), they are on the text. The text is what `describe-mode`
+shows in *Help*. Changes no buffer, no mode and no cursor."
+  (let* ((major (major-mode-get))
+         (rows (help-mode-answers))
+         (width (+ 2 (help-longest (mapcar (lambda (row) (car row)) rows) 0)))
+         (lists (filter (lambda (block) block)
+                        (mapcar (lambda (level) (help-mode-list level rows width))
+                                (help-mode-levels))))
+         (minors (help-minor-mode-lines))
+         (desc (major-mode-description major)))
+    (let ((hidden
+            (help-page-text
+              (concat "Mode: " major)
+              (concat
+                (if (and desc (not (string= desc ""))) desc "")
+                "\n\n"
+                (if (null minors)
+                  ""
+                  (concat "— Minor modes —\n" (string-join "\n" minors) "\n\n"))
+                "— Keys that act in this buffer —\n"
+                (if (null lists)
+                  ""
+                  (concat (string-join "\n\n" lists) "\n\n"))
+                (help-others-count-line major nil)))))
+      (if (and help-page-mode (nth 1 help-page-mode))
+        (help-others-shown hidden major)
+        hidden))))
+
+(defun describe-mode ()
+  "Show in *Help* the page of the mode of the current buffer: its major mode
+with its docstring, each minor mode that is on, and one row for each key that
+acts in the buffer, by level. Bound to SPC h m. On that page, v shows the keys
+of the other major modes and hides them again."
   (interactive)
-  (help-show-text (help-mode-text mode)))
+  (setq help-page-mode (list (major-mode-get) nil))
+  (help-show-text (help-mode-text) nil nil nil nil help-page-mode))
 
 ;; ── describe-variable ─────────────────────────────────────────────────
 (defun help-variable-page (name value docstring doc module src refs width)
@@ -762,14 +986,14 @@ are left out."
         refs
         (filter (lambda (ref) (not (= (nth 0 ref) 2))) refs)))))
 
-(defun help-history-push (title body &optional variable function source lines)
-  "Push (title body variable one-line function source lines) onto the help
+(defun help-history-push (title body &optional variable function source lines mode)
+  "Push (title body variable one-line function source lines mode) onto the help
 navigation history before rendering a new page: the name of the variable the
 page describes and whether its value was on one line, so that l and r give the
 key v the page it shows; and the name of the function with what the page was
 written from and the lines of its definition, for the key s, the faces and
-the references (RFC-052, 6.1)."
-  (setq help-history (cons (list title body variable help-value-one-line function source lines) help-history))
+the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
+  (setq help-history (cons (list title body variable help-value-one-line function source lines mode) help-history))
   (setq help-history-pos 0))
 
 (defun help-history-render (entry)
@@ -781,6 +1005,8 @@ the references (RFC-052, 6.1)."
     (setq help-page-function (nth 4 entry))
     (setq help-page-source (nth 5 entry))
     (setq help-page-lines (nth 6 entry))
+    ;; the entries written before #445 have seven elements: no page of a mode
+    (setq help-page-mode (if (> (length entry) 7) (nth 7 entry) nil))
     (buffer-switch help-buffer-name)
     (buffer-set-read-only nil help-buffer-name)
     (let ((lines (buffer-line-count)))
@@ -797,14 +1023,24 @@ the references (RFC-052, 6.1)."
     (editor-set-mode "normal")
     help-buffer-name))
 
+(defun help-cursor-in-brackets-p ()
+  "t when the cursor is between brackets on its line: there are more opening
+than closing brackets before the cursor."
+  (let ((before (substring (buffer-line (cursor-line)) 0 (cursor-column))))
+    (> (- (length (string-split before "[")) 1) (- (length (string-split before "]")) 1))))
+
 (defun help-follow ()
-  "Describe the symbol at point in *Help* and push onto history.
+  "Describe the symbol at point in *Help* and push onto history. On the page
+of a mode, only a name in brackets is followed: a cell that is no link (the
+name of a minor mode, `Prefix', `Unnamed action') says so.
 Bound to RET in help-mode."
   (interactive)
-  (let ((name (symbol-at-point)))
+  (if (and help-page-mode (not (help-cursor-in-brackets-p)))
+    (message "Nothing to open here: Enter follows a name in brackets")
+    (let ((name (symbol-at-point)))
     (if (or (nilp name) (string= name ""))
       (message "No symbol at cursor")
-      (describe-function name))))
+      (describe-function name)))))
 
 (defun help-find-next-ref (refs cur-line)
   ;; `null`, not `nilp`: an empty list is not nil here. With nilp the walk
@@ -865,14 +1101,40 @@ there (RFC-052, 6.5: a name of the text of the manual can begin inside an exampl
     (cons entry (cdr lst))
     (cons (car lst) (help-history-replace (- n 1) entry (cdr lst)))))
 
+(defun help-other-keys-toggle ()
+  "On the page of a mode in *Help*: show the keys of the other major modes
+when they are hidden, and hide them when they are shown (RFC-054, 3.1; the
+decision of the user: one count, v shows). The page is written again in its
+place: nothing is added to the history, and the entry of the history takes the
+new text and the new state."
+  (let* ((major (nth 0 help-page-mode))
+         (shown (if (nth 1 help-page-mode) nil t))
+         (entry (nth help-history-pos help-history))
+         (page (concat (nth 0 entry) "\n\n" (nth 1 entry)))
+         (text (if shown
+                 (help-others-shown page major)
+                 (help-others-hidden page major)))
+         (parts (string-split text "\n\n")))
+    (setq help-page-mode (list major shown))
+    (setq help-history
+      (help-history-replace help-history-pos
+        (list (nth 0 parts) (string-join "\n\n" (cdr parts)) nil nil nil nil nil (list major shown))
+        help-history))
+    (help-history-render (nth help-history-pos help-history))))
+
 (defun help-value-toggle ()
   "In *Help*, on the page of a variable: put its value on one line, however
-long, when it is broken where the window ends; and break it again. The page is
-written again in its place: nothing is added to the history. On another page, a
-message. Bound to v in help-mode."
+long, when it is broken where the window ends; and break it again. On the page
+of a mode, show the keys of the other major modes and hide them again
+(help-other-keys-toggle). The page is written again in its place: nothing is
+added to the history. On another page, a message. Bound to v in help-mode."
   (interactive)
-  (if (nilp help-page-variable)
-    (message "This page has no value of a variable: v puts it on one line, and back")
+  (cond
+    ((nilp help-page-variable)
+     (if help-page-mode
+       (help-other-keys-toggle)
+       (message "This page has no value of a variable: v puts it on one line, and back")))
+    (t
     (let ((name help-page-variable)
           (one-line (if help-value-one-line nil t)))
       ;; the text is made under the new state, which then stays: it is what the page says
@@ -884,7 +1146,7 @@ message. Bound to v in help-mode."
           (help-history-replace help-history-pos
             (list (nth 0 parts) (string-join "\n\n" (cdr parts)) name one-line)
             help-history))
-        (help-history-render (nth help-history-pos help-history))))))
+        (help-history-render (nth help-history-pos help-history)))))))
 
 (defun help-history-clear ()
   "Empty the help navigation history (HELP2, the user's decision 6: q, or

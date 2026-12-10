@@ -1,0 +1,125 @@
+# SPEC-445: The page of `SPC h m`: one row for each key that acts in the buffer
+
+**Status:** Proposed 2026-12-10, with piece 1 of RFC-054. Branch `rfc054-p1`, from `main` `71da6226`.
+
+**Issue:** #445. **Design:** [RFC-054](../rfcs/RFC-054-help-pages-readable.md), sections 1.1, 1.7, 1.8, 3.1, 3.2 and 4 (M1, M2, M7).
+
+## Goal
+
+A person opens `SPC h m` in any buffer and finds what each key does there: one row for each key that acts in the buffer, under the heading of the level that answers it.
+
+## The rule
+
+### The words of the user (2026-12-10, the labels of the options chosen; RFC-054, "Decisions of the user")
+
+- D1: "Only the keys that act".
+- D2: "One sentence a row".
+- D3: "One count, v shows".
+- D7: "The current state".
+
+### The one function (RFC-054, 3.2)
+
+`key-binding-resolve` (`src/tlisp/core/keymaps.tlisp`) answers, for the buffer that is current, what a press of a key reaches when nothing is pending and no macro is being recorded:
+
+- `(WHERE NAME KIND COMMAND)`: WHERE is `buffer` (the keymap of the buffer), `minor` (a minor mode; NAME is the mode), `major` (the major mode) or `state` (the state of the editor; NAME is the state). KIND is `command`, and COMMAND is the action that the binding holds, or `prefix`, and the key begins a sequence.
+- nil, when no level answers the key.
+
+The order of the levels is the order of the normal handler of `main` `71da6226` (RFC-054, 1.8), unchanged:
+
+1. the keymap of the buffer, then the keymaps of the minor modes that are on (the last one turned on first): the first that knows the key decides, a command over a prefix;
+2. the binding the major mode declares itself;
+3. a prefix: of a level of 1, then of the keymap of the state, then of the major mode;
+4. the keymap of the state of the editor;
+5. the wider rows of the major mode (the precedence of the table);
+6. nothing.
+
+The keys that the handler takes before it asks the levels are answered as the handler takes them, so that the page never names a key that cannot act:
+
+- `C-g`: the binding of the keymap of the buffer, as the handler reads it (through the chain the lookups linked); else nil.
+- `Escape`: a binding only when the keymap of the buffer, a minor mode or the major mode binds it; else nil (the handler cancels what is pending, even with nothing pending).
+- `1` to `9` alone: nil (they feed the count). `0` is a key of the levels.
+- A key the handler cannot name (`keymap-named-key-p`): nil. A key is named by one space (the space bar) or by no space at its ends and no two spaces beside each other.
+- A sequence acts only when its beginning is a prefix: `C-x b` is a row of the table on `main`, and `C-x` is the command that decrements a number (SPEC-067); the row cannot be typed, and it is on no page.
+
+The normal handler (`src/editor/handlers/normal-handler.ts`) asks this one function where it asked the levels itself, and acts on the answer. The four lookups of the table that were in the handler are in `src/editor/key-resolution.ts`, behind one primitive. The handler names no level of the keymaps itself: a row of `test/unit/vim-dispatch.test.ts` reads its source.
+
+`C-g` is asked of the keymap of the buffer through the chain the lookups linked, as the handler always read it. So when a minor mode binds `C-g` and the keymap of the buffer does not, the answer can depend on whether a lookup linked the chain before; a test presses the key three times and compares each press with the answer read just before it.
+
+### The primitives (TypeScript, facts of the table of the key mappings)
+
+- `(key-table-lookup KEY MAJOR-MODE)`: a hashmap. `own` is the command of the row the major mode declares for KEY; `binding` the command of the best row by the precedence of the table; `prefix` is t when KEY begins a sequence of the major mode and is not one of its complete bindings. For `fundamental` the three answers are nil.
+- `(key-table-other-modes MAJOR-MODE)`: the rows of the table whose major mode is another one, each `(key command major-mode)`.
+
+### The page (RFC-054, 3.1)
+
+`help-mode-text` takes no argument: the page is the page of the buffer and of the state that are current (D7). `describe-mode` takes none either.
+
+```
+Mode: help
+<the docstring of the major mode>
+
+— Minor modes —
+  electric-indent   <the first sentence of the docstring of the mode>
+
+— Keys that act in this buffer —
+  Help mode
+  Enter    [help-follow]    Open the page of the name under the cursor.
+
+  The state of the editor: normal
+  SPC h f  [describe-function-at-point]   Open the page of a function.
+
+Keys of other modes that do not act here: 83   (v shows them)
+```
+
+- The title names the major mode. Each minor mode that is on has one line: its name and the first sentence of the docstring of its function (`NAME-mode`); a dash when there is none.
+- The lists: the major mode, each minor mode that is on and has a key on the page, the keymap of the buffer when it has one, the state of the editor. Each list has a heading and one row for each key the one function answers at that level. A prefix has a row of its own: `Prefix` is written where a command has its name, and a dash.
+- A row: the key, the name of the command in brackets and the first sentence of its description (D2). The brackets are the link of every page of the help: `Enter` on a row opens the page of the command, with the whole description. The description is what `documentation` answers for the name: the docstring of the function, else the text of the table.
+- The rows are what the one function answers over `keymap-all-keys`: every key of the keymaps and of the table, and every beginning of those keys. A key is on one row. A key that another level writes with angle brackets (`<Tab>`) is left out when the name in them (`Tab`) is a key too: it is the same key, and the row is spelled as the level that binds it spells it. The keys are spelled as their level holds them otherwise (`RET` in the keymap of the state beside `Enter` in the help mode, the space bar as one space): one spelling for each key is piece 2 (#448).
+- On the page of a mode, `Enter` follows a name in brackets only. A cell that is no link (`Prefix`, `Unnamed action`, the name of a minor mode) says: `Nothing to open here: Enter follows a name in brackets`. Without this, `Enter` on `Unnamed action` opened the page of a symbol `Unnamed`.
+- An action that is not one named command (`(name)`) shows `Unnamed action`: no brackets, no link, no reference. An action without a description shows a dash. No form is shown.
+- One line gives the number of the rows of the other major modes; that number is the number of rows the list holds (D3). `v` shows the list and hides it again. Each row of that list: the key, the command in brackets and the name of its mode.
+
+### What is chosen where the RFC proposes
+
+- The first sentence ends at the first `.`, `!` or `?` followed by a space or by the end of the text (the rule of `findSentenceEnd` in `src/editor/api/delete-ops.ts`). A line break inside the sentence becomes one space.
+- The order of the rows is the order RFC-054 proposes in 3.1: a key alone before a sequence of keys; then by the spelling, compared by the ASCII table. It is one function (`help-key-less-p`).
+- The two titles of the sections are written as the titles of the other pages (`— … —`), so they have the face of a heading today (SPEC-423).
+
+## Completion Criteria
+
+Each is checked by a row of `test/unit/mode-page-445.test.ts` unless said.
+
+1. **The one function answers at each level.** In a buffer with a keymap of its own, a minor mode that binds keys and a major mode: a key bound at one level answers that level. C2: a key bound at two levels answers the inner one (the outer one is hidden); a prefix at each of the four levels answers `prefix` with its level; a key of a prefix context (`SPC h`) answers prefix, and the whole sequence (`SPC h f`) a command.
+2. **The keys the handler takes first.** `C-g` bound in the keymap of the buffer is answered; `Escape` in a help buffer is answered at the major mode and in a fundamental buffer is nil; a digit bound at a level is not answered; `0` is.
+3. **The handler asks the one function.** For every row of the page, in a help buffer, in a markdown buffer and in a buffer with a minor mode that binds keys and a keymap of its own: a press of the key of the row through the handler (`handleKey`) asks the editor to run the command of the row, or sets the prefix of the row. For a key of no row the handler answers `Unbound key`.
+4. **M1: the rows are what the one function answers.** The rows of the page are compared with the answers of the one function over every key of the levels and every beginning of those keys, in the three buffers. Each key is on one row.
+5. **M1: a row.** The name of the command is in brackets; `Unnamed action` has no bracket and is not a reference of the page; a dash when the action has no description; the action of no row is written on the page as a form.
+6. **Enter on a row opens the page of the command.**
+7. **D2: one sentence a row.** The description of a row is the first sentence of what `documentation` answers, and no more; the row is one line.
+8. **M2: the minor modes.** Each minor mode that is on is on one line with the first sentence of the docstring of its function; a mode whose function has no docstring has a dash. The names are the names `minor-mode-list-active` answers.
+9. **D3: the count and `v`.** The line gives the number of rows `(key-table-other-modes)` answers. `v` shows the list, `v` hides it, `l` and `r` give the page as it was. Through a real client, `v` shows the list and hides it again.
+10. **M7: one line a row.** The page has as many lines as its rows, its headings and its fixed lines: no row is on two lines and no line holds two rows. The number of lines of the page of a help buffer is written in this spec (under Open).
+11. **The editor outside the help does not change.** The suites of the dispatch pass as on `main`: #206, #286 and #368 (`major-mode-key-precedence`, the tests of the keymap chain), the operators, the count, the macros. And: `C-g` and `Escape` pressed through the handler do what the one function says, in each of the four cases of C-g.
+12. **The tests of the help that read the old page change, and why is written here** (below).
+13. **No docstring of the change says what the code does not** (SPEC-424, H-10; #429: every command has a docstring).
+14. **The checks.** Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
+15. **The live proof, recorded** (`GRADE/445/`): the page before (a binary of the source of `main` `71da6226`) and after (a build of the branch), at 80, 120 and 200 columns, with the numbers of M1, M2 and M7 read from them.
+
+### The tests that read the old page, and what becomes of each
+
+- `test/unit/help-text-424.test.ts`: `help-mode-text` took an editor mode and began with `Mode: normal`. The page is now the page of the buffer and of the state that are current (D7), and its title names the major mode. H-1 (the row of the tool, and "a mode that is not the current one") and the two rows of H-2 that call `help-mode-text "normal"` change with it. H-3 compares the page of the mode with a record of its text (`test/fixtures/help-424/pages-of-main.json` holds two pages of the mode): the page of the mode leaves that record, and its rows are those of this spec.
+- `test/unit/command-docstrings-429.test.ts`: `describe-binding-line` leaves the callables (it had no reader after the change) and the two primitives and the functions of this spec enter them (S-3, S-4). S-7 read the docstring of a bound command from the rows of `describe-mode-data`: the page does not read that primitive now.
+- `test/unit/vim-dispatch.test.ts`: the row that reads the source of the handler names `key-binding-resolve` and no level of the keymaps.
+- `tmax-use/playbooks/eval-34-describe-introspection.yaml` (the sweep) looks for `Major mode:` in the page of the mode.
+- `help-page-faces`, `help-page-languages`, `variable-page-425`, `special-forms-428` and `definition-source-426` hold records with the line of a function in `describe.tlisp`, or the definition of `help-follow`: the file grew, and `help-follow` changed. Each is read before its record changes.
+
+## Open (proposals, until the user decides)
+
+1. **M7 and its number.** M7 says "under 80 lines". With D7 the keys of the current state are on rows: the keymap of the normal state holds 199 keys on `main` `71da6226`, and the page of a help buffer has the number of lines written in criterion 10. The proposed number is not reached. Question for the user: is the number of M7 changed, or is the list of the state of the editor shown by a key, as the list of the other modes is shown by `v`?
+2. **The keymap of the buffer.** RFC-054 names three lists (the major mode, the minor modes, the state). The keymap of a buffer (dired, capture, the buffers of fikra and stagehand) is a level of the lookup (#206): its keys act, and D1 puts them on rows. The proposal: a list of its own, headed `The keymap of this buffer: NAME`.
+3. **The order of the rows** (RFC-054, section 7): the order the RFC proposes in 3.1 is used.
+4. **A row of the list of the other modes** is a row of the table: the key, the command and its mode. One pair (`g =` `reindent-buffer`) is bound by four major modes on `main`; it is on four rows there. RFC-054 says "one row for each key and action".
+5. **The docstring of a minor mode** is read from its function (`NAME-mode`). The description a minor mode was registered with (`define-minor-mode`) is read by no page. The proposal: the page shows it when the function has no docstring.
+6. **`describe-mode-data`** is still the primitive of the old page: it answers every row of the table for an editor state, and no page reads it now. The proposal: retire it in a piece of its own.
+7. **A known limit of the first sentence:** an abbreviation followed by a space (`e.g.`) ends the sentence there. The rules for the text of a description are piece 6 of RFC-054.
+8. **The spellings on the page.** The page spells each key as its level holds it. On `main` `71da6226` that puts `RET` (the keymap of the state) and `Enter` (the help mode) on two rows of a help buffer, writes the space bar as one space, and lists the leader `SPC` as a prefix beside the space bar. One spelling for each key is piece 2 (#448, M6); the one function answers for each name as the handler does.
