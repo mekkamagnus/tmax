@@ -660,6 +660,34 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
       expect({ entry, texinfo: section.split(entry).length - 1, info: between.split(infoEntries[i]!).length - 1 }).toEqual({ entry, texinfo: 1, info: 1 });
     }
     expect(section).not.toContain("defun");
+    // the sentences of the section on what Common Lisp does and on what is not decided (measured on sbcl 2.5.2)
+    for (const sentence of [
+      /Its @code\{reduce\} takes the list second and the initial value after\s+@code\{:initial-value\}/,
+      /@code\{\(case 1 \(1\.0 'float\)\)\} gives\s+@code\{nil\}; here the comparison is @code\{equal\}/,
+      /Its\s+@code\{dotimes\} takes an integer only and signals a type error for\s+@code\{2\.5\}/,
+      /A source of this\s+dialect reads @code\{\(cons 1 nil\)\} as an error/,
+      /whether @code\{\(cons 1 nil\)\} makes a\s+list are built and not decided\./,
+      /The place of @code\{push\}, @code\{pop\}, @code\{incf\} and @code\{decf\} is a\s+variable alone/,
+    ]) expect({ sentence: String(sentence), found: sentence.test(section) }).toEqual({ sentence: String(sentence), found: true });
+  });
+
+  test("S-29 SPEC-054: the boxes of steps 4, 5, 7, 8, 9 and 11 are ticked and each step has under it the line that says where the form is built; the steps of the forms that are not built by this row keep their boxes as they are", () => {
+    const spec = readFileSync(join(ROOT, "docs/specs/SPEC-054-tlisp-common-lisp-parity-phases-1-2.md"), "utf8");
+    // each step: from its title to the title of the next one
+    const steps = [...spec.matchAll(/^### Step (\d+) —[^\n]*\n([\s\S]*?)(?=^### Step |^## |^### Phase |$(?![\r\n]))/gm)];
+    const of = (n: string): string => steps.find((m) => m[1] === n)?.[2] ?? "";
+    for (const n of ["4", "5", "7", "8", "9", "11"]) {
+      const section = of(n);
+      const boxes = section.split("\n").filter((line) => /^- \[[ x]\]/.test(line));
+      const notes = section.split("\n").filter((line) => line.startsWith("> Built by #437 (SPEC-437):"));
+      expect({ step: n, boxes: boxes.length, unticked: boxes.filter((line) => line.startsWith("- [ ]")).length, notes: notes.length, inTlisp: notes.every((line) => line.includes("src/tlisp/library.ts") && line.includes("test/unit/idioms-437.test.ts")) }).toEqual({ step: n, boxes: boxes.length, unticked: 0, notes: 1, inTlisp: true });
+      expect(boxes.length).toBeGreaterThanOrEqual(2);
+    }
+    // the steps of the forms that another row builds or that nothing built: no box was ticked by this row
+    for (const n of ["1", "2", "3", "6", "10", "12"]) {
+      expect({ step: n, notes: of(n).split("\n").filter((line) => line.includes("#437")).length }).toEqual({ step: n, notes: 0 });
+    }
+    expect(steps.map((m) => m[1])).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]);
   });
 
   test("S-28 the script build:tlisp names no asset, the library is a text of TypeScript, and its text is that of the twelve", () => {
