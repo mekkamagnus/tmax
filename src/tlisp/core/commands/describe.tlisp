@@ -156,7 +156,7 @@ lines are code, as it was written, and no rule of the page touches them
         ;; of an optional part: they are no name to follow, and have no face (RFC-052, 6.5)
         (if (and (= line 2) (help-page-of-form-p))
           nil
-          (let ((found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9]*\\]" text)))
+          (let ((found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9/]*\\]" text)))
             (if (hashmap-get found "ok") (help-set-link-faces-on line (hashmap-get found "matches")))))
         (help-set-faces-from (+ line 1) last definition)))))
 
@@ -841,8 +841,12 @@ KEY is a key string (e.g. \"j\"). The text is what `describe-key` shows in
 *Help*. Changes no buffer, no mode and no cursor."
   (let* ((asked (string= (editor-mode) "normal"))
          (act (if asked (key-binding-resolve key) nil))
-         ;; the row of the table: its docstring and its mode are kept for a command the one function names
-         (row (describe-key-data key)))
+         ;; the row of the table (its docstring and its mode) is kept only when its command is the
+         ;; command that acts: chosen by the key alone, it would be the row of another binding
+         (row (let ((candidate (describe-key-data key)))
+                (if (and act (nth 3 act) candidate (not (string= (hashmap-get candidate "command") (nth 3 act))))
+                  nil
+                  candidate))))
     (cond
       ;; a prefix: no command runs; the keys that follow it are on the page of the mode
       ((and act (string= (nth 2 act) "prefix"))
@@ -1050,21 +1054,45 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
     (editor-set-mode "normal")
     help-buffer-name))
 
-(defun help-cursor-in-brackets-p ()
-  "t when the cursor is on a name in brackets on its line: inside one `[name]`
-of the line (the pattern of the references of a page), from its first letter
-to its closing bracket. A bracket that is not around a name is no link: the
-keys `[` and `]' of a row of the page of a mode, a bracket of a description."
-  (let ((col (cursor-column))
-        (inside nil)
-        (found (string-match-spans-all "\\[[a-zA-Z][-a-zA-Z0-9]*\\]" (buffer-line (cursor-line)))))
+(defun help-bracket-names (text)
+  "The names in brackets on TEXT (a line of a page), each (START END NAME): the
+text between an opening bracket and the first closing bracket after it is a
+name when help-command-name accepts it (no space, no parenthesis), as it
+accepts the name of the command of a row of the page of a mode; a name of
+several modules is one name (stagehand/status/stagehand-status). START is the
+cell of the opening bracket, END the cell after the closing bracket. The
+brackets of the keys `[` and `]' of a row and a bracket around words are no
+name."
+  ;; four backslashes in the source make the one of the pattern: the reader reads a backslash twice
+  (let ((found (string-match-spans-all "\\\\[[^[() ]+?\\\\]" text))
+        (names (list)))
     (if (hashmap-get found "ok")
       (dolist (span (hashmap-get found "matches"))
-        ;; a span begins at its opening bracket and ends after its closing bracket
-        (if (and (> col (hashmap-get span "start"))
-                 (< col (hashmap-get span "end")))
-          (setq inside t))))
-    inside))
+        ;; the name is what stands between the brackets: help-command-name reads it as the action `(name)'
+        (let ((name (help-command-name (concat "(" (substring text (+ (hashmap-get span "start") 1) (- (hashmap-get span "end") 1)) ")"))))
+          (if name
+            (setq names (cons (list (hashmap-get span "start") (hashmap-get span "end") name) names))))))
+    (reverse names)))
+
+(defun help-bracket-name-at-cursor ()
+  "The name in brackets of the line of the cursor that holds the cursor (after
+its opening bracket, up to its closing bracket), or nil."
+  (let ((col (cursor-column))
+        (found nil))
+    (dolist (name (help-bracket-names (buffer-line (cursor-line))))
+      ;; a name begins at its opening bracket and ends after its closing bracket
+      (if (and (> col (nth 0 name)) (< col (nth 1 name)))
+        (setq found (nth 2 name))))
+    found))
+
+(defun help-cursor-in-brackets-p ()
+  "t when the cursor is on a name in brackets on its line: inside one of the
+names help-bracket-names reads, from its first letter to its closing bracket.
+A bracket that is not around a name is no link: the keys `[` and `]' of a row
+of the page of a mode, a bracket around words in a description."
+  (if (help-bracket-name-at-cursor)
+    t
+    nil))
 
 (defun help-follow ()
   "Describe the symbol at point in *Help* and push onto history. On the page
@@ -1074,7 +1102,9 @@ Bound to RET in help-mode."
   (interactive)
   (if (and help-page-mode (not (help-cursor-in-brackets-p)))
     (message "Nothing to open here: Enter follows a name in brackets")
-    (let ((name (symbol-at-point)))
+    ;; inside a name in brackets the whole name is followed (a name of several
+    ;; modules is one name: the word at the cursor would be its first part)
+    (let ((name (or (help-bracket-name-at-cursor) (symbol-at-point))))
       (if (or (nilp name) (string= name ""))
         (message "No symbol at cursor")
         (describe-function name)))))

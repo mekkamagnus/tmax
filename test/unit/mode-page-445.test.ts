@@ -87,6 +87,10 @@ const LEVELS = `(progn
   ;; sequences that go on with Escape or with C-g: the minor mode holds them, no press reaches them
   (keymap-set-key (keymap-named "t445mm-map") "w Escape" "(t445-minor-h)")
   (keymap-set-key (keymap-named "t445mm-map") "w C-g" "(t445-minor-h)")
+  ;; a name of several modules (one name in brackets), and a description with a bracket around words
+  (defun t445-bracket-words () "Press [x y] to go. A second sentence." nil)
+  (keymap-set-key (keymap-named "t445mm-map") "b" "(t445/namespaced/t445-ns)")
+  (keymap-set-key (keymap-named "t445mm-map") "v" "(t445-bracket-words)")
   ;; keys with a bracket beside the name in brackets of the row
   (keymap-set-key (keymap-named "t445mm-map") "w [" "(t445-minor-h)")
   (keymap-set-key (keymap-named "t445mm-map") "w ]" "(t445-minor-h)")
@@ -653,6 +657,15 @@ describe("SPEC-445: the page of a key, a reader of the levels, reads the one fun
     expect(stateRow.command).not.toBe("(t445-minor-h)"); // the witness: the row of the table for h is that of the state, not the minor mode's
     expect(keyPage(ed, "h")).toBe(`Key: h\n\nh runs the command [(t445-minor-h)] (in normal mode).\n\n${String(ev(ed, "(documentation 't445-minor-h)"))}`); // one sentence, nothing to linkify
     expect(keyPage(ed, "g l")).toBe(`Key: g l\n\ng l runs the command [(t445-local-n)] (in normal mode).\n\n${String(ev(ed, "(documentation 't445-local-n)"))}`);
+    // a command that acts and has no documentation takes no documentation from the row of the table for
+    // its key: that row is another binding (the witness), with a text of its own
+    const tableM = ev(ed, '(describe-key-data "m")') as { command: string; docstring: string };
+    expect({ command: tableM.command, doc: tableM.docstring }).not.toEqual({ command: "(t445-nodoc)", doc: "No documentation available" });
+    expect(tableM.command).not.toBe("(t445-nodoc)");
+    expect(tableM.docstring).not.toBe("No documentation available");
+    expect(keyPage(ed, "m")).toBe("Key: m\n\nm runs the command [(t445-nodoc)] (in normal mode).\n\nNo documentation available");
+    // an action that is no named command neither
+    expect(keyPage(ed, "k")).toBe("Key: k\n\nk runs the command [(progn (cursor-down))] (in normal mode).\n\nNo documentation available");
     // a prefix begins a sequence
     expect(keyPage(ed, "SPC")).toBe("Key: SPC\n\nSPC begins a sequence of keys in this buffer.");
     expect(keyPage(ed, "w")).toBe("Key: w\n\nw begins a sequence of keys in this buffer.");
@@ -795,6 +808,60 @@ describe("SPEC-445 M1 and D2: a row", () => {
     // the name of a minor mode on its line
     const minor = lineOf("  t445mm "); // the line of the minor mode, under the title of the minor modes
     expect((await enterAt(minor, page[minor]!.indexOf("t445mm") + 1)).status).toBe(NOTHING);
+  });
+
+  test("C6 a name of several modules in brackets is a link as the others: followed whole by Enter, with the colour of a link, reached by Tab, among the references; a bracket around words in a description is no link", async () => {
+    const ed = await open("markdown, a minor mode and a keymap of the buffer");
+    executeTlisp(ed, `(${D}/describe-mode)`);
+    const page = text(ed).split("\n");
+    expect(page[0]).toBe("Mode: markdown");
+    const NS = "[t445/namespaced/t445-ns]";
+    const line = page.findIndex((l) => l.startsWith("  b ") && l.includes(NS));
+    expect({ line, row: line >= 0 ? page[line] : null }).toEqual({ line, row: expect.stringMatching(/^  b +\[t445\/namespaced\/t445-ns\] {4}-$/) }); // the witness: the row, with the whole name in brackets
+    const NOTHING = "Nothing to open here: Enter follows a name in brackets";
+    /** Enter with the cursor on LINE at COLUMN; a page that opens is left with l, and the page of the mode is back. */
+    const enterAt = async (at: number, column: number): Promise<{ status: string; first: string }> => {
+      executeTlisp(ed, `(cursor-move ${at} ${column})`);
+      await ed.handleKey("Enter");
+      const seen = { status: ed.getState().statusMessage ?? "", first: text(ed).split("\n")[0] ?? "" };
+      for (let n = 0; n < 6 && String(ev(ed, "(buffer-current)")) === "*Help*" && text(ed).split("\n")[0] !== "Mode: markdown"; n++) await ed.handleKey("l");
+      expect(text(ed)).toBe(page.join("\n")); // the page of the mode again, the same text
+      return seen;
+    };
+    // the face of a link on the whole name, brackets included (as every name in brackets of every page)
+    const spans = (ed.getState() as { faceSpans?: Record<number, { start: number; end: number; style: unknown; face?: string }[]> }).faceSpans ?? {};
+    expect(spans[line]).toEqual([{ start: page[line]!.indexOf(NS), end: page[line]!.indexOf(NS) + NS.length, style: { fg: "#61afef" }, face: "help-link" }]); // and no other span on the line
+    // among the references of the page: the whole name, on its line
+    const refs = (ev(ed, "(help-scan-references)") as unknown[]).map((r) => JSON.stringify(r));
+    expect(refs).toContain(JSON.stringify([line, "t445/namespaced/t445-ns"]));
+    // Tab reaches it from the line above, and Enter follows the whole name (not its first part)
+    executeTlisp(ed, `(cursor-move ${Math.max(line - 1, 0)} 0)`);
+    await ed.handleKey("Tab");
+    expect({ line: ev(ed, "(cursor-line)"), column: ev(ed, "(cursor-column)"), at: page[line]!.indexOf(NS) + 1 }).toEqual({ line, column: page[line]!.indexOf(NS) + 1, at: page[line]!.indexOf(NS) + 1 });
+    const followed = await enterAt(line, page[line]!.indexOf(NS) + 1);
+    expect(followed.first).toBe("Function: t445/namespaced/t445-ns");
+    expect((await enterAt(line, page[line]!.indexOf(NS) + NS.length - 1)).first).toBe("Function: t445/namespaced/t445-ns"); // on the closing bracket too
+    // a bracket around words in a description is no name: not followed, not a reference
+    const words = page.findIndex((l) => l.startsWith("  v ") && l.includes("Press [x y] to go."));
+    expect(words >= 0).toBe(true); // the witness: the description with its bracket, on its row
+    const bracket = page[words]!.indexOf("[x y]");
+    for (const column of [bracket, bracket + 1, bracket + 3, bracket + 4]) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" }); // its opening bracket, x, y, its closing bracket
+    expect(refs.some((r) => r.includes("[x y]") || r.endsWith(',"x"]') || r.endsWith(',"y"]'))).toBe(false);
+    expect((await enterAt(words, page[words]!.indexOf("[t445-bracket-words]") + 1)).first).toBe("Function: t445-bracket-words"); // the name of the command of that row is a link
+    // the editor's own keymaps: SPC g runs a command of several modules
+    const own = await open("fundamental");
+    executeTlisp(own, `(${D}/describe-mode)`);
+    const ownPage = text(own).split("\n");
+    const REAL = "[stagehand/status/stagehand-status]";
+    const ownLine = ownPage.findIndex((l) => l.includes(REAL));
+    expect({ ownLine, row: ownLine >= 0 ? ownPage[ownLine] : null }).toEqual({ ownLine, row: expect.stringMatching(/^  SPC g +\[stagehand\/status\/stagehand-status\]/) }); // the witness: the row in the editor's own page
+    executeTlisp(own, `(cursor-move ${ownLine} ${ownPage[ownLine]!.indexOf(REAL) + 1})`);
+    await own.handleKey("Enter");
+    // the page names the function (stagehand-status) and its module: the whole name was followed. Its parts
+    // alone are names of no function (the witness: each says so)
+    expect(text(own).split("\n").slice(0, 3)).toEqual(["Function: stagehand-status", "", "[stagehand-status] () — from module stagehand/status"]);
+    expect(text(own)).not.toContain("is not defined");
+    for (const part of ["stagehand", "stagehand/status"]) expect(String(ev(own, `(${D}/help-function-text "${part}")`))).toContain("is not defined.");
   });
 
   test("C7 one sentence a row: the description is the first sentence of the documentation of the command, and no more", async () => {
