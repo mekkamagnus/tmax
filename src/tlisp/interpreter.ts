@@ -31,7 +31,8 @@ const PARSE_CACHE_MAX = 256;
 
 /**
  * The offset after the first token of TOKENS after which no list is open, or -1 when no token
- * leaves one: the caller then gives the whole text to the reader, which says whether it is a form.
+ * leaves one. With tokens, no such token and no failure of the tokenizer, the caller parses the
+ * text up to the end of the last token; the source revision keeps the whole string.
  * The first form ends at such a token, unless the token is one that reads the form after it
  * (`'x`, `` `x ``, `,x`, `,@x`). A token is known by the first character of its text in SOURCE: a
  * string token begins with its quote, whatever it holds, and is no list.

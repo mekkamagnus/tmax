@@ -324,6 +324,8 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         expect({ name, answer: evalRaw(fixture.editor, form) }).toEqual({ name, answer: name.startsWith("helpgrep-run") ? "helpgrep" : "*Help*" });
         if (VARIABLE_PAGES_OF_425.includes(name)) continue;
         let text = withoutSpchA(withAnonymousDescribeLines(helpText(fixture.editor)), true);
+        // SPEC-435: the comparison below takes the brackets off that one line; the line itself is read here
+        if (name === NAME_INSIDE_A_NAME) expect({ name, signature: text.split("\n")[2] }).toEqual({ name, signature: "[split-window-below] ()" });
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           expect({ name, page: withoutSourceSection(withoutBracketsOfTheSignature(name, text.split("\n"))) }).toEqual({ name, page: withoutSourceSection(withoutBracketsOfTheSignature(name, withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n"))) });
           continue;

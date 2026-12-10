@@ -109,8 +109,9 @@ Measured on 2026-12-10 (`GRADE/435/measure-1.log`, `measure-2.log`,
   (`probe-pages-2.log`). One line of a recorded page holds the bracket
   inside a name: the page of `split-window-below` in
   `test/fixtures/help-424/pages-of-main.json` (`measure-2.log`).
-- The page of a primitive of TypeScript shows `()` for its parameters: a
-  builtin has none (`fn.parameters ?? []`, `src/editor/api/describe-ops.ts:260`),
+- The page of a primitive of TypeScript shows `()` for its parameters: the
+  primitives of the editor carry none (`fn.parameters ?? []`,
+  `src/editor/api/describe-ops.ts:260`),
   and no page reads the `signature` of the table: the page of
   `json-read-from-string` shows `[json-read-from-string] ()`
   (`probe-pages-b-1.log`).
@@ -123,7 +124,11 @@ Measured on 2026-12-10 (`GRADE/435/measure-1.log`, `measure-2.log`,
   would list other keys (the page of `split-window` lists today the keys of
   `split-window-below`) and 67 other references. Not changed (section 5,
   point 12).
-- The editor has 1571 callables and 252 commands (`probe-pages-3.log`).
+- On `main` the editor has 1566 callables and 252 commands (the titles of
+  S-3 and S-4 of `test/unit/command-docstrings-429.test.ts` on `main`:
+  "the 1566 callables", "the 252 commands"); with the five names of this
+  row, 1571 callables (`probe-pages-3.log`, measured on the code of the
+  row) and the same 252 commands: none of the five is a command.
   The page of `apropos-documentation-run "form"` is a recorded page
   (`test/unit/special-forms-428.test.ts`, S-8), the list of the callables
   is one too (`test/unit/command-docstrings-429.test.ts`, S-3 and S-4).
@@ -173,11 +178,14 @@ HyperSpec, read on 2026-12-10)
   Open, point 4, because it puts functions into the editor).
 - `defineDocumentedBuiltin` (a builtin WITH its docstring) moves from
   `sys-ops.ts` into its own file, `src/tlisp/documented-builtin.ts`, with
-  the same body: `sys-ops.ts` is the primitives of the standalone, and
+  the body of `main` and one parameter more, `parameters`, which it puts on
+  the function value with the docstring: `sys-ops.ts` is the primitives of
+  the standalone, and
   `standalone-format.ts` imported it from there.
 - **The docstrings, the parameters and the table.** The five names are in
   the lists of the callables of the editor
-  (`test/unit/command-docstrings-429.test.ts`, S-3 and S-4: 1571 + 5).
+  (`test/unit/command-docstrings-429.test.ts`, S-3 and S-4: the 1566 of
+  `main` and the five: 1571).
   `defineDocumentedBuiltin` puts on the function value of a primitive its
   docstring and the names of its parameters, the three fields a function
   value has (RFC-052, 6.5), as `command-line-args` of #433 has its
@@ -308,6 +316,12 @@ file, each of one parameter `form` (3.6).
   primitives of `sys-ops.ts` do: `<name> requires exactly 1 argument`
   (`RuntimeError`) and `read-from-string requires a string argument`
   (`TypeError`).
+- **The coordinates.** The fields of a diagnostic
+  (`primarySpan.start.line` and `.column`) count from 0. A place written
+  otherwise in this spec (line 2, column 3) is what the command line of
+  `tlisp` prints, which counts from 1: the fields `line: 1, column: 3` of
+  the first row of S-6 are printed `2:4` (`evidence/after/report.txt`,
+  command 8).
 - **The place of an error made in a form given to `eval`** is the place
   the evaluator gives today, for an error it locates, when the form keeps
   its spans:
@@ -324,7 +338,8 @@ file, each of one parameter `form` (3.6).
     is, and the evaluator locates the error as it does for a source.
 - **The place of a failure of the reader** in `read-from-string` is in the
   string: `(read-from-string "\n  (a (b)")` gives `Unmatched opening
-  parenthesis` at line 2, column 3, with the string as the source. A string
+  parenthesis` at line 2, column 3 as printed (the fields `line: 1,
+  column: 2`), with the string as the source. A string
   that holds no form gives `read-from-string: the string holds no form`
   (`SyntaxError`), without a diagnostic: there is no token to point to.
   That error is the one the row makes; every other is the one the parser or
@@ -337,7 +352,8 @@ two `defun`s after nothing else, as row 2 left it empty. They use `let`,
 `if`, `while`, `setq`, `nth` and the primitive. The file is loaded in the
 environment of the builtins when the interpreter of each profile is made
 (`src/tlisp/profiles/standalone.ts:111`, `src/editor/editor.ts:393`): a
-module sees the two names, and a `defun` of the global scope hides one.
+module sees the two names; a `defun` of the global scope hides one at the
+top level, and a module still sees the one of the builtins (S-10).
 
 The text adds no line with the word `defun` to the manual (the page of
 `helpgrep-run defun` is a recorded page): the manual names the two
@@ -405,14 +421,16 @@ by the live proof. The rows that build an item of section 5: S-3 (point
   1 2)"))`, `(eval (list '+ 1 2))` and `(eval '(+ 1 2))` give 3. A global
   variable is seen (also under a `let` that binds the same name); a
   variable of a `let` around the call is not (`Undefined symbol`). A
-  `defun` and a `defmacro` made by `eval` define names of the global scope.
-  A number, a string, `nil` and `()` give themselves. An error made in the
+  `defun` and a `defmacro` made by `eval` define names of the global scope;
+  a `setq` in a form changes a global variable. A number, a string, `nil`
+  and `()` give themselves. An error made in the
   form is the error of the form, from a quoted form and from a string.
 - **S-5 The arity of `eval`.** `(eval)` and `(eval 1 2)` give `eval
   requires exactly 1 argument`.
 - **S-6 The place of an error made in a form.** An undefined symbol read
-  from a string carries line 1, column 3 of the string and the string as
-  its source; the same form written in a source carries its place there; a
+  from a string carries, in the fields of its diagnostic (which count from
+  0), line 1, column 3 of the string and the string as its source: the
+  command line prints `2:4`; the same form written in a source carries its place there; a
   form built by `list` carries the place of its quoted part; with a text
   after the first form, the source is still the whole string. The type
   error of a builtin, the arity error of a `defun` and `(error "boom")`
@@ -444,19 +462,27 @@ by the live proof. The rows that build an item of section 5: S-3 (point
   (read-from-string "(inner 21)"))` gives `Undefined symbol: inner`.
 - **S-10 Where the names live.** A bare `TLispInterpreterImpl` has the
   three primitives in the environment of the builtins, each of type
-  `function` with a docstring, and not in the global one; it has not
-  `macroexpand-1` until the library is loaded, which binds the two
-  functions there and none in the global one. In the standalone `(apropos
+  `function` with a docstring and its parameter, and not in the global
+  one; it has not `macroexpand-1` until the library is loaded, which binds
+  the two functions there and none in the global one. A `defun` of
+  `macroexpand-1` and of `eval` in the global scope hides them at the top
+  level, and `expand-macro-call` still answers: it is bound in no global
+  scope. In the standalone `(apropos
   "macroexpand")` gives the two names and `(apropos "read-from")` gives
   one; a lookup in the global environment finds each of the five.
-- **S-11 The reach.** `funcall`, `apply` and `mapcar` take the names. A
-  module calls `eval`, `read-from-string` and `macroexpand`. The entry
+- **S-11 The reach.** `funcall`, `apply` and `mapcar` take each of the
+  five names. Two modules call the names, the second each of the five
+  itself, the primitive of expansion among them. The entry
   point (`src/tlisp/cli.ts`, a child process) evaluates a form read from a
   string (`-e` prints `3`), expands a macro and prints it, and a script
   evaluates its first argument and prints `42`.
-- **S-12 The asynchronous path.** `executeAsync` gives what `execute`
-  gives: a value of each of the five names, and an error of each (the
-  message and its place when the error has one).
+- **S-12 The asynchronous path.** For sixteen expressions `executeAsync`
+  and `execute` each give the answer written in the row: a value of each
+  of the five names, and an error of each (the message and its place when
+  the error has one, or that it has none). The two paths are read against
+  that answer, never one against the other: two paths that fail the same
+  way would pass such a comparison (this row passed on the code of `main`
+  before the change, when no name was bound).
 - **S-13 The docstrings.** `(doc 'name)` gives the docstring of each of
   the five; the first line of each is its signature with its parameter
   (`eval (form)`, `read-from-string (string)`, …); the first sentence of
@@ -474,12 +500,16 @@ by the live proof. The rows that build an item of section 5: S-3 (point
 - **S-15 `help-linkify`.** The first lines of the page of
   `json-read-from-string` are those of the page of `main`;
   `describe-function-at-point` is bracketed whole; `read-from-string-x` and
-  `x-read-from-string` are not bracketed, nor `1read-from-string`; a letter
+  `x-read-from-string` are not bracketed, nor `1read-from-string`,
+  `read-from-string1`, `aread-from-string` or `read-from-stringA`; a letter
   that is not ASCII does not stop the brackets (`é[read-from-string]`); a
   name without a hyphen (`eval`) is not bracketed and `eval-expression` is.
 - **S-16 Two names of today.** `editor-eval-tlisp` evaluates a string as
   before (a value, an error); `execute` on `"(a (b)"` gives `Expected ')'
-  to close list` at the same place.
+  to close list` at the same place. In the editor the code as data reads
+  what is written: `(eval (read-from-string "(buffer-line-count)"))`
+  gives 4, the four lines of the buffer (its text ends with a newline), and `macroexpand-1` of
+  `(when t 1)` gives the form, because `when` is no macro call there.
 - **S-17 The manual.** The section `Code as Data` has the five entries
   once; `tlisp.info` has them between the nodes `Standard Library` and
   `Macro System`; no line of the manual with `defun` was added (nine on
@@ -497,13 +527,16 @@ In other files (the records of the editor, changed as #428 and #434 changed
 theirs):
 
 - `test/unit/command-docstrings-429.test.ts` S-3 and S-4: the five names
-  are in the list of the callables (1571 + 5) and each has a docstring.
+  are in the list of the callables (the 1566 of `main` and the five: 1571)
+  and each has a docstring.
 - `test/unit/special-forms-428.test.ts` S-8: the page of
   `apropos-documentation-run "form"` is the record of `main` and eight
   rows, five of them the first line of each new docstring.
 - `test/unit/help-text-424.test.ts` and `test/unit/variable-page-425.test.ts`:
   the one recorded line with a bracket inside a name (the page of
-  `split-window-below`) is compared without the brackets of the signature.
+  `split-window-below`) is compared without the brackets of the signature,
+  and that line is read on the page (`[split-window-below] ()`; in the
+  second file also in the record of `main`: `[split-window]-below ()`).
 - `test/unit/tlisp-library-434.test.ts` S-16a: the library adds the names
   of its forms and no other, in the environment of the builtins only;
   S-16b: its text still is not a module.
@@ -530,7 +563,9 @@ theirs):
    built.
 4. **The five names go into the editor too.** They are free there and the
    rule of the issue puts them into the shared code. The editor gets five
-   callables (1571 + 5) and five names a configuration can redefine.
+   callables (the 1566 of `main` and the five: 1571) and five names a
+   configuration can define again at the top level; a module still sees
+   the ones of the builtins (S-10).
 5. **The change to `help-linkify`.** It is built because without it the
    row breaks the page of `json-read-from-string`. It changes every page
    where a name of today stands inside another at a hyphen (238 pairs of
@@ -573,8 +608,9 @@ theirs):
 ## 6. Seen on the way (not filed, not changed)
 
 - **The page of a primitive of TypeScript shows `()` for its parameters**
-  (`json-read-from-string ()`, `split-window-below ()`): a builtin has no
-  `parameters`, and no page reads the `signature` of the table. The three
+  (`json-read-from-string ()`, `split-window-below ()`): the primitives of
+  the editor carry no `parameters`, and no page reads the `signature` of
+  the table. The three
   primitives of this row carry theirs (3.1); the others still show `()`.
   A proposal for the lead: an issue of its own.
 
