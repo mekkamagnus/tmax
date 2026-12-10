@@ -641,8 +641,12 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     expect(others.length).toBeGreaterThan(20);
     expect(others.some(([, , mode]) => mode === "help")).toBe(false);
     expect(text(ed).split("\n").at(-1)).toBe(`Keys of other modes that do not act here: ${others.length}   (v shows them)`);
-    // an empty line separates the keys that act from the line of the count
+    // an empty line separates the keys that act from the line of the count: on the page shown, and on the
+    // text a program reads (help-mode-text; the page shown is written from that text cut at its empty lines)
     expect(text(ed).split("\n").at(-2)).toBe("");
+    /** The text a program reads: the line before its line of the count. */
+    const beforeTheCount = (): string => { const forAProgram = String(ev(ed, `(${D}/help-mode-text)`)).split("\n"); return forAProgram[forAProgram.findIndex((line) => line.startsWith("Keys of other modes")) - 1]!; };
+    expect(beforeTheCount()).toBe("");
     const keyWidth = Math.max(...others.map(([key]) => key.length)) + 2;
     const rowOf = ([key, command, mode]: [string, string, string]): string => `  ${key.padEnd(keyWidth)}${/^\(([^\s()]+)\)$/.exec(command) ? `[${command.slice(1, -1)}]` : "Unnamed action"}    ${mode}`;
     // the line of the count: on the hidden page it is the last line; on the page shown, the rows of the list follow it
@@ -655,9 +659,13 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     expect(lines.filter((line) => others.some((other) => line === rowOf(other).trimEnd())).length).toBe(others.length);
     expect(lines[lines.length - others.length - 1]).toBe(`Keys of other modes that do not act here: ${others.length}   (v hides them)`);
     expect(lines[lines.length - others.length - 2]).toBe("");
-    // v hides it again
+    expect(beforeTheCount()).toBe("");
+    // v hides it again: the page written again by v has the empty line before the line of the count too
+    // (that page is composed from the entry of the history, not by help-mode-text)
     await ed.handleKey("v");
     expect(text(ed).split("\n").at(-1)).toBe(`Keys of other modes that do not act here: ${others.length}   (v shows them)`);
+    expect(text(ed).split("\n").at(-2)).toBe("");
+    expect(text(ed)).toBe(String(ev(ed, `(${D}/help-mode-text)`))); // the page shown is the text a program reads
     // the history keeps the state: l and r give the page as it was left
     await ed.handleKey("v");
     const shown = text(ed);
@@ -672,6 +680,8 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
     // the page come back by l is still the page of the mode with its list shown: v hides it there too
     await ed.handleKey("v");
     expect(text(ed).split("\n").at(-1)).toBe(`Keys of other modes that do not act here: ${others.length}   (v shows them)`);
+    expect(text(ed).split("\n").at(-2)).toBe("");
+    expect(text(ed)).toBe(String(ev(ed, `(${D}/help-mode-text)`)));
   });
 
   test("C9 a page that is not the page of a mode keeps the answer of v to a page without a variable", async () => {
