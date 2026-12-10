@@ -216,6 +216,13 @@ describe("SPEC-435 S-4 to S-6: eval", () => {
       message: "Undefined symbol: zz435-b",
       primary: { line: 1, column: 8, source: { origin: "string", module: "<string>", text: "(progn (+ 2 3)\n   (+ 1 zz435-b))" } },
     });
+    // a text after the first form: the place is in the string, and the source is the string whole
+    const followed = located(interpreter, R`(eval (read-from-string "(+ 1\n   zz435-d) 99"))`);
+    expect(followed).toEqual({
+      variant: "UndefinedSymbol",
+      message: "Undefined symbol: zz435-d",
+      primary: { line: 1, column: 3, source: { origin: "string", module: "<string>", text: "(+ 1\n   zz435-d) 99" } },
+    });
     // a form built by a program: the place is that of its quoted part, in the source of the builder
     const built = located(interpreter, `(eval (list '+ 1 'zz435-c))`);
     expect(built.primary).toEqual({ line: 0, column: 18, source: { origin: "string", module: "<string>", text: "(eval (list '+ 1 'zz435-c))" } });

@@ -33,8 +33,8 @@ const PARSE_CACHE_MAX = 256;
  * The offset after the last token of the first form of `tokens`, or -1 when they hold no complete
  * form. The first form ends at the first token that leaves no list open, unless the token is one
  * that reads the form after it (`'x`, `` `x ``, `,x`, `,@x`). A token is known by the first
- * character of its text in SOURCE, not by its value: the value of a string token is its content,
- * and `"("` is no list.
+ * character of its text in SOURCE: a string token begins with its quote, whatever it holds, and
+ * is no list.
  */
 function endOfFirstForm(source: string, tokens: Token[]): number {
   let depth = 0;

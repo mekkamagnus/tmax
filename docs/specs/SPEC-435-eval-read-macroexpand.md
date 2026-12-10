@@ -56,9 +56,10 @@ Measured on 2026-12-10 (`GRADE/435/measure-1.log`, `measure-2.log`,
   parentheses is checked over all the tokens (`measure-1.log`, section 2).
 - The tokenizer reads the whole string and stops at its first failure: an
   unterminated string is one, wherever it is.
-- A token is `{ text, span }`. The `text` of a string token is its content
-  without its quotes (`src/tlisp/tokenizer.ts:198`): `"("` has the text
-  `(`.
+- A token is `{ text, span }`. The `text` of a string token holds its
+  quotes, and its escapes are read (`src/tlisp/tokenizer.ts:160`):
+  `"(a \"x)y\") z"` gives the tokens `(`, `a`, the string `"x)y"` with
+  its quotes, `)`, `z` (`measure-1.log`, section 4).
 
 **The errors and their place**
 
@@ -153,6 +154,22 @@ HyperSpec, read on 2026-12-10)
   `sys-ops.ts` into its own file, `src/tlisp/documented-builtin.ts`, with
   the same body: `sys-ops.ts` is the primitives of the standalone, and
   `standalone-format.ts` imported it from there.
+- **The docstrings and the table.** The five names are in the lists of the
+  callables of the editor (`test/unit/command-docstrings-429.test.ts`, S-3
+  and S-4: 1571 + 5). The three primitives carry their docstring on the
+  function value, as `command-line-args` of #433 does. The table of
+  `src/editor/api/documentation.ts` speaks for a primitive of TypeScript
+  that cannot carry one: `docstringOf(name, own)` gives the own docstring
+  first and the description of the table only when there is none, and says
+  "a function that has one is never covered by the table". The three have
+  no entry there: one would be a second copy of a sentence that would
+  drift. The two functions of T-Lisp have a docstring in their `defun`.
+- **The library of #434.** `test/unit/tlisp-library-434.test.ts` froze the
+  library as empty; this row maintains it (correction 12): S-16a now says
+  that the names the library adds in the environment of the builtins are
+  those of its forms (`macroexpand-1`, `macroexpand`) and that it adds
+  none in the global one; its loading and its environment are still
+  checked (S-16c, S-16e, S-16f).
 - An evaluator made by `createEvaluatorWithBuiltins()` alone has no
   interpreter and has not the five names (`probe-seen-0.log`). Eight test
   files of the tree make one that way; none names them.
@@ -169,8 +186,8 @@ HyperSpec, read on 2026-12-10)
   read: `(read-from-string "(+ 1 2) \"abc")` gives `(+ 1 2)`, as in Common
   Lisp. The first form ends at the first token after which no list is open,
   unless the token is `'`, `` ` ``, `,` or `,@`, which read the form after
-  them. A token is known by the first character of its text in the string,
-  not by its value: the string `"("` is no list.
+  them. A token is known by the first character of its text in the string:
+  a string begins with its quote, whatever it holds, and is no list.
 - **How** (`TLispInterpreterImpl.readFromString`,
   `src/tlisp/interpreter.ts`): the tokenizer reads the whole string. When it
   fails, the tokens before its failure are read again from the text before
@@ -263,7 +280,8 @@ file, each of one parameter `form` (3.6).
   the evaluator gives today, when the form keeps its spans:
   - a form read by `read-from-string`: the line and the column in the
     string, and the string as the source (`module` `<string>`, `origin`
-    `string`, `text` the whole string). For a form built by a program
+    `string`, `text` the whole string, also when a text follows the first
+    form). For a form built by a program
     (`(list '+ 1 'zz)`) the place is that of its quoted part, in the source
     of the builder.
   - only an error the evaluator locates carries it: a symbol that is not
@@ -355,9 +373,10 @@ of section 5: each of those points is a proposal, marked here once.
 - **S-6 The place of an error made in a form.** An undefined symbol read
   from a string carries line 1, column 3 of the string and the string as
   its source; the same form written in a source carries its place there; a
-  form built by `list` carries the place of its quoted part. The type error
-  of a builtin, the arity error of a `defun` and `(error "boom")` carry no
-  diagnostic, read from a string as written in a source.
+  form built by `list` carries the place of its quoted part; with a text
+  after the first form, the source is still the whole string. The type
+  error of a builtin, the arity error of a `defun` and `(error "boom")`
+  carry no diagnostic, read from a string as written in a source.
 - **S-7 `expand-macro-call`.** It gives the expansion in a list of one
   element, also when the expansion is `nil`; it gives `nil` for a symbol, a
   number, a string, `nil`, `()`, a call of a function and a call of a
