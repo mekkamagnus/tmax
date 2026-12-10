@@ -106,8 +106,9 @@ export function registerStandaloneProfile(
   registerIOPrimitives(interpreter, options);
   registerSysPrimitives(interpreter, options);
   registerStandaloneHelpers(interpreter);
-  loadTlispLibrary(interpreter);
   registerStandaloneFormat(interpreter);
+  // after `format`: a top-level form of the library can call it
+  loadTlispLibrary(interpreter);
 
   if (options.registerModuleLoader ?? true) {
     interpreter.setModuleLoader(createModuleLoader(interpreter, options));

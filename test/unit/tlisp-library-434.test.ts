@@ -65,11 +65,13 @@ describe("SPEC-434 S-16: the library and its loading", () => {
     expect(spy.mock.calls[0]![0]).toBe(interpreter);
   });
 
-  test("S-16d the standalone loads it: createStandaloneInterpreter calls the loader once, with its interpreter", () => {
+  test("S-16d the standalone loads it: createStandaloneInterpreter calls the loader once, with its interpreter, ", () => {
     spy = spyOn(library, "loadTlispLibrary");
     const interpreter = createStandaloneInterpreter({ allowShell: false });
     expect(spy.mock.calls.length).toBe(1);
     expect(spy.mock.calls[0]![0]).toBe(interpreter);
+    // (the order of this load against the definition of `format` is in the two lines of
+    // `registerStandaloneProfile`: a spy does not see a call made inside the same module)
   });
 
   test("S-16e a text that does not evaluate throws an error that names the text and the message", () => {

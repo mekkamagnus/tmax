@@ -241,7 +241,13 @@ comment: 3.7).
    correction 17). A script is evaluated in the global scope, and reaches
    the text of `format` as it reaches this library:
    `registerStandaloneFormat` (`src/tlisp/profiles/standalone-format.ts`)
-   gives that text to `loadEmbeddedTlisp` too (S-14).
+   gives that text to `loadEmbeddedTlisp` too (S-14). In the standalone
+   `registerStandaloneFormat` runs before `loadTlispLibrary`, so a
+   top-level form of the library can call `format` (by reading the two lines:
+a spy does not see a call made inside the same module). The REPL
+   (`src/tlisp/repl.ts`) makes its interpreter by
+   `createStandaloneInterpreter`: `format` is bound there too (by reading;
+   no row: on a pipe the REPL does not end, section 6).
    If the text does not evaluate, the load
    throws an error that names the text and the message, as the loading of
    TRT does.
@@ -298,9 +304,10 @@ the list its body reads (`(car args)`). Nothing in the tree calls it; it is
 exported, so a configuration can. A `defun` of a user's configuration written
 with `&rest` changes the same way: before, three parameters were required and
 `&rest` was bound to the second argument; with fewer it was an arity error.
-No document of the tree says whether `&rest` works in a `defun`
-(`docs/learnings.md` says it of `&optional`). **This is a proposal**: section
-5, item 9.
+On `main` no document of the tree said whether `&rest` works in a `defun`
+(`docs/learnings.md` says it of `&optional`); the manual says it from this
+row on, with the mark of the proposal. **This is a proposal**: section 5,
+item 9.
 
 ## 4. Completion Criteria
 
@@ -322,6 +329,8 @@ on the code of `main` too (the red log says 4 pass).
   `(format nil "~a" '())` gives `()`, `nil` gives `nil`, `t` gives `t`,
   `'sym` gives `sym`. `(format nil "~a" 1.5)` gives `1.5`. A hashmap gives the
   text of `print` (`{"k" 1}`). An anonymous function gives `#<function>`.
+  The row reads the same two values through `print`, on the standard output
+  it keeps.
 - **S-3 `~s`.** `(format nil "~s" x)` is `(prin1-to-string x)` for every x of
   S-2, and the row gives the text of each: `"a\"b"`, `(1 "a\"b")`, `()`,
   `nil`, `t`, `sym`, `1.5`, `{"k" 1}`, `#<function>`. Of the six characters backslash, quote, newline, tab, return and
@@ -363,7 +372,8 @@ on the code of `main` too (the red log says 4 pass).
   `(prin1-to-string 42)` gives `42`; of the six characters of S-3 it gives
   the same text of 14 characters; `(prin1-to-string (list "a" 2))` gives
   `("a" 2)`; `(prin1-to-string '())` gives `()`; `(prin1-to-string (hashmap
-  "k" "a\"b"))` gives `{"k" "a"b"}`. It takes one argument: none
+  "k" "a\"b"))` gives `{"k" "a"b"}`. `(print (hashmap "k" 1))` writes the
+  same text as `(prin1-to-string (hashmap "k" 1))`. It takes one argument: none
   and two are errors. `(doc 'prin1-to-string)` gives `prin1-to-string` alone
   on its first line and a docstring that holds the word `escaped`.
 - **S-13 The docstring of `format`.** `(doc 'format)` gives `format
@@ -409,7 +419,10 @@ on the code of `main` too (the red log says 4 pass).
   `@deffn Function prin1-to-string object`, each once, in the chapter
   "Standalone Runtime"; the section says that the destination `t`, the empty
   list, `&rest` and the name `prin1-to-string` are built and not decided,
-  and that a backslash written as two does not read back; the entry of
+  and in the same sentence that a missing argument and an unknown directive
+  being errors, `~d` giving `3` for `3.0`, the six escapes of `~s` and the
+  absence of `formatter` are built and not decided; and that a backslash
+  written as two does not read back where a quote does; the entry of
   `lambda` says `&optional` and `&rest`, with the mark of the proposal beside
   `&rest` (a cross-reference to the section), and the entry of `defun` is not
   changed (its page is the design of RFC-052, which S-2 and S-3 of #428
@@ -425,7 +438,10 @@ on the code of `main` too (the red log says 4 pass).
   writes nothing.
 - **S-20 A long list.** `(format nil "~a" x)`, where x is the list of the
   numbers 0 to 4999, gives `(`, those numbers joined by one space, `)`:
-  nothing recurses on the length of a list. So does `~s`.
+  nothing recurses on the length of a list. So does `~s`. A list nested
+  5,000 deep under `~s` is written (10,001 characters); under `~a` one
+  nested 2,000 deep is written, and one nested 5,000 deep gives the error
+  `Maximum call stack size exceeded`.
 - **S-21 `&rest`.** (a) A `defun` with `&rest`: the arguments left are a
   list, `()` when there is none; no argument is an error; `(doc 'r)` keeps
   `&rest` in the signature. (b) A `lambda` with `&rest`, by `funcall` and by

@@ -846,9 +846,10 @@ read a percent sign.  The editor has no ‘format’ that reads a tilde: its
      (format nil "~s" "a\"b")  ; => "a\"b", quotes and backslash included
      (format t "x: ~d" 3)      ; Writes ‘x: 3’ and gives ‘nil’
 
-   The quotes and the backslashes of the text ‘~s’ writes are not a
-literal to copy into a source file: in source, a string written ‘a’, two
-backslashes, ‘b’ reads as ‘ab’, without the backslash.
+   A backslash written as two in the text ‘~s’ writes does not read back
+as one in a source file: in source, a string written ‘a’, two
+backslashes, ‘b’ reads as ‘ab’, without the backslash.  A quote written
+‘\"’ does read back.
 
  -- Function: format destination control-string &rest args
      Format ARGS by five directives of the control string
@@ -860,7 +861,9 @@ backslashes, ‘b’ reads as ‘ab’, without the backslash.
 
      The destination ‘t’, the empty list as a destination, ‘&rest’ in
      the parameters of a function and the name ‘prin1-to-string’ are
-     built and not decided.
+     built and not decided; so are an argument that is missing and a
+     directive that is not built being errors, ‘~d’ giving ‘3’ for
+     ‘3.0’, the six escapes of ‘~s’, and the absence of ‘formatter’.
 
  -- Function: prin1-to-string object
      Give, as a string, the text that ‘print’ writes for OBJECT, with
@@ -2354,40 +2357,40 @@ Node: Standard Library10669
 Node: Macro System20600
 Node: Tail Call Optimization21383
 Node: Standalone Runtime22065
-Node: Module System27302
-Node: Editor API --- Buffer28756
-Node: Editor API --- Cursor31946
-Node: Editor API --- Text Editing34036
-Node: Editor API --- Search35665
-Node: Editor API --- Visual37403
-Node: Editor API --- Text Objects38585
-Node: Editor API --- Kill Ring39825
-Node: Editor API --- Undo/Redo40682
-Node: Editor API --- Modes41278
-Node: Editor API --- Files42467
-Node: Editor API --- Key Bindings43399
-Node: Editor API --- Modules43765
-Node: Editor API --- Hooks44776
-Node: Editor API --- Loading45566
-Node: Editor API --- Syntax46481
-Node: Editor API --- Major Modes47420
-Node: Editor API --- Minor Modes48876
-Node: Editor API --- Plugins51099
-Node: Editor API --- Windows52068
-Node: Editor API --- Registers52863
-Node: Editor API --- LSP53662
-Node: Editor API --- Navigation55656
-Node: Editor API --- Count Prefix57882
-Node: Editor API --- Dired58335
-Node: Editor API --- Replace59054
-Node: Editor API --- Indent59874
-Node: Editor API --- Miscellaneous60499
-Node: Editor API --- AST61697
-Node: Editor API --- Clipboard64569
-Node: Editor API --- Terminal & Viewport65306
-Node: Editor API --- Browse URL66191
-Node: Testing Framework66975
-Node: Index67900
+Node: Module System27535
+Node: Editor API --- Buffer28989
+Node: Editor API --- Cursor32179
+Node: Editor API --- Text Editing34269
+Node: Editor API --- Search35898
+Node: Editor API --- Visual37636
+Node: Editor API --- Text Objects38818
+Node: Editor API --- Kill Ring40058
+Node: Editor API --- Undo/Redo40915
+Node: Editor API --- Modes41511
+Node: Editor API --- Files42700
+Node: Editor API --- Key Bindings43632
+Node: Editor API --- Modules43998
+Node: Editor API --- Hooks45009
+Node: Editor API --- Loading45799
+Node: Editor API --- Syntax46714
+Node: Editor API --- Major Modes47653
+Node: Editor API --- Minor Modes49109
+Node: Editor API --- Plugins51332
+Node: Editor API --- Windows52301
+Node: Editor API --- Registers53096
+Node: Editor API --- LSP53895
+Node: Editor API --- Navigation55889
+Node: Editor API --- Count Prefix58115
+Node: Editor API --- Dired58568
+Node: Editor API --- Replace59287
+Node: Editor API --- Indent60107
+Node: Editor API --- Miscellaneous60732
+Node: Editor API --- AST61930
+Node: Editor API --- Clipboard64802
+Node: Editor API --- Terminal & Viewport65539
+Node: Editor API --- Browse URL66424
+Node: Testing Framework67208
+Node: Index68133
 
 End Tag Table
 
