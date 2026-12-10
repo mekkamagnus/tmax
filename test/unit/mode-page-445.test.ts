@@ -373,6 +373,31 @@ describe("SPEC-445: the one function answers with the level of the key", () => {
     expect(resolve(ed, "w w")).toEqual(["minor", "t445mm", "command", "(t445-minor-ww)"]);
   });
 
+  test("C2 a key that is a binding and the beginning of a sequence at one level is answered a command, at the state and at a minor mode; the sequences after it cannot be typed", async () => {
+    // the editor's own keymaps: SPC e runs markdown-edit-src and begins SPC e b and SPC e e (the witness is read of the keymap of the state)
+    const state = "(nth (- (length (editor/keymaps/keymap-chain)) 1) (editor/keymaps/keymap-chain))";
+    const plain = await open("help");
+    expect({ binding: ev(plain, `(${K}/keymap-ref-own ${state} "SPC e")`), prefix: ev(plain, `(${K}/keymap-prefix-own-p ${state} "SPC e")`) }).toEqual({ binding: "(markdown-edit-src)", prefix: true });
+    expect(resolve(plain, "SPC e")).toEqual(["state", "normal", "command", "(markdown-edit-src)"]);
+    for (const key of ["SPC e b", "SPC e e"]) expect({ key, answer: resolve(plain, key) }).toEqual({ key, answer: null }); // its beginning is no prefix
+    expect(thePage(plain).rows.filter((row) => row.key === "SPC e" || row.key.startsWith("SPC e ")).map((row) => pick(row))).toEqual([{ key: "SPC e", name: "[markdown-edit-src]", description: firstSentence(String(documentation(plain, "markdown-edit-src"))) }]);
+    // the press runs the command: it does not wait for another key
+    const calls = record(plain);
+    expect(await press(plain, calls, "SPC e")).toEqual({ asked: ["(markdown-edit-src)"], prefix: "", status: expect.any(String) });
+    // a minor mode: a binding of its keymap wins over a prefix of the same keymap
+    const ed = await open("fundamental");
+    executeTlisp(ed, `(progn (defun t445-qq () "A binding and a prefix." nil)
+      (minor-mode-register "t445qq" "a minor mode with a key that is both" "QQ")
+      (keymap-register "t445qq-map" (keymap-init "t445qq-map"))
+      (keymap-set-key (keymap-named "t445qq-map") "z" "(t445-qq)")
+      (keymap-set-key (keymap-named "t445qq-map") "z z" "(t445-qq)")
+      (minor-mode-set-keymap "t445qq" "t445qq-map")
+      (minor-mode-set "t445qq" t))`);
+    expect(resolve(ed, "z")).toEqual(["minor", "t445qq", "command", "(t445-qq)"]);
+    expect(resolve(ed, "z z")).toBeNull();
+    expect((await press(ed, record(ed), "z")).asked).toEqual(["(t445-qq)"]);
+  });
+
   test("C2 the one function is the lookup of the normal state: in another state it answers nil for every key, and the page lists no key and says so", async () => {
     const ed = await open("markdown, a minor mode and a keymap of the buffer");
     expect(resolve(ed, "SPC h f")).toEqual(["state", "normal", "command", "(describe-function-at-point)"]); // the witness: in the normal state the key acts
