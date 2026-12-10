@@ -843,6 +843,13 @@ describe("SPEC-445 M1 and D2: a row", () => {
   const SYMBOL = /^[a-zA-Z_+\-*/=<>!?&#:][a-zA-Z0-9_+\-*/=<>!?&#:]*$/;
   const symbolsInBrackets = (line: string): { name: string; column: number }[] =>
     [...line.matchAll(/\[([^\[\]]+)\]/g)].filter((m) => SYMBOL.test(m[1]!)).map((m) => ({ name: m[1]!, column: m.index! + 1 }));
+  /** The references of the page shown, as the module stores them (what Tab and S-TAB walk): each (LINE NAME). */
+  const storedReferences = (editor: Editor): { line: number; name: string }[] =>
+    // (a module-qualified name in the head of a form is a call: `identity` reads the value)
+    (ev(editor, `(identity ${D}/help-references)`) as unknown[]).map((r) => { const [line, name] = r as [number, string]; return { line, name }; });
+  /** Every symbol in brackets of a page, a line after the other, in the order of the text. */
+  const everyReference = (lines: string[]): { line: number; name: string }[] =>
+    lines.flatMap((l, n) => symbolsInBrackets(l).map((m) => ({ line: n, name: m.name })));
   /** Every position Tab stops at, from the top of the page, until the page says there is no next reference. */
   const tabWalk = async (editor: Editor): Promise<{ line: number; column: number }[]> => {
     const stops: { line: number; column: number }[] = [];
@@ -904,12 +911,23 @@ describe("SPEC-445 M1 and D2: a row", () => {
     // the notation [...] of the same description is no name either
     const dots = page[words]!.indexOf("[...]");
     for (const column of [dots, dots + 1, dots + 4]) expect(await enterAt(words, column)).toEqual({ status: NOTHING, first: "Mode: markdown" });
+    // the primitive help-scan-references (which the page reads no more) knows the slash too: its references
+    // hold a name of several modules and not a name with a question mark (its alphabet, said in the spec)
+    const primitive = (ev(ed, "(help-scan-references)") as unknown[]).map((r) => JSON.stringify(r));
+    if (key === "b") expect(primitive).toContain(JSON.stringify([line, NAME]));
+    else expect(primitive).not.toContain(JSON.stringify([line, NAME]));
     // the references of the page are exactly the symbols in brackets of its text: a walk of Tab from the top stops
     // at the first letter of each and nowhere else (so in no cell of "[x y]" or of "[...]")
     // Tab goes to the next reference by LINE (help-find-next-ref): one stop a line, at its first name
     const expected = page.flatMap((l, n) => { const first = symbolsInBrackets(l)[0]; return first ? [{ line: n, column: first.column }] : []; });
     expect(expected.length).toBeGreaterThan(50); // the witness: the page has its rows
     expect(await tabWalk(ed)).toEqual(expected);
+    // and the references as they are stored are every symbol in brackets of the page, in its order: no more (no
+    // reference in "[x y]" or in "[...]"), no fewer (a second name on a line is stored, though Tab passes it)
+    const stored = storedReferences(ed);
+    expect(stored).toEqual(everyReference(page));
+    expect(stored.length).toBeGreaterThan(expected.length); // the witness: a line with two names is on the page
+    expect(stored.filter((r) => r.name === "x y" || r.name === "...")).toEqual([]);
     expect(text(ed)).toBe(page.join("\n")); // the walk changed nothing
     expect((await enterAt(words, page[words]!.indexOf("[t445-bracket-words]") + 1)).first).toBe("Function: t445-bracket-words"); // the name of the command of that row is a link
     // the editor's own keymaps: SPC g runs a command of several modules
@@ -932,6 +950,7 @@ describe("SPEC-445 M1 and D2: a row", () => {
     for (let n = 0; n < 4 && String(ev(own, "(buffer-current)")) === "*Help*" && text(own).split("\n")[0] !== "Mode: fundamental"; n++) await own.handleKey("l");
     expect(text(own).split("\n")[0]).toBe("Mode: fundamental");
     expect(await tabWalk(own)).toEqual(ownExpected);
+    expect(storedReferences(own)).toEqual(everyReference(ownPage));
     // a notation between brackets is no name: the example of browse-url says [...]; it has no face of a link there
     const example = await open("fundamental");
     executeTlisp(example, `(${D}/describe-function "browse-url")`);
@@ -942,6 +961,8 @@ describe("SPEC-445 M1 and D2: a row", () => {
     const notationAt = examplePage[exampleLine]!.indexOf("[...]");
     expect(exampleSpans.filter((span) => span.face === "help-link" && span.start < notationAt + 5 && span.end > notationAt)).toEqual([]);
     expect((await tabWalk(example)).some((stop) => stop.line === exampleLine && stop.column > notationAt && stop.column <= notationAt + 5)).toBe(false);
+    expect(storedReferences(example)).toEqual(everyReference(examplePage));
+    expect(storedReferences(example).some((r) => r.line === exampleLine && r.name === "...")).toBe(false);
   });
   }
 

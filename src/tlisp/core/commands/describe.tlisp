@@ -7,7 +7,7 @@
           info-manual-name info-history-length
           info-follow info-follow-target info-line-target info-back info-forward info-open-manual info--show
           info-manual-table info--manual-accept help-history-clear help-history-length
-          help-value-toggle help-view-source help-source-bury)
+          help-value-toggle help-view-source help-source-bury help-references)
 
 ;; describe.tlisp --- SPEC-083 Emacs-style self-documentation.
 ;;
@@ -479,12 +479,13 @@ the text (the rule of the sentence commands, delete-ops.ts)."
   (if (and sentence (not (string= sentence ""))) sentence "-"))
 
 (defun help-symbol-name-p (text)
-  "t when TEXT is a name the reader of T-Lisp reads as one symbol (the rule
-of the tokenizer): it begins with a letter or one of _ + - * / = < > ! ? & # :,
-and every other character is one of those or a digit. A whitespace, a
-parenthesis, a bracket, a point or a quote makes it no symbol: a form with
-arguments, an action cut by a line break or a carriage return, and a notation
-between brackets such as [...] are no command names. An empty text is no name."
+  "t when TEXT is made of the characters the tokenizer of T-Lisp gives a
+symbol: it begins with a letter or one of _ + - * / = < > ! ? & # :, and every
+other character is one of those or a digit (the reader reads -1 as a number:
+the characters alone do not make a name). A whitespace, a parenthesis, a
+bracket, a point or a quote makes it no name: a form with arguments, an action
+cut by a line break or a carriage return, and a notation between brackets such
+as [...] are no command names. An empty text is no name."
   (let ((found (string-match-spans-all "^[a-zA-Z_+*/=<>!?&#:-][a-zA-Z0-9_+*/=<>!?&#:-]*$" text)))
     ;; `length`, not the list itself: the matches of a pattern that matches nothing are an empty list, which is truthy
     (if (hashmap-get found "ok")
@@ -493,7 +494,8 @@ between brackets such as [...] are no command names. An empty text is no name."
 
 (defun help-command-name (action)
   "The name of the command when ACTION is one command cell, `(name)', and NAME
-is a symbol (help-symbol-name-p); nil for any other action: a form, a call
+is made of the characters of a symbol (help-symbol-name-p); nil for any other
+action: a form, a call
 with arguments, an action with a whitespace inside the parentheses (one with a
 line break would cut a row of the page in two). The page invents no name."
   (if (> (length action) 2)
@@ -1015,9 +1017,10 @@ the line of Source and of the definition.")
 (defun help-scan-page-references ()
   "The names in brackets of the current buffer, each (LINE NAME), from the
 first line: the names help-bracket-names reads, those Enter follows. Before,
-the page read the primitive help-scan-references, which knows a letter, digits
-and a dash only: a name with a slash or a question mark had no reference here,
-so it had no face of a link and Tab did not reach it."
+the page read the primitive help-scan-references, which knows a letter, digits,
+a dash and a slash only: a name with another character (a question mark) had
+no reference here, so Tab did not reach it; and no name had the face of a link
+unless it began with a letter."
   (help-scan-page-references-from 0 (buffer-line-count) (list)))
 
 (defun help-scan-page-references-from (line count refs)
@@ -1086,8 +1089,8 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
 (defun help-bracket-names (text)
   "The names in brackets on TEXT (a line of a page), each (START END NAME): the
 text between an opening bracket and the first closing bracket after it is a
-name when it is a symbol (help-symbol-name-p: the rule that gives the command
-of a row of the page of a mode its name); a name of several modules is one
+name when it is made of the characters of a symbol (help-symbol-name-p: the
+rule that gives the command of a row of the page of a mode its name); a name of several modules is one
 name (stagehand/status/stagehand-status). START is the cell of the opening
 bracket, END the cell after the closing bracket. The brackets of the keys `[` and
 ']' of a row, a bracket around words and a notation such as [...] are no name."
