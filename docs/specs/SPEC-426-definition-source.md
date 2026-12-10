@@ -101,3 +101,14 @@ Each numbered, each with tests: `test/unit/definition-form-426.test.ts` (F-1), `
 - The pages of a key, of a mode, of apropos, of apropos-documentation and of helpgrep, beyond the entries the new key and commands add to the page of a mode and to the lists of names.
 - The macros: a macro keeps no definition location and has no page (RFC-052, 6.5; #428).
 - The fallback bindings of the editor, `tmax -e`, `eval-buffer`, `eval-last-sexp`: a text that was evaluated is a definition made live.
+
+## 7. After the rebase (2026-12-10)
+
+The branch was built on `main` `85f85fe6` and rebased onto `7e19c843` before it landed, by the decision of the user of 2026-12-10 ("Land it at 8"). Three changes that landed on `main` meanwhile meet it. The record of the tab is `GRADE/426b/decisions.md` (not on `main`).
+
+- **The colours of the definition (M8).** Piece 2 of #423 landed (`help-set-languages`). The page of a function declares the lines of its definition — `help-page-lines`, counted when the page is composed, as the faces and the references read them — and the whole definition has the colours of a T-Lisp file. Section 5 said that M8 waited for it: it is met (`test/unit/help-page-languages.test.ts`). The other pages with a Source section keep the lookup of piece 2.
+- **A special form and a macro have a page** (#428). `help-function-text` asks `describe-form-data` before it composes the page of a function. On the page of a form `s` has nothing to open (D-8).
+- **A macro keeps its definition location** (#428): `help-definition-source` answers its form (D-1). The page of a macro is the page of #428: it does not show the definition that runs, and `s` opens nothing there. The last line of section 6 said so of the `main` of 2026-12-08. Whether the page of a macro shows its definition (RFC-052, 6.5: "as a function does") is a proposal in the closing comment.
+- The line of Source of a function carries its location on the line of the title; on the page of a mode the keys `s`, `q` and `Escape` have one entry more each. The tests of #423, #424, #425, #428 and #429 state that delta.
+
+The three findings of the last verdict stay open, in a new issue.
