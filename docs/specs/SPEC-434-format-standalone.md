@@ -161,10 +161,13 @@ next character.
   (`measure-15.log`): 1,000 characters take about 40 ms, 3,000 about 180 ms,
   10,000 between 0.9 and 1.4 s. The primitive at the root is
   `string-char-at`; what `format` does with it stays in T-Lisp.
-- The nesting of a list has a limit under `~a`, whose recursion is in
-  T-Lisp: a list nested 2,000 deep is written, and one nested 5,000 deep
-  stops on the error `Maximum call stack size exceeded`. Under `~s` the
-  recursion is in TypeScript, and 5,000 deep is written (`measure-19.log`).
+- The nesting of a list has a limit, and the limit is the stack of the run.
+  Under `~a`, whose recursion is in T-Lisp, one measure wrote a list nested
+  2,000 deep and stopped on `Maximum call stack size exceeded` at 5,000
+  (`measure-19.log`); in another process of the same code the 5,000 was
+  written. No row pins it: a row that pinned the stack of a run failed once
+  in its own process and passed twice alone. Under `~s` the recursion is in
+  TypeScript. The row reads 1,000 deep under both.
 
 ### 3.3 The primitive
 
@@ -439,9 +442,7 @@ on the code of `main` too (the red log says 4 pass).
 - **S-20 A long list.** `(format nil "~a" x)`, where x is the list of the
   numbers 0 to 4999, gives `(`, those numbers joined by one space, `)`:
   nothing recurses on the length of a list. So does `~s`. A list nested
-  5,000 deep under `~s` is written (10,001 characters); under `~a` one
-  nested 2,000 deep is written, and one nested 5,000 deep gives the error
-  `Maximum call stack size exceeded`.
+  1,000 deep is written under `~s` and under `~a`.
 - **S-21 `&rest`.** (a) A `defun` with `&rest`: the arguments left are a
   list, `()` when there is none; no argument is an error; `(doc 'r)` keeps
   `&rest` in the signature. (b) A `lambda` with `&rest`, by `funcall` and by
