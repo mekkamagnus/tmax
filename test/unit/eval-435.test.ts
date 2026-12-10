@@ -247,6 +247,10 @@ describe("SPEC-435 S-7 to S-9: expand-macro-call, macroexpand-1, macroexpand", (
     expect(value(interpreter, `(expand-macro-call '(zz435-function 1))`)).toBe(null);
     // an error made by the body of the macro is signalled, with its message
     expect(errorOf(interpreter, `(expand-macro-call '(zz435-broken))`)).toBe("car requires a list argument");
+    // the body of the macro runs in the phase `macro` of the evaluation, as when the evaluator expands the call
+    const inPhase = interpreter.execute(`(progn ${MACROS} (expand-macro-call '(zz435-broken)))`);
+    if (Either.isRight(inPhase)) throw new Error("expected an error");
+    expect(inPhase.left.snapshot?.phase).toBe("macro");
     expect(errorOf(interpreter, `(expand-macro-call)`)).toBe("expand-macro-call requires exactly 1 argument");
     expect(errorOf(interpreter, `(expand-macro-call 1 2)`)).toBe("expand-macro-call requires exactly 1 argument");
   });
