@@ -118,24 +118,24 @@ bound variable."
       (error "pop requires the name of a variable as its place")))
 
 (defmacro incf (&rest args)
-  "Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value. PLACE
-is read before DELTA is. A variable that holds no number makes the error of +."
+  "Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value. DELTA
+is evaluated before PLACE is read. A variable that holds no number makes the error of +."
   (if (not (and (>= (length args) 1) (<= (length args) 2)))
       (error "incf takes a variable and at most one delta")
       (if (symbolp (car args))
           (let ((old (gensym)) (delta (gensym)))
-            \`(let ((,old ,(car args)) (,delta ,(if (null (cdr args)) 1 (car (cdr args)))))
+            \`(let* ((,delta ,(if (null (cdr args)) 1 (car (cdr args)))) (,old ,(car args)))
                (set! ,(car args) (+ ,old ,delta))))
           (error "incf requires the name of a variable as its place"))))
 
 (defmacro decf (&rest args)
   "Take from the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value.
-PLACE is read before DELTA is. A variable that holds no number makes the error of -."
+DELTA is evaluated before PLACE is read. A variable that holds no number makes the error of -."
   (if (not (and (>= (length args) 1) (<= (length args) 2)))
       (error "decf takes a variable and at most one delta")
       (if (symbolp (car args))
           (let ((old (gensym)) (delta (gensym)))
-            \`(let ((,old ,(car args)) (,delta ,(if (null (cdr args)) 1 (car (cdr args)))))
+            \`(let* ((,delta ,(if (null (cdr args)) 1 (car (cdr args)))) (,old ,(car args)))
                (set! ,(car args) (- ,old ,delta))))
           (error "decf requires the name of a variable as its place"))))
 

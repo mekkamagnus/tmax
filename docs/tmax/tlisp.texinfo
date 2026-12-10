@@ -1125,14 +1125,14 @@ the empty list, gives @code{nil} and keeps its value.
 
 @deffn Macro incf place @r{[}delta@r{]}
 Add @var{delta} to the variable @var{place}, 1 when @var{delta} is not
-written, and give the new value.  @var{place} is read before
-@var{delta} is evaluated.
+written, and give the new value.  @var{delta} is evaluated
+before @var{place} is read.
 @end deffn
 
 @deffn Macro decf place @r{[}delta@r{]}
 Take @var{delta} from the variable @var{place}, 1 when @var{delta} is
-not written, and give the new value.  @var{place} is read before
-@var{delta} is evaluated.
+not written, and give the new value.  @var{delta} is evaluated
+before @var{place} is read.
 @end deffn
 
 @deffn Macro case key clause...
