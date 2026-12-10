@@ -174,6 +174,7 @@ export function resolveDocsTmaxDir(fromDir: string): string {
 export type { KeyMapping } from "./key-resolution.ts";
 export { resolveMapping } from "./key-resolution.ts";
 import type { KeyMapping } from "./key-resolution.ts";
+import { keyTableAnswer, keyTableOtherModes } from "./key-resolution.ts";
 import { indentRulesByBuffer } from "./api/indent-ops.ts";
 
 /**
@@ -891,6 +892,31 @@ export class Editor {
           createString(mapping.mode || "all")
         ]);
       }
+    });
+
+    // #445 (RFC-054, 3.2): the two facts of the table that `key-binding-resolve` (keymaps.tlisp)
+    // and the page of the mode need. The one function of T-Lisp is what the normal handler and
+    // the page ask; these answer what the table says, and decide nothing.
+    defineRaw("key-table-lookup", (args) => {
+      if (args.length !== 2 || args[0]?.type !== "string" || args[1]?.type !== "string") {
+        throw new Error("key-table-lookup requires a key and a major mode, both strings");
+      }
+      const answer = keyTableAnswer(this.keyMappings, args[0].value as string, args[1].value as string);
+      return createHashmap([
+        ["own", answer.own === undefined ? createNil() : createString(answer.own)],
+        ["binding", answer.binding === undefined ? createNil() : createString(answer.binding)],
+        ["prefix", createBoolean(answer.prefix)],
+      ]);
+    });
+
+    // #445 (RFC-054, 3.1; the decision of the user: one count, v shows them): the rows of the
+    // table whose major mode is another one, each (key command major-mode).
+    defineRaw("key-table-other-modes", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("key-table-other-modes requires one argument: the major mode, a string");
+      }
+      return createList(keyTableOtherModes(this.keyMappings, args[0].value as string)
+        .map((row) => createList(row.map((cell) => createString(cell)))));
     });
 
     // Add command execution function

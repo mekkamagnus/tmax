@@ -368,7 +368,10 @@ describe("SPEC-005 Vim dispatcher", () => {
     const normalSource = await Bun.file("src/editor/handlers/normal-handler.ts").text();
     const insertSource = await Bun.file("src/editor/handlers/insert-handler.ts").text();
 
-    expect(normalSource).toContain("keymap-ref");
+    // #445: the lookup of the levels is ONE function of T-Lisp (key-binding-resolve). The handler
+    // asks it, and names no level of the keymaps itself: the page of the mode asks the same function.
+    expect(normalSource).toContain("key-binding-resolve");
+    expect(normalSource).not.toMatch(/keymap-(inner-lookup|prefix-p|ref\b)/);
     expect(normalSource).toContain("vim-operator-pending-p");
     expect(normalSource).not.toContain("pendingNormalOperator");
     expect(normalSource).not.toContain("countPrefix");
