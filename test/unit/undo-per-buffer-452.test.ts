@@ -24,6 +24,7 @@ import { TmaxServer } from "../../src/server/server.ts";
 import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
 import { createUndoRedoDomainState, createUndoRedoOps } from "../../src/editor/api/undo-redo-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
+import { TextBufferImpl } from "../../src/core/buffer.ts";
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value, or `ERROR …`. */
 const ev = (ed: Editor, form: string): unknown => {
@@ -187,6 +188,22 @@ describe("SPEC-452 U-1: the cursor after u", () => {
       expect({ text: textOf(ed, "a.txt"), after }).toEqual({ text: "a1 a3\n", after: [0, 2] }); // the edit moved the cursor
       await press(ed, "u");
       expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ text: "a1\na3\n", cursor: [0, 0] });
+      // and C-r puts the cursor back where the edit left it
+      await press(ed, "C-r");
+      expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ text: "a1 a3\n", cursor: [0, 2] });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-1 the cursor after u is where it was before the edit when only the column differs: dd on line 2, then x on the second letter of line 2", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "d", "d"); // line 2: the cursor stays on line 2, column 1
+      executeTlisp(ed, "(progn (cursor-move 1 1) nil)"); // the second letter of the line that is now line 2
+      await press(ed, "x");
+      expect(textOf(ed, "a.txt")).toBe("a1\na\n");
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ text: "a1\na3\n", cursor: [1, 1] });
     } finally { f.dispose(); }
   }, 60_000);
 });
@@ -263,6 +280,21 @@ describe("SPEC-452 U-3: the branch", () => {
       await press(ed, "u", "u");
       // the edit that was undone is gone from the history: only the new edit is left to undo
       expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, items: 1, status: "Already at oldest change" });
+      // with an edit that can still be undone behind it: the new edit takes the place of what was undone, and only that
+      executeTlisp(ed, "(progn (cursor-move 0 0) nil)");
+      await press(ed, "x"); // line 1
+      executeTlisp(ed, "(progn (cursor-move 1 0) nil)");
+      await press(ed, "x"); // line 2
+      await press(ed, "u"); // "1 a2 a3": the edit of line 2 can be made again
+      executeTlisp(ed, "(progn (cursor-move 1 1) nil)");
+      await press(ed, "x"); // a new edit in the place of that one
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "1\na\na3\n", items: 2 });
+      await press(ed, "C-r");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "1\na\na3\n", status: "Already at newest change" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "1\na2\na3\n", status: "Undid: x" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: x" });
     } finally { f.dispose(); }
   }, 60_000);
 });
@@ -297,6 +329,50 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       await press(ed, "x");
       await press(ed, "u", "u");
       expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "made anew\n", status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a tab opened under a name in use is another buffer: it has nothing to undo of the buffer that had the name, and the edit begun in it is forgotten", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      goTo(ed, "b.txt");
+      await press(ed, "d", "d");
+      executeTlisp(ed, '(progn (undo-begin) (tab-new "b.txt") (buffer-append "made by the tab") (undo-commit "stale") (cursor-move 0 0) nil)');
+      expect({ items: ev(ed, "(undo-history-count)"), text: textOf(ed, "b.txt") }).toEqual({ items: 0, text: "made by the tab" });
+      await press(ed, "x");
+      await press(ed, "u", "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "made by the tab", status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 the splash put back into an emptied *scratch* is the same buffer: what emptied it can be undone", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      // *scratch* is emptied outside the bookends first (it holds the splash), then a recorded edit puts text in it
+      executeTlisp(ed, '(progn (if (member "*scratch*" (buffer-list)) nil (buffer-create "*scratch*")) (switch-to-buffer "*scratch*") (buffer-set-read-only nil "*scratch*") (let ((lines (buffer-line-count))) (when (> lines 1) (let ((last-line (- lines 1))) (buffer-delete-range 0 0 last-line 100000)))) nil)');
+      expect(textOf(ed, "*scratch*")).toBe(""); // the buffer is empty before its first recorded edit
+      executeTlisp(ed, '(progn (cursor-move 0 0) (undo-begin) (buffer-insert "kept text") (undo-commit "typed") nil)');
+      // the buffer is emptied by a recorded edit
+      executeTlisp(ed, '(progn (undo-begin) (buffer-delete-range 0 0 0 10) (undo-commit "erased") (message "") nil)');
+      expect(textOf(ed, "*scratch*")).toBe("");
+      ed.showSplashIfEmpty(); // the daemon calls it after its init: the splash goes back into the empty buffer
+      expect({ text: textOf(ed, "*scratch*").slice(0, 20), items: ev(ed, "(undo-history-count)"), readonly: ev(ed, '(buffer-read-only-p "*scratch*")') }).toEqual({ text: TextBufferImpl.SPLASH_TEXT.slice(0, 20), items: 2, readonly: true });
+      executeTlisp(ed, '(progn (buffer-set-read-only nil "*scratch*") nil)');
+      await press(ed, "u");
+      expect({ text: textOf(ed, "*scratch*"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "kept text", status: "Undid: erased" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a buffer made by buffer-create under the name *scratch* is another buffer, as under any other name", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, '(progn (if (member "*scratch*" (buffer-list)) nil (buffer-create "*scratch*")) (switch-to-buffer "*scratch*") (buffer-set-read-only nil "*scratch*") (undo-begin) (buffer-insert "kept text") (undo-commit "typed") (cursor-move 0 0) nil)');
+      expect(ev(ed, "(undo-history-count)")).toBe(1);
+      executeTlisp(ed, '(progn (buffer-create "*scratch*") (switch-to-buffer "*scratch*") (buffer-insert "another") nil)');
+      expect({ items: ev(ed, "(undo-history-count)"), text: textOf(ed, "*scratch*") }).toEqual({ items: 0, text: "another" });
     } finally { f.dispose(); }
   }, 60_000);
 
@@ -447,6 +523,7 @@ describe("SPEC-452 U-7: the primitive", () => {
     expect(w.text("a")).toBe("a1");
     expect(w.call("redo")).toBe("Redid: one");
     expect(w.text("a")).toBe("a1 one");
+    expect([w.call("redo"), w.text("a")]).toEqual(["Redid: three", "a1 one three"]);
   });
 
   test("U-7 an edit that begins in one buffer and ends in another is not recorded: the state before it is not known", () => {
@@ -460,17 +537,56 @@ describe("SPEC-452 U-7: the primitive", () => {
     expect([w.call("undo-history-count"), w.text("a")]).toEqual([0, "a1"]);
   });
 
-  test("U-7 a history made by undo-history-push alone puts back the text after the edit before, and at its first item the first state given by hand, with its cursor", () => {
-    const w = setup();
+  test("U-7 a history made by undo-history-push alone puts back the text after the edit before; at its first item nothing, unless a first state was given by hand: then its text and its cursor", () => {
     // no bookends here: the primitive alone
+    const w = setup();
     w.call("undo-history-push", { type: "string", value: "first" }, { buffer: mock("a1 first") });
     w.call("undo-history-push", { type: "string", value: "second" }, { buffer: mock("a1 first second") });
     w.world.buffers.set("a", mock("a1 first second"));
     expect([w.call("undo"), w.text("a")]).toEqual(["Undid: second", "a1 first"]);
-    w.world.cursor = [0, 0];
-    w.setFirstState(mock("a1")); // where the buffer was before its first edit, and the cursor then
-    expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Undid: first", "a1", [0, 0]]);
-    expect([w.call("undo"), w.text("a")]).toEqual(["Already at oldest change", "a1"]);
+    // no first state was given: at the first item nothing is put back, the cursor does not move, and u says so
+    w.world.buffers.set("a", mock("a1 first"));
+    w.world.cursor = [2, 1];
+    expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Already at oldest change", "a1 first", [2, 1]]);
+    expect([w.call("undo"), w.text("a")]).toEqual(["Already at oldest change", "a1 first"]);
+  });
+
+  test("U-7 a first state given by hand is put back at the first item of a history made by undo-history-push alone, with the cursor it was given, not the cursor of the moment", () => {
+    const w = setup();
+    w.call("undo-history-push", { type: "string", value: "first" }, { buffer: mock("a1 first") });
+    w.world.cursor = [1, 2];
+    w.setFirstState(mock("a1")); // the first state of the buffer by hand, given where the cursor is [1, 2]
+    w.world.cursor = [2, 1]; // the cursor is elsewhere when u is pressed
+    expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Undid: first", "a1", [1, 2]]);
+    expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Already at oldest change", "a1", [1, 2]]);
+  });
+
+  test("U-7 a first state given by hand with no edit at all: nothing to undo", () => {
+    const w = setup();
+    w.world.cursor = [1, 1];
+    w.setFirstState(mock("a1"));
+    expect([w.call("undo"), w.text("a"), w.call("undo-history-count")]).toEqual(["Already at oldest change", "a1", 0]);
+  });
+
+  test("U-7 a commit without a begin records nothing: the edit that was committed is not recorded again", () => {
+    const w = setup();
+    w.edit("a", "one");
+    w.world.buffers.set("a", mock("a1 one more")); // a change made outside the bookends
+    w.call("undo-commit", { type: "string", value: "again" });
+    expect([w.call("undo-history-count"), w.text("a")]).toEqual([1, "a1 one more"]);
+  });
+
+  test("U-7 the clear forgets the history of every buffer and the edit begun in any of them", () => {
+    const w = setup();
+    w.edit("a", "one");
+    w.edit("b", "two");
+    w.call("undo-begin"); // in b
+    w.call("undo-history-clear");
+    w.world.buffers.set("b", mock("b1 two more"));
+    w.call("undo-commit", { type: "string", value: "begun before the clear" });
+    expect([w.call("undo-history-count"), w.text("b")]).toEqual([0, "b1 two more"]);
+    w.world.current = "a";
+    expect([w.call("undo-history-count"), w.call("undo")]).toEqual([0, "Already at oldest change"]);
   });
 
   test("U-7 an edit that changes nothing is not recorded", () => {
@@ -551,7 +667,7 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     f = await press(` xb${a}\r`, "a.txt on the screen, its second line still gone", (x) => inBuffer(x, "a.txt") && shows(x, "a1") && !shows(x, "a2"));
     f = await press("u", "the line of a.txt back", (x) => inBuffer(x, "a.txt") && shows(x, "a2") && statusIs(x, "Undid: dd"));
     expect(lines(f).filter((l) => /^a[123]$/.test(l))).toEqual(["a1", "a2", "a3"]);
-    // what the editor holds: both buffers whole
+    // what the editor holds: a.txt is restored; b.txt keeps the deletion that C-r made again
     expect([textOf(editor, a), textOf(editor, b)]).toEqual([A, "b1\nb3\n"]);
   }, 120_000);
 });

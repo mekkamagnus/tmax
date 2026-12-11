@@ -3151,9 +3151,14 @@ export class Editor {
    * Create a new buffer
    * @param name - Buffer name
    * @param content - Initial content
+   * @param keepHistory - #452: the buffer is the SAME buffer shown again (the splash put back into an
+   *   emptied *scratch*), and its undo history stays. By default a buffer made under a name that has
+   *   one is another buffer (a tab, a file attached again): the undo history of that name, and the
+   *   edit begun in the buffer that had it, die with the old one.
    */
-  createBuffer(name: string, content: string = ""): void {
+  createBuffer(name: string, content: string = "", keepHistory = false): void {
     const buffer = TextBufferImpl.create(content);
+    if (!keepHistory && this.buffers.has(name)) forgetBufferHistory(this.model.session.undoRedo, name);
     this.buffers.set(name, buffer);
     this.updateBufferMetadata(name, { modified: false, recency: this.bufferRecency++ });
 
@@ -3942,7 +3947,9 @@ export class Editor {
     if (scratch) {
       const content = scratch.getContent();
       if (Either.isRight(content) && content.right === "") {
-        this.createBuffer("*scratch*", TextBufferImpl.SPLASH_TEXT);
+        // #452: the splash is *scratch* shown again, not another buffer: what was undone to empty it
+        // can still be undone back.
+        this.createBuffer("*scratch*", TextBufferImpl.SPLASH_TEXT, true);
         // BUG-76: make the splash read-only so the user can't accidentally edit it.
         // Cleared on first keystroke (insert-handler + normal-handler clear it
         // via buffer-set-read-only nil + buffer-delete-range before processing the key).
