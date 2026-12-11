@@ -549,7 +549,16 @@ describe("SPEC-448: one spelling for each key on a help page, through a real cli
     // Tab moves the cursor to a reference of the page: the name in brackets at the cursor
     const tabbed = await press("\t", "the cursor on a reference", (f) => cursor(f)[1] > 1);
     const [line, column] = cursor(tabbed);
-    const rowText = lines(tabbed)[line - 1] ?? "";
+    // the rows of the line of the cursor on the screen: its row with its number and the rows the line goes on
+    // (SPEC-449: the help wraps, so a line longer than the window is on several rows of the screen)
+    const screen = tabbed.text.split("\n");
+    const firstRow = screen.findIndex((row) => new RegExp(`^ *${line} │`).test(row));
+    const rowsOfLine: string[] = [];
+    for (const row of firstRow < 0 ? [] : screen.slice(firstRow)) {
+      if (rowsOfLine.length > 0 && !/^ *~ /.test(row)) break;
+      rowsOfLine.push(row.replace(/^ *(?:\d+ │|~ )/, ""));
+    }
+    const rowText = rowsOfLine.join(" ").trimEnd();
     // the reference of that row nearest the cursor (the column of the mode line counts the gutter)
     const reference = [...rowText.matchAll(/\[([^\]]+)\]/g)]
       .map((m) => [Math.abs(m.index! - (column - 1)), m[1]!] as [number, string])
