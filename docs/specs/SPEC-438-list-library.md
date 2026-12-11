@@ -48,7 +48,8 @@ top level of a script, before they were put in the library. `cost-1.log` and
 is the measure. `hiding.log`, `hiding2.log`, `paths.log`,
 `functions-equal.log`, `functions-equal2.log` and `member-eq.log` are the code of
 the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
-`measure-3-sbcl.log` is Common Lisp (sbcl 2.5.2) on functions.
+`measure-3-sbcl.log` is Common Lisp (sbcl 2.5.2) on functions; `round1-findings.log`
+is the code of the row after round 1.
 
 **The names**
 
@@ -83,10 +84,19 @@ the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
 **`equal` as the dialect reads it** (`facts.log`, `functions-equal.log`,
 `functions-equal2.log`)
 
-- Two values are equal when they are written alike by it: lists element by
-  element at every depth (`(equal '(1 (2 3)) '(1 (2 3)))` gives `t`), and
-  for another type the type and the value as a text. So 1 is equal to 1.0
-  and to -0, and a string or a symbol is equal to the one written the same.
+- **`equal` compares the texts it writes for two values.** It writes a list
+  as the texts of its elements between parentheses, each element as its
+  type, a colon and its value, and two values are equal when their texts
+  are alike (`src/tlisp/evaluator.ts`). So two lists that hold equal values
+  at every depth are equal (`(equal '(1 (2 3)) '(1 (2 3)))` gives `t`), 1
+  is equal to 1.0 and to -0, and a string or a symbol is equal to the one
+  written the same.
+- **Two lists of different values can be equal.** A string of one list can
+  read as two elements of the other: `(equal (list "a string:b") (list "a"
+  "b"))` gives `t`, `(equal (list "a ()") (list "a" (list)))` gives `t`,
+  and `(remove (list "a" "b") (list (list "a string:b")))` gives `()`
+  (`round1-findings.log`). Two lists of different lengths are equal when
+  their texts are alike, and not otherwise.
 - **Any two functions written in T-Lisp are equal, whatever their text.**
   `(equal (lambda (x) x) (lambda (a b) (+ a b)))` gives `t`, and so does
   `(equal f g)` for two `defun` of different bodies. Two functions of
@@ -100,8 +110,7 @@ the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
   `(hashmap "a" 1)` are, and `(hashmap "a" 1)` and `(hashmap "b" 2)` are
   not (`functions-equal2.log`, `member-eq.log`).
 - `nil` is not equal to the empty list, a string is not equal to a symbol
-  of the same name, 1 is not equal to `"1"`, and a list is not equal to one
-  longer or shorter.
+  of the same name, and 1 is not equal to `"1"`.
 - `equal` takes exactly two arguments: `(equal 1)` is `equal requires
   exactly 2 arguments`.
 
@@ -231,20 +240,21 @@ the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
   holds: 1 and 1.0 are one number. Every other value is the same as itself
   only: a list, a function or a hashmap is found by the very value (2,
   S-13).
-- **`equal`** (for `assoc`, `remove`, `position` and `count`): two lists
-  are equal when they hold equal values at every depth; 1 is equal to 1.0;
-  a string or a symbol is equal to the one written the same; `nil` is not
-  equal to the empty list, a string is not equal to a symbol, and two lists
-  of two lengths are not equal (2, S-13). `equal` compares no list with a
-  value of another type.
-- **A function is found by no text.** Any two functions written in T-Lisp
-  are equal (2), so the four read every function of T-Lisp as X:
-  `(remove (lambda (x) x) (list (lambda () 'keep) 'a))` gives `(a)` and
-  `(count (lambda (x) x) (list (lambda (a b) (+ a b)) 1))` gives 1
-  (`functions-equal2.log`; S-13). `memq` tells two functions apart. The row
-  does not change `equal` (Open 9).
-- The docstring of each of the four names its comparison; the sentence on
-  `equal` and the sentence on functions are the same in the four (S-16).
+- **`equal`** (for `assoc`, `remove`, `position` and `count`) compares the
+  texts it writes: two lists that hold equal values at every depth are
+  equal, 1 is equal to 1.0, a string or a symbol is equal to the one
+  written the same, `nil` is not equal to the empty list, and a string is
+  not equal to a symbol (2, S-13). `equal` compares no list with a value of
+  another type.
+- **The four inherit the two limits of `equal` on `main`** (2, Open 9; S-13):
+  - **A list of different values is found.** A string of one list reads as
+    two elements of the other: `(remove (list "a" "b") (list (list "a
+    string:b")))` gives `()`.
+  - **Every function of T-Lisp is found.** Any two functions written in
+    T-Lisp are equal, whatever their text: `(remove (lambda (x) x) (list
+    (lambda () 'keep) 'a))` gives `(a)`.
+- The docstring of each of the four names its comparison; the sentences on
+  `equal`, on functions and on hashmaps are the same in the four (S-16).
 
 ### 3.3 `memq`
 
@@ -253,9 +263,11 @@ the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
 - X is compared with `eq` (3.2). A list is found only by the very list; a
   string or a number is found by its value.
 - **`memq` is `member` under another name.** Its body is the one call
-  `(member x list)`: called with two arguments, `memq` gives what `member`
-  gives, and an error about the list is the error of `member`, which names
-  `member` (S-4). With another number of arguments than two, `memq` makes
+  `(member x list)`, and it is the builtin `member` that is called, whatever
+  a program defines under that name in the global scope or in a module
+  (`round1-findings.log`; S-15): called with two arguments, `memq` gives
+  what `member` gives, and an error about the list is the error of `member`,
+  which names `member` (S-4). With another number of arguments than two, `memq` makes
   the arity error of a function of T-Lisp (`lambda expects 2-2 arguments,
   got 1`) and `member` its own (`member requires exactly 2 arguments:
   item, list`). `member` itself is not changed.
@@ -444,10 +456,12 @@ Facts of the dialect that this row meets and does not change
   `main`).
 - **A function of the library calls the names of its body in its own
   environment.** The six call `member`, `filter`, `append`, `nth`, `car`,
-  `equal`, `length`, `listp`, `null`, `atom` and `not` by name; a binding of
-  the caller under one of these names is not met (S-15), where an expansion
-  of a macro meets it (SPEC-437, 3.13). A `defun` of the global scope named
-  `equal` does not change `assoc` either (`hiding.log`).
+  `equal`, `length`, `listp`, `null`, `atom`, `not`, `<`, `+` and `error` by
+  name; a binding of the caller under one of these names is not met (S-15),
+  where an expansion of a macro meets it (SPEC-437, 3.13). A `defun` of the
+  global scope under one of these names does not replace the builtin that
+  the library functions see: for each of the fourteen names, a direct call
+  answers the new definition and the library function its own answer (S-15).
 - **A definition nearer than the library hides a function of the library**
   (`hiding.log`): a `defun` of the global scope or of a module under the
   same name (`(defun remove (x l) 'mine)` makes `(remove 1 '(1 2))` give
@@ -491,7 +505,9 @@ Each criterion names the test that checks it, in
    among the elements and the empty list (S-11).
 9. **The six exist in both profiles.** In the standalone: S-1 to S-16,
    S-18 and S-21. In the editor: a module of the editor calls the six
-   unqualified and the page of each shows its docstring (S-17).
+   unqualified and the data of the page of each holds its docstring (S-17).
+   A module FILE, loaded by `require-module`, calls the six unqualified in
+   the standalone and in the editor (S-20).
 10. **Written in T-Lisp over the primitives of main.** The only file of src
     the change touches is `src/tlisp/library.ts`, which holds a string: the
     grading prompt has the grader read it from git (`git diff --stat
@@ -530,11 +546,13 @@ Each criterion names the test that checks it, in
 18. **Typecheck, the four projects, passes** (`GRADE/438/typecheck-*.log`).
 19. **Red before green**: the first red run, on the library of `main`
     before the text was put in it, gave 3 pass and 24 fail (`red-2.log`,
-    `red-2.xml`; 27 tests, before the fourth test of S-13 was written).
-    The tests that pass are those of S-13, which read `eq` and `equal` as
-    `main` reads them: they are facts of
-    `main` that the six rely on, not the work of the row. The red run of
-    the end, on the final file, is `red-final.log` (`GRADE/438/`).
+    `red-2.xml`; 27 tests, before three tests were added). The three that
+    pass read the dialect of `main`, not the work of the row: the test of
+    S-13 on `eq`, the test of S-13 on the arity of `eq` and `equal`, and the
+    test of S-15 on a variable that hides a function (`red-passed-1.log`).
+    (The test of S-13 on the values of `equal` failed in that run on a
+    parenthesis missing in one of its rows: `GRADE/438/known.md`.) The red
+    run of the end, on the final file, is `red-final.log` (`GRADE/438/`).
 
 ## 5. Open (for the user; no decision of the user is here)
 
@@ -591,15 +609,19 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
    `error`, as the messages of `reduce` and `gensym` do on `main` (Open 12
    of SPEC-437).
 
-9. **The four that compare with `equal` read every function of T-Lisp as
-   one value.** `equal` on `main` answers `t` for any two functions written
-   in T-Lisp, whatever their text (2), and the row does not change it. So
-   `(remove f list)` leaves out every function of T-Lisp in LIST, and
+9. **The four that compare with `equal` inherit what `equal` answers on
+   `main`: every function of T-Lisp as one value, and a list by its
+   text.** `equal` on `main` compares
+   the texts it writes for two values, and the row does not change it.
+   So any two functions written in T-Lisp are equal, whatever their text
+   (2): `(remove f list)` leaves out every function of T-Lisp in LIST, and
    `assoc`, `position` and `count` answer for any function of T-Lisp as
-   they answer for the very one. Common Lisp answers `nil` for two
-   functions that are not the same one (`measure-3-sbcl.log`; Open 2 for
-   the comparison with `equal`). Whether `equal` tells two functions
-   of T-Lisp apart is for the user.
+   they answer for the very one. And a string of one list that reads as two
+   elements of another makes the two lists equal: `(remove (list "a" "b")
+   (list (list "a string:b")))` gives `()`. Common Lisp answers `nil` for
+   two functions that are not the same one (`measure-3-sbcl.log`; Open 2
+   for the comparison with `equal`). Whether `equal` tells two functions
+   of T-Lisp apart, and two lists of different values, is for the user.
 
 ## 6. Seen on the way (not filed, not changed)
 
@@ -608,8 +630,16 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
   (`functions-equal.log`). It is a property of `equal` on `main`, which the
   row does not change; the four that compare with `equal` inherit it (3.2,
   Open 9). It may be an issue of its own.
+- **`equal` answers `t` for two lists of different values** when a string
+  of one reads as two elements of the other: `(equal (list "a string:b")
+  (list "a" "b"))` gives `t` (`round1-findings.log`). It compares the texts
+  it writes for the values. A property of `equal` on `main` too (3.2,
+  Open 9); it may be the same issue.
 - The entry of `eq` in the manual says `Object identity comparison.`; the
   code reads a number, a string, a boolean and a symbol by their value (2).
+  The entry of `member` beside the new section says `return tail from
+  match`; the primitive gives a new list with the elements of the match to
+  the last, which the new section says.
 - `1e20` is not read as a number: `(equal 100000000000000000000 1e20)` is
   `Undefined symbol: e20` (`proto-run.log`). The reader takes no exponent;
   that is the row of #440.

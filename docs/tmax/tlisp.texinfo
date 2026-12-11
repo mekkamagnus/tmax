@@ -620,9 +620,11 @@ compared with @code{eq}: a number, a string, a boolean, a symbol or
 @code{nil} is @var{x} when it is of the same type and holds the same
 value (1 and 1.0 are the same number); any other value is @var{x} only
 when it is that value itself, so a list is found only by the very list.
-For two arguments @code{memq} gives what @code{member} gives, the errors
-for @var{list} included: it is @code{member} that does the work.
-Another number of arguments is the arity error of a function of T-Lisp.
+For two arguments @code{memq} gives what the builtin @code{member}
+gives, the errors for @var{list} included: it is the builtin
+@code{member} that does the work, whatever a program defines under that
+name.  Another number of arguments is the arity error of a function of
+T-Lisp.
 @end deffn
 
 @deffn Function remove x list
@@ -656,13 +658,18 @@ a list}, @code{position requires an item and a list}, @code{count requires
 an item and a list}, @code{copy-list requires a list}, and for
 @code{memq} the error of @code{member}.  An element of the association list
 that is not a list is another error of @code{assoc}.  These texts are the
-ones the row chose; a message of the five comes between quotes, because
-the text given to @code{error} keeps them.  Five of the six take two
-arguments exactly and @code{copy-list} one: another number of arguments
-is the arity error of a function of T-Lisp.  @code{equal} answers
-@code{t} for two lists that hold equal values element by element at every
-depth, for a number and another of the same value (1 and 1.0), and for a
-string or a symbol and the one written the same.  @code{nil} is not equal
+ones the row chose; each of the five messages comes between quotes,
+because the text given to @code{error} keeps them.  Five of the six take
+two arguments exactly and @code{copy-list} one: another number of
+arguments is the arity error of a function of T-Lisp.  These functions
+take positional arguments only: the options of Common Lisp (@code{:test},
+@code{:key}, @code{:count}, @code{:from-end}, @code{:start} and
+@code{:end}) are not taken.  @code{equal} answers @code{t} for two
+values when it writes them alike: for two lists that hold equal values
+element by element at every depth, for a number and another of the same
+value (1 and 1.0), and for a string or a symbol and the one written the
+same.  A list is equal too to one whose string reads as two of its
+elements.  @code{nil} is not equal
 to the empty list, nor a string to a symbol.  Any two functions written
 in T-Lisp are equal to @code{equal}, whatever their text: @code{assoc},
 @code{remove}, @code{position} and @code{count} read every function of
@@ -701,12 +708,18 @@ the element at each turn.  On a list of 64000 elements, measured,
 @code{assoc} takes 0.4 second with @code{nth} and 4.6 with @code{cdr},
 and @code{position} 0.2 and 4.4.
 
-That @code{position} and @code{count} compare with @code{equal} is
-chosen by the row and not decided: the issue names @code{assoc} and
-@code{remove}.  Stated by the issue and still for the user to decide:
-that the six names go into the editor too, and that @code{memq} is a
-name of Emacs Lisp and not of Common Lisp.  These points are built and
-not decided.
+The nine points of section 5 of SPEC-438 are built and not decided:
+that the six names go into the editor too (the issue states it); that
+@code{assoc} and @code{remove} compare with @code{equal} (the issue
+states it); that @code{memq} is a name of Emacs Lisp and not of Common
+Lisp and is @code{member} under another name (the issue states it); that
+@code{nil} is refused as the list; that an entry of an association list
+is the element itself, empty entries passed over and other atoms an
+error; that @code{position} and @code{count} compare with @code{equal};
+that the copy of the empty list is a new list; the texts of the error
+messages; and that every function of T-Lisp reads as one value under
+@code{equal}.
+
 @section String Operations
 
 @deffn Function substring str start end
