@@ -1231,19 +1231,22 @@ tracking balanced parentheses, and defines Clojure-like result bindings:
 10.3 Standalone Module Loading
 ==============================
 
-The standalone loader resolves modules in this order:
+The standalone loader resolves a module name in this order:
 
-  1. Embedded standard-library modules such as ‘std/strings’.
-  2. When a script runs, files relative to the folder of that script.
-  3. Files relative to the current working directory.
-  4. Directories listed in ‘TLISP_PATH’.
+  1. The embedded modules of the standard library, such as
+     ‘std/strings’.
+  2. The core path: ‘src/tlisp/core’ beside the working directory, for
+     the modules ‘editor/’, ‘std/’, ‘fikra/’ and ‘stagehand/’.
+  3. When a script runs, the folder of that script.
+  4. The current working directory.
+  5. The directories listed in ‘TLISP_PATH’.
 
-   The second item is the folder of the script: the folder of the path
-of the script as it is written on the command line; a link in that path
-is not resolved.  It is searched for a script only: not for ‘-e’ and not
-in the REPL. It comes after the embedded modules and before the working
-directory.  That place is built and not decided: #439 asks that the
-folder come first.
+   The third item is the folder of the script: the folder of the path of
+the script as it is written on the command line; a link in that path is
+not resolved.  It is searched for a script only: not for ‘-e’ and not in
+the REPL. It comes after the embedded modules and the core path and
+before the working directory.  That place is built and not decided: #439
+asks that the folder come first.
 
    Module names map predictably to ‘.tlisp’ paths; for example,
 ‘std/strings’ maps to ‘std/strings.tlisp’.  Path traversal in module
@@ -1258,13 +1261,15 @@ runtime profile only.
 
      (append-file "log.txt" "a second line")  Makes the file, or adds at its end
      (for-each-line (lambda (line) (princ line)) "notes.txt")  Writes each line
-     (load "lib/tools")  Reads ‘lib/tools.tlisp’
+     (load "lib/tools")  Reads ‘lib/tools.tlisp’ when no file is named ‘lib/tools’
 
    A line of a file ends at a newline.  A return before that newline is
 part of the line, as it is for ‘read-line’ in Common Lisp.  The last
 line gives its text when the file does not end with a newline.
-‘for-each-line’ reads the file in pieces and gives each line to its
-function as the line is read: the whole file is never held in memory.
+‘for-each-line’ reads the file in pieces of 65,536 bytes and gives a
+line to its function when the piece that holds the end of that line is
+read: a file no longer than one piece is read whole, a longer one never
+is.
 
  -- Function: append-file path content
      Add CONTENT, a string, at the end of the file PATH and give ‘nil’.
@@ -1278,12 +1283,17 @@ function as the line is read: the whole file is never held in memory.
 
  -- Function: for-each-line function file
      Call FUNCTION with each line of FILE, a string, from the first to
-     the last, and give ‘nil’.  An empty file gives no line; a file of
-     one newline gives one empty line.  The value FUNCTION gives is not
-     used.  FUNCTION is a function, or a symbol or a string that names a
+     the last, and give ‘nil’, whatever FUNCTION gives.  An empty file
+     gives no line; a file of one newline gives one empty line.  The
+     lines are those of the text ‘read-file’ gives for FILE: bytes that
+     are not a well-formed character read as the replacement character,
+     and a mark of byte order at the start of the file is a character of
+     the first line.  A file no longer than one piece is read whole, a
+     longer one never is, and one line is held whole, however long it
+     is.  FUNCTION is a function, or a symbol or a string that names a
      function of the global scope.  An error made by FUNCTION stops the
      reading and is the error of the call: the lines before it were
-     given to FUNCTION and those after it are not read.  A file that
+     given to FUNCTION and the lines after it are not.  A file that
      cannot be read makes an error whose message is ‘for-each-line
      failed’; FUNCTION is not called for a file that cannot be opened.
      It takes two arguments exactly.  Common Lisp has no function that
@@ -1298,23 +1308,29 @@ function as the line is read: the whole file is never held in memory.
      load.  FILE is a path as it is written: a relative path is beside
      the working folder of the process.  When no file has that name and
      it does not end in ‘.tlisp’, the name with ‘.tlisp’ appended is
-     read.  No other folder is searched.  An error stops the load: the
-     forms after the failing one are not evaluated and the definitions
-     before it stay.  The error says the file, a line and the message of
-     the failure: ‘load: FILE:LINE: MESSAGE’.  The line is that of the
-     expression that failed when the expression is in the file.  When
-     the failure is in another source, a module, the script or a file
-     the file loaded, the line is that of the form of the file that was
-     running.  A shebang at the start of the file is not taken away, and
-     the file does not read.  A file that is not there makes the error
-     ‘load: file not found 'FILE'’.  The ‘load’ of the editor (*note
-     Editor API --- Loading::) gives ‘nil’ and searches a load path.
-     Available in the standalone runtime profile.
+     read.  No other folder is searched.  The file is read whole before
+     any form is evaluated.  An error made by a form stops the load: the
+     forms after it are not evaluated and the definitions before it
+     stay.  A form that does not read stops the load before any form is
+     evaluated.  The error of a form says the file, a line and the
+     message of the failure: ‘load: FILE:LINE: MESSAGE’.  The line is
+     that of the expression that failed when the error places it in the
+     file.  An error that places no expression, a ‘return-from’, and a
+     failure in another source, a module, the script or a file the file
+     loaded, give the line where the form of the file that was running
+     begins.  A form that does not read gives the line where the reader
+     located its error.  A shebang at the start of the file is not taken
+     away: its line reads as symbols, and the evaluation fails at line
+     1.  A file that is not there makes the error ‘load: file not found
+     'FILE'’.  The ‘load’ of the editor (*note Editor API --- Loading::)
+     gives ‘nil’ and searches a load path.  Available in the standalone
+     runtime profile.
 
      The value ‘t’, the name with ‘.tlisp’ appended, the line of the
-     form that was running for a failure in another source, a return
-     being part of a line and the shebang not being taken away are built
-     and not decided.
+     form that was running for an error that places no expression of the
+     file, a return being part of a line, the text of a file being that
+     of ‘read-file’, and the shebang not being taken away are built and
+     not decided.
 
 10.5 Formatting Output
 ======================
@@ -2728,7 +2744,7 @@ Index
  [index ]
 * Menu:
 
-* append-file:                           Standalone Runtime.  (line  79)
+* append-file:                           Standalone Runtime.  (line  82)
 * assertions:                            Testing Framework.   (line   6)
 * assoc:                                 Standard Library.    (line 151)
 * association list:                      Standard Library.    (line 151)
@@ -2780,8 +2796,8 @@ Index
 * file operations:                       Editor API --- Files.
                                                               (line   6)
 * flet:                                  Standard Library.    (line 684)
-* for-each-line:                         Standalone Runtime.  (line  79)
-* format:                                Standalone Runtime.  (line 146)
+* for-each-line:                         Standalone Runtime.  (line  82)
+* format:                                Standalone Runtime.  (line 162)
 * gensym:                                Standard Library.    (line 526)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
@@ -2804,7 +2820,7 @@ Index
                                                               (line   6)
 * labels:                                Standard Library.    (line 684)
 * lexical structure:                     Lexical Structure.   (line   6)
-* load:                                  Standalone Runtime.  (line  79)
+* load:                                  Standalone Runtime.  (line  82)
 * load <1>:                              Editor API --- Loading.
                                                               (line   6)
 * LSP:                                   Editor API --- LSP.  (line   6)
@@ -2837,7 +2853,7 @@ Index
                                                               (line   6)
 * pop:                                   Standard Library.    (line 684)
 * position:                              Standard Library.    (line 151)
-* prin1-to-string:                       Standalone Runtime.  (line 146)
+* prin1-to-string:                       Standalone Runtime.  (line 162)
 * prog1:                                 Standard Library.    (line 684)
 * prog2:                                 Standard Library.    (line 684)
 * provide:                               Editor API --- Loading.
@@ -2913,40 +2929,40 @@ Node: Standard Library10732
 Node: Macro System45451
 Node: Tail Call Optimization46234
 Node: Standalone Runtime46916
-Node: Module System57150
-Node: Editor API --- Buffer58604
-Node: Editor API --- Cursor61794
-Node: Editor API --- Text Editing63884
-Node: Editor API --- Search65513
-Node: Editor API --- Visual67251
-Node: Editor API --- Text Objects68433
-Node: Editor API --- Kill Ring69673
-Node: Editor API --- Undo/Redo70530
-Node: Editor API --- Modes71126
-Node: Editor API --- Files72315
-Node: Editor API --- Key Bindings73247
-Node: Editor API --- Modules73613
-Node: Editor API --- Hooks74624
-Node: Editor API --- Loading75414
-Node: Editor API --- Syntax76329
-Node: Editor API --- Major Modes77268
-Node: Editor API --- Minor Modes78724
-Node: Editor API --- Plugins80947
-Node: Editor API --- Windows81916
-Node: Editor API --- Registers82711
-Node: Editor API --- LSP83510
-Node: Editor API --- Navigation85504
-Node: Editor API --- Count Prefix87730
-Node: Editor API --- Dired88183
-Node: Editor API --- Replace88902
-Node: Editor API --- Indent89722
-Node: Editor API --- Miscellaneous90347
-Node: Editor API --- AST91545
-Node: Editor API --- Clipboard94417
-Node: Editor API --- Terminal & Viewport95154
-Node: Editor API --- Browse URL96039
-Node: Testing Framework96823
-Node: Index97748
+Node: Module System58196
+Node: Editor API --- Buffer59650
+Node: Editor API --- Cursor62840
+Node: Editor API --- Text Editing64930
+Node: Editor API --- Search66559
+Node: Editor API --- Visual68297
+Node: Editor API --- Text Objects69479
+Node: Editor API --- Kill Ring70719
+Node: Editor API --- Undo/Redo71576
+Node: Editor API --- Modes72172
+Node: Editor API --- Files73361
+Node: Editor API --- Key Bindings74293
+Node: Editor API --- Modules74659
+Node: Editor API --- Hooks75670
+Node: Editor API --- Loading76460
+Node: Editor API --- Syntax77375
+Node: Editor API --- Major Modes78314
+Node: Editor API --- Minor Modes79770
+Node: Editor API --- Plugins81993
+Node: Editor API --- Windows82962
+Node: Editor API --- Registers83757
+Node: Editor API --- LSP84556
+Node: Editor API --- Navigation86550
+Node: Editor API --- Count Prefix88776
+Node: Editor API --- Dired89229
+Node: Editor API --- Replace89948
+Node: Editor API --- Indent90768
+Node: Editor API --- Miscellaneous91393
+Node: Editor API --- AST92591
+Node: Editor API --- Clipboard95463
+Node: Editor API --- Terminal & Viewport96200
+Node: Editor API --- Browse URL97085
+Node: Testing Framework97869
+Node: Index98794
 
 End Tag Table
 
