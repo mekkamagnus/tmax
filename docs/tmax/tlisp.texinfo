@@ -620,7 +620,9 @@ compared with @code{eq}: a number, a string, a boolean, a symbol or
 @code{nil} is @var{x} when it is of the same type and holds the same
 value (1 and 1.0 are the same number); any other value is @var{x} only
 when it is that value itself, so a list is found only by the very list.
-@code{memq} gives what @code{member} gives, its errors included.
+For two arguments @code{memq} gives what @code{member} gives, the errors
+for @var{list} included: it is @code{member} that does the work.
+Another number of arguments is the arity error of a function of T-Lisp.
 @end deffn
 
 @deffn Function remove x list
@@ -648,13 +650,23 @@ copied.
 @end deffn
 
 In each of the six, the list must be a list: @code{nil} is not one.  A
-value that is not a list is an error that names the function (@code{memq}
-makes the error of @code{member}).  @code{equal} answers @code{t} for two
-lists that hold equal values element by element at every depth, for a
-number and another of the same value (1 and 1.0), and for a string or a
-symbol and the one written the same.  @code{nil} is not equal to the
-empty list, nor a string to a symbol.  A variable bound under the name of
-one of the six hides it where it is bound, as it hides any function.
+value that is not a list is an error that names the function:
+@code{assoc requires a key and a list}, @code{remove requires an item and
+a list}, @code{position requires an item and a list}, @code{count requires
+an item and a list}, @code{copy-list requires a list}, and for
+@code{memq} the error of @code{member}.  An element of the association list
+that is not a list is another error of @code{assoc}.  These texts are the
+ones the row chose; a message of the five comes between quotes, because
+the text given to @code{error} keeps them.  @code{equal} answers
+@code{t} for two lists that hold equal values element by element at every
+depth, for a number and another of the same value (1 and 1.0), and for a
+string or a symbol and the one written the same.  @code{nil} is not equal
+to the empty list, nor a string to a symbol.  Any two functions written
+in T-Lisp are equal to @code{equal}, whatever their text: @code{assoc},
+@code{remove}, @code{position} and @code{count} read every function of
+T-Lisp as one value, where @code{memq} tells two functions apart.  A
+variable bound under the name of one of the six hides it where it is
+bound, as it hides any function.
 
 Common Lisp has no @code{memq}: it is a name of Emacs Lisp, and
 @code{member} stands for it there.  Its @code{assoc}, @code{remove},
@@ -668,13 +680,14 @@ the empty list: @code{(assoc 1 nil)} gives @code{nil} there,
 @code{(remove 2 nil)} gives @code{nil}, @code{(position 2 nil)} gives
 @code{nil}, @code{(count 2 nil)} gives @code{0} and @code{(copy-list
 nil)} gives @code{nil} itself.  @code{(assoc 1 '(a (1 b)))} signals a
-type error there too.  @code{(assoc 2 '((1 a) (2 b)) '(1 a))} is an
-error there, as a third argument is here.
+type error there too.
 
 The cost of each, in calls of a primitive: @code{memq} is one call of
-@code{member}.  @code{copy-list} is one call of @code{append}:
-@code{(append list '())} is the one primitive that copies a list in one
-step, and @code{(append list nil)} is an error.  @code{remove} and
+@code{member}.  @code{copy-list} is one call of @code{append}, with the
+empty list as its second argument: @code{(append list '())} copies a
+list in one call, and @code{(append list nil)} is an error.
+(@code{filter} with @code{identity} copies a list in one call too.)
+@code{remove} and
 @code{count} are one call of @code{filter}, which calls their comparison
 once for each element of the list.  @code{assoc} and @code{position}
 read the list with @code{nth}, one element at each turn of a

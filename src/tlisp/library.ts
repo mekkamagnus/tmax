@@ -290,8 +290,8 @@ the value of the second. It takes at least two expressions."
 element is given as it is, with all it holds, and the elements after it are not read. An element of ALIST
 that is empty, nil or the empty list, is passed over; one that is not a list makes an error. KEY is
 compared with equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a
-symbol to the one written the same, and nil is not equal to the empty list. ALIST must be a list: nil
-is not one."
+symbol to the one written the same, and nil is not equal to the empty list. Any two functions written in
+T-Lisp are equal to equal, whatever their text. ALIST must be a list: nil is not one."
   (if (atom alist)
       (error "assoc requires a key and a list")
       (let ((index 0)
@@ -310,16 +310,17 @@ is not one."
   "Give a new list with the elements of LIST from the first that is X to the last, or nil when there is
 none. X is compared with eq: a number, a string, a boolean, a symbol or nil is X when it is of the same
 type and holds the same value (1 and 1.0 are the same number); any other value is X only when it is that
-value itself, so a list is found only by the very list. memq gives what member gives, its errors
-included: it is member that does the work. LIST must be a list: nil is not one."
+value itself, so a list is found only by the very list. For two arguments memq gives what member gives,
+the errors for LIST included: it is member that does the work. Another number of arguments is the arity
+error of a function of T-Lisp. LIST must be a list: nil is not one."
   (member x list))
 
 (defun remove (x list)
   "Give a new list with the elements of LIST that are not equal to X, in their order: every element equal
 to X is left out. Each element of the new list is the element of LIST itself; a list among them is not
 copied. X is compared with equal: a list is equal to a list that holds the same values at every depth, 1
-to 1.0, a string or a symbol to the one written the same, and nil is not equal to the empty list. LIST
-must be a list: nil is not one."
+to 1.0, a string or a symbol to the one written the same, and nil is not equal to the empty list. Any two
+functions written in T-Lisp are equal to equal, whatever their text. LIST must be a list: nil is not one."
   (if (atom list)
       (error "remove requires an item and a list")
       (filter (lambda (element) (not (equal element x))) list)))
@@ -328,7 +329,8 @@ must be a list: nil is not one."
   "Give the place of the first element of LIST that is equal to X, counting from 0, or nil when there is
 none. The first element is at place 0. X is compared with equal: a list is equal to a list that holds
 the same values at every depth, 1 to 1.0, a string or a symbol to the one written the same, and nil is
-not equal to the empty list. LIST must be a list: nil is not one."
+not equal to the empty list. Any two functions written in T-Lisp are equal to equal, whatever their text.
+LIST must be a list: nil is not one."
   (if (atom list)
       (error "position requires an item and a list")
       (let ((index 0)
@@ -343,8 +345,8 @@ not equal to the empty list. LIST must be a list: nil is not one."
 (defun count (x list)
   "Give the number of the elements of LIST that are equal to X: 0 when there is none. X is compared with
 equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a
-symbol to the one written the same, and nil is not equal to the empty list. LIST must be a list: nil is
-not one."
+symbol to the one written the same, and nil is not equal to the empty list. Any two functions written in
+T-Lisp are equal to equal, whatever their text. LIST must be a list: nil is not one."
   (if (atom list)
       (error "count requires an item and a list")
       (length (filter (lambda (element) (equal element x)) list))))
