@@ -523,51 +523,76 @@ Each criterion names the test that checks it, in
     under it the line that says where the form is built, no other box is
     ticked and no other step has a note of this row (S-29).
 
-## 5. Open (proposals; nothing here is decided)
+## 5. Open (for the user; no decision of the user is here)
+
+The user decided the goal, the place of the code and the first step
+(`L1-ORDER.md`). Nothing below is a decision of the user. The issue #437
+and its comment "Scope and rules" state the form of the first group and ask
+that it be written under Open for the user; the row chose the second group
+by the least change, a point no document decides (`L1-ORDER.md`, correction
+18; `GRADE/437/decisions.md`). The numbers are those of the first version
+of this section.
+
+### 5.1 Stated by the issue, built as stated, for the user to decide
 
 1. **`(reduce function initial list)` is positional**, as SPEC-054 states.
    Common Lisp takes the list second and the initial value after
    `:initial-value`; it has no form with three positional arguments.
+
 2. **`case` compares with `equal`**, as the issue states; there is no `:test`.
    Common Lisp compares with `eql`: `(case 1 (1.0 'float))` gives `nil`
    there and `float` here, and a string made at run time is no key there.
+
+7. **The place of `push`, `pop`, `incf` and `decf` is a variable alone**;
+   another place is refused. Common Lisp takes any place that `setf` takes,
+   the car of a list for one.
+
+8. **Whether `(cons x nil)` makes a list** is not decided (L1-ORDER.md,
+   correction 10). `push` tests for `nil` so that the result is the one of
+   Common Lisp whatever the decision: the test can go when `nil` becomes a
+   list.
+
+9. **The twelve names go into the editor too**, as the names of #435 and
+   #436 did, because they were free in both profiles and the library is
+   loaded by both.
+
+### 5.2 Chosen by the row, for the user to decide
+
 3. **A clause of `case` written `(nil body…)` holds the key `nil`** and is
    chosen for a key `nil`. In Common Lisp it holds no key and is never
    chosen. In T-Lisp `nil` is not a list, so it is one key alone.
+
 4. **A clause of `t` or `otherwise` is allowed wherever it stands** in
    `case`, and is chosen when no clause before it holds the key. sbcl refuses
    one that is not the last clause.
+
 5. **`ecase` refuses a clause of `t` or `otherwise`** when the macro runs.
    sbcl reads such a clause as holding its own symbol as a key:
    `(ecase t (t 'd) (1 'a))` gives `d` there, and `(ecase 2 (1 'a) (otherwise
    'd))` names `OTHERWISE` among the keys it wanted; any other key signals its
    failure (`measure-12-sbcl.log`, `measure-3-sbcl.log`).
+
 6. **A COUNT of `dotimes` that is a number and not an integer** runs the
    loop until VAR is not less than COUNT. Common Lisp takes an integer and
    signals a type error for 2.5.
-7. **The place of `push`, `pop`, `incf` and `decf` is a variable alone**;
-   another place is refused. Common Lisp takes any place that `setf` takes,
-   the car of a list for one.
-8. **Whether `(cons x nil)` makes a list** is not decided (L1-ORDER.md,
-   correction 10). `push` tests for `nil` so that the result is the one of
-   Common Lisp whatever the decision: the test can go when `nil` becomes a
-   list.
-9. **The twelve names go into the editor too**, as the names of #435 and
-   #436 did, because they were free in both profiles and the library is
-   loaded by both.
+
 10. **A symbol of `gensym` is not uninterned** (Open 13 of SPEC-436). The
     eleven macros bind their kept values to such symbols: a source that
     writes `#:G12` by hand could read the value of an expansion.
+
 11. **`dotimes` has no name to leave by `return`**: `block` and `return`
     are not built, so a loop is left only by an error made in its body.
+
 12. **The messages of the errors the macros make carry the quotes of the
     string** given to `error` (`"case takes a key and its clauses"`), as the
     message of `gensym` does on `main`. The message of `ecase` does not:
     its words are symbols.
+
 13. **The expansions call `null`, `cons`, `list`, `equal`, `<`, `+` and `-`
     by name**: a function, or a variable, of the caller under one of these
     names is met by the expansion (3.13). Common Lisp does not let a function
     of the caller take the name of one of its own functions.
+
 14. **An empty clause of `case` or `ecase` is never chosen.** sbcl refuses
     one at compilation.
 

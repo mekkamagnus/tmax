@@ -1226,12 +1226,14 @@ of the kind @code{RuntimeError}, and a handler of
 @code{condition-case} catches it as @code{error}.  A source of this
 dialect reads @code{(cons 1 nil)} as an error: @code{nil} is not a list,
 which is why @code{push} tests for @code{nil}.
-The positional @code{reduce}, the comparison with @code{equal}, a clause
-of @code{nil} that matches, a clause of @code{t} wherever it stands, the
-count of @code{dotimes} that is not an integer, the variable alone as a
-place, the names in the editor, the functions an expansion calls by
-name, and whether @code{(cons 1 nil)} makes a list are built and not
-decided.
+
+Stated by the issue that built the twelve and still for the user to
+decide: the positional @code{reduce}, the comparison with @code{equal}, a
+variable alone as the place of the four, the names in the editor, and
+whether @code{(cons 1 nil)} makes a list, which is not built.  Chosen by the
+row and not decided: a clause of @code{nil} that matches, a clause of
+@code{t} wherever it stands, the count of @code{dotimes} that is not an
+integer, and the functions an expansion calls by name.
 
 @node Macro System
 @chapter Macro System
