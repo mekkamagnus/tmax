@@ -1251,8 +1251,8 @@ before the working directory.  That place is built and not decided: #439
 asks that the folder come first.
 
    Module names map to ‘.tlisp’ paths under a root; for example,
-‘my/tools’ maps to ‘my/tools.tlisp’.  A name that is absolute, or whose
-parts contain ‘.’ or ‘..’, is rejected.
+‘my/tools’ maps to ‘my/tools.tlisp’.  Path traversal in module names is
+rejected.
 
 10.4 Files
 ==========
@@ -1303,11 +1303,14 @@ line to its function when the piece that holds its end has been read.
      FUNCTION stops the reading and is the error of the call: the lines
      before it were given to FUNCTION and the lines after it are not,
      though the rest of the piece read last was read from the file.
-     What FUNCTION throws goes on as it is.  A file that cannot be read
-     makes an error whose message is ‘for-each-line failed’; FUNCTION is
-     not called for a file that cannot be opened.  It takes two
-     arguments exactly.  The name is built and not decided.  Available
-     in the standalone runtime profile.
+     What FUNCTION throws goes on as it is.  An error is the only way
+     for FUNCTION to stop the reading before the end: a ‘return-from’
+     written in a lambda given as FUNCTION exits the lambda, and the
+     reading goes on.  A file that cannot be read makes an error whose
+     message is ‘for-each-line failed’; FUNCTION is not called for a
+     file that cannot be opened.  It takes two arguments exactly.  The
+     name is built and not decided.  Available in the standalone runtime
+     profile.
 
  -- Function: load file
      Read FILE and evaluate each of its forms in the global scope, as
@@ -1324,21 +1327,22 @@ line to its function when the piece that holds its end has been read.
      before it stay.  A form that does not read stops the load before
      any form is evaluated.  The error of a form says the file, a line
      and the message of the failure: ‘load: FILE:LINE: MESSAGE’; when no
-     line is known, the file and the message: ‘load: FILE: MESSAGE’.
-     The line is that of the expression that failed when the error
-     places it in the file.  An error that places no expression, a
-     ‘return-from’, and a failure in another source, a module, the
-     script or a file the file loaded, give the line where the form of
-     the file that was running begins.  A form that does not read gives
-     the line where the reader located its error.  A file that loads
-     itself, or a file that loads it, is loaded again at each load, and
-     the forms before each load act again, until the limit of the stack
-     stops it; that is built and not decided.  A shebang at the start of
-     the file is not taken away: its line reads as symbols, and, when
-     the rest of the file reads, the evaluation fails at line 1.  A file
-     that is not there makes the error ‘load: file not found 'FILE'’.
-     The ‘load’ of the editor (*note Editor API --- Loading::) gives
-     ‘nil’ and searches a load path.  Available in the standalone
+     line is known, the file and the message: ‘load: FILE: MESSAGE’.  A
+     handler of ‘condition-case’ receives the message, a string, and
+     nothing else of the error.  The line is that of the expression that
+     failed when the error places it in the file.  An error that places
+     no expression, a ‘return-from’, and a failure in another source, a
+     module, the script or a file the file loaded, give the line where
+     the form of the file that was running begins.  A form that does not
+     read gives the line where the reader located its error.  A file
+     that loads itself, or a file that loads it, is loaded again at each
+     load, and the forms before each load act again, until the limit of
+     the stack stops it; that is built and not decided.  A shebang at
+     the start of the file is not taken away: its line reads as symbols,
+     and, when the rest of the file reads, the evaluation fails at line
+     1.  A file that is not there makes the error ‘load: file not found
+     'FILE'’.  The ‘load’ of the editor (*note Editor API --- Loading::)
+     gives ‘nil’ and searches a load path.  Available in the standalone
      runtime profile.
 
      The value ‘t’, the name with ‘.tlisp’ appended, the line of the
@@ -2812,7 +2816,7 @@ Index
                                                               (line   6)
 * flet:                                  Standard Library.    (line 684)
 * for-each-line:                         Standalone Runtime.  (line  84)
-* format:                                Standalone Runtime.  (line 177)
+* format:                                Standalone Runtime.  (line 181)
 * gensym:                                Standard Library.    (line 526)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
@@ -2868,7 +2872,7 @@ Index
                                                               (line   6)
 * pop:                                   Standard Library.    (line 684)
 * position:                              Standard Library.    (line 151)
-* prin1-to-string:                       Standalone Runtime.  (line 177)
+* prin1-to-string:                       Standalone Runtime.  (line 181)
 * prog1:                                 Standard Library.    (line 684)
 * prog2:                                 Standard Library.    (line 684)
 * provide:                               Editor API --- Loading.
@@ -2944,40 +2948,40 @@ Node: Standard Library10732
 Node: Macro System45451
 Node: Tail Call Optimization46234
 Node: Standalone Runtime46916
-Node: Module System59310
-Node: Editor API --- Buffer60764
-Node: Editor API --- Cursor63954
-Node: Editor API --- Text Editing66044
-Node: Editor API --- Search67673
-Node: Editor API --- Visual69411
-Node: Editor API --- Text Objects70593
-Node: Editor API --- Kill Ring71833
-Node: Editor API --- Undo/Redo72690
-Node: Editor API --- Modes73286
-Node: Editor API --- Files74475
-Node: Editor API --- Key Bindings75407
-Node: Editor API --- Modules75773
-Node: Editor API --- Hooks76784
-Node: Editor API --- Loading77574
-Node: Editor API --- Syntax78489
-Node: Editor API --- Major Modes79428
-Node: Editor API --- Minor Modes80884
-Node: Editor API --- Plugins83107
-Node: Editor API --- Windows84076
-Node: Editor API --- Registers84871
-Node: Editor API --- LSP85670
-Node: Editor API --- Navigation87664
-Node: Editor API --- Count Prefix89890
-Node: Editor API --- Dired90343
-Node: Editor API --- Replace91062
-Node: Editor API --- Indent91882
-Node: Editor API --- Miscellaneous92507
-Node: Editor API --- AST93705
-Node: Editor API --- Clipboard96577
-Node: Editor API --- Terminal & Viewport97314
-Node: Editor API --- Browse URL98199
-Node: Testing Framework98983
-Node: Index99908
+Node: Module System59568
+Node: Editor API --- Buffer61022
+Node: Editor API --- Cursor64212
+Node: Editor API --- Text Editing66302
+Node: Editor API --- Search67931
+Node: Editor API --- Visual69669
+Node: Editor API --- Text Objects70851
+Node: Editor API --- Kill Ring72091
+Node: Editor API --- Undo/Redo72948
+Node: Editor API --- Modes73544
+Node: Editor API --- Files74733
+Node: Editor API --- Key Bindings75665
+Node: Editor API --- Modules76031
+Node: Editor API --- Hooks77042
+Node: Editor API --- Loading77832
+Node: Editor API --- Syntax78747
+Node: Editor API --- Major Modes79686
+Node: Editor API --- Minor Modes81142
+Node: Editor API --- Plugins83365
+Node: Editor API --- Windows84334
+Node: Editor API --- Registers85129
+Node: Editor API --- LSP85928
+Node: Editor API --- Navigation87922
+Node: Editor API --- Count Prefix90148
+Node: Editor API --- Dired90601
+Node: Editor API --- Replace91320
+Node: Editor API --- Indent92140
+Node: Editor API --- Miscellaneous92765
+Node: Editor API --- AST93963
+Node: Editor API --- Clipboard96835
+Node: Editor API --- Terminal & Viewport97572
+Node: Editor API --- Browse URL98457
+Node: Testing Framework99241
+Node: Index100166
 
 End Tag Table
 

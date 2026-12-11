@@ -1548,8 +1548,8 @@ path and before the working directory.  That place is built and not
 decided: #439 asks that the folder come first.
 
 Module names map to @file{.tlisp} paths under a root; for example,
-@code{my/tools} maps to @file{my/tools.tlisp}.  A name that is absolute,
-or whose parts contain @code{.} or @code{..}, is rejected.
+@code{my/tools} maps to @file{my/tools.tlisp}.  Path traversal in
+module names is rejected.
 
 @section Files
 
@@ -1610,7 +1610,10 @@ scope.  An error made by @var{function}
 stops the reading and is the error of the call: the lines before it
 were given to @var{function} and the lines after it are not, though the
 rest of the piece read last was read from the file.  What
-@var{function} throws goes on as it is.  A file that cannot be read
+@var{function} throws goes on as it is.  An error is the only way for
+@var{function} to stop the reading before the end: a @code{return-from}
+written in a lambda given as @var{function} exits the lambda, and the
+reading goes on.  A file that cannot be read
 makes an error whose message is @code{for-each-line failed};
 @var{function} is not called for a file that cannot be opened.  It
 takes two arguments exactly.  The name is built and not decided.
@@ -1632,7 +1635,9 @@ load: the forms after it are not evaluated and the definitions before
 it stay.  A form that does not read stops the load before any form is
 evaluated.  The error of a form says the file, a line and the message
 of the failure: @code{load: FILE:LINE: MESSAGE}; when no line is known,
-the file and the message: @code{load: FILE: MESSAGE}.  The line is that
+the file and the message: @code{load: FILE: MESSAGE}.  A handler of
+@code{condition-case} receives the message, a string, and nothing else
+of the error.  The line is that
 of the expression that failed when the error places it in the file.  An
 error that places no expression, a @code{return-from}, and a failure in
 another source, a module, the script or a file the file loaded, give
