@@ -181,6 +181,9 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       "F1", "F12", "Ctrl-Up", "Shift-Left", "C-a", "C-z", "C-\\", "C-]", "M-x", "M-:", "M-;",
       // a control character the handler keeps as it is is a name (A2 reads them from the handler)
       "\u0000", "\u001e", "\u001f", "\u0085",
+      // an escape sequence no table names: the tokenizer of the terminal delivers it as one key, and the
+      // handler names it `M-` and the sequence (the last holds a space inside it: an intermediate byte)
+      "M-[99~", "M-é", "M-OZ", "M-[1 $p", "M-[[",
       // the names of Emacs of the control bytes the handler names otherwise: bound under them in the sources
       "C-h", "C-i", "C-m"];
     const no = ["RET", "TAB", "SPC", "<Tab>", "<Enter>", "<SPC>", "gt", "gT", "C-1", "M-ab", "Ctrl", "S-x", "Enter ", " Ret", "\r", "\t", "\x1b", "\x7f", "", "SPC h f", "a b",
@@ -188,6 +191,8 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       "\n", "\b", "\x01", "\x1a", "\x1c",
       // the Alt chord of Escape and the space bar: the handler asks `M- `, and no level can hold a name that ends in a space
       "M- ", "M-  x", "SPC M- ",
+      // an escape sequence the tokenizers cut into several keys is no name
+      "M-foo", "M-[1 ",
       // the properties every object has are no spellings of a key
       "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString",
       "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "RET constructor", "constructor x"];
@@ -222,6 +227,9 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     for (const raw of raws) await press(ed, calls, delivered(raw));
     // then two keys, the space bar and an arrow: the second is asked as a sequence
     for (const raw of ["\x1b[A", "x"]) { await ed.handleKey(" "); for (const key of delivered(raw)) await ed.handleKey(key); await settle(ed); }
+    // the raw input of a terminal as the tokenizer of the TERMINAL delivers it: a sequence no table
+    // names is one key there
+    for (const raw of ["\x1b[99~", "\x1bé", "\x1bOZ"]) await press(ed, calls, [raw]);
     const names = [...new Set(asked)];
     expect(asked.length).toBeGreaterThan(40);
     // S-TAB is not among them: the tokenizer of the client splits the sequence of Shift-Tab into three
@@ -231,6 +239,8 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     // the bare space bar, which the handler asks by one space, is `SPC` on a page; `M- ` is no name (just below)
     expect(names.filter((key) => nameOf(ed, key) !== key && key !== " " && key !== "M- ")).toEqual([]);
     // the Alt chord of Escape and the space bar: the handler asks `M- `; it is no name a level can hold
+    // the names the tokenizer of the terminal gave: one key each, and each its own name
+    expect(names.filter((key) => key.startsWith("M-[") || key === "M-é" || key === "M-OZ").sort()).toEqual(["M-OZ", "M-[99~", "M-é"]);
     expect(names.includes("M- ")).toBe(true);
     expect({ name: nameOf(ed, "M- "), press: pressName(ed, "M- ") }).toEqual({ name: null, press: false });
     // a name of one key: no space inside it; the bare space bar is one, and `M- ` is no name
@@ -243,12 +253,16 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     ed = await open("fundamental");
     const same = ["Enter", "Tab", "Escape", "S-TAB", "Up", "C-a", "M-x", "a", "SPC", "SPC h f", "g t", "é"];
     expect(same.filter((key) => nameOf(ed, key) !== key)).toEqual([]);
+    // an escape sequence no table names is recognized whole: alone, in brackets, and as a key of a sequence
+    for (const key of ["M-[99~", "M-é", "M-OZ", "M-[1 $p", "M-é x", "SPC M-[99~"]) expect(nameOf(ed, key), key).toBe(key);
+    expect(nameOf(ed, "<M-é>")).toBe("M-é");
     const table: Record<string, string> = { RET: "Enter", TAB: "Tab", "<Tab>": "Tab", "<Enter>": "Enter", "<Up>": "Up", " ": "SPC", "RET x": "Enter x", "<Tab> x": "Tab x", "SPC <Tab>": "SPC Tab" };
     for (const [held, named] of Object.entries(table)) expect(nameOf(ed, held), held).toBe(named);
     const none = ["gt", "gT", "SPCX", "<gt>", "<SPC>", "<>", "", " x", "y ", "x  y", "RET gt", "<Tab> gt",
       "M- ", "M-  x", "<M- >", "SPC M- ",
       // the properties every object has are no spellings: alone, and in a sequence
-      "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "RET valueOf", "constructor x"];
+      "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "RET valueOf", "constructor x",
+      "M-foo", "M-foo x"];
     expect(none.filter((key) => nameOf(ed, key) !== null)).toEqual([]);
   });
 
@@ -366,6 +380,12 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     const gt = str(ed, `(${D}/help-key-text "gt")`);
     // a name no press gives keeps the name it was asked for: no level answers it
     expect(gt.split("\n").slice(0, 3).join("|")).toBe("Key: gt||gt is unbound in this mode.");
+    // in another state than the normal one the page is what the table answers for the name it was asked for
+    executeTlisp(ed, '(editor-set-mode "insert")');
+    const inInsert = str(ed, `(${D}/help-key-text "gt")`);
+    expect(inInsert.split("\n")[0]).toBe("Key: gt");
+    expect(inInsert).toContain("tab-next"); // the row of the table for that spelling (the normal state bound it so)
+    executeTlisp(ed, '(editor-set-mode "normal")');
     ed = await open("markdown");
     const tab = str(ed, `(${D}/help-key-text "<Tab>")`);
     expect(tab.split("\n")[0]).toBe("Key: Tab");
@@ -415,12 +435,19 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     const calls = record(ed);
     expect((await press(ed, calls, ["Enter"])).asked).toEqual(["(t448-enter)"]);
     calls.length = 0;
-    // Tab and C-i (the same byte to the terminal): no level answers them, the bindings under TAB, <Tab> and C-i are not reached
+    // Tab: no level answers it; the bindings under TAB and <Tab> are not reached by it (C-i is a name of its own)
     for (const keys of [["Tab"], ["\t"]]) {
       const { asked, status } = await press(ed, calls, keys);
       expect(asked, keys.join("")).toEqual([]);
       expect(status, keys.join("")).toMatch(/^Unbound key/);
     }
+    // a binding under a name that is an escape sequence no table names acts, as on main: the lookup answers it
+    executeTlisp(ed, `(progn (defun t448-me () "Bound under M-é." nil) (defun t448-csi () "Bound under a sequence." nil)
+                            (${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "M-é" "(t448-me)")
+                            (${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "M-[99~" "(t448-csi)") t)`);
+    expect(resolve(ed, "M-é")).toEqual(["buffer", "t448-local", "command", "(t448-me)"]);
+    expect((await press(ed, calls, ["\u001bé"])).asked).toEqual(["(t448-me)"]);
+    expect((await press(ed, calls, ["\u001b[99~"])).asked).toEqual(["(t448-csi)"]);
     // g then t reaches the binding of `g t` of the state (tab-next), never the binding held under `gt`
     expect((await press(ed, calls, ["g", "t"])).asked).toEqual(["(tab-next)"]);
     expect(calls.filter((command) => /^\(t448-(ret|tab|ang|gt|ci)\)$/.test(command))).toEqual([]);

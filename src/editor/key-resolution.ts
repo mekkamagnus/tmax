@@ -185,19 +185,32 @@ export function pressKeyNames(
  * t when a press of ONE key can be named NAME by the key handler (#448; RFC-054, R6): a name of
  * one character the handler keeps as it is (a control character the handler renames is not one:
  * `\r` is `Enter`), or a name of several characters that a single key gives (NAMES, `pressKeyNames`),
- * `C-` and a letter among them. `RET`, `TAB` and `gt` are no names of the handler.
+ * `C-` and a letter among them; and an escape sequence no table names (`M-[99~`, `M-é`), when a
+ * front-end delivers the sequence as ONE key (DELIVERS) and the handler names it so: the language
+ * of the sequences is open, so it is recognized, never enumerated. `RET`, `TAB` and `gt` are no
+ * names of the handler.
  *
  * The empty name and a name with a space at an end or two spaces beside each other are no names:
  * no level can hold them, as the lookup of `main` always answered. `M- ` is one of them: the
  * handler names so the Alt chord of Escape and the space bar, and asks it; nothing can be bound
  * under a name that ends in a space. The space bar alone is the one name of one space.
  */
-export function isPressKeyName(name: string, normalize: KeyNamer, names: ReadonlySet<string>): boolean {
+export function isPressKeyName(
+  name: string, normalize: KeyNamer, names: ReadonlySet<string>, delivers?: (raw: string) => boolean,
+): boolean {
   if (name === " ") return true;
   if (name === "" || name.startsWith(" ") || name.endsWith(" ") || name.includes("  ")) return false;
   if (Array.from(name).length === 1) return normalize(name) === name;
-  return names.has(name);
+  if (names.has(name)) return true;
+  // an escape sequence no table names: the handler names it `M-` and the sequence; a front-end says
+  // whether that input is one key
+  if (delivers === undefined || !name.startsWith("M-")) return false;
+  const raw = `\x1b${name.slice(2)}`;
+  return normalize(raw) === name && delivers(raw);
 }
+
+/** t when a front-end delivers RAW as ONE key, with nothing left pending (`isPressKeyName`). */
+export type KeyDeliverer = (raw: string) => boolean;
 
 /** The names of Emacs under which a level holds keys that the handler names otherwise. Read by own
  *  property only: `constructor` and `__proto__` are no spellings. */
@@ -209,20 +222,27 @@ const SECOND_SPELLINGS: Readonly<Record<string, string>> = { RET: "Enter", TAB: 
  *
  * KEY is a key as a level holds it, or a sequence of keys separated by one space. Each key of it
  * is named: `Enter`, `Tab`, `C-a`, `M-x` and the other names of the handler keep theirs; `RET` is
- * `Enter` and `TAB` is `Tab`; a name in angle brackets (`<Tab>`) is the name in them; the space
+ * `Enter` and `TAB` is `Tab`; a name in angle brackets (`<Tab>`) is the name in them; an escape
+ * sequence no table names is recognized through the tokenizers (`isPressKeyName`), alone and as a
+ * key of a sequence; the space
  * bar alone, which the handler asks by one space, is `SPC`, the name it has in a sequence; `SPC`
  * in a sequence keeps its name. `gt` (two keys spelled as one) and a key that is no key (empty, a
  * space at an end, two spaces beside each other: `M- `, the Alt chord of Escape and the space bar,
  * among them) answer undefined. `C-i` is a name of its own: the byte of `Tab`, bound under that
  * name in the sources. `constructor` and `__proto__` are no spellings: they are no names.
  */
-export function handlerKeyName(key: string, normalize: KeyNamer, names: ReadonlySet<string>): string | undefined {
+export function handlerKeyName(
+  key: string, normalize: KeyNamer, names: ReadonlySet<string>, delivers?: KeyDeliverer,
+): string | undefined {
   if (key === " ") return "SPC";
+  // a key that holds a space inside it (an escape sequence with an intermediate byte, `M-[1 $p`)
+  // is ONE key: it is recognized whole before a space of it is read as the separator of a sequence
+  if (isPressKeyName(key, normalize, names, delivers)) return key;
   const spelled: string[] = [];
   for (const part of key.split(" ")) {
     const bare = part.length > 2 && part.startsWith("<") && part.endsWith(">") ? part.slice(1, -1) : undefined;
     const named = (candidate: string | undefined): string | undefined =>
-      candidate !== undefined && isPressKeyName(candidate, normalize, names) ? candidate : undefined;
+      candidate !== undefined && isPressKeyName(candidate, normalize, names, delivers) ? candidate : undefined;
     const aliased = Object.hasOwn(SECOND_SPELLINGS, part) ? SECOND_SPELLINGS[part] : undefined;
     const name = part === "SPC" ? part : aliased ?? named(part) ?? named(bare);
     if (name === undefined) return undefined;

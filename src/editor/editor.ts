@@ -263,8 +263,14 @@ export class Editor {
   /** The names a press of one key can carry (#448); made once by the editor, after its handler is wrapped. */
   private keyNames: () => ReadonlySet<string> = () => new Set();
   /** The one name of a key on a help page (#448; `handlerKeyName`): undefined when no press gives it. */
+  /** t when a front-end delivers RAW as one key, with nothing pending (the tokenizers of the terminal and of the client). */
+  private deliversOneKey(raw: string): boolean {
+    if (tokenizeTerminalKeys(raw).length === 1) return true;
+    const client = tokenizeClientKeys(raw);
+    return client.keys.length === 1 && client.pending === "";
+  }
   private keyName(key: string): string | undefined {
-    return handlerKeyName(key, (raw) => this.normalizeKey(raw), this.keyNames());
+    return handlerKeyName(key, (raw) => this.normalizeKey(raw), this.keyNames(), (raw) => this.deliversOneKey(raw));
   }
   private running: boolean = false;
   private coreBindingsLoaded: boolean = false;
@@ -1361,7 +1367,9 @@ export class Editor {
 
     // #448 (RFC-054, R6): ONE spelling for each key on a help page — the name the key handler
     // gives it. The names a press can carry are derived from the handler above and from the two
-    // tokenizers of the front-ends, and are made once. The one function (key-resolution.ts,
+    // tokenizers of the front-ends, and are made once. An escape sequence no table names is
+    // recognized through the same tokenizers (`deliversOneKey`): their language is open.
+    // The one function (key-resolution.ts,
     // `handlerKeyName`) is asked by the readers of a key on a page that SPEC-448 lists: the two primitives
     // here, the rows of the table of the other modes, the bindings in the list of M-x and in apropos.
     let pressNames: ReadonlySet<string> | undefined;
@@ -1390,7 +1398,7 @@ export class Editor {
       if (args.length !== 1 || args[0]?.type !== "string") {
         throw new Error("key-press-name-p requires one argument: the name of a key, a string");
       }
-      return createBoolean(isPressKeyName(args[0].value as string, (raw) => this.normalizeKey(raw), this.keyNames()));
+      return createBoolean(isPressKeyName(args[0].value as string, (raw) => this.normalizeKey(raw), this.keyNames(), (raw) => this.deliversOneKey(raw)));
     });
 
     // SPEC-110 (#177): help-linkify — scan TEXT for known callable names and

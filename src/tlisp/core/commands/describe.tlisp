@@ -862,19 +862,24 @@ the command it runs there and that command's docstring; that KEY begins a
 sequence of keys; or that KEY is unbound in this mode. With the editor in its
 normal state the command is what key-binding-resolve answers, the ONE function
 the page of the mode asks (SPC h m): the two pages cannot disagree. In another
-state the page is the row of the table of the keys for that state, as before.
-KEY is a key string (e.g. \"j\"). The page is written for the name the key
-handler gives to KEY (key-handler-name, #448): asked for `RET', it is the page
-of `Enter'. A name that no press gives is the name it was asked for, and no
-level answers it: the page says that it is unbound in this mode. The text is
-what `describe-key` shows in *Help*. Changes no buffer, no mode and no
-cursor."
+state the page is what the table of the key mappings answers for KEY
+(describe-key-data), as before. KEY is a key string (e.g. \"j\"). The page is
+written for the name the key handler gives to KEY (key-handler-name, #448):
+asked for `RET', it is the page of `Enter'. A name that no press gives is the
+name it was asked for: in the normal state no level answers it, and the page
+says that it is unbound in this mode. The text is what `describe-key` shows in
+*Help*. Changes no buffer, no mode and no cursor."
   ;; `name', not the truth of a list: an empty list is truthy to `if'
   (let ((name (or (key-handler-name key) key)))
     (help-key-text-of name)))
 
 (defun help-key-text-of (key)
-  "The page of the key KEY, a name the key handler gives (help-key-text)."
+  "The page of the key KEY in the buffer that is current (help-key-text):
+the name the key handler gives, or the name it was asked for when no press
+gives it. With the editor in its normal state the command is what
+key-binding-resolve answers. In another state the page is what the table of
+the key mappings answers for KEY (describe-key-data): the row of that state
+when it has one, else a row of no state, else the first row it holds."
   (let* ((asked (string= (editor-mode) "normal"))
          (act (if asked (key-binding-resolve key) nil))
          ;; the row of the table (its docstring and its mode) is kept only when its command is the
@@ -889,8 +894,8 @@ cursor."
        (help-page-text
          (concat "Key: " key)
          (concat key " begins a sequence of keys in this buffer.")))
-      ;; no level answers KEY in this buffer (a row of another major mode is on no page of a key of this
-      ;; buffer); in another state than normal, a key that has no row in the table of that state
+      ;; in the normal state no level answers KEY in this buffer (a row of another major mode is on no page
+      ;; of a key of this buffer); in another state than normal, the table answered no row for KEY
       ((or (and asked (null act)) (and (not asked) (nilp row)))
        (help-page-text
          (concat "Key: " key)
