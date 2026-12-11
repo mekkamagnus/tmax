@@ -40,7 +40,7 @@ const OF_435 = ["eval", "expand-macro-call", "macroexpand", "macroexpand-1", "re
 const OF_436 = ["boundp", "fboundp", "gensym", "intern", "symbol-function", "symbol-value"];
 /** The name of #437 (SPEC-437): `reduce`, the one function of the library written in T-Lisp; its eleven macros are
  *  not callables, so the list leaves them out. None is a command, so the 252 commands are those above. With #437,
- *  the callables are the 1578: the 1577 and this one, in the order of the list. */
+ *  the callables are the 1586: the 1585 of main with #445 and this one, in the order of the list. */
 const OF_437 = ["reduce"];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the

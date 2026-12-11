@@ -2,7 +2,8 @@
 
 **Status:** Proposed (L1, row 5 of 8; issue #437)
 **Date:** 2026-12-11
-**Branch:** `l1-437`, from `main` `d8bdf552`
+**Branch:** `l1-437`, from `main` `d8bdf552`; rebased onto `main` `63eb38cd`
+after the 9 of round 2, before the landing
 
 The measures, the decisions and the logs this spec names (`GRADE/437/…`,
 `L1-ORDER.md`) are records of the worktree and are not committed: every fact
@@ -200,7 +201,8 @@ measure.
   elsewhere, so every Editor has the twelve (S-26).
 - The eleven macros are macro values: `fboundp` answers nil for them and
   `boundp` answers t, as for every macro (the rule of #436). `reduce` is a
-  callable of the editor: the list has 1578 names and still 252 commands.
+  callable of the editor: the list has 1586 names, the 1585 of `main` after #445
+  landed and this one, and still 252 commands.
 - In the editor, the eleven are the only macro values the editor holds before
   the framework is loaded; after it the editor holds those eleven and the six
   of TRT (S-4 of `macro-page-428`).
@@ -391,7 +393,7 @@ nil)` with `f` and `i` bound).
 - `test/unit/macro-page-428.test.ts` (S-4): before the framework is loaded
   the editor holds the eleven macros of the library and no other macro
   value; after it, the eleven and the six of TRT.
-- `test/unit/command-docstrings-429.test.ts` (S-3, S-4): 1578 callables,
+- `test/unit/command-docstrings-429.test.ts` (S-3, S-4): 1586 callables,
   the 1577 and `reduce`; the macros are not callables.
 - `docs/specs/SPEC-054-*`: the boxes of steps 4, 5, 7, 8, 9 and 11 are
   ticked. A box or a bullet of them that said another place or another form
@@ -487,9 +489,9 @@ Each criterion names the test that checks it, in
    unqualified and the pages show them (S-26).
 10. **Macros are written in T-Lisp, `reduce` is written in T-Lisp.** The
     only file of src the change touches is `src/tlisp/library.ts`, which
-    holds a string (S-28: the names of the files of src the change touches,
-    read from git; the twelve definitions in the text; `build:tlisp` names no
-    asset).
+    holds a string: the grading prompt has the grader read it from git
+    (`git diff --stat BASE...HEAD -- src`); S-28 reads that the text defines
+    each of the twelve once and that `build:tlisp` names no asset.
 11. **The tests of SPEC-054: at least three cases for each form** (a normal
     case, a limit, an error or an edge): S-1 to S-19 hold the cases of the
     twelve; each has at least three.
@@ -514,7 +516,10 @@ Each criterion names the test that checks it, in
     without `require-module` for the twelve prints `(6 2 (1 0) one-or-two
     two 120 3 3 6)` on the row and an error on `main`.
 17. **The records of the tests are maintained** (3.11), and pass
-    (`touched-2.summary`: the nineteen files that see the names).
+    (`touched-2.summary`: the nineteen files that see the names). The rebase onto `63eb38cd`
+    met one conflict, in `command-docstrings-429` (main added nine names of
+    #445 and took one out): main's side was kept and the one name of this row
+    added.
 18. **The manual has the twelve entries and `tlisp.info` has them** (S-27).
 19. **Typecheck, the four projects, passes** (`typecheck-2.log`).
 20. **Red before green**: the test file on the library of `main` gives 2 pass and
