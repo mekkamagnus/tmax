@@ -292,7 +292,7 @@ Facts of main `9f3a1ce6`, each measured or read for this row.
 2. **An error a builtin answers and `(error …)` have no diagnostic**, so the entry point prints `Error: MESSAGE` without a place for them (`p7-script-err-line.log`, `p8-builtin-err-line.log`). Their place is in `snapshot.failure`.
 3. **`ParsedForm.span` is the span of the first token of the program, for every form after the first** (`src/tlisp/parser.ts:185` to `:188`).
 4. **A tail call replaces the frame of the caller on the stack of the error** (`debug-green-1.log`, S-27).
-5. **`src/tlisp/module-loader-standalone.ts` has no caller** in `src/`, `test/`, `bin/`, `scripts/` and `tmax-use/`; six documents under `docs/` name it.
+5. **`src/tlisp/module-loader-standalone.ts` has no caller** in `src/`, `test/`, `bin/`, `scripts/` and `tmax-use/`; five documents under `docs/` name it (`facts-docs-1.log`).
 6. **The list of the search in the manual named three roots** on main; the code searches also the core path. This row writes the list as the code makes it.
 7. **The `read-line` of the standalone reads all of the standard input** and keeps its first line (`src/tlisp/io-ops.ts:65`).
 8. **On main only `command-line-args` has a docstring in the standalone**: `(doc 'read-file)` prints `(no docstring)`. This row gives docstrings to its three names.
