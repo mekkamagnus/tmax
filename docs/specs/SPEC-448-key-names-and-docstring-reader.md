@@ -124,7 +124,7 @@ Every file was read before its record changed.
 
 23. Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
 24. **The live proof, recorded** (`GRADE/448/evidence/`): the page of the mode of a help buffer and the page of `shell-start`, before (a binary of `main` `63eb38cd`) and after (a build of the branch), with the names of the keys read from them.
-25. **The time of a press does not change** (`GRADE/448/latency-before-1.log` on the clean export of `main`, `latency-after-1.log` on the branch; the best of three rounds): a press of `j` through the handler 0.361 ms before, 0.364 ms after; `key-binding-resolve` of one key 0.236 ms, 0.196 ms; of a sequence 0.546 ms, 0.469 ms.
+25. **The time of a press does not change** (`GRADE/448/latency-before-1.log` on the clean export of `main`, `latency-after-2.log` on the head; the best of three rounds): a press of `j` through the handler 0.361 ms before, 0.338 ms after; `key-binding-resolve` of one key 0.236 ms, 0.172 ms; of a sequence 0.546 ms, 0.419 ms.
 
 ## Open (proposals, until the user decides)
 
