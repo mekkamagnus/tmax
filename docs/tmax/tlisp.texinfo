@@ -915,6 +915,17 @@ Write @var{content} to @var{path}.  Available in the standalone runtime
 profile.
 @end deffn
 
+@deffn Function append-file path content
+Add @var{content} at the end of the file @var{path}, making the file
+when it is not there.  Available in the standalone runtime profile
+(@ref{Standalone Runtime}).
+@end deffn
+
+@deffn Function for-each-line function file
+Call @var{function} with each line of @var{file}.  Available in the
+standalone runtime profile (@ref{Standalone Runtime}).
+@end deffn
+
 @deffn Function file-exists? path
 Return true when @var{path} exists.  Available in the standalone runtime
 profile.
@@ -924,6 +935,10 @@ profile.
 Return directory entries for @var{path}.  Available in the standalone
 runtime profile.
 @end deffn
+
+In the standalone runtime profile, @code{load} reads a file of forms
+and evaluates them in the global scope; it is described in the section
+Files of @ref{Standalone Runtime}.
 
 @section System
 
@@ -1516,13 +1531,100 @@ The standalone loader resolves modules in this order:
 
 @enumerate
 @item Embedded standard-library modules such as @code{std/strings}.
+@item When a script runs, files relative to the folder of that script.
 @item Files relative to the current working directory.
 @item Directories listed in @env{TLISP_PATH}.
 @end enumerate
 
+The second item is the folder of the script: the folder of the path of
+the script as it is written on the command line; a link in that path
+is not resolved.  It is searched for a script only: not for @code{-e}
+and not in the REPL.  It comes after the embedded modules and before
+the working directory.  That place is built and not decided: #439 asks
+that the folder come first.
+
 Module names map predictably to @file{.tlisp} paths; for example,
 @code{std/strings} maps to @file{std/strings.tlisp}.  Path traversal in
 module names is rejected.
+
+@section Files
+
+@cindex append-file
+@cindex for-each-line
+@cindex load
+
+The standalone runtime adds to a file, reads a file line by line and
+loads a file of forms.  The three names are bound by the standalone
+runtime profile only.
+
+@example
+@group
+(append-file "log.txt" "a second line")  @r{Makes the file, or adds at its end}
+(for-each-line (lambda (line) (princ line)) "notes.txt")  @r{Writes each line}
+(load "lib/tools")  @r{Reads @file{lib/tools.tlisp}}
+@end group
+@end example
+
+A line of a file ends at a newline.  A return before that newline is
+part of the line, as it is for @code{read-line} in Common Lisp.  The
+last line gives its text when the file does not end with a newline.
+@code{for-each-line} reads the file in pieces and gives each line to
+its function as the line is read: the whole file is never held in
+memory.
+
+@deffn Function append-file path content
+Add @var{content}, a string, at the end of the file @var{path} and give
+@code{nil}.  The file is made when it is not there; the folder of
+@var{path} must be there.  The text is on disk when the call returns,
+and nothing else is written: no newline is added.  It takes two
+arguments exactly.  An argument that is not a string is an error.  A
+file that cannot be written makes an error whose message is
+@code{append-file failed} and whose details hold @var{path} and the
+message of the system.  Available in the standalone runtime profile.
+@end deffn
+
+@deffn Function for-each-line function file
+Call @var{function} with each line of @var{file}, a string, from the
+first to the last, and give @code{nil}.  An empty file gives no line; a
+file of one newline gives one empty line.  The value @var{function}
+gives is not used.  @var{function} is a function, or a symbol or a
+string that names a function of the global scope.  An error made by
+@var{function} stops the reading and is the error of the call: the
+lines before it were given to @var{function} and those after it are not
+read.  A file that cannot be read makes an error whose message is
+@code{for-each-line failed}; @var{function} is not called for a file
+that cannot be opened.  It takes two arguments exactly.  Common Lisp
+has no function that gives the lines of a file to a function: the name
+is built and not decided.  Available in the standalone runtime
+profile.
+@end deffn
+
+@deffn Function load file
+Read @var{file} and evaluate each of its forms in the global scope, as
+the top level of a script does; give @code{t}.  The value of the last
+form is not given.  A function the file defines, a variable made at its
+top level and a module it loads are seen by the code after the load.
+@var{file} is a path as it is written: a relative path is beside the
+working folder of the process.  When no file has that name and it does
+not end in @file{.tlisp}, the name with @file{.tlisp} appended is
+read.  No other folder is searched.  An error stops the load: the forms
+after the failing one are not evaluated and the definitions before it
+stay.  The error says the file, a line and the message of the failure:
+@code{load: FILE:LINE: MESSAGE}.  The line is that of the expression
+that failed when the expression is in the file.  When the failure is in
+another source, a module, the script or a file the file loaded, the
+line is that of the form of the file that was running.  A shebang at
+the start of the file is not taken away, and the file does not read.
+A file that is not there makes the error @code{load: file not found
+'FILE'}.  The @code{load} of the editor (@ref{Editor API --- Loading})
+gives @code{nil} and searches a load path.  Available in the standalone
+runtime profile.
+
+The value @code{t}, the name with @file{.tlisp} appended, the line of
+the form that was running for a failure in another source, a return
+being part of a line and the shebang not being taken away are built and
+not decided.
+@end deffn
 
 @section Formatting Output
 

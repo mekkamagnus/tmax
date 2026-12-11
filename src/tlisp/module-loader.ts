@@ -14,6 +14,8 @@ import { createSourceRevision, type SourceOrigin } from "./source-identity.ts";
 
 export interface ModuleLoaderOptions {
   cwd?: string;
+  /** The folder of the script that runs (SPEC-439): searched before `cwd` and the other roots. The editor gives none. */
+  scriptDir?: string;
   tlispPath?: string;
   embeddedModules?: Record<string, string>;
   coreRoot?: string;
@@ -97,7 +99,10 @@ export function createModuleLoader(
     .split(":")
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
+  // SPEC-439: the folder of the script comes first among the roots. The embedded modules and the
+  // core path come before every root, as they did.
   const searchRoots = [
+    ...(options.scriptDir === undefined ? [] : [options.scriptDir]),
     cwd,
     ...pathEntries,
     ...(options.packageRoots ?? []),
