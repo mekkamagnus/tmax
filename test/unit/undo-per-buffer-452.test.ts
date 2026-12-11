@@ -551,18 +551,48 @@ describe("SPEC-452 U-7: the primitive", () => {
     expect([w.call("undo-history-count"), w.text("a")]).toEqual([0, "a1"]);
   });
 
-  test("U-7 a history made by undo-history-push alone puts back the text after the edit before; at its first item nothing, unless a first state was given by hand: then its text and its cursor", () => {
+  test("U-7 a history made by undo-history-push alone puts back the text after the edit before; at its first item no text (nothing, or the first state given by hand); its cursor is the coordinates the item was given, before the edit else after it; an axis it was not given stays", () => {
     // no bookends here: the primitive alone
     const w = setup();
     w.call("undo-history-push", { type: "string", value: "first" }, { buffer: mock("a1 first") });
     w.call("undo-history-push", { type: "string", value: "second" }, { buffer: mock("a1 first second") });
     w.world.buffers.set("a", mock("a1 first second"));
     expect([w.call("undo"), w.text("a")]).toEqual(["Undid: second", "a1 first"]);
-    // no first state was given: at the first item nothing is put back, the cursor does not move, and u says so
+    // no first state was given, and the item was given no coordinate: no text is put back, the cursor stays, u says so
     w.world.buffers.set("a", mock("a1 first"));
     w.world.cursor = [2, 1];
     expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Already at oldest change", "a1 first", [2, 1]]);
     expect([w.call("undo"), w.text("a")]).toEqual(["Already at oldest change", "a1 first"]);
+    // the item was given the cursor AFTER the edit: no text is put back, and the cursor goes there
+    const after = setup();
+    after.call("undo-history-push", { type: "string", value: "after" }, { buffer: mock("a1 after") }, { type: "number", value: 0 }, { type: "number", value: 0 });
+    after.world.buffers.set("a", mock("a1 after"));
+    after.world.cursor = [2, 1];
+    expect([after.call("undo"), after.text("a"), after.world.cursor]).toEqual(["Already at oldest change", "a1 after", [0, 0]]);
+    // the item was given a line before the edit and a line after it, a column after it and none before it: on each
+    // axis the coordinate before the edit wins, else the one after it
+    const both = setup();
+    both.call("undo-history-push", { type: "string", value: "both" }, { buffer: mock("a1 both") }, { type: "number", value: 5 }, { type: "number", value: 6 }, { type: "number", value: 3 }, { type: "nil" });
+    both.world.buffers.set("a", mock("a1 both"));
+    both.world.cursor = [2, 1];
+    expect([both.call("undo"), both.text("a"), both.world.cursor]).toEqual(["Already at oldest change", "a1 both", [3, 6]]);
+  });
+
+  test("U-7 two primitives made from two fresh states share nothing: what one records, the other cannot undo", () => {
+    const w = setup();
+    const other = setup();
+    w.edit("a", "one");
+    other.world.current = "a";
+    expect([other.call("undo-history-count"), other.call("undo"), other.text("a")]).toEqual([0, "Already at oldest change", "a1"]);
+    other.world.current = "b";
+    expect([other.call("undo-history-count"), other.call("undo"), other.text("b")]).toEqual([0, "Already at oldest change", "b1"]);
+  });
+
+  test("U-7 a fresh primitive has no edit begun: a change committed without a begin records nothing", () => {
+    const w = setup();
+    w.world.buffers.set("a", mock("a1 changed before anything began"));
+    w.call("undo-commit", { type: "string", value: "never begun" });
+    expect([w.call("undo-history-count"), w.call("undo"), w.text("a")]).toEqual([0, "Already at oldest change", "a1 changed before anything began"]);
   });
 
   test("U-7 a first state given by hand is put back at the first item of a history made by undo-history-push alone, with the cursor it was given, not the cursor of the moment", () => {
@@ -613,6 +643,29 @@ describe("SPEC-452 U-7: the primitive", () => {
 
 /** The real path (the order: "A test drives the REAL path: keys through a real client: `d`, `d`, then `u`, in a
  *  buffer that is not the first buffer edited"). */
+describe("SPEC-452 U-7: the fresh state of the editor", () => {
+  test("U-7 two editors share no history: what one records, the other cannot undo", async () => {
+    const f1 = await open();
+    let f2: EditorFixture | undefined;
+    try {
+      f2 = await open();
+      await press(f1.editor, "d", "d");
+      expect({ here: ev(f1.editor, "(undo-history-count)"), there: ev(f2.editor, "(undo-history-count)") }).toEqual({ here: 1, there: 0 });
+      await press(f2.editor, "u");
+      expect({ text: textOf(f2.editor, "a.txt"), status: ev(f2.editor, "(undo-get-status)") }).toEqual({ text: A, status: "Already at oldest change" });
+    } finally { f1.dispose(); f2?.dispose(); }
+  }, 60_000);
+
+  test("U-7 a fresh editor has no edit begun: a change committed without a begin records nothing", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, '(progn (cursor-move 0 0) (buffer-insert "X") (undo-commit "never begun") (message "") nil)');
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "Xa1\na2\na3\n", items: 0 });
+    } finally { f.dispose(); }
+  }, 60_000);
+});
+
 describe("#452 — the real path: the terminal client in a pseudo-terminal of 80 by 24", () => {
   const lines = (f: ScreenFrame): string[] => f.text.split("\n").map((l) => l.replace(/^ *\d+ *│/, "").trimEnd());
   const shows = (f: ScreenFrame, word: string): boolean => lines(f).some((l) => l.includes(word));

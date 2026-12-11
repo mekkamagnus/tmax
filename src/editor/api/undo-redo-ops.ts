@@ -231,7 +231,10 @@ function undo(
   // Put back the buffer as it was when the edit began (#452): that state holds what the person
   // made of the buffer before the edit, recorded or not. An item made without it (undo-history-push
   // alone) puts back the text after the edit before it, or the first state of the buffer given by
-  // hand. The cursor goes back to where it was before the edit (the pre-edit cursor of the item).
+  // hand. The cursor goes back to where it was before the edit (the pre-edit cursor of the item): for an
+  // edit recorded through undo-begin and undo-commit that is always so. An item made by undo-history-push
+  // alone has the coordinates it was given (its cursor before the edit, else after it); a coordinate it
+  // was not given leaves the cursor as it is on that axis.
   history.index--;
   const previous = history.index >= 0 ? history.items[history.index] : undefined;
   const before = undoneItem.before ?? previous?.buffer ?? history.initial?.buffer;
