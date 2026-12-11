@@ -2093,6 +2093,23 @@ SPC ; describe-function Enter
 SPC ; apropos-command Enter
 @end example
 
+@subheading Reading a help page
+@cindex help page, long lines
+@cindex wrap, in the help
+
+A page of the help is shown in the buffer @code{*Help*} with its whole text:
+a line longer than the window is shown on several rows, broken before a word
+(a word longer than the window is broken anywhere), and no text is cut at the
+edge of the window.  When the window changes its width, the page is laid out
+again at the new width.
+
+The one page that does not wrap is the page of a variable after @kbd{v} put
+its value on one line, however long: that page does not wrap, and a row is
+read to its end by scrolling the window to the side (@kbd{z l} scrolls half a
+window to the right, @kbd{z h} back).  @kbd{v} again breaks the value where
+the window ends.  @code{SPC v} turns the wrap of the help buffer off and on,
+as in any buffer; the next page shown wraps again.
+
 @c ============================================================
 @node Command Reference
 @chapter Command Reference

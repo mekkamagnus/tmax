@@ -1795,6 +1795,22 @@ tmax includes a built-in help system:
      SPC ; describe-function Enter
      SPC ; apropos-command Enter
 
+Reading a help page
+-------------------
+
+A page of the help is shown in the buffer ‘*Help*’ with its whole text:
+a line longer than the window is shown on several rows, broken before a
+word (a word longer than the window is broken anywhere), and no text is
+cut at the edge of the window.  When the window changes its width, the
+page is laid out again at the new width.
+
+   The one page that does not wrap is the page of a variable after ‘v’
+put its value on one line, however long: that page does not wrap, and a
+row is read to its end by scrolling the window to the side (‘z l’
+scrolls half a window to the right, ‘z h’ back).  ‘v’ again breaks the
+value where the window ends.  ‘SPC v’ turns the wrap of the help buffer
+off and on, as in any buffer; the next page shown wraps again.
+
 
 File: tmax.info,  Node: Command Reference,  Next: Index,  Prev: Troubleshooting,  Up: Top
 
@@ -2110,6 +2126,7 @@ Index
 * gap buffer:                            Buffer Management.   (line  76)
 * git clone:                             Installation.        (line  21)
 * help:                                  Troubleshooting.     (line  68)
+* help page, long lines:                 Troubleshooting.     (line  88)
 * help system:                           Introduction.        (line  39)
 * i:                                     Insert Mode.         (line   9)
 * if:                                    Configuration.       (line 242)
@@ -2245,6 +2262,7 @@ Index
 * which-key:                             Introduction.        (line  41)
 * which-key <1>:                         Minor Modes.         (line  10)
 * which-key <2>:                         Key Bindings.        (line 165)
+* wrap, in the help:                     Troubleshooting.     (line  88)
 * write-file:                            Mode Detection.      (line  38)
 * yank:                                  Kill Ring.           (line   6)
 * yank operator:                         Operators and Text Objects.
@@ -2281,8 +2299,8 @@ Node: Configuration42431
 Node: Plugin System49759
 Node: Frontends51959
 Node: Troubleshooting54033
-Node: Command Reference56502
-Node: Index63116
+Node: Command Reference57312
+Node: Index63926
 
 End Tag Table
 
