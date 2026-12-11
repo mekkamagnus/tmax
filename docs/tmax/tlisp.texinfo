@@ -657,31 +657,34 @@ value that is not a list is an error that names the function:
 @code{assoc requires a key and a list}, @code{remove requires an item and
 a list}, @code{position requires an item and a list}, @code{count requires
 an item and a list}, @code{copy-list requires a list}, and for
-@code{memq} the error of @code{member}.  An element of the association list
-that is not a list is another error of @code{assoc}.  These texts are the
-ones chosen for this library and not decided by the user; each of the five messages comes between quotes,
-because the text given to @code{error} keeps them.  Five of the six take
-two arguments exactly and @code{copy-list} one: another number of
-arguments is the arity error of a function of T-Lisp.  These functions
-take positional arguments only: the options of Common Lisp (@code{:test},
-@code{:key}, @code{:count}, @code{:from-end}, @code{:start} and
-@code{:end}) are not taken.  @code{equal} answers @code{t} for two
-values when it writes them alike: for two lists that hold equal values
-element by element at every depth, for a number and another of the same
-value (1 and 1.0), and for a string or a symbol and the one written the
-same.  A list is equal too to one whose string reads as two of its
-elements.  @code{nil} is not equal
-to the empty list, nor a string to a symbol.  Any two functions written
-in T-Lisp are equal to @code{equal}, whatever their text: @code{assoc},
-@code{remove}, @code{position} and @code{count} read every function of
-T-Lisp as one value, where @code{memq} tells two functions of T-Lisp
-apart.  Two hashmaps are equal to @code{equal} when they hold the same
-entries in the same order.  Two functions of TypeScript that share one
-implementation, as @code{sort} and @code{stable-sort} do, are equal
-too, and @code{member} and @code{memq} find one in a list that holds
-the other, where @code{eq} answers @code{nil}.  A variable bound under
-the name of one of the six hides it where it is bound, as it hides any
-function.
+@code{memq} the error of @code{member}.  An element of the association
+list that is neither a list nor empty is another error of @code{assoc}.
+These texts are the ones chosen for this library and not decided by the
+user; each of the six messages comes between quotes, because the text
+given to @code{error} keeps them.  Five of the six take two arguments
+exactly and @code{copy-list} one: another number of arguments is the
+arity error of a function of T-Lisp.  These functions take positional
+arguments only: the options of Common Lisp (@code{:test}, @code{:key},
+@code{:count}, @code{:from-end}, @code{:start} and @code{:end}) are not
+taken.  The six call the builtin primitives by name (@code{equal},
+@code{filter}, @code{append}, @code{nth} and the others): a function
+that a program defines under the name of one of them does not change
+what the six do.  @code{equal} answers @code{t} for two values when it
+writes them alike: for two lists that hold equal values element by
+element at every depth, for a number and another of the same value (1
+and 1.0), and for a string or a symbol and the one written the same.  A
+list is equal too to one whose string reads as two of its elements.
+@code{nil} is not equal to the empty list, nor a string to a symbol.
+Any two functions written in T-Lisp are equal to @code{equal}, whatever
+their text: @code{assoc}, @code{remove}, @code{position} and @code{count}
+read every function of T-Lisp as one value, where @code{memq} tells two
+functions of T-Lisp apart.  Two hashmaps are equal to @code{equal} when
+they hold the same entries in the same order.  Two functions of
+TypeScript that share one implementation, as @code{sort} and
+@code{stable-sort} do, are equal too, and @code{member} and @code{memq}
+find one in a list that holds the other, where @code{eq} answers
+@code{nil}.  A variable bound under the name of one of the six hides it
+where it is bound, as it hides any function.
 
 Common Lisp has no @code{memq}: it is a name of Emacs Lisp, and
 @code{member} stands for it there and compares with @code{eql}.  Its @code{assoc}, @code{remove},
@@ -703,7 +706,6 @@ The cost of each, in calls of a primitive: @code{memq} is one call of
 @code{member}.  @code{copy-list} is one call of @code{append}, with the
 empty list as its second argument: @code{(append list '())} copies a
 list in one call, and @code{(append list nil)} is an error.
-(@code{filter} with @code{identity} copies a list in one call too.)
 @code{remove} and
 @code{count} are one call of @code{filter}, which calls their comparison
 once for each element of the list.  @code{assoc} and @code{position}

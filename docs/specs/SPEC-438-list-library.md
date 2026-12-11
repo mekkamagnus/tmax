@@ -354,9 +354,10 @@ is the code of the row after round 1.
 - **The primitive that copies the list is `append`**: the body is
   `(append list '())`, one call that gives a new list with the same
   elements. Its second argument is the empty list, written `'()`;
-  `(append list nil)` is an error on `main` and in this row. `append` is
-  not the only primitive that copies a list in one call: `(filter 'identity
-  list)` does too (`facts.log`).
+  `(append list nil)` is an error on `main` and in this row. `(filter
+  'identity list)` gives a new list too, but without the elements that are
+  `nil` (`(filter 'identity '(1 nil 2))` gives `(1 2)`, `facts.log`): it
+  is not a copy.
 - The copy of the empty list is a new empty list.
 
 ### 3.9 The errors
@@ -404,7 +405,7 @@ S-21 reads the counts on the code of the row).
 | `copy-list` | one call of `append` | `append` 1 |
 | `remove` | one call of `filter`; the comparison once for each element | `filter` 1, `equal` 1000 |
 | `count` | one call of `filter`; the comparison once for each element; one call of `length` | `filter` 1, `equal` 1000 |
-| `assoc` | at most n turns; each reads one element with `nth` and compares it once | `nth` 1000, `equal` 1000 |
+| `assoc` | at most n turns; each reads one element with `nth`, and compares it once when the element is not empty (an element that is empty is passed over without a comparison) | `nth` 1000, `equal` 1000 |
 | `position` | at most n turns; each reads one element with `nth` and compares it once | `nth` 1000, `equal` 1000 |
 
 | One call, found at the last element | 8000 elements | 64000 elements |
@@ -453,7 +454,8 @@ S-21 reads the counts on the code of the row).
 - `docs/tmax/tlisp.texinfo` has the section The List Library, after List
   Operations and before String Operations: an example for each of the six,
   six entries (`@deffn Function`), and four paragraphs: on the errors,
-  the number of arguments and `equal`; on what Common Lisp does; on the
+  the texts of the messages, the number of arguments, the primitives the
+  six call and `equal`; on what Common Lisp does; on the
   cost; and on what is built and not decided. The section holds no line
   with the word `defun`,
   and the manual keeps its nine lines with it: the page of `helpgrep-run
@@ -489,7 +491,7 @@ Facts of the dialect that this row meets and does not change
   answers the new definition and the library function its own answer (S-15).
   The builtin `error` is not met either: under a function bound to that
   name, each of the five that reads its list makes the message of the
-  builtin (S-15).
+  builtin (S-15). Each docstring of the six says it, and the manual says it.
 - **A definition nearer than the library hides a function of the library**
   (`hiding.log`): a `defun` of the global scope or of a module under the
   same name (`(defun remove (x l) 'mine)` makes `(remove 1 '(1 2))` give
@@ -542,7 +544,10 @@ Each criterion names the test that checks it, in
 10. **Written in T-Lisp over the primitives of main.** The only file of src
     the change touches is `src/tlisp/library.ts`, which holds a string: the
     grading prompt has the grader read it from git (`git diff --stat
-    BASE...HEAD -- src`); S-18 reads that the text defines each of the six
+    <merge-base>...HEAD -- src`, where the merge base is the commit of
+    `main` the branch left: `db47b631` before the rebase, `113fd2fb`
+    after it; a diff from `db47b631` after the rebase holds the commits
+    of `main` too); S-18 reads that the text defines each of the six
     once and that `build:tlisp` names no asset.
 11. **A test calls each of the six from a module, unqualified, and from a
     script of the standalone without `require-module`.** `IN_A_MODULE` is
@@ -666,7 +671,7 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
 8. **The texts of the error messages are chosen by the row** (3.9):
    `<name> requires an item and a list`, `assoc requires a key and a list`,
    `copy-list requires a list`, and `assoc requires each element of the
-   list to be a list`; `memq` keeps the errors of `member`. The five
+   list to be a list`; `memq` keeps the errors of `member`. The six
    messages made by the row carry the quotes of the string given to
    `error`, as the messages of `reduce` and `gensym` do on `main` (Open 12
    of SPEC-437).

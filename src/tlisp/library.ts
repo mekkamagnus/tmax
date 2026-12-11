@@ -294,7 +294,8 @@ that holds the same values at every depth, 1 to 1.0, a string or a symbol to the
 and nil is not equal to the empty list. Two lists are equal too when a string of one reads as two
 elements of the other. Any two functions written in T-Lisp are equal to equal, whatever their text. Two
 hashmaps are equal when they hold the same entries in the same order. ALIST must be a list: nil is not
-one. It takes two arguments exactly. A variable
+one. It takes two arguments exactly. The primitives it calls are the
+builtin ones, whatever a program defines under their names. A variable
 bound under the name assoc hides the function where it is bound."
   (if (atom alist)
       (error "assoc requires a key and a list")
@@ -329,7 +330,8 @@ to a list that holds the same values at every depth, 1 to 1.0, a string or a sym
 the same, and nil is not equal to the empty list. Two lists are equal too when a string of one reads as
 two elements of the other. Any two functions written in T-Lisp are equal to equal, whatever their text.
 Two hashmaps are equal when they hold the same entries in the same order. LIST must be a list: nil is not
-one. It takes two arguments exactly. A variable
+one. It takes two arguments exactly. The primitives it calls are the
+builtin ones, whatever a program defines under their names. A variable
 bound under the name remove hides the function where it is bound."
   (if (atom list)
       (error "remove requires an item and a list")
@@ -342,7 +344,8 @@ element alike: a list is equal to a list that holds the same values at every dep
 a symbol to the one written the same, and nil is not equal to the empty list. Two lists are equal too
 when a string of one reads as two elements of the other. Any two functions written in T-Lisp are equal to
 equal, whatever their text. Two hashmaps are equal when they hold the same entries in the same order.
-LIST must be a list: nil is not one. It takes two arguments exactly. A variable
+LIST must be a list: nil is not one. It takes two arguments exactly. The primitives it calls are the
+builtin ones, whatever a program defines under their names. A variable
 bound under the name position hides the function where it is bound."
   (if (atom list)
       (error "position requires an item and a list")
@@ -362,7 +365,8 @@ same values at every depth, 1 to 1.0, a string or a symbol to the one written th
 equal to the empty list. Two lists are equal too when a string of one reads as two elements of the
 other. Any two functions written in T-Lisp are equal to equal, whatever their text. Two hashmaps are
 equal when they hold the same entries in the same order. LIST must be a list: nil is not one. It takes
-two arguments exactly. A variable
+two arguments exactly. The primitives it calls are the
+builtin ones, whatever a program defines under their names. A variable
 bound under the name count hides the function where it is bound."
   (if (atom list)
       (error "count requires an item and a list")
@@ -370,7 +374,8 @@ bound under the name count hides the function where it is bound."
 
 (defun copy-list (list)
   "Give a new list with the elements of LIST in their order. Each element is the element of LIST itself; a
-list among them is not copied. LIST must be a list: nil is not one. It takes one argument exactly. A variable
+list among them is not copied. LIST must be a list: nil is not one. It takes one argument exactly. The
+primitives it calls are the builtin ones, whatever a program defines under their names. A variable
 bound under the name copy-list hides the function where it is bound."
   (if (atom list)
       (error "copy-list requires a list")
