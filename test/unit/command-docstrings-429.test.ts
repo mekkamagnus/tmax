@@ -88,8 +88,8 @@ const rows = (ed: Editor): string[] => (ed.getState().minibufferView?.rows ?? []
 const ELEVEN = [
   { name: "line-first-non-blank", category: "cursor", key: "^", description: "Move the cursor to the first non-blank character of the current line. Takes no argument." },
   { name: "line-last-column", category: "cursor", key: "g _", description: "Move the cursor to the last non-blank character of the current line; to column 0 on a line that has none. Takes no argument." },
-  { name: "undo", category: "editing", key: "SPC x u", description: 'Undo the last edit: put the buffer back as it was before that edit and the cursor where it was before it. Each call steps one edit further back; at the oldest change the status line says "Already at oldest change". Takes no argument.' },
-  { name: "redo", category: "editing", key: "C-r", description: 'Redo the edit that was undone last: put the buffer back as it was after that edit and the cursor where it was after it. Each call steps one edit further; when there is nothing to redo the status line says "Already at newest change". Takes no argument.' },
+  { name: "undo", category: "editing", key: "SPC x u", description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. Takes no argument.' },
+  { name: "redo", category: "editing", key: "C-r", description: 'Redo the edit of the current buffer that was undone last: put the buffer back as it was after that edit and the cursor where it was after it, and say what was redone. Each call steps one edit further; when there is nothing to redo the status line says "Already at newest change". Takes no argument.' },
   { name: "search-next", category: "search", key: "n", description: "Repeat the last search with the same pattern, forwards when the last search was forward and backwards when it was backward. An error when there was no search yet. Takes no argument." },
   { name: "search-previous", category: "search", key: "N", description: "Repeat the last search with the same pattern, backwards when the last search was forward and forwards when it was backward. An error when there was no search yet. Takes no argument." },
   { name: "word-under-cursor-next", category: "search", key: "*", description: "Search forward, as plain text, for the word under the cursor: the first occurrence after the cursor, wrapping at the end of the buffer. The word becomes the pattern of search-next and search-previous. An error when the cursor is not on a word. Takes no argument." },
@@ -238,10 +238,10 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     at(ed, 0, 1); evalRaw(ed, '(progn (undo-begin) (buffer-insert "X") (cursor-move 2 2) (undo-commit "edit one"))');
     at(ed, 1, 0); evalRaw(ed, '(progn (undo-begin) (buffer-insert "Y") (cursor-move 2 3) (undo-commit "edit two"))');
     expect([text(ed), cursor(ed)]).toEqual(["oXne\nYtwo\nthree", "2:3"]);
-    expect(evalRaw(ed, "(undo)")).toBe(null);
+    expect(evalRaw(ed, "(undo)")).toBe("Undid: edit two"); // what was undone (#452: the message of an undo is true)
     expect([text(ed), cursor(ed)]).toEqual(["oXne\ntwo\nthree", "1:0"]); // the text before the edit, the cursor before the edit
-    expect(evalRaw(ed, "(undo)")).toBe("Already at oldest change");
-    expect([text(ed), cursor(ed), status(ed)]).toEqual(["one\ntwo\nthree", "0:1", "Already at oldest change"]);
+    expect(evalRaw(ed, "(undo)")).toBe("Undid: edit one"); // the first edit: the text before it comes back
+    expect([text(ed), cursor(ed), status(ed)]).toEqual(["one\ntwo\nthree", "0:1", "Undid: edit one"]);
     expect(evalRaw(ed, "(undo)")).toBe("Already at oldest change"); // one more: nothing to undo, the same words
     expect(String(evalRaw(ed, "(undo 1)"))).toMatch(/^ERROR/);
   });
@@ -254,9 +254,9 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     at(ed, 1, 0); evalRaw(ed, '(progn (undo-begin) (buffer-insert "Y") (cursor-move 2 3) (undo-commit "edit two"))');
     evalRaw(ed, "(undo)"); evalRaw(ed, "(undo)");
     expect([text(ed), cursor(ed)]).toEqual(["one\ntwo\nthree", "0:1"]);
-    expect(evalRaw(ed, "(redo)")).toBe(null);
+    expect(evalRaw(ed, "(redo)")).toBe("Redid: edit one"); // what was redone (#452)
     expect([text(ed), cursor(ed)]).toEqual(["oXne\ntwo\nthree", "2:2"]); // the text after the edit, the cursor after the edit
-    expect(evalRaw(ed, "(redo)")).toBe(null);
+    expect(evalRaw(ed, "(redo)")).toBe("Redid: edit two");
     expect([text(ed), cursor(ed)]).toEqual(["oXne\nYtwo\nthree", "2:3"]);
     expect(evalRaw(ed, "(redo)")).toBe("Already at newest change");
     expect(status(ed)).toBe("Already at newest change");

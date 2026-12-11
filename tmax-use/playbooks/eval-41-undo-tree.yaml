@@ -84,6 +84,41 @@ steps:
     expect:
       result_contains: 'Already at newest change'
 
+  # ---------------------------------------- #452: the history of the undo is one a buffer
+  # Two buffers, an edit recorded in each (the bookends every edit of the
+  # editor uses: undo-begin and undo-commit), then u in the second: its line
+  # comes back, the message says what was undone, the first buffer keeps its
+  # line deleted, and a second u in the second buffer has nothing left.
+  - name: two buffers with a line deleted in each (the bookends of an edit)
+    eval: '(progn (buffer-create "one-452") (switch-to-buffer "one-452") (buffer-insert-at-position 0 0 "alpha\nbeta\n") (undo-begin) (buffer-delete-range 1 0 2 0) (undo-commit "dd") (buffer-create "two-452") (switch-to-buffer "two-452") (buffer-insert-at-position 0 0 "gamma\ndelta\n") (undo-begin) (buffer-delete-range 1 0 2 0) (undo-commit "dd") (message "") (buffer-text))'
+    expect:
+      buffer_contains: 'gamma'
+
+  - name: u in the second buffer says what it undid
+    eval: '(undo)'
+    expect:
+      result_contains: 'Undid: dd'
+
+  - name: the line of the second buffer is back
+    eval: '(buffer-text)'
+    expect:
+      buffer_contains: 'delta'
+
+  - name: the first buffer keeps its line deleted
+    eval: '(progn (switch-to-buffer "one-452") (if (string= (buffer-text) "alpha\nbeta\n") "the line is back" "the line stays deleted"))'
+    expect:
+      result_contains: 'the line stays deleted'
+
+  - name: nothing more to undo in the second buffer
+    eval: '(progn (switch-to-buffer "two-452") (undo))'
+    expect:
+      result_contains: 'Already at oldest change'
+
+  - name: C-r in the second buffer deletes its line again and says what it redid
+    eval: '(progn (redo) (if (and (string= (buffer-text) "gamma\n") (string= (undo-get-status) "Redid: dd")) "deleted again" "not as expected"))'
+    expect:
+      result_contains: 'deleted again'
+
   # ---------------------------------------------- BUG-59: undo-then-insert is stale
   # The intended branch-clearing guard: undo to drop A, then a NEW insert "B"
   # should truncate the redo future so a follow-up redo hits the newest
