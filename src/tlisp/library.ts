@@ -78,8 +78,9 @@ must be a string; another value is an error, and it does not use a number."
 (defun reduce (function initial list)
   "Give INITIAL folded by FUNCTION over LIST, from the left. FUNCTION is called with the value so far and
 one element of LIST, for each element of LIST in its order, and what it gives is the value so far. With no
-element in LIST the answer is INITIAL. FUNCTION is called as funcall calls it. LIST must be a list: nil is
-not one. A FUNCTION that is not callable, or that takes other arguments, makes the error of its call."
+element in LIST the answer is INITIAL. FUNCTION is called as funcall calls it, and is not called when LIST holds no element. LIST must be a list:
+nil is not one. A FUNCTION that is not callable, or that takes other arguments, makes the error of the
+call that reaches it."
   (if (atom list)
       (error "reduce requires a function, an initial value and a list")
       (let ((so-far initial)
@@ -143,8 +144,9 @@ DELTA is evaluated before PLACE is read. A variable that holds no number makes t
   "Give what the first clause of CLAUSES whose keys hold KEY gives; nil when no clause holds KEY. The
 first argument is KEY, evaluated once. Each other argument is a clause (KEYS BODY...): KEYS is a list of
 values, or one value alone, none of them evaluated; a clause is chosen when one of them is equal to KEY.
-A clause whose first element is t or otherwise is always chosen, and an empty clause never. The BODY of
-the chosen clause is evaluated and its last value is given; a clause with no BODY gives nil."
+The clause whose first element is t or otherwise holds every key, and is chosen when no clause before it
+does; an empty clause, and a clause whose keys are the empty list, are never chosen. The BODY of the
+chosen clause is evaluated and its last value is given; a clause with no BODY gives nil."
   (if (null args)
       (error "case takes a key and its clauses")
       (let ((expression (lambda (forms)
@@ -193,7 +195,7 @@ names KEY and the keys of the clauses."
                 (if (or (eq (car clause) t) (eq (car clause) 'otherwise))
                     (error "ecase takes no clause of t or otherwise")
                     (progn
-                      (setq wanted (append wanted (if (listp (car clause)) (car clause) (list (car clause)))))
+                      (setq wanted (append wanted (if (null clause) (list) (if (listp (car clause)) (car clause) (list (car clause))))))
                       (setq kept (cons clause kept))))))
           (setq clauses (cdr clauses)))
         \`(let ((,key ,(car args)))
@@ -204,7 +206,8 @@ names KEY and the keys of the clauses."
   "Evaluate BODY with VAR bound to 0, 1, and so on while VAR is less than COUNT, then give RESULT, or nil
 when RESULT is not written. The first argument is the list (VAR COUNT [RESULT]). COUNT is evaluated
 once, before the first turn. RESULT is evaluated with VAR bound to the value it has when the loop ends.
-With a COUNT of zero or less, BODY is not evaluated."
+With a COUNT of zero or less, BODY is not evaluated. BODY sees VAR and can change it: the next turn adds 1
+to the value it has then, and the loop ends when that value is not less than COUNT."
   (if (or (null args) (not (listp (car args))) (< (length (car args)) 2) (> (length (car args)) 3) (not (symbolp (car (car args)))))
       (error "dotimes takes the list (VAR COUNT [RESULT]) and a body")
       (let ((limit (gensym)))
@@ -217,8 +220,9 @@ With a COUNT of zero or less, BODY is not evaluated."
 (defmacro labels (&rest args)
   "Evaluate BODY with each NAME of BINDINGS bound to a function, and give its last value. The first
 argument is a list of bindings (NAME PARAMETERS BODY...). Each function sees every NAME of the list, so
-the functions can call each other; the NAMEs are bound in BODY and in these functions only. A BODY of no
-expression gives nil."
+the functions can call each other; the NAMEs are bound in BODY and in these functions only. PARAMETERS
+are what a lambda takes. A NAME written twice keeps its last function. A BODY of no expression gives
+nil."
   (if (or (null args) (not (listp (car args))))
       (error "labels takes a list of bindings and a body")
       (let ((bindings (car args)) (made (list)) (given (list)))
@@ -240,7 +244,8 @@ expression gives nil."
   "Evaluate BODY with each NAME of BINDINGS bound to a function, and give its last value. The first
 argument is a list of bindings (NAME PARAMETERS BODY...). Each function is made before the NAMEs are
 bound, so it does not see the other NAMEs of the list: a NAME called inside one of them is the one
-outside this flet. A BODY of no expression gives nil."
+outside this flet. PARAMETERS are what a lambda takes. A NAME written twice keeps its last function. A
+BODY of no expression gives nil."
   (if (or (null args) (not (listp (car args))))
       (error "flet takes a list of bindings and a body")
       (let ((bindings (car args)) (made (list)))
@@ -257,7 +262,8 @@ outside this flet. A BODY of no expression gives nil."
            ,@(if (null (cdr args)) (list nil) (cdr args))))))
 
 (defmacro prog1 (&rest args)
-  "Evaluate EXPRESSION and every expression after it, in their order, and give the value of EXPRESSION."
+  "Evaluate EXPRESSION and every expression after it, in their order, and give the value of EXPRESSION. It
+takes at least one expression."
   (if (null args)
       (error "prog1 takes at least one expression")
       (let ((value (gensym)))
@@ -267,7 +273,7 @@ outside this flet. A BODY of no expression gives nil."
 
 (defmacro prog2 (&rest args)
   "Evaluate EXPRESSION, the expression after it and every expression after that, in their order, and give
-the value of the second."
+the value of the second. It takes at least two expressions."
   (if (or (null args) (null (cdr args)))
       (error "prog2 takes at least two expressions")
       (let ((value (gensym)))
