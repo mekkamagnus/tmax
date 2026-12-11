@@ -156,11 +156,11 @@ measure.
   clause is refused at compilation.
 - `dotimes` takes an integer: `(dotimes (i 2.5) …)` signals
   `SIMPLE-TYPE-ERROR`; `-1` runs zero turns. `(dotimes (i 3 i))` gives 3 and
-  `(dotimes (i 10 (1+ i)) (incf i 4))` gives 11: RESULT sees the variable as
-  the body left it. A body that raises the variable by 4 at each turn runs
-  twice, and sees 4 and 9: `(2 (4 9))`. `(dotimes (i 100) (when (= i 3)
-  (return 99)))` gives 99: the loop is a block (`measure-3-sbcl.log`,
-  `measure-12-sbcl.log`).
+  `(dotimes (i 10 (1+ i)) (incf i 4))` gives 11: RESULT sees the variable at the
+  end of the loop, after its last increment. A body that raises the variable
+  by 4 at each turn runs twice, and sees 4 and 9: `(2 (4 9))`. `(dotimes (i
+  100) (when (= i 3) (return 99)))` gives 99: the loop is a block
+  (`measure-3-sbcl.log`, `measure-12-sbcl.log`).
 - `labels` binds functions that see each other; `flet` binds functions that
   do not: in both, a name bound twice keeps the last function (`TWO`), a body
   may be empty, the parameters take `&optional` and `&rest`
@@ -297,8 +297,9 @@ from the left.
   when RESULT is not written.
 - COUNT is evaluated once, before the first turn, into a symbol of
   `gensym`. RESULT is evaluated with VAR bound to the value it has when the
-  loop ends: COUNT for an integer COUNT when the loop ran, 0 when the loop did
-  not run, 3 for 2.5.
+  loop ends, after its last increment: COUNT for an integer COUNT when the
+  loop ran and BODY did not change VAR, 0 when the loop did not run, 3 for
+  2.5, and 11 for `(dotimes (i 3 i) (setq i 10))`.
 - With a COUNT of zero or less BODY is not evaluated. A COUNT that is a
   number and not an integer runs the loop until VAR is not less than it:
   2.5 gives three turns. A COUNT that is no number is the error of `<`.
@@ -348,23 +349,26 @@ from the left.
 
 | Call | Error |
 |---|---|
-| `(reduce f i nil)` | `reduce requires a function, an initial value and a list` |
-| `(push 1 (car l))`, `(push 1 's)`, `(push 1 nil)` | `push requires the name of a variable as its place` |
+| `(reduce f i nil)` | `"reduce requires a function, an initial value and a list"` |
+| `(push 1 (car l))`, `(push 1 's)`, `(push 1 nil)` | `"push requires the name of a variable as its place"` |
 | `(push 1)` | `macro push expects 2 arguments, got 1` |
-| `(pop nil)` | `pop requires the name of a variable as its place` |
-| `(incf)` | `incf takes a variable and at most one delta` |
-| `(incf (car l))` | `incf requires the name of a variable as its place` |
-| `(case)` | `case takes a key and its clauses` |
-| `(case 5 1 'a)` | `each clause of case must be a list` |
+| `(pop nil)` | `"pop requires the name of a variable as its place"` |
+| `(incf)` | `"incf takes a variable and at most one delta"` |
+| `(incf (car l))` | `"incf requires the name of a variable as its place"` |
+| `(case)` | `"case takes a key and its clauses"` |
+| `(case 5 1 'a)` | `"each clause of case must be a list"` |
 | `(ecase 9 (1 'a))` | `ecase: 9 fell through the ecase expression: wanted one of (1)` |
-| `(ecase 2 (t 'd))` | `ecase takes no clause of t or otherwise` |
-| `(ecase 5 1)` | `each clause of ecase must be a list` |
-| `(dotimes (i))` | `dotimes takes the list (VAR COUNT [RESULT]) and a body` |
-| `(labels f 1)` | `labels takes a list of bindings and a body` |
-| `(labels ((f x)) 1)` | `each binding of labels must be (NAME PARAMETERS BODY...)` |
-| `(flet)` | `flet takes a list of bindings and a body` |
-| `(prog1)` | `prog1 takes at least one expression` |
-| `(prog2 7)` | `prog2 takes at least two expressions` |
+| `(ecase 2 (t 'd))` | `"ecase takes no clause of t or otherwise"` |
+| `(ecase 5 1)` | `"each clause of ecase must be a list"` |
+| `(dotimes (i))` | `"dotimes takes the list (VAR COUNT [RESULT]) and a body"` |
+| `(labels f 1)` | `"labels takes a list of bindings and a body"` |
+| `(labels ((f x)) 1)` | `"each binding of labels must be (NAME PARAMETERS BODY...)"` |
+| `(flet)` | `"flet takes a list of bindings and a body"` |
+| `(prog1)` | `"prog1 takes at least one expression"` |
+| `(prog2 7)` | `"prog2 takes at least two expressions"` |
+
+The calls are schematic: a name a call reads must be bound (`(reduce f i
+nil)` with `f` and `i` bound).
 
 - A message written between quotes in this table comes from the builtin
   `error` with a string, which keeps the quotes of the string (2). It is
@@ -386,9 +390,13 @@ from the left.
 - `test/unit/command-docstrings-429.test.ts` (S-3, S-4): 1578 callables,
   the 1577 and `reduce`; the macros are not callables.
 - `docs/specs/SPEC-054-*`: the boxes of steps 4, 5, 7, 8, 9 and 11 are
-  ticked, each step with a line under it. The acceptance criteria of phase
-  2 are not ticked: two of their lines state what this row cannot give
-  (`nil` as an initial value, the number of `format`).
+  ticked. A box or a bullet of them that said another place or another form
+  than what was built says now what was built, between brackets with the name
+  of the row (`[SPEC-437: …]`), and the words of SPEC-054 stay or are named
+  there; each step has a line under it that says, box by box, where the form
+  is built. The acceptance criteria of phase 2 are not ticked: one of them is
+  a test this row cannot pass as written (`(cons b a)` from `nil`: `(cons 1
+  nil)` is an error), and one is about `format`.
 - The test of the docstrings of #430 (`test/unit/docstrings-430.test.ts`) is
   not on `main` at this row; `reduce` has a docstring, for the row that
   lands it.
@@ -426,16 +434,18 @@ Limits of the macro system that this row meets and does not change
 - **A recursion through `funcall` is not a tail call**: a function of
   `labels` that calls itself by name in tail position runs through 11000
   turns, and the same call through `funcall` stops with `Maximum call stack
-  size exceeded` at a depth of 11000. A direct call under another form (the
-  factorial under `*`) is not in tail position.
+  size exceeded` at a depth of 11000 (the depth is in the script,
+  `GRADE/437/tools/m5.tlisp`, `l7` and `l8`). A direct call under another form
+  (the factorial under `*`) is not in tail position.
 - **The functions an expansion calls are met in the environment of the
   call.** An expansion calls `null`, `cons`, `list`, `equal`, `<`, `+` and `-`
   by name. A function of the caller under one of these names changes what the
   expansion does: `(flet ((+ (a b) (* a b))) (let ((c 3)) (incf c 2)))` gives 6
   and `(flet ((equal (a b) t)) (case 9 ((1 2) 'a) (t 'no)))` gives `a`. A
-  variable of the caller under one is the error `Cannot call non-function:
-  number` (`measure-11.log`). Common Lisp refuses both forms
-  (`measure-12-sbcl.log`).
+  variable of the caller bound to a number under one is the error `Cannot call
+  non-function: number` (`measure-11.log`). Common Lisp refuses the first of
+  these forms and the one named `cons` at compilation (`COMPILED-PROGRAM-ERROR`,
+  `measure-12-sbcl.log`); the one named `equal` was not measured there.
 
 ## 4. Completion Criteria
 
@@ -459,12 +469,13 @@ Each criterion names the test that checks it, in
    clauses in its error (an empty clause adds no key), and refuses a clause
    of `t` or `otherwise` (S-11, S-12).
 6. **`dotimes`** runs while VAR is less than COUNT (COUNT turns for an
-   integer COUNT), evaluates COUNT once, gives RESULT with VAR bound, runs no
-   turn for zero or less, lets BODY change VAR, and refuses a malformed first
-   argument (S-13, S-14).
+   integer COUNT when BODY does not change VAR), evaluates COUNT once, gives
+   RESULT with VAR bound, runs no turn for zero or less, lets BODY change
+   VAR, and refuses a malformed first argument (S-13, S-14).
 7. **`labels`** binds functions that see each other; **`flet`** binds
-   functions that do not; both bind the NAMEs in the BODY only and refuse a
-   malformed binding (S-15 to S-17).
+   functions that do not; the NAMEs are bound in the BODY, and for `labels`
+   in its functions, and nowhere else; both refuse a malformed binding
+   (S-15 to S-17).
 8. **`prog1` and `prog2`** evaluate every expression and give the value of
    the first and of the second (S-18, S-19).
 9. **Each of the twelve exists in both profiles.** In the standalone: S-1
@@ -524,8 +535,10 @@ Each criterion names the test that checks it, in
    `case`, and is chosen when no clause before it holds the key. sbcl refuses
    one that is not the last clause.
 5. **`ecase` refuses a clause of `t` or `otherwise`** when the macro runs.
-   sbcl reads it as the key `t`: `(ecase t (t 'd) (1 'a))` gives `d` there and
-   any other key signals its failure.
+   sbcl reads such a clause as holding its own symbol as a key:
+   `(ecase t (t 'd) (1 'a))` gives `d` there, and `(ecase 2 (1 'a) (otherwise
+   'd))` names `OTHERWISE` among the keys it wanted; any other key signals its
+   failure (`measure-12-sbcl.log`, `measure-3-sbcl.log`).
 6. **A COUNT of `dotimes` that is a number and not an integer** runs the
    loop until VAR is not less than COUNT. Common Lisp takes an integer and
    signals a type error for 2.5.
@@ -542,8 +555,8 @@ Each criterion names the test that checks it, in
 10. **A symbol of `gensym` is not uninterned** (Open 13 of SPEC-436). The
     eleven macros bind their kept values to such symbols: a source that
     writes `#:G12` by hand could read the value of an expansion.
-11. **`dotimes` has no name to leave**: `block` and `return` are not built,
-    so a loop cannot be left from its body.
+11. **`dotimes` has no name to leave by `return`**: `block` and `return`
+    are not built, so a loop is left only by an error made in its body.
 12. **The messages of the errors the macros make carry the quotes of the
     string** given to `error` (`"case takes a key and its clauses"`), as the
     message of `gensym` does on `main`. The message of `ecase` does not:
@@ -558,14 +571,17 @@ Each criterion names the test that checks it, in
 ## 6. Seen on the way (not filed, not changed)
 
 - `doc` gives the name and the kind of a macro, not its docstring, in the
-  standalone: `(doc 'push)` gives `push: #<macro push>`. The docstring is
-  on the value and on the page of the editor.
-  that is not a function gives that value: `(flet ((f () 1)) (funcall f))`
-  (`proto-17.log`, `flet-value-not-function`; `measure-2b.log`,
-- `when` and `unless` are special forms of the evaluator on `main`, not
-  macros as RFC-016 step 1.2 planned. The row does not touch them.
-  first run, removed with its script).
-- The manual shows `#t`, `#f` and `'()` for booleans and nil in its chapter
-  Data Types; the row does not touch that chapter.
+  standalone: `(doc 'push)` gives `push: #<macro push>`
+  (`GRADE/437/evidence/after/report.txt`, command 18). The docstring is on
+  the value and on the page of the editor.
+- `when` and `unless` are special forms of the evaluator on `main`
+  (`SPECIAL_FORMS`, `src/tlisp/evaluator/special-form-dispatch.ts`). The
+  row does not touch them.
+- The manual shows `#t`, `#f` and `'()` for the booleans and nil in its
+  chapter Data Types; the row does not touch that chapter.
 - `tlisp.info` records a position for each node: a section added moves the
   positions of the nodes after it.
+- No code of the tree called one of the twelve names or bound one before
+  this row: one docstring of
+  `src/tlisp/core/commands/markdown/formatting.tlisp` holds the word
+  `reduce` as prose (`measure-13.log`).

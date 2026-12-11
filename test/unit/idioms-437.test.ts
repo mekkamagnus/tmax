@@ -401,7 +401,7 @@ describe("SPEC-437 S-15 to S-17: labels and flet", () => {
 });
 
 describe("SPEC-437 S-18: prog1 and prog2", () => {
-  rows("S-18 prog1 evaluates its expressions in their order and gives the value of the first; prog2 gives the value of the second", [
+  rows("S-18 prog1 evaluates its expressions in their order and gives the value of the first; prog2 gives the value of the second; an error in a later expression stops the ones after it", [
     [R`(let ((k 0)) (list (prog1 (setq k (+ k 1)) (setq k (+ k 1)) (setq k (+ k 1))) k))`, [1, 3]],
     [R`(let ((k 0)) (list (prog2 (setq k (+ k 1)) (setq k (+ k 1)) (setq k (+ k 1))) k))`, [2, 3]],
     [R`(prog1 7)`, 7], // one expression
@@ -414,7 +414,7 @@ describe("SPEC-437 S-18: prog1 and prog2", () => {
     [R`(let ((k 0)) (list (condition-case e (prog1 'kept (error "stop %s" k) (setq k 99)) (error (e) e)) k))`, ["stop 0", 0]], // the expression after the error is not evaluated
   ]);
 
-  errors("S-19 the errors of prog1 and prog2: no expression for the first, less than two for the second, and an error in a later expression stops the ones after it", [
+  errors("S-19 the errors of prog1 and prog2: no expression for the first, less than two for the second", [
     [R`(eval '(prog1))`, '"prog1 takes at least one expression"'],
     [R`(eval '(prog2 7))`, '"prog2 takes at least two expressions"'],
     [R`(eval '(prog2))`, '"prog2 takes at least two expressions"'],
@@ -582,7 +582,7 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
     await both(R`(eval '(flet))`, 'ERROR "flet takes a list of bindings and a body" at no place');
     await both(R`(eval '(prog1))`, 'ERROR "prog1 takes at least one expression" at no place');
     await both(R`(eval '(prog2 7))`, 'ERROR "prog2 takes at least two expressions" at no place');
-    await both(R`(reduce '+ 0 '(1))`, '1'); // every path gives the same value for the twelfth name
+    await both(R`(eval '(incf))`, 'ERROR "incf takes a variable and at most one delta" at no place');
     await both(R`(zz437-unbound-async)`, "ERROR Undefined symbol: zz437-unbound-async at 0:1"); // an evaluation that fails still makes its own error, with its place
   });
 
@@ -725,6 +725,12 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
     for (const n of ["1", "2", "3", "6", "10", "12"]) {
       const section = of(n);
       expect({ step: n, notes: section.split("\n").filter((line) => line.includes("#437")).length, ticked: section.split("\n").filter((line) => line.startsWith("- [x]")).length }).toEqual({ step: n, notes: 0, ticked: 0 });
+    }
+    // the boxes and the bullets that said another place or another form than what was built say what was built,
+    // between brackets with the name of the row: each of these nine lines holds SPEC-437
+    for (const prefix of ["- [x] In `src/tlisp/library.ts`", "- [x] Validation: exactly 3 args,", "- [x] Tests: `(reduce (lambda (a b) (+ a b)) 0 '(1 2 3))` → `6`", "  - `(push x place)`", "  - `(pop place)`", "- [x] Register in `builtinsEnv` [SPEC-437:", "- [x] Implement as a macro that expands to a `cond` chain", "- [x] Register in `builtinsEnv`. `(dotimes", "- [x] RFC-016 allows either an evaluator special form or a macro."]) {
+      const line = spec.split("\n").filter((each) => each.startsWith(prefix));
+      expect({ prefix, lines: line.length, named: line.every((each) => each.includes("SPEC-437")) }).toEqual({ prefix, lines: 1, named: true });
     }
     // the whole file: sixteen boxes are ticked (main had none), the sixteen of the six steps
     expect(spec.split("\n").filter((line) => line.startsWith("- [x]")).length).toBe(16);
