@@ -332,6 +332,10 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     for (const name of ["occur-jump", "tab-next", "tab-prev", "markdown-tab", "help-follow", "help-next-ref", "describe-mode", "shell-start"]) {
       for (const key of bindings(name).split(", ")) expect(nameOf(ed, key), `${name}: ${key}`).toBe(key);
     }
+    // a command bound under two spellings of one key has that key once (no command of the sources is: one is made)
+    executeTlisp(ed, '(progn (defun t448-twice () "Bound twice." (interactive) nil) (key-bind "RET" "(t448-twice)" "normal") (key-bind "Enter" "(t448-twice)" "normal") t)');
+    expect(bindings("t448-twice")).toBe("Enter");
+    expect(bindings("help-follow")).toBe("Enter");
   });
 
   test("A9 the page of a key is written for the name of the handler", async () => {
@@ -368,6 +372,9 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     for (const name of ["tab-next", "tab-prev", "occur-jump", "markdown-tab"]) {
       for (const key of (entry(name)["bindings"] as string[])) expect(nameOf(ed, key), `${name}: ${key}`).toBe(key);
     }
+    // a command bound under two spellings of one key has that key once (no command of the sources is: one is made)
+    executeTlisp(ed, '(progn (defun t448-twice () "Bound twice." (interactive) nil) (key-bind "RET" "(t448-twice)" "normal") (key-bind "Enter" "(t448-twice)" "normal") (key-bind "gt" "(t448-twice)" "normal") t)');
+    expect(entry("t448-twice")["bindings"]).toEqual(["Enter"]);
   });
 
   test("A11 the editor outside the help: the binding under the name of the handler acts; a press reaches no binding under a second spelling", async () => {
