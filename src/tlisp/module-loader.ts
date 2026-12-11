@@ -15,6 +15,8 @@ import { reloadModuleSource, type ModuleReloaded } from "./module-reload.ts";
 
 export interface ModuleLoaderOptions {
   cwd?: string;
+  /** The folder of the script that runs (SPEC-439): searched before `cwd` and the other roots. The editor gives none. */
+  scriptDir?: string;
   tlispPath?: string;
   embeddedModules?: Record<string, string>;
   coreRoot?: string;
@@ -103,6 +105,9 @@ const resolveModuleLoaderOptions = (options: ModuleLoaderOptions = {}): Resolved
   return {
     coreRoot,
     searchRoots: [
+      // SPEC-439: the folder of the script comes first among the roots. The embedded modules and the
+      // core path come before every root, as they did.
+      ...(options.scriptDir === undefined ? [] : [options.scriptDir]),
       cwd,
       ...pathEntries,
       ...(options.packageRoots ?? []),
