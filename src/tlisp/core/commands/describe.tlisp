@@ -78,10 +78,32 @@ surface is consistent."
     (help-set-languages)
     (buffer-set-read-only t help-buffer-name)
     (major-mode-set "help")
+    (help-set-wrap)
     (help-detect-references)
     (cursor-move 0 0)
     (editor-set-mode "normal")
     help-buffer-name))
+
+;; ── The page and the edge of the window (RFC-054, 3.5) ──────────────────
+;; A page keeps its whole text in the buffer: no line is cut, and none is broken
+;; where the window ends when the page is composed. The buffer of the help has
+;; the minor mode visual-line: the renderer of each window breaks a line that is
+;; longer than the window before a word (a word longer than the window, anywhere),
+;; so every window that shows the page lays it out at its own width, and a window
+;; that changes its width shows the page again. The person reads a line to its end
+;; where it breaks, without scrolling to the side.
+;; The one page that does not wrap is the page of a variable in its line of one
+;; piece: its value is on one row, however long, and the window scrolls to the side
+;; (the decision of the user on how wide a value is written, RFC-052, 6.3).
+
+(defun help-set-wrap ()
+  "Make the buffer of the help wrap its lines where the window ends, or not
+(RFC-054, 3.5). The page of a variable in its line of one piece does not wrap:
+its value is on one row, however long, and is read to its end by scrolling the
+window to the side. Every other page wraps: a line longer than the window is
+shown on several rows and no text is cut. Each page that is written sets its
+own state here, whatever the page before it did."
+  (minor-mode-set "visual-line" (not (and help-page-variable help-value-one-line))))
 
 ;; ── The text of a page for a program (RFC-052, section 7) ──────────────
 ;; Each tool of the help is two functions: one returns the text of its page
@@ -1111,6 +1133,7 @@ the references (RFC-052, 6.1); and the page of a mode for the key v (#445)."
     (help-set-languages)
     (buffer-set-read-only t help-buffer-name)
     (major-mode-set "help")
+    (help-set-wrap)
     (help-detect-references)
     (cursor-move 0 0)
     (editor-set-mode "normal")
