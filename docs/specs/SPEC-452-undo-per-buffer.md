@@ -33,11 +33,11 @@ In an editor with the real core bindings, the keys through the handler (`GRADE/4
 |---|---|
 | `items` | its edits in order: the text of the buffer AFTER each edit, the text of the buffer as it was WHEN THE EDIT BEGAN (`before`), the cursor after it, the cursor before it, and the description its caller gave |
 | `index` | the edit made last: the one `u` undoes next; `-1` before the first edit |
-| `initial` | the state of THIS buffer before its first edit, and where the cursor was when that edit began |
+| `initial` | the first state of the buffer given by hand (`setInitialBuffer`): read only in a history made by `undo-history-push` alone. The state of the buffer before its first edit is kept by that first edit itself (`before`) |
 
 **The name of a buffer is the key.** The buffer that is current is found by its object among the registered buffers (`src/editor/tlisp-api.ts`): that is the name under which it is registered. A buffer is known by its object, not by a filename: two buffers that show one file have two histories (Open, 3).
 
-**An edit is recorded where it began and ended.** `undo-begin` keeps the buffer and its name; `undo-commit` records the edit in the history of that name, and only when the buffer changed and the buffer that is current still has that name. An edit that changes nothing is not recorded (as before). An edit that began in one buffer and ended in another is not recorded: the state before it is not known (before, it was recorded as an edit of the wrong buffer). The first edit of a buffer keeps the state before it.
+**An edit is recorded where it began and ended.** `undo-begin` keeps the buffer and its name; `undo-commit` records the edit in the history of that name with the buffer it began from, and only when the buffer changed and the buffer that is current still has that name. An edit that changes nothing is not recorded (as before). An edit that began in one buffer and ended in another is not recorded: the state before it is not known (before, it was recorded as an edit of the wrong buffer). The first edit of a buffer keeps the state before it, as every edit does.
 
 **`u` acts on the buffer that is current.** `undo` reads the history of that buffer and no other: it puts back the buffer as it was when the edit began and the cursor where it was before it, and stays in that buffer.
 
@@ -87,7 +87,7 @@ Each is checked by a row of `test/unit/undo-per-buffer-452.test.ts` unless said.
 12. **U-8: THE REAL PATH.** The terminal client in a pseudo-terminal of 80 by 24, on a daemon of this process: `a.txt` and `b.txt` are open; `j`, `d`, `d` in `a.txt`; the prompt of the buffers (`SPC x b`) to `b.txt`; `j`, `d`, `d`; `u`: the line of `b.txt` is on the screen again, the status line says "Undid: dd" and the buffer shown is still `b.txt`; `u` again says "Already at oldest change"; `C-r` deletes the line again and says "Redid: dd"; back in `a.txt` its line is still deleted, and `u` brings it back.
 13. **The tests that read the old answer change, and why** (below).
 14. **No docstring of the change says what the code does not** (SPEC-424, H-10).
-15. **The attack.** Thirty-three mutations (`GRADE/452/mutations/452all.ts`), one for each line of the logic changed and for each line the piece added in `editor.ts`, `tlisp-api.ts` and `buffer-ops.ts`; each killed by the test named for it. Not mutated: comments, types, the declarations of the state, the validation of the arguments, and the lines the piece did not change.
+15. **The attack.** Thirty-two mutations (`GRADE/452/mutations/452all.ts`), one for each line of the logic changed and for each line the piece added in `editor.ts`, `tlisp-api.ts` and `buffer-ops.ts`; each killed by the test named for it. Not mutated: comments, types, the declarations of the state, the validation of the arguments, and the lines the piece did not change. One mutation was retired (`GRADE/452/mutations/RETIRED.md`): it stood on a line that no reader reached after each edit kept the state it began from; the line was taken out of the code.
 16. **The checks.** Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
 17. **The live proof, recorded** (`GRADE/452/evidence/`): before (a binary of `main`) and after (a build of the branch), through the daemon on a private socket, with the T-Lisp the keys run: the case of the issue, and the first edit of a buffer; a capture of the screen after `u`.
 18. **U-6: a limit that is as on `main` (Open 6).** An edit that leaves the text as it was is recorded when the buffer object changed: after `x`, `u`, `<<` on a line at its first column, the history holds one step (the `<<`, in the place of the `x` that could be made again), `C-r` says "Already at newest change", and `u` says "Undid: <<" and puts the same text back.
@@ -106,7 +106,7 @@ Each is checked by a row of `test/unit/undo-per-buffer-452.test.ts` unless said.
 Five defects were named; each was read against the code before anything changed:
 
 1. A buffer made anew under a name in use inherited the history of the buffer that had the name. True: closed at `buffer-create` (criterion 9).
-2. An undo could discard text made before the edit: it put back the text after the previous recorded edit. True, and the most serious: closed by keeping the state when each edit began (criterion 1).
+2. An undo could discard text made before the edit: it put back the text after the previous recorded edit. True, and the most serious: closed by keeping the state when each edit began (criterion 1). With it, the first state that the first commit of a buffer kept had no reader any more: that line was taken out, and the mutation that stood on it is retired.
 3. An edit whose text did not change was recorded. True, and as on `main`; it is measured and written under Open 6 with a row, not changed: to know whether a text changed costs a reading of the whole buffer at each edit, and that is a decision.
 4. The rename row never read the old name. True: the row reads it now (criterion 9).
 5. The read-only row never pressed `C-r`. True: a row presses it (criterion 10).
