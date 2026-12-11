@@ -463,7 +463,8 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
       const closed: number[] = [];
       let reads = 0;
       const openSpy = spyOn(fs, "openSync").mockImplementation(((...args: unknown[]) => { const descriptor = (open as (...a: unknown[]) => number)(...args); opened.push(descriptor); return descriptor; }) as typeof fs.openSync);
-      const closeSpy = spyOn(fs, "closeSync").mockImplementation(((descriptor: number) => { (close as (...a: unknown[]) => void)(descriptor); closed.push(descriptor); if (options.closeFails) throw new Error("the close failed (made by the test)"); }) as typeof fs.closeSync);
+      // the attempt is recorded BEFORE the real close: a second close of one descriptor throws, and the throw must not hide the attempt
+      const closeSpy = spyOn(fs, "closeSync").mockImplementation(((descriptor: number) => { closed.push(descriptor); (close as (...a: unknown[]) => void)(descriptor); if (options.closeFails) throw new Error("the close failed (made by the test)"); }) as typeof fs.closeSync);
       const readSpy = spyOn(fs, "readSync").mockImplementation(((...args: unknown[]) => {
         reads += 1;
         if (reads === options.readThatFails) throw Object.assign(new Error("the read failed (made by the test)"), { code: "EIO" });
@@ -518,22 +519,26 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
   });
 
   test("S-14c a file that grows while it is read: what the function appends before the read that brings no bytes is read with the rest (a line appended while an earlier line is given, and an append joined to a line longer than a piece); what it appends while the last line, without a new line, is given is not read; and a function that appends a bounded number of lines sees the call end", () => {
+    // each append is made once, by a counter: a code that gave a line again would fail the row, not grow the file without end
     const early = put("s14c-early.txt", "1\n2\n");
     const one = fresh();
     one.execute("(defvar zz-lines (list))");
-    one.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines)) (if (string= line "1") (append-file ${L(early)} "3\\n"))) ${L(early)})`);
+    one.execute("(defvar zz-appends 0)");
+    one.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines)) (if (and (string= line "1") (= zz-appends 0)) (progn (setq zz-appends 1) (append-file ${L(early)} "3\\n")))) ${L(early)})`);
     expect(value(one, "(reverse zz-lines)")).toEqual(["1", "2", "3"]);
 
     const last = put("s14c-last.txt", "1\nx");
     const two = fresh();
     two.execute("(defvar zz-lines (list))");
-    two.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines)) (if (string= line "x") (append-file ${L(last)} "y\\n"))) ${L(last)})`);
+    two.execute("(defvar zz-appends 0)");
+    two.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines)) (if (and (string= line "x") (= zz-appends 0)) (progn (setq zz-appends 1) (append-file ${L(last)} "y\\n")))) ${L(last)})`);
     expect({ lines: value(two, "(reverse zz-lines)"), file: value(two, `(read-file ${L(last)})`) }).toEqual({ lines: ["1", "x"], file: "1\nxy\n" });
 
     const long = put("s14c-long.txt", `1\n${"a".repeat(200_000)}`);
     const three = fresh();
     three.execute("(defvar zz-lines (list))");
-    three.execute(`(for-each-line (lambda (line) (if (string= line "1") (progn (setq zz-lines (cons 1 zz-lines)) (append-file ${L(long)} "b\\n")) (setq zz-lines (cons (length line) zz-lines)))) ${L(long)})`);
+    three.execute("(defvar zz-appends 0)");
+    three.execute(`(for-each-line (lambda (line) (if (and (string= line "1") (= zz-appends 0)) (progn (setq zz-appends 1) (setq zz-lines (cons 1 zz-lines)) (append-file ${L(long)} "b\\n")) (if (string= line "1") nil (setq zz-lines (cons (length line) zz-lines))))) ${L(long)})`);
     expect(value(three, "(reverse zz-lines)")).toEqual([1, 200_001]);
 
     const bounded = put("s14c-bounded.txt", "1\n2\n");
