@@ -16,10 +16,19 @@ No decision of the user is new in this piece. One decision of RFC-052 holds here
 
 ### What was wrong, measured on `main` `113fd2fb`
 
-Measured through the daemon on a private socket, before any change (`GRADE/449/evidence/before-report.txt`):
+Measured through the daemon on a private socket, before any change (`GRADE/449/evidence/before-report.txt`; the binary is the build of `05c0f00d`, whose code is that of `main` `113fd2fb`), with the reader of the tests: a line of the page is read whole when the rows of the captures are that line cut into rows.
 
-- **The page of the mode in a help buffer.** A line longer than the window is cut at its edge and the row ends with `...`. The words between the cut and the next line are on no row.
-- **The other pages**: the page of a function of TypeScript whose docstring is one line, the page of apropos, apropos-documentation and helpgrep: the same.
+| The page | At 80 columns | At 120 columns | At 200 columns |
+|---|---|---|---|
+| the page of the mode in a help buffer (233 lines), in captures that scroll | 76 lines not read whole | 25 | 6 |
+| the page of the mode after `v` (321 lines), in captures that scroll | 70 | 21 | 4 |
+| the page of a function of TypeScript (34 lines) | 1 | 1 | 1 |
+| the page of a variable, `help-buffer-name` (22 lines) | 2 | 0 | 0 |
+| the page of apropos (184 lines) | 48 | 0 | 0 |
+| the page of apropos-documentation (90 lines) | 5 | 0 | 0 |
+| the page of helpgrep (4 lines) | 1 | 0 | 0 |
+
+A line not read whole is a line cut at the edge: its row ends with `...` and the words after the cut are on no row. In the captures that scroll, at 80x24, 120x45 and 200x24, 1735, 1079 and 164 rows of the page of the mode end with `...`. Five pages have no line longer than the window of 80 columns and nothing is cut there: the page of a function with its definition (`help-follow`), of a special form, of a key, of a variable whose long value was broken by `format-value` where the window ends, and the page of a variable in its line of one piece read by the scroll to the side. On the terminal client in a pseudo-terminal of 80 by 420, on the source of `main` before the change, 69 rows of the page of the mode end with `...` (`GRADE/449/probe-4c.log`).
 
 ### The page and its window (RFC-054, 3.5)
 
@@ -90,6 +99,6 @@ The other test files that read a page of the help, each in its own process: 19 t
 2. **A continuation row begins at the first cell of the content.** The sentence of a row of the page of the mode that does not fit the window is continued at the left edge, not under the column of the sentences. A row written again under its first word would read better in a list of columns; it needs a rule of the renderer (a hanging indent under wrap), which no buffer has today.
 3. **The pages that are not `*Help*` do not wrap.** A node of the manual in `*Info*` (the node Top has one line of 58 longer than 74 cells), the buffer of the source of a definition (the key `s`: 419 of its 2018 lines are longer than 74 cells; it is code as it was written), the page of a man page, `*Cheatsheet*` (no line longer than 59 cells).
 4. **The page of the mode of a help buffer names `visual-line`.** It is a minor mode that is on in that buffer; its row says "Toggle visual-line mode." A person reading `SPC h m` inside the help sees it among the modes.
-5. **On a real client, the rows below the first ones are blank after a jump** (`G`), on any buffer: a limit of `main`, left to the user with piece 2 of #423 (SPEC-445, Open 9). The rows of the real path of this spec read the whole page from a window tall enough to hold it; a person who scrolls a page in a window of 24 rows with `C-d` sees its rows, and after `G` sees blank rows, as before this piece.
+5. **On a real client, the rows of a scrolled page are blank after some presses of `C-d`, on `main` and on this branch.** In a window of 80 by 24, on the page of the mode of a plain buffer (227 lines), forty presses of `C-d`, then `G` and `gg` (`GRADE/449/evidence/scroll.test.ts`): on a clean export of `main` `113fd2fb` (`GRADE/449/scroll-on-main-113fd2fb-3.log`) the rows have their text for two presses, nine rows of twenty-four at the third, and from the fourth only the mode line has text; on this branch (`GRADE/449/scroll-2.log`, the same test in this worktree) the rows have their text for at least ten presses, then only the mode line has text. After `gg` the first window is on the screen again. The wrap does not cause it and does not cure it: it is the limit of `main` that piece 1 recorded (SPEC-445, Open 9: the rows below the first ones are blank once the window has scrolled, on any buffer), left to the user with piece 2 of #423. The rows of the real path of this spec read the whole page from a window tall enough to hold it. A person who reads a long page in a window of 24 rows on the terminal client cannot read past that point today.
 6. **A line with more rows than the window has** cannot be read whole from one capture: the reader of M5 needs a line to fit in a window. On the pages of the editor the longest line (849 cells) takes 12 rows at 80 columns. The one-line value of a variable is read by the scroll to the side, which reads a row in several captures.
 7. **The gutter of the line numbers takes five to seven cells of a window of 80.** The help page has line numbers as every buffer has; they are of no use on a page that is read, and the text has 73 cells.
