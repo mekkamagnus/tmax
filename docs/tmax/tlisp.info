@@ -982,8 +982,12 @@ decide: the positional ‘reduce’, the comparison with ‘equal’, a variable
 alone as the place of the four, the names in the editor, and whether
 ‘(cons 1 nil)’ makes a list, which is not built.  Chosen by the row and
 not decided: a clause of ‘nil’ that matches, a clause of ‘t’ wherever it
-stands, the count of ‘dotimes’ that is not an integer, and the functions
-an expansion calls by name.
+stands, a clause of ‘t’ that ‘ecase’ refuses, an empty clause that is
+never chosen, the count of ‘dotimes’ that is not an integer, a loop
+without a name to leave by, a symbol of ‘gensym’ that is not uninterned,
+the quotes in the messages of the errors, and the functions an expansion
+calls by name.  The complete list is section 5 of SPEC-437, with what
+Common Lisp does on each point.
 
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
@@ -2685,43 +2689,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System37181
-Node: Tail Call Optimization37964
-Node: Standalone Runtime38646
-Node: Module System44581
-Node: Editor API --- Buffer46035
-Node: Editor API --- Cursor49225
-Node: Editor API --- Text Editing51315
-Node: Editor API --- Search52944
-Node: Editor API --- Visual54682
-Node: Editor API --- Text Objects55864
-Node: Editor API --- Kill Ring57104
-Node: Editor API --- Undo/Redo57961
-Node: Editor API --- Modes58557
-Node: Editor API --- Files59746
-Node: Editor API --- Key Bindings60678
-Node: Editor API --- Modules61044
-Node: Editor API --- Hooks62055
-Node: Editor API --- Loading62845
-Node: Editor API --- Syntax63760
-Node: Editor API --- Major Modes64699
-Node: Editor API --- Minor Modes66155
-Node: Editor API --- Plugins68378
-Node: Editor API --- Windows69347
-Node: Editor API --- Registers70142
-Node: Editor API --- LSP70941
-Node: Editor API --- Navigation72935
-Node: Editor API --- Count Prefix75161
-Node: Editor API --- Dired75614
-Node: Editor API --- Replace76333
-Node: Editor API --- Indent77153
-Node: Editor API --- Miscellaneous77778
-Node: Editor API --- AST78976
-Node: Editor API --- Clipboard81848
-Node: Editor API --- Terminal & Viewport82585
-Node: Editor API --- Browse URL83470
-Node: Testing Framework84254
-Node: Index85179
+Node: Macro System37478
+Node: Tail Call Optimization38261
+Node: Standalone Runtime38943
+Node: Module System44878
+Node: Editor API --- Buffer46332
+Node: Editor API --- Cursor49522
+Node: Editor API --- Text Editing51612
+Node: Editor API --- Search53241
+Node: Editor API --- Visual54979
+Node: Editor API --- Text Objects56161
+Node: Editor API --- Kill Ring57401
+Node: Editor API --- Undo/Redo58258
+Node: Editor API --- Modes58854
+Node: Editor API --- Files60043
+Node: Editor API --- Key Bindings60975
+Node: Editor API --- Modules61341
+Node: Editor API --- Hooks62352
+Node: Editor API --- Loading63142
+Node: Editor API --- Syntax64057
+Node: Editor API --- Major Modes64996
+Node: Editor API --- Minor Modes66452
+Node: Editor API --- Plugins68675
+Node: Editor API --- Windows69644
+Node: Editor API --- Registers70439
+Node: Editor API --- LSP71238
+Node: Editor API --- Navigation73232
+Node: Editor API --- Count Prefix75458
+Node: Editor API --- Dired75911
+Node: Editor API --- Replace76630
+Node: Editor API --- Indent77450
+Node: Editor API --- Miscellaneous78075
+Node: Editor API --- AST79273
+Node: Editor API --- Clipboard82145
+Node: Editor API --- Terminal & Viewport82882
+Node: Editor API --- Browse URL83767
+Node: Testing Framework84551
+Node: Index85476
 
 End Tag Table
 
