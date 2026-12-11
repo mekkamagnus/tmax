@@ -157,11 +157,11 @@ export type KeyNamer = (raw: string) => string;
  * The names a press of ONE key can carry to the key handler (#448; RFC-054, R6).
  *
  * The names are DERIVED from the handler and the front-ends, never copied: every control character,
- * and every escape sequence a front-end knows (SEQUENCES), as each tokenizer of TOKENIZERS splits it
- * and as NORMALIZE names each key that comes out. What a front-end splits into several keys adds
- * nothing (the Alt chord is ONE key to the tokenizer of the client; `Escape` and `[` are two). A
- * character that is not a control character is a name by itself (`isPressKeyName`); the set holds
- * the names of several characters.
+ * and every escape sequence the tables of the front-ends know (SEQUENCES), as each tokenizer of
+ * TOKENIZERS splits it and as NORMALIZE names each key that comes out. What a tokenizer splits into
+ * several keys adds nothing there (the Alt chord `\x1bx` is one key; it is not in the set: it is
+ * recognized when it is asked for, `isPressKeyName`). A character that is not a control character
+ * is a name by itself; the set holds the names of several characters.
  */
 export function pressKeyNames(
   normalize: KeyNamer,
@@ -202,9 +202,10 @@ export function isPressKeyName(
   if (name === "" || name.startsWith(" ") || name.endsWith(" ") || name.includes("  ")) return false;
   if (Array.from(name).length === 1) return normalize(name) === name;
   if (names.has(name)) return true;
-  // an escape sequence no table names: the handler names it `M-` and the sequence; a front-end says
-  // whether that input is one key
-  if (delivers === undefined || !name.startsWith("M-")) return false;
+  // an escape sequence no table names (the Alt chord among them): the handler names it `M-` and the
+  // sequence, so the name must begin with `M-` for the handler to name the input back to it; a
+  // front-end says whether that input is one key
+  if (delivers === undefined) return false;
   const raw = `\x1b${name.slice(2)}`;
   return normalize(raw) === name && delivers(raw);
 }
