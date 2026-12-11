@@ -26,6 +26,7 @@ import { PageSeen, groups, plain, reads, readsSideways, sidewaysRow } from "../h
 import { captureFrame } from "../../src/render/capture-frame.ts";
 import { sliceFromVisualOffset, sliceToVisualWidth, stringWidth } from "../../src/frontend/render/width.ts";
 import { computeLayout } from "../../src/frontend/render/window-layout.ts";
+import { wordWrapActive } from "../../src/frontend/render/buffer-lines.ts";
 
 const D = "editor/commands/describe";
 /** The widths of the RFC (its records B-page-narrow, B-page-medium, B-page-wide) and the rows of a terminal. */
@@ -49,8 +50,9 @@ const ev = (ed: Editor, form: string): unknown => {
 };
 /** An editor with the real core bindings, on a small buffer. */
 const open = async (): Promise<EditorFixture> => createEditorFixture({ initialContent: "one\ntwo\nthree\n", bufferName: "a.txt" });
-/** Whether the buffer that is current wraps its lines. */
-const wraps = (ed: Editor): boolean => ev(ed, '(minor-mode-active-p "visual-line")') === true;
+/** Whether the buffer that is current wraps its lines: the answer of the renderer, which wraps a buffer
+ *  that has visual-line or auto-fill. */
+const wraps = (ed: Editor): boolean => wordWrapActive(ed.getState());
 /** A capture of the daemon: what `tmax --capture --size WIDTHxROWS` shows, of the editor as it stands. The
  *  status line holds no message: a message covers the last row of the buffer. */
 const capture = (ed: Editor, width: number, rows = ROWS): string[] => {
@@ -159,6 +161,32 @@ describe("SPEC-449 H-3: after v", () => {
   }, 60_000);
 });
 
+describe("SPEC-449 H-3: auto-fill", () => {
+  test("H-3 with auto-fill on in every buffer, the page of a variable in its line of one piece does not wrap; v again wraps; the other buffers keep auto-fill", async () => {
+    const fixture = await open();
+    try {
+      const ed = fixture.editor;
+      executeTlisp(ed, '(progn (global-minor-mode-set "auto-fill" t) (switch-to-buffer "a.txt"))');
+      expect(wraps(ed)).toBe(true);
+      executeTlisp(ed, `(defvar zz449-long (list ${WORDS}))`);
+      executeTlisp(ed, `(${D}/describe-variable "zz449-long")`);
+      expect({ wraps: wraps(ed), fill: ev(ed, '(minor-mode-active-p "auto-fill")') }).toEqual({ wraps: true, fill: false });
+      executeTlisp(ed, `(${D}/help-value-toggle)`);
+      expect({ wraps: wraps(ed), fill: ev(ed, '(minor-mode-active-p "auto-fill")') }).toEqual({ wraps: false, fill: false });
+      // what the window shows: the value is on one row that goes on past the edge
+      const row = groups(capture(ed, 80), 80).find((g) => g.line === 2)!.rows[0]!.replace(/ +$/, "");
+      expect({ begins: row.startsWith('zz449-long is ("'), ends: row.slice(-3) }).toEqual({ begins: true, ends: "..." });
+      executeTlisp(ed, `(${D}/help-value-toggle)`);
+      expect(wraps(ed)).toBe(true);
+      // the page of a function does not wrap under auto-fill alone: the help wraps by visual-line only
+      executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+      expect({ wraps: wraps(ed), fill: ev(ed, '(minor-mode-active-p "auto-fill")'), line: ev(ed, '(minor-mode-active-p "visual-line")') }).toEqual({ wraps: true, fill: false, line: true });
+      executeTlisp(ed, '(switch-to-buffer "a.txt")');
+      expect(ev(ed, '(minor-mode-active-p "auto-fill")')).toBe(true);
+    } finally { fixture.dispose(); }
+  }, 60_000);
+});
+
 describe("SPEC-449 H-4: the reader of a page", () => {
   // the rules of the reader, on rows written here: a row is a piece of the line and its padding
   test("H-4 a line is read from its rows: broken before a word, cut hard at the edge, a word longer than the row", () => {
@@ -173,6 +201,9 @@ describe("SPEC-449 H-4: the reader of a page", () => {
     expect(reads("aaa bbb ccc", ["aaa", "bbb", "ccc"], 5)).toBe(true);
     // two spaces in the text at a break: the row breaks at its last space, and the next row begins with the other
     expect(reads("aa  bb", ["aa ", " bb"], 3)).toBe(true);
+    // a wide character that does not fit the last cell of a row: the row is one cell short, whole characters only
+    expect(reads("你好你", ["你好 ", "你   "], 5)).toBe(true);
+    expect(reads("a你b你c", ["a你b ", "你c  "], 5)).toBe(true);
   });
   test("H-4 a line is not read when a row is missing, or a word of it is changed, cut or another", () => {
     expect(reads("aaa bbb ccc", ["aaa  ", "ccc  "], 5)).toBe(false); // the row of the middle word
@@ -185,6 +216,9 @@ describe("SPEC-449 H-4: the reader of a page", () => {
     expect(reads("aa  bb", ["aa ", " bbb"], 3)).toBe(false); // a letter more
     expect(reads("Enter opens [help-follow].", ["Enter opens ", "[help-fo    ", "llow].      "], 12)).toBe(false); // a word cut where the row was not full
     expect(reads("Enter opens [help-follow].", ["Enter opens ", "[help-follow", "].     x    "], 12)).toBe(false);
+    // a row one cell short whose next character would have fit: the renderer does not break there
+    expect(reads("你好你", ["你   ", "你好 "], 5)).toBe(false);
+    expect(sidewaysRow("abcdefg", 0, 7).row.endsWith("...")).toBe(false);
   });
   test("H-4 the rows of a capture are grouped by their line, and the row past the end of the buffer is kept apart", () => {
     const frame = [" 1 │Mode: help", " 2 │", " 3 │Read-only navigation", "  ~ for *Help*", "  ~ ~", "  ~ ~", "--NORMAL--"];
@@ -197,8 +231,13 @@ describe("SPEC-449 H-4: the reader of a page", () => {
     // a capture that begins in the middle of a line: its first rows have no number and are left out
     expect(groups(["  ~ for *Help*", " 4 │x"], 40).map((g) => g.line)).toEqual([3]);
     // the first row of the page at the edge: `...` where it goes on
+    // the row of a window that does not wrap: a mark only where the line goes on past the cells of the row
     expect(sidewaysRow("abcdefghij", 0, 7).row).toBe("abcd...");
-    expect(sidewaysRow("abcdefghij", 4, 7).row).toBe("«efghi ");
+    expect(sidewaysRow("abcdefg", 0, 7).row).toBe("abcdefg"); // seven cells: no mark
+    expect(sidewaysRow("abcde", 0, 7).row).toBe("abcde  ");
+    expect(sidewaysRow("abcdefghijkl", 4, 7).row).toBe("«efghi»");
+    expect(sidewaysRow("abcdefghij", 4, 7).row).toBe("«efghij"); // six cells are left: no mark
+    expect(sidewaysRow("abcdefghij", 4, 8).row).toBe("«efghij ");
     expect(sidewaysRow("abcdefg", 4, 7).row).toBe("«efg   ");
     expect(sidewaysRow("abc", 0, 7).row).toBe("abc    ");
   });
@@ -314,14 +353,14 @@ describe("SPEC-449 H-1, H-6, H-7: the buffer and the keys", () => {
       expect({ helpWraps: wraps(ed), helpTruncates: ev(ed, '(minor-mode-active-p "truncate-lines")') }).toEqual({ helpWraps: true, helpTruncates: false });
       executeTlisp(ed, '(switch-to-buffer "a.txt")');
       expect({ wraps: wraps(ed), truncates: ev(ed, '(minor-mode-active-p "truncate-lines")') }).toEqual({ wraps: false, truncates: true });
-      // and the person's answer the other way, visual-line everywhere: the other buffers keep it
-      executeTlisp(ed, '(progn (global-minor-mode-set "truncate-lines" nil) (global-minor-mode-set "visual-line" t) (switch-to-buffer "a.txt"))');
-      expect(wraps(ed)).toBe(true);
+      // and the person's answer the other way, visual-line and auto-fill everywhere: the other buffers keep them
+      executeTlisp(ed, '(progn (global-minor-mode-set "truncate-lines" nil) (global-minor-mode-set "visual-line" t) (global-minor-mode-set "auto-fill" t) (switch-to-buffer "a.txt"))');
+      expect({ wraps: wraps(ed), fill: ev(ed, '(minor-mode-active-p "auto-fill")') }).toEqual({ wraps: true, fill: true });
       executeTlisp(ed, `(${D}/describe-variable "help-buffer-name")`);
       executeTlisp(ed, `(${D}/help-value-toggle)`);
       expect(wraps(ed)).toBe(false); // the page of a variable in its line of one piece does not wrap, though every buffer does
       executeTlisp(ed, '(switch-to-buffer "a.txt")');
-      expect(wraps(ed)).toBe(true);
+      expect({ wraps: wraps(ed), fill: ev(ed, '(minor-mode-active-p "auto-fill")') }).toEqual({ wraps: true, fill: true });
     } finally { fixture.dispose(); }
   }, 60_000);
 
@@ -338,7 +377,7 @@ describe("SPEC-449 H-1, H-6, H-7: the buffer and the keys", () => {
     } finally { fixture.dispose(); }
   }, 60_000);
 
-  test("H-7 in a window of 80 by 24, Tab reaches the first name of each of the first sixty lines of the page of the mode, most of them below the first window, each on the screen; Enter on the last opens its page", async () => {
+  test("H-7 in a window of 80 by 24, Tab puts the cursor inside the first name in brackets of each of sixty lines of the page of the mode; 56 of the sixty lines are below the first window (which ends at its 17th line), and each name is on the screen when the cursor is in it; Enter on the last opens its page", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -346,20 +385,28 @@ describe("SPEC-449 H-1, H-6, H-7: the buffer and the keys", () => {
       const count = (ev(ed, `(length (${D}/help-references-list))`)) as number;
       expect(count).toBeGreaterThan(60);
       const references = (ev(ed, `(${D}/help-references-list)`) as [number, string][]).filter((r, i, all) => i === 0 || r[0] !== all[i - 1]![0]);
-      const offScreen: number[] = [];
+      expect(references.length).toBeGreaterThanOrEqual(60); // sixty lines that hold a reference: the walk does not come round
+      // the first window: its last line, read before a key is pressed
+      executeTlisp(ed, "(progn (cursor-move 0 0) nil)");
+      const firstWindow = groups(capture(ed, 80), 80);
+      const lastLineOfTheFirstWindow = firstWindow.at(-1)!.line;
+      const linesOfTheSixty: number[] = [];
       for (let n = 0; n < 60; n++) {
         await ed.handleKey("Tab");
         // Tab walks the references of the page line by line: the first name of each line
-        const [line, name] = references[n % references.length]!;
-        expect(Number(ev(ed, "(cursor-line)"))).toBe(line);
-        // the reference is on the screen: a row of its line in the window shows the name under the cursor
+        const [line, name] = references[n]!;
+        const column = Number(ev(ed, "(cursor-column)"));
+        // the cursor is inside the brackets of that name
+        const at = String(ev(ed, `(buffer-line ${line})`)).indexOf(`[${name}]`);
+        expect({ n, line, cursor: Number(ev(ed, "(cursor-line)")) }).toEqual({ n, line, cursor: line });
+        expect({ n, inside: at >= 0 && column > at && column <= at + name.length + 1 }).toEqual({ n, inside: true });
+        // the name is on the screen: a row of its line in the window shows it
         const rows = groups(capture(ed, 80), 80).filter((g) => g.line === line).flatMap((g) => g.rows.map((row) => plain(row)));
-        expect({ n, name, onTheScreen: rows.some((row) => row.includes(name)) }).toEqual({ n, name, onTheScreen: true });
-        // the window no longer begins at the first line of the page: it scrolled to show the reference
-        const first = groups(capture(ed, 80), 80)[0];
-        if (first !== undefined && first.line > 0) offScreen.push(n);
+        expect({ n, onTheScreen: rows.some((row) => row.includes(name)) }).toEqual({ n, onTheScreen: true });
+        linesOfTheSixty.push(line);
       }
-      expect(offScreen.length).toBeGreaterThan(20); // most of them are below the first window
+      // the first window (a window of 24 rows at 80 columns) ends at its 17th line; 56 of the sixty lines are below it
+      expect({ lastLineOfTheFirstWindow, below: linesOfTheSixty.filter((l) => l > lastLineOfTheFirstWindow!).length }).toEqual({ lastLineOfTheFirstWindow: 16, below: 56 });
       // Enter on the last one opens the page of that command
       const last = references[(60 - 1) % references.length]![1];
       await ed.handleKey("Enter");
@@ -461,18 +508,72 @@ describe("#449 — the real path: the terminal client in a pseudo-terminal", () 
     return { cut: rows(f).filter((r) => /\.\.\. *$/.test(r)).length, unread: seen.unread() };
   };
 
+  /** The first row of LINE in a window of CW cells: the rule of the wrap written here once more, apart from the
+   *  reader of a page. The longest beginning of the line whose characters fit the row; when it was cut inside
+   *  a word, back to the last space of the row, which stays. */
+  const firstRowOf = (line: string, cw: number): string => {
+    let n = 0;
+    while (n < line.length && stringWidth(line.slice(0, n + 1)) <= cw) n++;
+    let row = line.slice(0, n);
+    if (!/\s$/.test(row)) { const space = row.lastIndexOf(" "); if (space > 0) row = row.slice(0, space + 1); }
+    return row.trimEnd();
+  };
+  /** A long line of the page of the mode of a plain buffer: its row differs at each width of the proof. */
+  const LONG_LINE = "  #          [word-under-cursor-previous]";
+  /** The cells of the gutter of the line numbers in a frame: the first row that begins with a number. */
+  const gutterOf = (f: ScreenFrame): number => {
+    const gutter = rows(f).map((l) => /^ *\d+ │/.exec(l)?.[0]).find((g) => g !== undefined);
+    return gutter === undefined ? 0 : stringWidth(gutter);
+  };
+  /** The rows of a screen after the gutter of the line numbers. */
+  const contentRows = (f: ScreenFrame): string[] => rows(f).map((l) => l.replace(/^ *\d+ │/, "").replace(/^ *~ /, "").trimEnd());
+  /** The first row of a long line of the page in a frame of COLS columns. */
+  const firstRowAt = (line: string, cols: number): string => firstRowOf(line, cols - 5);
   test("H-9 THE PROOF: the page of the mode is read whole at 80 columns, and again at 120 and at 200 after the window changes its width", async () => {
     client = await start(80, 420);
     const title = (f: ScreenFrame): boolean => lines(f).includes("Mode: fundamental");
-    const at80 = await press(client, " hm", "the page of the mode on the screen", (f) => title(f) && /v shows them/.test(f.text));
+    const first = await press(client, " hm", "the page of the mode on the screen", title);
     const page = pageText();
-    expect(at80.text).toMatch(/Wrap\)/); // the mode line names the mode that wraps the page
-    expect({ at: 80, ...read(at80, 80, page) }).toEqual({ at: 80, cut: 0, unread: [] });
+    const longLine = page.split("\n").find((l) => l.startsWith(LONG_LINE))!;
+    // the row of that line at each width, as the wrap makes it: three rows, each another cut of the line
+    const cuts = [80, 120, 200].map((cols) => firstRowAt(longLine, cols));
+    expect(new Set(cuts).size).toBe(3);
+    expect(cuts.map((c) => c.split(" ").at(-1))).toEqual(["plain", "the", "begins"]); // the gutter of the page is five cells in this editor
+    expect({ at80: gutterOf(first), longLineCells: stringWidth(longLine) }).toEqual({ at80: 5, longLineCells: 286 });
+    /** The frame drawn for the width COLS: the row of the long line of the page is the row the wrap makes at that width. */
+    const drawnAt = (cols: number) => (f: ScreenFrame): boolean => title(f) && contentRows(f).includes(firstRowAt(longLine, cols));
+    expect(drawnAt(80)(first)).toBe(true);
+    expect(first.text).toMatch(/Wrap\)/); // the mode line names the mode that wraps the page
+    expect({ at: 80, ...read(first, 80, page) }).toEqual({ at: 80, cut: 0, unread: [] });
     for (const [cols, rowsOfWindow] of [[120, 280], [200, 250], [80, 420]] as const) {
+      // the mark is taken before the window changes its size, and the frame that is read is the one drawn for
+      // the new width: a frame of the size before does not show the row that width makes
+      const mark = client.mark();
       client.resize(cols, rowsOfWindow);
-      const again = await client.waitForFrame((f) => title(f) && /v shows them/.test(f.text), `the page on the screen at ${cols} columns`, client.mark(), 30_000);
+      const again = await client.waitForFrame(drawnAt(cols), `the page on the screen at ${cols} columns`, mark, 30_000);
       expect({ at: cols, ...read(again, cols, page) }).toEqual({ at: cols, cut: 0, unread: [] });
     }
+  }, 120_000);
+
+  test("H-9 two clients of different widths on one daemon show the same page, each read whole at its width", async () => {
+    client = await start(80, 420);
+    const title = (f: ScreenFrame): boolean => lines(f).includes("Mode: fundamental");
+    await press(client, " hm", "the page of the mode on the screen", title);
+    const page = pageText();
+    const longLine = page.split("\n").find((l) => l.startsWith(LONG_LINE))!;
+    // the whole page is on the screen (its last line, the line of the count) and the long line has its row at that width
+    const drawnAt = (cols: number) => (f: ScreenFrame): boolean => title(f) && /v shows them/.test(f.text) && contentRows(f).includes(firstRowAt(longLine, cols));
+    // a second terminal client attaches to the same daemon, in a window of 120 columns
+    const second = startTuiInPty(sockPath, isoHome, 120, 280);
+    try {
+      const wide = await second.waitForFrame(drawnAt(120), "the same page on the second client, at 120 columns", second.mark(), 30_000);
+      expect({ at: 120, ...read(wide, 120, page) }).toEqual({ at: 120, cut: 0, unread: [] });
+      // the first client still shows the page at 80 columns
+      const mark = client.mark();
+      client.write("l");
+      const narrow = await client.waitForFrame(drawnAt(80), "the page on the first client, at 80 columns", mark, 30_000);
+      expect({ at: 80, ...read(narrow, 80, page) }).toEqual({ at: 80, cut: 0, unread: [] });
+    } finally { await second.stop(); }
   }, 120_000);
 
   test("H-10 THE PROOF: on the page of a variable, v puts its value on one row and the window scrolled to the side shows it whole; v again breaks it where the window ends", async () => {

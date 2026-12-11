@@ -9,13 +9,15 @@
  *
  * How a line is read back (the rule of the wrap of the editor, `wrapLine` in
  * src/frontend/render/buffer-lines.ts): the rows of a line are its pieces one after the other. A piece
- * that is not the last fills its row to the edge, or ends before a word: its last cell is a space, and
- * the rest of the row is padding. The last piece is the end of the line. A terminal does not tell a
- * space of the text from a padding of the row, so the reader tries every end of a piece that leaves the
- * row as it is; the next row says which one it was.
+ * that is not the last fills its row to its edge, or ends before a word: its last cell is a space, and
+ * the rest of the row is padding. A row can also end one cell short of its edge when the next character
+ * is a wide one that does not fit: the piece is the longest beginning of the line whose characters fit
+ * the row. The last piece is the end of the line. A terminal does not tell a space of the text from a
+ * padding of the row, so the reader tries every end of a piece that leaves the row as it is; the next
+ * row says which one it was.
  */
 
-import { stringWidth, sliceToVisualWidth, sliceFromVisualOffset } from "../../src/frontend/render/width.ts";
+import { stringWidth, sliceToVisualWidth, sliceFromVisualOffset, firstUnitOf } from "../../src/frontend/render/width.ts";
 
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 
@@ -101,8 +103,9 @@ export function reads(line: string, rows: string[], cw: number): boolean {
         if (i === whole.length - 1) return true;
         continue;
       }
-      // a piece that is not the last fills its row, or ends before a word
-      if (stringWidth(piece) === cw || /\s/.test(line[p - 1]!)) { if (ok(i + 1, p)) return true; }
+      // a piece that is not the last fills its row to its edge or up to a character too wide for the cell
+      // that is left, or ends before a word
+      if (stringWidth(piece) === cw || stringWidth(piece + firstUnitOf(line.slice(p))) > cw || /\s/.test(line[p - 1]!)) { if (ok(i + 1, p)) return true; }
     }
     failed.add(key);
     return false;
@@ -139,22 +142,21 @@ const cellsOf = (line: string): { char: string; at: number }[] => {
 };
 
 /** The row a window shows of LINE when it begins at the cell LEFT and does not wrap: the cells of the line
- *  it shows, and the row as the renderer writes it. From the start the row shows the first cells of the line
- *  and `...` where it goes on; scrolled (LEFT above zero), it shows the cells from LEFT behind a `«`, and `»`
- *  where it goes on. */
+ *  it shows, and the row as the renderer writes it. From the start the row has CW cells for the line; scrolled
+ *  (LEFT above zero) it has one cell less behind a `«`. The row is cut, and says so with `...` from the start
+ *  or with `»` when scrolled, only when the line goes on past those cells: a line that fits has no mark. */
 export function sidewaysRow(line: string, left: number, cw: number): { text: string; from: number; row: string } {
   const from = sliceFromVisualOffset(line, left);
-  const goesOn = stringWidth(from) > cw - (left === 0 ? 3 : 1);
-  const text = left === 0 ? sliceToVisualWidth(line, cw - 3) : sliceToVisualWidth(from, cw - 2);
-  const shown = stringWidth(text);
-  return left === 0
-    ? { text, from: 0, row: text + (goesOn ? "..." : "") + " ".repeat(cw - shown - (goesOn ? 3 : 0)) }
-    : { text, from: left, row: "\u00AB" + text + (goesOn ? "\u00BB" : "") + " ".repeat(cw - 1 - shown - (goesOn ? 1 : 0)) };
+  const room = left === 0 ? cw : cw - 1;
+  const goesOn = stringWidth(from) > room;
+  const text = goesOn ? sliceToVisualWidth(from, room - (left === 0 ? 3 : 1)) : from;
+  const rest = cw - (left === 0 ? 0 : 1) - stringWidth(text) - (goesOn ? (left === 0 ? 3 : 1) : 0);
+  return { text, from: left, row: (left === 0 ? "" : "\u00AB") + text + (left === 0 ? (goesOn ? "..." : "") : goesOn ? "\u00BB" : "") + " ".repeat(rest) };
 }
 
 /** Whether the captures of a page that does not wrap (the page of a variable in its line of one piece)
  *  show every cell of LINE, when the window is scrolled to the side. A capture is where the window begins
- *  (LEFT, in cells) and the row it shows, `cw` cells after the gutter: each row must be the row the window
+ *  (LEFT, in cells) and the row it shows, CW cells after the gutter: each row must be the row the window
  *  shows from there (`sidewaysRow`), and together they show the line to its end. */
 export function readsSideways(line: string, shots: { left: number; row: string }[], cw: number): boolean {
   const shown = new Map<number, string>();

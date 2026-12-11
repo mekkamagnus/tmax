@@ -1809,7 +1809,10 @@ put its value on one line, however long: that page does not wrap, and a
 row is read to its end by scrolling the window to the side (‘z l’
 scrolls half a window to the right, ‘z h’ back).  ‘v’ again breaks the
 value where the window ends.  ‘SPC v’ turns the wrap of the help buffer
-off and on, as in any buffer; the next page shown wraps again.
+off and on, as in any buffer; the next page shown wraps again.  The
+buffer of the help wraps by ‘visual-line’ alone: ‘auto-fill’, which
+wraps a buffer too, is off in it, whatever minor modes are on in the
+other buffers.
 
 
 File: tmax.info,  Node: Command Reference,  Next: Index,  Prev: Troubleshooting,  Up: Top
@@ -2299,8 +2302,8 @@ Node: Configuration42431
 Node: Plugin System49759
 Node: Frontends51959
 Node: Troubleshooting54033
-Node: Command Reference57312
-Node: Index63926
+Node: Command Reference57477
+Node: Index64091
 
 End Tag Table
 
