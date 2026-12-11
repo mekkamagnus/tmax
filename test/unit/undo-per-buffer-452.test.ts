@@ -227,27 +227,35 @@ describe("SPEC-452 U-3: the branch", () => {
 });
 
 describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
-  test("U-4 a killed buffer takes its history with it: a buffer made again under that name has nothing to undo", async () => {
+  test("U-4 a killed buffer takes its history with it, and the edit begun in it: a buffer made again under that name has nothing to undo", async () => {
     const f = await open();
     try {
       const ed = f.editor;
       goTo(ed, "b.txt");
-      await press(ed, "d", "d");
-      executeTlisp(ed, '(progn (buffer-kill "b.txt") (switch-to-buffer "a.txt") nil)');
-      executeTlisp(ed, '(progn (buffer-create "b.txt") (switch-to-buffer "b.txt") (buffer-insert-at-position 0 0 "new 1\\nnew 2\\n") (cursor-move 0 0) nil)');
+      await press(ed, "d", "d"); // an edit of the first b.txt
+      // an edit is begun in b.txt, and the buffer is killed before it is committed
+      executeTlisp(ed, '(progn (undo-begin) (buffer-kill "b.txt") (switch-to-buffer "a.txt") nil)');
+      // a buffer made again under that name, with another text; the edit that was begun is committed there
+      executeTlisp(ed, '(progn (buffer-create "b.txt") (switch-to-buffer "b.txt") (buffer-insert-at-position 0 0 "new 1\nnew 2\n") (undo-commit "stale") (cursor-move 0 0) nil)');
+      expect({ items: ev(ed, "(undo-history-count)"), text: textOf(ed, "b.txt") }).toEqual({ items: 0, text: "new 1\nnew 2\n" });
       await press(ed, "x");
       await press(ed, "u", "u");
       expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "new 1\nnew 2\n", status: "Already at oldest change" });
+      expect(textOf(ed, "a.txt")).toBe(A); // the first b.txt never touched a.txt
     } finally { f.dispose(); }
   }, 60_000);
 
-  test("U-4 a renamed buffer keeps its history", async () => {
+  test("U-4 a renamed buffer keeps its history, and the edit begun in it follows the new name", async () => {
     const f = await open();
     try {
       const ed = f.editor;
-      await press(ed, "d", "d");
-      executeTlisp(ed, '(progn (buffer-rename "renamed.txt") (cursor-move 1 0) nil)');
+      await press(ed, "d", "d"); // an edit under the first name
+      // an edit is begun, the buffer takes another name, the edit is made and committed
+      executeTlisp(ed, '(progn (undo-begin) (buffer-rename "renamed.txt") (cursor-move 0 0) (buffer-insert "Q") (undo-commit "typed") nil)');
       expect(ev(ed, "(buffer-current)")).toBe("renamed.txt");
+      expect({ text: textOf(ed, "renamed.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "Qa1\na3\n", items: 2 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "renamed.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\na3\n", status: "Undid: typed" });
       await press(ed, "u");
       expect({ text: textOf(ed, "renamed.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
     } finally { f.dispose(); }
