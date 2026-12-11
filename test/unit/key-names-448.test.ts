@@ -187,7 +187,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       // sequences the table of the client names and the tokenizer of the terminal delivers whole
       "M-[H", "M-OH", "M-OP",
       // the names of Emacs of the control bytes the handler names otherwise: bound under them in the sources
-      "C-h", "C-i", "C-m"];
+      "C-h", "C-i", "C-j", "C-m"];
     const no = ["RET", "TAB", "SPC", "<Tab>", "<Enter>", "<SPC>", "gt", "gT", "C-1", "M-ab", "Ctrl", "S-x", "Enter ", " Ret", "\r", "\t", "\x1b", "\x7f", "", "SPC h f", "a b",
       // a control character the handler renames is no name
       "\n", "\b", "\x01", "\x1a", "\x1c",
@@ -211,7 +211,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(String(ev(ed, "(key-press-name-p 5)"))).toMatch(/^ERROR/);
   });
 
-  test("A2 M6: every NAME the handler asks the one function for is a name the primitive answers t for", async () => {
+  test("A2 M6: every NAME of ONE KEY the handler asks the one function for is its own name and a name the primitive answers t for; the bare space bar is `SPC` on a page and `M- ` is no name", async () => {
     ed = await open("fundamental");
     const interp = ed.getInterpreter() as unknown as { execute: (source: string, ...rest: unknown[]) => unknown };
     const original = interp.execute.bind(interp);
@@ -271,6 +271,10 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "RET valueOf", "constructor x",
       "M-foo", "M-foo x", "M-[A", "M-[A x"];
     expect(none.filter((key) => nameOf(ed, key) !== null)).toEqual([]);
+    // the popup of which-key spells the last key of each candidate as the handler names it
+    executeTlisp(ed, `(${K}/buffer-set-keymap (buffer-current) (${K}/keymap-init "t448-wk"))`);
+    executeTlisp(ed, `(${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "C-w RET" "(t448-wk)")`);
+    expect(ev(ed, `(${K}/keymap-prefix-bindings (${K}/buffer-keymap (buffer-current)) "C-w")`)).toEqual([["C-w Enter", "(t448-wk)"]]);
   });
 
   test("A4 the one function answers for the name of the handler: nil for a spelling no press gives, the answer of the key for a second spelling", async () => {
@@ -294,6 +298,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       ed = await open(buffer);
       const page = modePage(ed);
       expect(badlySpelled(page), buffer).toEqual([]);
+      expect(new Set(rows(page).map((row) => row.key)).size, buffer).toBe(rows(page).length); // each key is on one row
       // the name of each row is the row's key
       for (const row of rows(page)) expect(nameOf(ed, row.key), `${buffer}: ${row.key}`).toBe(row.key);
     }
@@ -339,6 +344,8 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     executeTlisp(ed, `(${D}/describe-mode)`); // the page of the mode is the page shown: v is the key of its list
     const hidden = modePage(ed);
     const count = Number(/Keys of other major modes: (\d+)/.exec(hidden)![1]);
+    // a row of another mode under a name no press gives is on no list and in no count
+    executeTlisp(ed, '(progn (defun t448-other () "A row of another mode under a name no press gives." nil) (key-bind "SPC t9" "(t448-other)" "normal" "markdown") t)');
     executeTlisp(ed, "(help-value-toggle)");
     const shown = modePage(ed);
     const lines = shown.split("\n");
@@ -348,6 +355,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(list.length).toBe(count);
     expect(list.filter((line) => /<Tab>|  RET |  gt /.test(line))).toEqual([]);
     expect(list.filter((line) => keyAt(line, columnOf(list)) === "Tab" && line.includes("[markdown-tab]")).length).toBe(1);
+    expect(list.filter((line) => line.includes("t448-other"))).toEqual([]);
     const column = columnOf(list);
     for (const line of list) expect(nameOf(ed, keyAt(line, column)), line).toBe(keyAt(line, column));
   });
@@ -397,7 +405,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     const tab = str(ed, `(${D}/help-key-text "<Tab>")`);
     expect(tab.split("\n")[0]).toBe("Key: Tab");
     expect(tab).toContain("Tab runs the command [(markdown-tab)]");
-    expect(str(ed, `(${D}/help-key-text "Tab")`).split("\n")[0]).toBe("Key: Tab");
+    expect(str(ed, `(${D}/help-key-text "Tab")`)).toBe(tab); // the same page, whole
   });
 
   test("A12 the list of M-x names each key of a command as the handler names it", async () => {
@@ -423,7 +431,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
   test("A13 the page of apropos names the keys of a command as the handler names it", async () => {
     ed = await open("fundamental");
     // apropos matches a command that the table holds under its bare name: one is made
-    executeTlisp(ed, '(progn (defun t448-bare () "A command bound under its bare name." (interactive) nil) (key-bind "RET" "t448-bare" "normal") t)');
+    executeTlisp(ed, '(progn (defun t448-bare () "A command bound under its bare name." (interactive) nil) (key-bind "RET" "t448-bare" "normal") (key-bind "gt" "t448-bare" "normal") t)');
     // bound under the second spelling only: the page names the key as the handler names it, with its mode as apropos writes it
     const page = str(ed, `(${D}/apropos-text "t448-bare")`);
     expect(page.split("\n").slice(0, 4).join("|")).toBe("Apropos: t448-bare||[t448-bare]  (Enter (normal))|  A command bound under its bare name.");
@@ -436,7 +444,22 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(str(ed, `(${D}/apropos-text "shell-start")`).split("\n").slice(0, 3).join("|")).toBe("Apropos: shell-start||[shell-start]");
   });
 
-  test("A11 the editor outside the help: the binding under the name of the handler acts; a press reaches no binding under a second spelling", async () => {
+  test("A14 the space bar bound in a keymap of the buffer: a press runs that binding, and the one row of the space bar says so", async () => {
+    ed = await open("fundamental");
+    executeTlisp(ed, `(progn (defun t448-space () "The space bar in this buffer." nil)
+                            (${K}/buffer-set-keymap (buffer-current) (${K}/keymap-init "t448-space"))
+                            (${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) " " "(t448-space)") t)`);
+    const ofSpace: Answer = ["buffer", "t448-space", "command", "(t448-space)"];
+    expect(resolve(ed, " ")).toEqual(ofSpace); // the name the handler asks
+    expect(resolve(ed, "SPC")).toEqual(ofSpace); // the name of the row
+    expect(rows(modePage(ed)).filter((row) => row.key === "SPC").map((row) => row.rest.split(/\s{2,}/)[0])).toEqual(["[t448-space]"]);
+    expect((await press(ed, record(ed), [" "])).asked).toEqual(["(t448-space)"]);
+    // the sequences of the leader are answered as before: their beginning is asked of the levels, not of the row
+    expect(resolve(ed, "SPC")).toEqual(ofSpace);
+    expect(resolve(ed, "SPC h f")).toEqual(["state", "normal", "command", "(describe-function-at-point)"]);
+  });
+
+  test("A11 the editor outside the help: the binding under the name of the handler acts; a press reaches no binding under the bindings held under a second spelling (Enter, Tab)", async () => {
     // the rows C-h, C-i and C-m of the state are on the page as on main: tests of the dispatch press them by name
     ed = await open("levels");
     const calls = record(ed);

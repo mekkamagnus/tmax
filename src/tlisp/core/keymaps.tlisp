@@ -275,7 +275,19 @@ function answers for a name is in key-binding-resolve-named.
 PRESS is t when the normal handler dispatches a press of KEY: it is handed on."
   (let ((name (if (string= key " ") key (key-handler-name key))))
     ;; `name', not the truth of a list: an empty list is truthy to `if'
-    (if name (key-binding-resolve-named name press) nil)))
+    (if name
+      (if (string= name "SPC")
+        ;; the row of the space bar: a press of it is asked as one space. When a level other than
+        ;; the state binds the bare space bar, the row is that binding, as the row of main was;
+        ;; else it is the leader, the answer under SPC (the binding of the state is the leader)
+        (let ((pressed (key-binding-resolve-named " " press)))
+          (if (and pressed
+                   (string= (nth 2 pressed) "command")
+                   (not (string= (nth 0 pressed) "state")))
+            pressed
+            (key-binding-resolve-named name press)))
+        (key-binding-resolve-named name press))
+      nil)))
 
 (defun key-binding-resolve-named (key &optional press)
   "What a press of KEY reaches in the buffer that is current, with the editor
@@ -314,9 +326,11 @@ changes nothing at all: no buffer, no mode, no cursor, no keymap."
     ((keymap-digit-alone-p key) nil)
     ((keymap-sequence-intercepted-p key) nil)
     (t
+     ;; the beginning is asked of the levels as it is written: the answer of the page for SPC (the
+     ;; row of the space bar) is not what makes a sequence after the leader act
      (let ((beginning (keymap-key-beginning key)))
        (if (and beginning
-                (not (key-binding-prefix-p (key-binding-resolve beginning))))
+                (not (key-binding-prefix-p (key-binding-resolve-named beginning))))
          nil
          (key-binding-levels key press))))))
 
@@ -521,7 +535,8 @@ ancestor bindings are included; on key collision the INNERMOST level wins."
 (defun keymap-prefix-bindings (kmap prefix)
   "Return sub-bindings for PREFIX as ((full-key command) ...), merged across
 the parent chain (#206 — which-key shows candidates from every level,
-deduped, innermost winning). Intermediate prefixes show as \"..prefix..\"."
+deduped, innermost winning). Intermediate prefixes show as \"..prefix..\".
+The last key of each is spelled as the key handler names it (#448)."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
     (keymap-merge-bindings
@@ -536,7 +551,9 @@ deduped, innermost winning). Intermediate prefixes show as \"..prefix..\"."
           (let ((keys (hashmap-keys sub)))
             (mapcar (lambda (k)
                       (let ((v (hashmap-get sub k)))
-                        (list (concat prefix " " k)
+                        ;; the last key is spelled as the key handler names it (#448), for the
+                        ;; popup of which-key and its status line
+                        (list (concat prefix " " (or (key-handler-name k) k))
                               (if (hashmapp v) "..prefix.." v))))
                     keys))
           nil))

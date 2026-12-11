@@ -274,6 +274,30 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     related: ['key-bind', 'key-unbind', 'key-bindings'],
     type: 'function'
   },
+  {
+    name: 'key-handler-name',
+    category: 'keymap',
+    signature: '(key-handler-name key)',
+    description: 'Give the one name of the key handler for KEY, as a help page spells it; nil when no press of one key gives KEY a name.',
+    examples: [
+      '(key-handler-name "RET") ; => "Enter"',
+      '(key-handler-name "gt") ; => nil'
+    ],
+    related: ['key-press-name-p', 'key-bindings', 'key-binding'],
+    type: 'function'
+  },
+  {
+    name: 'key-press-name-p',
+    category: 'keymap',
+    signature: '(key-press-name-p name)',
+    description: 'Answer t when a press of ONE key can be named NAME by the key handler; nil otherwise.',
+    examples: [
+      '(key-press-name-p "Enter") ; => t',
+      '(key-press-name-p "RET") ; => nil'
+    ],
+    related: ['key-handler-name', 'key-bindings', 'key-binding'],
+    type: 'function'
+  },
 
   // Guides
   {

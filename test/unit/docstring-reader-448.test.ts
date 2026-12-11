@@ -76,7 +76,7 @@ describe("SPEC-448: the reader of a docstring (M9)", () => {
   });
 
   test("B3: the other escapes of a docstring read as before: a quote is a quote, and a new line is a line break", () => {
-    // `\"` in the source is a quote in the docstring (DOC_SOURCE has two); `\\n` in the source is one line break
+    // `\"` in the source is a quote in the docstring (DOC_SOURCE has two); `\n` in the source is one line break
     ev(ed, `(defun t448-n () "First line${BS}nSecond line." nil)`);
     expect(text(ed, `(${D}/documentation "t448-f")`)).toContain(`then "q". A second sentence.`);
     expect(text(ed, `(${D}/documentation "t448-n")`)).toBe("First line\nSecond line.");
@@ -133,13 +133,12 @@ describe("SPEC-448: the reader of a docstring (M9)", () => {
     expect(text(ed, "(get-command-documentation-truncated \"t448-c\" 20)")).toBe("Command doc C-" + BS + " x...");
   });
 
-  test("B8: the three other paths that read a docstring keep the backslash: the init file of the user, read-from-string, the standalone interpreter", async () => {
+  test("B8: the four other paths that read a docstring keep the backslash: the init file of the user, read-from-string, the standalone interpreter, a literal a macro hands on", async () => {
     // the init file of the user: a file the editor reads when it starts
     const fs = new MockFileSystem();
     await fs.writeFile("/test/init-448.tlisp", `(defun t448-init () "Init doc C-${BS}${BS} x." nil)`);
     const fixture = await createEditorFixture({ filesystem: fs, initFilePath: "/test/init-448.tlisp" });
     try {
-      expect(String(ev(ed, "(+ 0 0)"))).toBe("0");
       const read = (form: string): unknown => {
         const r = fixture.editor.getInterpreter().execute(form) as { _tag: "Left" | "Right"; left?: { message: string }; right?: { value?: unknown } };
         return r._tag === "Left" ? `ERROR ${r.left?.message}` : r.right?.value;
@@ -150,6 +149,12 @@ describe("SPEC-448: the reader of a docstring (M9)", () => {
     const form = `(defun t448-read () "Read doc C-${BS}${BS}${BS}${BS} x." (interactive) nil)`; // the text of the form holds two backslashes
     expect(ev(ed, `(eval (read-from-string ${JSON.stringify(form)}))`)).not.toMatch(/^ERROR/);
     expect(text(ed, `(${D}/documentation "t448-read")`)).toBe("Read doc C-" + BS + " x.");
+    // a literal that a macro hands on to the place of a docstring is a literal of the source: read once there,
+    // and read as before where the same literal is a value
+    const passed = "Passed doc C-" + BS + BS + " x."; // the source holds two backslashes
+    ev(ed, `(progn (defmacro t448-def-with (name doc) (list 'defun name '() doc 'nil)) (t448-def-with t448-passed "${passed}") (defvar t448-as-value "${passed}") nil)`);
+    expect(text(ed, `(${D}/documentation "t448-passed")`)).toBe("Passed doc C-" + BS + " x.");
+    expect(ev(ed, "(length t448-as-value)")).toBe("Passed doc C- x.".length); // twice: the two backslashes are gone
     // the standalone interpreter: its `doc` prints the docstring of a function
     const standalone = createStandaloneInterpreter();
     const run = (code: string): unknown => {

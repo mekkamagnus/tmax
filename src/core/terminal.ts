@@ -53,10 +53,6 @@ interface TerminalEngineSurface {
 /**
  * Functional terminal I/O implementation using TaskEither
  */
-/**
- * Tokenize raw terminal input into logical key events.
- * Handles pasted/rapid input chunks and common ANSI escape sequences.
- */
 /** The escape sequences the terminal reads as ONE named key (#448: the names the key handler can
  *  give are derived from this table, and from the one of the client). */
 export const NAMED_KEY_SEQUENCES: Readonly<Record<string, string>> = {
@@ -68,6 +64,10 @@ export const NAMED_KEY_SEQUENCES: Readonly<Record<string, string>> = {
   "\x1b[6~": "PageDown",
 };
 
+/**
+ * Tokenize raw terminal input into logical key events.
+ * Handles pasted/rapid input chunks and common ANSI escape sequences.
+ */
 export const tokenizeTerminalInput = (input: string): string[] => {
   const keys: string[] = [];
   let index = 0;

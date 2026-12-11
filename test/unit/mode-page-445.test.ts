@@ -228,15 +228,21 @@ function heldKeys(ed: Editor): string[] {
   for (const row of (ev(ed, "(key-bindings)") as [string, string?][] ?? [])) keys.add(row[0]!);
   return [...keys];
 }
-/** The keys the levels hold and every beginning of those keys, each spelled as the key handler names
- *  it (`key-handler-name`, #448): the oracle of the rows is what the one function answers over the NAMES,
- *  as the page asks it (`keymap-all-keys`). A spelling that no press gives a name to is no candidate. */
+/** The keys the levels hold and every beginning of those keys, each spelled as a help page spells it
+ *  (#448; by a table written in the function): the oracle of the rows is what the one function answers over
+ *  the names, as the page asks it (`keymap-all-keys`). A spelling that no press gives a name to is no candidate. */
 function candidates(ed: Editor): string[] {
   const held = heldKeys(ed);
   const all = new Set<string>();
+  // The spelling of each key is read from a table written here, not from the primitive the page asks (an
+  // oracle of this test does not go through the code under test): the second spellings and the names no
+  // press gives that the sources and this file hold. The primitive itself is held by A1 and A3 of
+  // key-names-448; a binding of another second spelling in a sequence makes this test fail, and the table grows.
+  const SECOND: Record<string, string> = { RET: "Enter", TAB: "Tab", "<Tab>": "Tab", " ": "SPC" };
+  const NONE = new Set(["gt", "gT"]);
   for (const key of held) {
-    const named = ev(ed, `(key-handler-name ${JSON.stringify(key)})`);
-    if (named !== null) all.add(String(named));
+    if (NONE.has(key)) continue;
+    all.add(SECOND[key] ?? key);
   }
   for (const key of [...all]) {
     const parts = key.split(" ");

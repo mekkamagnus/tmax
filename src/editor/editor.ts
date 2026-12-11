@@ -262,7 +262,6 @@ export class Editor {
   private keyMappings: Map<string, KeyMapping[]>;
   /** The names a press of one key can carry (#448); made once by the editor, after its handler is wrapped. */
   private keyNames: () => ReadonlySet<string> = () => new Set();
-  /** The one name of a key on a help page (#448; `handlerKeyName`): undefined when no press gives it. */
   /** The name the handler gives to the one key a front-end delivers for RAW, undefined when none
    *  delivers one key with nothing pending (the tokenizers of the terminal and of the client). */
   private deliveredName(raw: string): string | undefined {
@@ -271,6 +270,7 @@ export class Editor {
     const client = tokenizeClientKeys(raw);
     return client.keys.length === 1 && client.pending === "" ? this.normalizeKey(client.keys[0]!) : undefined;
   }
+  /** The one name of a key on a help page (#448; `handlerKeyName`): undefined when no press gives it. */
   private keyName(key: string): string | undefined {
     return handlerKeyName(key, (raw) => this.normalizeKey(raw), this.keyNames(), (raw) => this.deliveredName(raw));
   }
@@ -1370,8 +1370,7 @@ export class Editor {
     // #448 (RFC-054, R6): ONE spelling for each key on a help page — the name the key handler
     // gives it. The names a press can carry are derived from the handler above and from the two
     // tokenizers of the front-ends, and are made once. An escape sequence no table names is
-    // names (the Alt chord among them) is recognized through the same tokenizers (`deliveredName`):
-    // their language is open.
+    // recognized through the same tokenizers (`deliveredName`): their language is open.
     // The one function (key-resolution.ts,
     // `handlerKeyName`) is asked by the readers of a key on a page that SPEC-448 lists: the two primitives
     // here, the rows of the table of the other modes, the bindings in the list of M-x and in apropos.

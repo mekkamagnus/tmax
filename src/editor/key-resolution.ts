@@ -174,9 +174,9 @@ export function pressKeyNames(
   for (const sequence of sequences) {
     for (const tokenize of tokenizers) for (const key of tokenize(sequence)) names.add(normalize(key));
   }
-  // The name of Emacs of each control byte: `C-` and its letter. Three bytes have another name from
-  // the handler (`Backspace`, `Tab`, `Enter`), and the sources bind them under `C-h`, `C-i` and
-  // `C-m` too: asked by that name, the handler answers.
+  // The name of Emacs of each control byte: `C-` and its letter. Some bytes have another name from
+  // the handler (`Backspace`, `Tab`, `Enter`), and the sources bind three of them under `C-h`,
+  // `C-i` and `C-m` too: asked by that name, the handler answers.
   for (let code = 1; code <= 26; code++) names.add(`C-${String.fromCharCode(96 + code)}`);
   return names;
 }
