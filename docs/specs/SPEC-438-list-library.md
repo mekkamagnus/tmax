@@ -563,8 +563,10 @@ Each criterion names the test that checks it, in
     `nth` 1000 times and `cdr` never (S-21).
 14. **The asynchronous path of the evaluator answers as the synchronous
     path**, for a value and for an error (S-16).
-15. **The live proof, recorded** (`GRADE/438/evidence/`): twenty-six
-    commands on the binary of `main` `db47b631` (built from a clean export)
+15. **The live proof, recorded** (`GRADE/438/evidence/`, written again by
+    the chain of the end: `live-before-final-1.log`, `live-after-final-1.log`):
+    twenty-six commands on the binary of `main` `db47b631` (built from a clean
+    export)
     and on the binary of the row. On `main` every command that calls one of
     the six is an error, and `(doc 'assoc)` answers `No documentation for
     assoc`; on the row the script, which requires no module
@@ -581,8 +583,20 @@ Each criterion names the test that checks it, in
     `113fd2fb` met one conflict, in `command-docstrings-429` (main added the
     two names of #448 and the count became 1588): the side of main was kept
     and the six names of this row added (`GRADE/438/tools/resolve-429.ts`).
+    The chain of the end ran on `297f8dd0` (`GRADE/438/chain-final-1.launcher.log`):
+    the touched files are 47 and 46 pass (`touched-final-1.summary`); the full
+    unit suite gives 8043 pass and 17 fail (Ran 8061 tests across 429 files.,
+    `full-suite.log`): 16 are the failures of the record of SPEC-437
+    (`GRADE/437/full-suite.log`), and one is a test of the real path in
+    `special-forms-428-real` that reached its time limit of 70 s under the load
+    of the suite and passes alone on the same code in 9 s (`solo-real-1.log`);
+    the sweep gives 60 passed, 2 failed (`sweep.log`): the two are
+    `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`,
+    the two of the record of SPEC-437. The titles of the failures are in
+    `GRADE/438/final-failures-titles.txt`.
 17. **The manual has the six entries and `tlisp.info` has them** (S-19).
-18. **Typecheck, the four projects, passes** (`GRADE/438/typecheck-*.log`).
+18. **Typecheck, the four projects, passes** (`GRADE/438/typecheck-final-1.log`,
+    on the code the chain ran on).
 19. **Red before green**: the first red run, on the library of `main`
     before the text was put in it, gave 3 pass and 24 fail (`red-2.log`,
     `red-2.xml`; 27 tests, before three tests were added). The three that
@@ -591,7 +605,13 @@ Each criterion names the test that checks it, in
     test of S-15 on a variable that hides a function (`red-passed-1.log`).
     (The test of S-13 on the values of `equal` failed in that run on a
     parenthesis missing in one of its rows: `GRADE/438/known.md`.) The red
-    run of the end, on the final file, is `red-final.log` (`GRADE/438/`).
+    run of the end, on the final file of 34 tests and the code of `main`
+    after the rebase, gives 5 pass and 29 fail (`red-final-1.log`,
+    `red-final-1.xml`). The five that pass read what is not the work of the row:
+    the three tests of S-13 on `eq`, on the values of `equal` and on the arity
+    of the two; the test of S-15 on a variable that hides a function; and S-19,
+    which reads the manual and `tlisp.info`, that the red run leaves in place
+    (`red-passed-2.log`).
 
 ## 5. Open (for the user; no decision of the user is here)
 
