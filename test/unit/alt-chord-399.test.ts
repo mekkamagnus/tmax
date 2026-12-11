@@ -700,7 +700,9 @@ describe("#399 door 3 — what the keys do in the editor", () => {
     insert: [
       [":", st("command", "", TEXT_IN_INSERT, 1, 1)],
       [";", st("normal", "No previous find", TEXT_IN_INSERT, 1, 1)],
-      ["u", st("normal", "Already at oldest change", TEXT_IN_INSERT, 1, 1)],
+      // #452: the z typed in the insert mode is one edit of the history of the undo (a visit of that mode),
+      // so u after the Escape puts it back where the visit began; before it recorded nothing
+      ["u", st("normal", "Undid: insert", TEXT, 1, 0)],
       ["x", st("normal", "", "one\nzwo\nthree\n", 1, 1)],
     ],
     visual: [
