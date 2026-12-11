@@ -30,6 +30,7 @@ import { validateProtocolVersion } from "../../src/server/rpc/router.ts";
 import { PROTOCOL_VERSION } from "../../src/server/rpc/types.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { screenOf } from "../fixtures/pty-screen-reader.ts";
 
 const TUI = join(import.meta.dir, "../../src/client/tui-client.ts");
 const REPO = join(TUI, "../../..");
@@ -73,34 +74,11 @@ describe("#301 the real TUI client across a socket outage", () => {
   let raw: string;
   let ended: boolean; // the shell that runs the client has exited
 
-  /** What a terminal SHOWS for one frame of the client's output: every row, as it was left.
-   *  The output is replayed the way a terminal takes it — a cursor position moves, styling
-   *  draws nothing, text lands where the cursor is, erase-to-end-of-line erases — so a row
-   *  drawn and then drawn over shows only what covered it. (The output with its escapes
-   *  merely stripped shows both, and so cannot tell a banner ON the command line from a
-   *  banner merely written after it.) */
+  /** A frame of the client's output as a terminal shows it: every row, as it was left
+   *  (read by `screenOf`, the one screen reader, in test/fixtures/pty-screen-reader.ts). */
   type Frame = { text: string; rows: string[] };
 
   const text = (): string => stripAnsi(raw);
-
-  const screenOf = (rawFrame: string): string[] => {
-    const rows: string[][] = [];
-    let row = 0;
-    let col = 0;
-    for (const token of rawFrame.matchAll(/\x1b\[(\d+);(\d+)H|\x1b\[[0-9;?]*[A-Za-z]|[^\x1b]+/g)) {
-      if (token[1] !== undefined) {
-        row = Number(token[1]) - 1;
-        col = Number(token[2]) - 1;
-      } else if (token[0] === "\x1b[K") {
-        const cells = (rows[row] ??= []);
-        cells.length = Math.min(cells.length, col);
-      } else if (!token[0].startsWith("\x1b")) {
-        const cells = (rows[row] ??= []);
-        for (const ch of token[0]) cells[col++] = ch;
-      }
-    }
-    return rows.map((cells) => cells.map((c) => c ?? " ").join("").trimEnd());
-  };
 
   /** The frame being drawn, or the last one drawn: its rows as a terminal shows them, and
    *  the same as one text. Only the output AFTER `since` is looked at. */
@@ -384,9 +362,11 @@ describe("#301 the real TUI client across a socket outage", () => {
     expect(rowText(cancelled, ROWS - 2)).toBe(DISCONNECTED);
     expect(ended).toBe(false); // cancel is not quit
     await sleep(200);
+    // The banner is drawn after the mode line (last, so nothing draws over it): the wait is for
+    // the banner itself — a frame read between the two has its mode line and no banner yet.
     const atResize = raw.length;
     tui!.resize(WIDE.cols, WIDE.rows);
-    const resized = await waitForFrame(() => true, "a frame after the resize", 5_000, atResize);
+    const resized = await waitForFrame((f) => rowText(f, WIDE.rows - 2) === DISCONNECTED, "the banner after the resize", 5_000, atResize);
     expect(rowText(resized, WIDE.rows - 2)).toBe(DISCONNECTED);
     tui!.write("q"); // quit
     await waitFor(() => ended, "the client to quit", 8_000);
@@ -675,9 +655,11 @@ describe("#301 the real TUI client across a socket outage", () => {
     await waitFor(() => standIn.openConnections() === 0, "the refused connection to be torn down", 3_000);
     expect(currentFrame().text).toMatch(MISMATCH);
     // …and a resize keeps THAT banner: it is not replaced by the generic one (grading round 2).
+    // The banner is drawn after the mode line (last, so nothing draws over it): the wait is for
+    // the banner itself — a frame read between the two has its mode line and no banner yet.
     const atResize = raw.length;
     tui!.resize(WIDE.cols, WIDE.rows);
-    const resized = await waitForFrame(() => true, "a frame after the resize", 5_000, atResize);
+    const resized = await waitForFrame((f) => MISMATCH.test(rowText(f, WIDE.rows - 2)), "the banner after the resize", 5_000, atResize);
     expect(rowText(resized, WIDE.rows - 2)).toMatch(MISMATCH);
     expect(rowText(resized, WIDE.rows - 2)).not.toContain("daemon disconnected —");
     tui!.write("q");
@@ -770,9 +752,11 @@ describe("#301 the real TUI client across a socket outage", () => {
       expect(rowText(cancelled, kind.inputRow)).toBe(DISCONNECTED);
       expect(ended).toBe(false);
       await sleep(200);
+      // The banner is drawn after the mode line (last, so nothing draws over it): the wait is for
+      // the banner itself — a frame read between the two has its mode line and no banner yet.
       const atResize = raw.length;
       tui!.resize(WIDE.cols, WIDE.rows);
-      const resized = await waitForFrame(() => true, "a frame after the resize", 5_000, atResize);
+      const resized = await waitForFrame((f) => rowText(f, kind.wideInputRow) === DISCONNECTED, "the banner after the resize", 5_000, atResize);
       expect(rowText(resized, kind.wideInputRow)).toBe(DISCONNECTED);
 
       tui!.write("q"); // quit

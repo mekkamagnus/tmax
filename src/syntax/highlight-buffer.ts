@@ -3,7 +3,10 @@
  * @description Bridge from tokenizer/highlighter to HighlightSpan[][] for the render pipeline.
  */
 
-import type { HighlightSpan } from "../core/contracts/editor.ts";
+import type { HighlightSpan, SpansByLine } from "../core/contracts/editor.ts";
+import { Either } from "../utils/task-either.ts";
+import { lastLineOf, type LanguageRange, isFacedBuffer } from "../core/contracts/buffer.ts";
+import type { TextBuffer } from "../core/contracts/buffer.ts";
 import { tokenize } from "./tokenizer.ts";
 import { ParseState } from "./parse-state.ts";
 import type { SyntaxToken } from "../core/contracts/editor.ts";
@@ -26,6 +29,80 @@ export function languageFromFilename(filename: string | undefined): string | und
   const dot = filename.lastIndexOf(".");
   if (dot < 0) return undefined;
   return extToLang.get(filename.slice(dot).toLowerCase());
+}
+
+/** The languages a file can have, by name (the values of the map of the extensions), in its order. */
+export const LANGUAGE_NAMES: readonly string[] = [...new Set(extToLang.values())];
+
+/** The name of a file without a folder whose language is LANGUAGE, or undefined for a word that is not a language the editor knows. */
+export function languageFilename(language: string): string | undefined {
+  if (!LANGUAGE_NAMES.includes(language)) return undefined;
+  for (const [ext, lang] of extToLang) if (lang === language) return `source${ext}`;
+  return undefined;
+}
+
+/**
+ * SPEC-423, piece 2: the tokens of the lines a buffer declares to be written in a language
+ * (`LanguageRange`), as spans by the number of their line (`SpansByLine`: a line with no token has
+ * no key, so nothing is allocated for the lines before a range): undefined when there is none. Each
+ * declared range is tokenized as an excerpt of a file of that language is, from its first line
+ * on, by the same function as for a file (`computeHighlightSpans` on the lines of the range
+ * numbered from 0). The lines before a declared range are not its language, so nothing is primed
+ * from them. The whole range is tokenized at each call: a page declares the lines of one
+ * definition.
+ */
+export function declaredLanguageSpans(
+  languages: readonly LanguageRange[] | undefined,
+  getLine: (line: number) => string,
+): SpansByLine | undefined {
+  if (!languages || languages.length === 0) return undefined;
+  const out: SpansByLine = {};
+  let any = false;
+  for (const range of languages) {
+    const count = lastLineOf(range) - range.start.line + 1; // both ends are lines of the range
+    if (count <= 0) continue; // left with no line by an edit
+    const spans = computeHighlightSpans((n) => getLine(range.start.line + n), 0, count, languageFilename(range.language));
+    for (let n = 0; n < count; n++) if (spans[n] && spans[n]!.length > 0) { (out[range.start.line + n] ??= []).push(...spans[n]!); any = true; }
+  }
+  return any ? out : undefined;
+}
+
+/** The tokens of the declared lines of each buffer that declares some. A buffer is a value (an edit makes
+ * another buffer), so they are made once, at the first read of the buffer: the state of the editor is read
+ * at every poll of a client, and a frame is drawn again for each key. The answer "no token" is kept as an
+ * answer (the map says `has` for that buffer): a range whose lines have no token is not tokenized again. */
+const declaredOfBuffer = new WeakMap<TextBuffer, SpansByLine | undefined>();
+
+/**
+ * The tokens of the lines a buffer declares in a language, as the state and a frame carry them: by the
+ * number of their line (`SpansByLine`), undefined for a buffer that declares none or whose declared lines
+ * have no token. They are made HERE, where the whole buffer is: a client receives only the rows of its
+ * window, and a range tokenized from rows it does not have would read an empty line where a string of
+ * several lines opens. The result is frozen at its four levels — the map, each row, each span and the style
+ * of a span — and the style is a copy: the style the tokenizer returns is the object of the theme, and that
+ * one is neither frozen nor handed out. It is shared by every reader of the buffer and none can change it.
+ */
+export function languageSpansOf(buffer: TextBuffer | null | undefined): SpansByLine | undefined {
+  if (!isFacedBuffer(buffer) || buffer.getLanguages().length === 0) return undefined;
+  const faced: TextBuffer = buffer;
+  if (declaredOfBuffer.has(faced)) return declaredOfBuffer.get(faced);
+  const lineOf = (line: number): string => { const text = faced.getLine(line); return Either.isRight(text) ? text.right : ""; };
+  const spans = declaredLanguageSpans(buffer.getLanguages(), lineOf);
+  if (!spans) {
+    declaredOfBuffer.set(faced, undefined);
+    return undefined;
+  }
+  for (const line of Object.keys(spans)) {
+    const row = spans[Number(line)]!;
+    for (let i = 0; i < row.length; i++) {
+      const span = row[i]!;
+      row[i] = Object.freeze({ ...span, style: Object.freeze({ ...span.style }) });
+    }
+    Object.freeze(row);
+  }
+  const frozen: SpansByLine = Object.freeze(spans);
+  declaredOfBuffer.set(faced, frozen);
+  return frozen;
 }
 
 export function computeHighlightSpans(

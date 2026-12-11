@@ -6,14 +6,20 @@
 import { execSync } from "node:child_process";
 import type { AppError } from "../error/types.ts";
 import { Either } from "../utils/task-either.ts";
-import type { TLispInterpreter, TLispValue } from "./types.ts";
-import { createNil, createNumber, createString } from "./values.ts";
+import { defineDocumentedBuiltin } from "./documented-builtin.ts";
+import type { TLispFunctionImpl, TLispInterpreter, TLispValue } from "./types.ts";
+import { createList, createNil, createNumber, createString } from "./values.ts";
 
 export interface StandaloneSysOptions {
   allowProcess?: boolean;
   allowShell?: boolean;
   exit?: (code: number) => never | void;
   env?: NodeJS.ProcessEnv;
+  /**
+   * The arguments of the program, one string a word of the command line. `(command-line-args)`
+   * gives them as a list of strings.
+   */
+  argv?: string[];
 }
 
 const evalError = (message: string, details?: Record<string, unknown>): AppError => ({
@@ -43,6 +49,7 @@ export function registerSysPrimitives(interpreter: TLispInterpreter, options: St
   const allowShell = options.allowShell ?? false;
   const env = options.env ?? process.env;
   const exitFn = options.exit ?? ((code: number) => process.exit(code));
+  const argv = options.argv ?? [];
 
   interpreter.defineBuiltin("getenv", (args: TLispValue[]) => {
     if (args.length !== 1) return Either.left(evalError("getenv requires exactly 1 argument", { actual: args.length }));
@@ -56,6 +63,16 @@ export function registerSysPrimitives(interpreter: TLispInterpreter, options: St
     if (args.length !== 0) return Either.left(evalError("current-time requires 0 arguments", { actual: args.length }));
     return Either.right(createNumber(Date.now()));
   });
+
+  defineDocumentedBuiltin(
+    interpreter,
+    "command-line-args",
+    (args: TLispValue[]) => {
+      if (args.length !== 0) return Either.left(evalError("command-line-args requires 0 arguments", { actual: args.length }));
+      return Either.right(createList(argv.map((word) => createString(word))));
+    },
+    "Return the arguments of the program as a list of strings, unparsed. Under tlisp they are the words that follow the name of the script on the command line, or the expression of -e; in the REPL the list is empty. Parsing flags is the work of the script.",
+  );
 
   interpreter.defineBuiltin("exit", (args: TLispValue[]) => {
     if (!allowProcess) return Either.left(evalError("exit process access is disabled"));

@@ -7,8 +7,13 @@
 import * as fs from "fs";
 import { normalize } from "node:path";
 import { TLispInterpreterImpl } from "../tlisp/interpreter.ts";
+import { loadTlispLibrary } from "../tlisp/library.ts";
 import { FileSystemImpl } from "../core/filesystem.ts";
+import { faceSpansOf } from "../syntax/faces.ts";
+import { languageSpansOf } from "../syntax/highlight-buffer.ts";
+import { languagesOf } from "../core/contracts/buffer.ts";
 import { createEditorAPI } from "./tlisp-api.ts";
+import { docstringOf } from "./api/documentation.ts";
 import type { EditorAPIContext } from "./runtime/editor-api-context.ts";
 import type { TerminalManager } from "../core/terminal-manager.ts"; // #201: terminal-mode state injection
 import { createEditorRuntimeCaches } from "./runtime/caches.ts";
@@ -38,14 +43,13 @@ const HIGHLIGHT_RECOMPUTE_VIEWPORT_LINES = 50;
  * cannot carry a declaration form, so command-hood for them is decided by
  * this set (consulted wherever `fn.interactive` is). A set — not mutating
  * the registered values — because registration order varies (tab-ops lands
- * ~1,600 lines after the main API loop). Includes three names where a TS
- * builtin SHADOWS a `(interactive)`-declaring defun (apropos-documentation,
- * split-window-below/right): the table collects the visible global — the
- * builtin — so the defun's marker never reaches the entry.
+ * ~1,600 lines after the main API loop). Includes two names where a TS
+ * builtin SHADOWS a `(interactive)`-declaring defun (split-window-below/right):
+ * the table collects the visible global — the builtin — so the defun's marker
+ * never reaches the entry (#419 has the record).
  * Key dispatch is unaffected — this list only decides M-x membership.
  */
 const TS_COMMAND_NAMES: ReadonlySet<string> = new Set([
-  "apropos-documentation",
   "editor-quit",
   "line-first-non-blank",
   "line-last-column",
@@ -88,6 +92,7 @@ import { LSPClient } from "../lsp/client.ts";
 import { createWindowOps } from "./api/window-ops.ts";
 import { createTabOps } from "./api/tab-ops.ts";
 import { createDescribeOps } from "./api/describe-ops.ts";
+import { readInfoFile, readInfoText } from "./api/info-nodes.ts";
 import { formatManPage } from "./man/manpage.ts";
 import { log } from "../utils/logger.ts";
 import { KeymapSync } from "./keymap-sync.ts";
@@ -105,6 +110,7 @@ import {
 import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader } from "../tlisp/module-loader.ts";
+import { createSourceRevision, type SourceRevision } from "../tlisp/source-identity.ts";
 import type { ModuleExportRecord } from "../tlisp/module-registry.ts";
 import { createWhichKeyState, DEFAULT_WHICH_KEY_TIMEOUT, type WhichKeyHandle } from "./utils/which-key-state.ts";
 import type { EditorModel, Msg, Cmd, EditorRuntime } from "./functional/index.ts";
@@ -127,6 +133,21 @@ export const TLISP_CORE_DIR = fs.existsSync(`${import.meta.dir}/../tlisp/core`)
   ? normalize(`${import.meta.dir}/../tlisp/core`)
   : `${import.meta.dir}/core`;
 export const DOCS_TMAX_DIR = resolveDocsTmaxDir(import.meta.dir);
+
+/** The path of a source as the page of a function writes it (RFC-052, 6.1): from the folder that holds
+ *  the modules of the editor when the path is under it — `commands/describe.tlisp`, the same from a
+ *  source tree and from the binary — and as it is otherwise. */
+export const sourceDisplayPath = (location: string): string =>
+  location.startsWith(`${TLISP_CORE_DIR}/`) ? location.slice(TLISP_CORE_DIR.length + 1) : location;
+
+/** The revision of a file that was read and evaluated (the bindings of the editor, its init file):
+ *  the exact text, with the identity of where it came from, so that a function it defines can say
+ *  which file holds it (RFC-052, 6.1). The text is named as the page of the help writes its path. */
+export const fileRevision = (path: string, content: string): SourceRevision =>
+  createSourceRevision(
+    { module: sourceDisplayPath(path), origin: path.startsWith(`${TLISP_CORE_DIR}/`) ? "core" : "user", location: path },
+    content,
+  );
 
 /**
  * #332: the docs corpus directory. The COMPILED binary short-circuits
@@ -153,6 +174,9 @@ export function resolveDocsTmaxDir(fromDir: string): string {
 export type { KeyMapping } from "./key-resolution.ts";
 export { resolveMapping } from "./key-resolution.ts";
 import type { KeyMapping } from "./key-resolution.ts";
+import { keyTableAnswer, keyTableOtherModes, handlerKeyName, isPressKeyName, pressKeyNames } from "./key-resolution.ts";
+import { NAMED_KEY_SEQUENCES, tokenizeTerminalInput as tokenizeTerminalKeys } from "../core/terminal.ts";
+import { ESCAPE_SEQUENCES, tokenizeTerminalInput as tokenizeClientKeys } from "../frontend/render/input.ts";
 import { indentRulesByBuffer } from "./api/indent-ops.ts";
 
 /**
@@ -165,6 +189,19 @@ const SINGLE_OWNER = "editor";
 /**
  * Core editor implementation
  */
+/**
+ * SPEC-421: the selection of the visual mode as a frame carries it — a copy, or nothing when the
+ * editor holds none. The state never hands out the selection the editor keeps: a reader could move it.
+ */
+function selectionForFrame(
+  selection: { mode: "char" | "line" | "block"; start: { line: number; column: number }; end: { line: number; column: number } } | null,
+): EditorState["visualSelection"] {
+  return selection ? { mode: selection.mode, start: { ...selection.start }, end: { ...selection.end } } : undefined;
+}
+/** The two spellings of the sequence the terminal sends for Shift-Tab (SPEC-110): the handler names it S-TAB. */
+const SHIFT_TAB_SEQUENCES: readonly string[] = ["\x1b[Z", "[Z"];
+
+
 export class Editor {
   private model: EditorModel;
   // #201 (BUG-84): the EditorAPIContext this editor created — getEditorState
@@ -183,7 +220,7 @@ export class Editor {
   private cachedTerminalId: string | undefined;
 
   /** #201: the active shell-mode terminal id (shell.tlisp's exported getter —
-   *  boundp is not a builtin, so the defvar can't be read inline from TS). */
+   *  boundp was not a builtin at #201, so TS does not read the defvar inline). */
   private activeTerminalId(): string | undefined {
     if (this.model.mode !== "terminal") {
       this.cachedTerminalId = undefined;
@@ -223,6 +260,20 @@ export class Editor {
     return this.interpreter;
   }
   private keyMappings: Map<string, KeyMapping[]>;
+  /** The names a press of one key can carry (#448); made once by the editor, after its handler is wrapped. */
+  private keyNames: () => ReadonlySet<string> = () => new Set();
+  /** The name the handler gives to the one key a front-end delivers for RAW, undefined when none
+   *  delivers one key with nothing pending (the tokenizers of the terminal and of the client). */
+  private deliveredName(raw: string): string | undefined {
+    const terminal = tokenizeTerminalKeys(raw);
+    if (terminal.length === 1) return this.normalizeKey(terminal[0]!);
+    const client = tokenizeClientKeys(raw);
+    return client.keys.length === 1 && client.pending === "" ? this.normalizeKey(client.keys[0]!) : undefined;
+  }
+  /** The one name of a key on a help page (#448; `handlerKeyName`): undefined when no press gives it. */
+  private keyName(key: string): string | undefined {
+    return handlerKeyName(key, (raw) => this.normalizeKey(raw), this.keyNames(), (raw) => this.deliveredName(raw));
+  }
   private running: boolean = false;
   private coreBindingsLoaded: boolean = false;
   // Notified after handleKey mutates editor state (e.g. socket-driven
@@ -357,6 +408,9 @@ export class Editor {
     editorLog.info('Creating T-Lisp interpreter', { correlationId: initId });
     this.interpreter = new TLispInterpreterImpl();
     editorLog.debug('T-Lisp interpreter created', { correlationId: initId });
+    // The library of T-Lisp (written in T-Lisp), in the environment of the builtins. It is loaded before
+    // any name of the editor API is bound: a top-level form of the library cannot call one.
+    loadTlispLibrary(this.interpreter);
 
     this.interpreter.setModuleLoader(createModuleLoader(this.interpreter, {
       coreRoot: TLISP_CORE_DIR,
@@ -417,7 +471,8 @@ export class Editor {
     // each load call so the path computation stays with the Editor.
     this.bindingRuntime = new BindingRuntime({
       filesystem: this.filesystem,
-      evalCode: (code) => this.interpreter.execute(code),
+      // a file that was read is evaluated under its own revision: a function it defines names that file
+      evalCode: (code, path) => this.interpreter.execute(code, undefined, path === undefined ? undefined : fileRevision(path, code)),
       setCoreBindingsLoaded: (v) => { this.coreBindingsLoaded = v; },
       getCoreBindingsLoaded: () => this.coreBindingsLoaded,
       onCoreBindingsLoaded: () => { this.executeCommand("(editor/modes/line-numbers/global-line-numbers-mode t)"); },
@@ -487,6 +542,11 @@ export class Editor {
         // of showing the previously opened file (fikra modeline, codex
         // r25-r31). Content swaps (same buffer, immutable rebuild) keep it.
         if (v && bufferName && bufferName !== previousName) {
+          // SPEC-420: another buffer is in the window now (observability-buffer and
+          // buffer-switch come through here): its view starts at its first line and
+          // its first column. A content swap keeps its scroll. The cursor is not
+          // touched.
+          editor.viewToOrigin();
           const targetFilename = editor.bufferMetadata.get(bufferName)?.filename;
           if ((targetFilename ?? undefined) !== (editor.model.currentFilename ?? undefined)) {
             editor.applyUpdate({ type: "SetCurrentFilename", filename: targetFilename });
@@ -855,6 +915,34 @@ export class Editor {
       }
     });
 
+    // #445 (RFC-054, 3.2): the two facts of the table that `key-binding-resolve` (keymaps.tlisp)
+    // and the page of the mode need. The one function of T-Lisp is what the normal handler and
+    // the page ask; these answer what the table says, and decide nothing.
+    defineRaw("key-table-lookup", (args) => {
+      if (args.length !== 2 || args[0]?.type !== "string" || args[1]?.type !== "string") {
+        throw new Error("key-table-lookup requires a key and a major mode, both strings");
+      }
+      const answer = keyTableAnswer(this.keyMappings, args[0].value as string, args[1].value as string);
+      return createHashmap([
+        ["own", answer.own === undefined ? createNil() : createString(answer.own)],
+        ["binding", answer.binding === undefined ? createNil() : createString(answer.binding)],
+        ["prefix", createBoolean(answer.prefix)],
+      ]);
+    });
+
+    // #445 (RFC-054, 3.1; the decision of the user: one count, v shows them): the rows of the
+    // table whose major mode is another one, each (key command major-mode).
+    defineRaw("key-table-other-modes", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("key-table-other-modes requires one argument: the major mode, a string");
+      }
+      // #448: each key spelled as the handler names it; a row whose key no press gives is not on the list
+      return createList(keyTableOtherModes(this.keyMappings, args[0].value as string).flatMap((row) => {
+        const key = this.keyName(row[0]);
+        return key === undefined ? [] : [createList([createString(key), createString(row[1]), createString(row[2])])];
+      }));
+    });
+
     // Add command execution function
     defineRaw("execute-command", (args) => {
       if (args.length !== 1) {
@@ -870,58 +958,26 @@ export class Editor {
       return this.executeCommand(command) as TLispValue;
     });
 
-    // Add describe-key function (US-1.11.1)
+    // Add describe-key function (US-1.11.1).
+    // RFC-052 section 7 (defect D7): the old primitive answered one fixed
+    // sentence for every key. Its fourth slot is now the docstring of the
+    // command the key runs, as `describe-key-data` resolves it. The list of
+    // four is kept: programs read it under this name today, and the command
+    // of T-Lisp of the same name is reached by its module name only (the
+    // function of TypeScript is found first; the class of #419).
     defineRaw("describe-key", (args) => {
-      if (args.length < 1 || args.length > 2) {
-        throw new Error("describe-key requires 1 or 2 arguments: key, optional mode");
+      const data = this.interpreter.builtinsEnv.lookup("describe-key-data");
+      if (!data || data.type !== "function") {
+        throw new Error("describe-key-data is not registered");
       }
-
-      const keyArg = args[0]!;
-      const modeArg = args[1];
-
-      if (!keyArg || keyArg.type !== "string") {
-        throw new Error("describe-key requires a string key");
+      const answer = (data.value as TLispFunctionImpl)(args);
+      if (Either.isLeft(answer)) {
+        throw new Error(answer.left.message);
       }
-
-      const key = keyArg.value as string;
-      let mode: "normal" | "insert" | "visual" | "command" | "mx" | "replace" | "terminal" | undefined;
-
-      if (modeArg) {
-        if (modeArg.type !== "string") {
-          throw new Error("describe-key mode must be a string");
-        }
-        const modeStr = modeArg.value as string;
-        if (!["normal", "insert", "visual", "command", "mx", "terminal"].includes(modeStr)) {
-          throw new Error(`Invalid mode: ${modeStr}`);
-        }
-        mode = modeStr as "normal" | "insert" | "visual" | "command" | "mx" | "replace" | "terminal";
-      } else {
-        // Use current mode if not specified
-        mode = this.getMode() as "normal" | "insert" | "visual" | "command" | "mx" | "replace" | "terminal";
-      }
-
-      const mappings = this.keyMappings.get(key);
-      if (!mappings || mappings.length === 0) {
-        return createNil(); // Key is unbound
-      }
-
-      // Find the specific mode binding
-      let mapping = mappings.find(m => m.mode === mode);
-      if (!mapping && mode) {
-        // Try to find a binding without a mode (global binding)
-        mapping = mappings.find(m => !m.mode);
-      }
-      if (!mapping) {
-        mapping = mappings[0]!; // Fall back to first binding
-      }
-
-      // Return structured information: [command, key, mode, documentation]
-      return createList([
-        createString(mapping.command),
-        createString(key),
-        createString(mapping.mode || mode || "all"),
-        createString("No documentation available") // TODO: Implement function documentation lookup
-      ]);
+      if (answer.right.type === "nil") return createNil(); // the key is unbound
+      const fields = answer.right.value as Map<string, TLispValue>;
+      const slot = (name: string): TLispValue => fields.get(name) ?? createString("");
+      return createList([slot("command"), slot("key"), slot("mode"), slot("docstring")]);
     });
 
     // Add describe-key-prompt function (US-1.11.1)
@@ -1104,8 +1160,11 @@ export class Editor {
             for (const [key, mappings] of this.keyMappings) {
               for (const mapping of mappings) {
                 if (mapping.command === name) {
+                  // #448: the key spelled as the handler names it, each once; a key no press gives is left out
+                  const named = this.keyName(key);
+                  if (named === undefined) continue;
                   const modeStr = mapping.mode ? ` (${mapping.mode})` : "";
-                  bindings.push(`${key}${modeStr}`);
+                  if (!bindings.includes(`${named}${modeStr}`)) bindings.push(`${named}${modeStr}`);
                 }
               }
             }
@@ -1151,22 +1210,25 @@ export class Editor {
       return createString("waiting for search pattern");
     });
 
-    // SPEC-107 (#174): apropos-documentation — search the BODIES of docstrings
-    // (not names) for a regex; the "I think there's a command that does X" tool.
-    // Returns (name type docstring) for each function whose docstring matches.
-    // Mirrors apropos-command's enumeration; variables lack docstrings in tmax
-    // today, so only function docstrings are searched.
-    defineRaw("apropos-documentation", (args) => {
+    // SPEC-107 (#174): apropos-documentation-search — search the BODIES of
+    // docstrings (not names) for a regex; the "I think there's a command that
+    // does X" tool. Returns (name type docstring) for each function whose
+    // docstring matches. Mirrors apropos-command's enumeration; variables lack
+    // docstrings in tmax today, so only function docstrings are searched.
+    // The name is its own (RFC-052 section 7, defect D11): under the name of
+    // the command `apropos-documentation` a call inside its module reached the
+    // command, which takes no argument, before this primitive.
+    defineRaw("apropos-documentation-search", (args) => {
       if (args.length !== 1) {
-        throw new Error("apropos-documentation requires exactly 1 argument: pattern");
+        throw new Error("apropos-documentation-search requires exactly 1 argument: pattern");
       }
       const patternArg = args[0];
       if (!patternArg || patternArg.type !== "string") {
-        throw new Error("apropos-documentation requires a string pattern");
+        throw new Error("apropos-documentation-search requires a string pattern");
       }
       const pattern = (patternArg.value as string);
       // ReDoS hygiene: cap pattern length (same rationale as apropos-command).
-      if (pattern.length > 500) throw new Error("apropos-documentation pattern too long (max 500 chars)");
+      if (pattern.length > 500) throw new Error("apropos-documentation-search pattern too long (max 500 chars)");
 
       const matching: TLispValue[] = [];
       const seen = new Set<string>();
@@ -1286,7 +1348,8 @@ export class Editor {
         const lineResult = buf.getLine(i);
         if (!lineResult || (lineResult as any)._tag !== "Right") continue;
         const line = (lineResult as any).right as string;
-        const re = /\[([a-zA-Z][-a-zA-Z0-9]*)\]/g;
+        // a name of several modules is one name (stagehand/status/stagehand-status): the slash is part of it
+        const re = /\[([a-zA-Z][-a-zA-Z0-9/]*)\]/g;
         let m;
         while ((m = re.exec(line)) !== null) {
           refs.push(createList([
@@ -1302,9 +1365,43 @@ export class Editor {
     // Register it as a recognized key so key-bind works for help-prev-ref.
     const origNormalizeKey = this.normalizeKey.bind(this);
     this.normalizeKey = (key: string): string => {
-      if (key === "\x1b[Z" || key === "[Z") return "S-TAB";
+      if (SHIFT_TAB_SEQUENCES.includes(key)) return "S-TAB";
       return origNormalizeKey(key);
     };
+
+    // #448 (RFC-054, R6): ONE spelling for each key on a help page — the name the key handler
+    // gives it. The names a press can carry are derived from the handler above and from the two
+    // tokenizers of the front-ends, and are made once. An escape sequence no table names is
+    // recognized through the same tokenizers (`deliveredName`): their language is open.
+    // The one function (key-resolution.ts,
+    // `handlerKeyName`) is asked by the readers of a key on a page that SPEC-448 lists: the two primitives
+    // here, the rows of the table of the other modes, the bindings in the list of M-x and in apropos.
+    let pressNames: ReadonlySet<string> | undefined;
+    this.keyNames = () => (pressNames ??= pressKeyNames(
+      (raw) => this.normalizeKey(raw),
+      [
+        tokenizeTerminalKeys,
+        (input) => tokenizeClientKeys(input).keys,
+      ],
+      [
+        ...Object.keys(NAMED_KEY_SEQUENCES),
+        ...Object.keys(ESCAPE_SEQUENCES),
+        ...SHIFT_TAB_SEQUENCES,
+      ],
+    ));
+    defineRaw("key-handler-name", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("key-handler-name requires one argument: the key, a string");
+      }
+      const name = this.keyName(args[0].value as string);
+      return name === undefined ? createNil() : createString(name);
+    });
+    defineRaw("key-press-name-p", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("key-press-name-p requires one argument: the name of a key, a string");
+      }
+      return createBoolean(isPressKeyName(args[0].value as string, (raw) => this.normalizeKey(raw), this.keyNames(), (raw) => this.deliveredName(raw)));
+    });
 
     // SPEC-110 (#177): help-linkify — scan TEXT for known callable names and
     // wrap them in [name] markers so help-scan-references detects them.
@@ -1323,49 +1420,24 @@ export class Editor {
       let result = text;
       for (const name of names) {
         const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const re = new RegExp(`\\b${escaped}\\b(?!\\])`, "g");
+        // A name is whole when no ASCII letter, digit, underscore or hyphen touches it: one function
+        // name is not bracketed inside another (`read-from-string` in `json-read-from-string`,
+        // `split-window` in `split-window-below`).
+        const re = new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_\\]-])`, "g");
         result = result.replace(re, `[${name}]`);
       }
       return createString(result);
     });
 
     // SPEC-112 (#179): info-parse — parse a .info file into a hashmap of nodes.
-    // Each node: { name, next, prev, up, text }. Splits on \x1f; extracts
-    // Node:/Next:/Prev:/Up: from the header line (requires BOTH File: AND Node:).
+    // Each node: { name, next, prev, up, text }. The reading of the file is
+    // that of the reader of manuals (./api/info-nodes.ts), which the page of a
+    // special form shares (RFC-052, 6.5).
     defineRaw("info-parse", (args) => {
       if (args.length !== 1 || args[0]?.type !== "string") {
         throw new Error("info-parse requires 1 string argument: file-path");
       }
-      const filePath = args[0]!.value as string;
-      let content: string;
-      try { content = fs.readFileSync(filePath, "utf-8"); }
-      catch (e) { return createHashmap([]); }
-      const segments = content.split("\x1f");
-      const entries: [string, TLispValue][] = [];
-      for (let i = 1; i < segments.length; i++) {
-        const seg = segments[i]!;
-        const lines = seg.split("\n");
-        const headerLine = lines.find((l) => l.includes("File:") && l.includes("Node:"));
-        if (!headerLine) continue;
-        const extract = (field: string): string => {
-          const m = headerLine.match(new RegExp(field + ":\\s*([^,]+)"));
-          return m ? m[1]!.trim() : "";
-        };
-        const name = extract("Node");
-        const next = extract("Next");
-        const prev = extract("Prev");
-        const up = extract("Up");
-        const headerIdx = lines.indexOf(headerLine);
-        const text = lines.slice(headerIdx + 1).join("\n").replace(/^\n+/, "").trimEnd();
-        entries.push([name, createHashmap([
-          ["name", createString(name)],
-          ["next", createString(next)],
-          ["prev", createString(prev)],
-          ["up", createString(up)],
-          ["text", createString(text)],
-        ])]);
-      }
-      return createHashmap(entries);
+      return readInfoFile(args[0]!.value as string);
     });
 
     // SPEC-112 (#179): info-parse-links — extract menu items and *Note
@@ -1595,12 +1667,17 @@ export class Editor {
       // argument the full table is returned (used by describe-function,
       // which must show all).
       const interactiveOnly = args.length === 1 && args[0]?.type === "boolean" && (args[0].value as boolean);
+      // #448: each key spelled as the handler names it (the annotation of the list writes the first),
+      // each once; a key no press gives is left out
       const bindingsByCommand = new Map<string, string[]>();
       for (const [key, mappings] of this.keyMappings) {
         for (const mapping of mappings) {
           const match = mapping.command.match(/^\(([^\s()]+)\)$/);
           if (!match?.[1]) continue;
-          bindingsByCommand.set(match[1], [...(bindingsByCommand.get(match[1]) ?? []), key]);
+          const named = this.keyName(key);
+          if (named === undefined) continue;
+          const sofar = bindingsByCommand.get(match[1]) ?? [];
+          if (!sofar.includes(named)) bindingsByCommand.set(match[1], [...sofar, named]);
         }
       }
       // A callable is an M-x command candidate iff it declared interactive
@@ -1615,7 +1692,10 @@ export class Editor {
         if (isCommand(name, fn)) commandNames.add(name);
         const entry: [string, TLispValue][] = [
           ["name", createString(name)],
-          ["documentation", createString((fn.docstring ?? "").split("\n")[0] ?? "")],
+          // RFC-052, 6.6: the docstring of the function, else the description of the hand-written table (the
+          // precedence of the page). The first line only; an empty string when there is neither: the list
+          // has no placeholder.
+          ["documentation", createString((docstringOf(name, fn.docstring) ?? "").split("\n")[0] ?? "")],
           ["bindings", createList((bindingsByCommand.get(name) ?? []).map(key => createString(key)))],
           // #249: expose the declaration so the T-Lisp side can filter or
           // annotate without re-deriving identity.
@@ -2201,10 +2281,27 @@ export class Editor {
         const r = this.resolveCallable(n);
         return r ? { value: r.value, moduleName: r.moduleName } : undefined;
       },
+      // The function a page of the help describes (RFC-052, 6.1; decision 8): what the callable
+      // resolver finds, and then a function that only its module defines and does not export, when
+      // one loaded module defines it. A key and M-x do not reach the second step: they run the first.
+      resolveDefined: (n) => {
+        const r = this.resolveCallable(n);
+        if (r) return { value: r.value, moduleName: r.moduleName };
+        const defining = this.interpreter.moduleRegistry.listModules().filter((record) =>
+          record.state === "loaded" && !record.exports.has(n) && record.env.bindings.get(n)?.type === "function");
+        const record = defining.length === 1 ? defining[0] : undefined;
+        return record ? { value: record.env.bindings.get(n)!, moduleName: record.name } : undefined;
+      },
+      displayPath: sourceDisplayPath,
       collectVisibleGlobalBindings: () => this.collectVisibleGlobalBindings(),
       globalEnv: this.interpreter.globalEnv,
       getMode: () => this.model.mode,
       getCurrentMajorMode: () => this.getCurrentMajorMode(),
+      // only the modules that finished loading: a module that failed may have defined some of its
+      // variables before it failed, and those do not belong to a loaded module (SPEC-425, 3.2)
+      listModules: () => this.interpreter.moduleRegistry.listModules().filter((record) => record.state === "loaded"),
+      // the compiled manuals are in the folder of the corpus, NAME.info: what helpgrep-docs-dir answers
+      manualText: (manual) => readInfoText(`${DOCS_TMAX_DIR}/${manual}.info`),
     });
     for (const [name, fn] of describeOps) {
       this.interpreter.defineBuiltin(name, fn);
@@ -2220,7 +2317,14 @@ export class Editor {
         return this.model.currentBuffer;
       },
       (tab) => {
+        // SPEC-420: the buffer in the window before the switch, by name; the
+        // tab's buffer is named by its record (its instance can be stale).
+        const shownBefore = this.findBufferName(this.model.currentBuffer);
         this.applyUpdate({ type: "SetCurrentBuffer", buffer: tab.buffer });
+        // SPEC-420: the buffer of another tab is another buffer in the
+        // window: its view starts at its first line. A tab that holds the
+        // buffer already in the window keeps its scroll.
+        if (shownBefore !== (tab.bufferName ?? tab.label)) this.viewToOrigin();
         this.applyUpdate({ type: "SetCurrentFilename", filename: tab.label });
         // Keep the focused window record bound to the tab's buffer (#262
         // record-sync invariant) — a later focus round-trip would otherwise
@@ -3077,6 +3181,10 @@ export class Editor {
       // #260: the layout tree starts as the single leaf.
       this.applyUpdate({ type: "SetWindowLayout", layout: { kind: "leaf", windowId: "window-main" } });
     } else {
+      // SPEC-420: another buffer is in the window (a buffer made anew is
+      // another buffer under a name already in use too). Its view starts at
+      // its first line and its first column; the record of the window takes it.
+      this.viewToOrigin();
       // Update current window's buffer
       const currentWindow = this.model.windows[this.model.currentWindowIndex ?? 0];
       if (currentWindow) {
@@ -3568,6 +3676,16 @@ export class Editor {
     return {
       ...base,
       cursorFocus: this.model.cursorFocus ?? 'buffer',
+      // SPEC-423: the ranges of the buffer marked with a face, as spans for a frame.
+      faceSpans: faceSpansOf(base.currentBuffer),
+      // SPEC-421: the selection of the visual mode, for a frame: only while the mode is visual,
+      // and as a copy (the state must not hand out the live selection).
+      visualSelection: base.mode === "visual" ? selectionForFrame(this.getSelection()) : undefined,
+      // SPEC-423, piece 2: the lines the buffer declares in a language.
+      bufferLanguages: languagesOf(base.currentBuffer),
+      // SPEC-423, piece 2: the tokens of those lines, made here where the whole buffer is (a client
+      // receives only the rows of its window and tokenizes none).
+      languageSpans: languageSpansOf(base.currentBuffer),
       currentMajorMode: modeState.majorMode,
       activeMinorModes: [...modeState.activeMinorModes],
       activeMinorModeLighters: modeState.activeMinorModes
@@ -3903,6 +4021,9 @@ export class Editor {
    */
   killBuffer(name: string): string | null {
     if (!this.buffers.has(name)) return null;
+    // SPEC-420: the buffer in the window before the kill, by name (records
+    // can hold stale TextBuffer instances).
+    const shownBefore = this.findBufferName(this.model.currentBuffer);
     // #334 audit r3: the killed buffer's mode state dies with it (keyed by
     // its filename, else its name) — no stale state for a future buffer
     // that reuses the key.
@@ -3920,6 +4041,10 @@ export class Editor {
       const buf = this.buffers.get(survivor);
       if (buf) {
         this.applyUpdate({ type: "SetCurrentBuffer", buffer: buf });
+        // SPEC-420: the survivor is another buffer in the window: its view
+        // starts at its first line. A kill of a buffer that was not in the
+        // window, whose survivor is the buffer shown, scrolls nothing.
+        if (shownBefore !== survivor) this.viewToOrigin();
         const meta = this.bufferMetadata.get(survivor);
         if (meta?.filename) {
           this.applyUpdate({ type: "SetCurrentFilename", filename: meta.filename });
@@ -4036,6 +4161,8 @@ export class Editor {
   switchBufferSilent(name: string): string | null {
     const buffer = this.buffers.get(name);
     if (!buffer) return null;
+    // SPEC-420: the buffer in the window before the switch, by name.
+    const shownBefore = this.findBufferName(this.model.currentBuffer);
     if (this.model.tabs && this.model.tabs.length > 0) {
       const currentTabIndex = this.model.currentTabIndex ?? 0;
       const currentTab = this.model.tabs[currentTabIndex];
@@ -4057,8 +4184,33 @@ export class Editor {
       }
     }
     this.applyUpdate({ type: "SetCurrentBuffer", buffer });
+    // SPEC-420: another buffer is in the window: its view starts at its first
+    // line. The rotation may name the buffer already in the window (one
+    // buffer, or a full turn): its scroll stays.
+    if (shownBefore !== name) this.viewToOrigin();
     this.applyUpdate({ type: "SetCurrentFilename", filename: this.bufferMetadata.get(name)?.filename });
     return name;
+  }
+
+  /**
+   * SPEC-420: another buffer is in the focused window. The top and the left
+   * of the view belong to the buffer that was shown before (they are what its
+   * keys and its commands left), and every renderer puts the cursor's line at
+   * the top when the cursor is above the top it holds: kept, the next buffer
+   * shows the cursor on its first row and the page follows each `j` and `k`.
+   * So the buffer shown now starts at its first line and its first column.
+   * The cursor is not touched: each door keeps or resets it as it did.
+   *
+   * A caller that can be asked for the buffer already in the window compares
+   * the names (before and after) and calls this only for another buffer: the
+   * scroll of a buffer is never lost by a switch that changes nothing.
+   *
+   * Only the model is written. The record of the focused window is older than
+   * the model by design (it is written when the focus leaves, and a workspace
+   * is written from the model for that window: `serializeWorkspace`).
+   */
+  private viewToOrigin(): void {
+    this.applyUpdate({ type: "SetViewport", top: 0, left: 0 });
   }
 
   /**

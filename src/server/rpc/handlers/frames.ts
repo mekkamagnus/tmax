@@ -22,6 +22,9 @@ import type {
 import { editorStateToJson, renderHeightForTerminalSize, withTransientRevision, markTransientServed } from "../../serialize.ts";
 import { captureFrame } from "../../../render/capture-frame.ts";
 import { ansiLinesToHtmlDocument } from "../../../render/ansi-to-html.ts";
+import { RpcError } from "../router.ts";
+import { checkCaptureSize } from "../../../core/capture-size.ts";
+import { captureMeta } from "../../../render/capture-meta.ts";
 
 /** Pure reducer for client frame events (issue #23). Takes a frame's current
  *  state + the event + params + a `now` timestamp (injected for testability)
@@ -95,19 +98,18 @@ export function createFramesHandlers(ctx: ServerContext): {
   const capture = (params: CaptureParams): CaptureResult => {
     const format = params?.format ?? "ansi";
 
-    // Validate explicit dimensions if the caller provided them.
+    // Validate explicit dimensions if the caller provided them: the one
+    // function of the limits (SPEC-411 piece 1). This is the daemon's only
+    // check of the bounds: the router's guard checks only that a width and a
+    // height are numbers.
     const explicitWidth = params?.width;
     const explicitHeight = params?.height;
-    const isPositiveInt = (v: unknown): v is number =>
-      typeof v === "number" && Number.isInteger(v) && v > 0;
-    if (explicitWidth !== undefined && !isPositiveInt(explicitWidth)) {
-      throw new Error(
-        `capture: width must be a positive integer (got ${JSON.stringify(explicitWidth)})`,
-      );
-    }
-    if (explicitHeight !== undefined && !isPositiveInt(explicitHeight)) {
-      throw new Error(
-        `capture: height must be a positive integer (got ${JSON.stringify(explicitHeight)})`,
+    const sizeProblem = checkCaptureSize(explicitWidth, explicitHeight);
+    if (sizeProblem) {
+      throw new RpcError(
+        -32602,
+        `Invalid params: capture: ${sizeProblem.message}`,
+        { field: sizeProblem.dimension, expected: sizeProblem.expected },
       );
     }
 
@@ -132,10 +134,16 @@ export function createFramesHandlers(ctx: ServerContext): {
       ? ctx.frameToEditorState(frame)
       : ctx.editor.getEditorState();
 
+    // #411 piece 3: with `tabBar: true` the ask is the screen of the frame of the terminal
+    // client — and that is what this renders for every capture: the frame's state (named, or
+    // the active one) at the resolved capture size, the tab bar on row 0 by `renderTabBarAnsi`, the
+    // client's own function, under the client's rule of more than one tab. Measured on a live
+    // frame: the capture's row 0 is what the client writes, escape sequences included.
     const lines = captureFrame(state, width, height);
 
     if (format === "html") {
-      return { html: ansiLinesToHtmlDocument(lines, width), width, height };
+      // SPEC-411 piece 2: the page says what it is (buffer, version, commit, size, time).
+      return { html: ansiLinesToHtmlDocument(lines, captureMeta(state, width, height)), width, height };
     }
     return { lines, width, height };
   };

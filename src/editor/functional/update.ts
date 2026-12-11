@@ -129,7 +129,8 @@ export function update(model: EditorModel, msg: Msg): UpdateResult {
     case "SetGhostAnchor":
       return { model: patch(model, { ghostAnchor: { line: msg.line, column: msg.column } }), cmds: noCmds };
     case "SetSearchMatches":
-      return { model: patch(model, { searchMatches: msg.matches ? [...msg.matches] : undefined }), cmds: noCmds };
+      // SPEC-422: the ranges are cells of the buffer the search ran on: that buffer itself goes with them.
+      return { model: patch(model, { searchMatches: msg.matches ? [...msg.matches] : undefined, searchMatchesBuffer: model.currentBuffer ?? undefined }), cmds: noCmds };
     case "SetFoldRanges":
       return { model: patch(model, { foldRanges: new Map(msg.ranges) }), cmds: noCmds };
 

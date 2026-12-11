@@ -4,7 +4,7 @@
  * is composed declaratively through {@link registerContributions}:
  *
  * - AC7.1: the live `createEditorAPI()` inventory exactly equals the checked-in
- *   baseline (456 names — regenerated when features intentionally add APIs;
+ *   baseline (462 names — regenerated when features intentionally add APIs;
  *   asserted by `chore44-baseline-inventory` separately; here we assert count +
  *   a deterministic superset directly). A checked-in snapshot forces every API
  *   addition to surface as a reviewed diff in `api-names-static.txt`.
@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (456 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (462 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -75,8 +75,12 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // char-joins-before (the character scans of the editing layer).
     // #374: 453 -> 454 — file-canonical-path (the path the system says a
     // path names: realpath(3), which follows a link before `..`).
-    // #393 (piece 1a): 454 -> 456 — buffer-set-fixed-lines / buffer-fixed-lines (a half-fixed buffer).
-    expect(live.length).toBe(456);
+    // #423: 454 -> 457 — buffer-set-face / buffer-faces / buffer-face-clear (a face on a range of a buffer).
+    // #431: 457 -> 458 — search-incremental-active-p (is an incremental search in progress: the normal
+    // mode gives its keys to the search while it is).
+    // #423 piece 2: 458 -> 460 — buffer-set-languages / buffer-languages (the lines a buffer declares in a language).
+    // #393: fixed line primitives.
+    expect(live.length).toBe(462);
     expect(live).toEqual(expected);
   });
 

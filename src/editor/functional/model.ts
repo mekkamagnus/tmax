@@ -126,6 +126,9 @@ export interface EditorModel {
   readonly ghostAnchor?: { readonly line: number; readonly column: number };
   /** Current search match ranges (immutable array). */
   readonly searchMatches?: readonly Range[];
+  /** SPEC-422: the buffer the search matches are cells of — the one the search ran on. Compared
+   * as the buffer ITSELF, never by name: two buffers of two workspaces can carry one name. */
+  readonly searchMatchesBuffer?: TextBuffer;
   /** Collapsed fold ranges keyed by start line (immutable map). */
   readonly foldRanges?: ReadonlyMap<number, number>;
 
@@ -277,7 +280,11 @@ export function modelToEditorState(model: EditorModel): EditorState {
     flashSpans: model.flashSpans ? model.flashSpans.map(spans => [...spans]) : undefined,
     ghostText: model.ghostText,
     ghostAnchor: model.ghostAnchor,
-    searchMatches: model.searchMatches ? [...model.searchMatches] : undefined,
+    // SPEC-422: the matches are shown with the buffer they are cells of, and with no other. A
+    // buffer that is not known (no buffer shown, or none recorded) owns nothing.
+    searchMatches: model.currentBuffer && model.searchMatchesBuffer === model.currentBuffer && model.searchMatches
+      ? [...model.searchMatches]
+      : undefined,
     currentMajorMode: model.currentMajorMode,
     activeMinorModes: model.activeMinorModes ? [...model.activeMinorModes] : undefined,
     activeMinorModeLighters: model.activeMinorModeLighters ? [...model.activeMinorModeLighters] : undefined,
@@ -326,7 +333,10 @@ export function editorStateToModelPatch(external: EditorState): Partial<EditorMo
   if (external.flashSpans !== undefined) patch.flashSpans = external.flashSpans.map(spans => [...spans]);
   if (external.activeMinorModes !== undefined) patch.activeMinorModes = [...external.activeMinorModes];
   if (external.activeMinorModeLighters !== undefined) patch.activeMinorModeLighters = [...external.activeMinorModeLighters];
-  if (external.searchMatches !== undefined) patch.searchMatches = [...external.searchMatches];
+  if (external.searchMatches !== undefined) {
+    patch.searchMatches = [...external.searchMatches];
+    patch.searchMatchesBuffer = external.currentBuffer ?? undefined; // SPEC-422: cells of the buffer the state shows
+  }
   if (external.foldRanges !== undefined) patch.foldRanges = new Map(external.foldRanges);
   if (external.whichKeyBindings !== undefined) patch.whichKeyBindings = [...external.whichKeyBindings];
   if (external.lspDiagnostics !== undefined) patch.lspDiagnostics = [...external.lspDiagnostics];

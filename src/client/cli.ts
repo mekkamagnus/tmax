@@ -11,6 +11,8 @@ import { spawn } from 'child_process';
 import { readFileSync } from 'fs';
 import { TmaxClient, parseKeySequence, parseSingleKey } from './rpc-client.ts';
 import { defaultSocketPath } from '../core/socket-path.ts';
+import { captureSizeLimitsText, parseCaptureSize, type CaptureSize } from '../core/capture-size.ts';
+import { Either } from '../utils/task-either.ts';
 import { tuiSpawnTarget } from '../cli/exec-target.ts';
 
 /**
@@ -43,6 +45,8 @@ Options:
   --backtrace            Show the T-Lisp backtrace from the last error
   --capture              Capture current frame as ANSI (colors preserved)
   --capture-html         Capture current frame as standalone HTML
+  --size WIDTHxHEIGHT    Size of the capture (${captureSizeLimitsText()})
+  --tab-bar              With --capture or --capture-html: the tab bar on row 0 as the terminal client draws it
   --list-buffers         List all buffers
   --kill-buffer NAME     Kill specific buffer
   --insert TEXT          Insert text at cursor
@@ -107,6 +111,49 @@ Examples:
   let showBacktrace = args.includes('--backtrace');
   let captureAnsi = args.includes('--capture');
   let captureHtml = args.includes('--capture-html');
+  // --size WIDTHxHEIGHT, or --size=WIDTHxHEIGHT: the size of a capture
+  // (SPEC-411 piece 1). Refused here, before any connection: a wrong size
+  // sends no request. Given twice, it is refused: the first word must not win
+  // in silence over the second.
+  let captureSize: CaptureSize | undefined;
+  const sizeWords = args.flatMap((arg, i) =>
+    arg === '--size' ? [args[i + 1]] : arg.startsWith('--size=') ? [arg.slice('--size='.length)] : []);
+  if (sizeWords.length > 1) {
+    console.error(`Error: --size is given twice (${captureSizeLimitsText()})`);
+    process.exit(1);
+  }
+  if (sizeWords.length === 1 && !captureAnsi && !captureHtml) {
+    console.error('Error: --size is used with --capture or --capture-html');
+    process.exit(1);
+  }
+  if (sizeWords.length === 1) {
+    const sizeText = sizeWords[0];
+    const parsed: Either<string, CaptureSize> = (sizeText === undefined || sizeText === '')
+      ? Either.left(`a size is required (${captureSizeLimitsText()})`)
+      : parseCaptureSize(sizeText);
+    if (Either.isLeft(parsed)) {
+      console.error(`Error: --size: ${parsed.left}`);
+      process.exit(1);
+    }
+    captureSize = parsed.right;
+  }
+  // An unknown LONG flag on a capture command line is refused, not ignored: a
+  // mistyped --size would give the default 80x24 picture with no notice. The
+  // short options the client read before (-n, -c, -nw, -s) are not touched.
+  if (captureAnsi || captureHtml) {
+    const read = new Set(['-s', '--socket', '--capture', '--capture-html', '--size', '--frame', '--json', '--tab-bar']);
+    const unknown = args.find((arg) => arg.startsWith('--') && !arg.startsWith('--size=') && !read.has(arg));
+    if (unknown !== undefined) {
+      console.error(`Error: unknown flag '${unknown}' on a capture command line. Use --help for usage.`);
+      process.exit(1);
+    }
+  }
+  // #411 piece 3: --tab-bar goes with a capture only, and is refused before any connection.
+  const tabBarFlag = args.includes('--tab-bar');
+  if (tabBarFlag && !captureAnsi && !captureHtml) {
+    console.error('Error: --tab-bar requires --capture or --capture-html');
+    process.exit(1);
+  }
   let keyArg: string | undefined;
   let keysArg: string | undefined;
   let commandArg: string | undefined;
@@ -603,7 +650,17 @@ Examples:
     }
   } else if (captureAnsi || captureHtml) {
     const format = captureHtml ? 'html' : 'ansi';
-    const result = await client.sendRequest('capture', { format });
+    // The frame, the size and the tab bar go on the request only when they are asked for:
+    // without them the request carries the format only. A frame named with --frame is the
+    // frame captured (the active one otherwise); an explicit size overrides that frame's
+    // terminal size, and without a size its size is used, or 80 by 24 with no frame.
+    const params = {
+      format,
+      ...(frameTarget ? { frameId: frameTarget } : {}),
+      ...(captureSize ?? {}),
+      ...(tabBarFlag ? { tabBar: true } : {}),
+    };
+    const result = await client.sendRequest('capture', params);
     if (captureHtml) {
       process.stdout.write(result.html);
     } else {

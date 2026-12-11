@@ -9,6 +9,8 @@ import { createString, createList, createNil } from '../../tlisp/values';
 import { TLispValue, TLispInterpreter, TLispFunctionImpl } from '../../tlisp/types';
 import { Either } from '../../utils/task-either';
 import type { AppError } from '../../error/types';
+import { EVAL_DOCSTRING, EXPAND_MACRO_CALL_DOCSTRING, READ_FROM_STRING_DOCSTRING } from '../../tlisp/eval-ops';
+import { BOUNDP_DOCSTRING, FBOUNDP_DOCSTRING, INTERN_DOCSTRING, SYMBOL_FUNCTION_DOCSTRING, SYMBOL_VALUE_DOCSTRING } from '../../tlisp/symbol-ops';
 
 /**
  * Documentation entry for a function
@@ -272,6 +274,30 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     related: ['key-bind', 'key-unbind', 'key-bindings'],
     type: 'function'
   },
+  {
+    name: 'key-handler-name',
+    category: 'keymap',
+    signature: '(key-handler-name key)',
+    description: 'Give the one name of the key handler for KEY, as a help page spells it; nil when no press of one key gives KEY a name.',
+    examples: [
+      '(key-handler-name "RET") ; => "Enter"',
+      '(key-handler-name "gt") ; => nil'
+    ],
+    related: ['key-press-name-p', 'key-bindings', 'key-binding'],
+    type: 'function'
+  },
+  {
+    name: 'key-press-name-p',
+    category: 'keymap',
+    signature: '(key-press-name-p name)',
+    description: 'Answer t when a press of ONE key can be named NAME by the key handler; nil otherwise.',
+    examples: [
+      '(key-press-name-p "Enter") ; => t',
+      '(key-press-name-p "RET") ; => nil'
+    ],
+    related: ['key-handler-name', 'key-bindings', 'key-binding'],
+    type: 'function'
+  },
 
   // Guides
   {
@@ -458,6 +484,82 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     related: ['eval-expression', 'eval-last-sexp'],
     type: 'function'
   },
+  // ── Code as data (SPEC-435): three primitives of TypeScript ──────────
+  // Each carries its docstring on its function value; the description here is that same string.
+  {
+    name: 'eval',
+    category: 'eval',
+    signature: '(eval form)',
+    description: EVAL_DOCSTRING,
+    examples: ['(eval (read-from-string "(+ 1 2)"))'],
+    related: ['read-from-string', 'macroexpand-1', 'macroexpand', 'editor-eval-tlisp'],
+    type: 'function'
+  },
+  {
+    name: 'read-from-string',
+    category: 'eval',
+    signature: '(read-from-string string)',
+    description: READ_FROM_STRING_DOCSTRING,
+    examples: ['(read-from-string "(+ 1 2)")', '(eval (read-from-string "(+ 1 2)"))'],
+    related: ['eval', 'json-read-from-string'],
+    type: 'function'
+  },
+  {
+    name: 'expand-macro-call',
+    category: 'eval',
+    signature: '(expand-macro-call form)',
+    description: EXPAND_MACRO_CALL_DOCSTRING,
+    examples: ["(defmacro twice (x) `(progn ,x ,x))", "(expand-macro-call '(twice 1))  ; gives ((progn 1 1))"],
+    related: ['macroexpand-1', 'macroexpand'],
+    type: 'function'
+  },
+  // ── Symbols (SPEC-436): five primitives of TypeScript ────────────────
+  // Each carries its docstring on its function value; the description here is that same string.
+  {
+    name: 'intern',
+    category: 'eval',
+    signature: '(intern string)',
+    description: INTERN_DOCSTRING,
+    examples: ['(eq (intern "x") \'x)  ; gives t', '(eq (intern "x") (intern "x"))  ; gives t'],
+    related: ['gensym', 'boundp', 'symbol-value', 'symbol-function', 'symbol-name'],
+    type: 'function'
+  },
+  {
+    name: 'boundp',
+    category: 'eval',
+    signature: '(boundp symbol)',
+    description: BOUNDP_DOCSTRING,
+    examples: ['(boundp \'car)  ; gives t', '(boundp \'zz-no-such-name)  ; gives nil'],
+    related: ['fboundp', 'symbol-value', 'intern', 'gensym'],
+    type: 'function'
+  },
+  {
+    name: 'fboundp',
+    category: 'eval',
+    signature: '(fboundp symbol)',
+    description: FBOUNDP_DOCSTRING,
+    examples: ['(fboundp \'car)  ; gives t', '(fboundp \'if)  ; gives nil'],
+    related: ['boundp', 'symbol-function', 'intern', 'gensym'],
+    type: 'function'
+  },
+  {
+    name: 'symbol-value',
+    category: 'eval',
+    signature: '(symbol-value symbol)',
+    description: SYMBOL_VALUE_DOCSTRING,
+    examples: ['(symbol-value \'zz-no-such-name)  ; is an error', '(if (boundp \'zz-no-such-name) (symbol-value \'zz-no-such-name) nil)  ; gives nil'],
+    related: ['boundp', 'symbol-function', 'intern', 'gensym'],
+    type: 'function'
+  },
+  {
+    name: 'symbol-function',
+    category: 'eval',
+    signature: '(symbol-function symbol)',
+    description: SYMBOL_FUNCTION_DOCSTRING,
+    examples: ['(funcall (symbol-function \'car) (list 1 2))  ; gives 1', '(if (fboundp \'zz-no-such-name) (symbol-function \'zz-no-such-name) nil)  ; gives nil'],
+    related: ['fboundp', 'symbol-value', 'intern', 'gensym'],
+    type: 'function'
+  },
   // ── SPEC-080: transpose + word case ───────────────────────────────────
   {
     name: 'transpose-chars',
@@ -569,6 +671,143 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     examples: ['(balance-windows)'],
     related: ['split-window', 'window-resize-height', 'window-resize-width'],
     type: 'function'
+  },
+
+  // RFC-052, 6.6 (#429): the eleven commands of TypeScript that had no docstring. A primitive cannot
+  // carry one, so this table speaks for it: in the list of M-x and on the page of its name. Each
+  // sentence is proved by a row of test/unit/command-docstrings-429.test.ts.
+  {
+    name: 'line-first-non-blank',
+    category: 'cursor',
+    signature: '(line-first-non-blank)',
+    description: 'Move the cursor to the first non-blank character of the current line. Takes no argument.',
+    examples: [
+      '(line-first-non-blank)'
+    ],
+    related: ['line-last-column', 'line-first-column'],
+    type: 'function'
+  },
+  {
+    name: 'line-last-column',
+    category: 'cursor',
+    signature: '(line-last-column)',
+    description: 'Move the cursor to the last non-blank character of the current line; to column 0 on a line that has none. Takes no argument.',
+    examples: [
+      '(line-last-column)'
+    ],
+    related: ['line-first-non-blank', 'line-first-column'],
+    type: 'function'
+  },
+  {
+    name: 'undo',
+    category: 'editing',
+    signature: '(undo)',
+    description: 'Undo the last edit: put the buffer back as it was before that edit and the cursor where it was before it. Each call steps one edit further back; at the oldest change the status line says "Already at oldest change". Takes no argument.',
+    examples: [
+      '(undo)'
+    ],
+    related: ['redo', 'undo-history-count'],
+    type: 'function'
+  },
+  {
+    name: 'redo',
+    category: 'editing',
+    signature: '(redo)',
+    description: 'Redo the edit that was undone last: put the buffer back as it was after that edit and the cursor where it was after it. Each call steps one edit further; when there is nothing to redo the status line says "Already at newest change". Takes no argument.',
+    examples: [
+      '(redo)'
+    ],
+    related: ['undo', 'undo-history-count'],
+    type: 'function'
+  },
+  {
+    name: 'search-next',
+    category: 'search',
+    signature: '(search-next)',
+    description: 'Repeat the last search with the same pattern, forwards when the last search was forward and backwards when it was backward. An error when there was no search yet. Takes no argument.',
+    examples: [
+      '(search-next)'
+    ],
+    related: ['search-previous', 'search-forward', 'search-backward'],
+    type: 'function'
+  },
+  {
+    name: 'search-previous',
+    category: 'search',
+    signature: '(search-previous)',
+    description: 'Repeat the last search with the same pattern, backwards when the last search was forward and forwards when it was backward. An error when there was no search yet. Takes no argument.',
+    examples: [
+      '(search-previous)'
+    ],
+    related: ['search-next', 'search-forward', 'search-backward'],
+    type: 'function'
+  },
+  {
+    name: 'word-under-cursor-next',
+    category: 'search',
+    signature: '(word-under-cursor-next)',
+    description: 'Search forward, as plain text, for the word under the cursor: the first occurrence after the cursor, wrapping at the end of the buffer. The word becomes the pattern of search-next and search-previous. An error when the cursor is not on a word. Takes no argument.',
+    examples: [
+      '(word-under-cursor-next)'
+    ],
+    related: ['word-under-cursor-previous', 'search-next'],
+    type: 'function'
+  },
+  {
+    name: 'word-under-cursor-previous',
+    category: 'search',
+    signature: '(word-under-cursor-previous)',
+    description: 'Search backward, as plain text, for the word under the cursor: the nearest occurrence before it (on the line of the cursor, an occurrence that begins in the column just left of the cursor is passed over), wrapping at the start of the buffer. The word becomes the pattern of search-next and search-previous. An error when the cursor is not on a word. Takes no argument.',
+    examples: [
+      '(word-under-cursor-previous)'
+    ],
+    related: ['word-under-cursor-next', 'search-previous'],
+    type: 'function'
+  },
+  // #431: a predicate of the search (not a command, so not in the list of M-x); its page shows this line.
+  {
+    name: 'search-incremental-active-p',
+    category: 'search',
+    signature: '(search-incremental-active-p)',
+    description: 'Answer t while an incremental search is in progress, from search-incremental-start until search-incremental-finish or search-incremental-cancel, and nil before and after. Takes no argument.',
+    examples: [
+      '(search-incremental-active-p)'
+    ],
+    related: ['search-incremental-start', 'search-incremental-finish', 'search-incremental-cancel'],
+    type: 'function'
+  },
+  {
+    name: 'tab-next',
+    category: 'editor',
+    signature: '(tab-next)',
+    description: 'Switch to the tab after the current one; after the last tab, the first. Does nothing when the editor has no tab.',
+    examples: [
+      '(tab-next)'
+    ],
+    related: ['tab-prev', 'tab-switch'],
+    type: 'function'
+  },
+  {
+    name: 'tab-prev',
+    category: 'editor',
+    signature: '(tab-prev)',
+    description: 'Switch to the tab before the current one; before the first tab, the last. Does nothing when the editor has no tab.',
+    examples: [
+      '(tab-prev)'
+    ],
+    related: ['tab-next', 'tab-switch'],
+    type: 'function'
+  },
+  {
+    name: 'yank-pop',
+    category: 'editing',
+    signature: '(yank-pop)',
+    description: 'Replace the text pasted last with the next entry of the kill ring; each call takes the next entry, around the ring. Answers the text pasted, or an empty string when nothing was pasted. Refuses a read-only buffer. Takes no argument.',
+    examples: [
+      '(yank-pop)'
+    ],
+    related: ['paste-after', 'paste-before', 'kill-ring-yank'],
+    type: 'function'
   }
 ];
 
@@ -598,6 +837,23 @@ export function searchDocumentation(pattern: string): DocumentationEntry[] {
  */
 export function getDocumentation(name: string): DocumentationEntry | null {
   return DOCUMENTATION_DATABASE.find(doc => doc.name === name) || null;
+}
+
+/**
+ * The docstring of the function NAME: its own when it has one, else the description of its entry here,
+ * undefined when it has neither. The precedence of the two readers that come here (RFC-052, 6.6): the
+ * list of M-x (`callable-command-details`) and the page of a function (`describe-function-data`). A
+ * builtin of TypeScript made by `defineBuiltin` carries no docstring: for those the table speaks. A
+ * builtin made with `defineDocumentedBuiltin` carries one, as a `defun` does, and needs no entry;
+ * the three of code as data (`eval`, `read-from-string`, `expand-macro-call`) have an entry none
+ * the less, which keeps their signature, their examples and their related names and gives the same
+ * string as their description. OWN is the `docstring` of the function value. The readers that read the
+ * docstring of the function value alone do not come here (`apropos-command`,
+ * `apropos-documentation-search`, `describe-function-info`, `get-command-documentation`,
+ * `get-command-documentation-truncated`): SPEC-429, section 5, names them.
+ */
+export function docstringOf(name: string, own: string | undefined): string | undefined {
+  return own && own.length > 0 ? own : getDocumentation(name)?.description;
 }
 
 /**

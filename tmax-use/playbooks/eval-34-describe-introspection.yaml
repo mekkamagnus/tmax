@@ -10,9 +10,10 @@ description: |
   Verifies:
     - (describe-function "find-file") returns a non-empty docstring for a
       known function (result_contains a known phrase).
-    - (describe-mode) returns a description of the current buffer's major
-      mode that names the editor mode and at least the j/k bindings; the
-      result is rendered to a single reusable *Help* buffer.
+    - (describe-mode) shows the page of the mode of the current buffer: its
+      title names the major mode, a heading names the editor state and a row
+      lists each key that acts there (SPEC-445), among them j; the result is
+      rendered to a single reusable *Help* buffer.
     - (describe-variable NAME) for a setq'd variable returns its current
       value; an unbound name returns "not defined".
     - (describe-key "j") returns the bound command's REAL docstring (not the
@@ -103,24 +104,28 @@ steps:
   - name: "*Help* mentions the major mode"
     # #198: the major mode named depends on the CURRENT buffer at
     # describe-mode time (after the describe-function steps this is *Help*
-    # → help-mode, not fundamental). Assert the invariant — the *Help*
-    # content names A major mode — not a specific one.
+    # → help-mode, not fundamental). SPEC-445: the title of the page names
+    # the major mode of the buffer shown ("Mode: help" here); before it the
+    # page had a line "Major mode:".
     eval: '(buffer-text)'
     expect:
-      result_contains: "Major mode:"
+      result_contains: "Mode: help"
 
   - name: "*Help* lists the j binding"
+    # SPEC-445: one row a key — the key, then what it runs (a name in
+    # brackets, or "Unnamed action" when the binding is a form, as j is)
     eval: '(buffer-text)'
     expect:
-      result_contains: "j"
+      result_contains: "  j "
 
   # -- *Help* buffer is created and reused (exactly one) --
   - name: describe-mode rendered to the *Help* buffer
-    # #198: "Major mode:" invariant — the named mode follows the current
-    # buffer (help-mode here after the describe-function steps).
+    # #198: the named mode follows the current buffer (help-mode here after
+    # the describe-function steps); SPEC-445: the editor state is named in
+    # the heading of its list.
     eval: '(buffer-text)'
     expect:
-      buffer_contains: "Major mode:"
+      buffer_contains: "The state of the editor: normal"
 
   - name: "Help buffer is present in buffer-list"
     eval: '(buffer-list)'

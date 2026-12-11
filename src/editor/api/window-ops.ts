@@ -9,6 +9,7 @@ import type { Window } from "../../core/contracts/editor.ts";
 import type { TextBuffer } from "../../core/contracts/buffer.ts";
 import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
 import { computeLayout, flatTree, pruneTree, annotateLayout, type AnnotatedLayout } from "../../core/window-layout.ts";
+import { gutterConfigFromState, gutterDisplayWidth } from "../../frontend/render/gutter.ts";
 import type { LayoutNode } from "../../core/contracts/editor.ts";
 import { layoutSplit } from "../../core/contracts/editor.ts";
 import { AppError } from "../../error/types.ts";
@@ -137,6 +138,15 @@ export function createWindowOps(
 
     const windows = getWindows();
     const currentWindow = windows[getCurrentWindowIndex()]!;
+    // SPEC-420: the view of the focused pane is read from the MODEL, not from its record. The
+    // record is written when the focus leaves the pane, so after another buffer came into the
+    // pane it still holds the top and the left of the buffer shown before. Both copies below
+    // (the pane that stays and the new pane) take the view of the buffer shown now.
+    const focused: Window = {
+      ...currentWindow,
+      viewportTop: runModel(access, readModelField("viewportTop")) ?? currentWindow.viewportTop,
+      viewportLeft: runModel(access, readModelField("viewportLeft")) ?? currentWindow.viewportLeft ?? 0,
+    };
     const currentBuffer = getCurrentBuffer();
 
     if (!currentBuffer) {
@@ -173,8 +183,8 @@ export function createWindowOps(
       bufferName: currentWindow.bufferName,
       cursorLine: currentWindow.cursorLine,
       cursorColumn: currentWindow.cursorColumn,
-      viewportTop: currentWindow.viewportTop,
-      viewportLeft: currentWindow.viewportLeft ?? 0,
+      viewportTop: focused.viewportTop,
+      viewportLeft: focused.viewportLeft ?? 0,
       splitType: type,
       height: Math.floor(currentHeight / 2),
       width: Math.floor(currentWidth / 2),
@@ -184,7 +194,7 @@ export function createWindowOps(
     // dims stay advisory.
     const newWindows = [...windows];
     const originIndex = getCurrentWindowIndex();
-    newWindows[originIndex] = { ...currentWindow };
+    newWindows[originIndex] = { ...focused };
     newWindows.splice(originIndex + 1, 0, newWindow);
     setWindows(newWindows);
 
@@ -702,6 +712,29 @@ export function createWindowOps(
    * window-width — read a window's width by index (#263: the symmetric
    * twin of window-height, absent before).
    */
+  /**
+   * The cells a row of text has in the CURRENT window (RFC-052, 6.3; the decision of the user
+   * on how wide a value is written): the width of the window's cell less its gutter. The gutter
+   * is read with the two functions the renderers use, on the buffer the editor shows.
+   * Usage: (window-text-width &optional LINES). LINES is the number of lines of a page that is being
+   * composed for this window: its gutter is read for that count, not for the buffer shown now.
+   */
+  ops.set("window-text-width", (args: TLispValue[]) => {
+    if (args.length > 1 || (args[0] !== undefined && args[0].type !== "number")) {
+      throw new Error("window-text-width takes no argument, or a number of lines");
+    }
+    const current = getWindows()[getCurrentWindowIndex()];
+    const cell = layoutCells().find((c) => c.windowId === current?.id);
+    const width = cell?.width ?? getTerminalSize().width;
+    const modes = runModel(access, readModelField("activeMinorModes"));
+    const config = runModel(access, readModelField("config"));
+    const gutterCfg = gutterConfigFromState([...(modes ?? [])], { showLineNumbers: config.showLineNumbers, relativeLineNumbers: config.relativeLineNumbers });
+    const shown = getCurrentBuffer()?.getLineCount();
+    const lines = args[0] !== undefined ? (args[0].value as number) : shown && Either.isRight(shown) ? shown.right : 0;
+    const gutter = gutterDisplayWidth(lines, gutterCfg);
+    return Either.right(createNumber(Math.max(1, width - gutter)));
+  });
+
   ops.set("window-width", (args: TLispValue[]) => {
     if (args.length !== 1) {
       throw new Error("window-width requires one argument: index");

@@ -55,6 +55,9 @@ import { loadTrtFrameworkSync } from '../tlisp/trt/bootstrap.ts';
 import { cloneJsonValue } from '../tlisp/serialization.ts';
 import { createBoolean, createHashmap, createList, createNil, createString } from '../tlisp/values.ts';
 import type { TLispValue } from '../tlisp/types.ts';
+import { faceSpansOf } from '../syntax/faces.ts';
+import { languageSpansOf } from '../syntax/highlight-buffer.ts';
+import { languagesOf } from '../core/contracts/buffer.ts';
 
 // JSON-RPC 2.0 wire shapes are re-exported from rpc/router.ts (typed router
 // boundary — AC5.8). The daemon's per-connection buffer + client record types
@@ -966,7 +969,9 @@ export class TmaxServer {
 	    const workspace = workspaceId === this.activeWorkspaceId
 	      ? undefined
 	      : this.workspaces.get(workspaceId);
-	    const workspaceBuffers = workspace?.buffers;
+	    // SPEC-422: the buffers of the frame's OWN workspace — of the editor itself when that is the
+	    // active one, so that a frame is shown the buffer as it is now, not an instance it kept.
+	    const workspaceBuffers = workspaceId === this.activeWorkspaceId ? shared.buffers : workspace?.buffers;
 	    const bufferName = frame.currentBufferName ?? workspace?.currentBufferName;
 	    const frameBuffer = bufferName && workspaceBuffers?.has(bufferName)
 	      ? workspaceBuffers.get(bufferName)
@@ -1015,6 +1020,23 @@ export class TmaxServer {
 		      whichKeyPopup: shared.whichKeyPopup,
 		      // #231: flash spans ride frame render-state too.
 		      flashSpans: shared.flashSpans,
+		      // SPEC-423: the spans of the faces of the buffer THIS frame shows (not those of the
+		      // current buffer of the editor: an inactive frame shows another buffer).
+		      faceSpans: faceSpansOf(frameBuffer),
+		      // SPEC-421: the selection of the editor, for THIS frame while ITS mode is visual and while
+		      // it shows the buffer the editor's selection is in (the current buffer of the editor): an
+		      // inactive frame that stayed in the visual mode shows none once the editor left it or
+		      // went to another buffer.
+		      visualSelection: frame.mode === "visual" && frameBuffer === shared.currentBuffer ? shared.visualSelection : undefined,
+		      // SPEC-422: the matches of the search the editor holds, for THIS frame while it shows the buffer
+		      // they are cells of — compared as the buffer ITSELF with the current buffer of the editor (the
+		      // matches of its state are those of that buffer only): a frame left on another buffer carries
+		      // none, a buffer of another workspace that carries the same name included.
+		      searchMatches: frameBuffer !== undefined && frameBuffer === shared.currentBuffer ? shared.searchMatches : undefined,
+		      // SPEC-423, piece 2: the lines the buffer of the frame declares in a language.
+		      bufferLanguages: languagesOf(frameBuffer),
+		      // SPEC-423, piece 2: the tokens of those lines, made here where the whole buffer is.
+		      languageSpans: languageSpansOf(frameBuffer),
 	    };
 	  }
 

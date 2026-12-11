@@ -48,8 +48,7 @@ results record where each test came from. Returns t on success, raises on read/e
     count))
 
 ;; ── One-shot run ─────────────────────────────────────────────────────
-;; trt-run is a macro (not defun) so it can take optional path args without &rest support in
-;; regular functions. Expands to the right load+run form based on whether an arg is present.
+;; trt-run is a macro (not defun). Expands to the right load+run form based on whether an arg is present.
 (defmacro trt-run (&rest args)
   (if (= (length args) 0)
     '(trt-run-all)

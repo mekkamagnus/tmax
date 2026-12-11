@@ -116,6 +116,11 @@ export interface CaptureParams extends FrameTarget {
   format?: "ansi" | "text" | "html";
   width?: number;
   height?: number;
+  /** #411 piece 3 (`--tab-bar`): the explicit ask for the screen of the frame — the tab bar on
+   *  row 0 as the terminal client draws it. That is what every capture renders (the frame's
+   *  state, the bar by the client's own function under its rule of more than one tab), so the
+   *  flag changes no row; it is carried so that the ask is on the wire. */
+  tabBar?: boolean;
 }
 
 // ── Workspace methods (fields optional — handlers resolve id/name/target) ─
@@ -206,6 +211,17 @@ export interface SerializedEditorState {
   viewportLeft?: number;
   /** #231: transient goggles flash spans (TTL-cleared client-side rendering). */
   flashSpans?: EditorState["flashSpans"];
+  /** SPEC-423: the spans of the ranges of the buffer marked with a face, by the number of their
+   * line (the keys are strings on the wire, as every key of a JSON object is). */
+  faceSpans?: EditorState["faceSpans"];
+  /** SPEC-421: the selection of the visual mode (absent outside that mode). */
+  visualSelection?: EditorState["visualSelection"];
+  /** SPEC-422: the matches of the search, on the rows the wire carries only (absent when there is none). */
+  searchMatches?: EditorState["searchMatches"];
+  /** SPEC-423, piece 2: the ranges of lines of the buffer declared in a language. */
+  bufferLanguages?: EditorState["bufferLanguages"];
+  /** SPEC-423, piece 2: the tokens of the declared lines, made on the daemon (a client has the rows of its window only). */
+  languageSpans?: EditorState["languageSpans"];
   config: EditorConfig;
   commandLine: string;
   mxCommand: string;

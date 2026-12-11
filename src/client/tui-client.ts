@@ -128,7 +128,9 @@ function render(state: EditorState, banner?: string) {
   }
   // #231: merge the transient goggles flash spans (from render-state) on top.
   spans = mergeFlashSpans(spans, state.flashSpans);
-  const lines = renderBufferLines(state, width, bufferHeight, spans);
+  // SPEC-423: the faces of the ranges of the buffer go under the tokens and the flash, merged
+  // per window by renderBufferLines (a pane draws the faces of its own buffer).
+  const lines = renderBufferLines(state, width, bufferHeight, spans, state.faceSpans);
 
   clearScreen();
   if (hasTabBar) {
@@ -469,3 +471,7 @@ if (import.meta.main) {
     process.exit(1);
   });
 }
+
+// SPEC-423: the drawing of one frame, for the tests of a face (the terminal client draws a
+// face). It is the function of the client itself; nothing else calls it.
+export { render as renderFrame };

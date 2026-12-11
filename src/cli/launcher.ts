@@ -17,6 +17,7 @@ import { existsSync, openSync, readFileSync, rmSync, unlinkSync, mkdtempSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultSocketPath } from '../core/socket-path.ts';
+import { captureSizeLimitsText } from '../core/capture-size.ts';
 import { TmaxClient } from '../client/rpc-client.ts';
 import { runTmaxClient } from '../client/cli.ts';
 import { daemonSpawnTarget } from './exec-target.ts';
@@ -50,6 +51,8 @@ Options:
   --sweep --force  Also include the canonical daemon (off by default)
   --capture      Capture current frame as ANSI (colors preserved)
   --capture-html Capture current frame as standalone HTML
+  --size WIDTHxHEIGHT  Size of the capture (${captureSizeLimitsText()})
+  --tab-bar      With --capture or --capture-html: the tab bar on row 0 as the terminal client draws it
   --test         Run the trt native test suite (exit 0 pass / 1 fail / 2 no-tests)
   --json         With --test: emit JSON results (parseable by jq)
   -t             Open a new terminal frame
@@ -159,6 +162,9 @@ interface ParsedArgs {
   sweepApply: boolean;
   sweepForce: boolean;
   capture: '' | 'ansi' | 'html';
+  /** The word after --size, when the flag is given (read by the client). */
+  size: string | undefined;
+  tabBar: boolean; // #411 piece 3: with a capture only
   workspace: string;
   workspaces: boolean;
   workspaceKill: string;
@@ -173,11 +179,11 @@ interface ParsedArgs {
 function parseArgs(argv: string[]): ParsedArgs {
   const p: ParsedArgs = {
     daemonOnly: false, evalExpr: '', stop: false, sweep: false, sweepApply: false,
-    sweepForce: false, capture: '', workspace: '', workspaces: false, workspaceKill: '',
+    sweepForce: false, capture: '', tabBar: false, workspace: '', workspaces: false, workspaceKill: '',
     testMode: false, testJson: false, testTarget: '', initFile: '', cleanStart: false,
-    files: [],
+    size: undefined, files: [],
   };
-  let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | '' = '';
+  let shiftMode: 'workspace' | 'workspace_kill' | 'eval' | 'init_file' | 'size' | '' = '';
   let endOfOpts = false;
 
   for (const arg of argv) {
@@ -199,6 +205,8 @@ function parseArgs(argv: string[]): ParsedArgs {
       case '--force': p.sweepForce = true; break;
       case '--capture': p.capture = 'ansi'; break;
       case '--capture-html': p.capture = 'html'; break;
+      case '--size': shiftMode = 'size'; break;
+      case '--tab-bar': p.tabBar = true; break; // #411 piece 3 (the diagnostic hand-off passes it to the client)
       case '--test': p.testMode = true; break;
       case '--json': p.testJson = true; break;
       case '-t': break; // -t is default behavior (open terminal frame)
@@ -209,6 +217,8 @@ function parseArgs(argv: string[]): ParsedArgs {
         else if (shiftMode === 'workspace') { p.workspace = arg; shiftMode = ''; }
         else if (shiftMode === 'workspace_kill') { p.workspaceKill = arg; shiftMode = ''; }
         else if (shiftMode === 'init_file') { p.initFile = arg; shiftMode = ''; }
+        else if (shiftMode === 'size') { p.size = arg; shiftMode = ''; }
+        else if (arg.startsWith('--size=')) { p.size = arg.slice('--size='.length); }
         else if (p.testMode && p.testTarget === '') { p.testTarget = arg; }
         else if (arg.startsWith('-')) {
           // Unknown flag: error loudly instead of silently dropping it /
@@ -231,6 +241,14 @@ function parseArgs(argv: string[]): ParsedArgs {
   if (shiftMode === 'workspace_kill') { console.error('Error: --workspace-kill requires a workspace name argument'); process.exit(1); }
   if (shiftMode === 'eval') { console.error('Error: -e requires an expression argument'); process.exit(1); }
   if (shiftMode === 'init_file') { console.error('Error: --init-file requires a file path argument'); process.exit(1); }
+  // SPEC-411 piece 1: --size WIDTHxHEIGHT is used with --capture or
+  // --capture-html. With one of them the diagnostic passthrough above hands
+  // the command line to the client, which reads the size; without one the
+  // flag is refused here, before any editor is started.
+  if (shiftMode === 'size') { console.error(`Error: --size requires a size WIDTHxHEIGHT (${captureSizeLimitsText()})`); process.exit(1); }
+  if (p.size !== undefined && !p.capture) { console.error('Error: --size is used with --capture or --capture-html'); process.exit(1); }
+  // #411 piece 3 (P3-5): --tab-bar names a capture; alone it starts nothing.
+  if (p.tabBar && !p.capture) { console.error('Error: --tab-bar requires --capture or --capture-html'); process.exit(1); }
   return p;
 }
 
@@ -348,9 +366,15 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   }
 
   // --capture / --capture-html.
+  // Not reached today: the diagnostic passthrough at the top of runLauncher
+  // hands every command line with --capture / --capture-html to the client,
+  // --size and --tab-bar included. Kept in step with it, so the day the
+  // flags leave DIAGNOSTIC_FLAGS the size and the tab bar travel too.
   if (p.capture) {
     await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture']);
+    const sizeArgs = p.size === undefined ? [] : ['--size', p.size];
+    const tabBarArgs = p.tabBar ? ['--tab-bar'] : [];
+    await runTmaxClient(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture', ...sizeArgs, ...tabBarArgs]);
     process.exit(0);
   }
 

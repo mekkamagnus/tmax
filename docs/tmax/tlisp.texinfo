@@ -240,9 +240,16 @@ Create local variable bindings. @var{bindings} is a list of @code{(name value)} 
 
 @deffn Special Form lambda params docstring? body...
 Create an anonymous function. Optional @var{docstring} after @var{params}.
+In @var{params}, @code{&optional} begins the parameters that may be left
+out, and @code{&rest} @var{name}, which comes last, is bound to the list of
+the arguments that are left (@code{()} when there is none).  The parameters
+of a named function are the same.  @code{&rest} in the parameters of a
+function is built and not decided (@pxref{Standalone Runtime, the
+section Formatting Output}).
 @example
 (lambda (x) (* x x))
 (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
+(funcall (lambda (x &rest more) (list x more)) 1 2 3)  ; => (1 (2 3))
 @end example
 @end deffn
 
@@ -253,6 +260,8 @@ Define a named function in the current environment.
   (* x x))
 (square 5)  ; => 25
 @end example
+
+Its parameters are those of the @code{lambda} form above.
 @end deffn
 
 @deffn Special Form defmacro name params body...
@@ -570,6 +579,155 @@ values: the original list is unchanged.  @code{stable-sort} is an
 alias (the original name).
 @end deffn
 
+@section The List Library
+
+@cindex assoc
+@cindex memq
+@cindex remove
+@cindex position
+@cindex count
+@cindex copy-list
+@cindex association list
+
+A program looks a key up in an association list, asks whether a value is
+in a list, leaves values out, finds the place of a value, counts values
+and copies a list with these six names.  All are functions written in
+T-Lisp, in the library, and are in both profiles.  @code{assoc},
+@code{remove}, @code{position} and @code{count} compare with
+@code{equal}; @code{memq} compares as @code{member} does.
+
+@example
+(assoc "b" '(("a" 1) ("b" 2)))        ; @r{gives ("b" 2)}
+(memq 2 '(1 2 3))                     ; @r{gives (2 3)}
+(remove 2 '(1 2 3 2))                 ; @r{gives (1 3)}
+(position 2 '(1 2 3))                 ; @r{gives 1}
+(count 'a '(a b a))                   ; @r{gives 2}
+(copy-list '(1 2))                    ; @r{gives (1 2), a new list}
+@end example
+
+@deffn Function assoc key alist
+Give the first element of @var{alist} whose first element is equal to
+@var{key}, or @code{nil} when there is none.  The element is given as it
+is, with all it holds, and the elements after it are not read.  An
+element of @var{alist} that is empty, @code{nil} or the empty list, is
+passed over; one that is not a list is an error.
+@end deffn
+
+@deffn Function memq x list
+Give a new list with the elements of @var{list} from the first that is
+@var{x} to the last, or @code{nil} when there is none.  @var{x} is
+compared as the builtin @code{member} compares it: a number, a string,
+a boolean, a symbol or @code{nil} by what it holds (1 and 1.0 are the
+same number); a list, a hashmap or a function of T-Lisp only with
+itself; and a function of TypeScript by its implementation, so that
+@code{sort} is found in a list that holds @code{stable-sort}, where
+@code{eq} answers @code{nil} for the two.  For two arguments
+@code{memq} gives what the builtin @code{member} gives, the errors for
+@var{list} included, whatever a program defines under that name.
+Another number of arguments is the arity error of a function of
+T-Lisp.
+@end deffn
+
+@deffn Function remove x list
+Give a new list with the elements of @var{list} that are not equal to
+@var{x}, in their order: every element equal to @var{x} is left out.
+Each element of the new list is the element of @var{list} itself; a list
+among them is not copied.
+@end deffn
+
+@deffn Function position x list
+Give the place of the first element of @var{list} that is equal to
+@var{x}, counting from 0, or @code{nil} when there is none.  The first
+element is at place 0.
+@end deffn
+
+@deffn Function count x list
+Give the number of the elements of @var{list} that are equal to
+@var{x}: 0 when there is none.
+@end deffn
+
+@deffn Function copy-list list
+Give a new list with the elements of @var{list} in their order.  Each
+element is the element of @var{list} itself; a list among them is not
+copied.
+@end deffn
+
+In each of the six, the list must be a list: @code{nil} is not one.  A
+value that is not a list is an error that names the function:
+@code{assoc requires a key and a list}, @code{remove requires an item and
+a list}, @code{position requires an item and a list}, @code{count requires
+an item and a list}, @code{copy-list requires a list}, and for
+@code{memq} the error of @code{member}.  An element of the association
+list that is neither a list nor empty is another error of @code{assoc}.
+These texts are the ones chosen for this library and not decided by the
+user; each of the six messages comes between quotes, because the text
+given to @code{error} keeps them.  Five of the six take two arguments
+exactly and @code{copy-list} one: another number of arguments is the
+arity error of a function of T-Lisp.  These functions take positional
+arguments only: the options of Common Lisp (@code{:test}, @code{:key},
+@code{:count}, @code{:from-end}, @code{:start} and @code{:end}) are not
+taken.  The six call the builtin primitives by name (@code{equal},
+@code{filter}, @code{append}, @code{nth} and the others): a function
+that a program defines under the name of one of them does not change
+what the six do.  @code{equal} answers @code{t} for two values when it
+writes them alike: for two lists that hold equal values element by
+element at every depth, for a number and another of the same value (1
+and 1.0), and for a string or a symbol and the one written the same.  A
+list is equal too to one whose string reads as two of its elements.
+@code{nil} is not equal to the empty list, nor a string to a symbol.
+Any two functions written in T-Lisp are equal to @code{equal}, whatever
+their text: @code{assoc}, @code{remove}, @code{position} and @code{count}
+read every function of T-Lisp as one value, where @code{memq} tells two
+functions of T-Lisp apart.  Two hashmaps are equal to @code{equal} when
+they hold the same entries in the same order.  Two functions of
+TypeScript that share one implementation, as @code{sort} and
+@code{stable-sort} do, are equal too, and @code{member} and @code{memq}
+find one in a list that holds the other, where @code{eq} answers
+@code{nil}.  A variable bound under the name of one of the six hides it
+where it is bound, as it hides any function.
+
+Common Lisp has no @code{memq}: it is a name of Emacs Lisp, and
+@code{member} stands for it there and compares with @code{eql}.  Its @code{assoc}, @code{remove},
+@code{position} and @code{count} compare with @code{eql}, and its
+@code{member} does too: @code{(assoc "b" '(("a" 1) ("b" 2)))} gives
+@code{nil} there, @code{(remove '(1) '((1) x))} gives @code{((1) x)},
+@code{(position '(1) '((1)))} gives @code{nil} and @code{(count '(1)
+'((1)))} gives @code{0}.  Here the comparison is @code{equal}, as #438
+states for @code{assoc} and @code{remove}.  It takes @code{nil} as
+the empty list: @code{(assoc 1 nil)} gives @code{nil} there,
+@code{(remove 2 nil)} gives @code{nil}, @code{(position 2 nil)} gives
+@code{nil}, @code{(count 2 nil)} gives @code{0} and @code{(copy-list
+nil)} gives @code{nil} itself.  @code{(assoc 1 '(a (1 b)))} signals a
+type error there too.  Two functions are equal there only when they are
+the same one: @code{(equal #'car #'cdr)} and @code{(equal (lambda (x) x)
+(lambda (x) x))} give @code{nil}.
+
+The cost of each, in calls of a primitive: @code{memq} is one call of
+@code{member}.  @code{copy-list} is one call of @code{append}, with the
+empty list as its second argument: @code{(append list '())} copies a
+list in one call, and @code{(append list nil)} is an error.
+@code{remove} and
+@code{count} are one call of @code{filter}, which calls their comparison
+once for each element of the list.  @code{assoc} and @code{position}
+read the list with @code{nth}, one element at each turn of a
+@code{while}; they do not walk by @code{cdr}, which copies what is after
+the element at each turn.  On a list of 64000 elements, measured on the
+six as the library holds them, @code{assoc} takes 0.3 second with
+@code{nth} and 3.7 with @code{cdr}, and @code{position} 0.2 and 3.6.
+
+The nine points of section 5 of SPEC-438, the spec of #438, are built and
+not decided:
+that the six names go into the editor too (as #438 states); that
+@code{assoc} and @code{remove} compare with @code{equal} (as #438
+states); that @code{memq} is a name of Emacs Lisp and not of Common
+Lisp and is @code{member} under another name (as #438 states); that
+@code{nil} is refused as the list; that an entry of an association list
+is the element itself, empty entries passed over and other atoms an
+error; that @code{position} and @code{count} compare with @code{equal};
+that the copy of the empty list is a new list; the texts of the error
+messages; and that every function of T-Lisp reads as one value under
+@code{equal}.
+
 @section String Operations
 
 @deffn Function substring str start end
@@ -786,6 +944,13 @@ Run @var{command} with the host shell and return stdout.  This primitive
 is opt-in for standalone profile construction and enabled by the CLI.
 @end deffn
 
+@deffn Function command-line-args
+Return the arguments of the program as a list of strings, unparsed: the
+words that follow the name of the script, or the expression of
+@code{-e}.  In the REPL the list is empty.  Available in the standalone
+runtime profile.
+@end deffn
+
 @section Hash Maps
 
 @deffn Function hashmap key1 value1 key2 value2...
@@ -860,6 +1025,368 @@ Return @var{value}.
 @deffn Function symbol-name symbol
 Return the printed name of @var{symbol}.
 @end deffn
+
+@section Symbols
+
+@cindex symbols
+@cindex intern
+@cindex gensym
+@cindex boundp
+
+A symbol is its name and nothing else: two symbols are the same when
+their names are.  A program makes the symbol of a name, makes a symbol
+whose name is a prefix and a number, and asks whether a name has a value
+or a function.
+The six functions below are in both profiles: @code{gensym} is written
+in T-Lisp, in the library; the other five are primitives of the base
+environment.
+
+@example
+(eq (intern "x") 'x)                ; @r{gives t}
+(gensym)                            ; @r{gives the symbol @code{#:G1} at its first call}
+(gensym "temp")                     ; @r{gives @code{#:temp2}}
+(boundp 'car)                       ; @r{gives t: a function is a value}
+(fboundp 'if)                       ; @r{gives nil}
+(funcall (symbol-function 'car) (list 1 2))  ; @r{gives 1}
+@end example
+
+@deffn Function intern string
+Give the symbol whose name is @var{string}.  Two calls with the same
+string give the same symbol.  A source that writes the whole string as
+one symbol gives the same symbol (the names @code{nil} and @code{t}
+excepted: a source reads them as the values @code{nil} and @code{t}).
+Any string is taken, an empty one too: the name of the symbol need not
+read back as that symbol.  It takes one argument and no package.
+@end deffn
+
+@deffn Function gensym @r{[}prefix@r{]}
+Give a symbol whose name is @code{#:G} and the number of the call for no
+argument, @var{prefix} and that number for a string.  The number is 1 at
+the first call in an interpreter and grows by one at each call that is
+accepted.  No call gives a name an earlier call of the same interpreter
+made: the name is the prefix and the number with nothing between them,
+and when they give a name that was made before (a prefix @code{x1} at
+the first call and the prefix @code{x} at the eleventh give both
+@code{x11}), the name gains a @code{#} at its end, as many as needed.
+The symbol is not uninterned as in Common Lisp: a symbol of the same
+name made by @code{intern}, or written in a source when that name reads
+as one symbol, is the same symbol.  @var{prefix} must be a string;
+another value is an error, and it uses no number.
+@end deffn
+
+@deffn Function boundp symbol
+Give @code{t} when @var{symbol} has a value in the global scope and
+@code{nil} when it has none.  A function is a value in T-Lisp, so
+@code{(boundp 'car)} gives @code{t}.
+@end deffn
+
+@deffn Function fboundp symbol
+Give @code{t} when @var{symbol} has a function in the global scope and
+@code{nil} when it has none.  @code{(fboundp 'if)} gives @code{nil}: the
+evaluator runs @code{if} itself and no function is bound to its name.
+A macro is not a function here, so a name bound to a macro gives
+@code{nil}.
+@end deffn
+
+@deffn Function symbol-value symbol
+Give the value @var{symbol} has in the global scope, the value an
+evaluation of the name gives there.  An error is signalled when
+@var{symbol} has no value there, and it names the symbol.
+@end deffn
+
+@deffn Function symbol-function symbol
+Give the function bound to @var{symbol} in the global scope.  An error
+is signalled when the value of @var{symbol} there is not a function and
+when it has none, and it names the symbol.
+@end deffn
+
+The value is the one the name has in the global scope.  A name that a
+module exports and defines is seen: by its qualified name, under an
+alias the module was imported with, and by its short name when one
+module only exports it.  An export that the module declares and does not
+define is bound nowhere.  A name imported selectively is seen by its
+short name, before a definition of the global scope under that name.
+When a module does not export a name, or two modules export one short
+name, that name has only the value, if any, that the environments bind
+to it.  A keyword is bound to itself.  A
+binding that a @code{let} or a function makes around the call is not
+seen.  A question that finds nothing is an answer and leaves no error
+behind: @code{tlisp-last-error} stays as it was.
+
+Common Lisp differs on the points that follow (measured on sbcl 2.5.2).
+Its @code{gensym} gives an uninterned symbol, whose number starts where
+the image is and not at 1; here a symbol is its name, so
+@code{(intern "#:G1")} and a source that writes @code{#:G1} give the same
+symbol as the first call of @code{gensym}.  Two of its prefixes can give
+one name there too, and it gives two symbols; here the second name gains
+a @code{#}.  Its @code{gensym} takes an integer too: @code{(gensym 5)} gives
+@code{#:G5} there; here the prefix must be a string.  Its @code{intern}
+takes a package as a second argument; here it takes one argument.  It
+keeps a function out of @code{boundp}, and its @code{fboundp} gives true
+for a special operator and for a macro.  A variable of @code{defvar}
+bound by a @code{let} around the call is seen by @code{symbol-value}
+there.  Its @code{nil} and @code{t} are symbols; here a source reads them
+as the values @code{nil} and @code{t}, and the symbol of the name
+@code{"nil"} that @code{intern} gives is not the value @code{nil}.  Its
+reader makes a name upper-case, so @code{(intern "x")} and @code{'x} are
+two symbols there.  It signals two conditions of its own,
+@code{unbound-variable} and @code{undefined-function}; here the two
+errors are of the kind @code{RuntimeError}, and a handler of
+@code{condition-case} catches them as @code{error}.
+The six names in the editor, the counter that starts at 1, the name
+@code{#:x1} for a prefix @code{"x"}, the @code{#} at the end of a name
+made before, a macro and @code{if} without a
+function, and the global scope alone are built and not decided.
+
+@section Code as Data
+
+@cindex code as data
+@cindex eval
+@cindex read-from-string
+@cindex macroexpand
+
+A program can read a form from a string, run it, and expand a call of a
+macro.  The five functions below are in the base environment: the editor
+has them too.
+
+@example
+(eval (read-from-string "(+ 1 2)"))  ; @r{gives 3}
+(defmacro twice (x) `(progn ,x ,x))
+(macroexpand-1 '(twice (print 1)))   ; @r{gives @code{(progn (print 1) (print 1))}}
+@end example
+
+@deffn Function read-from-string string
+Read the first form of @var{string} and give it as data, as a quoted form
+gives the form it quotes; the text after the first form is ignored: it is
+not parsed, and it gives no error even when it does not read.  An error
+is signalled when the first form does not read and when @var{string}
+holds no form.  The form keeps its place in @var{string}.
+@end deffn
+
+@deffn Function eval form
+Evaluate @var{form} in the global environment and give its value.  A
+variable that a @code{let} or a function binds around the call is not
+seen; a variable of the global scope is.  An error made in the form is
+signalled.  A @code{return-from} in the form returns from the function
+around the call; Common Lisp makes it an error.  An error the evaluator
+locates, of a symbol that is not defined, carries the place of the form
+when the form keeps it: for a form read by @code{read-from-string}, its
+line and its column in the string.
+@end deffn
+
+@deffn Function macroexpand-1 form
+Give @var{form} expanded once by the macro bound to its head; the
+arguments of the macro are not evaluated.  A form that is not a call of
+a macro is given as it is.
+@end deffn
+
+@deffn Function macroexpand form
+Give @var{form} expanded by the macro bound to its head, then by the
+macro bound to the head of that expansion, until the head is bound to no
+macro or the loop stops after 100000 turns.  The forms inside the result
+are not expanded.  When every expansion is a call of the same macro
+again, that stop is an error.
+@end deffn
+
+@deffn Function expand-macro-call form
+Run once the macro bound to the head of @var{form} and give the expansion
+in a list of one element; give @code{nil} when the head of @var{form} is
+bound to no macro.  An error made by the macro is signalled.
+@code{macroexpand-1} and @code{macroexpand} are written in T-Lisp over
+this primitive.
+@end deffn
+
+The macro is looked up in the global scope: a macro defined inside a
+module is not seen by @code{macroexpand-1}, where the evaluator expands
+the call inside the module.  Common Lisp takes an
+optional environment as a second argument of @code{macroexpand} and
+@code{macroexpand-1}, which give a second value that says whether a
+macro ran; its @code{read-from-string} takes more than one argument,
+an optional @var{eof-error-p}, @var{eof-value}, @var{start} and
+@var{end}, and gives two values, the form and the position after it;
+none of that is built.  A @code{return-from} in a form given to
+@code{eval} is an error there, and a variable of @code{defvar} bound by a
+@code{let} around the call is seen by @code{eval} there.  A dotted list
+does not read.
+The lookup in the global scope and the name @code{expand-macro-call}
+are built and not decided.  Built too, and proposals as these:
+the five names in the editor, the error on a string that holds no form,
+the stop after 100000 turns, and the place carried only by an error the
+evaluator locates.
+
+@section Idioms
+
+@cindex idioms
+@cindex reduce
+@cindex push
+@cindex pop
+@cindex incf
+@cindex decf
+@cindex case
+@cindex ecase
+@cindex dotimes
+@cindex labels
+@cindex flet
+@cindex prog1
+@cindex prog2
+
+A program folds a list, counts, stacks values, chooses by a value, and
+binds functions for a part of its code with these twelve names.  All are
+written in T-Lisp, in the library, and are in both profiles: @code{reduce}
+is a function and the other eleven are macros.  A macro is run again at
+each execution of its call.
+
+@example
+(reduce (lambda (a b) (+ a b)) 0 '(1 2 3))   ; @r{gives 6}
+(let ((s nil)) (push 1 s) (push 2 s) s)      ; @r{gives (2 1)}
+(let ((s '(1 2))) (list (pop s) s))          ; @r{gives (1 (2))}
+(let ((c 0)) (list (incf c 5) (decf c) c))   ; @r{gives (5 4 4)}
+(case 2 ((1 2) 'low) (3 'three))             ; @r{gives low}
+(ecase 9 (1 'a) (2 'b))                      ; @r{is an error that names 9 and (1 2)}
+(let ((n 0)) (dotimes (i 3) (setq n (+ n i))) n)  ; @r{gives 3}
+(labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))  ; @r{gives 120}
+(flet ((double (x) (* x 2))) (double 21))    ; @r{gives 42}
+(let ((c 0)) (prog1 (setq c 1) (setq c 2)))  ; @r{gives 1, and c is 2}
+(let ((c 0)) (prog2 (setq c 1) (setq c 2) (setq c 3)))  ; @r{gives 2, and c is 3}
+@end example
+
+@deffn Function reduce function initial list
+Give @var{initial} folded by @var{function} over @var{list}, from the
+left.  @var{function} is called with the value so far and one element of
+@var{list}, for each element in the order of the list, and what it gives
+is the value so far; the value after the last element is the answer.
+With no element the answer is @var{initial}.  @var{function} is called
+as @code{funcall} calls it: a lambda or the name of a function.
+@var{list} must be a list; @code{nil} is not one.  @var{function} is not
+called when @var{list} holds no element.
+@end deffn
+
+@deffn Macro push item place
+Put @var{item} at the head of the variable @var{place} and give the new
+list.  @var{item} is evaluated once, before @var{place} is read.  A
+variable that holds @code{nil} takes its first value, as one that holds
+the empty list.  @var{place} must be the name of a bound variable.
+@end deffn
+
+@deffn Macro pop place
+Give the first element of the variable @var{place} and make
+@var{place} the rest of its list.  A variable that holds @code{nil}, or
+the empty list, gives @code{nil} and keeps its value.
+@end deffn
+
+@deffn Macro incf place @r{[}delta@r{]}
+Add @var{delta} to the variable @var{place}, 1 when @var{delta} is not
+written, and give the new value.  @var{delta} is evaluated
+before @var{place} is read.
+@end deffn
+
+@deffn Macro decf place @r{[}delta@r{]}
+Take @var{delta} from the variable @var{place}, 1 when @var{delta} is
+not written, and give the new value.  @var{delta} is evaluated
+before @var{place} is read.
+@end deffn
+
+@deffn Macro case key clause...
+Evaluate @var{key} once and give what the first clause whose keys hold
+it gives; @code{nil} when no clause holds it.  A clause is
+@code{(keys body...)}: @var{keys} is a list of values, or one value
+alone, and none of them is evaluated.  A clause is chosen when one of
+its keys is @code{equal} to the key.  The clause whose first element is
+@code{t} or @code{otherwise} holds every key, and is chosen when no
+clause before it does; an empty clause, and a clause whose keys are the
+empty list, are never chosen.  The last value of the body is given; a
+clause with no body gives @code{nil}.
+@end deffn
+
+@deffn Macro ecase key clause...
+As @code{case}, and an error when no clause holds the key.  The error
+names the key and the keys of the clauses; an empty clause adds no key.  A clause whose first
+element is @code{t} or @code{otherwise} is an error: it would hide the
+first one.
+@end deffn
+
+@deffn Macro dotimes (var count @r{[}result@r{]}) body...
+Evaluate the body with @var{var} bound to 0, 1, and so on while
+@var{var} is less than @var{count}, then give @var{result}, or
+@code{nil} when it is not written.  @var{count} is evaluated once,
+before the first turn.  @var{result} is evaluated with @var{var} bound
+to the value it has when the loop ends.  With a @var{count} of zero or
+less the body is not evaluated.  The body sees @var{var} and can change
+it: the next turn adds 1 to the value it has then, and the loop ends
+when that value is not less than @var{count}.
+@end deffn
+
+@deffn Macro labels ((name params body)...) body...
+Evaluate the body with each @var{name} bound to its function, and give
+the last value of the body.  Each function sees every @var{name} of the
+list, so they can call each other.  The names are bound in the body and
+in these functions only.  @var{params} are what @code{lambda} takes.  A
+name written twice keeps its last function.
+@end deffn
+
+@deffn Macro flet ((name params body)...) body...
+Evaluate the body with each @var{name} bound to its function, and give
+the last value of the body.  Each function is made before the names are
+bound, so it does not see the other names of the list: a name called
+inside one of them is the one outside this @code{flet}.  @var{params}
+are what @code{lambda} takes.  A name written twice keeps its last
+function.
+@end deffn
+
+@deffn Macro prog1 expression...
+Evaluate the expressions in their order and give the value of the
+first.  It takes at least one expression.
+@end deffn
+
+@deffn Macro prog2 first second expression...
+Evaluate the expressions in their order and give the value of the
+second.  It takes at least two expressions.
+@end deffn
+
+The place of @code{push}, @code{pop}, @code{incf} and @code{decf} is a
+variable alone: @code{(car l)} is refused and the error says so.  A
+body of no expression gives @code{nil} in @code{labels} and @code{flet},
+and in @code{dotimes} when no @var{result} is written.  An empty clause
+of @code{case} or @code{ecase} is never chosen; sbcl refuses one.  A
+loop has no name to leave: the block and the return of Common Lisp are
+not built.  The expansions call @code{null}, @code{cons}, @code{list},
+@code{equal}, @code{<}, @code{+} and @code{-} by name: a function, or a
+variable, that the caller binds under one of these names is the one the
+expansion meets.
+
+Common Lisp differs on the points that follow (measured on sbcl 2.5.2).
+Its @code{reduce} takes the list second and the initial value after
+@code{:initial-value}; here the three arguments are positional.  Its
+@code{case} compares with @code{eql}, so a string that is not the same
+object gives no match and @code{(case 1 (1.0 'float))} gives
+@code{nil}; here the comparison is @code{equal}.  A clause written
+@code{(nil body)} never matches there; here @code{nil} alone is the key
+@code{nil}.  It refuses a clause of @code{t} that is not the last one,
+and its @code{ecase} reads a clause of @code{t} as the key @code{t}:
+@code{(ecase t (t 'd) (1 'a))} gives @code{d} there.  Here a clause of
+@code{t} is allowed wherever it stands and is chosen when no clause
+before it holds the key, and @code{ecase} refuses such a clause.  Its
+@code{dotimes} takes an integer only and signals a type error for
+@code{2.5}; here the loop runs while the variable is less than the
+count.  A body that changes the variable gives the same two loops:
+@code{(dotimes (i 10) (incf i 4) (push i r))} runs twice there and here.
+Its @code{push} and @code{pop} take the car of a list as a place.  Its @code{ecase} signals @code{case-failure}; here the error is
+of the kind @code{RuntimeError}, and a handler of
+@code{condition-case} catches it as @code{error}.  A source of this
+dialect reads @code{(cons 1 nil)} as an error: @code{nil} is not a list,
+which is why @code{push} tests for @code{nil}.
+
+Stated by the issue that built the twelve and still for the user to
+decide: the positional @code{reduce}, the comparison with @code{equal}, a
+variable alone as the place of the four, the names in the editor, and
+whether @code{(cons 1 nil)} makes a list, which is not built.  Chosen by the
+row and not decided: a clause of @code{nil} that matches, a clause of
+@code{t} wherever it stands, a clause of @code{t} that @code{ecase} refuses,
+an empty clause that is never chosen, the count of @code{dotimes} that is
+not an integer, a loop without a name to leave by, a symbol of @code{gensym}
+that is not uninterned, the quotes in the messages of the errors, and the
+functions an expansion calls by name.  The complete list is section 5 of
+SPEC-437, with what Common Lisp does on each point.
 
 @node Macro System
 @chapter Macro System
@@ -947,6 +1474,23 @@ Script files may begin with a Unix shebang such as:
 
 The CLI strips the shebang before evaluating the file.
 
+The words after the name of the script, or after the expression of
+@code{-e}, are the arguments of the program.  In T-Lisp,
+@code{(command-line-args)} gives them as a list of strings and parses
+nothing: a word that begins with a dash is a word.  In the REPL the list
+is empty.
+
+@example
+@group
+bin/tlisp s.tlisp a b c                   @r{Prints @code{a b c} with the script below}
+bin/tlisp script.tlisp --feature "add foo"  @r{@code{(command-line-args)} gives two words}
+@end group
+@end example
+
+@example
+(princ (string-join " " (command-line-args)))
+@end example
+
 @section REPL Behavior
 
 The REPL keeps definitions across inputs, supports multiline forms by
@@ -979,6 +1523,88 @@ The standalone loader resolves modules in this order:
 Module names map predictably to @file{.tlisp} paths; for example,
 @code{std/strings} maps to @file{std/strings.tlisp}.  Path traversal in
 module names is rejected.
+
+@section Formatting Output
+
+@cindex format
+@cindex prin1-to-string
+
+The standalone runtime has a @code{format} with five directives of Common
+Lisp.  The text of its control string is written as it is, except after a
+tilde:
+
+@table @code
+@item ~a
+The next argument: a string without its quotes; a list with each element
+written the same way, between parentheses and joined by one space; any
+other value as @code{print} writes it.
+@item ~s
+The next argument as @code{prin1-to-string} writes it: a string between
+quotes, with a backslash before each backslash, double quote, newline,
+tab, return and escape character.
+@item ~d
+The next argument when it is a number that is an integer: in decimal,
+without a decimal point (@code{3.0} gives @code{3}).  Any other argument
+is written as @code{~a} writes it (@code{3.7} gives @code{3.7}).  From
+1e21 a number is written as JavaScript writes it (@code{1e+22}).
+@item ~%
+A newline.
+@item ~~
+A tilde.
+@end table
+
+The @code{princ} of T-Lisp writes the strings inside a list between
+quotes; @code{~a} writes them without.
+
+The case of the letter is ignored (@code{~A} is @code{~a}).  @code{~a},
+@code{~s} and @code{~d} take one argument each; arguments left over are
+ignored.  A missing argument, a tilde followed by any other character
+(@code{~x}, @code{~5d}, @code{~@@d}) and a tilde at the end are errors.
+The @code{error} function keeps its own directives @code{%s}, @code{%d}
+and @code{%%}: a control string of @code{format} does not read a percent
+sign.  The editor has no @code{format} that reads a tilde: its
+@code{format} reads @code{%s} and @code{%d}.
+
+@example
+(princ (format nil "~a has ~d lines.~%" "notes.txt" 42))
+@r{Prints: notes.txt has 42 lines.}
+(format nil "~s" "a\"b")  ; => "a\"b", quotes and backslash included
+(format t "x: ~d" 3)      ; @r{Writes @code{x: 3} and gives @code{nil}}
+@end example
+
+A backslash written as two in the text @code{~s} writes does not read
+back as one in a source file: in source, a string written @code{a}, two
+backslashes, @code{b} reads as @code{ab}, without the backslash.  A quote
+written @code{\"} does read back.
+
+@deffn Function format destination control-string &rest args
+Format @var{args} by five directives of the control string
+@var{control-string}.  @var{destination} @code{nil} gives a string;
+@var{destination} @code{t} writes the text to the standard output,
+without a newline, and gives @code{nil}.  The empty list @code{()} gives a
+string too.  Any other destination is an error.  Available in the
+standalone runtime profile.
+
+@code{&rest} works in the parameters of a function in the editor too.  It
+is built because @code{format} needs the signature of Common Lisp; a
+a function of a configuration whose parameters are written
+@code{(a &rest more)} changes, and @code{more} is the list of the arguments
+after @code{a}.
+
+The destination @code{t}, the empty list as a destination, @code{&rest}
+in the parameters of a function and the name @code{prin1-to-string} are
+built and not decided; so are an argument that is missing and a directive
+that is not built being errors, @code{~d} giving @code{3} for @code{3.0},
+the six escapes of @code{~s}, the absence of @code{formatter}, the
+difference of @code{~s} and @code{print} on a string, and the two names
+@code{format--aesthetic} and @code{format--decimal} beside @code{format}.
+@end deffn
+
+@deffn Function prin1-to-string object
+Give, as a string, the text that @code{print} writes for @var{object},
+with six characters of a string escaped, in the object and in each
+element of a list.  Available in the standalone runtime profile.
+@end deffn
 
 @node Module System
 @chapter Module System

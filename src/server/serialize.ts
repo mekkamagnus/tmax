@@ -270,6 +270,30 @@ export function editorStateToJson(
     flashSpans: state.flashSpans
       ? state.flashSpans.map((line) => line.map((s) => ({ start: s.start, end: s.end, style: s.style })))
       : undefined,
+    // SPEC-423: the spans of the faces ride the wire by the number of their line (only the lines
+    // that have one). A span keeps the name of its face: the client draws an underline for a span
+    // of a face only.
+    // SPEC-423, piece 2: the ranges of lines declared in a language ride the wire as plain objects.
+    bufferLanguages: state.bufferLanguages ? state.bufferLanguages.map((r) => ({ start: { ...r.start }, end: { ...r.end }, language: r.language })) : undefined,
+    // SPEC-423, piece 2: the tokens of the declared lines ride the wire by the number of their line: a
+    // client has the rows of its window only, and tokenizes none of them.
+    languageSpans: state.languageSpans
+      ? Object.fromEntries(Object.entries(state.languageSpans).map(([line, spans]) => [line, spans.map((s) => ({ start: s.start, end: s.end, style: s.style }))]))
+      : undefined,
+    faceSpans: state.faceSpans
+      ? Object.fromEntries(Object.entries(state.faceSpans).map(([line, spans]) => [line, spans.map((s) => ({ start: s.start, end: s.end, style: s.style, face: s.face }))]))
+      : undefined,
+    // SPEC-422: the matches of the search on the rows the wire carries, never those of the whole
+    // buffer (a letter of a pattern can have a match on every line). None when there is no match.
+    searchMatches: state.searchMatches && state.searchMatches.length > 0
+      ? state.searchMatches
+        .filter(match => match.start.line >= viewportTop && match.start.line < viewportTop + neededRows)
+        .map(match => ({ start: { ...match.start }, end: { ...match.end } }))
+      : undefined,
+    // SPEC-421: the selection of the visual mode, a copy on the wire.
+    visualSelection: state.visualSelection
+      ? { mode: state.visualSelection.mode, start: { ...state.visualSelection.start }, end: { ...state.visualSelection.end } }
+      : undefined,
     ghostText: state.ghostText,
     ghostAnchor: state.ghostAnchor,
     config: state.config,
@@ -439,8 +463,15 @@ export function jsonToEditorState(json: SerializedEditorState | Record<string, u
     // #231: transient goggles flash spans must survive the round-trip or the
     // TUI client's render merge + poll edge-check are dead code (verify-gate B).
     flashSpans: (record.flashSpans as EditorState["flashSpans"]) ?? undefined,
+    faceSpans: (record.faceSpans as EditorState["faceSpans"]) ?? undefined,
+    bufferLanguages: (record.bufferLanguages as EditorState["bufferLanguages"] | undefined) ?? undefined,
+    languageSpans: (record.languageSpans as EditorState["languageSpans"] | undefined) ?? undefined,
     ghostText: (record.ghostText as string | undefined) ?? undefined,
     ghostAnchor: (record.ghostAnchor as EditorState["ghostAnchor"]) ?? undefined,
+    // SPEC-422: the matches of the search must survive the round-trip or the client never draws them.
+    searchMatches: Array.isArray(record.searchMatches) ? (record.searchMatches as EditorState["searchMatches"]) : undefined,
+    // SPEC-421: the selection must survive the round-trip or the client never draws it.
+    visualSelection: (record.visualSelection as EditorState["visualSelection"]) ?? undefined,
     // #318 (gate r2 CRITICAL): the transient spinner row must survive the
     // round-trip — render() reads state.transientSegment, so dropping it
     // here made the whole wire half dead code in the live TUI.

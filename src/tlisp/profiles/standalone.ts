@@ -5,11 +5,13 @@
 
 import type { AppError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
+import { loadTlispLibrary } from "../library.ts";
 import { registerIOPrimitives, type StandaloneIOOptions } from "../io-ops.ts";
 import { TLispInterpreterImpl } from "../interpreter.ts";
 import { createModuleLoader, type ModuleLoaderOptions } from "../module-loader.ts";
 import { registerSysPrimitives, type StandaloneSysOptions } from "../sys-ops.ts";
 import type { TLispEnvironment, TLispFunction, TLispInterpreter, TLispValue } from "../types.ts";
+import { registerStandaloneFormat } from "./standalone-format.ts";
 import { createBoolean, createList, createNil, createString, createSymbol, valueToString } from "../values.ts";
 
 export interface StandaloneProfileOptions extends StandaloneIOOptions, StandaloneSysOptions, ModuleLoaderOptions {
@@ -104,6 +106,9 @@ export function registerStandaloneProfile(
   registerIOPrimitives(interpreter, options);
   registerSysPrimitives(interpreter, options);
   registerStandaloneHelpers(interpreter);
+  registerStandaloneFormat(interpreter);
+  // after `format`: a top-level form of the library can call it
+  loadTlispLibrary(interpreter);
 
   if (options.registerModuleLoader ?? true) {
     interpreter.setModuleLoader(createModuleLoader(interpreter, options));

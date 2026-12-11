@@ -824,8 +824,15 @@ A plain @code{:w} (no filename) keeps the mode set when the file was opened.
 @subheading Inspecting the active mode
 @cindex describe-mode
 
-@kbd{SPC h m} (@code{describe-mode}) shows the active major mode, its
-documentation, and its key bindings.
+@kbd{SPC h m} (@code{describe-mode}) shows the page of the mode of the current
+buffer: the major mode with its documentation, each minor mode that is on with
+one sentence on what it does, and one row for each key that acts in the buffer
+--- the key, its command and the first sentence of its documentation --- under
+the heading of the mode or of the editor state that binds it.  @kbd{Enter} on a
+row opens the page of the command.  One line gives the number of the rows of
+the keys that belong to the other major modes; @kbd{v} shows that list and
+hides it again.  With the editor in another state than normal, the page lists
+no key.
 
 @node Minor Modes
 @section Minor Modes
@@ -2069,7 +2076,9 @@ tmax includes a built-in help system:
 
 @table @code
 @item (describe-key @var{key})
-Show documentation for the command bound to @var{key}.
+Show documentation for the command that @var{key} runs in the current buffer
+(the command the page of the mode lists for it), say that @var{key} begins a
+sequence of keys, or say that it is unbound.
 @item (describe-function @var{name})
 Show documentation for the T-Lisp function @var{name}.
 @item (apropos-command @var{pattern})

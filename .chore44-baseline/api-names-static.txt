@@ -60,6 +60,9 @@ buffer-create
 buffer-current
 buffer-delete
 buffer-delete-range
+buffer-face-clear
+buffer-faces
+buffer-languages
 buffer-filename
 buffer-fixed-lines
 buffer-get-char-at-position
@@ -83,8 +86,10 @@ buffer-rename
 buffer-replace-range
 buffer-scan-backward-from
 buffer-scan-forward-from
+buffer-set-face
 buffer-set-fixed-lines
 buffer-set-line-indent
+buffer-set-languages
 buffer-set-read-only
 buffer-sexp-before-point
 buffer-switch
@@ -377,6 +382,7 @@ search-find-all-matches
 search-forward
 search-incremental-backspace
 search-incremental-cancel
+search-incremental-active-p
 search-incremental-finish
 search-incremental-start
 search-incremental-update

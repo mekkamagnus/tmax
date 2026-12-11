@@ -50,7 +50,11 @@ export interface SpecialFormMeta {
   executor: SpecialFormExecutor;
   /** Minimum element count required for the form (form-symbol + args). */
   minArity?: number;
-  /** Human-readable description (informational; not currently surfaced). */
+  /**
+   * The signature of the form as the evaluator accepts it. The page of the
+   * help shows it (RFC-052, 6.5: `describe-form-data`); some entries end with
+   * a note after an em dash.
+   */
   description?: string;
 }
 
@@ -67,17 +71,17 @@ export const SPECIAL_FORMS: Readonly<Record<string, SpecialFormMeta>> = {
   cond: { category: "async-capable", executor: "COND", minArity: 2, description: "(cond (test expr)...)" },
   progn: { category: "async-capable", executor: "PROGN", minArity: 1, description: "(progn body...)" },
   while: { category: "async-capable", executor: "WHILE", minArity: 3, description: "(while test body...)" },
-  "async-let": { category: "async-only", executor: "ASYNC_LET", minArity: 3, description: "(async-let bindings body...)" },
+  "async-let": { category: "async-only", executor: "ASYNC_LET", minArity: 3, description: "(async-let bindings body...) — the asynchronous evaluator only" },
 
   // Sync-only: identical sync/async behavior — async path delegates to sync.
   quote: { category: "sync-only", executor: "QUOTE", minArity: 2, description: "(quote expr)" },
   quasiquote: { category: "sync-only", executor: "QUASIQUOTE", minArity: 2, description: "(quasiquote expr)" },
   unquote: { category: "sync-only", executor: "UNQUOTE", minArity: 2, description: "(unquote expr) — quasiquote-only" },
   "unquote-splicing": { category: "sync-only", executor: "UNQUOTE_SPLICING", minArity: 2, description: "(unquote-splicing expr) — quasiquote-only" },
-  defmacro: { category: "sync-only", executor: "DEFMACRO", minArity: 3, description: "(defmacro name params body...)" },
+  defmacro: { category: "sync-only", executor: "DEFMACRO", minArity: 3, description: "(defmacro name params [docstring] body)" },
   lambda: { category: "sync-only", executor: "LAMBDA", minArity: 3, description: "(lambda params [docstring] body...)" },
-  defun: { category: "sync-only", executor: "DEFUN", minArity: 4, description: "(defun name params [docstring] body...)" },
-  defvar: { category: "sync-only", executor: "DEFVAR", minArity: 3, description: "(defvar name value)" },
+  defun: { category: "sync-only", executor: "DEFUN", minArity: 4, description: "(defun name params [docstring] [(interactive)] body...)" },
+  defvar: { category: "sync-only", executor: "DEFVAR", minArity: 3, description: "(defvar name value [docstring])" },
   "set!": { category: "sync-only", executor: "SET", minArity: 3, description: "(set! name value)" },
   // setq is the standard Lisp/Emacs alias of set!: the name is an unevaluated
   // symbol, not a string. Registered here (not as a builtin) so the evaluator
@@ -94,11 +98,11 @@ export const SPECIAL_FORMS: Readonly<Record<string, SpecialFormMeta>> = {
   provide: { category: "sync-only", executor: "PROVIDE", minArity: 2, description: "(provide \"feature\")" },
   featurep: { category: "sync-only", executor: "FEATUREP", minArity: 2, description: "(featurep \"feature\")" },
   require: { category: "sync-only", executor: "REQUIRE", minArity: 2, description: '(require "feature")' },
-  defmodule: { category: "sync-only", executor: "DEFMODULE", minArity: 3, description: "(defmodule name (export ...) body...)" },
-  "require-module": { category: "sync-only", executor: "REQUIRE_MODULE", minArity: 2, description: "(require-module \"name\")" },
-  "assert-type": { category: "sync-only", executor: "ASSERT_TYPE", minArity: 4, description: "(assert-type value type message)" },
-  "assert-error": { category: "sync-only", executor: "ASSERT_ERROR", minArity: 2, description: "(assert-error body...)" },
-  "condition-case": { category: "sync-only", executor: "CONDITION_CASE", minArity: 3, description: "(condition-case handler body...)" },
+  defmodule: { category: "sync-only", executor: "DEFMODULE", minArity: 3, description: "(defmodule name [(export ...)] body...)" },
+  "require-module": { category: "sync-only", executor: "REQUIRE_MODULE", minArity: 2, description: "(require-module name [:as alias | :import (symbols...)])" },
+  "assert-type": { category: "sync-only", executor: "ASSERT_TYPE", minArity: 4, description: "(assert-type value type)" },
+  "assert-error": { category: "sync-only", executor: "ASSERT_ERROR", minArity: 2, description: "(assert-error form)" },
+  "condition-case": { category: "sync-only", executor: "CONDITION_CASE", minArity: 3, description: "(condition-case var body-form (condition (var) handler-body...)...)" },
   "unwind-protect": { category: "sync-only", executor: "UNWIND_PROTECT", minArity: 2, description: "(unwind-protect body cleanup...)" },
   dolist: { category: "sync-only", executor: "DOLIST", minArity: 2, description: "(dolist (var list) body...)" },
   and: { category: "sync-only", executor: "AND", minArity: 1, description: "(and expr...)" },

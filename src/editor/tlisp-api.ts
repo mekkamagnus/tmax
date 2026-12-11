@@ -32,7 +32,7 @@ import { runModel, type EditorModelAccess } from "./api/state-context.ts";
 import { createValidationError, AppError } from "../error/types.ts";
 import { registerContributions, type EditorAPIContribution } from "./api/registry.ts";
 import { createBufferOps } from "./api/buffer-ops.ts";
-import { readonlyBuffers } from "./api/buffer-readonly.ts";
+import { readonlyBuffers, isReadOnlyBuffer } from "./api/buffer-readonly.ts";
 import { createConfirmationOps } from "./api/confirmation-ops.ts";
 import { createCursorOps } from "./api/cursor-ops.ts";
 import { createModeOps } from "./api/mode-ops.ts";
@@ -48,6 +48,7 @@ import { createUndoRedoOps } from "./api/undo-redo-ops.ts";
 import { createCountOps } from "./api/count-ops.ts";
 import { createVisualOps } from "./api/visual-ops.ts";
 import { createFlashOps } from "./api/flash-ops.ts";
+import { createFaceOps } from "./api/face-ops.ts";
 import { createGrepOps } from "./api/grep-ops.ts";
 import { createGhostOps } from "./api/ghost-ops.ts";
 import { createTextObjectsOps } from "./api/text-objects-ops.ts";
@@ -271,6 +272,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           ctx.buryBuffer,
           ctx.switchBufferSilent,
           ctx.associateBufferFilename,
+          // SPEC-420: buffer-switch starts the view of the buffer shown at its first line and column.
+          () => { ctx.applyUpdate({ type: "SetViewport", top: 0, left: 0 }); },
         );
         // Alias: buffer-get-line → buffer-line. Pre-refactor this was
         // `api.set('buffer-get-line', api.get('buffer-line')!)` registered
@@ -532,6 +535,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           (column) => { ctx.setCursorColumn(column); },
           () => getModel().statusMessage,
           (msg) => { write({ type: "SetStatusMessage", message: msg }); },
+          // the question every primitive asks before it changes the text of the current buffer (#341)
+          () => isReadOnlyBuffer(getModel().session, getModel().buffers as Map<string, TextBuffer>, getModel().currentBuffer ?? null),
         );
         return undoRedoOps.api;
       },
@@ -561,6 +566,16 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
         return createFlashOps(write);
       },
+    },
+
+    // ── faces on a range of a buffer (SPEC-423) ────────────────────────
+    {
+      name: "faces",
+      factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> =>
+        createFaceOps({
+          getCurrentBuffer: () => ctx.access.getModel().currentBuffer ?? null,
+          setCurrentBuffer: (buffer) => ctx.setCurrentBuffer(buffer),
+        }),
     },
 
     // ── ghost text (RFC-029 §8.8) ──────────────────────────────────────

@@ -441,6 +441,7 @@ behavior.
 
 * Normal Mode::      Navigation and commands.
 * Insert Mode::      Entering text.
+* Characters::       What is one character (emoji, accents, wide characters).
 * Visual Mode::      Selecting text.
 * Command Mode::     Vim-style ex commands.
 * M-x Mode::        Execute T-Lisp functions by name.
@@ -463,7 +464,7 @@ command repeats the command that many times.  For example, ‘3j’ moves
 the cursor down three lines, and ‘5dd’ deletes five lines.
 
 
-File: tmax.info,  Node: Insert Mode,  Next: Visual Mode,  Prev: Normal Mode,  Up: Editing Modes
+File: tmax.info,  Node: Insert Mode,  Next: Characters,  Prev: Normal Mode,  Up: Editing Modes
 
 5.2 Insert Mode
 ===============
@@ -487,9 +488,40 @@ you type are inserted at the cursor position.
      Insert at cursor position.
 
 
-File: tmax.info,  Node: Visual Mode,  Next: Command Mode,  Prev: Insert Mode,  Up: Editing Modes
+File: tmax.info,  Node: Characters,  Next: Visual Mode,  Prev: Insert Mode,  Up: Editing Modes
 
-5.3 Visual Mode
+5.3 What Is One Character
+=========================
+
+One character is what the terminal draws as one.  That is the rule of
+every editing command, of the cursor and of the screen:
+
+   • A letter, a digit, a blank: one character.
+   • ‘中’, ‘《’, a Korean syllable: one character, two cells wide.
+   • An emoji (‘😀’), an emoji with a skin tone (‘👍🏽’), a family (‘👨
+     ‍👩‍👧’), a flag (‘🇯🇵’), a keycap (‘1️⃣’): one character each, however
+     many code units they are made of.
+   • A letter with a combining accent (‘e’ followed by U+0301): one
+     character.
+
+   So ‘x’ on a family emoji removes the whole family, ‘Backspace’ after
+‘e’ with its accent removes both, ‘~’ changes the case of the letter and
+keeps its accent, and the cursor never stands between the two halves of
+an emoji.  ‘p’ pastes after the whole character at the cursor.
+
+   You can type all of these in insert mode, in replace mode, on the ‘:’
+command line (a file name with emoji or accented letters) and in ‘M-x’.
+A pasted sequence arrives one code point at a time and lands whole.
+
+   A note on typing a joined sequence right before the same emoji: a
+zero-width joiner completes the character on both of its sides, so the
+typed emoji, the joiner and the emoji after it become one character.
+The keys that follow are typed after that character.
+
+
+File: tmax.info,  Node: Visual Mode,  Next: Command Mode,  Prev: Characters,  Up: Editing Modes
+
+5.4 Visual Mode
 ===============
 
 Visual mode allows you to select text and then operate on the selection.
@@ -519,7 +551,7 @@ tmax supports three types of visual selection:
 
 File: tmax.info,  Node: Command Mode,  Next: M-x Mode,  Prev: Visual Mode,  Up: Editing Modes
 
-5.4 Command Mode
+5.5 Command Mode
 ================
 
 Command mode provides a command line at the bottom of the screen for
@@ -541,7 +573,7 @@ entering Vim-style ex commands.
 
 File: tmax.info,  Node: M-x Mode,  Prev: Command Mode,  Up: Editing Modes
 
-5.5 M-x Mode
+5.6 M-x Mode
 ============
 
 M-x mode lets you execute T-Lisp functions by name, similar to the Emacs
@@ -680,8 +712,15 @@ keeps the mode set when the file was opened.
 Inspecting the active mode
 --------------------------
 
-‘SPC h m’ (‘describe-mode’) shows the active major mode, its
-documentation, and its key bindings.
+‘SPC h m’ (‘describe-mode’) shows the page of the mode of the current
+buffer: the major mode with its documentation, each minor mode that is
+on with one sentence on what it does, and one row for each key that acts
+in the buffer -- the key, its command and the first sentence of its
+documentation -- under the heading of the mode or of the editor state
+that binds it.  ‘Enter’ on a row opens the page of the command.  One
+line gives the number of the rows of the keys that belong to the other
+major modes; ‘v’ shows that list and hides it again.  With the editor in
+another state than normal, the page lists no key.
 
 
 File: tmax.info,  Node: Minor Modes,  Prev: Mode Detection,  Up: Major Modes
@@ -1742,7 +1781,9 @@ buffer but will still start.  Check the messages:
 tmax includes a built-in help system:
 
 ‘(describe-key KEY)’
-     Show documentation for the command bound to KEY.
+     Show documentation for the command that KEY runs in the current
+     buffer (the command the page of the mode lists for it), say that
+     KEY begins a sequence of keys, or say that it is unbound.
 ‘(describe-function NAME)’
      Show documentation for the T-Lisp function NAME.
 ‘(apropos-command PATTERN)’
@@ -2003,6 +2044,7 @@ Index
 * Bun runtime:                           Installation.        (line   9)
 * change operator:                       Operators and Text Objects.
                                                               (line  21)
+* character:                             Characters.          (line   6)
 * character-wise selection:              Visual Mode.         (line  10)
 * client:                                Daemon/Client Architecture.
                                                               (line   6)
@@ -2045,6 +2087,7 @@ Index
 * editor API:                            Introduction.        (line  31)
 * editor freezes:                        Troubleshooting.     (line  36)
 * editor settings:                       Configuration.       (line  84)
+* emoji:                                 Characters.          (line   6)
 * encoding:                              Troubleshooting.     (line  47)
 * entering command mode:                 Command Mode.        (line   9)
 * entering insert mode:                  Insert Mode.         (line   9)
@@ -2187,6 +2230,7 @@ Index
 * TUI frontend:                          Frontends.           (line  14)
 * tutorial:                              Basic Usage.         (line  24)
 * TypeScript core:                       Introduction.        (line  11)
+* Unicode:                               Characters.          (line   6)
 * unified CLI:                           Daemon/Client Architecture.
                                                               (line  30)
 * unquote:                               Configuration.       (line 263)
@@ -2217,27 +2261,28 @@ Node: Installation6995
 Node: Daemon/Client Architecture9131
 Node: Basic Usage12982
 Node: Editing Modes15569
-Node: Normal Mode15995
-Node: Insert Mode16600
-Node: Visual Mode17182
-Node: Command Mode18041
-Node: M-x Mode18557
-Node: Major Modes19483
-Node: Built-in Major Modes20098
-Node: Mode Detection22387
-Node: Minor Modes24758
-Node: Key Bindings25952
-Node: Operators and Text Objects29590
-Node: Search and Replace31912
-Node: Kill Ring33506
-Node: Buffer Management35277
-Node: Dired37749
-Node: Configuration40311
-Node: Plugin System47639
-Node: Frontends49839
-Node: Troubleshooting51913
-Node: Command Reference54234
-Node: Index60848
+Node: Normal Mode16073
+Node: Insert Mode16678
+Node: Characters17259
+Node: Visual Mode18778
+Node: Command Mode19636
+Node: M-x Mode20152
+Node: Major Modes21078
+Node: Built-in Major Modes21693
+Node: Mode Detection23982
+Node: Minor Modes26878
+Node: Key Bindings28072
+Node: Operators and Text Objects31710
+Node: Search and Replace34032
+Node: Kill Ring35626
+Node: Buffer Management37397
+Node: Dired39869
+Node: Configuration42431
+Node: Plugin System49759
+Node: Frontends51959
+Node: Troubleshooting54033
+Node: Command Reference56502
+Node: Index63116
 
 End Tag Table
 

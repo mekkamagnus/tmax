@@ -12,7 +12,7 @@ import type { TaskEither } from "../../utils/task-either.ts";
 import { MAX_UNDO_LEVELS } from "../../constants/buffer.ts";
 import { Either } from "../../utils/task-either.ts";
 import type { Position, Range, TerminalError, BufferError } from "./primitives.ts";
-import type { TextBuffer } from "./buffer.ts";
+import type { LanguageRange, TextBuffer } from "./buffer.ts";
 
 /**
  * Editor operation result type alias used at effect-composition boundaries.
@@ -61,7 +61,26 @@ export interface HighlightSpan {
   start: number;
   end: number;
   style: ANSIStyle;
+  /** SPEC-423: the name of the face of a range of the buffer this span comes from. A span of a
+   * token or of the flash has none. The row draws an underline for a span of a face only: a
+   * token whose style has an underline was never drawn underlined. */
+  face?: string;
+  /** SPEC-421: a span UNDER the others. Its background is drawn on every cell of its range: alone
+   * on a cell that no other span styles, and under a token, which keeps its colour and takes the
+   * background. A token or a face that has a background of its own keeps it. Never on the wire:
+   * the renderer makes these spans. */
+  under?: boolean;
 }
+
+/**
+ * SPEC-423: the spans of the faces of a buffer, by the number of their line. Only a line that has
+ * a span has a key (unlike `flashSpans`, an array from line 0): the ranges of a buffer stay as
+ * long as the buffer is shown, and one far down a long buffer must not cost the lines before it
+ * at every poll of a client.
+ */
+export type SpansByLine = Record<number, HighlightSpan[]>;
+/** SPEC-423: the spans of the faces of a buffer, by the number of their line. */
+export type FaceSpans = SpansByLine;
 
 /**
  * Syntax token from tokenizer.
@@ -273,6 +292,19 @@ export interface EditorState {
   highlightSpans?: HighlightSpan[][];
   /** #231: transient vim-goggles flash spans (TTL-cleared, merged at render). */
   flashSpans?: HighlightSpan[][];
+  /** SPEC-423: the spans of the ranges of the buffer marked with a face, by the number of their
+   * line (merged at render, under the tokens and the flash). */
+  faceSpans?: FaceSpans;
+  /** SPEC-421: the selection of the visual mode, as the editor holds it (`session.visual`): its
+   * cells have a background of their own, under the tokens. Present only while the mode is
+   * `visual`; `start` and `end` are the anchor and the cursor (zero-based), in either order. */
+  visualSelection?: { mode: "char" | "line" | "block"; start: Position; end: Position };
+  /** SPEC-423, piece 2: the ranges of lines of the buffer marked with a language (the renderers
+   * give their lines the tokens of that language). */
+  bufferLanguages?: readonly LanguageRange[];
+  /** SPEC-423, piece 2: the tokens of the declared lines, made where the whole buffer is (`languageSpansOf`)
+   * and carried by the state and the wire: a client has only the rows of its window, and tokenizes none. */
+  languageSpans?: SpansByLine;
   /** RFC-029 §8.8 ghost text: the dim inline completion at the cursor
    * (single line; rendered after the cursor column on the cursor row). */
   ghostText?: string;

@@ -39,6 +39,7 @@ import {
   validateFeaturep,
   validateRequire,
   validateDeftest,
+  docstringLiteral,
 } from "./evaluator/form-shapes.ts";
 import { classifyForm } from "./evaluator/special-form-dispatch.ts";
 import {
@@ -131,12 +132,19 @@ function createTailCall(funcExpr: TLispValue, argExprs: TLispValue[], env: TLisp
 interface LambdaParameter {
   name: string;
   optional: boolean;
+  /** The parameter after `&rest`: it is bound to the list of the arguments left, `()` when there is none. */
+  rest?: boolean;
   defaultExpr?: TLispValue;
   suppliedName?: string;
 }
 
 // Suite + test-definition shapes now live in `./evaluator/test-forms.ts`
 // (CHORE-44 Change 4 AC4.7) and are re-exported via the import above.
+
+/** The answer `evalSymbol` gives, for `lookupSymbol`, to a name that has no value: no error is made
+ * for it. It stands where an evaluation makes one of its errors, so it is typed as their Either; the
+ * undefined it holds is never a value, `lookupSymbol` takes it by identity. */
+const UNBOUND_SYMBOL: Either<EvalError, TLispValue> = Either.right(undefined as unknown as TLispValue);
 
 /**
  * T-Lisp evaluator for executing T-Lisp expressions
@@ -635,8 +643,13 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
   /**
    * Evaluate a symbol by looking it up in the environment.
    * Supports qualified names (module/name) via import table resolution.
+   *
+   * FOR_LOOKUP is true for `lookupSymbol` alone, a primitive that ASKS whether a name has a value:
+   * a name without one is then `UNBOUND_SYMBOL` and no error is made, because an error of the
+   * evaluator records itself as the last one (`makeError`) and a question leaves no failure behind.
+   * An evaluation keeps its five errors as they were.
    */
-  private evalSymbol(symbol: TLispValue, env: TLispEnvironment): Either<EvalError, TLispValue> {
+  private evalSymbol(symbol: TLispValue, env: TLispEnvironment, forLookup: boolean = false): Either<EvalError, TLispValue> {
     const name = symbol.value as string;
 
     // #208: keyword symbols self-evaluate (CL semantics). make-process /
@@ -680,20 +693,20 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
       if (moduleName) {
         const record = this.moduleRegistry.resolve(moduleName);
         if (!record || record.state !== "loaded") {
-          return Either.left(this.makeError('UndefinedSymbol', 'TL2001', `Module '${moduleName}' not loaded (referenced as '${alias}')`, {
+          return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL2001', `Module '${moduleName}' not loaded (referenced as '${alias}')`, {
             details: { symbol: name, module: moduleName },
           }));
         }
 
         if (!record.exports.has(symName)) {
-          return Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Symbol '${symName}' not exported from module '${moduleName}'`, {
+          return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Symbol '${symName}' not exported from module '${moduleName}'`, {
             details: { symbol: name, module: moduleName, unexported: symName, exports: [...record.exports] },
           }));
         }
 
         const value = record.env.lookup(symName);
         if (value === undefined) {
-          return Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Exported symbol '${symName}' not found in module '${moduleName}' environment`, {
+          return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL2002', `Exported symbol '${symName}' not found in module '${moduleName}' environment`, {
             details: { symbol: name, module: moduleName },
           }));
         }
@@ -742,7 +755,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     if (value === undefined && slashIdx < 0 && this.moduleRegistry) {
       const exported = this.moduleRegistry.resolveUniqueExport(name);
       if (exported === "ambiguous") {
-        return Either.left(this.makeError('UndefinedSymbol', 'TL1001', `Ambiguous module export: ${name}. Require a module alias or use a full module-qualified name.`, {
+        return forLookup ? UNBOUND_SYMBOL : Either.left(this.makeError('UndefinedSymbol', 'TL1001', `Ambiguous module export: ${name}. Require a module alias or use a full module-qualified name.`, {
           details: { symbol: name },
         }));
       }
@@ -752,6 +765,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     }
 
     if (value === undefined) {
+      if (forLookup) return UNBOUND_SYMBOL;
       const helpText = this.suggestSimilarSymbols(name, env);
       return Either.left(this.makeError('UndefinedSymbol', 'TL1001', `Undefined symbol: ${name}`, {
         details: { symbol: name },
@@ -761,6 +775,21 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     }
 
     return Either.right(value);
+  }
+
+  /**
+   * The value the symbol NAME has in ENV, resolved as an evaluation resolves it (`evalSymbol`): the
+   * environments, a keyword, the exports of the modules. Undefined when no value is bound to NAME there.
+   *
+   * Makes no error and records none: a name without a value is an answer here, not the failure of an
+   * evaluation, and what an error of the evaluator leaves behind (`tlisp-last-error`) stays as it
+   * was. For the primitives that ask whether a name has a value or a function
+   * (`src/tlisp/symbol-ops.ts`).
+   */
+  lookupSymbol(name: string, env: TLispEnvironment): TLispValue | undefined {
+    const resolved = this.evalSymbol(createSymbol(name), env, true);
+    if (resolved === UNBOUND_SYMBOL) return undefined;
+    return Either.isRight(resolved) ? resolved.right : undefined;
   }
 
   private isModuleEnvironment(env: TLispEnvironment): boolean {
@@ -1240,9 +1269,21 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
 
     const lambdaParams = parametersResult.right;
     const requiredParams = lambdaParams.filter((param) => !param.optional);
+    const restParam = lambdaParams.find((param) => param.rest);
 
-    // Extract parameter names for signature
-    const paramNames = lambdaParams.map((param) => param.name);
+    // Extract parameter names for signature (`&rest` stays in it, as it was written)
+    const paramNames = lambdaParams.flatMap((param) => param.rest ? ["&rest", param.name] : [param.name]);
+
+    // The call has fewer arguments than the required parameters, or more than the parameters
+    // when no `&rest` collects what is left.
+    const arityError = (args: TLispValue[]): Either<EvalError, never> => Either.left({
+      type: 'EvalError',
+      variant: 'RuntimeError',
+      message: restParam
+        ? `lambda expects at least ${requiredParams.length} arguments, got ${args.length}`
+        : `lambda expects ${requiredParams.length}-${lambdaParams.length} arguments, got ${args.length}`,
+      details: { expectedMin: requiredParams.length, expectedMax: restParam ? undefined : lambdaParams.length, actual: args.length, args }
+    });
 
     // Create closure with tail-call optimization support
     // Raw body evaluator (#129 fix). Binds args, evaluates the body IN TAIL
@@ -1252,13 +1293,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     // drives tail calls flat (no JS stack growth). Catches FunctionReturn here
     // so (return-from ...) exits THIS function with its value (BUG-32).
     const bodyEval = (args: TLispValue[]): Either<EvalError, EvalResult> => {
-      if (args.length < requiredParams.length || args.length > lambdaParams.length) {
-        return Either.left({
-          type: 'EvalError',
-          variant: 'RuntimeError',
-          message: `lambda expects ${requiredParams.length}-${lambdaParams.length} arguments, got ${args.length}`,
-          details: { expectedMin: requiredParams.length, expectedMax: lambdaParams.length, actual: args.length, args }
-        });
+      if (args.length < requiredParams.length || (!restParam && args.length > lambdaParams.length)) {
+        return arityError(args);
       }
 
       // Create new environment for function call
@@ -1277,6 +1313,11 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
             message: "lambda parameter or argument missing",
             details: { paramIndex: i, hasParam: !!param }
           });
+        }
+
+        if (param.rest) {
+          callEnv.define(param.name, createList(args.slice(i)));
+          continue;
         }
 
         const supplied = i < args.length;
@@ -1314,13 +1355,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     };
 
     const asyncLambdaFunction = async (args: TLispValue[], context: EvalContext): Promise<Either<EvalError, TLispValue>> => {
-      if (args.length < requiredParams.length || args.length > lambdaParams.length) {
-        return Either.left({
-          type: 'EvalError',
-          variant: 'RuntimeError',
-          message: `lambda expects ${requiredParams.length}-${lambdaParams.length} arguments, got ${args.length}`,
-          details: { expectedMin: requiredParams.length, expectedMax: lambdaParams.length, actual: args.length, args }
-        });
+      if (args.length < requiredParams.length || (!restParam && args.length > lambdaParams.length)) {
+        return arityError(args);
       }
 
       const callEnv = new TLispEnvironmentImpl(env);
@@ -1336,6 +1372,11 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
             message: "lambda parameter or argument missing",
             details: { paramIndex: i, hasParam: !!param }
           });
+        }
+
+        if (param.rest) {
+          callEnv.define(param.name, createList(args.slice(i)));
+          continue;
         }
 
         const supplied = i < args.length;
@@ -1382,8 +1423,41 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
   private parseLambdaParameters(paramList: TLispValue[]): Either<EvalError, LambdaParameter[]> {
     const params: LambdaParameter[] = [];
     let optional = false;
+    // `&rest` was read and its parameter is not read yet
+    let restExpected = false;
+    let restRead = false;
+    const typeError = (message: string, details: Record<string, unknown>): Either<EvalError, never> => Either.left({
+      type: 'EvalError',
+      variant: 'TypeError',
+      message,
+      details
+    });
 
     for (const param of paramList) {
+      // `&rest` in the parameters of a defun and a lambda (SPEC-434, a proposal). Before it the keyword
+      // was known to defmacro only, and `(a &rest more)` made two parameters, `&rest` and `more`, so a
+      // function written with it met an arity error or had `&rest` bound to the second argument.
+      if (param.type === "symbol" && param.value === "&rest") {
+        if (restExpected || restRead) return typeError("lambda has one &rest parameter", { param });
+        restExpected = true;
+        continue;
+      }
+
+      if (restRead) return typeError("lambda &rest parameter must be the last", { param });
+
+      if (restExpected) {
+        // Only `&optional` and `optional` are refused here: `(&rest &optional x)` names no rest parameter.
+        // Any other symbol is a name, `&key` among them.
+        if (param.type !== "symbol" || param.value === "&optional" || param.value === "optional") {
+          return typeError("lambda &rest must be followed by the name of its parameter", { paramType: param.type });
+        }
+        // optional, so that it is not among the required parameters
+        params.push({ name: param.value as string, optional: true, rest: true });
+        restExpected = false;
+        restRead = true;
+        continue;
+      }
+
       if (param.type === "symbol" && (param.value === "&optional" || param.value === "optional")) {
         optional = true;
         continue;
@@ -1437,6 +1511,8 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
         details: { paramType: param.type }
       });
     }
+
+    if (restExpected) return typeError("lambda &rest must be followed by the name of its parameter", {});
 
     return Either.right(params);
   }
@@ -1900,6 +1976,11 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     };
 
     const macro = createMacro(macroFunction, name.value as string);
+    // The three fields a function value has (RFC-052, 6.5): the help reads the docstring and the
+    // parameters; the location is that of the name, as for a defun.
+    if (docstring) macro.docstring = docstringLiteral(docstring).value as string; // read once (#448)
+    macro.parameters = paramList.map((param) => param.type === "symbol" ? param.value as string : "?");
+    macro.definitionLocation = this.definitionLocationOf(name);
     env.define(name.value as string, macro);
 
     return Either.right(name);
@@ -2228,6 +2309,17 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
 
     const nameArg = elements[1]; // Not evaluated
     const valueArg = elements[2]!; // Will be evaluated
+    // (defvar NAME VALUE DOCSTRING): a third argument is the docstring of the
+    // variable, kept beside its value (RFC-052, 6.3). It is read as written: a string.
+    const docArg = elements[3];
+    if (docArg !== undefined && docArg.type !== "string") {
+      return Either.left({
+        type: 'EvalError',
+        variant: 'TypeError',
+        message: "defvar third argument must be a string (the docstring of the variable)",
+        details: { argType: docArg.type }
+      });
+    }
 
     if (!nameArg || nameArg.type !== "symbol") {
       return Either.left({
@@ -2251,6 +2343,13 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     // For now, define in the current environment
     // TODO: Find the actual global environment
     env.define(varName, valueResult.right);
+
+    // The docstring lives in the environment that defines the name — the global one, or the
+    // environment of a module when the defvar is one of its forms. A defvar written again WITH
+    // a docstring replaces it; one written without keeps what was there.
+    if (docArg !== undefined) {
+      (env.variableDocstrings ??= new Map()).set(varName, docstringLiteral(docArg).value as string); // read once (#448)
+    }
 
     return Either.right(valueResult.right);
   }

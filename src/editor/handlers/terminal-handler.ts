@@ -76,8 +76,8 @@ export async function handleTerminalMode(editor: EditorDispatchPort, key: string
   }
 
   // Get the active terminal ID from shell.tlisp's exported getter
-  // (#201: boundp is not a builtin — this lookup ALWAYS errored before, so
-  // keys never reached the PTY).
+  // (#201: boundp was not a builtin then — that lookup ALWAYS errored before,
+  // so keys never reached the PTY).
   const result = interp.execute("(shell-active-terminal-id)") as any;
   const terminalId = result?._tag === "Right" && result.right?.type === "string" ? result.right.value : null;
 

@@ -3,7 +3,9 @@
  */
 export const splitInputForTlisp = (input: string): string[] => Array.from(input);
 
-const escapeSequenceMap: Readonly<Record<string, string>> = {
+/** The escape sequences the client reads as ONE key (#448: the names the key handler can give are
+ *  derived from this table, and from the one of the terminal). */
+export const ESCAPE_SEQUENCES: Readonly<Record<string, string>> = {
   // Arrows + navigation (CSI).
   "\x1b[A": "Up",
   "\x1b[B": "Down",
@@ -76,11 +78,11 @@ export const tokenizeTerminalInput = (
 
   while (index < input.length) {
     const remaining = input.slice(index);
-    const sequence = Object.keys(escapeSequenceMap).find(candidate =>
+    const sequence = Object.keys(ESCAPE_SEQUENCES).find(candidate =>
       remaining.startsWith(candidate)
     );
     if (sequence) {
-      keys.push(escapeSequenceMap[sequence]!);
+      keys.push(ESCAPE_SEQUENCES[sequence]!);
       index += sequence.length;
       continue;
     }
@@ -100,7 +102,7 @@ export const tokenizeTerminalInput = (
 
     if (
       remaining.length > 1 &&
-      Object.keys(escapeSequenceMap).some(candidate => candidate.startsWith(remaining))
+      Object.keys(ESCAPE_SEQUENCES).some(candidate => candidate.startsWith(remaining))
     ) {
       return { keys, pending: remaining };
     }

@@ -57,6 +57,8 @@ export function captureFrame(state: EditorState, width: number, height: number):
     : undefined;
   // #231: merge the transient goggles flash on top of the syntax spans so
   // every capture-frame consumer (Steep embedded, capture RPC) shows it.
+  // SPEC-423: the faces of the ranges are not merged here: each window merges
+  // the faces of ITS buffer (renderBufferLines).
   const spans = mergeFlashSpans(syntaxSpans, state.flashSpans);
 
   const screen: string[] = [];
@@ -65,7 +67,7 @@ export function captureFrame(state: EditorState, width: number, height: number):
     screen.push(renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width));
   }
 
-  const bufferLines = renderBufferLines(state, width, bufferHeight, spans);
+  const bufferLines = renderBufferLines(state, width, bufferHeight, spans, state.faceSpans);
   for (const line of bufferLines) {
     screen.push(line);
   }
@@ -81,8 +83,8 @@ export function captureFrame(state: EditorState, width: number, height: number):
     // last buffer line (height-2); captureFrame — used by the embedded Steep
     // frontend and `tmax --capture` — omitted it, so commands ran (messages
     // landed in *Messages*) but gave NO visible feedback. Mirror the TUI
-    // exactly: same row, same truncation, overlay semantics (frame stays
-    // exactly `height` lines).
+    // exactly: same row, same truncation, overlay semantics (the message
+    // replaces an existing text row).
     // #379: the budget is `width - 1` CELLS, and the cut falls between
     // characters (a wide character or an emoji is left out whole).
     const msg = sliceToVisualWidth(state.statusMessage, width - 1);
@@ -106,7 +108,10 @@ export function captureFrame(state: EditorState, width: number, height: number):
     }
   }
 
-  return screen;
+  // SPEC-411 P1-9: no row is wider than the capture. Whoever drew the row - the
+  // buffer, the tab bar, a prompt, the status line or the popup - it is cut to
+  // the width here, once, at the door of the capture.
+  return screen.map((row) => cutRow(row, width));
 }
 
 /**
@@ -132,24 +137,29 @@ function captureTerminalFrame(state: EditorState, width: number, height: number)
   // before calling captureFrame, or by the daemon's render path).
   const terminalLines = (state as any).terminalLines as string[] | undefined;
 
-  if (terminalLines && terminalLines.length > 0) {
-    for (let i = 0; i < bufferHeight && i < terminalLines.length; i++) {
-      const line = terminalLines[i] ?? "";
-      // #205: slice by VISIBLE width — the rows are ANSI-styled (#202), so a
-      // JS-length slice cuts inside escape sequences and loses visible
-      // columns to the escape budget (claude's colored right border vanished).
-      screen.push(sliceToVisualWidth(line, width));
-    }
-  } else {
-    // Placeholder when terminal lines aren't injected yet
-    for (let i = 0; i < bufferHeight; i++) {
-      screen.push("");
-    }
+  // The rows of the stored screen, then empty rows up to the height of the capture: a frame
+  // in terminal mode captured taller than its screen has HEIGHT rows like any other frame.
+  // The rows are cut to the width at the door, by cells (#205: the rows are ANSI-styled, so a
+  // JS-length slice cuts inside escape sequences).
+  for (let i = 0; i < bufferHeight; i++) {
+    screen.push(terminalLines?.[i] ?? "");
   }
 
-  // Status line
+  // The status line, last; every row is cut to the width at the door.
   screen.push(renderStatusLine(state, width));
-
-  return screen;
+  return screen.map((row) => cutRow(row, width));
 }
 
+/**
+ * SPEC-411 P1-9: one row of a capture, cut to the width with the renderer's
+ * own tool for cells (it keeps the escape sequences whole, and a wide
+ * character that does not fit is left out whole). The terminal client draws
+ * its rows itself and is not touched. A cut can drop the reset a row ended
+ * with and leave its colours open: for a row that carries colour codes the
+ * reset is put back. A row without any is returned as it was cut.
+ */
+function cutRow(row: string, width: number): string {
+  const cut = sliceToVisualWidth(row, width);
+  if (cut.length === row.length) return row;
+  return cut.includes("\x1b[") ? cut + "\x1b[0m" : cut;
+}

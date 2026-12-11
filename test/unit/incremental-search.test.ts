@@ -368,20 +368,22 @@ describe("Incremental Search", () => {
       expect(cursorColumn).toBe(finishCol);
     });
 
-    test("sets status message to found pattern", () => {
+    test("status message is Found and the pattern after finish", () => {
       ops.get("search-incremental-start")!([createString("forward")]);
       ops.get("search-incremental-update")!([createString("hello")]);
 
       ops.get("search-incremental-finish")!([]);
-      expect(statusMessage).toContain("hello");
+      expect(statusMessage).toBe("Found: hello");
     });
 
-    test("clears search matches on finish", () => {
+    test("holds the same search ranges before and after the finish (#431: Enter leaves the colour on the matches)", () => {
       ops.get("search-incremental-start")!([createString("forward")]);
       ops.get("search-incremental-update")!([createString("hello")]);
+      const before = JSON.stringify(searchMatches); // three ranges, the witness
+      expect(searchMatches.length).toBe(3);
 
       ops.get("search-incremental-finish")!([]);
-      expect(searchMatches).toEqual([]);
+      expect(JSON.stringify(searchMatches)).toBe(before); // the same ranges, at the same cells
     });
 
     test("is safe to call when no search is active", () => {

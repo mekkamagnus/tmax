@@ -221,15 +221,24 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
             (+ x y))  ; => 30
 
  -- Special: Form lambda params docstring? body...
-     Create an anonymous function.  Optional DOCSTRING after PARAMS.
+     Create an anonymous function.  Optional DOCSTRING after PARAMS.  In
+     PARAMS, ‘&optional’ begins the parameters that may be left out, and
+     ‘&rest’ NAME, which comes last, is bound to the list of the
+     arguments that are left (‘()’ when there is none).  The parameters
+     of a named function are the same.  ‘&rest’ in the parameters of a
+     function is built and not decided (*note the section Formatting
+     Output: Standalone Runtime.).
           (lambda (x) (* x x))
           (funcall (lambda (x y) (+ x y)) 3 4)  ; => 7
+          (funcall (lambda (x &rest more) (list x more)) 1 2 3)  ; => (1 (2 3))
 
  -- Special: Form defun name params docstring? body...
      Define a named function in the current environment.
           (defun square (x)
             (* x x))
           (square 5)  ; => 25
+
+     Its parameters are those of the ‘lambda’ form above.
 
  -- Special: Form defmacro name params body...
      Define a macro.  The body is evaluated at expansion time, not call
@@ -436,11 +445,137 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
  -- Function: filter predicate list
      Return elements of LIST for which PREDICATE is truthy.
 
- -- Function: stable-sort predicate list
+ -- Function: sort predicate list
      Return a sorted copy of LIST.  PREDICATE receives two values and
      should return true when the first should sort before the second.
+     Unlike Emacs's destructive ‘sort’, T-Lisp lists are values: the
+     original list is unchanged.  ‘stable-sort’ is an alias (the
+     original name).
 
-7.4 String Operations
+7.4 The List Library
+====================
+
+A program looks a key up in an association list, asks whether a value is
+in a list, leaves values out, finds the place of a value, counts values
+and copies a list with these six names.  All are functions written in
+T-Lisp, in the library, and are in both profiles.  ‘assoc’, ‘remove’,
+‘position’ and ‘count’ compare with ‘equal’; ‘memq’ compares as ‘member’
+does.
+
+     (assoc "b" '(("a" 1) ("b" 2)))        ; gives ("b" 2)
+     (memq 2 '(1 2 3))                     ; gives (2 3)
+     (remove 2 '(1 2 3 2))                 ; gives (1 3)
+     (position 2 '(1 2 3))                 ; gives 1
+     (count 'a '(a b a))                   ; gives 2
+     (copy-list '(1 2))                    ; gives (1 2), a new list
+
+ -- Function: assoc key alist
+     Give the first element of ALIST whose first element is equal to
+     KEY, or ‘nil’ when there is none.  The element is given as it is,
+     with all it holds, and the elements after it are not read.  An
+     element of ALIST that is empty, ‘nil’ or the empty list, is passed
+     over; one that is not a list is an error.
+
+ -- Function: memq x list
+     Give a new list with the elements of LIST from the first that is X
+     to the last, or ‘nil’ when there is none.  X is compared as the
+     builtin ‘member’ compares it: a number, a string, a boolean, a
+     symbol or ‘nil’ by what it holds (1 and 1.0 are the same number); a
+     list, a hashmap or a function of T-Lisp only with itself; and a
+     function of TypeScript by its implementation, so that ‘sort’ is
+     found in a list that holds ‘stable-sort’, where ‘eq’ answers ‘nil’
+     for the two.  For two arguments ‘memq’ gives what the builtin
+     ‘member’ gives, the errors for LIST included, whatever a program
+     defines under that name.  Another number of arguments is the arity
+     error of a function of T-Lisp.
+
+ -- Function: remove x list
+     Give a new list with the elements of LIST that are not equal to X,
+     in their order: every element equal to X is left out.  Each element
+     of the new list is the element of LIST itself; a list among them is
+     not copied.
+
+ -- Function: position x list
+     Give the place of the first element of LIST that is equal to X,
+     counting from 0, or ‘nil’ when there is none.  The first element is
+     at place 0.
+
+ -- Function: count x list
+     Give the number of the elements of LIST that are equal to X: 0 when
+     there is none.
+
+ -- Function: copy-list list
+     Give a new list with the elements of LIST in their order.  Each
+     element is the element of LIST itself; a list among them is not
+     copied.
+
+   In each of the six, the list must be a list: ‘nil’ is not one.  A
+value that is not a list is an error that names the function: ‘assoc
+requires a key and a list’, ‘remove requires an item and a list’,
+‘position requires an item and a list’, ‘count requires an item and a
+list’, ‘copy-list requires a list’, and for ‘memq’ the error of
+‘member’.  An element of the association list that is neither a list nor
+empty is another error of ‘assoc’.  These texts are the ones chosen for
+this library and not decided by the user; each of the six messages comes
+between quotes, because the text given to ‘error’ keeps them.  Five of
+the six take two arguments exactly and ‘copy-list’ one: another number
+of arguments is the arity error of a function of T-Lisp.  These
+functions take positional arguments only: the options of Common Lisp
+(‘:test’, ‘:key’, ‘:count’, ‘:from-end’, ‘:start’ and ‘:end’) are not
+taken.  The six call the builtin primitives by name (‘equal’, ‘filter’,
+‘append’, ‘nth’ and the others): a function that a program defines under
+the name of one of them does not change what the six do.  ‘equal’
+answers ‘t’ for two values when it writes them alike: for two lists that
+hold equal values element by element at every depth, for a number and
+another of the same value (1 and 1.0), and for a string or a symbol and
+the one written the same.  A list is equal too to one whose string reads
+as two of its elements.  ‘nil’ is not equal to the empty list, nor a
+string to a symbol.  Any two functions written in T-Lisp are equal to
+‘equal’, whatever their text: ‘assoc’, ‘remove’, ‘position’ and ‘count’
+read every function of T-Lisp as one value, where ‘memq’ tells two
+functions of T-Lisp apart.  Two hashmaps are equal to ‘equal’ when they
+hold the same entries in the same order.  Two functions of TypeScript
+that share one implementation, as ‘sort’ and ‘stable-sort’ do, are equal
+too, and ‘member’ and ‘memq’ find one in a list that holds the other,
+where ‘eq’ answers ‘nil’.  A variable bound under the name of one of the
+six hides it where it is bound, as it hides any function.
+
+   Common Lisp has no ‘memq’: it is a name of Emacs Lisp, and ‘member’
+stands for it there and compares with ‘eql’.  Its ‘assoc’, ‘remove’,
+‘position’ and ‘count’ compare with ‘eql’, and its ‘member’ does too:
+‘(assoc "b" '(("a" 1) ("b" 2)))’ gives ‘nil’ there, ‘(remove '(1) '((1)
+x))’ gives ‘((1) x)’, ‘(position '(1) '((1)))’ gives ‘nil’ and ‘(count
+'(1) '((1)))’ gives ‘0’.  Here the comparison is ‘equal’, as #438 states
+for ‘assoc’ and ‘remove’.  It takes ‘nil’ as the empty list: ‘(assoc 1
+nil)’ gives ‘nil’ there, ‘(remove 2 nil)’ gives ‘nil’, ‘(position 2
+nil)’ gives ‘nil’, ‘(count 2 nil)’ gives ‘0’ and ‘(copy-list nil)’ gives
+‘nil’ itself.  ‘(assoc 1 '(a (1 b)))’ signals a type error there too.
+Two functions are equal there only when they are the same one: ‘(equal
+#'car #'cdr)’ and ‘(equal (lambda (x) x) (lambda (x) x))’ give ‘nil’.
+
+   The cost of each, in calls of a primitive: ‘memq’ is one call of
+‘member’.  ‘copy-list’ is one call of ‘append’, with the empty list as
+its second argument: ‘(append list '())’ copies a list in one call, and
+‘(append list nil)’ is an error.  ‘remove’ and ‘count’ are one call of
+‘filter’, which calls their comparison once for each element of the
+list.  ‘assoc’ and ‘position’ read the list with ‘nth’, one element at
+each turn of a ‘while’; they do not walk by ‘cdr’, which copies what is
+after the element at each turn.  On a list of 64000 elements, measured
+on the six as the library holds them, ‘assoc’ takes 0.3 second with
+‘nth’ and 3.7 with ‘cdr’, and ‘position’ 0.2 and 3.6.
+
+   The nine points of section 5 of SPEC-438, the spec of #438, are built
+and not decided: that the six names go into the editor too (as #438
+states); that ‘assoc’ and ‘remove’ compare with ‘equal’ (as #438
+states); that ‘memq’ is a name of Emacs Lisp and not of Common Lisp and
+is ‘member’ under another name (as #438 states); that ‘nil’ is refused
+as the list; that an entry of an association list is the element itself,
+empty entries passed over and other atoms an error; that ‘position’ and
+‘count’ compare with ‘equal’; that the copy of the empty list is a new
+list; the texts of the error messages; and that every function of T-Lisp
+reads as one value under ‘equal’.
+
+7.5 String Operations
 =====================
 
  -- Function: substring str start end
@@ -521,7 +656,7 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
  -- Function: truncate-display str width
      Return STR truncated to WIDTH display cells.
 
-7.5 Type Predicates
+7.6 Type Predicates
 ===================
 
  -- Function: null expr
@@ -560,13 +695,13 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
  -- Function: oddp number
      Test if NUMBER is odd.
 
-7.6 Logical
+7.7 Logical
 ===========
 
  -- Function: not expr
      Logical negation.  Returns ‘#t’ if EXPR is falsy.
 
-7.7 I/O
+7.8 I/O
 =======
 
  -- Function: print args...
@@ -596,7 +731,7 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
      Return directory entries for PATH.  Available in the standalone
      runtime profile.
 
-7.8 System
+7.9 System
 ==========
 
  -- Function: getenv name
@@ -613,8 +748,14 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
      is opt-in for standalone profile construction and enabled by the
      CLI.
 
-7.9 Hash Maps
-=============
+ -- Function: command-line-args
+     Return the arguments of the program as a list of strings, unparsed:
+     the words that follow the name of the script, or the expression of
+     ‘-e’.  In the REPL the list is empty.  Available in the standalone
+     runtime profile.
+
+7.10 Hash Maps
+==============
 
  -- Function: hashmap key1 value1 key2 value2...
      Create a hash map from key-value pairs.
@@ -635,7 +776,7 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
  -- Function: hashmap-has-key? map key
      Test if MAP contains KEY.
 
-7.10 Keymaps
+7.11 Keymaps
 ============
 
  -- Function: defkeymap name
@@ -650,14 +791,14 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
  -- Function: keymap-lookup keymap key
      Look up binding for KEY in KEYMAP.
 
-7.11 Variables
+7.12 Variables
 ==============
 
  -- Function: setq name value
      Set variable NAME to VALUE in the global environment.
           (setq tab-width 4)
 
-7.12 Callable Helpers
+7.13 Callable Helpers
 =====================
 
  -- Function: funcall function args...
@@ -672,6 +813,304 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
 
  -- Function: symbol-name symbol
      Return the printed name of SYMBOL.
+
+7.14 Symbols
+============
+
+A symbol is its name and nothing else: two symbols are the same when
+their names are.  A program makes the symbol of a name, makes a symbol
+whose name is a prefix and a number, and asks whether a name has a value
+or a function.  The six functions below are in both profiles: ‘gensym’
+is written in T-Lisp, in the library; the other five are primitives of
+the base environment.
+
+     (eq (intern "x") 'x)                ; gives t
+     (gensym)                            ; gives the symbol ‘#:G1’ at its first call
+     (gensym "temp")                     ; gives ‘#:temp2’
+     (boundp 'car)                       ; gives t: a function is a value
+     (fboundp 'if)                       ; gives nil
+     (funcall (symbol-function 'car) (list 1 2))  ; gives 1
+
+ -- Function: intern string
+     Give the symbol whose name is STRING.  Two calls with the same
+     string give the same symbol.  A source that writes the whole string
+     as one symbol gives the same symbol (the names ‘nil’ and ‘t’
+     excepted: a source reads them as the values ‘nil’ and ‘t’).  Any
+     string is taken, an empty one too: the name of the symbol need not
+     read back as that symbol.  It takes one argument and no package.
+
+ -- Function: gensym [prefix]
+     Give a symbol whose name is ‘#:G’ and the number of the call for no
+     argument, PREFIX and that number for a string.  The number is 1 at
+     the first call in an interpreter and grows by one at each call that
+     is accepted.  No call gives a name an earlier call of the same
+     interpreter made: the name is the prefix and the number with
+     nothing between them, and when they give a name that was made
+     before (a prefix ‘x1’ at the first call and the prefix ‘x’ at the
+     eleventh give both ‘x11’), the name gains a ‘#’ at its end, as many
+     as needed.  The symbol is not uninterned as in Common Lisp: a
+     symbol of the same name made by ‘intern’, or written in a source
+     when that name reads as one symbol, is the same symbol.  PREFIX
+     must be a string; another value is an error, and it uses no number.
+
+ -- Function: boundp symbol
+     Give ‘t’ when SYMBOL has a value in the global scope and ‘nil’ when
+     it has none.  A function is a value in T-Lisp, so ‘(boundp 'car)’
+     gives ‘t’.
+
+ -- Function: fboundp symbol
+     Give ‘t’ when SYMBOL has a function in the global scope and ‘nil’
+     when it has none.  ‘(fboundp 'if)’ gives ‘nil’: the evaluator runs
+     ‘if’ itself and no function is bound to its name.  A macro is not a
+     function here, so a name bound to a macro gives ‘nil’.
+
+ -- Function: symbol-value symbol
+     Give the value SYMBOL has in the global scope, the value an
+     evaluation of the name gives there.  An error is signalled when
+     SYMBOL has no value there, and it names the symbol.
+
+ -- Function: symbol-function symbol
+     Give the function bound to SYMBOL in the global scope.  An error is
+     signalled when the value of SYMBOL there is not a function and when
+     it has none, and it names the symbol.
+
+   The value is the one the name has in the global scope.  A name that a
+module exports and defines is seen: by its qualified name, under an
+alias the module was imported with, and by its short name when one
+module only exports it.  An export that the module declares and does not
+define is bound nowhere.  A name imported selectively is seen by its
+short name, before a definition of the global scope under that name.
+When a module does not export a name, or two modules export one short
+name, that name has only the value, if any, that the environments bind
+to it.  A keyword is bound to itself.  A binding that a ‘let’ or a
+function makes around the call is not seen.  A question that finds
+nothing is an answer and leaves no error behind: ‘tlisp-last-error’
+stays as it was.
+
+   Common Lisp differs on the points that follow (measured on sbcl
+2.5.2).  Its ‘gensym’ gives an uninterned symbol, whose number starts
+where the image is and not at 1; here a symbol is its name, so ‘(intern
+"#:G1")’ and a source that writes ‘#:G1’ give the same symbol as the
+first call of ‘gensym’.  Two of its prefixes can give one name there
+too, and it gives two symbols; here the second name gains a ‘#’.  Its
+‘gensym’ takes an integer too: ‘(gensym 5)’ gives ‘#:G5’ there; here the
+prefix must be a string.  Its ‘intern’ takes a package as a second
+argument; here it takes one argument.  It keeps a function out of
+‘boundp’, and its ‘fboundp’ gives true for a special operator and for a
+macro.  A variable of ‘defvar’ bound by a ‘let’ around the call is seen
+by ‘symbol-value’ there.  Its ‘nil’ and ‘t’ are symbols; here a source
+reads them as the values ‘nil’ and ‘t’, and the symbol of the name
+‘"nil"’ that ‘intern’ gives is not the value ‘nil’.  Its reader makes a
+name upper-case, so ‘(intern "x")’ and ‘'x’ are two symbols there.  It
+signals two conditions of its own, ‘unbound-variable’ and
+‘undefined-function’; here the two errors are of the kind
+‘RuntimeError’, and a handler of ‘condition-case’ catches them as
+‘error’.  The six names in the editor, the counter that starts at 1, the
+name ‘#:x1’ for a prefix ‘"x"’, the ‘#’ at the end of a name made
+before, a macro and ‘if’ without a function, and the global scope alone
+are built and not decided.
+
+7.15 Code as Data
+=================
+
+A program can read a form from a string, run it, and expand a call of a
+macro.  The five functions below are in the base environment: the editor
+has them too.
+
+     (eval (read-from-string "(+ 1 2)"))  ; gives 3
+     (defmacro twice (x) `(progn ,x ,x))
+     (macroexpand-1 '(twice (print 1)))   ; gives ‘(progn (print 1) (print 1))’
+
+ -- Function: read-from-string string
+     Read the first form of STRING and give it as data, as a quoted form
+     gives the form it quotes; the text after the first form is ignored:
+     it is not parsed, and it gives no error even when it does not read.
+     An error is signalled when the first form does not read and when
+     STRING holds no form.  The form keeps its place in STRING.
+
+ -- Function: eval form
+     Evaluate FORM in the global environment and give its value.  A
+     variable that a ‘let’ or a function binds around the call is not
+     seen; a variable of the global scope is.  An error made in the form
+     is signalled.  A ‘return-from’ in the form returns from the
+     function around the call; Common Lisp makes it an error.  An error
+     the evaluator locates, of a symbol that is not defined, carries the
+     place of the form when the form keeps it: for a form read by
+     ‘read-from-string’, its line and its column in the string.
+
+ -- Function: macroexpand-1 form
+     Give FORM expanded once by the macro bound to its head; the
+     arguments of the macro are not evaluated.  A form that is not a
+     call of a macro is given as it is.
+
+ -- Function: macroexpand form
+     Give FORM expanded by the macro bound to its head, then by the
+     macro bound to the head of that expansion, until the head is bound
+     to no macro or the loop stops after 100000 turns.  The forms inside
+     the result are not expanded.  When every expansion is a call of the
+     same macro again, that stop is an error.
+
+ -- Function: expand-macro-call form
+     Run once the macro bound to the head of FORM and give the expansion
+     in a list of one element; give ‘nil’ when the head of FORM is bound
+     to no macro.  An error made by the macro is signalled.
+     ‘macroexpand-1’ and ‘macroexpand’ are written in T-Lisp over this
+     primitive.
+
+   The macro is looked up in the global scope: a macro defined inside a
+module is not seen by ‘macroexpand-1’, where the evaluator expands the
+call inside the module.  Common Lisp takes an optional environment as a
+second argument of ‘macroexpand’ and ‘macroexpand-1’, which give a
+second value that says whether a macro ran; its ‘read-from-string’ takes
+more than one argument, an optional EOF-ERROR-P, EOF-VALUE, START and
+END, and gives two values, the form and the position after it; none of
+that is built.  A ‘return-from’ in a form given to ‘eval’ is an error
+there, and a variable of ‘defvar’ bound by a ‘let’ around the call is
+seen by ‘eval’ there.  A dotted list does not read.  The lookup in the
+global scope and the name ‘expand-macro-call’ are built and not decided.
+Built too, and proposals as these: the five names in the editor, the
+error on a string that holds no form, the stop after 100000 turns, and
+the place carried only by an error the evaluator locates.
+
+7.16 Idioms
+===========
+
+A program folds a list, counts, stacks values, chooses by a value, and
+binds functions for a part of its code with these twelve names.  All are
+written in T-Lisp, in the library, and are in both profiles: ‘reduce’ is
+a function and the other eleven are macros.  A macro is run again at
+each execution of its call.
+
+     (reduce (lambda (a b) (+ a b)) 0 '(1 2 3))   ; gives 6
+     (let ((s nil)) (push 1 s) (push 2 s) s)      ; gives (2 1)
+     (let ((s '(1 2))) (list (pop s) s))          ; gives (1 (2))
+     (let ((c 0)) (list (incf c 5) (decf c) c))   ; gives (5 4 4)
+     (case 2 ((1 2) 'low) (3 'three))             ; gives low
+     (ecase 9 (1 'a) (2 'b))                      ; is an error that names 9 and (1 2)
+     (let ((n 0)) (dotimes (i 3) (setq n (+ n i))) n)  ; gives 3
+     (labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))  ; gives 120
+     (flet ((double (x) (* x 2))) (double 21))    ; gives 42
+     (let ((c 0)) (prog1 (setq c 1) (setq c 2)))  ; gives 1, and c is 2
+     (let ((c 0)) (prog2 (setq c 1) (setq c 2) (setq c 3)))  ; gives 2, and c is 3
+
+ -- Function: reduce function initial list
+     Give INITIAL folded by FUNCTION over LIST, from the left.  FUNCTION
+     is called with the value so far and one element of LIST, for each
+     element in the order of the list, and what it gives is the value so
+     far; the value after the last element is the answer.  With no
+     element the answer is INITIAL.  FUNCTION is called as ‘funcall’
+     calls it: a lambda or the name of a function.  LIST must be a list;
+     ‘nil’ is not one.  FUNCTION is not called when LIST holds no
+     element.
+
+ -- Macro: push item place
+     Put ITEM at the head of the variable PLACE and give the new list.
+     ITEM is evaluated once, before PLACE is read.  A variable that
+     holds ‘nil’ takes its first value, as one that holds the empty
+     list.  PLACE must be the name of a bound variable.
+
+ -- Macro: pop place
+     Give the first element of the variable PLACE and make PLACE the
+     rest of its list.  A variable that holds ‘nil’, or the empty list,
+     gives ‘nil’ and keeps its value.
+
+ -- Macro: incf place [delta]
+     Add DELTA to the variable PLACE, 1 when DELTA is not written, and
+     give the new value.  DELTA is evaluated before PLACE is read.
+
+ -- Macro: decf place [delta]
+     Take DELTA from the variable PLACE, 1 when DELTA is not written,
+     and give the new value.  DELTA is evaluated before PLACE is read.
+
+ -- Macro: case key clause...
+     Evaluate KEY once and give what the first clause whose keys hold it
+     gives; ‘nil’ when no clause holds it.  A clause is ‘(keys
+     body...)’: KEYS is a list of values, or one value alone, and none
+     of them is evaluated.  A clause is chosen when one of its keys is
+     ‘equal’ to the key.  The clause whose first element is ‘t’ or
+     ‘otherwise’ holds every key, and is chosen when no clause before it
+     does; an empty clause, and a clause whose keys are the empty list,
+     are never chosen.  The last value of the body is given; a clause
+     with no body gives ‘nil’.
+
+ -- Macro: ecase key clause...
+     As ‘case’, and an error when no clause holds the key.  The error
+     names the key and the keys of the clauses; an empty clause adds no
+     key.  A clause whose first element is ‘t’ or ‘otherwise’ is an
+     error: it would hide the first one.
+
+ -- Macro: dotimes (var count [result]) body...
+     Evaluate the body with VAR bound to 0, 1, and so on while VAR is
+     less than COUNT, then give RESULT, or ‘nil’ when it is not written.
+     COUNT is evaluated once, before the first turn.  RESULT is
+     evaluated with VAR bound to the value it has when the loop ends.
+     With a COUNT of zero or less the body is not evaluated.  The body
+     sees VAR and can change it: the next turn adds 1 to the value it
+     has then, and the loop ends when that value is not less than COUNT.
+
+ -- Macro: labels ((name params body)...) body...
+     Evaluate the body with each NAME bound to its function, and give
+     the last value of the body.  Each function sees every NAME of the
+     list, so they can call each other.  The names are bound in the body
+     and in these functions only.  PARAMS are what ‘lambda’ takes.  A
+     name written twice keeps its last function.
+
+ -- Macro: flet ((name params body)...) body...
+     Evaluate the body with each NAME bound to its function, and give
+     the last value of the body.  Each function is made before the names
+     are bound, so it does not see the other names of the list: a name
+     called inside one of them is the one outside this ‘flet’.  PARAMS
+     are what ‘lambda’ takes.  A name written twice keeps its last
+     function.
+
+ -- Macro: prog1 expression...
+     Evaluate the expressions in their order and give the value of the
+     first.  It takes at least one expression.
+
+ -- Macro: prog2 first second expression...
+     Evaluate the expressions in their order and give the value of the
+     second.  It takes at least two expressions.
+
+   The place of ‘push’, ‘pop’, ‘incf’ and ‘decf’ is a variable alone:
+‘(car l)’ is refused and the error says so.  A body of no expression
+gives ‘nil’ in ‘labels’ and ‘flet’, and in ‘dotimes’ when no RESULT is
+written.  An empty clause of ‘case’ or ‘ecase’ is never chosen; sbcl
+refuses one.  A loop has no name to leave: the block and the return of
+Common Lisp are not built.  The expansions call ‘null’, ‘cons’, ‘list’,
+‘equal’, ‘<’, ‘+’ and ‘-’ by name: a function, or a variable, that the
+caller binds under one of these names is the one the expansion meets.
+
+   Common Lisp differs on the points that follow (measured on sbcl
+2.5.2).  Its ‘reduce’ takes the list second and the initial value after
+‘:initial-value’; here the three arguments are positional.  Its ‘case’
+compares with ‘eql’, so a string that is not the same object gives no
+match and ‘(case 1 (1.0 'float))’ gives ‘nil’; here the comparison is
+‘equal’.  A clause written ‘(nil body)’ never matches there; here ‘nil’
+alone is the key ‘nil’.  It refuses a clause of ‘t’ that is not the last
+one, and its ‘ecase’ reads a clause of ‘t’ as the key ‘t’: ‘(ecase t (t
+'d) (1 'a))’ gives ‘d’ there.  Here a clause of ‘t’ is allowed wherever
+it stands and is chosen when no clause before it holds the key, and
+‘ecase’ refuses such a clause.  Its ‘dotimes’ takes an integer only and
+signals a type error for ‘2.5’; here the loop runs while the variable is
+less than the count.  A body that changes the variable gives the same
+two loops: ‘(dotimes (i 10) (incf i 4) (push i r))’ runs twice there and
+here.  Its ‘push’ and ‘pop’ take the car of a list as a place.  Its
+‘ecase’ signals ‘case-failure’; here the error is of the kind
+‘RuntimeError’, and a handler of ‘condition-case’ catches it as ‘error’.
+A source of this dialect reads ‘(cons 1 nil)’ as an error: ‘nil’ is not
+a list, which is why ‘push’ tests for ‘nil’.
+
+   Stated by the issue that built the twelve and still for the user to
+decide: the positional ‘reduce’, the comparison with ‘equal’, a variable
+alone as the place of the four, the names in the editor, and whether
+‘(cons 1 nil)’ makes a list, which is not built.  Chosen by the row and
+not decided: a clause of ‘nil’ that matches, a clause of ‘t’ wherever it
+stands, a clause of ‘t’ that ‘ecase’ refuses, an empty clause that is
+never chosen, the count of ‘dotimes’ that is not an integer, a loop
+without a name to leave by, a symbol of ‘gensym’ that is not uninterned,
+the quotes in the messages of the errors, and the functions an expansion
+calls by name.  The complete list is section 5 of SPEC-437, with what
+Common Lisp does on each point.
 
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
@@ -748,6 +1187,17 @@ primitives, documentation helpers, and standalone module loading.
 
    The CLI strips the shebang before evaluating the file.
 
+   The words after the name of the script, or after the expression of
+‘-e’, are the arguments of the program.  In T-Lisp,
+‘(command-line-args)’ gives them as a list of strings and parses
+nothing: a word that begins with a dash is a word.  In the REPL the list
+is empty.
+
+     bin/tlisp s.tlisp a b c                   Prints ‘a b c’ with the script below
+     bin/tlisp script.tlisp --feature "add foo"  ‘(command-line-args)’ gives two words
+
+     (princ (string-join " " (command-line-args)))
+
 10.2 REPL Behavior
 ==================
 
@@ -777,6 +1227,79 @@ The standalone loader resolves modules in this order:
    Module names map predictably to ‘.tlisp’ paths; for example,
 ‘std/strings’ maps to ‘std/strings.tlisp’.  Path traversal in module
 names is rejected.
+
+10.4 Formatting Output
+======================
+
+The standalone runtime has a ‘format’ with five directives of Common
+Lisp.  The text of its control string is written as it is, except after
+a tilde:
+
+‘~a’
+     The next argument: a string without its quotes; a list with each
+     element written the same way, between parentheses and joined by one
+     space; any other value as ‘print’ writes it.
+‘~s’
+     The next argument as ‘prin1-to-string’ writes it: a string between
+     quotes, with a backslash before each backslash, double quote,
+     newline, tab, return and escape character.
+‘~d’
+     The next argument when it is a number that is an integer: in
+     decimal, without a decimal point (‘3.0’ gives ‘3’).  Any other
+     argument is written as ‘~a’ writes it (‘3.7’ gives ‘3.7’).  From
+     1e21 a number is written as JavaScript writes it (‘1e+22’).
+‘~%’
+     A newline.
+‘~~’
+     A tilde.
+
+   The ‘princ’ of T-Lisp writes the strings inside a list between
+quotes; ‘~a’ writes them without.
+
+   The case of the letter is ignored (‘~A’ is ‘~a’).  ‘~a’, ‘~s’ and
+‘~d’ take one argument each; arguments left over are ignored.  A missing
+argument, a tilde followed by any other character (‘~x’, ‘~5d’, ‘~@d’)
+and a tilde at the end are errors.  The ‘error’ function keeps its own
+directives ‘%s’, ‘%d’ and ‘%%’: a control string of ‘format’ does not
+read a percent sign.  The editor has no ‘format’ that reads a tilde: its
+‘format’ reads ‘%s’ and ‘%d’.
+
+     (princ (format nil "~a has ~d lines.~%" "notes.txt" 42))
+     Prints: notes.txt has 42 lines.
+     (format nil "~s" "a\"b")  ; => "a\"b", quotes and backslash included
+     (format t "x: ~d" 3)      ; Writes ‘x: 3’ and gives ‘nil’
+
+   A backslash written as two in the text ‘~s’ writes does not read back
+as one in a source file: in source, a string written ‘a’, two
+backslashes, ‘b’ reads as ‘ab’, without the backslash.  A quote written
+‘\"’ does read back.
+
+ -- Function: format destination control-string &rest args
+     Format ARGS by five directives of the control string
+     CONTROL-STRING.  DESTINATION ‘nil’ gives a string; DESTINATION ‘t’
+     writes the text to the standard output, without a newline, and
+     gives ‘nil’.  The empty list ‘()’ gives a string too.  Any other
+     destination is an error.  Available in the standalone runtime
+     profile.
+
+     ‘&rest’ works in the parameters of a function in the editor too.
+     It is built because ‘format’ needs the signature of Common Lisp; a
+     a function of a configuration whose parameters are written ‘(a
+     &rest more)’ changes, and ‘more’ is the list of the arguments after
+     ‘a’.
+
+     The destination ‘t’, the empty list as a destination, ‘&rest’ in
+     the parameters of a function and the name ‘prin1-to-string’ are
+     built and not decided; so are an argument that is missing and a
+     directive that is not built being errors, ‘~d’ giving ‘3’ for
+     ‘3.0’, the six escapes of ‘~s’, the absence of ‘formatter’, the
+     difference of ‘~s’ and ‘print’ on a string, and the two names
+     ‘format--aesthetic’ and ‘format--decimal’ beside ‘format’.
+
+ -- Function: prin1-to-string object
+     Give, as a string, the text that ‘print’ writes for OBJECT, with
+     six characters of a string escaped, in the object and in each
+     element of a list.  Available in the standalone runtime profile.
 
 
 File: tlisp.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
@@ -947,6 +1470,28 @@ File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editi
      to the start of the digit run and including a leading ‘-’ only when
      preceded by a non-digit.  Returns ‘(start-col end-col-exclusive
      text)’, or nil when no number is found.
+
+ -- Function: column-after-chars text column count
+     Return the column COUNT characters after COLUMN of TEXT: the end of
+     the COUNTth character that starts at or after it, stopping at the
+     end of TEXT.  A character is what the terminal draws as one (‘😀’,
+     a family emoji, ‘e’ with a combining accent, ‘中’): never one
+     UTF-16 code unit.  A column inside a character is that character's
+     start.  TEXT is a line of the buffer (‘(buffer-line
+     (cursor-line))’) or any string.
+
+ -- Function: column-before-chars text column count
+     Return the column COUNT characters before COLUMN of TEXT: the start
+     of the COUNTth character that ends at or before it, stopping at
+     column 0.  The start of the character before the cursor is
+     ‘(column-before-chars text column 1)’.
+
+ -- Function: char-joins-before text column key
+     Return ‘t’ when KEY, put at COLUMN of TEXT, completes the character
+     before it instead of starting a new one: a combining mark, a
+     zero-width joiner, an emoji modifier, a variation selector, the
+     second half of a flag.  The replace mode (‘R’) asks it, so that
+     such a key never overwrites the next character.
 
 
 File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Search,  Prev: Editor API --- Cursor,  Up: Top
@@ -2095,129 +2640,174 @@ Index
  [index ]
 * Menu:
 
-* assertions:                            Testing Framework.     (line 6)
-* AST:                                   Editor API --- AST.    (line 6)
+* assertions:                            Testing Framework.   (line   6)
+* assoc:                                 Standard Library.    (line 151)
+* association list:                      Standard Library.    (line 151)
+* AST:                                   Editor API --- AST.  (line   6)
+* boundp:                                Standard Library.    (line 513)
 * browse-url:                            Editor API --- Browse URL.
-                                                                (line 6)
-* buffer API:                            Editor API --- Buffer. (line 6)
-* buffer operations:                     Editor API --- Buffer. (line 6)
+                                                              (line   6)
+* buffer API:                            Editor API --- Buffer.
+                                                              (line   6)
+* buffer operations:                     Editor API --- Buffer.
+                                                              (line   6)
+* case:                                  Standard Library.    (line 671)
 * change:                                Editor API --- Text Editing.
-                                                                (line 6)
+                                                              (line   6)
 * clipboard:                             Editor API --- Kill Ring.
-                                                                (line 6)
+                                                              (line   6)
 * clipboard <1>:                         Editor API --- Clipboard.
-                                                                (line 6)
-* code navigation:                       Editor API --- LSP.    (line 6)
-* comments:                              Lexical Structure.     (line 6)
+                                                              (line   6)
+* code as data:                          Standard Library.    (line 609)
+* code navigation:                       Editor API --- LSP.  (line   6)
+* comments:                              Lexical Structure.   (line   6)
+* copy-list:                             Standard Library.    (line 151)
+* count:                                 Standard Library.    (line 151)
 * count prefix:                          Editor API --- Count Prefix.
-                                                                (line 6)
-* cursor operations:                     Editor API --- Cursor. (line 6)
-* data types:                            Data Types.            (line 6)
-* defmacro:                              Macro System.          (line 6)
-* defmodule:                             Module System.         (line 6)
+                                                              (line   6)
+* cursor operations:                     Editor API --- Cursor.
+                                                              (line   6)
+* data types:                            Data Types.          (line   6)
+* decf:                                  Standard Library.    (line 671)
+* defmacro:                              Macro System.        (line   6)
+* defmodule:                             Module System.       (line   6)
 * delete:                                Editor API --- Text Editing.
-                                                                (line 6)
-* diagnostics:                           Editor API --- LSP.    (line 6)
-* directory editor:                      Editor API --- Dired.  (line 6)
-* dired:                                 Editor API --- Dired.  (line 6)
+                                                              (line   6)
+* diagnostics:                           Editor API --- LSP.  (line   6)
+* directory editor:                      Editor API --- Dired.
+                                                              (line   6)
+* dired:                                 Editor API --- Dired.
+                                                              (line   6)
 * documentation:                         Editor API --- Miscellaneous.
-                                                                (line 6)
-* editor mode:                           Editor API --- Modes.  (line 6)
-* evaluation:                            Evaluation.            (line 6)
+                                                              (line   6)
+* dotimes:                               Standard Library.    (line 671)
+* ecase:                                 Standard Library.    (line 671)
+* editor mode:                           Editor API --- Modes.
+                                                              (line   6)
+* eval:                                  Standard Library.    (line 609)
+* evaluation:                            Evaluation.          (line   6)
 * features:                              Editor API --- Loading.
-                                                                (line 6)
-* file operations:                       Editor API --- Files.  (line 6)
+                                                              (line   6)
+* file operations:                       Editor API --- Files.
+                                                              (line   6)
+* flet:                                  Standard Library.    (line 671)
+* format:                                Standalone Runtime.  (line  71)
+* gensym:                                Standard Library.    (line 513)
 * GitHub remote:                         Editor API --- Browse URL.
-                                                                (line 6)
+                                                              (line   6)
 * global minor modes:                    Editor API --- Minor Modes.
-                                                                (line 6)
-* hooks:                                 Editor API --- Hooks.  (line 6)
-* identifiers:                           Lexical Structure.     (line 6)
-* incremental search:                    Editor API --- Search. (line 6)
-* indentation:                           Editor API --- Indent. (line 6)
-* introduction:                          Introduction.          (line 6)
+                                                              (line   6)
+* hooks:                                 Editor API --- Hooks.
+                                                              (line   6)
+* identifiers:                           Lexical Structure.   (line   6)
+* idioms:                                Standard Library.    (line 671)
+* incf:                                  Standard Library.    (line 671)
+* incremental search:                    Editor API --- Search.
+                                                              (line   6)
+* indentation:                           Editor API --- Indent.
+                                                              (line   6)
+* intern:                                Standard Library.    (line 513)
+* introduction:                          Introduction.        (line   6)
 * key bindings:                          Editor API --- Key Bindings.
-                                                                (line 6)
+                                                              (line   6)
 * kill ring:                             Editor API --- Kill Ring.
-                                                                (line 6)
-* lexical structure:                     Lexical Structure.     (line 6)
+                                                              (line   6)
+* labels:                                Standard Library.    (line 671)
+* lexical structure:                     Lexical Structure.   (line   6)
 * load:                                  Editor API --- Loading.
-                                                                (line 6)
-* LSP:                                   Editor API --- LSP.    (line 6)
-* macro:                                 Quasiquote System.     (line 6)
-* macros:                                Macro System.          (line 6)
+                                                              (line   6)
+* LSP:                                   Editor API --- LSP.  (line   6)
+* macro:                                 Quasiquote System.   (line   6)
+* macroexpand:                           Standard Library.    (line 609)
+* macros:                                Macro System.        (line   6)
 * major modes:                           Editor API --- Major Modes.
-                                                                (line 6)
+                                                              (line   6)
+* memq:                                  Standard Library.    (line 151)
 * messages:                              Editor API --- Miscellaneous.
-                                                                (line 6)
+                                                              (line   6)
 * minor modes:                           Editor API --- Minor Modes.
-                                                                (line 6)
-* modes:                                 Editor API --- Modes.  (line 6)
+                                                              (line   6)
+* modes:                                 Editor API --- Modes.
+                                                              (line   6)
 * module registry:                       Editor API --- Modules.
-                                                                (line 6)
-* modules:                               Module System.         (line 6)
+                                                              (line   6)
+* modules:                               Module System.       (line   6)
 * modules <1>:                           Editor API --- Modules.
-                                                                (line 6)
+                                                              (line   6)
 * navigation:                            Editor API --- Navigation.
-                                                                (line 6)
+                                                              (line   6)
 * OS clipboard:                          Editor API --- Clipboard.
-                                                                (line 6)
+                                                              (line   6)
 * page navigation:                       Editor API --- Navigation.
-                                                                (line 6)
+                                                              (line   6)
 * paste:                                 Editor API --- Text Editing.
-                                                                (line 6)
+                                                              (line   6)
 * plugins:                               Editor API --- Plugins.
-                                                                (line 6)
+                                                              (line   6)
+* pop:                                   Standard Library.    (line 671)
+* position:                              Standard Library.    (line 151)
+* prin1-to-string:                       Standalone Runtime.  (line  71)
+* prog1:                                 Standard Library.    (line 671)
+* prog2:                                 Standard Library.    (line 671)
 * provide:                               Editor API --- Loading.
-                                                                (line 6)
-* quasiquote:                            Quasiquote System.     (line 6)
+                                                              (line   6)
+* push:                                  Standard Library.    (line 671)
+* quasiquote:                            Quasiquote System.   (line   6)
 * query replace:                         Editor API --- Replace.
-                                                                (line 6)
+                                                              (line   6)
+* read-from-string:                      Standard Library.    (line 609)
 * redo:                                  Editor API --- Undo/Redo.
-                                                                (line 6)
+                                                              (line   6)
+* reduce:                                Standard Library.    (line 671)
 * registers:                             Editor API --- Registers.
-                                                                (line 6)
-* REPL:                                  Standalone Runtime.    (line 6)
+                                                              (line   6)
+* remove:                                Standard Library.    (line 151)
+* REPL:                                  Standalone Runtime.  (line   6)
 * replace:                               Editor API --- Replace.
-                                                                (line 6)
+                                                              (line   6)
 * require:                               Editor API --- Loading.
-                                                                (line 6)
-* require-module:                        Module System.         (line 6)
-* scripts:                               Standalone Runtime.    (line 6)
-* search:                                Editor API --- Search. (line 6)
-* special forms:                         Special Forms.         (line 6)
+                                                              (line   6)
+* require-module:                        Module System.       (line   6)
+* scripts:                               Standalone Runtime.  (line   6)
+* search:                                Editor API --- Search.
+                                                              (line   6)
+* special forms:                         Special Forms.       (line   6)
 * splitting:                             Editor API --- Windows.
-                                                                (line 6)
-* standalone runtime:                    Standalone Runtime.    (line 6)
-* standard library:                      Standard Library.      (line 6)
-* syntax highlighting:                   Editor API --- Syntax. (line 6)
-* syntax tree:                           Editor API --- AST.    (line 6)
-* T-Lisp:                                Introduction.          (line 6)
+                                                              (line   6)
+* standalone runtime:                    Standalone Runtime.  (line   6)
+* standard library:                      Standard Library.    (line   6)
+* symbols:                               Standard Library.    (line 513)
+* syntax highlighting:                   Editor API --- Syntax.
+                                                              (line   6)
+* syntax tree:                           Editor API --- AST.  (line   6)
+* T-Lisp:                                Introduction.        (line   6)
 * tail call optimization:                Tail Call Optimization.
-                                                                (line 6)
+                                                              (line   6)
 * TCO:                                   Tail Call Optimization.
-                                                                (line 6)
+                                                              (line   6)
 * terminal size:                         Editor API --- Terminal & Viewport.
-                                                                (line 6)
-* testing:                               Testing Framework.     (line 6)
+                                                              (line   6)
+* testing:                               Testing Framework.   (line   6)
 * text objects:                          Editor API --- Text Objects.
-                                                                (line 6)
-* tlisp command:                         Standalone Runtime.    (line 6)
+                                                              (line   6)
+* tlisp command:                         Standalone Runtime.  (line   6)
 * TLPA:                                  Editor API --- Plugins.
-                                                                (line 6)
+                                                              (line   6)
 * undo:                                  Editor API --- Undo/Redo.
-                                                                (line 6)
-* unquote:                               Quasiquote System.     (line 6)
+                                                              (line   6)
+* unquote:                               Quasiquote System.   (line   6)
 * viewport:                              Editor API --- Terminal & Viewport.
-                                                                (line 6)
-* visual mode:                           Editor API --- Visual. (line 6)
-* visual selection:                      Editor API --- Visual. (line 6)
+                                                              (line   6)
+* visual mode:                           Editor API --- Visual.
+                                                              (line   6)
+* visual selection:                      Editor API --- Visual.
+                                                              (line   6)
 * windows:                               Editor API --- Windows.
-                                                                (line 6)
+                                                              (line   6)
 * word navigation:                       Editor API --- Navigation.
-                                                                (line 6)
+                                                              (line   6)
 * yank:                                  Editor API --- Text Editing.
-                                                                (line 6)
+                                                              (line   6)
 
 
 Tag Table:
@@ -2227,45 +2817,45 @@ Node: Lexical Structure4524
 Node: Data Types5562
 Node: Evaluation6289
 Node: Special Forms6878
-Node: Quasiquote System9528
-Node: Standard Library10184
-Node: Macro System19683
-Node: Tail Call Optimization20466
-Node: Standalone Runtime21148
-Node: Module System22968
-Node: Editor API --- Buffer24422
-Node: Editor API --- Cursor27612
-Node: Editor API --- Text Editing28488
-Node: Editor API --- Search30117
-Node: Editor API --- Visual31855
-Node: Editor API --- Text Objects33037
-Node: Editor API --- Kill Ring34277
-Node: Editor API --- Undo/Redo35134
-Node: Editor API --- Modes35730
-Node: Editor API --- Files36919
-Node: Editor API --- Key Bindings37851
-Node: Editor API --- Modules38217
-Node: Editor API --- Hooks39228
-Node: Editor API --- Loading40018
-Node: Editor API --- Syntax40933
-Node: Editor API --- Major Modes41872
-Node: Editor API --- Minor Modes43328
-Node: Editor API --- Plugins45551
-Node: Editor API --- Windows46520
-Node: Editor API --- Registers47315
-Node: Editor API --- LSP48114
-Node: Editor API --- Navigation50108
-Node: Editor API --- Count Prefix52334
-Node: Editor API --- Dired52787
-Node: Editor API --- Replace53506
-Node: Editor API --- Indent54326
-Node: Editor API --- Miscellaneous54951
-Node: Editor API --- AST56149
-Node: Editor API --- Clipboard59021
-Node: Editor API --- Terminal & Viewport59758
-Node: Editor API --- Browse URL60643
-Node: Testing Framework61427
-Node: Index62352
+Node: Quasiquote System10076
+Node: Standard Library10732
+Node: Macro System44896
+Node: Tail Call Optimization45679
+Node: Standalone Runtime46361
+Node: Module System52296
+Node: Editor API --- Buffer53750
+Node: Editor API --- Cursor56940
+Node: Editor API --- Text Editing59030
+Node: Editor API --- Search60659
+Node: Editor API --- Visual62397
+Node: Editor API --- Text Objects63579
+Node: Editor API --- Kill Ring64819
+Node: Editor API --- Undo/Redo65676
+Node: Editor API --- Modes66272
+Node: Editor API --- Files67461
+Node: Editor API --- Key Bindings68393
+Node: Editor API --- Modules68759
+Node: Editor API --- Hooks69770
+Node: Editor API --- Loading70560
+Node: Editor API --- Syntax71475
+Node: Editor API --- Major Modes72414
+Node: Editor API --- Minor Modes73870
+Node: Editor API --- Plugins76093
+Node: Editor API --- Windows77062
+Node: Editor API --- Registers77857
+Node: Editor API --- LSP78656
+Node: Editor API --- Navigation80650
+Node: Editor API --- Count Prefix82876
+Node: Editor API --- Dired83329
+Node: Editor API --- Replace84048
+Node: Editor API --- Indent84868
+Node: Editor API --- Miscellaneous85493
+Node: Editor API --- AST86691
+Node: Editor API --- Clipboard89563
+Node: Editor API --- Terminal & Viewport90300
+Node: Editor API --- Browse URL91185
+Node: Testing Framework91969
+Node: Index92894
 
 End Tag Table
 

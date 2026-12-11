@@ -9,16 +9,18 @@
  * 2. Pending state (operator/find awaiting next key) → route to state machine.
  * 3. Digit 1-9 (or 0 when count active) → feed count state machine; must run
  *    before keymap lookup so count-building isn't shadowed by a binding.
- * 4. Major-mode binding for the exact key → execute command (#368). Runs
- *    before the keymap so a mode can bind a key that vim also uses, and a
- *    mode binding of a key shadows a global prefix on the same key. It does
- *    NOT run ahead of the levels inner to the editor-mode keymap (the
- *    buffer-local keymap and the active minor-mode keymaps, #206): when one
- *    of those binds the key, that binding wins and the mode is not asked.
- * 5. Keymap prefix (g/z/C-w/SPC/...) → schedule which-key, set prefix.
- * 6. Major-mode prefix ("]" of "] h") → set prefix.
- * 7. Keymap binding → execute command.
- * 8. Else → "Unbound key".
+ * 4. The lookup: ONE function, `key-binding-resolve` (keymaps.tlisp; #445,
+ *    RFC-054 3.2), says what the key reaches in this buffer and at which
+ *    level. It asks the levels in this order: the buffer-local keymap and the
+ *    active minor-mode keymaps (#206; the first that knows the key decides),
+ *    the binding the major mode declares itself (#368: a mode can bind a key
+ *    that vim also uses), a prefix of the keymap chain, a prefix of the major
+ *    mode, the editor-mode keymap, the wider rows of the major mode. The page
+ *    of the mode (SPC h m) asks the same function.
+ * 5. A prefix of the keymap chain (g/z/C-w/SPC/...) → schedule which-key, set
+ *    prefix; a prefix of the major mode ("]" of "] h") → set prefix.
+ * 6. A command → execute it.
+ * 7. Else → "Unbound key".
  *
  * Keys consumed BEFORE any lookup (a major mode cannot bind them):
  * macro record/play pending, register prefix pending, replace-char pending,
@@ -33,12 +35,40 @@
  */
 
 import type { EditorDispatchPort } from "./editor-dispatch-port.ts";
-import { resolveMapping } from "../key-resolution.ts";
 import { isTruthy } from "../../tlisp/values.ts";
 import type { WhichKeyBinding } from "../../core/contracts/editor.ts";
 import { computeWhichKeyPopup } from "../../frontend/render/which-key-overlay.ts";
+import { isTextKey } from "./text-key.ts";
 
 const DIGIT_KEYS = new Set(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+
+/** What the one function of the lookup answers for a key. */
+interface KeyAct {
+  /** The level that answers: the buffer's keymap, a minor mode, the major mode or the editor state. */
+  where: string;
+  kind: "command" | "prefix";
+  /** What the binding holds, when the kind is a command. */
+  action?: string;
+}
+
+/** The ONE function of the lookup (`key-binding-resolve`, keymaps.tlisp; #445, RFC-054 3.2):
+ *  what a press of KEY reaches in this buffer, in the normal state, with nothing pending — the
+ *  level and whether it is a command or a prefix — or null when no level answers it. The page of
+ *  the mode asks the same function, so the page and the dispatch cannot disagree.
+ *  PRESS is true for the lookup that dispatches the key: the chain of the keymaps is then linked
+ *  where the handler of main linked it. The two questions asked before (is Escape bound, is C-g
+ *  bound in the keymap of the buffer) pass false: they change nothing, as they did on main. */
+function keyAct(exec: (cmd: string) => any, escape: (s: string) => string, key: string, press = false): KeyAct | null {
+  const result = exec(`(key-binding-resolve "${escape(key)}"${press ? " t" : ""})`);
+  const right = isRight(result) ? result.right : null;
+  if (!right || right.type !== "list") return null;
+  const cells = (right.value as { value?: unknown }[]).map((cell) => cell?.value);
+  return { where: String(cells[0]), kind: cells[2] === "prefix" ? "prefix" : "command", action: typeof cells[3] === "string" ? cells[3] : undefined };
+}
+
+function isRight(r: any): r is { right: any } {
+  return !!r && typeof r === "object" && r._tag === "Right";
+}
 
 /** The start of the status line the which-key popup writes while it shows. */
 const WHICH_KEY_STATUS_PREFIX = "Which-key: ";
@@ -50,10 +80,6 @@ const WHICH_KEY_STATUS_PREFIX = "Which-key: ";
  *  sequence wrote (`SPC`'s line when `d` follows before the next popup
  *  fires). */
 const whichKeyStatusWritten = new WeakMap<object, string>();
-
-/** What keymap-inner-lookup returns when an inner keymap has a PREFIX for a
- *  key (the marker keymaps.tlisp uses for an intermediate prefix). */
-const PREFIX_MARKER = "..prefix..";
 
 const PREFIX_LABELS: Record<string, string> = {
   "z": "z — scroll/viewport",
@@ -74,7 +100,6 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   const interp = editor.getInterpreter();
   const exec = (cmd: string): any => interp.execute(cmd);
   const escape = (s: string) => editor.escapeKeyForTLisp(s);
-  const isRight = (r: any) => r && typeof r === "object" && r._tag === "Right";
 
   const spaceActive = editor.spacePressed === true;
   const currentPrefix = state.whichKeyPrefix || "";
@@ -83,6 +108,21 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   // The logic lives in T-Lisp (buffers.tlisp::clear-splash-if-present) — the
   // handler is a thin router (no buffer mutation inline).
   exec("(clear-splash-if-present)");
+
+  // #431: a search in progress takes EVERY key of the normal mode, before any binding is
+  // asked — as a register prefix or an operator that waits for a key does. The key is routed
+  // as the minibuffer routes it: a key of text as it is, any other key by its name; T-Lisp
+  // (isearch-dispatch-key) runs the command of the search for it. A macro in progress keeps
+  // the key, as it keeps the key of a find or of an operator.
+  if (isTruthyResult(exec("(search-incremental-active-p)"))) {
+    const routedKey = isTextKey(key, normalizedKey) ? key : normalizedKey;
+    if (isTruthyResult(exec("(macro-record-active)"))) {
+      try { exec(`(macro-record-key "${escape(routedKey)}")`); } catch {}
+    }
+    clearWhichKey(editor, wk);
+    await executeCommand(editor, `(isearch-dispatch-key "${escape(routedKey)}")`);
+    return;
+  }
 
   // SPEC-044 Phase 1.F-1.H — macro pending states must be routed BEFORE the
   // generic Escape/C-g handler. q<Escape> is a quit command per spec MUST,
@@ -148,13 +188,10 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
       && !isTruthyResult(exec("(vim-operator-pending-p)"))
       && !isTruthyResult(exec("(vim-count-active-p)"));
     if (nothingPending) {
-      const mode = editor.getCurrentMajorMode();
-      // The levels the lookup below asks before the global keymap: the
-      // buffer's own keymap and the minor modes, then the major mode.
-      const inner = exec('(keymap-inner-lookup "Escape")');
-      const innerBound = isRight(inner) && !!inner.right && inner.right.type === "string" && inner.right.value !== PREFIX_MARKER;
-      escapeIsBound = innerBound
-        || !!(mode && mode !== "fundamental" && lookupMajorModeOwnBinding(editor, "Escape", mode));
+      // The one function of the lookup answers: a binding of the buffer's own
+      // keymap, of a minor mode or of the major mode. The page of the mode
+      // shows the same key.
+      escapeIsBound = keyAct(exec, escape, "Escape") !== null;
     }
   }
   // C-g / Escape cancels any pending state and which-key. Recording itself
@@ -165,12 +202,13 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
     // A BUFFER-LOCAL C-g binding wins over the generic cancel (#206's
     // normative chain: buffer-local is the innermost tier — the fikra
     // chat binds C-g to gate-abort/turn-interrupt). Escape keeps its
-    // global meaning everywhere; only C-g is overridable.
+    // global meaning everywhere; only C-g is overridable. The one
+    // function reads C-g of the keymap of the buffer alone.
     if (normalizedKey === "C-g") {
-      const localCg = exec(`(keymap-ref (buffer-keymap (buffer-name)) "C-g")`);
-      if (isRight(localCg) && localCg.right && (localCg.right as { type?: string }).type === "string") {
+      const own = keyAct(exec, escape, "C-g");
+      if (own?.kind === "command") {
         clearWhichKey(editor, wk);
-        await executeCommand(editor, (localCg.right as { value: string }).value);
+        await executeCommand(editor, own.action!);
         return;
       }
     }
@@ -278,51 +316,33 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
     }
   }
 
-  // What do the levels INNER to the editor-mode keymap say — the
-  // buffer-local keymap, then the active minor-mode keymaps (#206 chain)?
-  // The first of them that knows the key decides, and the major mode is
-  // not asked: it stands between those levels and the editor-mode keymap,
-  // as a minor mode does in Emacs. The lookup is in T-Lisp
-  // (keymap-inner-lookup): a command string, or the marker "..prefix.."
-  // when an inner map has a prefix for the key — the next key must be
-  // waited for, exactly as for a prefix of the editor-mode keymap.
-  const innerResult = exec(`(keymap-inner-lookup "${escape(lookupKey)}")`);
-  const innerRight = isRight(innerResult) ? innerResult.right : null;
-  const innerPrefix = !!innerRight && innerRight.type === "string" && innerRight.value === PREFIX_MARKER;
-  const innerBound = !!innerRight && innerRight.type === "string" && innerRight.value !== PREFIX_MARKER;
-  const innerKnows = innerBound || innerPrefix;
+  // What does a press of this key reach in THIS buffer, with nothing pending:
+  // the ONE function of the lookup (keymaps.tlisp, key-binding-resolve; #445)
+  // walks the levels in the order of this file's header and answers the level
+  // that knows the key and whether it is a command or a prefix. The major mode
+  // stands between the inner levels and the editor-mode keymap, as a minor
+  // mode does in Emacs; it is not asked when an inner level knows the key.
+  const act = keyAct(exec, escape, lookupKey, true);
 
-  // Major-mode binding for the EXACT key (#368). info, help, helpgrep and
-  // man bind keys that vim also uses (n, i, q, Enter, ...); read after the
-  // keymap they never ran. Only a binding the major mode ITSELF declares
-  // counts (a table row with no major mode is the global binding below).
-  const majorMode = editor.getCurrentMajorMode();
-  if (!innerKnows && majorMode && majorMode !== "fundamental") {
-    const own = lookupMajorModeOwnBinding(editor, lookupKey, majorMode);
-    if (own) {
-      clearWhichKey(editor, wk);
-      // A sequence of the mode is recorded in a macro WHEN IT COMPLETES,
-      // whole: the keys of the pending prefix, then this one. Nothing is
-      // recorded while the sequence is still incomplete, so one that is
-      // abandoned (an unbound second key, Escape, the q that stops the
-      // recording) leaves no dangling prefix key behind. Such a key made the
-      // replay read the NEXT recorded key as the second key of the sequence
-      // (`, z x` replayed as `, x`, which is a different command).
-      if (macroRecording) recordSequence(exec, escape, currentPrefix, normalizedKey);
-      await executeCommand(editor, own.command);
-      // A count typed before the key (`3` `n`) is discarded once the command
-      // of the mode has run. No command of a mode reads the count; left
-      // behind, it reached the next edit in the buffer the user went back
-      // to (grading round 2: `3 n q x` deleted three characters). The rule
-      // is in T-Lisp: it clears a message only when that is the count line.
-      try { exec("(vim-count-discard)"); } catch {}
+  if (act?.kind === "prefix") {
+    if (act.where === "major") {
+      // Major-mode prefix: if lookupKey is the start of a major-mode
+      // multi-key binding (e.g. "]" is a prefix of "] h"), set the prefix and
+      // wait for the next key. Major-mode bindings are not in the T-Lisp keymap,
+      // so they need their own prefix handling here. A FULL binding of an inner
+      // level shadows this prefix (the Emacs rule), like it shadows the global
+      // one — and so does a PREFIX of an inner level: the first level that
+      // knows the key decides (grading round L2: a buffer-local `n x` in *Info*
+      // could not be typed, because the mode's `n` ran on the first key).
+      // Nothing is recorded here: a macro gets the whole sequence when its
+      // binding runs (below).
+      editor.applyUpdate({ type: "SetWhichKeyPrefix", prefix: lookupKey });
+      editor.applyUpdate({ type: "SetWhichKeyBindings", bindings: [] });
+      editor.applyUpdate({ type: "SetStatusMessage", message: "" });
       return;
     }
-  }
-
-  // Keymap prefix check → schedule which-key, set prefix
-  const prefixResult = exec(`(keymap-prefix-p (current-keymap) "${escape(lookupKey)}")`);
-  if (isRight(prefixResult) && isTruthy(prefixResult.right)) {
+    // A prefix of the keymap chain (the buffer's keymap, a minor mode, or the
+    // editor-mode keymap): schedule which-key and set the prefix.
     const bindings = tLispPrefixBindings(exec, escape, lookupKey);
     editor.applyUpdate({ type: "SetWhichKeyPrefix", prefix: lookupKey });
     editor.applyUpdate({ type: "SetWhichKeyBindings", bindings });
@@ -338,59 +358,43 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
     return;
   }
 
-  // Major-mode prefix check: if lookupKey is the start of a major-mode
-  // multi-key binding (e.g. "]" is a prefix of "] h"), set the prefix and
-  // wait for the next key. Major-mode bindings are not in the T-Lisp keymap,
-  // so they need their own prefix detection here. A FULL binding of an inner
-  // level shadows this prefix (the Emacs rule), like it shadows the global
-  // one — and so does a PREFIX of an inner level: the first level that
-  // knows the key decides (grading round L2: a buffer-local `n x` in *Info*
-  // could not be typed, because the mode's `n` ran on the first key).
-  if (!innerKnows && majorMode && majorMode !== "fundamental" && isMajorModePrefix(editor, lookupKey, majorMode)) {
-    // Nothing is recorded here: a macro gets the whole sequence when its
-    // binding runs (above).
-    editor.applyUpdate({ type: "SetWhichKeyPrefix", prefix: lookupKey });
-    editor.applyUpdate({ type: "SetWhichKeyBindings", bindings: [] });
-    editor.applyUpdate({ type: "SetStatusMessage", message: "" });
-    return;
-  }
-
-  // Keymap binding lookup → execute command
-  const cmdResult = exec(`(keymap-ref (current-keymap) "${escape(lookupKey)}")`);
-  const cmdRight = isRight(cmdResult) ? cmdResult.right : null;
-  if (cmdRight && cmdRight.type === "string") {
+  if (act?.kind === "command") {
     clearWhichKey(editor, wk);
-    // SPEC-044 Phase 1.G — recording-capture hook. Vim records literal keys,
-    // so we capture the keystroke BEFORE evaluating its bound command. The
-    // stopping q is excluded by the macroRecording && normalizedKey === "q"
-    // early-return above; pending-register keys are excluded because their
-    // routing returns before reaching this block.
+    if (act.where === "major") {
+      // A sequence of the mode is recorded in a macro WHEN IT COMPLETES,
+      // whole: the keys of the pending prefix, then this one. Nothing is
+      // recorded while the sequence is still incomplete, so one that is
+      // abandoned (an unbound second key, Escape, the q that stops the
+      // recording) leaves no dangling prefix key behind. Such a key made the
+      // replay read the NEXT recorded key as the second key of the sequence
+      // (`, z x` replayed as `, x`, which is a different command).
+      if (macroRecording) recordSequence(exec, escape, currentPrefix, normalizedKey);
+      await executeCommand(editor, act.action!);
+      // A count typed before the key (`3` `n`) is discarded once the command
+      // of the mode has run. No command of a mode reads the count; left
+      // behind, it reached the next edit in the buffer the user went back
+      // to (grading round 2: `3 n q x` deleted three characters). The rule
+      // is in T-Lisp: it clears a message only when that is the count line.
+      try { exec("(vim-count-discard)"); } catch {}
+      return;
+    }
+    // A binding of the keymap chain (the buffer's keymap, a minor mode, or
+    // the editor-mode keymap). SPEC-044 Phase 1.G — recording-capture hook.
+    // Vim records literal keys, so we capture the keystroke BEFORE evaluating
+    // its bound command. The stopping q is excluded by the
+    // macroRecording && normalizedKey === "q" early-return above;
+    // pending-register keys are excluded because their routing returns before
+    // reaching this block.
     if (macroRecording) {
       try { exec(`(macro-record-key "${escape(normalizedKey)}")`); } catch {}
     }
-    await executeCommand(editor, cmdRight.value);
+    await executeCommand(editor, act.action!);
 
     // If the command activated the space prefix, schedule which-key for "SPC"
     if (editor.spacePressed === true) {
       schedulePrefixPopup(editor, wk, exec, escape, "SPC");
     }
     return;
-  }
-
-  // Fallback for a keyMappings row the T-Lisp keymap above does not hold
-  // (a binding whose keymap entry is missing or was rebound, so the keymap
-  // lookup missed it). A major-mode binding for the exact key already ran
-  // above (#368), so what is left here is the wider table precedence:
-  // mode+majorMode > mode > majorMode > global (see resolveMapping).
-  if (majorMode && majorMode !== "fundamental") {
-    const mapping = lookupMajorModeBinding(editor, lookupKey, majorMode);
-    if (mapping) {
-      clearWhichKey(editor, wk);
-      await executeCommand(editor, mapping.command);
-      // Same rule as the mode binding above (grading round 2).
-      try { exec("(vim-count-discard)"); } catch {}
-      return;
-    }
   }
 
   // No prefix, no binding — report unbound. If we were in a prefix context,
@@ -409,78 +413,6 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
 function isTruthyResult(result: any): boolean {
   if (!result || result._tag !== "Right") return false;
   return isTruthy(result.right);
-}
-
-/**
- * The candidate forms a normalized lookup key can be stored under in
- * keyMappings. key-bind stores the key verbatim from the .tlisp source, which
- * uses angle brackets for special keys ("<Tab>"), while the handler normalizes
- * the incoming byte to the bare name ("Tab"). Try both.
- */
-function majorModeLookupKeys(lookupKey: string): string[] {
-  const forms = new Set<string>([lookupKey]);
-  if (lookupKey.startsWith("<") && lookupKey.endsWith(">")) {
-    forms.add(lookupKey.slice(1, -1)); // "<Tab>" → "Tab"
-  } else if (/^[A-Z][a-zA-Z]+$/.test(lookupKey) || lookupKey === "SPC") {
-    forms.add(`<${lookupKey}>`); // "Tab" → "<Tab>"
-  }
-  return [...forms];
-}
-
-/**
- * The binding the major mode ITSELF declares for `lookupKey` (a row whose
- * majorMode is `majorMode`, in the normal mode or in no editor mode).
- * Returns the mapping, or undefined when the mode does not bind this key.
- */
-function lookupMajorModeOwnBinding(editor: EditorDispatchPort, lookupKey: string, majorMode: string) {
-  for (const form of majorModeLookupKeys(lookupKey)) {
-    const mappings = editor.getKeyMappings().get(form);
-    const own = mappings?.find(m => m.majorMode === majorMode && (m.mode === "normal" || !m.mode));
-    if (own) return own;
-  }
-  return undefined;
-}
-
-/**
- * Resolve a complete major-mode binding for `lookupKey`. Returns the mapping
- * (precedence via resolveMapping) or undefined.
- */
-function lookupMajorModeBinding(editor: EditorDispatchPort, lookupKey: string, majorMode: string) {
-  for (const form of majorModeLookupKeys(lookupKey)) {
-    const mappings = editor.getKeyMappings().get(form);
-    if (mappings && mappings.length > 0) {
-      const mapping = resolveMapping(mappings, "normal", majorMode);
-      if (mapping) return mapping;
-    }
-  }
-  return undefined;
-}
-
-/**
- * True if `lookupKey` is a proper prefix of any multi-key major-mode binding
- * (e.g. "]" is a prefix of "] h"). A key that is itself a complete binding is
- * not a prefix — that case is handled by the binding lookup.
- */
-function isMajorModePrefix(editor: EditorDispatchPort, lookupKey: string, majorMode: string): boolean {
-  // #157 gap 6: a key is a "complete major-mode binding" (not a prefix) only if
-  // the major mode defines it SPECIFICALLY. A global/mode-only binding (e.g. ","
-  // = vim-repeat-find-reverse) must NOT exclude the key from acting as a
-  // major-mode prefix — otherwise it shadows the whole major-mode leader (the
-  // comma-prefixed bindings never dispatched). lookupMajorModeBinding falls through to
-  // global via resolveMapping, so it cannot be used for this check.
-  const candidates = majorModeLookupKeys(lookupKey);
-  const hasMajorModeSpecific = candidates.some(form => {
-    const ms = editor.getKeyMappings().get(form);
-    return !!ms && ms.some(m => m.majorMode === majorMode);
-  });
-  if (hasMajorModeSpecific) return false; // major mode defines this exact key → complete binding
-  for (const [key, ms] of editor.getKeyMappings()) {
-    if (!candidates.some(c => key.startsWith(`${c} `))) continue;
-    if (ms.some(m => m.majorMode === majorMode && (m.mode === "normal" || !m.mode))) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function feedDigit(editor: EditorDispatchPort, exec: (cmd: string) => any, key: string): void {

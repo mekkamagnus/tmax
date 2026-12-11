@@ -21,8 +21,19 @@ export interface RepaintSnapshot {
   /** #231: flash spans compared by value (JSON) — onset, clear, AND
    * supersede re-render (two flashes within one poll window). */
   flashJson: string;
+  /** SPEC-423: the spans of the faces: a page that sets its face changes no text. */
+  faceJson: string;
   /** §8.8: ghost onset/clear/supersede. */
   ghostText: string | undefined;
+  /** SPEC-421: the selection of the visual mode, compared by value — `C-v` inside the character
+   * mode changes the selection and neither the cursor nor the mode. */
+  selectionJson: string | undefined;
+  /** SPEC-422: the matches of the search, compared by value — a letter that finds nothing
+   * changes the matches and leaves the cursor where it was. */
+  searchJson: string | undefined;
+  /** SPEC-423, piece 2: the tokens of the lines a buffer declares in a language, compared by value — the
+   * declaration changes no text, no cursor and no mode. */
+  languageJson: string | undefined;
   /** #319: the transient segment STRING — frozen onset, clear, and any
    * served change repaint (a frozen frame the client never displays
    * must not slip through on an unchanged counter pair). */
@@ -43,7 +54,11 @@ export function repaintSnapshot(
     cursorLine: state.cursorPosition.line,
     cursorColumn: state.cursorPosition.column,
     flashJson: JSON.stringify(state.flashSpans),
+    faceJson: JSON.stringify(state.faceSpans),
     ghostText: state.ghostText,
+    selectionJson: JSON.stringify(state.visualSelection),
+    searchJson: JSON.stringify(state.searchMatches),
+    languageJson: JSON.stringify(state.languageSpans),
     transientSegment: state.transientSegment,
   };
 }
@@ -61,7 +76,11 @@ export function shouldRepaint(prev: RepaintSnapshot, next: RepaintSnapshot): boo
     prev.cursorLine !== next.cursorLine ||
     prev.cursorColumn !== next.cursorColumn ||
     prev.flashJson !== next.flashJson ||
+    prev.faceJson !== next.faceJson ||
     prev.ghostText !== next.ghostText ||
+    prev.selectionJson !== next.selectionJson ||
+    prev.searchJson !== next.searchJson ||
+    prev.languageJson !== next.languageJson ||
     // #319: segment onset (undefined → frozen string), clear (→
     // undefined), and any served change.
     prev.transientSegment !== next.transientSegment
