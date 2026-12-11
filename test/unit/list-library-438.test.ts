@@ -24,7 +24,8 @@
  *   passed over), Open 6 (`position` and `count` compare with `equal`), Open 7 (the copy of an empty
  *   list is a new empty list).
  * - THE DIALECT AS MEASURED on main (GRADE/438/facts.log), on the prototype (GRADE/438/proto-run.log) and for
- *   functions under `equal` (GRADE/438/functions-equal.log, GRADE/438/functions-equal2.log):
+ *   functions under `equal` (GRADE/438/functions-equal.log, GRADE/438/functions-equal2.log) and `member`
+ *   against `eq` (GRADE/438/member-eq.log):
  *   what `eq` and `equal` answer, the messages of the errors of `member` (`member second argument must
  *   be a list`), the arity error of a function of T-Lisp (`lambda expects 2-2 arguments, got 1`), the
  *   message of a variable that hides a function (`Cannot call non-function: number`).
@@ -51,6 +52,10 @@ const SIX = ["assoc", "copy-list", "count", "memq", "position", "remove"];
 const ON_EQUAL = "is compared with equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a symbol to the one written the same, and nil is not equal to the empty list";
 /** The sentence on functions that the docstring of assoc, remove, position and count holds. */
 const ON_FUNCTIONS = "Any two functions written in T-Lisp are equal to equal, whatever their text";
+/** The sentence on hashmaps that the docstring of assoc, remove, position and count holds. */
+const ON_HASHMAPS = "Two hashmaps are equal when they hold the same entries in the same order";
+/** The sentence on the number of arguments that the docstring of assoc, remove, position and count holds. */
+const TWO = "It takes two arguments exactly";
 const NOT_A_LIST = (name: string): string => `"${name} requires an item and a list"`;
 
 /** A fresh interpreter of the standalone profile. */
@@ -180,7 +185,7 @@ describe("SPEC-438 S-1, S-2: assoc", () => {
 });
 
 describe("SPEC-438 S-3, S-4: memq", () => {
-  rows("S-3 memq gives a new list with the elements of LIST from the first that is X to the last, or nil when there is none; X is compared with eq: a number, a string, a symbol or nil by its value, a list only by itself", [
+  rows("S-3 memq gives a new list with the elements of LIST from the first that is X to the last, or nil when there is none; X is compared with eq: a number, a string, a symbol, a boolean or a keyword by its value, a list only by itself; the list it gives is a new one whose elements are those of LIST", [
     [R`(memq 2 '(1 2 3))`, [2, 3]], // member gives (2 3) on sbcl
     [R`(memq 1 '(1 2))`, [1, 2]],
     [R`(memq 3 '(1 2 3))`, [3]],
@@ -348,7 +353,7 @@ describe("SPEC-438 S-13: eq and equal as the six read them (measured on main)", 
     [R`(list (equal nil nil) (equal t 1) (equal (list 1 "x") '(1 x)))`, [true, false, false]],
   ]);
 
-  rows("S-13 equal answers t for any two functions written in T-Lisp, whatever their text, and only for a function of TypeScript with itself; so the four that compare with equal read every function of T-Lisp as X, where memq tells two functions apart (measured: GRADE/438/functions-equal.log, GRADE/438/functions-equal2.log)", [
+  rows("S-13 equal answers t for any two functions written in T-Lisp, whatever their text, for a function of TypeScript with itself, and for two hashmaps that hold the same entries in the same order; so the four that compare with equal read every function of T-Lisp as X, where memq tells two functions apart, and two names over one implementation apart too (measured: GRADE/438/functions-equal.log, GRADE/438/functions-equal2.log, GRADE/438/member-eq.log)", [
     [R`(equal (lambda (x) x) (lambda (x) x))`, true],
     [R`(equal (lambda (x) x) (lambda (a b) (+ a b)))`, true], // another text, the same answer
     [R`(let ((one (lambda () 1)) (two (lambda () 2))) (equal one two))`, true], // two functions that answer two numbers
@@ -362,7 +367,12 @@ describe("SPEC-438 S-13: eq and equal as the six read them (measured on main)", 
     [R`(count (lambda (x) x) (list (lambda (a b) (+ a b)) 1))`, 1],
     [R`(position (lambda (x) x) (list 'a (lambda () 1)))`, 1],
     [R`(let ((f (lambda () 'key))) (let ((entry (assoc f (list (list (lambda () 'entry) 'first) (list 1 'second))))) (list (functionp (car entry)) (nth 1 entry))))`, [true, "first"]], // the first entry whose key is a function, whatever its text
-    [R`(memq (lambda (x) x) (list (lambda (x) x)))`, null],
+    [R`(memq (lambda (x) x) (list (lambda (x) x)))`, null], // two functions of T-Lisp apart under memq
+    [R`(equal 'sort 'stable-sort)`, false], // two names over one implementation are two values (src/tlisp/stdlib.ts)
+    [R`(memq 'sort (list 'stable-sort))`, null],
+    [R`(eq 'sort 'stable-sort)`, false],
+    [R`(eq (hashmap) (hashmap))`, false], // eq with a hashmap: the very value only
+    [R`(list (equal (hashmap "a" 1) (hashmap "a" 1)) (count (hashmap "a" 1) (list (hashmap "a" 1) 2)) (equal (hashmap "a" 1 "b" 2) (hashmap "b" 2 "a" 1)))`, [true, 1, false]], // the same entries in the same order
   ]);
 
   errors("S-13 the errors of eq and equal on main: another number of arguments than two is an error of each", [
@@ -387,9 +397,9 @@ describe("SPEC-438 S-14 to S-16, S-18 to S-21: the standalone, the entry point, 
     [R`(let ((count 0)) (setq count (+ count 1)) count)`, 1], // a variable named as a function can be bound and changed
   ]);
 
-  test("S-15 the six call the primitives of their body by their own names: for each of the eleven primitives and each of the six, a function of the caller bound by flet under that name is not met", () => {
+  test("S-15 the six call the primitives of their body by their own names: for each of the fourteen primitives and each of the six, a function of the caller bound by flet under that name is not met", () => {
     // the primitives the body of the six names (the text of the library), and a call of each of the six with its answer
-    const primitives = ["member", "filter", "append", "nth", "car", "equal", "length", "listp", "null", "atom", "not"];
+    const primitives = ["member", "filter", "append", "nth", "car", "equal", "length", "listp", "null", "atom", "not", "<", "+", "error"];
     const calls: Row[] = [
       [R`(assoc 2 '((1 a) (2 b)))`, [2, "b"]],
       [R`(memq 2 '(1 2))`, [2]],
@@ -483,12 +493,12 @@ describe("SPEC-438 S-14 to S-16, S-18 to S-21: the standalone, the entry point, 
       expect({ name, head: doc.split("\n")[0], whole: doc.endsWith(docstring) }).toEqual({ name, head: signature, whole: true });
     }
     const sentences: Record<string, string[]> = {
-      assoc: ["Give the first element of ALIST whose first element is equal to KEY, or nil when there is none", "the elements after it are not read", "that is empty, nil or the empty list, is passed over; one that is not a list makes an error", `KEY ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, "ALIST must be a list: nil is not one"],
+      assoc: ["Give the first element of ALIST whose first element is equal to KEY, or nil when there is none", "the elements after it are not read", "that is empty, nil or the empty list, is passed over; one that is not a list makes an error", `KEY ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, `${ON_HASHMAPS}.`, "ALIST must be a list: nil is not one", TWO],
       memq: ["Give a new list with the elements of LIST from the first that is X to the last, or nil when there is none", "For two arguments memq gives what member gives, the errors for LIST included: it is member that does the work", "Another number of arguments is the arity error of a function of T-Lisp", "X is compared with eq: a number, a string, a boolean, a symbol or nil is X when it is of the same type and holds the same value (1 and 1.0 are the same number)", "any other value is X only when it is that value itself, so a list is found only by the very list", "LIST must be a list: nil is not one"],
-      remove: ["Give a new list with the elements of LIST that are not equal to X, in their order: every element equal to X is left out", "Each element of the new list is the element of LIST itself; a list among them is not copied", `X ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, "LIST must be a list: nil is not one"],
-      position: ["Give the place of the first element of LIST that is equal to X, counting from 0, or nil when there is none", "The first element is at place 0", `X ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, "LIST must be a list: nil is not one"],
-      count: ["Give the number of the elements of LIST that are equal to X: 0 when there is none", `X ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, "LIST must be a list: nil is not one"],
-      "copy-list": ["Give a new list with the elements of LIST in their order", "Each element is the element of LIST itself; a list among them is not copied", "LIST must be a list: nil is not one"],
+      remove: ["Give a new list with the elements of LIST that are not equal to X, in their order: every element equal to X is left out", "Each element of the new list is the element of LIST itself; a list among them is not copied", `X ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, `${ON_HASHMAPS}.`, "LIST must be a list: nil is not one", TWO],
+      position: ["Give the place of the first element of LIST that is equal to X, counting from 0, or nil when there is none", "The first element is at place 0", `X ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, `${ON_HASHMAPS}.`, "LIST must be a list: nil is not one", TWO],
+      count: ["Give the number of the elements of LIST that are equal to X: 0 when there is none", `X ${ON_EQUAL}`, `${ON_FUNCTIONS}.`, `${ON_HASHMAPS}.`, "LIST must be a list: nil is not one", TWO],
+      "copy-list": ["Give a new list with the elements of LIST in their order", "Each element is the element of LIST itself; a list among them is not copied", "LIST must be a list: nil is not one", "It takes one argument exactly"],
     };
     for (const [name, wanted] of Object.entries(sentences)) {
       const docstring = (interpreter.builtinsEnv.bindings.get(name) as unknown as { docstring: string }).docstring;
@@ -567,7 +577,7 @@ describe("SPEC-438 S-17: the editor", () => {
   const ev = (ed: EditorFixture["editor"], form: string): unknown => plain(ed.getInterpreter().execute(form));
   const docstringOf = (ed: EditorFixture["editor"], name: string): string => (ed.getInterpreter().builtinsEnv.bindings.get(name) as unknown as { docstring: string }).docstring;
 
-  test("S-17 the editor has the six: a module of the editor calls them unqualified, and the page of each shows its docstring; member keeps what it gives on main", async () => {
+  test("S-17 the editor has the six: a module of the editor calls them unqualified, and the data of the page of each holds its docstring; member keeps what it gives on main", async () => {
     const { editor } = await open();
     try {
       expect(ev(editor, IN_A_MODULE)).toEqual(ANSWER_OF_THE_MODULE);
@@ -654,6 +664,9 @@ describe("SPEC-438 S-19: the manual", () => {
       ["Give a new list with the elements of @var{list} in their order.", 1],
       ["In each of the six, the list must be a list: @code{nil} is not one. A value that is not a list is an error that names the function: @code{assoc requires a key and a list}, @code{remove requires an item and a list}, @code{position requires an item and a list}, @code{count requires an item and a list}, @code{copy-list requires a list}, and for @code{memq} the error of @code{member}. An element of the association list that is not a list is another error of @code{assoc}. These texts are the ones the row chose; a message of the five comes between quotes, because the text given to @code{error} keeps them.", 1],
       ["Any two functions written in T-Lisp are equal to @code{equal}, whatever their text: @code{assoc}, @code{remove}, @code{position} and @code{count} read every function of T-Lisp as one value, where @code{memq} tells two functions apart.", 1],
+      ["Two hashmaps are equal to @code{equal} when they hold the same entries in the same order.", 1],
+      ["Five of the six take two arguments exactly and @code{copy-list} one: another number of arguments is the arity error of a function of T-Lisp.", 1],
+      ["Two functions are equal there only when they are the same one: @code{(equal #'car #'cdr)} and @code{(equal (lambda (x) x) (lambda (x) x))} give @code{nil}.", 1],
       ["A variable bound under the name of one of the six hides it where it is bound, as it hides any function.", 1],
       ["Its @code{assoc}, @code{remove}, @code{position} and @code{count} compare with @code{eql}, and its @code{member} does too", 1],
       ["It takes @code{nil} as the empty list: @code{(assoc 1 nil)} gives @code{nil} there, @code{(remove 2 nil)} gives @code{nil}, @code{(position 2 nil)} gives @code{nil}, @code{(count 2 nil)} gives @code{0}", 1],

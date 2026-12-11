@@ -657,16 +657,19 @@ an item and a list}, @code{copy-list requires a list}, and for
 @code{memq} the error of @code{member}.  An element of the association list
 that is not a list is another error of @code{assoc}.  These texts are the
 ones the row chose; a message of the five comes between quotes, because
-the text given to @code{error} keeps them.  @code{equal} answers
+the text given to @code{error} keeps them.  Five of the six take two
+arguments exactly and @code{copy-list} one: another number of arguments
+is the arity error of a function of T-Lisp.  @code{equal} answers
 @code{t} for two lists that hold equal values element by element at every
 depth, for a number and another of the same value (1 and 1.0), and for a
 string or a symbol and the one written the same.  @code{nil} is not equal
 to the empty list, nor a string to a symbol.  Any two functions written
 in T-Lisp are equal to @code{equal}, whatever their text: @code{assoc},
 @code{remove}, @code{position} and @code{count} read every function of
-T-Lisp as one value, where @code{memq} tells two functions apart.  A
-variable bound under the name of one of the six hides it where it is
-bound, as it hides any function.
+T-Lisp as one value, where @code{memq} tells two functions apart.  Two
+hashmaps are equal to @code{equal} when they hold the same entries in
+the same order.  A variable bound under the name of one of the six hides
+it where it is bound, as it hides any function.
 
 Common Lisp has no @code{memq}: it is a name of Emacs Lisp, and
 @code{member} stands for it there.  Its @code{assoc}, @code{remove},
@@ -680,7 +683,9 @@ the empty list: @code{(assoc 1 nil)} gives @code{nil} there,
 @code{(remove 2 nil)} gives @code{nil}, @code{(position 2 nil)} gives
 @code{nil}, @code{(count 2 nil)} gives @code{0} and @code{(copy-list
 nil)} gives @code{nil} itself.  @code{(assoc 1 '(a (1 b)))} signals a
-type error there too.
+type error there too.  Two functions are equal there only when they are
+the same one: @code{(equal #'car #'cdr)} and @code{(equal (lambda (x) x)
+(lambda (x) x))} give @code{nil}.
 
 The cost of each, in calls of a primitive: @code{memq} is one call of
 @code{member}.  @code{copy-list} is one call of @code{append}, with the

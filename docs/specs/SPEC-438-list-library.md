@@ -46,8 +46,9 @@ Common Lisp (sbcl 2.5.2);
 top level of a script, before they were put in the library. `cost-1.log` and
 `cost-2.log` stopped on a fault of the script of the measure; `cost-3.log`
 is the measure. `hiding.log`, `hiding2.log`, `paths.log`,
-`functions-equal.log` and `functions-equal2.log` are the code of the row,
-whose `eq`, `equal`, `member` and primitives are those of `main`.
+`functions-equal.log`, `functions-equal2.log` and `member-eq.log` are the code of
+the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
+`measure-3-sbcl.log` is Common Lisp (sbcl 2.5.2) on functions.
 
 **The names**
 
@@ -89,10 +90,15 @@ whose `eq`, `equal`, `member` and primitives are those of `main`.
 - **Any two functions written in T-Lisp are equal, whatever their text.**
   `(equal (lambda (x) x) (lambda (a b) (+ a b)))` gives `t`, and so does
   `(equal f g)` for two `defun` of different bodies. Two functions of
-  TypeScript are equal only with themselves (`(equal car cdr)` gives
-  `nil`), and a function of T-Lisp is not equal to one of TypeScript.
-  Two hashmaps are equal when both are empty, and not when their entries
-  differ (`functions-equal2.log`).
+  TypeScript are equal when their implementation is the same: `(equal car
+  cdr)` gives `nil` and `(equal car car)` gives `t` (`functions-equal.log`);
+  `sort` and `stable-sort`, two names over one implementation
+  (`src/tlisp/stdlib.ts`), are two values that are not equal (`(equal
+  'sort 'stable-sort)` gives `nil`, `member-eq.log`). A function of T-Lisp is not
+  equal to one of TypeScript. Two hashmaps are equal when they hold the
+  same entries in the same order: two empty ones are, `(hashmap "a" 1)` and
+  `(hashmap "a" 1)` are, and `(hashmap "a" 1)` and `(hashmap "b" 2)` are
+  not (`functions-equal2.log`, `member-eq.log`).
 - `nil` is not equal to the empty list, a string is not equal to a symbol
   of the same name, 1 is not equal to `"1"`, and a list is not equal to one
   longer or shorter.
@@ -108,7 +114,9 @@ whose `eq`, `equal`, `member` and primitives are those of `main`.
 - It compares as `eq` does, on every row measured: a number (`(member 2.0
   '(1 2))` gives `(2)`), a string, a symbol, `nil` and `t` by their value; a
   list only by itself: `(member '(1) '((1) (2)))` and `(member (list)
-  '((x) ()))` give `nil`.
+  '((x) ()))` give `nil`. So a function, a hashmap, and two names over
+  one implementation (`(member 'sort (list 'stable-sort))` gives `nil`)
+  (`member-eq.log`).
 - Its errors: `member second argument must be a list` for `nil`, a number
   and a string as the list; `member requires exactly 2 arguments: item,
   list` for one or three arguments.
@@ -158,9 +166,12 @@ whose `eq`, `equal`, `member` and primitives are those of `main`.
 - `member`, `assoc`, `remove`, `position` and `count` compare with `eql`
   there. `(eql 1 1.0)`, `(eql "a" "a")` and `(eql '(1) '(1))` give `nil`.
   So `(member '(1) '((1)))`, `(assoc "b" '(("a" 1) ("b" 2)))`,
-  `(assoc 2.0 '((1 a) (2 b)))`, `(remove "a" '("a" "b"))` and
-  `(position '(1) '((1)))` give `nil` there, and `(count '(1) '((1)))`
-  gives `0`. With `:test #'equal`, `(member '(1) '((1)))` gives `((1))`.
+  `(assoc 2.0 '((1 a) (2 b)))` and `(position '(1) '((1)))` give `nil`
+  there, `(remove "a" '("a" "b"))` gives the list back, `("a" "b")`, and
+  `(count '(1) '((1)))` gives `0`. With `:test #'equal`, `(member '(1)
+  '((1)))` gives `((1))`. Two functions are equal there only when they are
+  the same one: `(equal #'car #'cdr)` and `(equal (lambda (x) x) (lambda
+  (x) x))` give `NIL` (`measure-3-sbcl.log`).
 - `(assoc 2 '((1 a) (2 b) (2 c)))` gives the first, `(2 B)`, and
   `(assoc 9 alist)` gives `NIL`. `(assoc 1 '(a (1 b)))` signals `The value
   A is not of type LIST`, and `(assoc '(1) '(((1)) x))` signals the same
@@ -404,9 +415,10 @@ of 1000 elements, and the times are the median of five calls
 
 - `docs/tmax/tlisp.texinfo` has the section The List Library, after List
   Operations and before String Operations: an example for each of the six,
-  six entries (`@deffn Function`), and three paragraphs: on the errors and
-  on `equal`, on what Common Lisp does, and on the cost and on what is
-  built and not decided. The section holds no line with the word `defun`,
+  six entries (`@deffn Function`), and four paragraphs: on the errors,
+  the number of arguments and `equal`; on what Common Lisp does; on the
+  cost; and on what is built and not decided. The section holds no line
+  with the word `defun`,
   and the manual keeps its nine lines with it: the page of `helpgrep-run
   defun` is a recorded page (S-19).
 - `docs/tmax/tlisp.info` is rebuilt with `makeinfo --no-split` from the
@@ -488,8 +500,10 @@ Each criterion names the test that checks it, in
 11. **A test calls each of the six from a module, unqualified, and from a
     script of the standalone without `require-module`.** `IN_A_MODULE` is
     one function of a module that uses the six; it runs in the standalone
-    (S-14, S-16) and in an Editor (S-17). The script is the first half of
-    the test of the entry point (S-14) and the script of the live proof.
+    (S-14, S-16) and in an Editor (S-17). Two scripts of the standalone
+    call the six without `require-module` for them: the one of the test of
+    the entry point (S-14), and the one of the live proof, which also
+    requires the module of its folder.
 12. **Each has a docstring.** The six function values hold one (S-16); the
     sentences named for each are in it, and it holds none of six words of
     recorded pages (S-16, S-17). That each sentence is true to the code is
@@ -514,11 +528,13 @@ Each criterion names the test that checks it, in
     SPEC-437 holds too).
 17. **The manual has the six entries and `tlisp.info` has them** (S-19).
 18. **Typecheck, the four projects, passes** (`GRADE/438/typecheck-*.log`).
-19. **Red before green**: the test file on the library of `main` gives
-    3 pass and 24 fail (`red-2.log`, `red-2.xml`; 27 tests). The three that
-    pass are S-13, which reads `eq` and `equal` as `main` reads them: they
-    are facts of `main` that the six rely on, not the work of the row. The
-    test file was written before the text was put in the library.
+19. **Red before green**: the first red run, on the library of `main`
+    before the text was put in it, gave 3 pass and 24 fail (`red-2.log`,
+    `red-2.xml`; 27 tests, before the fourth test of S-13 was written).
+    The tests that pass are those of S-13, which read `eq` and `equal` as
+    `main` reads them: they are facts of
+    `main` that the six rely on, not the work of the row. The red run of
+    the end, on the final file, is `red-final.log` (`GRADE/438/`).
 
 ## 5. Open (for the user; no decision of the user is here)
 
@@ -581,8 +597,8 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
    `(remove f list)` leaves out every function of T-Lisp in LIST, and
    `assoc`, `position` and `count` answer for any function of T-Lisp as
    they answer for the very one. Common Lisp answers `nil` for two
-   functions that are not the same object (`functions-equal.log`; Open 2
-   for the comparison with `equal`). Whether `equal` tells two functions
+   functions that are not the same one (`measure-3-sbcl.log`; Open 2 for
+   the comparison with `equal`). Whether `equal` tells two functions
    of T-Lisp apart is for the user.
 
 ## 6. Seen on the way (not filed, not changed)
