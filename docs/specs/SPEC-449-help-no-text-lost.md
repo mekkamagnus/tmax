@@ -1,6 +1,6 @@
 # SPEC-449: No text of a help page lost at the edge of the window
 
-**Status:** Proposed 2026-12-11, with piece 3 of RFC-054. Branch `rfc054-p3`, from `main` `113fd2fb`.
+**Status:** Proposed 2026-12-11, with piece 3 of RFC-054. Branch `rfc054-p3`, from `main` `113fd2fb`; rebased onto `main` `9f3a1ce6` (#438) on 2026-12-11, after grading round 1 and before round 2 (the section "What the rebase onto `main` `9f3a1ce6` met"). The piece is PARKED there by the word of the user: the undo is fixed first (RFC054-ORDER.md, "THE UNDO FIRST").
 
 **Issue:** #449. **Design:** [RFC-054](../rfcs/RFC-054-help-pages-readable.md), sections 1.4 (the records B-page-narrow, B-page-medium, B-page-wide), 1.7, 1.8, 3.5 and 4 (M5).
 
@@ -94,6 +94,10 @@ No function that returns the text of a page changed, no docstring of an existing
 - `test/unit/mode-page-445.test.ts`, THE PROOF (the real path): its terminal of 260 rows held the page of the mode; under the wrap the page takes 276 rows at 100 columns (227 lines), and the line of the count was below the screen (`GRADE/449/beside-1.log`). The terminal has 420 rows. One assertion said that the list of the other modes is longer than the rows the screen has left: that was a property of the terminal of 260 rows, not of the editor; in 420 rows the whole list is on the screen, and the row says so.
 
 The other test files that read a page of the help, each in its own process: 19 that need no terminal (`GRADE/449/light-1.summary`) and 27 that drive the real client (`GRADE/449/beside-1.summary`, `GRADE/449/beside-3.summary`). One row fails there as it fails on `main`: `help-source-location is nil for a TS primitive (no .tlisp source)`, in the known set of `main` (`GRADE/429/known-16.txt`; alone on a clean export of `main` `113fd2fb`: `GRADE/449/alone-helpful-on-main-113fd2fb.log`).
+
+### What the rebase onto `main` `9f3a1ce6` met (2026-12-11, before grading round 2)
+
+`main` gained eleven commits (#438, the list library): no file in common with this piece. The rebase met no conflict. On the rebased head: the test file of the piece (56 pass), the six files beside it that read a page, a screen or a count (`test/unit/key-names-448.test.ts`, `mode-page-445.test.ts`, `special-forms-428.test.ts`, `command-docstrings-429.test.ts`, `help-text-424.test.ts`, `variable-page-425.test.ts`) and the typecheck of the four projects pass (`GRADE/449/beside-5.summary`, `GRADE/449/typecheck-7.log`). The records of before the rebase (the attack, the live proof, the red run on `main` `113fd2fb`) were made on `ce8148f8`, whose code is that of the rebased head.
 
 ## Open (proposals, until the user decides)
 
