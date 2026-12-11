@@ -278,7 +278,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect(printed.written()).toBe("\"one\"\n\"two\"\n");
   });
 
-  test("S-16 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and twelve phrases copied from it (the truth of each is asserted by the row written beside it), and apropos gives the name once", () => {
+  test("S-16 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and thirteen phrases copied from it (the truth of each is asserted by the row written beside it), and apropos gives the name once", () => {
     const alone = new TLispInterpreterImpl().execute("(for-each-line (lambda (line) line) \"x\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: for-each-line");
@@ -297,6 +297,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
       "The file is read in pieces of 65,536 bytes", // S-15 (the size of the first piece)
       "a file no longer than one piece is read whole, a longer one never is", // S-14
       "FUNCTION is a function, or a symbol or a string that names a function of the global scope.", // S-10
+      "stops the reading and is the error of the call:", // S-13
       "the lines before it were given to FUNCTION and the lines after it are not.", // S-13
       "A file that cannot be read makes an error whose message is for-each-line failed", // S-12
       "for a file that cannot be opened, FUNCTION is not called.", // S-12
@@ -959,7 +960,7 @@ describe("SPEC-439: the folder of the script in the search of require-module", (
 });
 
 describe("SPEC-439: the manual", () => {
-  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names, says the folder of the script in its section Standalone Module Loading, has append-file and for-each-line in its section I/O, holds nine phrases of Files, four of Standalone Module Loading and one of I/O that are written in the row (the truth of each is asserted by the row written beside it), and the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
+  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names, says the folder of the script in its section Standalone Module Loading, has append-file and for-each-line in its section I/O, holds eleven phrases of Files, four of Standalone Module Loading and one of I/O that are written in the row (the truth of each is asserted by the row written beside it), and the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
     const texinfo = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const start = texinfo.indexOf("@node Standalone Runtime");
     const end = texinfo.indexOf("\n@node ", start + 1);
@@ -982,6 +983,8 @@ describe("SPEC-439: the manual", () => {
       "@code{load: FILE:LINE: MESSAGE}.  The line is that of the expression", // S-24, S-26
       "@code{load: file not found 'FILE'}", // S-23
       "first to the last, and give @code{nil}, whatever @var{function} gives.", // S-7, S-11
+      "file is a character of the first line.  A file no longer than one", // S-15c
+      "that does not read stops the load before any form is evaluated.  The", // S-24b
       "The file is read whole before any", // S-24b
       "of @code{read-file}, and the shebang not being taken away are built and\nnot decided.", // section 5 of the spec
     ];

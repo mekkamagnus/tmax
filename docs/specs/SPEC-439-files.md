@@ -199,7 +199,7 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 - **S-15 — a character cut by a piece, and the size of a piece.** The first piece is 65,536 bytes; a character of two bytes that the end of the first piece cuts in two is one character of its line.
 - **S-15b — a character cut by the end of the file.** A file that ends with the first bytes of a character gives the lines of the text `read-file` gives for it.
 - **S-15c — the text is that of `read-file`.** A mark of byte order at the start of the file is a character of the first line; a byte that is no character is the replacement character.
-- **S-16 — the name and its docstring.** As S-5, with `for-each-line (function file)` and twelve phrases.
+- **S-16 — the name and its docstring.** As S-5, with `for-each-line (function file)` and thirteen phrases.
 - **S-17 — through the entry point.** A script gives the number of the lines of a file and its last line.
 
 **`load`**
@@ -250,7 +250,7 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 
 **The docstrings**
 
-- **In S-5, S-16 and S-36.** `(doc 'name)` holds phrases copied from the docstring: eight for `append-file`, twelve for `for-each-line` and seventeen for `load`. Beside each phrase in the test file is the row that asserts its truth.
+- **In S-5, S-16 and S-36.** `(doc 'name)` holds phrases copied from the docstring: eight for `append-file`, thirteen for `for-each-line` and seventeen for `load`. Beside each phrase in the test file is the row that asserts its truth.
 
 **The end**
 
