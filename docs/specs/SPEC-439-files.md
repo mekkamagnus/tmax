@@ -191,8 +191,9 @@ Each criterion is one test or more in `test/unit/files-439.test.ts`. The rows th
 - **S-13 — an error made by FUNCTION.** The lines before it were given to FUNCTION, the line of the error and those after were not, and the error is the error of the function.
 - **S-13b — the error of a builtin given as FUNCTION.** It is that error, not `for-each-line failed`.
 - **S-13c — a `return-from` in a lambda given as FUNCTION.** It exits the lambda, as it does for `mapcar`: every line is read and the function around the call goes on.
-- **S-14 — the pieces.** A file of 200,000 lines is read by `readSync` in more than one read, no read is longer than the first, and lines were handed to FUNCTION before the last read was made.
+- **S-14 — the pieces.** A file of 200,000 lines is read by `readSync` in more than one read that brought bytes; the first read is not the whole file; no read is longer than the first; lines were handed to FUNCTION before the last read was made.
 - **S-15 — a character cut by a piece.** A character of two bytes that the end of the first piece cuts in two is one character of its line.
+- **S-15b — a character cut by the end of the file.** A file that ends with the first bytes of a character gives the lines of the text `read-file` gives for it (`readFileSync` with UTF-8: the replacement character).
 - **S-16 — the name and its docstring.** As S-5, with `for-each-line (function file)`.
 - **S-17 — through the entry point.** A script gives the number of the lines of a file and its last line.
 
@@ -200,9 +201,10 @@ Each criterion is one test or more in `test/unit/files-439.test.ts`. The rows th
 
 - **S-18 — the test the issue asks.** `load` loads a file that defines a function and the code after the load calls it; `load` gives `t`.
 - **S-19 — the global scope.** A function, a variable made at the top level of the file and a module the file loads are seen by the code after the load and by `eval`; the forms of the file see a variable made before the load.
+- **S-19b — the global scope only.** A function the file defines is not seen by a function of a module, as a function of a script is not.
 - **S-20 — the value.** A file whose last form is `(+ 1 2)`, an empty file and a file of comments each give `t`.
 - **S-21 — the order of the forms.**
-- **S-22 — the name.** A name without `.tlisp` reads the file with `.tlisp` appended; a name with another ending is not found; a name with `.tlisp` reads as it is.
+- **S-22 — the name.** A name without `.tlisp` reads the file with `.tlisp` appended; a name with another ending is not found; a name with `.tlisp` reads as it is, and does not get `.tlisp` appended again when no file has that name.
 - **S-23 — a file that is not there, and a folder.** `load: file not found 'FILE'` with the name as it was given, for a name without `.tlisp` and for one with it; a folder gives `load: cannot read 'FOLDER': MESSAGE` with `EISDIR`.
 - **S-24 — an undefined symbol at line 3.** The error says the file, line 3 and the message; the forms after are not evaluated; the definitions before stay.
 - **S-25 — `(error …)` at line 2, and a builtin at line 3.** Each says the file, its line and the message of the error.
@@ -236,7 +238,11 @@ Each criterion is one test or more in `test/unit/files-439.test.ts`. The rows th
 
 **The manual**
 
-- **S-45 — the manual and its info file.** As section 3.8.
+- **S-45 — the manual and its info file.** As section 3.8; and the section reads sentences whose truth the rows assert: seven of Files, four of Standalone Module Loading and one of I/O.
+
+**The docstrings**
+
+- **In S-5, S-16 and S-36.** `(doc 'name)` holds, for `append-file` eight sentences, for `for-each-line` ten and for `load` fifteen, each of which a row of this file asserts the truth.
 
 **The end**
 
