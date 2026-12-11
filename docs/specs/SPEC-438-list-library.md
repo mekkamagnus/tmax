@@ -45,7 +45,9 @@ Common Lisp (sbcl 2.5.2);
 `proto-run.log` and `cost-3.log` are the six functions as a text read at the
 top level of a script, before they were put in the library. `cost-1.log` and
 `cost-2.log` stopped on a fault of the script of the measure; `cost-3.log`
-is the measure.
+is the measure. `hiding.log`, `hiding2.log`, `paths.log`,
+`functions-equal.log` and `functions-equal2.log` are the code of the row,
+whose `eq`, `equal`, `member` and primitives are those of `main`.
 
 **The names**
 
@@ -77,14 +79,20 @@ is the measure.
   and `(eq f f)` for a function gives `t`.
 - `nil` is not `eq` to the empty list: `(eq nil '())` gives `nil`.
 
-**`equal` as the dialect reads it** (`facts.log`)
+**`equal` as the dialect reads it** (`facts.log`, `functions-equal.log`,
+`functions-equal2.log`)
 
 - Two values are equal when they are written alike by it: lists element by
   element at every depth (`(equal '(1 (2 3)) '(1 (2 3)))` gives `t`), and
   for another type the type and the value as a text. So 1 is equal to 1.0
-  and to -0, a string or a symbol is equal to the one written the same, and
-  two functions are equal when their text is the same (`(equal (lambda (x)
-  x) (lambda (x) x))` gives `t`, `proto-run.log`).
+  and to -0, and a string or a symbol is equal to the one written the same.
+- **Any two functions written in T-Lisp are equal, whatever their text.**
+  `(equal (lambda (x) x) (lambda (a b) (+ a b)))` gives `t`, and so does
+  `(equal f g)` for two `defun` of different bodies. Two functions of
+  TypeScript are equal only with themselves (`(equal car cdr)` gives
+  `nil`), and a function of T-Lisp is not equal to one of TypeScript.
+  Two hashmaps are equal when both are empty, and not when their entries
+  differ (`functions-equal2.log`).
 - `nil` is not equal to the empty list, a string is not equal to a symbol
   of the same name, 1 is not equal to `"1"`, and a list is not equal to one
   longer or shorter.
@@ -218,8 +226,14 @@ is the measure.
   equal to the empty list, a string is not equal to a symbol, and two lists
   of two lengths are not equal (2, S-13). `equal` compares no list with a
   value of another type.
+- **A function is found by no text.** Any two functions written in T-Lisp
+  are equal (2), so the four read every function of T-Lisp as X:
+  `(remove (lambda (x) x) (list (lambda () 'keep) 'a))` gives `(a)` and
+  `(count (lambda (x) x) (list (lambda (a b) (+ a b)) 1))` gives 1
+  (`functions-equal2.log`; S-13). `memq` tells two functions apart. The row
+  does not change `equal` (Open 9).
 - The docstring of each of the four names its comparison; the sentence on
-  `equal` is the same in the four (S-16).
+  `equal` and the sentence on functions are the same in the four (S-16).
 
 ### 3.3 `memq`
 
@@ -228,9 +242,12 @@ is the measure.
 - X is compared with `eq` (3.2). A list is found only by the very list; a
   string or a number is found by its value.
 - **`memq` is `member` under another name.** Its body is the one call
-  `(member x list)`: what `member` gives, `memq` gives, and its errors are
-  the errors of `member`, which name `member` (S-4). `member` itself is not
-  changed.
+  `(member x list)`: called with two arguments, `memq` gives what `member`
+  gives, and an error about the list is the error of `member`, which names
+  `member` (S-4). With another number of arguments than two, `memq` makes
+  the arity error of a function of T-Lisp (`lambda expects 2-2 arguments,
+  got 1`) and `member` its own (`member requires exactly 2 arguments:
+  item, list`). `member` itself is not changed.
 
 ### 3.4 `assoc`
 
@@ -289,9 +306,12 @@ is the measure.
   the same value in both, not a copy (S-11). This is what `copy-list` does
   in Common Lisp too: there the `car` of the copy is `eq` to the `car` of
   the list (2).
-- **The one primitive that copies a list in one step is `append`**: the
-  body is `(append list '())`. Its second argument is the empty list,
-  written `'()`; `(append list nil)` is an error on `main` and in this row.
+- **The primitive that copies the list is `append`**: the body is
+  `(append list '())`, one call that gives a new list with the same
+  elements. Its second argument is the empty list, written `'()`;
+  `(append list nil)` is an error on `main` and in this row. `append` is
+  not the only primitive that copies a list in one call: `(filter 'identity
+  list)` does too (`facts.log`).
 - The copy of the empty list is a new empty list.
 
 ### 3.9 The errors
@@ -356,8 +376,9 @@ of 1000 elements, and the times are the median of five calls
   list. None builds a list by `cons`, whose cost grows as the square of the
   length (a list of 8000 conses takes 0.24 s).
 - `assoc` and `position` read with `nth`, which copies nothing. A walk by
-  `cdr` copies the rest of the list at each turn: twelve times slower on
-  64000 elements.
+  `cdr` copies the rest of the list at each turn: for `assoc` twelve times
+  slower on 64000 elements (4579 against 373 ms), for `position` twenty
+  (4423 against 226 ms).
 - `remove` and `count` let `filter` build the list in one pass. The
   comparison is a lambda of T-Lisp, called once for each element: on 64000
   elements that is 94 ms for `remove`, where `filter` with `identity` takes
@@ -389,8 +410,10 @@ of 1000 elements, and the times are the median of five calls
   and the manual keeps its nine lines with it: the page of `helpgrep-run
   defun` is a recorded page (S-19).
 - `docs/tmax/tlisp.info` is rebuilt with `makeinfo --no-split` from the
-  folder `docs/tmax`. The lines that change are the new section and the
-  positions of the tag table.
+  folder `docs/tmax`. The lines that change are the new section, the rows
+  of the concept index (seven new, and the others moved), the numbers of
+  the lines in the headers of the nodes and in the menus, and the positions
+  of the tag table.
 
 ### 3.13 For L2
 
@@ -421,9 +444,11 @@ Facts of the dialect that this row meets and does not change
   name sees the function of the library.
 - **`filter` reads the whole list.** `remove` and `count` compare X with
   every element, and an error of `equal` on any element ends them.
-- **`equal` reads a function by its text.** Two functions written alike are
-  equal (2): `assoc` with a function as its key finds the first entry whose
-  key is written alike.
+- **`equal` reads every function of T-Lisp as one value.** Any two
+  functions written in T-Lisp are equal, whatever their text (2): `assoc`
+  with a function as its key gives the first entry whose key is a function
+  of T-Lisp, and `remove` with a function as X leaves out every function of
+  T-Lisp in the list.
 
 ## 4. Completion Criteria
 
@@ -433,9 +458,11 @@ Each criterion names the test that checks it, in
 1. **`assoc`** gives the first entry whose key is equal to KEY, as it is,
    or `nil`; the elements after the entry are not read; an empty element is
    passed over; and makes the errors of 3.4 and 3.9 (S-1, S-2).
-2. **`memq`** gives what `member` gives: the new list from the first element
-   that is X, or `nil`; compares with `eq`; and makes the errors of
-   `member` (S-3, S-4).
+2. **`memq`** gives what `member` gives for two arguments: the new list
+   from the first element that is X, or `nil`; compares with `eq`; and
+   makes the error of `member` for a list that is not a list, and the
+   arity error of a function of T-Lisp for another number of arguments
+   (S-3, S-4).
 3. **`remove`** leaves out every element equal to X, gives a new list whose
    elements are those of LIST, and makes the errors of 3.9 (S-5, S-6).
 4. **`position`** gives the place of the first element equal to X, from 0,
@@ -447,8 +474,9 @@ Each criterion names the test that checks it, in
 7. **`eq` and `equal` are read as 3.2 states**, on main and on the row
    (S-13).
 8. **At least three tests for each function**: found, not found, and a
-   list of lists are rows of each of the six (S-1, S-3, S-5, S-7, S-9,
-   S-11).
+   list of lists are rows of the five that search (S-1, S-3, S-5, S-7,
+   S-9); `copy-list` searches nothing, and its rows are a list, a list
+   among the elements and the empty list (S-11).
 9. **The six exist in both profiles.** In the standalone: S-1 to S-16,
    S-18 and S-21. In the editor: a module of the editor calls the six
    unqualified and the page of each shows its docstring (S-17).
@@ -474,8 +502,9 @@ Each criterion names the test that checks it, in
     path**, for a value and for an error (S-16).
 15. **The live proof, recorded** (`GRADE/438/evidence/`): twenty-six
     commands on the binary of `main` `db47b631` (built from a clean export)
-    and on the binary of the row. On `main` every command that names one of
-    the six is an error; on the row the script, which requires no module
+    and on the binary of the row. On `main` every command that calls one of
+    the six is an error, and `(doc 'assoc)` answers `No documentation for
+    assoc`; on the row the script, which requires no module
     for the six (only the module of its folder, which calls them too),
     prints `((b 2) (b c) (a c) 2 2 ((a 1) (b 2) (c 3)) 2 4)`.
 16. **The records of the tests are maintained** (3.11), and the files that
@@ -538,16 +567,33 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
 7. **`copy-list` of the empty list gives a new empty list.** Common Lisp
    gives `nil` itself. The copy is made by `(append list '())`.
 
-8. **The messages of the errors carry the quotes of the string** given to
-   `error` (`"remove requires an item and a list"`), as the messages of
-   `reduce` and `gensym` do on `main` (Open 12 of SPEC-437).
+8. **The texts of the error messages are chosen by the row** (3.9):
+   `<name> requires an item and a list`, `assoc requires a key and a list`,
+   `copy-list requires a list`, and `assoc requires each element of the
+   list to be a list`; `memq` keeps the errors of `member`. The five
+   messages made by the row carry the quotes of the string given to
+   `error`, as the messages of `reduce` and `gensym` do on `main` (Open 12
+   of SPEC-437).
+
+9. **The four that compare with `equal` read every function of T-Lisp as
+   one value.** `equal` on `main` answers `t` for any two functions written
+   in T-Lisp, whatever their text (2), and the row does not change it. So
+   `(remove f list)` leaves out every function of T-Lisp in LIST, and
+   `assoc`, `position` and `count` answer for any function of T-Lisp as
+   they answer for the very one. Common Lisp answers `nil` for two
+   functions that are not the same object (`functions-equal.log`; Open 2
+   for the comparison with `equal`). Whether `equal` tells two functions
+   of T-Lisp apart is for the user.
 
 ## 6. Seen on the way (not filed, not changed)
 
+- **`equal` answers `t` for any two functions written in T-Lisp**, whatever
+  their text: `(equal (lambda (x) x) (lambda (a b) (+ a b)))` gives `t`
+  (`functions-equal.log`). It is a property of `equal` on `main`, which the
+  row does not change; the four that compare with `equal` inherit it (3.2,
+  Open 9). It may be an issue of its own.
 - The entry of `eq` in the manual says `Object identity comparison.`; the
   code reads a number, a string, a boolean and a symbol by their value (2).
-- `(equal (lambda (x) x) (lambda (x) x))` gives `t`: `equal` reads a
-  function by its text (`proto-run.log`).
 - `1e20` is not read as a number: `(equal 100000000000000000000 1e20)` is
   `Undefined symbol: e20` (`proto-run.log`). The reader takes no exponent;
   that is the row of #440.
