@@ -513,9 +513,12 @@ Each criterion names the test that checks it, in
     (`touched-2.summary`: the nineteen files that see the names).
 18. **The manual has the twelve entries and `tlisp.info` has them** (S-27).
 19. **Typecheck, the four projects, passes** (`typecheck-2.log`).
-20. **Red before green**: on the library of `main` no test of the file
-    passes (`red-final.log`; the first red run, before S-29 and five rows
-    were added, is `red-6.log`: 0 pass, 32 fail).
+20. **Red before green**: the test file on the library of `main` gives 2 pass and
+    31 fail (`red-final.log`, `red-final.xml`). The two that pass read the
+    manual and SPEC-054, which the red run does not put back: they would pass
+    on `main` only with the documents of this row beside them (S-27, S-29).
+    The first red run, before S-29 and ten rows were added, gave 0 pass and
+    32 fail (`red-6.log`).
 21. **The boxes of the six steps of SPEC-054 are ticked**, each step has
     under it the line that says where the form is built, no other box is
     ticked and no other step has a note of this row (S-29).
