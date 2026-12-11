@@ -57,15 +57,18 @@ interface TerminalEngineSurface {
  * Tokenize raw terminal input into logical key events.
  * Handles pasted/rapid input chunks and common ANSI escape sequences.
  */
+/** The escape sequences the terminal reads as ONE named key (#448: the names the key handler can
+ *  give are derived from this table, and from the one of the client). */
+export const NAMED_KEY_SEQUENCES: Readonly<Record<string, string>> = {
+  "\x1b[A": "Up",
+  "\x1b[B": "Down",
+  "\x1b[C": "Right",
+  "\x1b[D": "Left",
+  "\x1b[5~": "PageUp",
+  "\x1b[6~": "PageDown",
+};
+
 export const tokenizeTerminalInput = (input: string): string[] => {
-  const semanticSequences: Readonly<Record<string, string>> = {
-    "\x1b[A": "Up",
-    "\x1b[B": "Down",
-    "\x1b[C": "Right",
-    "\x1b[D": "Left",
-    "\x1b[5~": "PageUp",
-    "\x1b[6~": "PageDown",
-  };
   const keys: string[] = [];
   let index = 0;
 
@@ -85,7 +88,7 @@ export const tokenizeTerminalInput = (input: string): string[] => {
     const remaining = input.slice(index);
     const csiMatch = remaining.match(/^\[[0-9;?]*[ -/]*[@-~]/);
     if (csiMatch?.[0]) {
-      keys.push(semanticSequences[csiMatch[0]] ?? csiMatch[0]);
+      keys.push(NAMED_KEY_SEQUENCES[csiMatch[0]] ?? csiMatch[0]);
       index += csiMatch[0].length;
       continue;
     }

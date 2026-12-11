@@ -15,7 +15,7 @@ import {
 } from "./values.ts";
 import { Either } from "../utils/task-either.ts";
 import { createConfigError, ConfigError } from "../error/types.ts";
-import { setSourceSpan } from "./source-metadata.ts";
+import { setSourceSpan, setReadOnceText } from "./source-metadata.ts";
 import type { SourceSpan, SourcePosition } from "./source.ts";
 import type { SourceRevision } from "./source-identity.ts";
 
@@ -307,6 +307,8 @@ export class TLispParser implements TLispParserInterface {
       const stringResult = this.parseStringLiteral(token.text, span);
       if (Either.isLeft(stringResult)) return stringResult;
       value = createString(stringResult.right);
+      // #448: the literal as the tokenizer read it (once), for the docstring of a definition
+      setReadOnceText(value, token.text.slice(1, -1));
     } else {
       value = createSymbol(token.text);
     }

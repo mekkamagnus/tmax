@@ -39,6 +39,7 @@ import {
   validateFeaturep,
   validateRequire,
   validateDeftest,
+  docstringLiteral,
 } from "./evaluator/form-shapes.ts";
 import { classifyForm } from "./evaluator/special-form-dispatch.ts";
 import {
@@ -1977,7 +1978,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     const macro = createMacro(macroFunction, name.value as string);
     // The three fields a function value has (RFC-052, 6.5): the help reads the docstring and the
     // parameters; the location is that of the name, as for a defun.
-    if (docstring) macro.docstring = docstring.value as string;
+    if (docstring) macro.docstring = docstringLiteral(docstring).value as string; // read once (#448)
     macro.parameters = paramList.map((param) => param.type === "symbol" ? param.value as string : "?");
     macro.definitionLocation = this.definitionLocationOf(name);
     env.define(name.value as string, macro);
@@ -2347,7 +2348,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     // environment of a module when the defvar is one of its forms. A defvar written again WITH
     // a docstring replaces it; one written without keeps what was there.
     if (docArg !== undefined) {
-      (env.variableDocstrings ??= new Map()).set(varName, docArg.value as string);
+      (env.variableDocstrings ??= new Map()).set(varName, docstringLiteral(docArg).value as string); // read once (#448)
     }
 
     return Either.right(valueResult.right);

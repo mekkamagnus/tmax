@@ -174,7 +174,9 @@ export function resolveDocsTmaxDir(fromDir: string): string {
 export type { KeyMapping } from "./key-resolution.ts";
 export { resolveMapping } from "./key-resolution.ts";
 import type { KeyMapping } from "./key-resolution.ts";
-import { keyTableAnswer, keyTableOtherModes } from "./key-resolution.ts";
+import { keyTableAnswer, keyTableOtherModes, handlerKeyName, isPressKeyName, pressKeyNames } from "./key-resolution.ts";
+import { NAMED_KEY_SEQUENCES, tokenizeTerminalInput as tokenizeTerminalKeys } from "../core/terminal.ts";
+import { ESCAPE_SEQUENCES, tokenizeTerminalInput as tokenizeClientKeys } from "../frontend/render/input.ts";
 import { indentRulesByBuffer } from "./api/indent-ops.ts";
 
 /**
@@ -196,6 +198,9 @@ function selectionForFrame(
 ): EditorState["visualSelection"] {
   return selection ? { mode: selection.mode, start: { ...selection.start }, end: { ...selection.end } } : undefined;
 }
+/** The two spellings of the sequence the terminal sends for Shift-Tab (SPEC-110): the handler names it S-TAB. */
+const SHIFT_TAB_SEQUENCES: readonly string[] = ["\x1b[Z", "[Z"];
+
 
 export class Editor {
   private model: EditorModel;
@@ -255,6 +260,12 @@ export class Editor {
     return this.interpreter;
   }
   private keyMappings: Map<string, KeyMapping[]>;
+  /** The names a press of one key can carry (#448); made once by the editor, after its handler is wrapped. */
+  private keyNames: () => ReadonlySet<string> = () => new Set();
+  /** The one name of a key on a help page (#448; `handlerKeyName`): undefined when no press gives it. */
+  private keyName(key: string): string | undefined {
+    return handlerKeyName(key, (raw) => this.normalizeKey(raw), this.keyNames());
+  }
   private running: boolean = false;
   private coreBindingsLoaded: boolean = false;
   // Notified after handleKey mutates editor state (e.g. socket-driven
@@ -915,8 +926,11 @@ export class Editor {
       if (args.length !== 1 || args[0]?.type !== "string") {
         throw new Error("key-table-other-modes requires one argument: the major mode, a string");
       }
-      return createList(keyTableOtherModes(this.keyMappings, args[0].value as string)
-        .map((row) => createList(row.map((cell) => createString(cell)))));
+      // #448: each key spelled as the handler names it; a row whose key no press gives is not on the list
+      return createList(keyTableOtherModes(this.keyMappings, args[0].value as string).flatMap((row) => {
+        const key = this.keyName(row[0]);
+        return key === undefined ? [] : [createList([createString(key), createString(row[1]), createString(row[2])])];
+      }));
     });
 
     // Add command execution function
@@ -1338,9 +1352,45 @@ export class Editor {
     // Register it as a recognized key so key-bind works for help-prev-ref.
     const origNormalizeKey = this.normalizeKey.bind(this);
     this.normalizeKey = (key: string): string => {
-      if (key === "\x1b[Z" || key === "[Z") return "S-TAB";
+      if (SHIFT_TAB_SEQUENCES.includes(key)) return "S-TAB";
       return origNormalizeKey(key);
     };
+
+    // #448 (RFC-054, R6): ONE spelling for each key on a help page — the name the key handler
+    // gives it. The names a press can carry are derived from the handler above and from the two
+    // tokenizers of the front-ends, and are made once. The one function (key-resolution.ts,
+    // `handlerKeyName`) is asked by every reader of a key on a page: the two primitives here, the
+    // rows of the table of the other modes, the bindings in the list of M-x.
+    let pressNames: ReadonlySet<string> | undefined;
+    this.keyNames = () => (pressNames ??= pressKeyNames(
+      (raw) => this.normalizeKey(raw),
+      [
+        tokenizeTerminalKeys,
+        (input) => tokenizeClientKeys(input).keys,
+        // the sequence of S-TAB is one key to the handler itself (the wrapper above): no tokenizer names it
+        (sequence) => (SHIFT_TAB_SEQUENCES.includes(sequence) ? [sequence] : []),
+      ],
+      [
+        ...Object.keys(NAMED_KEY_SEQUENCES),
+        ...Object.keys(ESCAPE_SEQUENCES),
+        ...SHIFT_TAB_SEQUENCES,
+        // the Alt chord: Escape and one printable byte of ASCII (the tokenizer of the client, #399)
+        ...Array.from({ length: 0x5f }, (_, i) => `\x1b${String.fromCharCode(0x20 + i)}`),
+      ],
+    ));
+    defineRaw("key-handler-name", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("key-handler-name requires one argument: the key, a string");
+      }
+      const name = this.keyName(args[0].value as string);
+      return name === undefined ? createNil() : createString(name);
+    });
+    defineRaw("key-press-name-p", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("key-press-name-p requires one argument: the name of a key, a string");
+      }
+      return createBoolean(isPressKeyName(args[0].value as string, (raw) => this.normalizeKey(raw), this.keyNames()));
+    });
 
     // SPEC-110 (#177): help-linkify — scan TEXT for known callable names and
     // wrap them in [name] markers so help-scan-references detects them.
@@ -1606,12 +1656,17 @@ export class Editor {
       // argument the full table is returned (used by describe-function,
       // which must show all).
       const interactiveOnly = args.length === 1 && args[0]?.type === "boolean" && (args[0].value as boolean);
+      // #448: each key spelled as the handler names it (the annotation of the list writes the first),
+      // each once; a key no press gives is left out
       const bindingsByCommand = new Map<string, string[]>();
       for (const [key, mappings] of this.keyMappings) {
         for (const mapping of mappings) {
           const match = mapping.command.match(/^\(([^\s()]+)\)$/);
           if (!match?.[1]) continue;
-          bindingsByCommand.set(match[1], [...(bindingsByCommand.get(match[1]) ?? []), key]);
+          const named = this.keyName(key);
+          if (named === undefined) continue;
+          const sofar = bindingsByCommand.get(match[1]) ?? [];
+          if (!sofar.includes(named)) bindingsByCommand.set(match[1], [...sofar, named]);
         }
       }
       // A callable is an M-x command candidate iff it declared interactive

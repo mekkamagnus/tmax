@@ -265,10 +265,10 @@
 
 (defun markdown-toggle-checkbox ()
   "Toggle checkbox state on current line. SPEC-117: the old version never
-matched (its regex used \\\\s- where \\\\s+ was meant) and its
+matched (its regex used \\s- where \\s+ was meant) and its
 delete-line+insert flow dropped the task text after the marker. Groupless
 detection + substring surgery now (empirical note: a multi-char class
-directly inside escaped brackets, e.g. \\\\[ xX\\\\], silently never matches
+directly inside escaped brackets, e.g. \\[ xX\\], silently never matches
 — single-char classes and split patterns do)."
   (interactive)
   (let ((line (buffer-get-line (cursor-line))))
