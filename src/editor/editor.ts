@@ -1367,8 +1367,6 @@ export class Editor {
       [
         tokenizeTerminalKeys,
         (input) => tokenizeClientKeys(input).keys,
-        // the sequence of S-TAB is one key to the handler itself (the wrapper above): no tokenizer names it
-        (sequence) => (SHIFT_TAB_SEQUENCES.includes(sequence) ? [sequence] : []),
       ],
       [
         ...Object.keys(NAMED_KEY_SEQUENCES),
