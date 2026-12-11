@@ -723,6 +723,15 @@ reads as one value under ‘equal’.
      Write CONTENT to PATH.  Available in the standalone runtime
      profile.
 
+ -- Function: append-file path content
+     Add CONTENT at the end of the file PATH, making the file when it is
+     not there.  Available in the standalone runtime profile (*note
+     Standalone Runtime::).
+
+ -- Function: for-each-line function file
+     Call FUNCTION with each line of FILE.  Available in the standalone
+     runtime profile (*note Standalone Runtime::).
+
  -- Function: file-exists? path
      Return true when PATH exists.  Available in the standalone runtime
      profile.
@@ -730,6 +739,10 @@ reads as one value under ‘equal’.
  -- Function: directory-files path
      Return directory entries for PATH.  Available in the standalone
      runtime profile.
+
+   In the standalone runtime profile, ‘load’ reads a file of forms and
+evaluates them in the global scope; it is described in the section Files
+of *note Standalone Runtime::.
 
 7.9 System
 ==========
@@ -1221,14 +1234,89 @@ tracking balanced parentheses, and defines Clojure-like result bindings:
 The standalone loader resolves modules in this order:
 
   1. Embedded standard-library modules such as ‘std/strings’.
-  2. Files relative to the current working directory.
-  3. Directories listed in ‘TLISP_PATH’.
+  2. When a script runs, files relative to the folder of that script.
+  3. Files relative to the current working directory.
+  4. Directories listed in ‘TLISP_PATH’.
+
+   The second item is the folder of the script: the folder of the path
+of the script as it is written on the command line; a link in that path
+is not resolved.  It is searched for a script only: not for ‘-e’ and not
+in the REPL. It comes after the embedded modules and before the working
+directory.  That place is built and not decided: #439 asks that the
+folder come first.
 
    Module names map predictably to ‘.tlisp’ paths; for example,
 ‘std/strings’ maps to ‘std/strings.tlisp’.  Path traversal in module
 names is rejected.
 
-10.4 Formatting Output
+10.4 Files
+==========
+
+The standalone runtime adds to a file, reads a file line by line and
+loads a file of forms.  The three names are bound by the standalone
+runtime profile only.
+
+     (append-file "log.txt" "a second line")  Makes the file, or adds at its end
+     (for-each-line (lambda (line) (princ line)) "notes.txt")  Writes each line
+     (load "lib/tools")  Reads ‘lib/tools.tlisp’
+
+   A line of a file ends at a newline.  A return before that newline is
+part of the line, as it is for ‘read-line’ in Common Lisp.  The last
+line gives its text when the file does not end with a newline.
+‘for-each-line’ reads the file in pieces and gives each line to its
+function as the line is read: the whole file is never held in memory.
+
+ -- Function: append-file path content
+     Add CONTENT, a string, at the end of the file PATH and give ‘nil’.
+     The file is made when it is not there; the folder of PATH must be
+     there.  The text is on disk when the call returns, and nothing else
+     is written: no newline is added.  It takes two arguments exactly.
+     An argument that is not a string is an error.  A file that cannot
+     be written makes an error whose message is ‘append-file failed’ and
+     whose details hold PATH and the message of the system.  Available
+     in the standalone runtime profile.
+
+ -- Function: for-each-line function file
+     Call FUNCTION with each line of FILE, a string, from the first to
+     the last, and give ‘nil’.  An empty file gives no line; a file of
+     one newline gives one empty line.  The value FUNCTION gives is not
+     used.  FUNCTION is a function, or a symbol or a string that names a
+     function of the global scope.  An error made by FUNCTION stops the
+     reading and is the error of the call: the lines before it were
+     given to FUNCTION and those after it are not read.  A file that
+     cannot be read makes an error whose message is ‘for-each-line
+     failed’; FUNCTION is not called for a file that cannot be opened.
+     It takes two arguments exactly.  Common Lisp has no function that
+     gives the lines of a file to a function: the name is built and not
+     decided.  Available in the standalone runtime profile.
+
+ -- Function: load file
+     Read FILE and evaluate each of its forms in the global scope, as
+     the top level of a script does; give ‘t’.  The value of the last
+     form is not given.  A function the file defines, a variable made at
+     its top level and a module it loads are seen by the code after the
+     load.  FILE is a path as it is written: a relative path is beside
+     the working folder of the process.  When no file has that name and
+     it does not end in ‘.tlisp’, the name with ‘.tlisp’ appended is
+     read.  No other folder is searched.  An error stops the load: the
+     forms after the failing one are not evaluated and the definitions
+     before it stay.  The error says the file, a line and the message of
+     the failure: ‘load: FILE:LINE: MESSAGE’.  The line is that of the
+     expression that failed when the expression is in the file.  When
+     the failure is in another source, a module, the script or a file
+     the file loaded, the line is that of the form of the file that was
+     running.  A shebang at the start of the file is not taken away, and
+     the file does not read.  A file that is not there makes the error
+     ‘load: file not found 'FILE'’.  The ‘load’ of the editor (*note
+     Editor API --- Loading::) gives ‘nil’ and searches a load path.
+     Available in the standalone runtime profile.
+
+     The value ‘t’, the name with ‘.tlisp’ appended, the line of the
+     form that was running for a failure in another source, a return
+     being part of a line and the shebang not being taken away are built
+     and not decided.
+
+10.5 Formatting Output
 ======================
 
 The standalone runtime has a ‘format’ with five directives of Common
@@ -2640,25 +2728,26 @@ Index
  [index ]
 * Menu:
 
+* append-file:                           Standalone Runtime.  (line  79)
 * assertions:                            Testing Framework.   (line   6)
 * assoc:                                 Standard Library.    (line 151)
 * association list:                      Standard Library.    (line 151)
 * AST:                                   Editor API --- AST.  (line   6)
-* boundp:                                Standard Library.    (line 513)
+* boundp:                                Standard Library.    (line 526)
 * browse-url:                            Editor API --- Browse URL.
                                                               (line   6)
 * buffer API:                            Editor API --- Buffer.
                                                               (line   6)
 * buffer operations:                     Editor API --- Buffer.
                                                               (line   6)
-* case:                                  Standard Library.    (line 671)
+* case:                                  Standard Library.    (line 684)
 * change:                                Editor API --- Text Editing.
                                                               (line   6)
 * clipboard:                             Editor API --- Kill Ring.
                                                               (line   6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                               (line   6)
-* code as data:                          Standard Library.    (line 609)
+* code as data:                          Standard Library.    (line 622)
 * code navigation:                       Editor API --- LSP.  (line   6)
 * comments:                              Lexical Structure.   (line   6)
 * copy-list:                             Standard Library.    (line 151)
@@ -2668,7 +2757,7 @@ Index
 * cursor operations:                     Editor API --- Cursor.
                                                               (line   6)
 * data types:                            Data Types.          (line   6)
-* decf:                                  Standard Library.    (line 671)
+* decf:                                  Standard Library.    (line 684)
 * defmacro:                              Macro System.        (line   6)
 * defmodule:                             Module System.       (line   6)
 * delete:                                Editor API --- Text Editing.
@@ -2680,19 +2769,20 @@ Index
                                                               (line   6)
 * documentation:                         Editor API --- Miscellaneous.
                                                               (line   6)
-* dotimes:                               Standard Library.    (line 671)
-* ecase:                                 Standard Library.    (line 671)
+* dotimes:                               Standard Library.    (line 684)
+* ecase:                                 Standard Library.    (line 684)
 * editor mode:                           Editor API --- Modes.
                                                               (line   6)
-* eval:                                  Standard Library.    (line 609)
+* eval:                                  Standard Library.    (line 622)
 * evaluation:                            Evaluation.          (line   6)
 * features:                              Editor API --- Loading.
                                                               (line   6)
 * file operations:                       Editor API --- Files.
                                                               (line   6)
-* flet:                                  Standard Library.    (line 671)
-* format:                                Standalone Runtime.  (line  71)
-* gensym:                                Standard Library.    (line 513)
+* flet:                                  Standard Library.    (line 684)
+* for-each-line:                         Standalone Runtime.  (line  79)
+* format:                                Standalone Runtime.  (line 146)
+* gensym:                                Standard Library.    (line 526)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -2700,25 +2790,26 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                               (line   6)
 * identifiers:                           Lexical Structure.   (line   6)
-* idioms:                                Standard Library.    (line 671)
-* incf:                                  Standard Library.    (line 671)
+* idioms:                                Standard Library.    (line 684)
+* incf:                                  Standard Library.    (line 684)
 * incremental search:                    Editor API --- Search.
                                                               (line   6)
 * indentation:                           Editor API --- Indent.
                                                               (line   6)
-* intern:                                Standard Library.    (line 513)
+* intern:                                Standard Library.    (line 526)
 * introduction:                          Introduction.        (line   6)
 * key bindings:                          Editor API --- Key Bindings.
                                                               (line   6)
 * kill ring:                             Editor API --- Kill Ring.
                                                               (line   6)
-* labels:                                Standard Library.    (line 671)
+* labels:                                Standard Library.    (line 684)
 * lexical structure:                     Lexical Structure.   (line   6)
-* load:                                  Editor API --- Loading.
+* load:                                  Standalone Runtime.  (line  79)
+* load <1>:                              Editor API --- Loading.
                                                               (line   6)
 * LSP:                                   Editor API --- LSP.  (line   6)
 * macro:                                 Quasiquote System.   (line   6)
-* macroexpand:                           Standard Library.    (line 609)
+* macroexpand:                           Standard Library.    (line 622)
 * macros:                                Macro System.        (line   6)
 * major modes:                           Editor API --- Major Modes.
                                                               (line   6)
@@ -2744,21 +2835,21 @@ Index
                                                               (line   6)
 * plugins:                               Editor API --- Plugins.
                                                               (line   6)
-* pop:                                   Standard Library.    (line 671)
+* pop:                                   Standard Library.    (line 684)
 * position:                              Standard Library.    (line 151)
-* prin1-to-string:                       Standalone Runtime.  (line  71)
-* prog1:                                 Standard Library.    (line 671)
-* prog2:                                 Standard Library.    (line 671)
+* prin1-to-string:                       Standalone Runtime.  (line 146)
+* prog1:                                 Standard Library.    (line 684)
+* prog2:                                 Standard Library.    (line 684)
 * provide:                               Editor API --- Loading.
                                                               (line   6)
-* push:                                  Standard Library.    (line 671)
+* push:                                  Standard Library.    (line 684)
 * quasiquote:                            Quasiquote System.   (line   6)
 * query replace:                         Editor API --- Replace.
                                                               (line   6)
-* read-from-string:                      Standard Library.    (line 609)
+* read-from-string:                      Standard Library.    (line 622)
 * redo:                                  Editor API --- Undo/Redo.
                                                               (line   6)
-* reduce:                                Standard Library.    (line 671)
+* reduce:                                Standard Library.    (line 684)
 * registers:                             Editor API --- Registers.
                                                               (line   6)
 * remove:                                Standard Library.    (line 151)
@@ -2776,7 +2867,7 @@ Index
                                                               (line   6)
 * standalone runtime:                    Standalone Runtime.  (line   6)
 * standard library:                      Standard Library.    (line   6)
-* symbols:                               Standard Library.    (line 513)
+* symbols:                               Standard Library.    (line 526)
 * syntax highlighting:                   Editor API --- Syntax.
                                                               (line   6)
 * syntax tree:                           Editor API --- AST.  (line   6)
@@ -2819,43 +2910,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System44896
-Node: Tail Call Optimization45679
-Node: Standalone Runtime46361
-Node: Module System52296
-Node: Editor API --- Buffer53750
-Node: Editor API --- Cursor56940
-Node: Editor API --- Text Editing59030
-Node: Editor API --- Search60659
-Node: Editor API --- Visual62397
-Node: Editor API --- Text Objects63579
-Node: Editor API --- Kill Ring64819
-Node: Editor API --- Undo/Redo65676
-Node: Editor API --- Modes66272
-Node: Editor API --- Files67461
-Node: Editor API --- Key Bindings68393
-Node: Editor API --- Modules68759
-Node: Editor API --- Hooks69770
-Node: Editor API --- Loading70560
-Node: Editor API --- Syntax71475
-Node: Editor API --- Major Modes72414
-Node: Editor API --- Minor Modes73870
-Node: Editor API --- Plugins76093
-Node: Editor API --- Windows77062
-Node: Editor API --- Registers77857
-Node: Editor API --- LSP78656
-Node: Editor API --- Navigation80650
-Node: Editor API --- Count Prefix82876
-Node: Editor API --- Dired83329
-Node: Editor API --- Replace84048
-Node: Editor API --- Indent84868
-Node: Editor API --- Miscellaneous85493
-Node: Editor API --- AST86691
-Node: Editor API --- Clipboard89563
-Node: Editor API --- Terminal & Viewport90300
-Node: Editor API --- Browse URL91185
-Node: Testing Framework91969
-Node: Index92894
+Node: Macro System45451
+Node: Tail Call Optimization46234
+Node: Standalone Runtime46916
+Node: Module System57150
+Node: Editor API --- Buffer58604
+Node: Editor API --- Cursor61794
+Node: Editor API --- Text Editing63884
+Node: Editor API --- Search65513
+Node: Editor API --- Visual67251
+Node: Editor API --- Text Objects68433
+Node: Editor API --- Kill Ring69673
+Node: Editor API --- Undo/Redo70530
+Node: Editor API --- Modes71126
+Node: Editor API --- Files72315
+Node: Editor API --- Key Bindings73247
+Node: Editor API --- Modules73613
+Node: Editor API --- Hooks74624
+Node: Editor API --- Loading75414
+Node: Editor API --- Syntax76329
+Node: Editor API --- Major Modes77268
+Node: Editor API --- Minor Modes78724
+Node: Editor API --- Plugins80947
+Node: Editor API --- Windows81916
+Node: Editor API --- Registers82711
+Node: Editor API --- LSP83510
+Node: Editor API --- Navigation85504
+Node: Editor API --- Count Prefix87730
+Node: Editor API --- Dired88183
+Node: Editor API --- Replace88902
+Node: Editor API --- Indent89722
+Node: Editor API --- Miscellaneous90347
+Node: Editor API --- AST91545
+Node: Editor API --- Clipboard94417
+Node: Editor API --- Terminal & Viewport95154
+Node: Editor API --- Browse URL96039
+Node: Testing Framework96823
+Node: Index97748
 
 End Tag Table
 

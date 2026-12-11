@@ -376,6 +376,21 @@ export class TLispInterpreterImpl implements TLispInterpreter {
    * @returns Either with error or execution result (result of last expression for multiple expressions)
    */
   execute(source: string, env?: TLispEnvironment, origin?: string | SourceRevision, scope?: EvaluationScope): Either<EvalError, TLispValue> {
+    return this.executeEach(source, env, origin, scope);
+  }
+
+  /**
+   * Execute T-Lisp source code as `execute` does, and give each top-level form to ONFORM before the
+   * evaluator runs it (SPEC-439: `load` keeps the form that was running when an error stopped a file).
+   * When the evaluation of a form makes an error, the forms after it are not given.
+   * @param source - Source code to execute
+   * @param env - Environment for execution
+   * @param origin - The revision of the source (a module), or the name of the string
+   * @param scope - The scope of the evaluation, when the caller owns one
+   * @param onForm - What is told of each form before it is evaluated
+   * @returns Either with error or execution result (result of last expression for multiple expressions)
+   */
+  executeEach(source: string, env?: TLispEnvironment, origin?: string | SourceRevision, scope?: EvaluationScope, onForm?: (form: ParsedForm) => void): Either<EvalError, TLispValue> {
     const evalEnv = env || this.globalEnv;
     // RFC-043, Phase 1: the evaluation has the revision of its source: the
     // one it is given, or the revision of the string that is evaluated.
@@ -397,6 +412,7 @@ export class TLispInterpreterImpl implements TLispInterpreter {
     const evaluation = this.evaluator.getDebugState().beginEvaluation(revision, scope ?? currentScope());
     try {
       for (const form of forms) {
+        onForm?.(form);
         const evalResult = this.evaluator.getDebugState().withEvaluation(evaluation, () => this.evaluator.eval(form.value, evalEnv));
         if (Either.isLeft(evalResult)) {
           return evalResult;

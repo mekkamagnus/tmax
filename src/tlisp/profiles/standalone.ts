@@ -6,7 +6,7 @@
 import type { AppError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
 import { loadTlispLibrary } from "../library.ts";
-import { registerIOPrimitives, type StandaloneIOOptions } from "../io-ops.ts";
+import { registerIOPrimitives, registerLoadPrimitive, type StandaloneIOOptions } from "../io-ops.ts";
 import { TLispInterpreterImpl } from "../interpreter.ts";
 import { createModuleLoader, type ModuleLoaderOptions } from "../module-loader.ts";
 import { registerSysPrimitives, type StandaloneSysOptions } from "../sys-ops.ts";
@@ -104,6 +104,9 @@ export function registerStandaloneProfile(
   options: StandaloneProfileOptions = {},
 ): TLispInterpreterImpl {
   registerIOPrimitives(interpreter, options);
+  // SPEC-439: `load`, bound by the standalone profile only. It is defined apart from the other
+  // primitives of io-ops.ts because it takes the class of the interpreter, for `executeEach`.
+  registerLoadPrimitive(interpreter, options);
   registerSysPrimitives(interpreter, options);
   registerStandaloneHelpers(interpreter);
   registerStandaloneFormat(interpreter);

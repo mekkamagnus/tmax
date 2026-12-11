@@ -5,6 +5,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { Either } from "../utils/task-either.ts";
 import { createStandaloneInterpreter } from "./profiles/standalone.ts";
 import { runREPL } from "./repl.ts";
@@ -49,8 +50,9 @@ function printEvalError(message: string): void {
   process.stderr.write(`Error: ${message}\n`);
 }
 
-function runEval(source: string, printNil = true, argv: string[] = []): number {
-  const interpreter = createStandaloneInterpreter({ allowShell: true, argv });
+function runEval(source: string, printNil = true, argv: string[] = [], scriptDir?: string): number {
+  // SPEC-439: a script gives the folder it is in to the search of require-module
+  const interpreter = createStandaloneInterpreter({ allowShell: true, argv, scriptDir });
   const result = interpreter.execute(stripShebang(source));
   if (Either.isLeft(result)) {
     const err = result.left;
@@ -69,7 +71,7 @@ function runEval(source: string, printNil = true, argv: string[] = []): number {
 
 function runScript(path: string, argv: string[]): number {
   try {
-    return runEval(readFileSync(path, "utf8"), false, argv);
+    return runEval(readFileSync(path, "utf8"), false, argv, dirname(resolve(path)));
   } catch (error) {
     printEvalError(error instanceof Error ? error.message : String(error));
     return 1;
