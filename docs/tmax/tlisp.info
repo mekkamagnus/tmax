@@ -1294,16 +1294,20 @@ line to its function when the piece that holds its end has been read.
      not end with a newline when the end of the file has been read.  A
      file no longer than one piece is read whole; one line is held
      whole, however long it is, so a file of one line is held whole.
-     FUNCTION is a function, or a symbol or a string that names a
-     function of the global scope.  An error made by FUNCTION stops the
-     reading and is the error of the call: the lines before it were
-     given to FUNCTION and the lines after it are not, though the rest
-     of the piece read last was read from the file.  What FUNCTION
-     throws goes on as it is.  A file that cannot be read makes an error
-     whose message is ‘for-each-line failed’; FUNCTION is not called for
-     a file that cannot be opened.  It takes two arguments exactly.  The
-     name is built and not decided.  Available in the standalone runtime
-     profile.
+     Reading stops at the first read that brings no bytes: what is
+     appended to FILE before that read is read, and what the function
+     appends after it is not.  A function that appends to FILE a line
+     for each line it is given keeps the call running without end; that
+     is built and not decided.  FUNCTION is a function, or a symbol or a
+     string that names a function of the global scope.  An error made by
+     FUNCTION stops the reading and is the error of the call: the lines
+     before it were given to FUNCTION and the lines after it are not,
+     though the rest of the piece read last was read from the file.
+     What FUNCTION throws goes on as it is.  A file that cannot be read
+     makes an error whose message is ‘for-each-line failed’; FUNCTION is
+     not called for a file that cannot be opened.  It takes two
+     arguments exactly.  The name is built and not decided.  Available
+     in the standalone runtime profile.
 
  -- Function: load file
      Read FILE and evaluate each of its forms in the global scope, as
@@ -1326,12 +1330,15 @@ line to its function when the piece that holds its end has been read.
      ‘return-from’, and a failure in another source, a module, the
      script or a file the file loaded, give the line where the form of
      the file that was running begins.  A form that does not read gives
-     the line where the reader located its error.  A shebang at the
-     start of the file is not taken away: its line reads as symbols,
-     and, when the rest of the file reads, the evaluation fails at line
-     1.  A file that is not there makes the error ‘load: file not found
-     'FILE'’.  The ‘load’ of the editor (*note Editor API --- Loading::)
-     gives ‘nil’ and searches a load path.  Available in the standalone
+     the line where the reader located its error.  A file that loads
+     itself, or a file that loads it, is loaded again at each load, and
+     the forms before each load act again, until the limit of the stack
+     stops it; that is built and not decided.  A shebang at the start of
+     the file is not taken away: its line reads as symbols, and, when
+     the rest of the file reads, the evaluation fails at line 1.  A file
+     that is not there makes the error ‘load: file not found 'FILE'’.
+     The ‘load’ of the editor (*note Editor API --- Loading::) gives
+     ‘nil’ and searches a load path.  Available in the standalone
      runtime profile.
 
      The value ‘t’, the name with ‘.tlisp’ appended, the line of the
@@ -2805,7 +2812,7 @@ Index
                                                               (line   6)
 * flet:                                  Standard Library.    (line 684)
 * for-each-line:                         Standalone Runtime.  (line  84)
-* format:                                Standalone Runtime.  (line 170)
+* format:                                Standalone Runtime.  (line 177)
 * gensym:                                Standard Library.    (line 526)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
@@ -2861,7 +2868,7 @@ Index
                                                               (line   6)
 * pop:                                   Standard Library.    (line 684)
 * position:                              Standard Library.    (line 151)
-* prin1-to-string:                       Standalone Runtime.  (line 170)
+* prin1-to-string:                       Standalone Runtime.  (line 177)
 * prog1:                                 Standard Library.    (line 684)
 * prog2:                                 Standard Library.    (line 684)
 * provide:                               Editor API --- Loading.
@@ -2937,40 +2944,40 @@ Node: Standard Library10732
 Node: Macro System45451
 Node: Tail Call Optimization46234
 Node: Standalone Runtime46916
-Node: Module System58797
-Node: Editor API --- Buffer60251
-Node: Editor API --- Cursor63441
-Node: Editor API --- Text Editing65531
-Node: Editor API --- Search67160
-Node: Editor API --- Visual68898
-Node: Editor API --- Text Objects70080
-Node: Editor API --- Kill Ring71320
-Node: Editor API --- Undo/Redo72177
-Node: Editor API --- Modes72773
-Node: Editor API --- Files73962
-Node: Editor API --- Key Bindings74894
-Node: Editor API --- Modules75260
-Node: Editor API --- Hooks76271
-Node: Editor API --- Loading77061
-Node: Editor API --- Syntax77976
-Node: Editor API --- Major Modes78915
-Node: Editor API --- Minor Modes80371
-Node: Editor API --- Plugins82594
-Node: Editor API --- Windows83563
-Node: Editor API --- Registers84358
-Node: Editor API --- LSP85157
-Node: Editor API --- Navigation87151
-Node: Editor API --- Count Prefix89377
-Node: Editor API --- Dired89830
-Node: Editor API --- Replace90549
-Node: Editor API --- Indent91369
-Node: Editor API --- Miscellaneous91994
-Node: Editor API --- AST93192
-Node: Editor API --- Clipboard96064
-Node: Editor API --- Terminal & Viewport96801
-Node: Editor API --- Browse URL97686
-Node: Testing Framework98470
-Node: Index99395
+Node: Module System59310
+Node: Editor API --- Buffer60764
+Node: Editor API --- Cursor63954
+Node: Editor API --- Text Editing66044
+Node: Editor API --- Search67673
+Node: Editor API --- Visual69411
+Node: Editor API --- Text Objects70593
+Node: Editor API --- Kill Ring71833
+Node: Editor API --- Undo/Redo72690
+Node: Editor API --- Modes73286
+Node: Editor API --- Files74475
+Node: Editor API --- Key Bindings75407
+Node: Editor API --- Modules75773
+Node: Editor API --- Hooks76784
+Node: Editor API --- Loading77574
+Node: Editor API --- Syntax78489
+Node: Editor API --- Major Modes79428
+Node: Editor API --- Minor Modes80884
+Node: Editor API --- Plugins83107
+Node: Editor API --- Windows84076
+Node: Editor API --- Registers84871
+Node: Editor API --- LSP85670
+Node: Editor API --- Navigation87664
+Node: Editor API --- Count Prefix89890
+Node: Editor API --- Dired90343
+Node: Editor API --- Replace91062
+Node: Editor API --- Indent91882
+Node: Editor API --- Miscellaneous92507
+Node: Editor API --- AST93705
+Node: Editor API --- Clipboard96577
+Node: Editor API --- Terminal & Viewport97314
+Node: Editor API --- Browse URL98199
+Node: Testing Framework98983
+Node: Index99908
 
 End Tag Table
 

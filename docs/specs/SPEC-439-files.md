@@ -43,6 +43,7 @@ The measures of this section are in `GRADE/439/probes/`. Sections 2.1 to 2.4 wer
 - `snapshot.frames` holds a frame a call entered, with the line and the revision of its call. A tail call replaces the frame of the caller: when a function of a module whose body is one call of `error` fails, the stack holds the frame of `error` alone and no call in the file that called the function (`S-27` of `debug-green-1.log`, on the code of the row before its fix).
 - The parse cache (`src/tlisp/interpreter.ts:301`) hands the forms of an earlier parse of a text to a later evaluation of that text, and the places of those forms name the revision of the earlier evaluation: the first load of a file said line 2 for a failure inside a function of the file, and its second load said line 3 before the revisions were compared by what they are (`behaviours-1.log`, rows 4a and 4b, on the code of the row before its fix).
 - `ParsedForm.span` is the span of the first token of the program, for every form after the first: the parser looks for the token that started the form and takes `this.tokens[0]` (`src/tlisp/parser.ts:185` to `:188`). The evaluator reads the place of a form with `getSourceSpan` (`src/tlisp/source-metadata.ts`), which is right for every form (`form-spans-3.log`).
+- An error that has no snapshot gets one when it leaves the call of a builtin: the evaluator captures it at the call bracket (`captureAtCall`, `src/tlisp/evaluator.ts:455`), with the frame of the builtin. So the error `load` answers for a `return-from` at the top level of a file has a snapshot, and the error of the form has none (S-32d).
 
 ### 2.3 The loader
 
@@ -60,6 +61,8 @@ The measures of this section are in `GRADE/439/probes/`. Sections 2.1 to 2.4 wer
 - An error in the third line of a file stops the load: the form after it did not run, the `defun` before it stays. sbcl writes, as its context, `While evaluating the form starting at line 2, column 0 of FILE`.
 - `read-line` gives `("a" "b")` for a, LF, b; `("a")` for a, LF; `("a" "")` for a, LF, LF; no line for an empty file; `("")` for a LF alone. It keeps a return in a line: a, CR, LF, b gives two lines of the characters (97 13) and (98). A file whose lines end with CR LF loads, and so does a file without a new line at its end.
 - `load` gives `T` whatever the value of the last form is (row 13, with `:print t`).
+- sbcl reads a file form by form: when a later form does not read, the forms before it were evaluated and the function they defined stays bound (`sbcl-7.log`, rows 1 to 6). T-Lisp reads and parses the whole file before any form is evaluated (section 3.4); that difference is under Open (item 19).
+- sbcl reads a file form by form: when a later form does not read, the forms before it were evaluated and the function they defined stays bound (`sbcl-7.log`, rows 1 to 6). T-Lisp reads and parses the whole file before any form is evaluated (section 3.4); that difference is under Open (item 19).
 
 ### 2.5 The dialect and the machine as measured
 
@@ -107,6 +110,8 @@ This is what `read-line` of sbcl gives (`sbcl-4.log`, row 9).
 
 **The text.** The lines are those of the text `read-file` gives for FILE (`readFileSync` with UTF-8): bytes that are not a well-formed character read as the replacement character, and a mark of byte order at the start of the file is a character of the first line. The decoder is made with `ignoreBOM`, because the decoder by default takes that mark away (`after-read-1.log`, row 1, on the code of the row before its fix).
 
+**A file that grows.** Reading stops at the first read that brings no bytes. What is appended to FILE before that read is read, joined to the text of the line not ended yet; the last line without a new line is given after the end of the file has been read, and what the function appends then is not read by the call. A function that appends to FILE a line for each line it is given keeps the call running without end (`probes/round1-2.log`, row 1: the process was stopped after 20 s and the file had 962,926 bytes); a function that appends a bounded number of lines sees the call end (S-14c). This is built and not decided (item 18).
+
 **FUNCTION.** A function, or a symbol or a string that names a function of the global scope (a lookup in `globalEnv`, parents included: a builtin is found; a lexical binding of a call is not reached). Another value makes the error `for-each-line requires a function`, a TypeError, with `actual` in the details.
 
 **The pieces.** The file is read by pieces of 65,536 bytes (`LINE_PIECE_BYTES`), decoded by a decoder that keeps a character cut by the end of a piece. A line is given to FUNCTION when the piece that holds its end has been read, and the last line of a file that does not end with a new line when the end of the file has been read. A file no longer than one piece is read whole. One line is held whole, however long it is: a file of one line is held whole.
@@ -125,7 +130,7 @@ This is what `read-line` of sbcl gives (`sbcl-4.log`, row 9).
 
 **The errors.** In the order the code meets them: another number of arguments (`load requires exactly 1 argument`); a disabled file system (`load filesystem access is disabled`, and no form is evaluated); FILE not a string (`load requires a string argument`); a file that is not there (`load: file not found 'FILE'`, with the name as it was given); a file that cannot be read, a folder among them (`load: cannot read 'FILE': MESSAGE`, the message of the system, with `path` and `error` in the details).
 
-**The line.** The error of a form says the file, a line and the message of the failure: `load: FILE:LINE: MESSAGE`; when no line is known, the file and the message: `load: FILE: MESSAGE`. The error is the error of the form in a copy: its variant, its details and its snapshot are those of the form's error.
+**The line.** The error of a form says the file, a line and the message of the failure: `load: FILE:LINE: MESSAGE`; when no line is known, the file and the message: `load: FILE: MESSAGE`. The error is the error of the form in a copy: its variant and its details are those of the form's error, and its snapshot too when the form's error has one. An error that has none, a `return-from` at the top level, gets a snapshot at the call of `load`, from the evaluator, as any error of a builtin does (S-32d). The error of the form is not changed.
 
 | The failure | LINE | The rows |
 |---|---|---|
@@ -138,15 +143,17 @@ The first line is read from `snapshot.failure` when its source is the file loade
 
 **The diagnostic.** An error that has a diagnostic keeps a copy of it, with the new message and the file as its source (`kind` `user`, `name` and `uri` the path as it was given). For a failure in the file the place of the diagnostic is what it was. For a failure in another source the place of the diagnostic becomes that of the form of the file that was running: without it the diagnostic would put a line of the other source under the name of the file. The entry point prints the diagnostic, with its place (`--> FILE:LINE:COLUMN`) when the diagnostic has one: a diagnostic without a place, as that of a builtin that throws, prints none. An error that has no diagnostic keeps none, and the entry point prints `Error: load: FILE:LINE: MESSAGE`.
 
-**The chain.** A file that loads a file that fails gives `load: A:LINE-A: load: B:LINE-B: MESSAGE`: each `load` says its own file and line. A file that loads itself is loaded again at each load until the limit of the stack of the evaluator stops it (`self-load-1.log`: the entry point exits with 1; the error ends with `Maximum call stack size exceeded.`).
+**The chain.** A file that loads a file that fails gives `load: A:LINE-A: load: B:LINE-B: MESSAGE`: each `load` says its own file and line. A file that loads itself, or loads a file that loads it, is loaded again at each load, and the forms before each load act again, until the limit of the stack of the evaluator stops it (`self-load-1.log`: the entry point exits with 1; the error ends with `Maximum call stack size exceeded.`). There is no guard against a cycle (item 13).
 
 **A shebang** at the start of the file is not taken away. The entry point takes it away for a script (`stripShebang`, `cli.ts`); `load` does not: the line reads as a form whose head is the symbol `#!/usr/bin/env`, and, when the rest of the file reads, the evaluation fails with that undefined symbol at line 1.
 
 **`executeEach`.** `TLispInterpreterImpl.executeEach(source, env, origin, scope, onForm)` is the body of `execute` with one line more: each top-level form is given to ONFORM before the evaluator runs it. `execute(source, env, origin, scope)` is a call to `executeEach` with no ONFORM. The interface `TLispInterpreter` does not change, and no caller of `execute` changes.
 
+**The callers.** `load` evaluates in `globalEnv` wherever it is called: at the top level, or inside a function of a module (S-27b). The asynchronous evaluator calls the same primitives: `executeAsync` with `load`, with `for-each-line` and with a load that fails answers as `execute` does (S-18b).
+
 ### 3.5 The folder of the script
 
-`ModuleLoaderOptions.scriptDir` is the folder of the script. `cli.ts` gives `dirname(resolve(path))` for a script, and nothing for `-e` and for the REPL. The loader puts it at the head of `searchRoots`, before `cwd`: the embedded modules and the core path come before it, as they come before the working directory; `TLISP_PATH`, the package roots and the user roots come after. In the folder it looks for NAME`.tlisp`, then for NAME`/plugin.tlisp`, as in every root. A module that is not found lists the folder in `searched` before the working folder (and after the candidates of the core path, for a module of the core).
+`ModuleLoaderOptions.scriptDir` is the folder of the script. `cli.ts` gives `dirname(resolve(path))` for a script, and nothing for `-e` and for the REPL. The loader puts it at the head of `searchRoots`, before `cwd`: the embedded modules and the core path come before it, as they come before the working directory; `TLISP_PATH`, the package roots and the user roots come after. In the folder it looks for NAME`.tlisp`, then for NAME`/plugin.tlisp`, as in every root. A module of the core path is found before a module of the same name in the folder of the script (S-41b). A module that is loaded already is the module a later ask gives, whatever folder that ask would search (S-44b). A module that is not found lists the folder in `searched` before the working folder (and after the candidates of the core path, for a module of the core).
 
 The folder is that of the path of the script as it is written: a relative path is beside the working folder, and a link in the path is not resolved (`path.resolve` reads no folder): for a link to the file of the script, the folder of the link is searched and not that of the file. The editor gives no `scriptDir` (`src/editor/editor.ts:415` is not changed).
 
@@ -195,7 +202,10 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 - **S-13 — an error made by FUNCTION.** The error is the answer of the call: the two lines before its line were given to FUNCTION, the lines after its line were not, and the error is the error of the function.
 - **S-13b — the error of a builtin given as FUNCTION.** It is that error, not `for-each-line failed`.
 - **S-13c — a `return-from` in a lambda given as FUNCTION.** It exits the lambda, as it does for `mapcar`: every line is read and the function around the call goes on.
+- **S-13d — the error through `for-each-line`.** The error of the call has the variant, the message, details, diagnostic and snapshot of the error the function makes when it is called alone.
 - **S-14 — the pieces.** A file of 200,000 lines is read by `readSync` in more than one read that brought bytes; the first read is not the whole file; no read is longer than the first; no line is handed to FUNCTION before the first read; lines were handed to FUNCTION before the last read was made; a file no longer than one piece is read by one read of its whole size.
+- **S-14b — the descriptor.** Closed once on every way out: a file read to its end, an error of the function, a function that throws, a folder, a read that fails after the lines of the first piece were given. Not opened for a file that is not there. A close that fails after it closed changes neither the answer nor what is thrown. The function that throws is a function value made by the test and given to the primitive by the test: nothing a T-Lisp function throws reaches the primitive (it becomes an error of the call: `probes/round1-2.log`, row 2).
+- **S-14c — a file that grows.** A line appended while an earlier line is given is read; an append is joined to a line longer than a piece; an append made while the last line, without a new line, is given is not read; a function that appends a bounded number of lines sees the call end (101 lines given for 99 appends).
 - **S-15 — a character cut by a piece, and the size of a piece.** The first read is 65,536 bytes; a character of two bytes that the end of the first piece cuts in two is one character of its line, which is longer than a piece.
 - **S-15b — a character cut by the end of the file.** A file that ends with the first bytes of a character gives the lines of the text `read-file` gives for it, and the call gives `nil`.
 - **S-15c — the text is that of `read-file`.** A mark of byte order at the start of the file is a character of the first line; a byte that is no character is the replacement character.
@@ -205,6 +215,7 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 **`load`**
 
 - **S-18 — the test the issue asks.** `load` loads a file that defines a function and the code after the load calls it; `load` gives `t`.
+- **S-18b — through the asynchronous evaluator.** `executeAsync` with `load` gives `t` and the function the file defines is seen; with `for-each-line` gives `nil`; with a load that fails gives the error with the file and the line.
 - **S-19 — the global scope.** A function, a variable made at the top level of the file and a module the file loads are seen by the code after the load, by `eval` too; the forms of the file see a variable made before the load.
 - **S-19b — the global scope only.** A function the file defines is not seen by a function of a module, as a function of a script is not.
 - **S-20 — the value.** A file whose last form is `(+ 1 2)`, an empty file and a file of comments each give `t`.
@@ -216,13 +227,15 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 - **S-25 — `(error …)` at line 2, and a builtin at line 3.** Each says the file, its line and the message of the error.
 - **S-26 — inside a function of the file.** The line is that of the failing expression.
 - **S-27 — inside a function of a module.** The line is that of the form of the file that called it.
+- **S-27b — a load inside a module.** A load made inside a function of a module evaluates the file in the global scope, as a load at the top level does.
 - **S-28 — a file loaded by the file.** The error says the two files, the line of the load in the first and the line of the failing expression in the second.
-- **S-29 — a form that does not read.** A string that does not end, a close parenthesis with no open one and a list that is not closed: the line is the line where the reader located its error, and the message is the message of the reader.
+- **S-29 — a form that does not read.** A string that does not end, a close parenthesis with no open one and a list that is not closed: the line and the message are those the reader gives on main (`probes/reader-main-1.log`: each text run as a script by the binary of main); the reader of this branch is asked to agree with them, and `load` to wrap them.
 - **S-30 — a `return-from` at the top level.** The error says the file, the line of the form that was running and its message.
 - **S-30b — a `return-from` inside a form that begins at another line.** The error says the line where that form begins.
 - **S-31 — a handler.** `condition-case` receives the message with the file and the line, and the load stopped at the failing form.
 - **S-32 — the diagnostic for a failure in the file.** A copy of it is kept, its message is the message of the error, it names the file, and its place is what it was (the failing expression); an error that has no diagnostic keeps none.
 - **S-32c — the diagnostic for a failure in another source.** It names the loaded file, and its place is the form of the file that was running, not a line of the other source.
+- **S-32d — the error is a copy.** The variant and the details are those of the error of the form, and the snapshot too when that error has one; an error that has none gets one at the call of `load`, whose stack holds the frame of `load`. The diagnostic is a copy that differs in its message and its source, and in its place for a failure in another source. The error of the form is not changed. The error of the form is taken at the boundary of `executeEach`: the first error the evaluation of the file returns.
 - **S-33 — through the entry point.** A script that loads a file that fails exits with 1, and its error says the file and the line: with its place for an error whose diagnostic has one, `Error: load: FILE:LINE: MESSAGE` for one that has no diagnostic. A failure in a module prints the line of the loaded file. A script that loads a file that loads exits with 0.
 - **S-34 — each call reads the text again.** Loaded twice, the forms run twice and a spy sees two reads of the path; changed between two loads, the new text is evaluated.
 - **S-34b — the same failing file twice.** A failure inside a function of the file names the same line at the first load and at the second.
@@ -240,17 +253,19 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 - **S-39 — with `-e`.** There is no folder of a script: a module that is in one folder only is not found.
 - **S-40 — the same name in the two folders.** The one beside the script is loaded.
 - **S-41 — an embedded module.** It is found before a module of the same name beside the script.
+- **S-41b — a module of the core path.** It is found before a module of the same name beside the script.
 - **S-42 — the path as it is written.** A relative path; a path through a link to the folder of the script; a link to the file of the script put in another folder, whose own folder is searched and not that of the file.
 - **S-43 — in process.** The option `scriptDir` is searched before the option `cwd`; without `scriptDir` the folder of `cwd` is searched.
 - **S-44 — not found, and `TLISP_PATH`.** The error lists the folder of the script before the working folder; a module of `TLISP_PATH` is still found by a script of another folder.
 
 **The manual**
 
+- **S-44b — a module loaded before.** A module loaded from the working folder is the module a later ask gives under another alias.
 - **S-45 — the manual and its info file.** The section Files with its three entries and thirteen phrases; the list of the search with the folder of the script third and five phrases; the two entries of I/O and one phrase; no line with the word `defun` in the section Files; the three entries and the folder of the script in `tlisp.info`.
 
 **The docstrings**
 
-- **In S-5, S-16 and S-36.** `(doc 'name)` holds phrases copied from the docstring: nine for `append-file`, fifteen for `for-each-line` and eighteen for `load`. Beside each phrase in the test file is written the row that asserts what it says.
+- **In S-5, S-16 and S-36.** `(doc 'name)` holds phrases copied from the docstring, and the rows of the manual hold phrases copied from the manual. Each row lists its phrases; beside each is written the row or the record that asserts what it says. A phrase is read with `includes`: the row proves that the text is there, and what the phrase says is proved by the row named beside it.
 
 **The end**
 
@@ -278,12 +293,13 @@ The issue #439 and its comment "Scope and rules" state the first group and ask t
 10. **The messages of `load`**: `load: file not found 'FILE'`, `load: cannot read 'FILE': MESSAGE` and `load: FILE:LINE: MESSAGE`. The first is the message of the editor's `load`.
 11. **The diagnostic of the error is kept**, with the new message, the file as its source, and for a failure in another source the form that was running as its place.
 12. **A shebang is not taken away by `load`.** The entry point takes it away for a script.
-13. **No guard against a file that loads itself.** It is loaded again at each load until the limit of the stack of the evaluator stops it.
+13. **No guard against a cycle of loads.** A file that loads itself, or loads a file that loads it, is loaded again at each load, and the forms before each load act again, until the limit of the stack of the evaluator stops it.
 14. **A symbol or a string given to `for-each-line` names a function of the global scope only.** A lexical binding, and a name qualified by the alias of a module (`alias/name`), are not looked up.
 15. **A link in the path of the script is not resolved**: the folder searched is the folder of the path as it is written.
 16. **The order of the checks**: first the number of arguments, then the file system, then the types; for `for-each-line`, FUNCTION before FILE.
 17. **A lone half of a surrogate is written as the replacement character** by `append-file`, as by `write-file`. The `append-file` of the editor drops it.
-18. **Four points of the reading itself**: a piece is 65,536 bytes and one line is held whole, however long it is; a close of the descriptor that fails changes nothing; what FUNCTION throws goes on as it is; the path of `append-file` is taken as it is written.
+18. **The points of the reading itself**: a piece is 65,536 bytes and one line is held whole, however long it is; a close of the descriptor that fails changes nothing; what FUNCTION throws goes on as it is (nothing a T-Lisp function throws reaches the primitive: it becomes an error of the call); the path of `append-file` is taken as it is written; a file that grows while it is read: reading stops at the first read that brings no bytes, and a function that appends a line for each line it is given keeps the call running without end.
+19. **A form that does not read stops the load before any form is evaluated.** sbcl reads a file form by form, so the forms before it are evaluated and their definitions stay (`sbcl-7.log`). T-Lisp reads and parses the whole file first, because `load` is a primitive over `execute`.
 
 ## 6. Seen on the way (not filed, not changed)
 
