@@ -1368,7 +1368,8 @@ export class Editor {
     // #448 (RFC-054, R6): ONE spelling for each key on a help page — the name the key handler
     // gives it. The names a press can carry are derived from the handler above and from the two
     // tokenizers of the front-ends, and are made once. An escape sequence no table names is
-    // recognized through the same tokenizers (`deliversOneKey`): their language is open.
+    // names (the Alt chord among them) is recognized through the same tokenizers (`deliversOneKey`):
+    // their language is open.
     // The one function (key-resolution.ts,
     // `handlerKeyName`) is asked by the readers of a key on a page that SPEC-448 lists: the two primitives
     // here, the rows of the table of the other modes, the bindings in the list of M-x and in apropos.
@@ -1383,8 +1384,6 @@ export class Editor {
         ...Object.keys(NAMED_KEY_SEQUENCES),
         ...Object.keys(ESCAPE_SEQUENCES),
         ...SHIFT_TAB_SEQUENCES,
-        // the Alt chord: Escape and one printable byte of ASCII (the tokenizer of the client, #399)
-        ...Array.from({ length: 0x5f }, (_, i) => `\x1b${String.fromCharCode(0x20 + i)}`),
       ],
     ));
     defineRaw("key-handler-name", (args) => {
