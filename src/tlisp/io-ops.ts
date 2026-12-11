@@ -73,9 +73,9 @@ export const APPEND_FILE_DOCSTRING = "Add CONTENT, a string, at the end of the f
 /** The number of bytes of one piece that `for-each-line` reads. */
 const LINE_PIECE_BYTES = 64 * 1024;
 
-export const FOR_EACH_LINE_DOCSTRING = "Call FUNCTION with each line of the file FILE, a string, from the first to the last, and give nil. A line ends at a new line; a return before that new line is part of the line. The last line gives its text when the file does not end with a new line. An empty file calls FUNCTION with no line; a file of one new line calls it with one empty line. The value FUNCTION gives is not used. The file is read in pieces, and a line is handed to FUNCTION as it is read: the whole file is never held in memory, and one line is held whole, however long it is. FUNCTION is a function, or a symbol or a string that names a function of the global scope. It takes two arguments exactly. An error made by FUNCTION stops the reading: the lines before it were given to FUNCTION, the lines after it are not read, and the error is the error of the function. A file that cannot be read makes an error whose message is for-each-line failed and whose details hold FILE and the message of the system; for a file that cannot be opened, FUNCTION is not called. When the file system is disabled the call makes an error and FUNCTION is not called.";
+export const FOR_EACH_LINE_DOCSTRING = "Call FUNCTION with each line of the file FILE, a string, from the first to the last, and give nil, whatever FUNCTION gives. A line ends at a new line; a return before that new line is part of the line. The last line gives its text when the file does not end with a new line. An empty file calls FUNCTION with no line; a file of one new line calls it with one empty line. The lines are those of the text read-file gives for FILE: bytes that are not a well-formed character read as the replacement character, and a mark of byte order at the start of the file is a character of the first line. The file is read in pieces of 65,536 bytes, and a line is given to FUNCTION when the piece that holds the end of that line is read: a file no longer than one piece is read whole, a longer one never is, and one line is held whole, however long it is. FUNCTION is a function, or a symbol or a string that names a function of the global scope. It takes two arguments exactly. An error made by FUNCTION stops the reading and is the error of the call: the lines before it were given to FUNCTION and the lines after it are not. A file that cannot be read makes an error whose message is for-each-line failed and whose details hold FILE and the message of the system; for a file that cannot be opened, FUNCTION is not called. When the file system is disabled the call makes an error and FUNCTION is not called.";
 
-export const LOAD_DOCSTRING = "Read the file FILE and evaluate each of its forms in the global scope, from the first to the last, as the top level of a script does; give t. The value of the last form is not given. FILE is a path as it is written: a relative path is beside the working folder of the process. When no file has that name and FILE does not end in .tlisp, the name with .tlisp appended is read. No other folder is searched. A function the file defines, a variable made at its top level and a module it loads are seen by the code after the load; the forms of the file see what was defined before the load. An error stops the load: the forms after the failing one are not evaluated and the definitions before it stay. The error says the file, a line and the message of the error: load: FILE:LINE: MESSAGE. The line is that of the expression that failed when the expression is in the file. When the failure is in another source, a function of a module or of the script, or a file the file loaded, the line is that of the form of the file that was running. A form that does not read gives the line of its error. An error for which the evaluator kept no place, made before any form ran, says the file alone: load: FILE: MESSAGE. A shebang at the start of the file is not taken away: the file does not read, and its error says line 1. A file that is not there makes the error load: file not found 'FILE'; a file that cannot be read, a folder among them, makes load: cannot read 'FILE': MESSAGE. It takes one argument, a string, exactly. Each call reads the file again: nothing is kept between two loads. When the file system is disabled the call makes an error and nothing is read.";
+export const LOAD_DOCSTRING = "Read the file FILE and evaluate each of its forms in the global scope, from the first to the last, as the top level of a script does; give t. The value of the last form is not given. FILE is a path as it is written: a relative path is beside the working folder of the process. When no file has that name and FILE does not end in .tlisp, the name with .tlisp appended is read. No other folder is searched. A function the file defines, a variable made at its top level and a module it loads are seen by the code after the load; the forms of the file see what was defined before the load. The file is read whole before any form is evaluated. An error made by a form stops the load: the forms after it are not evaluated and the definitions before it stay. A form that does not read stops the load before any form is evaluated. The error of a form says the file, a line and the message of the error: load: FILE:LINE: MESSAGE. The line is that of the expression that failed when the error places it in the file. An error that places no expression, a return-from, and a failure in another source, a function of a module or of the script or a file the file loaded, give the line where the form of the file that was running begins. A form that does not read gives the line where the reader located its error. When no line is known, the error says the file and the message: load: FILE: MESSAGE. A shebang at the start of the file is not taken away: its line reads as symbols, and the evaluation fails at line 1. A file that is not there makes the error load: file not found 'FILE'; a file that cannot be read, a folder among them, makes load: cannot read 'FILE': MESSAGE. It takes one argument, a string, exactly. Each call reads the text of the file again. When the file system is disabled the call makes an error and no form is evaluated.";
 
 /** Open PATH for reading: its descriptor, or the error of a file that cannot be opened. */
 function openForRead(name: string, path: string): Either<AppError, number> {
@@ -98,8 +98,11 @@ function readPiece(name: string, path: string, descriptor: number, piece: Buffer
 /**
  * Read PATH in pieces and call VISIT with each line, a string, as it is read. A line ends at a new
  * line. After the last new line, the text that is left is a line too; nothing is left, no line is.
+ * The text is decoded as `readFileSync` with UTF-8 decodes it (what `read-file` gives): a mark of
+ * byte order is kept, a byte that is not part of a well-formed character is the replacement character.
  * Only the calls of the file system are guarded: a Left of VISIT is the answer, what VISIT throws
- * goes on as it is, and the descriptor is closed on every way out.
+ * goes on as it is, and the descriptor is closed on every way out. A close that fails does not
+ * change the answer: nothing was written, and there is no place left to say it.
  * @param path - The file
  * @param visit - What is done with a line: a Left stops the reading and is the answer
  * @returns nil, or the error of VISIT, or the error of a file that cannot be read
@@ -109,7 +112,7 @@ function forEachLine(path: string, visit: (line: string) => Either<AppError, TLi
   if (Either.isLeft(opened)) return opened;
   const descriptor = opened.right;
   try {
-    const decoder = new TextDecoder("utf-8");
+    const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
     const piece = Buffer.alloc(LINE_PIECE_BYTES);
     let rest = "";
     for (;;) {
@@ -128,9 +131,17 @@ function forEachLine(path: string, visit: (line: string) => Either<AppError, TLi
       rest = rest.slice(start);
     }
     const tail = rest + decoder.decode();
-    return tail.length === 0 ? Either.right(createNil()) : visit(tail);
+    if (tail.length !== 0) {
+      const visited = visit(tail);
+      if (Either.isLeft(visited)) return visited;
+    }
+    return Either.right(createNil());
   } finally {
-    closeSync(descriptor);
+    try {
+      closeSync(descriptor);
+    } catch {
+      // a close that fails does not change the answer of the call
+    }
   }
 }
 
@@ -175,29 +186,38 @@ const sameRevision = (a: SourceRevision | undefined, b: SourceRevision): boolean
 /**
  * The error `load` answers when the evaluation of a file failed: the same error, whose message says
  * the file, the line and the message of the failure. The diagnostic of the error is kept, with that
- * message and the file as its source.
- * The line is that of the expression that failed when the expression is in the file; else that of the
- * form of the file that was running: the failure is then in another source (a module, the script, a
- * file the file loaded), and a tail call may have taken the frame of the caller off the stack, so the
- * stack of the error does not always hold the call.
+ * message and the file as its source; when the failure is not in the file, the place of the
+ * diagnostic is that of the form of the file that was running, so that the diagnostic does not put a
+ * line of another source under the name of the file.
+ * The line is that of the expression that failed when the error places it in the file; else that of
+ * the form of the file that was running: the error places no expression (a `return-from`), or the
+ * failure is in another source (a module, the script, a file the file loaded), and a tail call may
+ * have taken the frame of the caller off the stack, so the stack of the error does not always hold
+ * the call.
  * @param error - The error of the evaluation
  * @param file - The name of the file as it was given
  * @param revision - The revision that was evaluated
  * @param running - The form of the file that was running when the error was made, when one was. Its
  *   place is read with `getSourceSpan`, as the evaluator reads the place of an expression: the field
- *   `span` of a parsed form is zeros for the second form of a program and after
+ *   `span` of a parsed form is the span of the first token of the program, for every form
  * @returns The error
  */
 function loadFailure(error: EvalError, file: string, revision: SourceRevision, running: ParsedForm | undefined): EvalError {
   const failure = error.snapshot?.failure;
-  // the failure is located when its place is in the file loaded; a cached parse names the revision of
-  // an earlier load of the same text, so the revisions are compared by what they are too
-  const line = failure && sameRevision(failure.source, revision) ? failure.line : running ? getSourceSpan(running.value)?.start.line : undefined;
+  // the failure is located in the file when its place is in the revision of the file; a cached parse
+  // names the revision of an earlier load of the same text, so the revisions are compared by what they are
+  const located = failure && sameRevision(failure.source, revision) ? failure : undefined;
+  const inFile = located !== undefined;
+  const form = running === undefined ? undefined : getSourceSpan(running.value);
+  const line = inFile ? located.line : form?.start.line;
   const message = `load: ${file}${line === undefined ? "" : `:${line + 1}`}: ${error.message}`;
+  const diagnostic = error.diagnostic;
   return {
     ...error,
     message,
-    ...(error.diagnostic ? { diagnostic: { ...error.diagnostic, message, source: { kind: "user", name: file, uri: file } } } : {}),
+    ...(diagnostic
+      ? { diagnostic: { ...diagnostic, message, source: { kind: "user", name: file, uri: file }, ...(inFile || form === undefined ? {} : { primarySpan: form }) } }
+      : {}),
   };
 }
 
@@ -326,7 +346,7 @@ export function registerIOPrimitives(interpreter: TLispInterpreter, options: Sta
       if (Either.isLeft(count)) return count;
       const allowed = ensureFilesystem("for-each-line", allowFilesystem);
       if (Either.isLeft(allowed)) return allowed;
-      // a symbol or a string names a function of the global scope, as the name of a call does
+      // a symbol or a string names a function of the GLOBAL scope (a call can also reach a lexical binding; this cannot)
       const named = args[0]!.type === "symbol" || args[0]!.type === "string"
         ? interpreter.globalEnv.lookup(args[0]!.value as string)
         : args[0]!;
