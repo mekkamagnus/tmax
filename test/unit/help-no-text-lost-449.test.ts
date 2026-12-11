@@ -297,7 +297,7 @@ describe("SPEC-449 H-1, H-6, H-7: the buffer and the keys", () => {
     } finally { fixture.dispose(); }
   });
 
-  test("H-6 the editor outside the help does not change: no other buffer wraps, and the page does not turn a mode on that the person set", async () => {
+  test("H-6 no other buffer wraps, or stops wrapping, after a page of the help was shown", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -307,30 +307,38 @@ describe("SPEC-449 H-1, H-6, H-7: the buffer and the keys", () => {
       expect(wraps(ed)).toBe(true);
       executeTlisp(ed, '(switch-to-buffer "a.txt")');
       expect({ wraps: wraps(ed), modes: String(ev(ed, "(minor-mode-list-active)")) }).toEqual({ wraps: false, modes: before });
-      // a page shown again turns the wrap on, whatever the person did in the help buffer
-      executeTlisp(ed, '(progn (switch-to-buffer "*Help*") (minor-mode-set "visual-line" nil))');
-      expect(wraps(ed)).toBe(false);
-      executeTlisp(ed, `(${D}/describe-function "cursor-move")`);
-      expect(wraps(ed)).toBe(true);
-      // the person's answer to "how are long lines displayed" outside the help stays: truncate-lines everywhere
+      // the person's answer outside the help, truncate-lines everywhere: the other buffers keep it
       executeTlisp(ed, '(progn (global-minor-mode-set "truncate-lines" t) (switch-to-buffer "a.txt"))');
       expect(ev(ed, '(minor-mode-active-p "truncate-lines")')).toBe(true);
       executeTlisp(ed, `(${D}/describe-function "help-follow")`);
       expect({ helpWraps: wraps(ed), helpTruncates: ev(ed, '(minor-mode-active-p "truncate-lines")') }).toEqual({ helpWraps: true, helpTruncates: false });
       executeTlisp(ed, '(switch-to-buffer "a.txt")');
       expect({ wraps: wraps(ed), truncates: ev(ed, '(minor-mode-active-p "truncate-lines")') }).toEqual({ wraps: false, truncates: true });
-      // and the page of a variable in its line of one piece does not wrap, though the person wraps every buffer
-      executeTlisp(ed, '(progn (global-minor-mode-set "truncate-lines" nil) (global-minor-mode-set "visual-line" t))');
-      executeTlisp(ed, `(${D}/describe-variable "help-buffer-name")`);
+      // and the person's answer the other way, visual-line everywhere: the other buffers keep it
+      executeTlisp(ed, '(progn (global-minor-mode-set "truncate-lines" nil) (global-minor-mode-set "visual-line" t) (switch-to-buffer "a.txt"))');
       expect(wraps(ed)).toBe(true);
+      executeTlisp(ed, `(${D}/describe-variable "help-buffer-name")`);
       executeTlisp(ed, `(${D}/help-value-toggle)`);
-      expect(wraps(ed)).toBe(false);
+      expect(wraps(ed)).toBe(false); // the page of a variable in its line of one piece does not wrap, though every buffer does
       executeTlisp(ed, '(switch-to-buffer "a.txt")');
       expect(wraps(ed)).toBe(true);
     } finally { fixture.dispose(); }
   }, 60_000);
 
-  test("H-7 Tab reaches each reference of the page in a window of 80 by 24, and Enter follows it", async () => {
+  test("H-6 SPC v turns the wrap of the help buffer off, and the next page shown turns it on", async () => {
+    const fixture = await open();
+    try {
+      const ed = fixture.editor;
+      executeTlisp(ed, `(${D}/describe-function "help-follow")`);
+      await ed.handleKey(" ");
+      await ed.handleKey("v");
+      expect(wraps(ed)).toBe(false);
+      executeTlisp(ed, `(${D}/describe-function "cursor-move")`);
+      expect(wraps(ed)).toBe(true);
+    } finally { fixture.dispose(); }
+  }, 60_000);
+
+  test("H-7 in a window of 80 by 24, Tab reaches the first name of each of the first sixty lines of the page of the mode, most of them below the first window, each on the screen; Enter on the last opens its page", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
