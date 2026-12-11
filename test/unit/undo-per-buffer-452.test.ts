@@ -343,11 +343,14 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: B, status: "Undid: dd", items: 1 });
       goTo(ed, "a.txt");
       expect(ev(ed, "(undo-history-count)")).toBe(0);
-      // the same workspace applied again: every buffer is another object, and the history stays
+      // the same workspace applied again: every buffer is another object, and the history stays — the edit
+      // that was undone there can still be made again
       ed.applyWorkspace(workspaceOf("ws-first"));
       goTo(ed, "b.txt");
-      await press(ed, "u", "u");
-      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Already at oldest change" });
+      await press(ed, "\x12");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "b1\nb3\n", status: "Redid: dd" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Undid: dd" });
       // an edit in the second workspace, put aside when the first comes back; the clear forgets it too
       ed.applyWorkspace(workspaceOf("ws-second"));
       goTo(ed, "b.txt");
@@ -1185,6 +1188,25 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
         expect({ text: textOf(ed, "fresh.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "f1\nYf2\n", items: 1 });
         await press(ed, "u");
         expect({ text: textOf(ed, "fresh.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "f1\nf2\n", status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+    {
+      // the state leaves the insert mode while it selects another buffer and moves the cursor: the visit
+      // closes with the buffer and the cursor that were current
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, "i", "Z"); // a visit of a.txt is open, the cursor after the letter
+        const other = (ed.getState().buffers as Map<string, TextBuffer>).get("b.txt")!;
+        ed.setEditorState({ ...ed.getState(), mode: "normal", currentBuffer: other, cursorPosition: { line: 0, column: 0 } });
+        expect({ current: ev(ed, "(buffer-current)"), mode: ev(ed, "(editor-mode)") }).toEqual({ current: "b.txt", mode: "normal" });
+        goTo(ed, "a.txt");
+        expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nZa2\na3\n", items: 1 });
+        // u puts the cursor where the visit began; C-r where it was when the visit closed
+        await press(ed, "u");
+        expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, cursor: [1, 0], status: "Undid: insert" });
+        await press(ed, "\x12");
+        expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\nZa2\na3\n", cursor: [1, 1], status: "Redid: insert" });
       } finally { f.dispose(); }
     }
   }, 180_000);

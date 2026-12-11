@@ -206,6 +206,15 @@ The graders of the rounds: rounds 1 and 2 were graded by codex; round 3 by `glm-
 2. **HIGH, a state set from outside opened the visit with the buffer and the cursor of before.** Followed the coach: the visit closes before the state is applied and opens after it and its buffers are installed. The two members the coach named beyond the grader's are rows: the buffer replaced under its name by the map of the state, and a buffer the map introduces.
 3. **HIGH, the reconcile of a workspace kept the history of the `*Messages*` it renders again.** Followed the coach: it is forgotten, as a log message rendered forgets it.
 
+### Grading round 6: 9 of 10 by codex
+
+`GRADE/452/round-6/grade.md`. The first 9: the grading stops here (a fix made after the 9 is not graded again). Two MEDIUM findings, both about rows that proved less than their titles; the grader wrote of each that the code appears right. Both rows are made true, and no line of `src/` changed:
+
+1. The row of the same workspace applied again undid its edit before the application, so a cleared history gave the same answer. The row now makes the undone edit again after the application (`C-r`: `Redid: dd`) and undoes it.
+2. The row of a state set from outside promised a visit closed with the buffer and the cursor that were current, and pressed the entry only. A block presses an exit that selects another buffer and moves the cursor: `u` in the first buffer restores its text with the cursor where the visit began, and `C-r` puts the cursor where it was when the visit closed.
+
+The criteria of the evidence (15, 16, 17) were not counted in the rounds; they are judged once, in the chain of the end, before the landing.
+
 ## Open (proposals, until the user decides)
 
 (1 is not here any more: it is built, criterion 19.)
