@@ -1616,9 +1616,9 @@ another source, a module, the script or a file the file loaded, the
 line is that of the form of the file that was running.  A shebang at
 the start of the file is not taken away, and the file does not read.
 A file that is not there makes the error @code{load: file not found
-'FILE'}.  The @code{load} of the editor (@ref{Editor API --- Loading})
-gives @code{nil} and searches a load path.  Available in the standalone
-runtime profile.
+'FILE'}.  The @code{load} of the editor (@ref{Editor API --- Loading}) gives
+@code{nil} and searches a load path.  Available in the standalone runtime
+profile.
 
 The value @code{t}, the name with @file{.tlisp} appended, the line of
 the form that was running for a failure in another source, a return
