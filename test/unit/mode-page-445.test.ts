@@ -1183,13 +1183,15 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
 });
 /** The real path (RFC-054-ORDER, step c: "for a key (`v`, `/`, Escape, a change of width) a real client"):
  *  the terminal client in a pseudo-terminal, on a daemon of this process (`test/helpers/tui-client-pty.ts`).
- *  The terminal has 260 rows, more than the page of the mode has lines: the whole page is on the screen
- *  at once. (On the wire of a real client the rows below the first ones are blank once the window has
+ *  The terminal has 420 rows, more than the page of the mode takes under the wrap of the help (SPEC-449):
+ *  the whole page is on the screen at once. (On the wire of a real client the rows below the first ones are blank once the window has
  *  scrolled, on any buffer: a limit of main, left to the user with piece 2 of #423. A proof that needs
  *  the end of a scrolled page cannot read it there.) */
-describe("#445 — the real path: the terminal client in a pseudo-terminal of 100 by 260", () => {
+describe("#445 — the real path: the terminal client in a pseudo-terminal of 100 by 420", () => {
   const COLS = 100;
-  const ROWS = 260;
+  // SPEC-449: the help wraps, and a line longer than the window is on several rows of the screen: the page of
+  // the mode takes 276 rows at 100 columns (227 lines). The terminal has more rows than the page takes.
+  const ROWS = 420;
   /** The line of the count of the other modes, with its number and what v does. */
   const COUNT = /Keys of other major modes: (\d+)\s+\((v shows them|v hides them)\)/;
   /** A row of the list of the other modes: the key, the command in brackets (or `Unnamed action`), the name of its mode. */
@@ -1252,7 +1254,7 @@ describe("#445 — the real path: the terminal client in a pseudo-terminal of 10
     const shownRows = rowsOfOthers(shown);
     expect(COUNT.exec(shown.text)![1]).toBe(String(count));
     expect(shownRows.length).toBeGreaterThanOrEqual(10);
-    expect(shownRows.length).toBeLessThan(count); // the list is longer than the rows the screen has left
+    expect(shownRows.length).toBe(count); // the whole list is on the screen: the terminal of 420 rows holds the page under its wrap with the list (SPEC-449; in a terminal of 260 rows the list was longer than the rows the screen had left)
     // the page above the line of the count is the same page
     const above = (f: ScreenFrame): string[] => { const all = lines(f); return all.slice(0, all.findIndex((line) => line.startsWith("Keys of other major modes"))); };
     expect(above(shown)).toEqual(above(page));

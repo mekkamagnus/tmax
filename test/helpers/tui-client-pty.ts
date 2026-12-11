@@ -38,6 +38,9 @@ export interface PtyTuiClient {
    *  both are read on the mode line (`L1 C2`, then `L1 C1`). The buffer must be on the screen and the
    *  cursor on line 1, column 1. Throws when no key is taken in twenty tries. */
   takeKeys(): Promise<void>;
+  /** Change the size of the terminal of the client: what a person does when the window of the
+   *  client changes its width or its height (the client draws the screen again at the new size). */
+  resize(cols: number, rows: number): void;
   /** Stop the client and wait until it is gone. */
   stop(): Promise<void>;
 }
@@ -112,6 +115,7 @@ export function startTuiInPty(sockPath: string, home: string, cols: number, rows
       handle.write("h");
       await client.waitForFrame((f) => f.text.includes("L1 C1"), "the cursor back on line 1, column 1", mark, 10_000);
     },
+    resize: (cols, rows) => { handle.resize(cols, rows); },
     stop: async () => {
       try { handle.kill(); } catch { /* already gone */ }
       const start = Date.now();
