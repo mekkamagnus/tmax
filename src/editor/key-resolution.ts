@@ -183,16 +183,24 @@ export function pressKeyNames(
 
 /**
  * t when a press of ONE key can be named NAME by the key handler (#448; RFC-054, R6): a name of
- * one character the handler keeps as it is (a control character is not one: the handler gives it
- * another name), or a name of several characters that a single key gives (NAMES, `pressKeyNames`),
+ * one character the handler keeps as it is (a control character the handler renames is not one:
+ * `\r` is `Enter`), or a name of several characters that a single key gives (NAMES, `pressKeyNames`),
  * `C-` and a letter among them. `RET`, `TAB` and `gt` are no names of the handler.
+ *
+ * The empty name and a name with a space at an end or two spaces beside each other are no names:
+ * no level can hold them, as the lookup of `main` always answered. `M- ` is one of them: the
+ * handler names so the Alt chord of Escape and the space bar, and asks it; nothing can be bound
+ * under a name that ends in a space. The space bar alone is the one name of one space.
  */
 export function isPressKeyName(name: string, normalize: KeyNamer, names: ReadonlySet<string>): boolean {
+  if (name === " ") return true;
+  if (name === "" || name.startsWith(" ") || name.endsWith(" ") || name.includes("  ")) return false;
   if (Array.from(name).length === 1) return normalize(name) === name;
   return names.has(name);
 }
 
-/** The names of Emacs under which a level holds keys that the handler names otherwise. */
+/** The names of Emacs under which a level holds keys that the handler names otherwise. Read by own
+ *  property only: `constructor` and `__proto__` are no spellings. */
 const SECOND_SPELLINGS: Readonly<Record<string, string>> = { RET: "Enter", TAB: "Tab" };
 
 /**
@@ -204,8 +212,9 @@ const SECOND_SPELLINGS: Readonly<Record<string, string>> = { RET: "Enter", TAB: 
  * `Enter` and `TAB` is `Tab`; a name in angle brackets (`<Tab>`) is the name in them; the space
  * bar alone, which the handler asks by one space, is `SPC`, the name it has in a sequence; `SPC`
  * in a sequence keeps its name. `gt` (two keys spelled as one) and a key that is no key (empty, a
- * space at an end, two spaces beside each other) answer undefined. `C-i` is a name of its own: the
- * byte of `Tab`, bound under that name in the sources.
+ * space at an end, two spaces beside each other: `M- `, the Alt chord of Escape and the space bar,
+ * among them) answer undefined. `C-i` is a name of its own: the byte of `Tab`, bound under that
+ * name in the sources. `constructor` and `__proto__` are no spellings: they are no names.
  */
 export function handlerKeyName(key: string, normalize: KeyNamer, names: ReadonlySet<string>): string | undefined {
   if (key === " ") return "SPC";
@@ -214,7 +223,8 @@ export function handlerKeyName(key: string, normalize: KeyNamer, names: Readonly
     const bare = part.length > 2 && part.startsWith("<") && part.endsWith(">") ? part.slice(1, -1) : undefined;
     const named = (candidate: string | undefined): string | undefined =>
       candidate !== undefined && isPressKeyName(candidate, normalize, names) ? candidate : undefined;
-    const name = part === "SPC" ? part : SECOND_SPELLINGS[part] ?? named(part) ?? named(bare);
+    const aliased = Object.hasOwn(SECOND_SPELLINGS, part) ? SECOND_SPELLINGS[part] : undefined;
+    const name = part === "SPC" ? part : aliased ?? named(part) ?? named(bare);
     if (name === undefined) return undefined;
     spelled.push(name);
   }

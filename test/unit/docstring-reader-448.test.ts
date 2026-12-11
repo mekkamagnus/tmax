@@ -9,7 +9,9 @@
  */
 
 import { beforeEach, describe, test, expect } from "bun:test";
-import { createStartedEditor } from "../helpers/editor-fixture.ts";
+import { createEditorFixture, createStartedEditor } from "../helpers/editor-fixture.ts";
+import { MockFileSystem } from "../mocks/filesystem.ts";
+import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 
 type Started = Awaited<ReturnType<typeof createStartedEditor>>;
 
@@ -127,7 +129,35 @@ describe("SPEC-448: the reader of a docstring (M9)", () => {
     const mx = (ev(ed, '(filter (lambda (d) (string= (hashmap-get d "name") "t448-c")) (callable-command-details))') as Record<string, unknown>[])[0]!;
     expect(mx["documentation"]).toBe("Command doc C-\\ x. A second sentence."); // the first line is the whole text
     expect(text(ed, "(get-command-documentation \"t448-c\")")).toBe("Command doc C-\\ x. A second sentence.");
-    expect(text(ed, "(get-command-documentation-truncated \"t448-c\" 12)")).toBe("Command d...");
+    // the cut keeps the backslash: seventeen characters of the text, then the ellipsis
+    expect(text(ed, "(get-command-documentation-truncated \"t448-c\" 20)")).toBe("Command doc C-" + BS + " x...");
+  });
+
+  test("B8: the three other paths that read a docstring keep the backslash: the init file of the user, read-from-string, the standalone interpreter", async () => {
+    // the init file of the user: a file the editor reads when it starts
+    const fs = new MockFileSystem();
+    await fs.writeFile("/test/init-448.tlisp", `(defun t448-init () "Init doc C-${BS}${BS} x." nil)`);
+    const fixture = await createEditorFixture({ filesystem: fs, initFilePath: "/test/init-448.tlisp" });
+    try {
+      expect(String(ev(ed, "(+ 0 0)"))).toBe("0");
+      const read = (form: string): unknown => {
+        const r = fixture.editor.getInterpreter().execute(form) as { _tag: "Left" | "Right"; left?: { message: string }; right?: { value?: unknown } };
+        return r._tag === "Left" ? `ERROR ${r.left?.message}` : r.right?.value;
+      };
+      expect(read(`(${D}/documentation "t448-init")`)).toBe("Init doc C-" + BS + " x.");
+    } finally { fixture.dispose(); }
+    // a form read at run time from its text, then evaluated: the literal is the parser's
+    const form = `(defun t448-read () "Read doc C-${BS}${BS}${BS}${BS} x." (interactive) nil)`; // the text of the form holds two backslashes
+    expect(ev(ed, `(eval (read-from-string ${JSON.stringify(form)}))`)).not.toMatch(/^ERROR/);
+    expect(text(ed, `(${D}/documentation "t448-read")`)).toBe("Read doc C-" + BS + " x.");
+    // the standalone interpreter: its `doc` prints the docstring of a function
+    const standalone = createStandaloneInterpreter();
+    const run = (code: string): unknown => {
+      const r = standalone.execute(code) as { _tag: "Left" | "Right"; left?: { message: string }; right?: { value?: unknown } };
+      return r._tag === "Left" ? `ERROR ${r.left?.message}` : r.right?.value;
+    };
+    run(`(defun t448-alone () "Alone doc C-${BS}${BS} x." nil)`);
+    expect(run("(doc t448-alone)")).toBe("t448-alone\nAlone doc C-" + BS + " x.");
   });
 
   test("B7: the one docstring whose source changed keeps the text of main", () => {
