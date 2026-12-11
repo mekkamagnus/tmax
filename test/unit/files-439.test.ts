@@ -7,7 +7,7 @@
  * standalone profile in process; the rows of S-6, S-17, S-33 and S-37 to S-42 run the real entry point
  * (src/tlisp/cli.ts) in a child process with a private TMPDIR, a private HOME and a private socket.
  *
- * WHERE EACH EXPECTED ANSWER COMES FROM (an answer is never read from the code of this branch).
+ * WHERE EACH EXPECTED ANSWER COMES FROM. No expected answer is read from the code of this branch alone.
  * - THE RULE: the body of #439 and the section 3 of the spec: the signature of each primitive, the messages
  *   of the errors, the line the error of `load` names.
  * - COMMON LISP, measured on sbcl 2.5.2 (GRADE/439/probes/sbcl-2.log, sbcl-4.log, sbcl-6.log): `load`
@@ -20,7 +20,11 @@
  *   "boom" between quotes (facts-1.log, rows 2); the reader's message of a string that does not end
  *   (facts-1.log, row 4a); the message of a return-from at the top level (row 4b); a file that cannot be
  *   written gives ENOENT (rows 3); readSync of a folder gives EISDIR (spy-read-2.log, row 5); the pages
- *   of the manual are those of the record of #428.
+ *   of the manual are those of the record of #428; the message and the place of the reader for the three
+ *   texts of S-29 (reader-main-1.log: each text run as a script by the binary of main).
+ * - TWO ROWS COMPARE THIS BRANCH WITH ITSELF, and say so in the row: S-29 asks the reader of this branch
+ *   to agree with the messages recorded on main, and checks that load wraps them; S-15b takes its
+ *   expected text from Node's readFileSync, which is what read-file is.
  */
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -32,7 +36,7 @@ import type { AppError } from "../../src/error/types.ts";
 import { TLispInterpreterImpl } from "../../src/tlisp/interpreter.ts";
 import { createStandaloneInterpreter, type StandaloneProfileOptions } from "../../src/tlisp/profiles/standalone.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
-import { createNil } from "../../src/tlisp/values.ts"; // S-36: the nil of the editor's load
+import { createNil, createString } from "../../src/tlisp/values.ts"; // S-36: the nil of the editor's load; S-14b: a function made by the test
 import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -176,7 +180,7 @@ describe("SPEC-439: append-file in the standalone runtime", () => {
     expect(fs.existsSync(disabledPath)).toBe(false);
   });
 
-  test("S-5 the name is bound by the standalone profile only, doc gives its docstring, which begins with its two parameters and holds nine phrases written in this row, and apropos gives the name once", () => {
+  test("S-5 the name is bound by the standalone profile only, doc gives its docstring, which begins with its two parameters and holds the phrases of its docstring listed in the row, and apropos gives the name once", () => {
     const alone = new TLispInterpreterImpl().execute("(append-file \"x\" \"y\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: append-file");
@@ -284,7 +288,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect(printed.written()).toBe("\"one\"\n\"two\"\n");
   });
 
-  test("S-16 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and fifteen phrases written in this row, and apropos gives the name once", () => {
+  test("S-16 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and the phrases of its docstring listed in the row, and apropos gives the name once", () => {
     const alone = new TLispInterpreterImpl().execute("(for-each-line (lambda (line) line) \"x\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: for-each-line");
@@ -294,7 +298,6 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect(run.out.startsWith("for-each-line (function file)\n")).toBe(true);
     expect(run.out).not.toContain("(no docstring)");
     const phrases = [
-      "from the first to the last, and give nil, whatever FUNCTION gives.", // S-7, S-11
       "from the first to the last, and give nil, whatever FUNCTION gives.", // S-7, S-11
       "A line ends at a new line; a return before that new line is part of the line.", // S-9
       "The last line gives its text when the file does not end with a new line.", // S-8
@@ -310,6 +313,8 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
       "the lines before it were given to FUNCTION and the lines after it are not, though the rest of the piece read last was read from the file.", // S-13
       "A file that cannot be read makes an error whose message is for-each-line failed", // S-12
       "for a file that cannot be opened, FUNCTION is not called.", // S-12
+      "Reading stops at the first read that brings no bytes", // S-14c
+      "A function that appends to FILE a line for each line it is given keeps the call running without end", // probes/round1-2.log row 1 (it did not end in 20 s); S-14c is the bounded case
 
     ];
     expect(phrases.filter((phrase) => !run.out.includes(phrase))).toEqual([]);
@@ -395,6 +400,24 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect({ withEach: value(interpreter, "(zz-around-each-439)"), seenWithEach: value(interpreter, "(length zz-lines)"), withMapcar, seenWithMapcar }).toEqual({ withEach: "not-found", seenWithEach: 4, withMapcar: "not-found", seenWithMapcar: 4 });
   });
 
+  test("S-13d the error a function makes is given as it is: the error of the call has the variant, the message, the details, the diagnostic and the snapshot of the error that function makes when it is called alone", () => {
+    const file = put("s13d.txt", "a\nb\n");
+    const interpreter = fresh();
+    interpreter.execute("(defvar zz-lines (list))");
+    interpreter.execute("(defun zz-see-439 (line) (zz-missing-439 line))");
+    const alone = errorOf(interpreter, '(zz-see-439 "a")');
+    const through = errorOf(interpreter, `(for-each-line 'zz-see-439 ${L(file)})`);
+    // the places and the frames are not compared: the two calls are written in two different strings
+    const shape = (error: ReturnType<typeof errorOf>): unknown => ({
+      variant: error.variant,
+      message: error.message,
+      details: error.details,
+      diagnostic: error.diagnostic && { severity: error.diagnostic.severity, code: error.diagnostic.code, message: error.diagnostic.message, help: error.diagnostic.help },
+      failure: error.snapshot?.failure && { line: error.snapshot.failure.line, column: error.snapshot.failure.column },
+    });
+    expect(shape(through)).toEqual(shape(alone));
+  });
+
   test("S-14 the file is read in pieces: a file of 200,000 lines is read by more than one read that brought bytes, the first read is not the whole file, no read is longer than the first, no line is handed to the function before the first read, lines were handed to the function before the last read was made, and a file no longer than one piece is read by one read of its whole size", () => {
     const lines = 200_000;
     const file = put("s14.txt", Array.from({ length: lines }, (_, i) => `line ${i + 1}\n`).join(""));
@@ -428,6 +451,96 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
       fresh().execute(`(for-each-line (lambda (line) nil) ${L(small)})`);
     } finally { smallWatch.restore(); }
     expect(smallSizes.filter((size) => size > 0)).toEqual([statSync(small).size]);
+  });
+
+  test("S-14b the descriptor of the file is closed once on every way out (a file read to its end, an error of the function, a function that throws, a folder, a read that fails after lines were given); it is not opened for a file that is not there; and a close that fails changes neither the answer nor what is thrown", () => {
+    const open = fs.openSync;
+    const close = fs.closeSync;
+    const read = fs.readSync;
+    /** Spies on the three calls of the file system that for-each-line makes: what was opened and what was closed; a read that throws; a close that throws after it closed. */
+    const watch = (options: { readThatFails?: number; closeFails?: boolean } = {}): { opened: number[]; closed: number[]; restore: () => void } => {
+      const opened: number[] = [];
+      const closed: number[] = [];
+      let reads = 0;
+      const openSpy = spyOn(fs, "openSync").mockImplementation(((...args: unknown[]) => { const descriptor = (open as (...a: unknown[]) => number)(...args); opened.push(descriptor); return descriptor; }) as typeof fs.openSync);
+      const closeSpy = spyOn(fs, "closeSync").mockImplementation(((descriptor: number) => { (close as (...a: unknown[]) => void)(descriptor); closed.push(descriptor); if (options.closeFails) throw new Error("the close failed (made by the test)"); }) as typeof fs.closeSync);
+      const readSpy = spyOn(fs, "readSync").mockImplementation(((...args: unknown[]) => {
+        reads += 1;
+        if (reads === options.readThatFails) throw Object.assign(new Error("the read failed (made by the test)"), { code: "EIO" });
+        return (read as (...a: unknown[]) => number)(...args);
+      }) as typeof fs.readSync);
+      return { opened, closed, restore: () => { openSpy.mockRestore(); closeSpy.mockRestore(); readSpy.mockRestore(); } };
+    };
+    const once = (opened: number[], closed: number[]): boolean => opened.length === 1 && closed.length === 1 && closed[0] === opened[0];
+    const collect = "(lambda (line) (setq zz-lines (cons line zz-lines)))";
+    const fails = "(lambda (line) (zz-missing-439 line))";
+    const withList = (): TLispInterpreterImpl => { const interpreter = fresh(); interpreter.execute("(defvar zz-lines (list))"); return interpreter; };
+    const ended = put("s14b.txt", "a\nb\n");
+
+    let w = watch();
+    let interpreter = withList();
+    try { expect({ value: value(interpreter, `(for-each-line ${collect} ${L(ended)})`), lines: value(interpreter, "(reverse zz-lines)"), closedOnce: once(w.opened, w.closed) }).toEqual({ value: null, lines: ["a", "b"], closedOnce: true }); } finally { w.restore(); }
+
+    w = watch();
+    interpreter = withList();
+    try { expect({ message: failure(interpreter, `(for-each-line ${fails} ${L(ended)})`).message, lines: value(interpreter, "(length zz-lines)"), closedOnce: once(w.opened, w.closed) }).toEqual({ message: "Undefined symbol: zz-missing-439", lines: 0, closedOnce: true }); } finally { w.restore(); }
+
+    // a function that throws is thrown by the test itself, on a function value made by the test: the primitive is called by the test, and the throw goes on as it is
+    w = watch();
+    const thrown = new Error("thrown by the function (made by the test)");
+    const primitive = fresh().globalEnv.lookup("for-each-line") as { type: string; value: (args: TLispValue[]) => unknown };
+    let crossed: unknown = "nothing was thrown";
+    try { primitive.value([{ type: "function", value: () => { throw thrown; } }, createString(ended)]); } catch (error) { crossed = error; }
+    try { expect({ crossed, closedOnce: once(w.opened, w.closed) }).toEqual({ crossed: thrown, closedOnce: true }); } finally { w.restore(); }
+
+    const folder = join(privateTmp, "s14b-folder");
+    mkdirSync(folder, { recursive: true });
+    w = watch();
+    try { expect({ message: failure(withList(), `(for-each-line ${collect} ${L(folder)})`).message, closedOnce: once(w.opened, w.closed) }).toEqual({ message: "for-each-line failed", closedOnce: true }); } finally { w.restore(); }
+
+    // 200,000 bytes: the first read brings 65,536 (32,768 lines), the second throws
+    const long = put("s14b-long.txt", "x\n".repeat(100_000));
+    w = watch({ readThatFails: 2 });
+    interpreter = withList();
+    try {
+      const failed = failure(interpreter, `(for-each-line ${collect} ${L(long)})`);
+      expect({ message: failed.message, read: String(failed.details?.["error"]), lines: value(interpreter, "(length zz-lines)"), closed: w.closed }).toEqual({ message: "for-each-line failed", read: "the read failed (made by the test)", lines: 32_768, closed: w.opened });
+    } finally { w.restore(); }
+
+    w = watch({ closeFails: true });
+    interpreter = withList();
+    try { expect(value(interpreter, `(for-each-line ${collect} ${L(ended)})`)).toBe(null); } finally { w.restore(); }
+    w = watch({ closeFails: true });
+    try { expect(failure(withList(), `(for-each-line ${fails} ${L(ended)})`).message).toBe("Undefined symbol: zz-missing-439"); } finally { w.restore(); }
+
+    w = watch();
+    try { expect({ message: failure(withList(), `(for-each-line ${collect} ${L(join(privateTmp, "s14b-none.txt"))})`).message, opened: w.opened.length, closed: w.closed.length }).toEqual({ message: "for-each-line failed", opened: 0, closed: 0 }); } finally { w.restore(); }
+  });
+
+  test("S-14c a file that grows while it is read: what the function appends before the read that brings no bytes is read with the rest (a line appended while an earlier line is given, and an append joined to a line longer than a piece); what it appends while the last line, without a new line, is given is not read; and a function that appends a bounded number of lines sees the call end", () => {
+    const early = put("s14c-early.txt", "1\n2\n");
+    const one = fresh();
+    one.execute("(defvar zz-lines (list))");
+    one.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines)) (if (string= line "1") (append-file ${L(early)} "3\\n"))) ${L(early)})`);
+    expect(value(one, "(reverse zz-lines)")).toEqual(["1", "2", "3"]);
+
+    const last = put("s14c-last.txt", "1\nx");
+    const two = fresh();
+    two.execute("(defvar zz-lines (list))");
+    two.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines)) (if (string= line "x") (append-file ${L(last)} "y\\n"))) ${L(last)})`);
+    expect({ lines: value(two, "(reverse zz-lines)"), file: value(two, `(read-file ${L(last)})`) }).toEqual({ lines: ["1", "x"], file: "1\nxy\n" });
+
+    const long = put("s14c-long.txt", `1\n${"a".repeat(200_000)}`);
+    const three = fresh();
+    three.execute("(defvar zz-lines (list))");
+    three.execute(`(for-each-line (lambda (line) (if (string= line "1") (progn (setq zz-lines (cons 1 zz-lines)) (append-file ${L(long)} "b\\n")) (setq zz-lines (cons (length line) zz-lines)))) ${L(long)})`);
+    expect(value(three, "(reverse zz-lines)")).toEqual([1, 200_001]);
+
+    const bounded = put("s14c-bounded.txt", "1\n2\n");
+    const four = fresh();
+    four.execute("(defvar zz-n-439 0)");
+    four.execute(`(for-each-line (lambda (line) (setq zz-n-439 (+ zz-n-439 1)) (if (< zz-n-439 100) (append-file ${L(bounded)} "more\\n"))) ${L(bounded)})`);
+    expect(value(four, "zz-n-439")).toBe(101);
   });
 
   test("S-15 a character of several bytes that the end of a piece cuts in two is one character of its line", () => {
@@ -492,6 +605,16 @@ describe("SPEC-439: load", () => {
   test("S-18 load reads a file that defines a function, the code after the load calls it, and load gives t", () => {
     const file = put("s18-lib.tlisp", "(defun zz-double (n) (* 2 n))\n");
     expect(value(fresh(), `(list (load ${L(file)}) (zz-double 21))`)).toEqual([true, 42]);
+  });
+
+  test("S-18b through the asynchronous evaluator: load evaluates the file in the global scope and gives t, for-each-line gives nil, and a load that fails gives the error with the file and the line", async () => {
+    const file = put("s18b-lib.tlisp", "(defun zz-async-439 () 7)\n");
+    const interpreter = fresh();
+    expect(await interpreter.executeAsync(`(load ${L(file)})`)).toEqual({ _tag: "Right", right: { type: "boolean", value: true } });
+    expect(value(interpreter, "(zz-async-439)")).toBe(7);
+    expect(await interpreter.executeAsync(`(for-each-line (lambda (line) nil) ${L(put("s18b.txt", "a\nb\n"))})`)).toEqual({ _tag: "Right", right: createNil() });
+    const failed = await interpreter.executeAsync(`(load ${L(put("s18b-bad.tlisp", "\n(zz-undefined-async-439)\n"))})`);
+    expect(Either.isLeft(failed) ? failed.left.message : "a value").toBe(`load: ${join(privateTmp, "s18b-bad.tlisp")}:2: Undefined symbol: zz-undefined-async-439`);
   });
 
   test("S-19 each form runs in the global scope: a function, a variable made at the top level of the file and a module the file loads are seen by the code after the load, by eval too, and the forms of the file see a variable made before the load", () => {
@@ -634,6 +757,18 @@ describe("SPEC-439: load", () => {
     expect(failure(fresh({ cwd: join(privateTmp, "s27-mods") }), `(load ${L(file)})`).message).toBe(`load: ${file}:2: "in the module"`);
   });
 
+  test("S-27b a load made inside a function of a module evaluates the file in the global scope, as a load at the top level does", () => {
+    put("s27b-mods/m-load-439.tlisp", `(defmodule m-load-439
+  (export go)
+
+  (defun go (file)
+    (load file)))
+`);
+    const file = put("s27b-lib.tlisp", "(defun zz-by-module-439 () 'loaded)\n");
+    const interpreter = fresh({ cwd: join(privateTmp, "s27b-mods") });
+    expect(value(interpreter, `(progn (require-module m-load-439 :as ml) (list (ml/go ${L(file)}) (zz-by-module-439)))`)).toEqual([true, "loaded"]);
+  });
+
   test("S-28 a file loaded by the file that fails: the error says the two files, the line of the load in the first and the line of the failing expression in the second", () => {
     const inner = put("s28-b.tlisp", `;; b
 
@@ -649,7 +784,7 @@ describe("SPEC-439: load", () => {
     expect(out.written()).toBe("a one\n");
   });
 
-  test("S-29 a form that does not read says the file, the line where the reader located its error and the message of the reader: a string that does not end, a close parenthesis with no open one, a list that is not closed", () => {
+  test("S-29 a form that does not read says the file, the line and the message recorded on main for the reader: a string that does not end, a close parenthesis with no open one, a list that is not closed", () => {
     // the line and the message are those the reader gives for the same text evaluated alone: the diagnostic of that error
     const texts = [
       `(princ "one\\n")
@@ -667,11 +802,20 @@ describe("SPEC-439: load", () => {
       const line = reader.diagnostic?.primarySpan?.start.line;
       if (line === undefined) throw new Error(`the reader gave no place for text ${index}`);
       const file = put(`s29-${index}.tlisp`, text);
-      return { variant: reader.variant, line: line + 1, said: failure(fresh(), `(load ${L(file)})`).message, expected: `load: ${file}:${line + 1}: ${reader.message}` };
+      // the line and the message are those the reader gives on MAIN (GRADE/439/probes/reader-main-1.log: the
+      // binary of main, each text run as a script). The reader of this branch is asked to agree with them.
+      return { variant: reader.variant, place: reader.diagnostic?.primarySpan?.start, message: reader.message, said: failure(fresh(), `(load ${L(file)})`).message };
     });
-    expect(answers.map((answer) => answer.variant)).toEqual(["SyntaxError", "SyntaxError", "SyntaxError"]);
-    expect(answers.map((answer) => answer.line)).toEqual([2, 2, 2]);
-    expect(answers.map((answer) => answer.said)).toEqual(answers.map((answer) => answer.expected));
+    expect(answers.map((answer) => ({ variant: answer.variant, line: answer.place?.line, column: answer.place?.column, message: answer.message }))).toEqual([
+      { variant: "SyntaxError", line: 1, column: 7, message: "Unterminated string literal starting at line 2, column 8" },
+      { variant: "SyntaxError", line: 1, column: 0, message: "Unexpected closing parenthesis at line 2" },
+      { variant: "SyntaxError", line: 1, column: 0, message: "Expected ')' to close list" },
+    ]);
+    expect(answers.map((answer) => answer.said)).toEqual([
+      `load: ${join(privateTmp, "s29-0.tlisp")}:2: Unterminated string literal starting at line 2, column 8`,
+      `load: ${join(privateTmp, "s29-1.tlisp")}:2: Unexpected closing parenthesis at line 2`,
+      `load: ${join(privateTmp, "s29-2.tlisp")}:2: Expected ')' to close list`,
+    ]);
   });
 
   test("S-30 a return-from at the top level of the file names no expression: the error says the file, the line of the form that was running and its message", () => {
@@ -738,6 +882,64 @@ describe("SPEC-439: load", () => {
     const failed = errorOf(fresh({ cwd: join(privateTmp, "s32c-mods") }), `(load ${L(file)})`);
     expect(failed.message).toBe(`load: ${file}:3: Undefined symbol: zz-undefined-in-the-module-439`);
     expect({ message: failed.diagnostic?.message, source: failed.diagnostic?.source?.name, line: failed.diagnostic?.primarySpan?.start.line, column: failed.diagnostic?.primarySpan?.start.column }).toEqual({ message: failed.message, source: file, line: 2, column: 0 });
+  });
+
+  test("S-32d the error load answers is a copy of the error of the form: the variant and the details are those of that error, and the snapshot too when that error has one (an error that has none gets one at the call of load, from the evaluator); the diagnostic is a copy that differs in its message and its source, and in its place for a failure in another source; and the error of the form is not changed", () => {
+    put("s32d-mods/m9-439.tlisp", `(defmodule m9-439
+  (export m-inside)
+
+  (defun m-inside ()
+    (zz-undefined-in-the-module-439)))
+`);
+    const cases: { name: string; text: string; options?: StandaloneProfileOptions }[] = [
+      { name: "an undefined symbol: details, a snapshot, a diagnostic", text: "(zz-undefined-439 1)\n" },
+      { name: "the error of a builtin: details, a snapshot, no diagnostic", text: '(read-file "zz-no-such-file-439")\n' },
+      { name: "a form that does not read: a diagnostic, a snapshot", text: "(princ \"unterminated\n" },
+      { name: "a return-from at the top level: no snapshot, no diagnostic", text: "(return-from zz 1)\n" },
+      { name: "a failure in a module: a diagnostic whose place is in the module", text: "(require-module m9-439 :as m9)\n\n(m9/m-inside)\n", options: { cwd: join(privateTmp, "s32d-mods") } },
+    ];
+    type AnError = ReturnType<typeof errorOf>;
+    // the variant and the details are those of the form's error, and the snapshot too when that error has one.
+    // An error that has none, a return-from at the top level, gets a snapshot at the call of load, as any error
+    // of a builtin does: the evaluator gives it when the error leaves the call, not load.
+    const rest = (error: AnError): unknown => ({ variant: error.variant, details: error.details });
+    const answers = cases.map((c, index) => {
+      const file = put(`s32d-${index}.tlisp`, c.text);
+      const interpreter = fresh(c.options);
+      // the error of the form as the evaluator hands it to load: the FIRST error at the boundary of executeEach.
+      // (The expression that calls load is evaluated through executeEach too: its error is the second.)
+      let before: AnError | undefined;
+      const each = interpreter.executeEach.bind(interpreter);
+      interpreter.executeEach = (...args: Parameters<typeof each>) => { const result = each(...args); if (before === undefined && Either.isLeft(result)) before = result.left as AnError; return result; };
+      const after = errorOf(interpreter, `(load ${L(file)})`);
+      if (before === undefined) throw new Error(`no error at the boundary for: ${c.name}`);
+      const source = { kind: "user", name: file, uri: file };
+      return {
+        name: c.name,
+        anotherObject: after !== before,
+        restOfTheCopy: rest(after),
+        restOfTheForm: rest(before),
+        // the snapshot of the copy beside that of the form: compared when the form's error has one
+        snapshotOfTheCopy: before.snapshot === undefined ? "not compared" : after.snapshot,
+        snapshotOfTheForm: before.snapshot === undefined ? "not compared" : before.snapshot,
+        messageOfTheForm: before.message,
+        messageOfTheFormAlone: errorOf(fresh(c.options), c.text).message,
+        diagnosticOfTheCopy: after.diagnostic && { ...after.diagnostic, primarySpan: undefined },
+        diagnosticOfTheForm: before.diagnostic && { ...before.diagnostic, message: after.message, source, primarySpan: undefined },
+        hasDiagnostic: after.diagnostic !== undefined,
+        hadDiagnostic: before.diagnostic !== undefined,
+        formHasSnapshot: before.snapshot !== undefined,
+        copyHasSnapshot: after.snapshot !== undefined,
+        framesOfTheCopy: after.snapshot?.frames.map((frame) => frame.name),
+        place: after.diagnostic?.primarySpan?.start,
+      };
+    });
+    expect(answers.map((a) => [a.name, a.anotherObject, a.restOfTheCopy, a.snapshotOfTheCopy, a.messageOfTheForm, a.diagnosticOfTheCopy, a.hasDiagnostic])).toEqual(answers.map((a) => [a.name, true, a.restOfTheForm, a.snapshotOfTheForm, a.messageOfTheFormAlone, a.diagnosticOfTheForm, a.hadDiagnostic]));
+    // for a failure in another source the place of the diagnostic is the form of the file that was running
+    expect(answers[4]!.place).toMatchObject({ line: 2, column: 0 });
+    // an error that carries no snapshot gets one at the call of load: the stack of the copy holds the frame of load
+    expect(answers.map((a) => [a.formHasSnapshot, a.copyHasSnapshot])).toEqual([[true, true], [true, true], [true, true], [false, true], [true, true]]);
+    expect(answers[3]!.framesOfTheCopy).toEqual(["load"]);
   });
 
   test("S-33 the entry point: a script that loads a file that fails exits with 1 and its error says the file and the line, with its place for an error that has a diagnostic and without for one that has none; a failure in a module names the line of the loaded file; a script that loads a file that loads exits with 0", () => {
@@ -859,7 +1061,7 @@ describe("SPEC-439: load", () => {
     expect(value(disabled, "zz-made-by-load-439")).toBe(0);
   });
 
-  test("S-36 the name is bound by the standalone profile only and the load of an Editor keeps its own answers; doc gives a docstring, which begins with its one parameter and holds eighteen phrases written in this row; apropos gives the name once", async () => {
+  test("S-36 the name is bound by the standalone profile only and the load of an Editor keeps its own answers; doc gives a docstring, which begins with its one parameter and holds the phrases of its docstring listed in the row; apropos gives the name once", async () => {
     const alone = new TLispInterpreterImpl().execute("(load \"x\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: load");
@@ -881,7 +1083,6 @@ describe("SPEC-439: load", () => {
     expect(run.out).not.toContain("(no docstring)");
     const phrases = [
       "as the top level of a script does; give t.", // S-18, S-19
-      "as the top level of a script does; give t.", // S-18, S-19
       "The value of the last form is not given.", // S-20
       "A function the file defines, a variable made at its top level and a module it loads are seen by the code after the load;", // S-19
       "a relative path is beside the working folder of the process.", // S-49
@@ -894,6 +1095,7 @@ describe("SPEC-439: load", () => {
       "The line is that of the expression that failed when the error places it in the file.", // S-26
       "give the line where the form of the file that was running begins.", // S-27, S-28, S-30, S-30b, S-48
       "A form that does not read gives the line where the reader located its error.", // S-29, S-24b
+      "A file that loads itself, or loads a file that loads it, is loaded again at each load", // S-47
       "A shebang at the start of the file is not taken away: its line reads as symbols, and, when the rest of the file reads, the evaluation fails at line 1.", // S-46
       "load: file not found 'FILE'", // S-23
       "load: cannot read 'FILE': MESSAGE", // S-23
@@ -949,6 +1151,22 @@ describe("SPEC-439: the folder of the script in the search of require-module", (
     expect({ code: run.code, out: run.out, err: run.err }).toEqual({ code: 0, out: "a,b", err: "" });
   });
 
+  test("S-41b a module of the core path is found before a module of the same name beside the script", () => {
+    put("s41b-core/thing-439.tlisp", `(defmodule std/thing-439
+  (export answer)
+
+  (defun answer () "the core path"))
+`);
+    put("s41b-scripts/std/thing-439.tlisp", `(defmodule std/thing-439
+  (export answer)
+
+  (defun answer () "the folder of the script"))
+`);
+    const call = "(progn (require-module std/thing-439 :as t9) (t9/answer))";
+    expect(value(fresh({ coreRoot: join(privateTmp, "s41b-core"), scriptDir: join(privateTmp, "s41b-scripts") }), call)).toBe("the core path");
+    expect(value(fresh({ coreRoot: join(privateTmp, "s41b-none"), scriptDir: join(privateTmp, "s41b-scripts") }), call)).toBe("the folder of the script");
+  });
+
   test("S-42 the folder is that of the path of the script as it is given: a relative path, a path through a link to the folder of the script, and a link to the file of the script put in another folder, whose own folder is searched and not that of the file", () => {
     put("scripts6/s.tlisp", SCRIPT);
     put("scripts6/tools.tlisp", MODULE("by-a-relative-path"));
@@ -990,10 +1208,21 @@ describe("SPEC-439: the folder of the script in the search of require-module", (
     const run = cli([join(privateTmp, "scripts9", "s.tlisp")], { work, path: join(privateTmp, "path-mods") });
     expect({ code: run.code, out: run.out }).toEqual({ code: 0, out: "on-tlisp-path" });
   });
+
+  test("S-44b a module loaded before from the working folder is the module a later ask gives under another alias: the loaded module, not one of another folder", () => {
+    put("work4b/tools.tlisp", MODULE("the working folder"));
+    put("scripts4b/tools.tlisp", MODULE("the folder of the script"));
+    const first = fresh({ cwd: join(privateTmp, "work4b"), scriptDir: join(privateTmp, "scripts4b") });
+    first.execute(REQUIRE);
+    expect(value(first, "(tk/answer)")).toBe("the folder of the script");
+    const earlier = fresh({ cwd: join(privateTmp, "work4b") });
+    earlier.execute(REQUIRE);
+    expect(value(earlier, "(tk/answer)")).toBe("the working folder");
+  });
 });
 
 describe("SPEC-439: the manual", () => {
-  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names and with the thirteen phrases written in this row; its section Standalone Module Loading lists the folder of the script third and holds five phrases written in this row; its section I/O has append-file and for-each-line and one phrase written in this row; the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
+  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names and with the phrases of the section listed in the row; its section Standalone Module Loading lists the folder of the script third and holds the phrases of the list written in the row; its section I/O has append-file and for-each-line and the phrase of its sentence written in the row; the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
     const texinfo = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const start = texinfo.indexOf("@node Standalone Runtime");
     const end = texinfo.indexOf("\n@node ", start + 1);
@@ -1018,6 +1247,8 @@ describe("SPEC-439: the manual", () => {
       "@code{load: file not found 'FILE'}", // S-23
       "first to the last, and give @code{nil}, whatever @var{function} gives.", // S-7, S-11
       "No other folder is searched.  @code{load} reads the file", // S-49, S-24b
+      "held whole.  Reading stops at the first read that brings no bytes", // S-14c
+      "A file that loads itself, or a file that loads it, is loaded again at", // S-47
       "file is a character of the first line.  A line is given to", // S-15c
       "evaluated.  The error of a form says the file, a line and the message", // S-24
       "that does not read stops the load before any form is", // S-24b
