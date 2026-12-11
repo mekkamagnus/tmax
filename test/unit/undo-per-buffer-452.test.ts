@@ -1255,29 +1255,34 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
       await rpcClient.connect();
       try { return await rpcClient.sendRequest(method, params) as Record<string, unknown>; } finally { rpcClient.close(); }
     };
+    const show = (name: string): void => { executeTlisp(editor, `(progn (switch-to-buffer "${name}") (message "") nil)`); };
     const made = await rpc("workspace-new", { name: "u452-moved-to" });
     expect(typeof made.id).toBe("string");
+    const sourceName = ((await rpc("workspace-list", {})) as unknown as { name: string; active: boolean }[]).find((row) => row.active)!.name;
     executeTlisp(editor, `(progn (find-file "${file}") (switch-to-buffer "${file}") (cursor-move 1 0) (message "") nil)`);
-    await press(editor, "d", "d");
+    await press(editor, "d", "d"); // an edit of the buffer in the source workspace
     expect(textOf(editor, file)).toBe("a1\na3\n");
     // a history put aside for the target under the name of the buffer: what the copy there must not inherit
     (editor.getModel().session.undoRedo.aside as Map<string, Map<string, unknown>>).set(made.id as string, new Map([[file, {
       items: [{ description: "stale", buffer: TextBufferImpl.create("STALE\n"), before: TextBufferImpl.create("stale before\n") }], index: 0, initial: null,
     }]]));
-    const moved = await rpc("workspace-move-window", { target: "u452-moved-to" });
-    expect(moved).toMatchObject({ success: true, moved: file });
-    // in the source: a buffer made again under the name has nothing to undo of the buffer that left
-    editor.createBuffer(file, "replacement\n");
-    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (message "") nil)`);
-    expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "replacement\n", items: 0 });
-    await press(editor, "u");
-    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "replacement\n", status: "Already at oldest change" });
-    // in the target: the copy has the text of the buffer that left, and none of its history nor of the one put aside
-    const switched = await rpc("workspace-switch", { name: "u452-moved-to" });
-    expect(switched).toMatchObject({ success: true, activeWorkspaceId: "u452-moved-to" });
-    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (message "") nil)`);
+    // the buffer leaves the source: its copy is another buffer in the target
+    expect(await rpc("workspace-move-window", { target: "u452-moved-to" })).toMatchObject({ success: true, moved: file });
+    // in the target: the copy has the text of the buffer that left, and nothing to undo (none of its history, none of the one put aside)
+    expect(await rpc("workspace-switch", { name: "u452-moved-to" })).toMatchObject({ success: true, activeWorkspaceId: "u452-moved-to" });
+    show(file);
     expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "a1\na3\n", items: 0 });
     await press(editor, "u");
     expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "a1\na3\n", status: "Already at oldest change" });
+    // a different buffer under the same name in the target (its text is replaced outside the bookends), moved back into the source
+    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (buffer-delete-range 0 0 (- (buffer-line-count) 1) 100000) (buffer-insert-at-position 0 0 "different\n") nil)`);
+    expect(textOf(editor, file)).toBe("different\n");
+    expect(await rpc("workspace-move-window", { target: sourceName })).toMatchObject({ success: true, moved: file });
+    expect(await rpc("workspace-switch", { name: sourceName })).toMatchObject({ success: true, activeWorkspaceId: sourceName }); // the move leaves the editor in the workspace the buffer left
+    // in the source: the buffer under that name is the copy of a different buffer; nothing of the buffer that left can be undone in it
+    show(file);
+    expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "different\n", items: 0 });
+    await press(editor, "u");
+    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "different\n", status: "Already at oldest change" });
   }, 120_000);
 });

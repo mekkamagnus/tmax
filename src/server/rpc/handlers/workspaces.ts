@@ -279,12 +279,11 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
 
       await ctx.saveWorkspaceSnapshot(stagedTarget);
       await ctx.saveWorkspaceSnapshot(stagedSource);
-      // #452: the buffer that leaves the source and is referenced there no more takes its history of the undo
-      // with it and leaves none under its name; the copy the target receives is another buffer and inherits
-      // none of a history put aside for that workspace under the name
-      const undoRedo = ctx.editor.getModel().session.undoRedo;
-      if (!bufferStillReferenced) forgetBufferHistory(undoRedo, bufferName);
-      forgetBufferHistory(undoRedo, bufferName, target.metadata.id);
+      // #452: the copy the target receives is another buffer: it inherits none of a history put aside for that
+      // workspace under the name. The buffer that leaves keeps its history in the workspace it left, under a
+      // name no buffer has there; nothing reaches it: a buffer under that name comes back through createBuffer,
+      // setEditorState or a move that receives it, and each forgets the history under the name.
+      forgetBufferHistory(ctx.editor.getModel().session.undoRedo, bufferName, target.metadata.id);
       ctx.workspaces.set(sourceName, stagedSource);
       ctx.workspaces.set(targetName, stagedTarget);
       ctx.editor.applyWorkspace(stagedSource);
