@@ -69,8 +69,9 @@ is the code of the row after round 1.
   `main`). `count` and `position` are often the names of parameters and of
   bindings of `let` in the code of the editor (for example `(let ((count
   (buffer-line-count)))` in `src/tlisp/core/commands/grep.tlisp`). No file
-  calls one of the six as a function: the full suite on the code of the row
-  has the failures of `main` only (4, criterion 16).
+  under `src` calls one of the six as a function. The full suite and the
+  sweep at the end of the row are the check that none of these scopes
+  changed what runs (criterion 16).
 
 **`eq` as the dialect reads it** (`facts.log`, `src/tlisp/evaluator.ts`)
 
@@ -539,9 +540,12 @@ Each criterion names the test that checks it, in
     prints `((b 2) (b c) (a c) 2 2 ((a 1) (b 2) (c 3)) 2 4)`.
 16. **The records of the tests are maintained** (3.11), and the files that
     read what the change touches pass, but the two inventory guards that
-    fail on `main` (`GRADE/438/touched-2.summary`: 36 files pass;
+    fail on `main` (`GRADE/438/touched-*.summary`;
     `chore44-baseline-inventory` fails its two, which the full-suite log of
-    SPEC-437 holds too).
+    SPEC-437 holds too). Before the landing the chain of the end runs the
+    full unit suite and the sweep once on the final code
+    (`GRADE/438/full-suite.log`, `GRADE/438/sweep.log`): a failure that is
+    not in the known set of `main` stops the landing.
 17. **The manual has the six entries and `tlisp.info` has them** (S-19).
 18. **Typecheck, the four projects, passes** (`GRADE/438/typecheck-*.log`).
 19. **Red before green**: the first red run, on the library of `main`
