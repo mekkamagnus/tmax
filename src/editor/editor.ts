@@ -2950,6 +2950,9 @@ export class Editor {
     // #452: the histories of the undo belong to the buffers of a workspace, and every buffer is made
     // another object below: the histories leave with the workspace that goes and come back with its own.
     swapWorkspaceHistories(this.model.session.undoRedo, this.currentWorkspace?.metadata?.id, workspace.metadata?.id);
+    // #452: the reconcile below renders *Messages* again, as a log message does: that is another buffer under
+    // the name, and the history restored for it dies (a visit typed in a *Messages* made writable).
+    forgetBufferHistory(this.model.session.undoRedo, "*Messages*");
     this.currentWorkspace = workspace;
 
     // R3-1: Build reverse index from OLD workspace buffers before deep-copy.
@@ -3747,9 +3750,11 @@ export class Editor {
     // (no defensive cloning beyond the explicit minibuffer clones below),
     // preserving the prior line-by-line direct-commit semantics.
     const currentBufferName = this.findBufferName(newState.currentBuffer);
-    // #452: the mode is written here as by any primitive that sets it: a visit of the insert mode opens
-    // and closes around the change
-    visitOfMode(this.model, this.model.mode, newState.mode);
+    // #452: a visit of the insert mode that is open closes BEFORE the state is applied: it ends with the
+    // buffer and the cursor that are current. A visit opens AFTER the state is applied and its buffers
+    // installed (below the map): it begins where that state puts the buffer and the cursor.
+    const modeBefore = this.model.mode;
+    if (newState.mode !== "insert") visitOfMode(this.model, modeBefore, newState.mode);
     this.applyUpdate({
       type: "SetEditorStateExternal",
       patch: {
@@ -3786,6 +3791,7 @@ export class Editor {
     // map so this.buffers mutations stay visible to the model. SetBuffers would
     // copy (new Map) and desync the two.
     this.model = { ...this.model, buffers: this.buffers };
+    if (newState.mode === "insert") visitOfMode(this.model, modeBefore, newState.mode);
     if (newState.currentMajorMode || newState.activeMinorModes || newState.activeMinorModeLighters) {
       if (previousBufferKey !== nextBufferKey && hasExistingModeState) {
         return;

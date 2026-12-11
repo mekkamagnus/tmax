@@ -280,10 +280,12 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
       await ctx.saveWorkspaceSnapshot(stagedTarget);
       await ctx.saveWorkspaceSnapshot(stagedSource);
       // #452: the copy the target receives is another buffer: it inherits none of a history put aside for that
-      // workspace under the name. The buffer that leaves keeps its history in the workspace it left, under a
-      // name no buffer has there; nothing reaches it: a buffer under that name comes back through createBuffer,
-      // setEditorState or a move that receives it, and each forgets the history under the name.
+      // workspace under the name. And when the move removes the buffer from the source (no other window or tab
+      // of the source shows it), its history dies with it: the source is the workspace in use, so its history
+      // is the one in use. A history left under a name no buffer has would be inherited by the next buffer
+      // made under that name (buffer-create, a file opened again).
       forgetBufferHistory(ctx.editor.getModel().session.undoRedo, bufferName, target.metadata.id);
+      if (!bufferStillReferenced) forgetBufferHistory(ctx.editor.getModel().session.undoRedo, bufferName);
       ctx.workspaces.set(sourceName, stagedSource);
       ctx.workspaces.set(targetName, stagedTarget);
       ctx.editor.applyWorkspace(stagedSource);

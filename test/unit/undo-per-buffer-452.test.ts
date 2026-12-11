@@ -428,7 +428,7 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
     } finally { f.dispose(); }
   }, 60_000);
 
-  test("U-4 a log buffer that is rendered again is another buffer: the edit typed in it has nothing to undo after the render", async () => {
+  test("U-4 a log buffer that is rendered again is another buffer: the edit typed in it has nothing to undo after the render, by a log message or by a workspace applied again (the same one, or back from another)", async () => {
     const f = await open();
     try {
       const ed = f.editor;
@@ -440,8 +440,36 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       goTo(ed, "*Messages*");
       await press(ed, "u");
       expect(ev(ed, "(undo-get-status)")).toBe("Already at oldest change");
+      /** A workspace of the buffers that are registered now, under its own id. */
+      const workspaceOf = (id: string): Parameters<Editor["applyWorkspace"]>[0] => {
+        const state = ed.getState();
+        return {
+          metadata: { id, name: id, createdAt: "", lastAccessed: "", formatVersion: 1 },
+          buffers: new Map(state.buffers as Map<string, TextBuffer>), bufferMetadata: new Map(), bufferModeStates: new Map(),
+          windows: [], tabs: [], cursorState: { line: 0, column: 0 }, viewportState: { top: 0, left: 0 },
+        };
+      };
+      const typeInMessages = async (): Promise<void> => {
+        executeTlisp(ed, '(progn (switch-to-buffer "*Messages*") (buffer-set-read-only nil "*Messages*") (cursor-move 0 0) nil)');
+        await press(ed, "i", "Z", "Escape");
+        expect({ typed: textOf(ed, "*Messages*").startsWith("Z"), items: ev(ed, "(undo-history-count)") }).toEqual({ typed: true, items: 1 });
+      };
+      ed.applyWorkspace(workspaceOf("ws-log"));
+      await typeInMessages();
+      // the same workspace applied again: its reconcile renders *Messages* again
+      ed.applyWorkspace(workspaceOf("ws-log"));
+      goTo(ed, "*Messages*");
+      expect({ typed: textOf(ed, "*Messages*").startsWith("Z"), items: ev(ed, "(undo-history-count)") }).toEqual({ typed: false, items: 0 });
+      // from another workspace: the histories put aside come back, and not the one of *Messages*
+      await typeInMessages();
+      ed.applyWorkspace(workspaceOf("ws-other"));
+      ed.applyWorkspace(workspaceOf("ws-log"));
+      goTo(ed, "*Messages*");
+      expect({ typed: textOf(ed, "*Messages*").startsWith("Z"), items: ev(ed, "(undo-history-count)") }).toEqual({ typed: false, items: 0 });
+      await press(ed, "u");
+      expect(ev(ed, "(undo-get-status)")).toBe("Already at oldest change");
     } finally { f.dispose(); }
-  }, 60_000);
+  }, 120_000);
 
   test("U-4 a file attached again under the name of the buffer that lives is that buffer read again, not another buffer: its history stays (the way of openFile, and of the open RPC, which asks createBuffer to keep it)", async () => {
     const f = await open();
@@ -1097,6 +1125,70 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
     }
   }, 180_000);
 
+  test("U-9 a state set from outside that enters the insert mode opens the visit where that state puts the buffer and the cursor; one that leaves the insert mode closes the visit with the buffer and the cursor that were current", async () => {
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        executeTlisp(ed, "(progn (cursor-move 0 0) nil)"); // the cursor elsewhere before the state is set
+        ed.setEditorState({ ...ed.getState(), mode: "insert", cursorPosition: { line: 2, column: 0 } });
+        expect({ mode: ev(ed, "(editor-mode)"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ mode: "insert", cursor: [2, 0] });
+        await press(ed, "Z", "Escape");
+        expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\na2\nZa3\n", items: 1 });
+        // u puts the cursor where the visit began: where the state put it, not where the cursor was before
+        executeTlisp(ed, "(progn (cursor-move 0 0) nil)");
+        await press(ed, "u");
+        expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, cursor: [2, 0], status: "Undid: insert" });
+        await press(ed, "\x12");
+        expect(textOf(ed, "a.txt")).toBe("a1\na2\nZa3\n");
+      } finally { f.dispose(); }
+    }
+    {
+      // the state selects another buffer that is registered
+      const f = await open();
+      try {
+        const ed = f.editor;
+        const other = (ed.getState().buffers as Map<string, TextBuffer>).get("b.txt")!;
+        ed.setEditorState({ ...ed.getState(), mode: "insert", currentBuffer: other, cursorPosition: { line: 1, column: 0 } });
+        expect(ev(ed, "(buffer-current)")).toBe("b.txt");
+        await press(ed, "Y", "Escape");
+        expect({ a: textOf(ed, "a.txt"), b: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ a: A, b: "b1\nYb2\nb3\n", items: 1 });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+    {
+      // the state replaces the buffer under its name by its map (another object) and enters the insert mode
+      const f = await open();
+      try {
+        const ed = f.editor;
+        const again = TextBufferImpl.create(A);
+        const map = new Map(ed.getState().buffers as Map<string, TextBuffer>);
+        map.set("a.txt", again);
+        ed.setEditorState({ ...ed.getState(), buffers: map, currentBuffer: again, mode: "insert", cursorPosition: { line: 1, column: 0 } });
+        await press(ed, "Z", "Escape");
+        expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nZa2\na3\n", items: 1 });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+    {
+      // the state brings a buffer its map introduces, and enters the insert mode there
+      const f = await open();
+      try {
+        const ed = f.editor;
+        const fresh = TextBufferImpl.create("f1\nf2\n");
+        const map = new Map(ed.getState().buffers as Map<string, TextBuffer>);
+        map.set("fresh.txt", fresh);
+        ed.setEditorState({ ...ed.getState(), buffers: map, currentBuffer: fresh, mode: "insert", cursorPosition: { line: 1, column: 0 } });
+        await press(ed, "Y", "Escape");
+        expect({ text: textOf(ed, "fresh.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "f1\nYf2\n", items: 1 });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "fresh.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "f1\nf2\n", status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+  }, 180_000);
+
   test("U-9 the fresh state: two editors share no visit (what one began, the other cannot close); a fresh editor has no visit to close", async () => {
     const f1 = await open();
     let f2: EditorFixture | undefined;
@@ -1246,7 +1338,7 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
   }, 60_000);
 
-  test("U-4 THE REAL PATH: a buffer moved to another workspace by workspace-move-window leaves no history under its name in the source, and its copy inherits none in the target", async () => {
+  test("U-4 THE REAL PATH: a buffer moved to another workspace by workspace-move-window takes its history with it: a buffer made again under its name in the source has nothing to undo; and its copy inherits none in the target", async () => {
     const editor = (server as unknown as { editor: Editor }).editor;
     const file = join(files, "a.txt");
     /** One RPC on a client that opens no frame. */
@@ -1284,5 +1376,39 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "different\n", items: 0 });
     await press(editor, "u");
     expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "different\n", status: "Already at oldest change" });
+  }, 120_000);
+
+  test("U-4 THE REAL PATH: a buffer moved away leaves no history under its name in the source: the name made again there (buffer-create, the file opened again) has nothing to undo", async () => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    const file = join(files, "a.txt");
+    const rpc = async (method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const rpcClient = new TmaxClient(sockPath);
+      await rpcClient.connect();
+      try { return await rpcClient.sendRequest(method, params) as Record<string, unknown>; } finally { rpcClient.close(); }
+    };
+    await rpc("workspace-new", { name: "u452-left-1" });
+    await rpc("workspace-new", { name: "u452-left-2" });
+    /** The buffer moved away from the source, which then has no buffer under its name. */
+    const movedAway = async (target: string): Promise<void> => {
+      executeTlisp(editor, `(progn (find-file "${file}") (switch-to-buffer "${file}") (cursor-move 1 0) (message "") nil)`);
+      await press(editor, "d", "d"); // an edit of the buffer in the source
+      expect(textOf(editor, file)).toBe("a1\na3\n");
+      expect(await rpc("workspace-move-window", { target })).toMatchObject({ success: true, moved: file });
+      expect(ev(editor, `(member "${file}" (buffer-list))`)).toBe(null); // the source has no buffer under the name
+    };
+    await movedAway("u452-left-1");
+    // the name made again by the primitive
+    executeTlisp(editor, `(progn (buffer-create "${file}") (switch-to-buffer "${file}") (buffer-insert-at-position 0 0 "fresh\n") (cursor-move 0 0) nil)`);
+    expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "fresh\n", items: 0 });
+    await press(editor, "u");
+    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "fresh\n", status: "Already at oldest change" });
+    executeTlisp(editor, `(progn (buffer-kill "${file}") nil)`);
+    await movedAway("u452-left-2");
+    // the name made again by a file attached again (the way of the open RPC and of openFile)
+    editor.createBuffer(file, A, true);
+    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (message "") nil)`);
+    expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: A, items: 0 });
+    await press(editor, "u");
+    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: A, status: "Already at oldest change" });
   }, 120_000);
 });
