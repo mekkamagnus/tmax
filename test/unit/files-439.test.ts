@@ -423,13 +423,21 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect({ withEach: value(interpreter, "(zz-around-each-439)"), seenWithEach: value(interpreter, "(length zz-lines)"), withMapcar, seenWithMapcar }).toEqual({ withEach: "not-found", seenWithEach: 3, withMapcar: "not-found", seenWithMapcar: 3 });
   });
 
-  test("S-10b the function is looked up once, before the file is read: a function defined again under the name given to for-each-line during the reading does not get the lines after", () => {
+  test("S-10b the function is looked up once, before the file is read: a function defined again under the name given to for-each-line during the reading does not get the lines after, for a name given bare, quoted or as a string", () => {
+    // The redefinition is made with eval: a defun written in the lambda itself defines the name in the scope of the
+    // lambda and leaves the global name as it was (GRADE/439/probes/lookup-1.log, rows 1c and 2c). The row asserts
+    // that the global name was redefined: without that, it would prove nothing about the lookup.
     const file = put("s10b.txt", "1\n2\n3\n");
-    const interpreter = fresh();
-    interpreter.execute("(defvar zz-lines (list))");
-    interpreter.execute(`(defun zz-see-439 (line) (setq zz-lines (cons (string-append "first " line) zz-lines)) (if (string= line "1") (defun zz-see-439 (line) (setq zz-lines (cons (string-append "second " line) zz-lines)))))`);
-    value(interpreter, `(for-each-line 'zz-see-439 ${L(file)})`);
-    expect(value(interpreter, "(reverse zz-lines)")).toEqual(["first 1", "first 2", "first 3"]);
+    const redefine = `(eval '(defun zz-see-439 (line) (setq zz-lines (cons (string-append "second " line) zz-lines))))`;
+    for (const form of ["zz-see-439", "'zz-see-439", `"zz-see-439"`]) {
+      const interpreter = fresh();
+      interpreter.execute("(defvar zz-lines (list))");
+      interpreter.execute(`(defun zz-see-439 (line) (setq zz-lines (cons (string-append "first " line) zz-lines)) (if (string= line "1") ${redefine}))`);
+      value(interpreter, `(for-each-line ${form} ${L(file)})`);
+      const lines = value(interpreter, "(reverse zz-lines)");
+      interpreter.execute("(setq zz-lines (list))");
+      expect({ form, lines, theNameAfter: value(interpreter, `(progn (zz-see-439 "x") (reverse zz-lines))`) }).toEqual({ form, lines: ["first 1", "first 2", "first 3"], theNameAfter: ["second x"] });
+    }
   });
 
   test("S-13d the error a function makes is given as it is: the error of the call has the variant, the message, the details, the place of the failure and four fields of the diagnostic (severity, code, message, help) of the error that function makes when it is called alone", () => {
@@ -1336,7 +1344,7 @@ describe("SPEC-439: the manual", () => {
       "held whole.  Reading stops at the first read that brings no bytes", // S-14c
       "A file that loads itself at its top level", // S-47
       "The write is complete when the call", // S-3
-      "names a function of the global scope.  @var{function} is looked up", // S-10b
+      "names a function of the global scope.  @var{function} is looked up\nonce, before the file is read:", // S-10b
       "file is a character of the first line.  A line is given to", // S-15c
       "says the file, a line and the message", // S-24
       "read stops the load before any form is evaluated.", // S-24b
