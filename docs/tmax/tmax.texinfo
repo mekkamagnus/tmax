@@ -938,9 +938,13 @@ Delete to the end of the word.
 @item cw
 Change to the end of the word (delete and enter insert mode).
 @item u
-Undo the last change.
+Undo the last change of the current buffer.  The history of the undo is one
+a buffer: an edit made in another buffer is not undone here, and each buffer
+keeps the state it had before its first edit.  The status line says what was
+undone; when there is nothing to undo it says ``Already at oldest change''.
 @item C-r
-Redo the last undone change.
+Redo the last undone change of the current buffer; the status line says what
+was redone.
 @end table
 
 @subsection Search

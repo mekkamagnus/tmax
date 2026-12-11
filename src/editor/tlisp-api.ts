@@ -537,6 +537,16 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           (msg) => { write({ type: "SetStatusMessage", message: msg }); },
           // the question every primitive asks before it changes the text of the current buffer (#341)
           () => isReadOnlyBuffer(getModel().session, getModel().buffers as Map<string, TextBuffer>, getModel().currentBuffer ?? null),
+          // #452: the history of the undo is one a buffer, kept by the name of the buffer: the name
+          // under which the buffer that is current is registered
+          () => {
+            const current = getModel().currentBuffer;
+            if (!current) return undefined;
+            for (const [name, buffer] of getModel().buffers as Map<string, TextBuffer>) {
+              if (buffer === current) return name;
+            }
+            return undefined;
+          },
         );
         return undoRedoOps.api;
       },

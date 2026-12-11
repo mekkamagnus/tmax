@@ -198,14 +198,8 @@ export function createEditorSessionState(): EditorSessionState {
       active: false,
     },
     undoRedo: {
-      history: [],
-      currentIndex: -1,
-      initialBuffer: null,
-      initialCursorLine: undefined,
-      initialCursorColumn: undefined,
-      pendingBuffer: null,
-      pendingCursorLine: undefined,
-      pendingCursorColumn: undefined,
+      histories: new Map(),
+      pending: null,
     },
     majorMode: {
       registry: new Map<string, MajorModeConfig>([

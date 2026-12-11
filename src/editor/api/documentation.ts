@@ -702,7 +702,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'undo',
     category: 'editing',
     signature: '(undo)',
-    description: 'Undo the last edit: put the buffer back as it was before that edit and the cursor where it was before it. Each call steps one edit further back; at the oldest change the status line says "Already at oldest change". Takes no argument.',
+    description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. Takes no argument.',
     examples: [
       '(undo)'
     ],
@@ -713,7 +713,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'redo',
     category: 'editing',
     signature: '(redo)',
-    description: 'Redo the edit that was undone last: put the buffer back as it was after that edit and the cursor where it was after it. Each call steps one edit further; when there is nothing to redo the status line says "Already at newest change". Takes no argument.',
+    description: 'Redo the edit of the current buffer that was undone last: put the buffer back as it was after that edit and the cursor where it was after it, and say what was redone. Each call steps one edit further; when there is nothing to redo the status line says "Already at newest change". Takes no argument.',
     examples: [
       '(redo)'
     ],

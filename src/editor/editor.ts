@@ -14,6 +14,7 @@ import { languageSpansOf } from "../syntax/highlight-buffer.ts";
 import { languagesOf } from "../core/contracts/buffer.ts";
 import { createEditorAPI } from "./tlisp-api.ts";
 import { docstringOf } from "./api/documentation.ts";
+import { forgetBufferHistory, renameBufferHistory } from "./api/undo-redo-ops.ts";
 import type { EditorAPIContext } from "./runtime/editor-api-context.ts";
 import type { TerminalManager } from "../core/terminal-manager.ts"; // #201: terminal-mode state injection
 import { createEditorRuntimeCaches } from "./runtime/caches.ts";
@@ -4026,6 +4027,9 @@ export class Editor {
     // its filename, else its name) — no stale state for a future buffer
     // that reuses the key.
     this.migrateModeState(this.bufferMetadata.get(name)?.filename ?? name, undefined);
+    // #452: the killed buffer's undo history dies with it — no stale history for a future
+    // buffer that reuses the name.
+    forgetBufferHistory(this.model.session.undoRedo, name);
     this.buffers.delete(name);
     this.bufferMetadata.delete(name);
 
@@ -4128,6 +4132,8 @@ export class Editor {
     // #334 audit r3: the mode-state key follows the rename (filename, else
     // the buffer name) — a renamed special buffer keeps its modes.
     this.migrateModeState(meta?.filename ?? oldName, meta?.filename ?? newName);
+    // #452: the undo history follows the rename (it is kept by the name of the buffer).
+    renameBufferHistory(this.model.session.undoRedo, oldName, newName);
     return newName;
   }
 

@@ -1,13 +1,13 @@
 /**
  * @file undo-redo-ops.ts
- * @description Undo/redo operations for T-Lisp editor API (US-1.2.3)
+ * @description Undo/redo operations for T-Lisp editor API (US-1.2.3; #452)
  *
  * Implements Vim-style undo/redo:
- * - undo: undo last edit (u command)
- * - redo: redo undone edit (Ctrl+r command)
- * - Tracks edit history with cursor positions
- * - Clears redo branch on new edits
- * - Shows appropriate messages at boundaries
+ * - undo: undo the last edit of the current buffer (u command)
+ * - redo: redo the edit of the current buffer that was undone last (Ctrl+r command)
+ * - The history is one a buffer (#452: Vim's undo history is a buffer's), with cursor positions
+ * - Clears the redo branch of that buffer on a new edit
+ * - Says what was undone or redone, and says that nothing can be only when nothing can
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
@@ -22,43 +22,51 @@ import {
 } from "../../error/types.ts";
 
 /**
- * History item representing a single edit. Exported so the model-held
- * {@link UndoRedoDomainState} (see `functional/domain-state.ts`) can name
- * the same shape.
+ * History item representing a single edit: the text of the buffer AFTER the edit. Exported so the
+ * model-held {@link UndoRedoDomainState} (see `functional/domain-state.ts`) can name the same shape.
  */
 export interface HistoryItem {
-  description: string;          // Description of the edit (e.g., "delete", "insert")
-  buffer: TextBuffer;  // Buffer undoState after the edit
+  description: string;          // Description of the edit (e.g. "delete", "insert"), as its caller gave it
+  buffer: TextBuffer;           // Buffer as it is after the edit
   cursorLine?: number;           // Cursor line position after the edit
   cursorColumn?: number;         // Cursor column position after the edit
   preCursorLine?: number;        // Cursor line immediately before the edit
   preCursorColumn?: number;      // Cursor column immediately before the edit
 }
 
-/**
- * Undo/redo undoState management. Exported for the same reason as
- * {@link HistoryItem}.
- */
-export interface UndoRedoState {
-  history: HistoryItem[];        // All edits in history
-  currentIndex: number;          // Current position in history (-1 = at initial undoState)
+/** The buffer before its first edit: the text, and where the cursor was when that edit began. */
+export interface InitialState {
+  buffer: TextBuffer;
+  cursorLine?: number;
+  cursorColumn?: number;
 }
 
 /**
- * Full per-editor undo/redo state group (CHORE-44 Change 1). Bundles
- * {@link UndoRedoState} with the loose initial/pending buffer+cursor scalars
- * the factory previously held as separate `let`s. Lives at
- * `model.session.undoRedo` and is mutated in place by the ops below.
+ * The undo history of ONE buffer (#452: Vim's undo history is a buffer's). Exported for the same
+ * reason as {@link HistoryItem}.
+ */
+export interface UndoRedoState {
+  items: HistoryItem[];         // The edits of this buffer, in the order they were made
+  index: number;                // The edit that was made last: the one undo undoes next (-1: before the first edit)
+  initial: InitialState | null; // The buffer before its first edit; null when the history was made without it
+}
+
+/** An edit begun by `undo-begin` and not committed yet (#452: the buffer is known by its name). */
+export interface PendingEdit {
+  name: string;                 // The name of the buffer where the edit began
+  buffer: TextBuffer;           // The buffer as it was when the edit began
+  cursorLine?: number;
+  cursorColumn?: number;
+}
+
+/**
+ * Per-editor undo/redo state (#452): one history a buffer, by the name of the buffer, and the edit
+ * that is begun and not committed. Lives at `model.session.undoRedo` and is mutated in place by
+ * the ops below.
  */
 export interface UndoRedoDomainState {
-  history: HistoryItem[];
-  currentIndex: number;
-  initialBuffer: TextBuffer | null;
-  initialCursorLine: number | undefined;
-  initialCursorColumn: number | undefined;
-  pendingBuffer: TextBuffer | null;
-  pendingCursorLine: number | undefined;
-  pendingCursorColumn: number | undefined;
+  histories: Map<string, UndoRedoState>;
+  pending: PendingEdit | null;
 }
 
 /**
@@ -67,15 +75,28 @@ export interface UndoRedoDomainState {
  */
 export function createUndoRedoDomainState(): UndoRedoDomainState {
   return {
-    history: [],
-    currentIndex: -1,
-    initialBuffer: null,
-    initialCursorLine: undefined,
-    initialCursorColumn: undefined,
-    pendingBuffer: null,
-    pendingCursorLine: undefined,
-    pendingCursorColumn: undefined,
+    histories: new Map(),
+    pending: null,
   };
+}
+
+/**
+ * The history of the buffer NAME dies with the buffer (#452): a buffer made again under a name
+ * has none. The edit begun in it and not committed is forgotten too.
+ */
+export function forgetBufferHistory(state: UndoRedoDomainState, name: string): void {
+  state.histories.delete(name);
+  if (state.pending?.name === name) state.pending = null;
+}
+
+/** The history of a buffer follows its rename (#452): it is kept by the name of the buffer. */
+export function renameBufferHistory(state: UndoRedoDomainState, from: string, to: string): void {
+  const history = state.histories.get(from);
+  if (history !== undefined) {
+    state.histories.delete(from);
+    state.histories.set(to, history);
+  }
+  if (state.pending?.name === from) state.pending.name = to;
 }
 
 export function createUndoRedoOps(
@@ -88,49 +109,58 @@ export function createUndoRedoOps(
   setCursorColumn: (column: number) => void,
   getStatusMessage: () => string,
   setStatusMessage: (msg: string) => void,
-  isReadOnly?: () => boolean
+  isReadOnly?: () => boolean,
+  /** The name of the buffer that is current: the key of its history (#452). Without it every buffer is one. */
+  getCurrentBufferName?: () => string | undefined,
 ): { api: Map<string, TLispFunctionImpl>; reset: () => void; setInitialBuffer: (buffer: TextBuffer) => void } {
   // CHORE-44 Change 1: per-editor undo/redo state lives on the model-held
   // `undoState` parameter (model.session.undoRedo). The history helpers below
   // close over and mutate that object in place; no module-global state.
 
+/** The key of the history of the buffer that is current. */
+function currentName(): string {
+  return getCurrentBufferName?.() ?? "";
+}
+
 /**
- * Reset undo/redo undoState (for testing)
+ * Reset undo/redo state (for testing): the history of every buffer is forgotten.
  */
 function resetUndoRedoState(): void {
-  // CHORE-39 Phase 4: reset the history singleton via State-monad immutable
-  // updates (stateUtils.updateProperty) — commits a fresh UndoRedoState.
-  const resetHistory = stateUtils.updateProperty<UndoRedoState, "history">("history", []);
-  const resetIndex = stateUtils.updateProperty<UndoRedoState, "currentIndex">("currentIndex", -1);
-  const [, afterHistory] = resetHistory.run({ history: undoState.history, currentIndex: undoState.currentIndex });
-  const [, next] = resetIndex.run(afterHistory);
-  undoState.history = next.history;
-  undoState.currentIndex = next.currentIndex;
-  undoState.initialBuffer = null;
-  undoState.initialCursorLine = undefined;
-  undoState.initialCursorColumn = undefined;
-  undoState.pendingBuffer = null;
-  undoState.pendingCursorLine = undefined;
-  undoState.pendingCursorColumn = undefined;
+  // CHORE-39 Phase 4: reset via State-monad immutable updates
+  // (stateUtils.updateProperty) — commits fresh values.
+  const resetHistories = stateUtils.updateProperty<UndoRedoDomainState, "histories">("histories", new Map<string, UndoRedoState>());
+  const resetPending = stateUtils.updateProperty<UndoRedoDomainState, "pending">("pending", null);
+  const [, afterHistories] = resetHistories.run({ histories: undoState.histories, pending: undoState.pending });
+  const [, next] = resetPending.run(afterHistories);
+  undoState.histories = next.histories;
+  undoState.pending = next.pending;
 }
 
 /**
- * Get current undo/redo undoState
+ * Get the undo history of the buffer that is current: made when the buffer has none yet.
  */
-function getUndoRedoState(): UndoRedoState {
-  return { history: undoState.history, currentIndex: undoState.currentIndex };
+function historyOfCurrent(): UndoRedoState {
+  const name = currentName();
+  let history = undoState.histories.get(name);
+  if (!history) {
+    history = { items: [], index: -1, initial: null };
+    undoState.histories.set(name, history);
+  }
+  return history;
 }
 
 /**
- * Push a new edit to history
+ * Push a new edit to the history of a buffer
+ * @param history - The history of the buffer that was edited
  * @param description - Description of the edit
- * @param buffer - Buffer undoState after the edit
+ * @param buffer - Buffer as it is after the edit
  * @param cursorLine - Optional cursor line position after the edit
  * @param cursorColumn - Optional cursor column position after the edit
  * @param preCursorLine - Optional cursor line immediately before the edit
  * @param preCursorColumn - Optional cursor column immediately before the edit
  */
 function pushToHistory(
+  history: UndoRedoState,
   description: string,
   buffer: TextBuffer,
   cursorLine?: number,
@@ -138,15 +168,9 @@ function pushToHistory(
   preCursorLine?: number,
   preCursorColumn?: number
 ): void {
-  // If this is the first edit, save initial buffer undoState
-  if (undoState.history.length === 0 && undoState.initialBuffer === null) {
-    // We need to get the initial buffer before the first edit
-    // This will be set by the caller
-  }
-
   // If we're not at the end of history, truncate future history (branch clearing)
-  if (undoState.currentIndex < undoState.history.length - 1) {
-    undoState.history = undoState.history.slice(0, undoState.currentIndex + 1);
+  if (history.index < history.items.length - 1) {
+    history.items = history.items.slice(0, history.index + 1);
   }
 
   // Add new edit to history
@@ -159,99 +183,96 @@ function pushToHistory(
     preCursorColumn
   };
 
-  undoState.history.push(item);
-  undoState.currentIndex = undoState.history.length - 1;
+  history.items.push(item);
+  history.index = history.items.length - 1;
 }
 
 /**
- * Set initial buffer undoState
+ * Set the state of the current buffer before its first edit
  */
 function setInitialBuffer(buffer: TextBuffer): void {
-  undoState.initialBuffer = buffer;
+  historyOfCurrent().initial = { buffer, cursorLine: getCursorLine(), cursorColumn: getCursorColumn() };
 }
 
 /**
- * Undo the last edit
- * @param setCurrentBuffer - Function to set the current buffer
+ * Undo the last edit of the buffer that is current
+ * @param setCurrentBuffer - Function to set current buffer
  * @param setCursorLine - Function to set cursor line
  * @param setCursorColumn - Function to set cursor column
- * @returns Either error or success with status message
+ * @returns Either error or success: what was undone, or why nothing was
  */
 function undo(
   setCurrentBuffer: (buffer: TextBuffer) => void,
   setCursorLine?: (line: number) => void,
   setCursorColumn?: (column: number) => void
 ): Either<AppError, TLispValue> {
+  const history = undoState.histories.get(currentName());
   // Check if we can undo
-  if (undoState.currentIndex < 0) {
+  if (!history || history.index < 0) {
     return Either.right(createString("Already at oldest change"));
   }
 
   // Snapshot the item being undone before mutating undoState. Its pre-edit cursor
   // is where the user was when they triggered the change; that's the cursor
   // we want to restore on undo.
-  const undoneItem = undoState.history[undoState.currentIndex]!;
+  const undoneItem = history.items[history.index]!;
+  const restoreCursor = (line: number | undefined, column: number | undefined): void => {
+    if (setCursorLine && line !== undefined && line !== null) {
+      setCursorLine(line);
+    }
+    if (setCursorColumn && column !== undefined && column !== null) {
+      setCursorColumn(column);
+    }
+  };
 
-  // If we're at the first edit, restore to initial buffer + initial cursor.
-  // Prefer the undone item's pre-edit cursor over `initialCursorLine`:
-  // `initialCursorLine` is seeded only on the first ever commit, so after an
-  // undo→cursor-move→new-edit cycle it points at a undoState that no longer
-  // corresponds to "before this edit". The undone item's pre-edit cursor is
-  // always the position immediately before this edit was applied.
-  if (undoState.currentIndex === 0) {
-    if (undoState.initialBuffer) {
-      setCurrentBuffer(undoState.initialBuffer);
+  // If we're at the first edit, restore the buffer to the state before it: the first state of
+  // THIS buffer, with its cursor. Prefer the undone item's pre-edit cursor over that first
+  // cursor: the pre-edit cursor is always the position immediately before this edit was applied.
+  if (history.index === 0) {
+    history.index = -1;
+    if (history.initial) {
+      setCurrentBuffer(history.initial.buffer);
     }
-    const restoreLine = undoneItem.preCursorLine ?? undoState.initialCursorLine ?? undoneItem.cursorLine;
-    const restoreColumn = undoneItem.preCursorColumn ?? undoState.initialCursorColumn ?? undoneItem.cursorColumn;
-    if (setCursorLine && restoreLine !== undefined && restoreLine !== null) {
-      setCursorLine(restoreLine);
-    }
-    if (setCursorColumn && restoreColumn !== undefined && restoreColumn !== null) {
-      setCursorColumn(restoreColumn);
-    }
-    undoState.currentIndex = -1;
-    return Either.right(createString("Already at oldest change"));
+    restoreCursor(undoneItem.preCursorLine ?? history.initial?.cursorLine ?? undoneItem.cursorLine, undoneItem.preCursorColumn ?? history.initial?.cursorColumn ?? undoneItem.cursorColumn);
+    // A history made without the state before the first edit (undo-history-push alone) puts nothing
+    // back: then nothing was undone
+    return history.initial
+      ? Either.right(createString(`Undid: ${undoneItem.description}`))
+      : Either.right(createString("Already at oldest change"));
   }
 
-  // Move to previous undoState for the buffer; but restore the cursor from
+  // Move to the previous state of THIS buffer; and restore the cursor from
   // the undone item's pre-edit position (where the user was before the edit).
-  undoState.currentIndex--;
-  const item = undoState.history[undoState.currentIndex]!;
+  history.index--;
+  const item = history.items[history.index]!;
 
   setCurrentBuffer(item.buffer);
-  const restoreLine = undoneItem.preCursorLine ?? undoneItem.cursorLine;
-  const restoreColumn = undoneItem.preCursorColumn ?? undoneItem.cursorColumn;
-  if (setCursorLine && restoreLine !== undefined) {
-    setCursorLine(restoreLine);
-  }
-  if (setCursorColumn && restoreColumn !== undefined) {
-    setCursorColumn(restoreColumn);
-  }
+  restoreCursor(undoneItem.preCursorLine ?? undoneItem.cursorLine, undoneItem.preCursorColumn ?? undoneItem.cursorColumn);
 
-  return Either.right(createNil());
+  return Either.right(createString(`Undid: ${undoneItem.description}`));
 }
 
 /**
- * Redo the next undone edit
- * @param setCurrentBuffer - Function to set the current buffer
+ * Redo the next undone edit of the buffer that is current
+ * @param setCurrentBuffer - Function to set current buffer
  * @param setCursorLine - Function to set cursor line
  * @param setCursorColumn - Function to set cursor column
- * @returns Either error or success with status message
+ * @returns Either error or success: what was redone, or why nothing was
  */
 function redo(
   setCurrentBuffer: (buffer: TextBuffer) => void,
   setCursorLine?: (line: number) => void,
   setCursorColumn?: (column: number) => void
 ): Either<AppError, TLispValue> {
+  const history = undoState.histories.get(currentName());
   // Check if we can redo
-  if (undoState.currentIndex >= undoState.history.length - 1) {
+  if (!history || history.index >= history.items.length - 1) {
     return Either.right(createString("Already at newest change"));
   }
 
-  // Move to next undoState
-  undoState.currentIndex++;
-  const item = undoState.history[undoState.currentIndex]!;
+  // Move to the next state of THIS buffer
+  history.index++;
+  const item = history.items[history.index]!;
 
   // Restore buffer and cursor
   setCurrentBuffer(item.buffer);
@@ -262,23 +283,13 @@ function redo(
     setCursorColumn(item.cursorColumn);
   }
 
-  return Either.right(createNil());
+  return Either.right(createString(`Redid: ${item.description}`));
 }
 
-/**
- * Create undo/redo API functions
- * @param getCurrentBuffer - Function to get current buffer
- * @param setCurrentBuffer - Function to set current buffer
- * @param getCursorLine - Function to get cursor line
- * @param setCursorLine - Function to set cursor line
- * @param getCursorColumn - Function to get cursor column
- * @param setCursorColumn - Function to set cursor column
- * @returns Map of undo/redo function names to implementations
- */
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
-   * Begin an undoable T-Lisp edit by capturing the current immutable buffer.
+   * Begin an undoable T-Lisp edit by capturing the current immutable buffer and the name it has.
    */
   api.set("undo-begin", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length > 0) {
@@ -291,14 +302,18 @@ function redo(
       ));
     }
 
-    undoState.pendingBuffer = getCurrentBuffer();
-    undoState.pendingCursorLine = getCursorLine();
-    undoState.pendingCursorColumn = getCursorColumn();
+    undoState.pending = {
+      name: currentName(),
+      buffer: getCurrentBuffer() as TextBuffer,
+      cursorLine: getCursorLine(),
+      cursorColumn: getCursorColumn()
+    };
     return Either.right(createNil());
   });
 
   /**
-   * Commit an undoable T-Lisp edit when the immutable buffer changed.
+   * Commit an undoable T-Lisp edit when the immutable buffer changed (#452: the edit goes to the
+   * history of the buffer where it began and ended; that buffer keeps its state before its first edit).
    */
   api.set("undo-commit", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 1 || args[0]!.type !== 'string') {
@@ -311,25 +326,28 @@ function redo(
       ));
     }
 
+    const pending = undoState.pending;
+    undoState.pending = null;
     const currentBuffer = getCurrentBuffer();
-    if (undoState.pendingBuffer && currentBuffer && undoState.pendingBuffer !== currentBuffer) {
-      if (undoState.history.length === 0) {
-        setInitialBuffer(undoState.pendingBuffer);
-        undoState.initialCursorLine = undoState.pendingCursorLine;
-        undoState.initialCursorColumn = undoState.pendingCursorColumn;
-      }
-      pushToHistory(
-        args[0]!.value as string,
-        currentBuffer,
-        getCursorLine(),
-        getCursorColumn(),
-        undoState.pendingCursorLine ?? undefined,
-        undoState.pendingCursorColumn ?? undefined
-      );
+    // An edit that changes nothing is not recorded. An edit that began in one buffer and ended in
+    // another is not recorded either: the state before it is not known.
+    if (!pending || !currentBuffer || pending.buffer === currentBuffer || pending.name !== currentName()) {
+      return Either.right(createNil());
     }
-    undoState.pendingBuffer = null;
-    undoState.pendingCursorLine = undefined;
-    undoState.pendingCursorColumn = undefined;
+    const history = historyOfCurrent();
+    // If this is the first edit of this buffer, keep its state before the edit
+    if (history.items.length === 0 && history.initial === null) {
+      history.initial = { buffer: pending.buffer, cursorLine: pending.cursorLine, cursorColumn: pending.cursorColumn };
+    }
+    pushToHistory(
+      history,
+      args[0]!.value as string,
+      currentBuffer,
+      getCursorLine(),
+      getCursorColumn(),
+      pending.cursorLine,
+      pending.cursorColumn
+    );
 
     return Either.right(createNil());
   });
@@ -346,7 +364,8 @@ function redo(
   const readOnly = (): boolean => (isReadOnly ? isReadOnly() : false);
 
   /**
-   * undo - undo last edit (u command in Vim)
+   * undo - undo the last edit of the current buffer (u command in Vim); answers what was undone,
+   * or why nothing was (#452)
    * Usage: (undo)
    */
   api.set("undo", (args: TLispValue[]): Either<AppError, TLispValue> => {
@@ -376,7 +395,8 @@ function redo(
   });
 
   /**
-   * redo - redo undone edit (Ctrl+r command in Vim)
+   * redo - redo the edit of the current buffer that was undone last (Ctrl+r command in Vim);
+   * answers what was redone, or why nothing was (#452)
    * Usage: (redo)
    */
   api.set("redo", (args: TLispValue[]): Either<AppError, TLispValue> => {
@@ -406,9 +426,9 @@ function redo(
   });
 
   /**
-   * undo-history-push - push a new edit to history
+   * undo-history-push - push a new edit to the history of the current buffer (without the state
+   * before the first edit: `undo-begin` and `undo-commit` are the way an edit is recorded)
    * Usage: (undo-history-push description buffer [cursor-line] [cursor-column] [pre-cursor-line] [pre-cursor-column])
-   * This is called internally by edit operations
    */
   api.set("undo-history-push", (args: TLispValue[]): Either<AppError, TLispValue> => {
     // Requires at least 2 arguments (description, buffer)
@@ -422,7 +442,7 @@ function redo(
       ));
     }
 
-    const descArg = args[0]!
+    const descArg = args[0]!;
     if (descArg.type !== 'string') {
       return Either.left(createValidationError(
         'TypeError',
@@ -435,7 +455,7 @@ function redo(
 
     // For the buffer argument, we expect it to be passed directly as a TextBuffer
     // This is an internal API, so we'll extract it from the special value
-    const bufferArg = args[1]!
+    const bufferArg = args[1]!;
     if (typeof bufferArg !== 'object' || !('buffer' in bufferArg)) {
       return Either.left(createValidationError(
         'TypeError',
@@ -470,12 +490,12 @@ function redo(
       preCursorColumn = args[5]!.value as number;
     }
 
-    pushToHistory(descArg.value as string, buffer, cursorLine, cursorColumn, preCursorLine, preCursorColumn);
+    pushToHistory(historyOfCurrent(), descArg.value as string, buffer, cursorLine, cursorColumn, preCursorLine, preCursorColumn);
     return Either.right(createNil());
   });
 
   /**
-   * undo-history-clear - clear undo history
+   * undo-history-clear - clear the undo history of every buffer
    * Usage: (undo-history-clear)
    */
   api.set("undo-history-clear", (args: TLispValue[]): Either<AppError, TLispValue> => {
@@ -495,7 +515,7 @@ function redo(
   });
 
   /**
-   * undo-history-count - get number of items in history
+   * undo-history-count - the number of edits in the history of the current buffer (#452)
    * Usage: (undo-history-count)
    */
   api.set("undo-history-count", (args: TLispValue[]): Either<AppError, TLispValue> => {
@@ -510,7 +530,8 @@ function redo(
       ));
     }
 
-    return Either.right(createNumber(undoState.history.length));
+    const history = undoState.histories.get(currentName());
+    return Either.right(createNumber(history ? history.items.length : 0));
   });
 
   /**
