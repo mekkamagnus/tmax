@@ -367,20 +367,33 @@ describe("SPEC-438 S-14 to S-16, S-18 to S-21: the standalone, the entry point, 
     [R`(let ((count 0)) (setq count (+ count 1)) count)`, 1], // a variable named as a function can be bound and changed
   ]);
 
-  rows("S-15 the six call equal, filter, nth, append and member by their own names: a function of the caller under one of these names is not met", [
-    [R`(flet ((equal (a b) t)) (assoc 9 '((1 a))))`, null],
-    [R`(flet ((equal (a b) t)) (remove 9 '(1 2)))`, [1, 2]],
-    [R`(flet ((equal (a b) t)) (position 9 '(1 2)))`, null],
-    [R`(flet ((equal (a b) t)) (count 9 '(1 2)))`, 0],
-    [R`(flet ((nth (i l) 9)) (position 1 '(1)))`, 0],
-    [R`(flet ((member (x l) 'mine)) (memq 1 '(1 2)))`, [1, 2]],
-    [R`(flet ((append (a b) 'mine)) (copy-list '(1 2)))`, [1, 2]],
-  ]);
+  test("S-15 the six call the primitives of their body by their own names: for each of the eleven primitives and each of the six, a function of the caller bound by flet under that name is not met", () => {
+    // the primitives the body of the six names (the text of the library), and a call of each of the six with its answer
+    const primitives = ["member", "filter", "append", "nth", "car", "equal", "length", "listp", "null", "atom", "not"];
+    const calls: Row[] = [
+      [R`(assoc 2 '((1 a) (2 b)))`, [2, "b"]],
+      [R`(memq 2 '(1 2))`, [2]],
+      [R`(remove 2 '(1 2))`, [1]],
+      [R`(position 2 '(1 2))`, 1],
+      [R`(count 2 '(1 2))`, 1],
+      [R`(copy-list '(1 2))`, [1, 2]],
+    ];
+    for (const primitive of primitives) {
+      for (const [call, expected] of calls) {
+        const under = `(flet ((${primitive} (a b) (error "the binding of the caller was met"))) ${call})`;
+        expect({ primitive, call, value: value(standalone().interpreter, under) }).toEqual({ primitive, call, value: expected });
+      }
+    }
+  });
 
   errors("S-15 a variable of the caller under the name of one of the six hides it, as it hides any function (the rule of the dialect, measured on main for list)", [
     [R`(let ((count 3)) (count 2 '(1 2 2)))`, "Cannot call non-function: number"],
     [R`(let ((assoc 1)) (assoc 1 '((1 a))))`, "Cannot call non-function: number"],
     [R`(let ((position nil)) (position 1 '(1)))`, "Cannot call non-function: nil"],
+    [R`(let ((remove "x")) (remove 1 '(1 2)))`, "Cannot call non-function: string"],
+    [R`(let ((memq 'sym)) (memq 1 '(1 2)))`, "Cannot call non-function: symbol"],
+    [R`(let ((copy-list t)) (copy-list '(1 2)))`, "Cannot call non-function: boolean"],
+    [R`(let ((list '(1 2))) (list))`, "Cannot call non-function: list"], // the same rule for a function of main
   ]);
 
   test("S-14 the entry point: a script without require-module uses the six, and -e has position", () => {
