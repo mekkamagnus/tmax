@@ -1150,8 +1150,11 @@ export class Editor {
             for (const [key, mappings] of this.keyMappings) {
               for (const mapping of mappings) {
                 if (mapping.command === name) {
+                  // #448: the key spelled as the handler names it, each once; a key no press gives is left out
+                  const named = this.keyName(key);
+                  if (named === undefined) continue;
                   const modeStr = mapping.mode ? ` (${mapping.mode})` : "";
-                  bindings.push(`${key}${modeStr}`);
+                  if (!bindings.includes(`${named}${modeStr}`)) bindings.push(`${named}${modeStr}`);
                 }
               }
             }
@@ -1359,8 +1362,8 @@ export class Editor {
     // #448 (RFC-054, R6): ONE spelling for each key on a help page — the name the key handler
     // gives it. The names a press can carry are derived from the handler above and from the two
     // tokenizers of the front-ends, and are made once. The one function (key-resolution.ts,
-    // `handlerKeyName`) is asked by every reader of a key on a page: the two primitives here, the
-    // rows of the table of the other modes, the bindings in the list of M-x.
+    // `handlerKeyName`) is asked by the readers of a key on a page that SPEC-448 lists: the two primitives
+    // here, the rows of the table of the other modes, the bindings in the list of M-x and in apropos.
     let pressNames: ReadonlySet<string> | undefined;
     this.keyNames = () => (pressNames ??= pressKeyNames(
       (raw) => this.normalizeKey(raw),

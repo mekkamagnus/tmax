@@ -178,10 +178,19 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
   test("A1 the primitive: the names a press of one key can have, and the names that are none", async () => {
     ed = await open("fundamental");
     const yes = ["a", "Z", "5", "é", "😀", " ", "Enter", "Tab", "Escape", "Backspace", "S-TAB", "Up", "Down", "Left", "Right", "PageUp", "PageDown", "Home", "End",
-      "F1", "F12", "Ctrl-Up", "Shift-Left", "C-a", "C-z", "C-\\", "C-]", "M-x", "M-:", "M-;", "M- ",
+      "F1", "F12", "Ctrl-Up", "Shift-Left", "C-a", "C-z", "C-\\", "C-]", "M-x", "M-:", "M-;",
+      // a control character the handler keeps as it is is a name (A2 reads them from the handler)
+      "\u0000", "\u001e", "\u001f", "\u0085",
       // the names of Emacs of the control bytes the handler names otherwise: bound under them in the sources
       "C-h", "C-i", "C-m"];
-    const no = ["RET", "TAB", "SPC", "<Tab>", "<Enter>", "<SPC>", "gt", "gT", "C-1", "M-ab", "Ctrl", "S-x", "Enter ", " Ret", "\r", "\t", "\x1b", "\x7f", "", "SPC h f", "a b"];
+    const no = ["RET", "TAB", "SPC", "<Tab>", "<Enter>", "<SPC>", "gt", "gT", "C-1", "M-ab", "Ctrl", "S-x", "Enter ", " Ret", "\r", "\t", "\x1b", "\x7f", "", "SPC h f", "a b",
+      // a control character the handler renames is no name
+      "\n", "\b", "\x01", "\x1a", "\x1c",
+      // the Alt chord of Escape and the space bar: the handler asks `M- `, and no level can hold a name that ends in a space
+      "M- ", "M-  x", "SPC M- ",
+      // the properties every object has are no spellings of a key
+      "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString",
+      "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "RET constructor", "constructor x"];
     expect(yes.filter((key) => pressName(ed, key) !== true)).toEqual([]);
     expect(no.filter((key) => pressName(ed, key) !== false)).toEqual([]);
     expect(String(ev(ed, "(key-press-name-p)"))).toMatch(/^ERROR/);
@@ -207,7 +216,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       return original(source, ...rest);
     }) as typeof interp.execute;
     const calls = record(ed);
-    const raws = [...Array(0x20).keys()].map((c) => String.fromCharCode(c)).concat(["\x7f", "a", "Z", "é", "😀", " ", "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D", "\x1b[Z", "\x1bx", "\x1b:"]);
+    const raws = [...Array(0x20).keys()].map((c) => String.fromCharCode(c)).concat(["\x7f", "a", "Z", "é", "😀", " ", "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D", "\x1b[Z", "\x1bx", "\x1b:", "\x1b "]);
     // the raw input of a terminal as the client delivers it: the tokenizer of the client splits it into keys
     const delivered = (raw: string): string[] => tokenizeClientKeys(raw).keys;
     for (const raw of raws) await press(ed, calls, delivered(raw));
@@ -219,9 +228,13 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     // keys (Escape, `[`, `Z`); the handler names the whole sequence only when a front-end delivers it so
     expect(names.sort()).toEqual(expect.arrayContaining(["Enter", "Tab", "Escape", "Backspace", "C-a", "C-\\", "Up", "M-x", "M-:", " "]));
     // each name is its own name by the one function; a name of one key is one a press can give
-    // the bare space bar, which the handler asks by one space, is `SPC` on a page
-    expect(names.filter((key) => nameOf(ed, key) !== key && key !== " ")).toEqual([]);
-    const singles = names.filter((key) => !key.includes(" "));
+    // the bare space bar, which the handler asks by one space, is `SPC` on a page; `M- ` is no name (just below)
+    expect(names.filter((key) => nameOf(ed, key) !== key && key !== " " && key !== "M- ")).toEqual([]);
+    // the Alt chord of Escape and the space bar: the handler asks `M- `; it is no name a level can hold
+    expect(names.includes("M- ")).toBe(true);
+    expect({ name: nameOf(ed, "M- "), press: pressName(ed, "M- ") }).toEqual({ name: null, press: false });
+    // a name of one key: no space inside it; the bare space bar is one, and `M- ` is no name
+    const singles = names.filter((key) => key !== "M- " && (!key.includes(" ") || key === " "));
     expect(singles.filter((key) => pressName(ed, key) !== true).map((key) => [...key].map((c) => c.codePointAt(0)))).toEqual([]);
     expect(singles.length).toBeGreaterThan(40);
   });
@@ -232,7 +245,10 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(same.filter((key) => nameOf(ed, key) !== key)).toEqual([]);
     const table: Record<string, string> = { RET: "Enter", TAB: "Tab", "<Tab>": "Tab", "<Enter>": "Enter", "<Up>": "Up", " ": "SPC", "RET x": "Enter x", "<Tab> x": "Tab x", "SPC <Tab>": "SPC Tab" };
     for (const [held, named] of Object.entries(table)) expect(nameOf(ed, held), held).toBe(named);
-    const none = ["gt", "gT", "SPCX", "<gt>", "<SPC>", "<>", "", " x", "y ", "x  y", "RET gt", "<Tab> gt"];
+    const none = ["gt", "gT", "SPCX", "<gt>", "<SPC>", "<>", "", " x", "y ", "x  y", "RET gt", "<Tab> gt",
+      "M- ", "M-  x", "<M- >", "SPC M- ",
+      // the properties every object has are no spellings: alone, and in a sequence
+      "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "RET valueOf", "constructor x"];
     expect(none.filter((key) => nameOf(ed, key) !== null)).toEqual([]);
   });
 
@@ -375,6 +391,19 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     // a command bound under two spellings of one key has that key once (no command of the sources is: one is made)
     executeTlisp(ed, '(progn (defun t448-twice () "Bound twice." (interactive) nil) (key-bind "RET" "(t448-twice)" "normal") (key-bind "Enter" "(t448-twice)" "normal") (key-bind "gt" "(t448-twice)" "normal") t)');
     expect(entry("t448-twice")["bindings"]).toEqual(["Enter"]);
+  });
+
+  test("A13 the page of apropos names the keys of a command as the handler names it", async () => {
+    ed = await open("fundamental");
+    // apropos matches a command that the table holds under its bare name: one is made, under two spellings of one key
+    executeTlisp(ed, '(progn (defun t448-bare () "A command bound under its bare name." (interactive) nil) (key-bind "RET" "t448-bare" "normal") (key-bind "Enter" "t448-bare" "normal") t)');
+    const page = str(ed, `(${D}/apropos-text "t448-bare")`);
+    // the key spelled as the handler names it, once, with its mode as apropos writes it
+    expect(page.split("\n").slice(0, 4).join("|")).toBe("Apropos: t448-bare||[t448-bare]  (Enter (normal))|  A command bound under its bare name.");
+    expect(page.split("\n")[2]).not.toMatch(/\bRET\b/);
+    // a command the table holds under `(name)`, with its parentheses, gets no key on the page of apropos: the
+    // page matches the bare name only (a limit of main, Open 7 of the spec); it shows no second spelling either
+    expect(str(ed, `(${D}/apropos-text "shell-start")`).split("\n").slice(0, 3).join("|")).toBe("Apropos: shell-start||[shell-start]");
   });
 
   test("A11 the editor outside the help: the binding under the name of the handler acts; a press reaches no binding under a second spelling", async () => {
