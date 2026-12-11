@@ -1536,6 +1536,8 @@ the modules @code{editor/}, @code{std/}, @code{fikra/} and @code{stagehand/}.
 @item When a script runs, the folder of that script.
 @item The current working directory.
 @item The directories listed in @env{TLISP_PATH}.
+@item The package roots and the user roots, when the profile is given any;
+the @command{tlisp} command gives none.
 @end enumerate
 
 The third item is the folder of the script: the folder of the path of
@@ -1545,10 +1547,9 @@ and not in the REPL.  It comes after the embedded modules and the core
 path and before the working directory.  That place is built and not
 decided: #439 asks that the folder come first.
 
-Module names map predictably to @file{.tlisp} paths; for example,
-@code{std/strings} maps to @file{std/strings.tlisp}.  Path traversal in
-module names is rejected.
-
+Module names map to @file{.tlisp} paths under a root; for example,
+@code{my/tools} maps to @file{my/tools.tlisp}.  A name that is absolute,
+or whose parts contain @code{.} or @code{..}, is rejected.
 
 @section Files
 
@@ -1572,19 +1573,19 @@ A line of a file ends at a newline.  A return before that newline is
 part of the line, as it is for @code{read-line} in Common Lisp.  The
 last line gives its text when the file does not end with a newline.
 @code{for-each-line} reads the file in pieces of 65,536 bytes and gives
-a line to its function when the piece that holds the end of that line
-is read: a file no longer than one piece is read whole, a longer one
-never is.
+a line to its function when the piece that holds its end has been read.
 
 @deffn Function append-file path content
 Add @var{content}, a string, at the end of the file @var{path} and give
 @code{nil}.  The file is made when it is not there; the folder of
 @var{path} must be there.  The text is on disk when the call returns,
-and nothing else is written: no newline is added.  It takes two
-arguments exactly.  An argument that is not a string is an error.  A
-file that cannot be written makes an error whose message is
-@code{append-file failed} and whose details hold @var{path} and the
-message of the system.  Available in the standalone runtime profile.
+and nothing else is written: no newline is added.  @var{path} is taken
+as it is written: a tilde is not the home folder, as for
+@code{write-file}.  It takes two arguments exactly.  An argument that
+is not a string is an error.  A file that cannot be written makes an
+error whose message is @code{append-file failed} and whose details hold
+@var{path} and the message of the system.  Available in the
+standalone runtime profile.
 @end deffn
 
 @deffn Function for-each-line function file
@@ -1594,40 +1595,47 @@ An empty file gives no line; a file of one newline gives one empty
 line.  The lines are those of the text @code{read-file} gives for
 @var{file}: bytes that are not a well-formed character read as the
 replacement character, and a mark of byte order at the start of the
-file is a character of the first line.  A file no longer than one
-piece is read whole, a longer one never is, and one line is held whole,
-however long it is.  @var{function} is a function, or a symbol or a
-string that names a function of the global scope.  An error made by
-@var{function} stops the reading and is the error of the call: the
-lines before it were given to @var{function} and the lines after it are
-not.  A file that cannot be read makes an error whose message is
-@code{for-each-line failed}; @var{function} is not called for a file
-that cannot be opened.  It takes two arguments exactly.  Common Lisp
-has no function that gives the lines of a file to a function: the name
-is built and not decided.  Available in the standalone runtime profile.
+file is a character of the first line.  A line is given to
+@var{function} when the piece that holds its end has been read, and the
+last line of a file that does not end with a newline when the end of
+the file has been read.  A file no longer than one piece is read whole;
+one line is held whole, however long it is, so a file of one line is
+held whole.  @var{function} is a function, or a symbol or a string that
+names a function of the global scope.  An error made by @var{function}
+stops the reading and is the error of the call: the lines before it
+were given to @var{function} and the lines after it are not, though the
+rest of the piece read last was read from the file.  What
+@var{function} throws goes on as it is.  A file that cannot be read
+makes an error whose message is @code{for-each-line failed};
+@var{function} is not called for a file that cannot be opened.  It
+takes two arguments exactly.  The name is built and not decided.
+Available in the standalone runtime profile.
 @end deffn
 
 @deffn Function load file
 Read @var{file} and evaluate each of its forms in the global scope, as
 the top level of a script does; give @code{t}.  The value of the last
-form is not given.  A function the file defines, a variable made at its
-top level and a module it loads are seen by the code after the load.
+form is not given.  A function the file defines and a variable made at
+its top level are seen by the code after the load; a function of a
+module does not see them.  The module the file loads stays loaded.
 @var{file} is a path as it is written: a relative path is beside the
 working folder of the process.  When no file has that name and it does
 not end in @file{.tlisp}, the name with @file{.tlisp} appended is
-read.  No other folder is searched.  The file is read whole before any
-form is evaluated.  An error made by a form stops the load: the forms
-after it are not evaluated and the definitions before it stay.  A form
-that does not read stops the load before any form is evaluated.  The
-error of a form says the file, a line and the message of the failure:
-@code{load: FILE:LINE: MESSAGE}.  The line is that of the expression
-that failed when the error places it in the file.  An error that places
-no expression, a @code{return-from}, and a failure in another source, a
-module, the script or a file the file loaded, give the line where the
-form of the file that was running begins.  A form that does not read
-gives the line where the reader located its error.  A shebang at the
-start of the file is not taken away: its line reads as symbols, and the
-evaluation fails at line 1.  A file that is not there makes the error
+read.  No other folder is searched.  @code{load} reads the file
+whole before any form is evaluated.  An error made by a form stops the
+load: the forms after it are not evaluated and the definitions before
+it stay.  A form that does not read stops the load before any form is
+evaluated.  The error of a form says the file, a line and the message
+of the failure: @code{load: FILE:LINE: MESSAGE}; when no line is known,
+the file and the message: @code{load: FILE: MESSAGE}.  The line is that
+of the expression that failed when the error places it in the file.  An
+error that places no expression, a @code{return-from}, and a failure in
+another source, a module, the script or a file the file loaded, give
+the line where the form of the file that was running begins.  A form
+that does not read gives the line where the reader located its error.
+A shebang at the start of the file is not taken away: its line reads as
+symbols, and, when the rest of the file reads, the evaluation fails at
+line 1.  A file that is not there makes the error
 @code{load: file not found 'FILE'}.  The @code{load} of the editor
 (@ref{Editor API --- Loading}) gives @code{nil} and searches a load
 path.  Available in the standalone runtime profile.
