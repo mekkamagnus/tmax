@@ -28,6 +28,7 @@ import {
 export interface HistoryItem {
   description: string;          // Description of the edit (e.g. "delete", "insert"), as its caller gave it
   buffer: TextBuffer;           // Buffer as it is after the edit
+  before?: TextBuffer;          // The buffer as it was when the edit began (#452): what undo puts back
   cursorLine?: number;           // Cursor line position after the edit
   cursorColumn?: number;         // Cursor column position after the edit
   preCursorLine?: number;        // Cursor line immediately before the edit
@@ -166,7 +167,8 @@ function pushToHistory(
   cursorLine?: number,
   cursorColumn?: number,
   preCursorLine?: number,
-  preCursorColumn?: number
+  preCursorColumn?: number,
+  before?: TextBuffer
 ): void {
   // If we're not at the end of history, truncate future history (branch clearing)
   if (history.index < history.items.length - 1) {
@@ -177,6 +179,7 @@ function pushToHistory(
   const item: HistoryItem = {
     description,
     buffer,
+    before,
     cursorLine,
     cursorColumn,
     preCursorLine,
@@ -225,31 +228,20 @@ function undo(
     }
   };
 
-  // If we're at the first edit, restore the buffer to the state before it: the first state of
-  // THIS buffer, with its cursor. Prefer the undone item's pre-edit cursor over that first
-  // cursor: the pre-edit cursor is always the position immediately before this edit was applied.
-  if (history.index === 0) {
-    history.index = -1;
-    if (history.initial) {
-      setCurrentBuffer(history.initial.buffer);
-    }
-    restoreCursor(undoneItem.preCursorLine ?? history.initial?.cursorLine ?? undoneItem.cursorLine, undoneItem.preCursorColumn ?? history.initial?.cursorColumn ?? undoneItem.cursorColumn);
-    // A history made without the state before the first edit (undo-history-push alone) puts nothing
-    // back: then nothing was undone
-    return history.initial
-      ? Either.right(createString(`Undid: ${undoneItem.description}`))
-      : Either.right(createString("Already at oldest change"));
-  }
-
-  // Move to the previous state of THIS buffer; and restore the cursor from
-  // the undone item's pre-edit position (where the user was before the edit).
+  // Put back the buffer as it was when the edit began (#452): that state holds what the person
+  // made of the buffer before the edit, recorded or not. An item made without it (undo-history-push
+  // alone) puts back the text after the edit before it, or the first state of the buffer. The
+  // cursor goes back to where it was before the edit (the pre-edit cursor of the item).
   history.index--;
-  const item = history.items[history.index]!;
-
-  setCurrentBuffer(item.buffer);
-  restoreCursor(undoneItem.preCursorLine ?? undoneItem.cursorLine, undoneItem.preCursorColumn ?? undoneItem.cursorColumn);
-
-  return Either.right(createString(`Undid: ${undoneItem.description}`));
+  const previous = history.index >= 0 ? history.items[history.index] : undefined;
+  const before = undoneItem.before ?? previous?.buffer ?? history.initial?.buffer;
+  if (before) {
+    setCurrentBuffer(before);
+  }
+  restoreCursor(undoneItem.preCursorLine ?? previous?.cursorLine ?? history.initial?.cursorLine ?? undoneItem.cursorLine, undoneItem.preCursorColumn ?? previous?.cursorColumn ?? history.initial?.cursorColumn ?? undoneItem.cursorColumn);
+  return before
+    ? Either.right(createString(`Undid: ${undoneItem.description}`))
+    : Either.right(createString("Already at oldest change"));
 }
 
 /**
@@ -346,7 +338,8 @@ function redo(
       getCursorLine(),
       getCursorColumn(),
       pending.cursorLine,
-      pending.cursorColumn
+      pending.cursorColumn,
+      pending.buffer
     );
 
     return Either.right(createNil());

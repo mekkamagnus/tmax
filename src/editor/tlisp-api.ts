@@ -44,7 +44,7 @@ import { createDeleteOps } from "./api/delete-ops.ts";
 import { createSearchOps } from "./api/search-ops.ts";
 import { createYankOps } from "./api/yank-ops.ts";
 import { createChangeOps } from "./api/change-ops.ts";
-import { createUndoRedoOps } from "./api/undo-redo-ops.ts";
+import { createUndoRedoOps, forgetBufferHistory } from "./api/undo-redo-ops.ts";
 import { createCountOps } from "./api/count-ops.ts";
 import { createVisualOps } from "./api/visual-ops.ts";
 import { createFlashOps } from "./api/flash-ops.ts";
@@ -274,6 +274,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           ctx.associateBufferFilename,
           // SPEC-420: buffer-switch starts the view of the buffer shown at its first line and column.
           () => { ctx.applyUpdate({ type: "SetViewport", top: 0, left: 0 }); },
+          // #452: a buffer made anew under a name in use is another buffer: the history of the name dies with the old one
+          (name: string) => { forgetBufferHistory(getModel().session.undoRedo, name); },
         );
         // Alias: buffer-get-line → buffer-line. Pre-refactor this was
         // `api.set('buffer-get-line', api.get('buffer-line')!)` registered

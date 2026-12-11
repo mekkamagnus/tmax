@@ -57,7 +57,9 @@ export function createBufferOps(
   associateBufferFilename?: (filename: string) => void,
   // SPEC-420: puts the top and the left of the view to 0 (the first line and
   // the first column of the buffer shown). Absent, the view is left as it is.
-  viewToOrigin?: () => void
+  viewToOrigin?: () => void,
+  // #452: the undo history of the name of a buffer dies when another buffer takes that name.
+  forgetUndoHistory?: (name: string) => void
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: cursor/buffer/filename/modified reads flow through the
   // State monad against EditorModel; writes stay on the supplied setters to
@@ -124,11 +126,14 @@ export function createBufferOps(
     }
 
     const name = nameArg.value as string;
+    const wasInUse = buffers.has(name);
     const buffer = TextBufferImpl.create("");
     buffers.set(name, buffer);
     // A new buffer under NAME, also when NAME was in use: a new identity
     // (given at the next reconcile).
     bufferIdByName.delete(name);
+    // #452: that new identity has no past: the undo history of the buffer that had the name dies with it
+    if (wasInUse && forgetUndoHistory) forgetUndoHistory(name);
 
     return Either.right(createString(name));
   });
