@@ -594,7 +594,7 @@ in a list, leaves values out, finds the place of a value, counts values
 and copies a list with these six names.  All are functions written in
 T-Lisp, in the library, and are in both profiles.  @code{assoc},
 @code{remove}, @code{position} and @code{count} compare with
-@code{equal}; @code{memq} compares with @code{eq}.
+@code{equal}; @code{memq} compares as @code{member} does.
 
 @example
 (assoc "b" '(("a" 1) ("b" 2)))        ; @r{gives ("b" 2)}
@@ -616,14 +616,15 @@ passed over; one that is not a list is an error.
 @deffn Function memq x list
 Give a new list with the elements of @var{list} from the first that is
 @var{x} to the last, or @code{nil} when there is none.  @var{x} is
-compared with @code{eq}: a number, a string, a boolean, a symbol or
-@code{nil} is @var{x} when it is of the same type and holds the same
-value (1 and 1.0 are the same number); any other value is @var{x} only
-when it is that value itself, so a list is found only by the very list.
-For two arguments @code{memq} gives what the builtin @code{member}
-gives, the errors for @var{list} included: it is the builtin
-@code{member} that does the work, whatever a program defines under that
-name.  Another number of arguments is the arity error of a function of
+compared as the builtin @code{member} compares it: a number, a string,
+a boolean, a symbol or @code{nil} by what it holds (1 and 1.0 are the
+same number); a list, a hashmap or a function of T-Lisp only with
+itself; and a function of TypeScript by its implementation, so that
+@code{sort} is found in a list that holds @code{stable-sort}, where
+@code{eq} answers @code{nil} for the two.  For two arguments
+@code{memq} gives what the builtin @code{member} gives, the errors for
+@var{list} included, whatever a program defines under that name.
+Another number of arguments is the arity error of a function of
 T-Lisp.
 @end deffn
 
@@ -658,7 +659,7 @@ a list}, @code{position requires an item and a list}, @code{count requires
 an item and a list}, @code{copy-list requires a list}, and for
 @code{memq} the error of @code{member}.  An element of the association list
 that is not a list is another error of @code{assoc}.  These texts are the
-ones the row chose; each of the five messages comes between quotes,
+ones chosen for this library and not decided by the user; each of the five messages comes between quotes,
 because the text given to @code{error} keeps them.  Five of the six take
 two arguments exactly and @code{copy-list} one: another number of
 arguments is the arity error of a function of T-Lisp.  These functions
@@ -673,19 +674,23 @@ elements.  @code{nil} is not equal
 to the empty list, nor a string to a symbol.  Any two functions written
 in T-Lisp are equal to @code{equal}, whatever their text: @code{assoc},
 @code{remove}, @code{position} and @code{count} read every function of
-T-Lisp as one value, where @code{memq} tells two functions apart.  Two
-hashmaps are equal to @code{equal} when they hold the same entries in
-the same order.  A variable bound under the name of one of the six hides
-it where it is bound, as it hides any function.
+T-Lisp as one value, where @code{memq} tells two functions of T-Lisp
+apart.  Two hashmaps are equal to @code{equal} when they hold the same
+entries in the same order.  Two functions of TypeScript that share one
+implementation, as @code{sort} and @code{stable-sort} do, are equal
+too, and @code{member} and @code{memq} find one in a list that holds
+the other, where @code{eq} answers @code{nil}.  A variable bound under
+the name of one of the six hides it where it is bound, as it hides any
+function.
 
 Common Lisp has no @code{memq}: it is a name of Emacs Lisp, and
-@code{member} stands for it there.  Its @code{assoc}, @code{remove},
+@code{member} stands for it there and compares with @code{eql}.  Its @code{assoc}, @code{remove},
 @code{position} and @code{count} compare with @code{eql}, and its
 @code{member} does too: @code{(assoc "b" '(("a" 1) ("b" 2)))} gives
 @code{nil} there, @code{(remove '(1) '((1) x))} gives @code{((1) x)},
 @code{(position '(1) '((1)))} gives @code{nil} and @code{(count '(1)
-'((1)))} gives @code{0}.  Here the comparison is @code{equal}, as the
-issue states for @code{assoc} and @code{remove}.  It takes @code{nil} as
+'((1)))} gives @code{0}.  Here the comparison is @code{equal}, as #438
+states for @code{assoc} and @code{remove}.  It takes @code{nil} as
 the empty list: @code{(assoc 1 nil)} gives @code{nil} there,
 @code{(remove 2 nil)} gives @code{nil}, @code{(position 2 nil)} gives
 @code{nil}, @code{(count 2 nil)} gives @code{0} and @code{(copy-list
@@ -704,15 +709,16 @@ list in one call, and @code{(append list nil)} is an error.
 once for each element of the list.  @code{assoc} and @code{position}
 read the list with @code{nth}, one element at each turn of a
 @code{while}; they do not walk by @code{cdr}, which copies what is after
-the element at each turn.  On a list of 64000 elements, measured,
-@code{assoc} takes 0.4 second with @code{nth} and 4.6 with @code{cdr},
-and @code{position} 0.2 and 4.4.
+the element at each turn.  On a list of 64000 elements, measured on the
+six as the library holds them, @code{assoc} takes 0.3 second with
+@code{nth} and 3.7 with @code{cdr}, and @code{position} 0.2 and 3.6.
 
-The nine points of section 5 of SPEC-438 are built and not decided:
-that the six names go into the editor too (the issue states it); that
-@code{assoc} and @code{remove} compare with @code{equal} (the issue
-states it); that @code{memq} is a name of Emacs Lisp and not of Common
-Lisp and is @code{member} under another name (the issue states it); that
+The nine points of section 5 of SPEC-438, the spec of #438, are built and
+not decided:
+that the six names go into the editor too (as #438 states); that
+@code{assoc} and @code{remove} compare with @code{equal} (as #438
+states); that @code{memq} is a name of Emacs Lisp and not of Common
+Lisp and is @code{member} under another name (as #438 states); that
 @code{nil} is refused as the list; that an entry of an association list
 is the element itself, empty entries passed over and other atoms an
 error; that @code{position} and @code{count} compare with @code{equal};
