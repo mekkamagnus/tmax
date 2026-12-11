@@ -2,7 +2,8 @@
 
 **Status:** Proposed (L1, row 6 of 8; issue #438)
 **Date:** 2026-12-11
-**Branch:** `l1-438`, from `main` `db47b631`
+**Branch:** `l1-438`, from `main` `db47b631`; rebased onto `main`
+`113fd2fb` after the 9 of round 2, before the landing (#448 landed between)
 
 The measures, the decisions and the logs this spec names (`GRADE/438/…`,
 `L1-ORDER.md`) are records of the worktree and are not committed: every fact
@@ -64,7 +65,8 @@ is the code of the row after round 1.
   record of `main`, `test/fixtures/help-429/callables-of-main.json`).
 - The library holds fifteen names: `macroexpand-1`, `macroexpand`, `gensym`,
   `reduce` and the eleven macros of #437 (`src/tlisp/library.ts` on `main`).
-- The editor has 1586 callables and 252 commands (the titles of S-3 and S-4
+- The editor has 1586 callables and 252 commands (1588 after #448 landed;
+  the titles of S-3 and S-4
   of `test/unit/command-docstrings-429.test.ts` on `main`).
 - No file under `src` defines one of the six names: no `defun`, `defmacro`
   or `defvar` of a `.tlisp` file, no builtin of TypeScript (`rg` on
@@ -240,8 +242,8 @@ is the code of the row after round 1.
 - An Editor makes its own interpreter in its constructor and loads the
   library into it (`src/editor/editor.ts`), so every Editor has the six
   (S-17).
-- The six are callables of the editor: the list has 1592 names, the 1586 of
-  `main` and these six, and still 252 commands. None is a macro value, so
+- The six are callables of the editor: the list has 1594 names, the 1588 of
+  `main` after #448 landed and these six, and still 252 commands. None is a macro value, so
   the editor holds no macro value more than on `main`.
 - The text is the same for a binary built without an asset: `build:tlisp`
   names none (S-18), and the live proof runs on `./dist/tlisp` (4).
@@ -437,8 +439,8 @@ S-21 reads the counts on the code of the row).
   twenty-one top-level forms of the library, in the order of the text, and
   the head of each of the eighteen after the three of #435 and #436: one
   `defun`, eleven `defmacro`, six `defun`.
-- `test/unit/command-docstrings-429.test.ts` (S-3, S-4): 1592 callables,
-  the 1586 and the six.
+- `test/unit/command-docstrings-429.test.ts` (S-3, S-4): 1594 callables,
+  the 1588 of `main` after #448 landed and the six.
 - `test/unit/macro-page-428.test.ts` (S-4) does not change: the row adds no
   macro. `test/unit/special-forms-428.test.ts` (S-8) does not change: no
   docstring of the six holds the word `form` (S-16, S-17).
@@ -575,7 +577,10 @@ Each criterion names the test that checks it, in
     SPEC-437 holds too). Before the landing the chain of the end runs the
     full unit suite and the sweep once on the final code
     (`GRADE/438/full-suite.log`, `GRADE/438/sweep.log`): a failure that is
-    not in the known set of `main` stops the landing.
+    not in the known set of `main` stops the landing. The rebase onto
+    `113fd2fb` met one conflict, in `command-docstrings-429` (main added the
+    two names of #448 and the count became 1588): the side of main was kept
+    and the six names of this row added (`GRADE/438/tools/resolve-429.ts`).
 17. **The manual has the six entries and `tlisp.info` has them** (S-19).
 18. **Typecheck, the four projects, passes** (`GRADE/438/typecheck-*.log`).
 19. **Red before green**: the first red run, on the library of `main`
