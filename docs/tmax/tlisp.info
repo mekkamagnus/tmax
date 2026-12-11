@@ -1274,13 +1274,14 @@ line to its function when the piece that holds its end has been read.
  -- Function: append-file path content
      Add CONTENT, a string, at the end of the file PATH and give ‘nil’.
      The file is made when it is not there; the folder of PATH must be
-     there.  The text is on disk when the call returns, and nothing else
-     is written: no newline is added.  PATH is taken as it is written: a
-     tilde is not the home folder, as for ‘write-file’.  It takes two
-     arguments exactly.  An argument that is not a string is an error.
-     A file that cannot be written makes an error whose message is
-     ‘append-file failed’ and whose details hold PATH and the message of
-     the system.  Available in the standalone runtime profile.
+     there.  The write is complete when the call returns: the next read
+     of the file gives the text.  Nothing else is written: no newline is
+     added.  PATH is taken as it is written: a tilde is not the home
+     folder, as for ‘write-file’.  It takes two arguments exactly.  An
+     argument that is not a string is an error.  A file that cannot be
+     written makes an error whose message is ‘append-file failed’ and
+     whose details hold PATH and the message of the system.  Available
+     in the standalone runtime profile.
 
  -- Function: for-each-line function file
      Call FUNCTION with each line of FILE, a string, from the first to
@@ -1297,9 +1298,12 @@ line to its function when the piece that holds its end has been read.
      Reading stops at the first read that brings no bytes: what is
      appended to FILE before that read is read, and what the function
      appends after it is not.  A function that appends to FILE a line
-     for each line it is given keeps the call running without end; that
-     is built and not decided.  FUNCTION is a function, or a symbol or a
-     string that names a function of the global scope.  An error made by
+     for each line it is given keeps the call running without end when
+     the file ends with a newline; that is built and not decided.
+     FUNCTION is a function, or a symbol or a string that names a
+     function of the global scope.  FUNCTION is looked up once, before
+     the file is read: a function defined again under that name during
+     the reading does not get the lines after.  An error made by
      FUNCTION stops the reading and is the error of the call: the lines
      before it were given to FUNCTION and the lines after it are not,
      though the rest of the piece read last was read from the file.
@@ -1319,31 +1323,33 @@ line to its function when the piece that holds its end has been read.
      at its top level are seen by the code after the load; a function of
      a module does not see them.  The module the file loads stays
      loaded.  FILE is a path as it is written: a relative path is beside
-     the working folder of the process.  When no file has that name and
-     it does not end in ‘.tlisp’, the name with ‘.tlisp’ appended is
-     read.  No other folder is searched.  ‘load’ reads the file whole
-     before any form is evaluated.  An error made by a form stops the
-     load: the forms after it are not evaluated and the definitions
-     before it stay.  A form that does not read stops the load before
-     any form is evaluated.  The error of a form says the file, a line
-     and the message of the failure: ‘load: FILE:LINE: MESSAGE’; when no
-     line is known, the file and the message: ‘load: FILE: MESSAGE’.  A
-     handler of ‘condition-case’ receives the message, a string, and
-     nothing else of the error.  The line is that of the expression that
-     failed when the error places it in the file.  An error that places
-     no expression, a ‘return-from’, and a failure in another source, a
-     module, the script or a file the file loaded, give the line where
-     the form of the file that was running begins.  A form that does not
-     read gives the line where the reader located its error.  A file
-     that loads itself, or a file that loads it, is loaded again at each
-     load, and the forms before each load act again, until the limit of
-     the stack stops it; that is built and not decided.  A shebang at
-     the start of the file is not taken away: its line reads as symbols,
-     and, when the rest of the file reads, the evaluation fails at line
-     1.  A file that is not there makes the error ‘load: file not found
-     'FILE'’.  The ‘load’ of the editor (*note Editor API --- Loading::)
-     gives ‘nil’ and searches a load path.  Available in the standalone
-     runtime profile.
+     the working folder of the process.  When the system says that no
+     file has that name and it does not end in ‘.tlisp’, the name with
+     ‘.tlisp’ appended is read; the error and the diagnostic of that
+     file name FILE as it was given.  No other folder is searched.
+     ‘load’ reads the file whole before any form is evaluated.  An error
+     made by a form stops the load: the forms after it are not evaluated
+     and the definitions before it stay.  A form that does not read
+     stops the load before any form is evaluated.  The error of a form
+     says the file, a line and the message of the failure: ‘load:
+     FILE:LINE: MESSAGE’; when no line is known, the file and the
+     message: ‘load: FILE: MESSAGE’.  A handler of ‘condition-case’
+     receives the message, a string, and nothing else of the error.  The
+     line is that of the expression that failed when the error places it
+     in the file.  An error that places no expression, a ‘return-from’,
+     and a failure in another source, a module, the script or a file the
+     file loaded, give the line where the form of the file that was
+     running begins.  A form that does not read gives the line where the
+     reader located its error.  A file that loads itself at its top
+     level, or at its top level loads a file that loads it, is loaded
+     again at each load, and the forms before each load act again, until
+     the limit of the stack stops it; that is built and not decided.  A
+     shebang at the start of the file is not taken away: its line reads
+     as symbols, and, when the rest of the file reads, the evaluation
+     fails at line 1.  A file that is not there makes the error ‘load:
+     file not found 'FILE'’.  The ‘load’ of the editor (*note Editor API
+     --- Loading::) gives ‘nil’ and searches a load path.  Available in
+     the standalone runtime profile.
 
      The value ‘t’, the name with ‘.tlisp’ appended, the line of the
      form that was running for an error that places no expression of the
@@ -2816,7 +2822,7 @@ Index
                                                               (line   6)
 * flet:                                  Standard Library.    (line 684)
 * for-each-line:                         Standalone Runtime.  (line  84)
-* format:                                Standalone Runtime.  (line 181)
+* format:                                Standalone Runtime.  (line 187)
 * gensym:                                Standard Library.    (line 526)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
@@ -2872,7 +2878,7 @@ Index
                                                               (line   6)
 * pop:                                   Standard Library.    (line 684)
 * position:                              Standard Library.    (line 151)
-* prin1-to-string:                       Standalone Runtime.  (line 181)
+* prin1-to-string:                       Standalone Runtime.  (line 187)
 * prog1:                                 Standard Library.    (line 684)
 * prog2:                                 Standard Library.    (line 684)
 * provide:                               Editor API --- Loading.
@@ -2948,40 +2954,40 @@ Node: Standard Library10732
 Node: Macro System45451
 Node: Tail Call Optimization46234
 Node: Standalone Runtime46916
-Node: Module System59568
-Node: Editor API --- Buffer61022
-Node: Editor API --- Cursor64212
-Node: Editor API --- Text Editing66302
-Node: Editor API --- Search67931
-Node: Editor API --- Visual69669
-Node: Editor API --- Text Objects70851
-Node: Editor API --- Kill Ring72091
-Node: Editor API --- Undo/Redo72948
-Node: Editor API --- Modes73544
-Node: Editor API --- Files74733
-Node: Editor API --- Key Bindings75665
-Node: Editor API --- Modules76031
-Node: Editor API --- Hooks77042
-Node: Editor API --- Loading77832
-Node: Editor API --- Syntax78747
-Node: Editor API --- Major Modes79686
-Node: Editor API --- Minor Modes81142
-Node: Editor API --- Plugins83365
-Node: Editor API --- Windows84334
-Node: Editor API --- Registers85129
-Node: Editor API --- LSP85928
-Node: Editor API --- Navigation87922
-Node: Editor API --- Count Prefix90148
-Node: Editor API --- Dired90601
-Node: Editor API --- Replace91320
-Node: Editor API --- Indent92140
-Node: Editor API --- Miscellaneous92765
-Node: Editor API --- AST93963
-Node: Editor API --- Clipboard96835
-Node: Editor API --- Terminal & Viewport97572
-Node: Editor API --- Browse URL98457
-Node: Testing Framework99241
-Node: Index100166
+Node: Module System59946
+Node: Editor API --- Buffer61400
+Node: Editor API --- Cursor64590
+Node: Editor API --- Text Editing66680
+Node: Editor API --- Search68309
+Node: Editor API --- Visual70047
+Node: Editor API --- Text Objects71229
+Node: Editor API --- Kill Ring72469
+Node: Editor API --- Undo/Redo73326
+Node: Editor API --- Modes73922
+Node: Editor API --- Files75111
+Node: Editor API --- Key Bindings76043
+Node: Editor API --- Modules76409
+Node: Editor API --- Hooks77420
+Node: Editor API --- Loading78210
+Node: Editor API --- Syntax79125
+Node: Editor API --- Major Modes80064
+Node: Editor API --- Minor Modes81520
+Node: Editor API --- Plugins83743
+Node: Editor API --- Windows84712
+Node: Editor API --- Registers85507
+Node: Editor API --- LSP86306
+Node: Editor API --- Navigation88300
+Node: Editor API --- Count Prefix90526
+Node: Editor API --- Dired90979
+Node: Editor API --- Replace91698
+Node: Editor API --- Indent92518
+Node: Editor API --- Miscellaneous93143
+Node: Editor API --- AST94341
+Node: Editor API --- Clipboard97213
+Node: Editor API --- Terminal & Viewport97950
+Node: Editor API --- Browse URL98835
+Node: Testing Framework99619
+Node: Index100544
 
 End Tag Table
 
