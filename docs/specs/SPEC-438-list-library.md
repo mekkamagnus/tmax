@@ -395,17 +395,18 @@ of 1000 elements, and the times are the median of five calls
 ### 3.13 For L2
 
 Facts of the dialect that this row meets and does not change
-(`proto-run.log`, `hiding.log`):
+(`proto-run.log`, `hiding.log`, `hiding2.log`):
 
 - **A variable hides a function of the same name where it is bound.** A
   `let`, a parameter, a `defvar` of the global scope or a `defvar` of a
   module named `count`, `position`, `remove`, `assoc`, `memq` or
   `copy-list` hides the function in its scope: `(let ((count 3)) (count 2
-  '(1 2 2)))` is `Cannot call non-function: number` (S-15). `count` and
-  `position` are names that code gives to variables; a counter is bound
-  under another name where the function is called. The rule is that of the
-  dialect for every function (`(let ((list '(1 2))) (list))` gives the
-  same error on `main`).
+  '(1 2 2)))` is `Cannot call non-function: number` (S-15); the message
+  names the type of the value (`hiding2.log`). `count` and `position` are
+  names that code gives to variables; a counter is bound under another
+  name where the function is called. The rule is that of the dialect for
+  every function (`(let ((list '(1 2))) (list))` gives the same error on
+  `main`).
 - **A function of the library calls the names of its body in its own
   environment.** The six call `member`, `filter`, `append`, `nth`, `car`,
   `equal`, `length`, `listp`, `null`, `atom` and `not` by name; a binding of
@@ -471,10 +472,12 @@ Each criterion names the test that checks it, in
     `nth` 1000 times and `cdr` never (S-21).
 14. **The asynchronous path of the evaluator answers as the synchronous
     path**, for a value and for an error (S-16).
-15. **The live proof, recorded** (`GRADE/438/evidence/`): the same commands
-    on the binary of `main` and on the binary of the row; the script
-    without `require-module` prints `((b 2) (b c) (a c) 2 2 ((a 1) (b 2)
-    (c 3)) 4)` on the row and an error on `main`.
+15. **The live proof, recorded** (`GRADE/438/evidence/`): twenty-six
+    commands on the binary of `main` `db47b631` (built from a clean export)
+    and on the binary of the row. On `main` every command that names one of
+    the six is an error; on the row the script, which requires no module
+    for the six (only the module of its folder, which calls them too),
+    prints `((b 2) (b c) (a c) 2 2 ((a 1) (b 2) (c 3)) 2 4)`.
 16. **The records of the tests are maintained** (3.11), and the files that
     read what the change touches pass, but the two inventory guards that
     fail on `main` (`GRADE/438/touched-2.summary`: 36 files pass;
