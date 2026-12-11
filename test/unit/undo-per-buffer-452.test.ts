@@ -376,6 +376,20 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
     } finally { f.dispose(); }
   }, 60_000);
 
+  test("U-4 a tab opened under the name *scratch* is another buffer too: only the splash keeps the history of that name", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, '(progn (if (member "*scratch*" (buffer-list)) nil (buffer-create "*scratch*")) (switch-to-buffer "*scratch*") (buffer-set-read-only nil "*scratch*") (let ((lines (buffer-line-count))) (when (> lines 1) (let ((last-line (- lines 1))) (buffer-delete-range 0 0 last-line 100000)))) (cursor-move 0 0) (undo-begin) (buffer-insert "kept text") (undo-commit "typed") nil)');
+      expect(ev(ed, "(undo-history-count)")).toBe(1);
+      executeTlisp(ed, '(progn (tab-new "*scratch*") (buffer-append "made by the tab") (cursor-move 0 0) nil)');
+      expect({ items: ev(ed, "(undo-history-count)"), text: textOf(ed, "*scratch*") }).toEqual({ items: 0, text: "made by the tab" });
+      await press(ed, "x");
+      await press(ed, "u", "u");
+      expect({ text: textOf(ed, "*scratch*"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "made by the tab", status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
   test("U-4 a renamed buffer keeps its history, and the edit begun in it follows the new name; a buffer made again under the old name has a history of its own", async () => {
     const f = await open();
     try {
