@@ -194,6 +194,10 @@ measure.
   (S-16a of `tlisp-library-434`, S-22).
 - None of the twelve is a special form: `SPECIAL_FORMS` does not know them
   (S-22). `when` and `unless` stay the special forms they are on main.
+- An Editor makes its own interpreter in its constructor (`this.interpreter
+  = new TLispInterpreterImpl()` and, in the same constructor, `loadTlispLibrary(this.interpreter)`,
+  `src/editor/editor.ts`): no path gives an Editor an interpreter made
+  elsewhere, so every Editor has the twelve (S-26).
 - The eleven macros are macro values: `fboundp` answers nil for them and
   `boundp` answers t, as for every macro (the rule of #436). `reduce` is a
   callable of the editor: the list has 1578 names and still 252 commands.

@@ -9,9 +9,29 @@
  * macro values of the editor are `test/unit/macro-page-428.test.ts` (S-4), and the names the library
  * binds are `test/unit/tlisp-library-434.test.ts` (S-16a).
  *
- * Every expected answer here was read from a run of the code on this branch (the measures under
- * GRADE/437/ and the first runs of this file, whose red rows are kept); what Common Lisp does was
- * measured on sbcl 2.5.2 (GRADE/437/measure-3-sbcl.log and measure-5-sbcl.log).
+ * WHERE EACH EXPECTED ANSWER COMES FROM (an answer is never read from the code alone: the code can be
+ * wrong the same way twice). Three oracles, and the run of the code on this branch only confirmed:
+ * - THE RULE: the body of #437 and SPEC-054 (the steps 4, 5, 7, 8, 9 and 11) and the section 3 of the
+ *   spec: the signature of reduce (positional), the first value of a variable that holds nil under
+ *   push, pop that leaves the variable, the message of each error, the body of no expression, the
+ *   arity of prog1 and prog2. S-1 to S-19 take their ordinary rows from it.
+ * - COMMON LISP, measured on sbcl 2.5.2 (GRADE/437/measure-3-sbcl.log, measure-5-sbcl.log,
+ *   measure-8-sbcl.log, measure-9-sbcl.log, measure-10-sbcl.log, measure-12-sbcl.log): the fold
+ *   from the left, the value and the mutation of push and pop, the new value of incf and decf, the
+ *   delta evaluated before the place, the item before the place, the key evaluated once, the result
+ *   of dotimes with the variable at the end, the order of prog1 and prog2, labels that see each
+ *   other and flet that do not, a name twice, the parameters of a lambda. Where T-Lisp differs from
+ *   there, the row names the item of Open of the spec: Open 1 (the positional reduce), Open 2 (equal
+ *   and not eql: a string or a list is a key), Open 3 (a clause of nil), Open 4 (a clause of t not
+ *   last), Open 5 (ecase refuses a clause of t), Open 6 (a count that is not an integer), Open 7 (a
+ *   variable alone as a place), Open 14 (an empty clause).
+ * - THE DIALECT AS MEASURED on main (GRADE/437/measure-1c.log, measure-2b.log, measure-4b.log): what
+ *   an error of the dialect says (`Value is not callable`, `lambda expects 3-3 arguments, got 2`,
+ *   `+ requires numeric arguments`, `Undefined symbol: x`, `macro push expects 2 arguments, got 1`).
+ * The shapes of the expansions (S-20) are the design of the row, written in the spec (3.3 to 3.9)
+ * before the rows; the numbers of the files, the names and the counts (S-22 to S-29) are read from
+ * the tree. The first runs of this file are under GRADE/437/ (green-1.log to green-22.log); where a
+ * row was corrected after a run, the row says why (a count by hand, the sum of one element).
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -91,7 +111,7 @@ function cli(args: string[]): { code: number | null; out: string; err: string } 
   return { code: result.exitCode, out: decode(result.stdout), err: decode(result.stderr) };
 }
 
-/** Each row: an expression and the value it gives (read on the code of this branch). */
+/** Each row: an expression and the value the rule, Common Lisp or the measured dialect says it gives (the header of the file). */
 type Row = [expression: string, expected: unknown];
 
 /** The rows of values: each row is run in a fresh interpreter. */
@@ -504,7 +524,8 @@ describe("SPEC-437 S-20, S-21: the expansions", () => {
       expect({ name, value: value(interpreter, name) }).toEqual({ name, value: 7 });
       // the name is a number now: a call of it is refused, and a fresh interpreter has the name of the library
       expect({ name, error: errorOf(interpreter, `(${name})`) }).toEqual({ name, error: "Cannot call non-function: number" });
-      expect({ name, other: value(standalone().interpreter, "(reduce '+ 0 '(1))") }).toEqual({ name, other: 1 });
+      // in a fresh interpreter the same NAME is the one of the library: bound, and not the number of the other interpreter
+      expect({ name, other: value(standalone().interpreter, `(list (boundp '${name}) (eq ${name} 7))`) }).toEqual({ name, other: [true, false] });
     }
   });
 

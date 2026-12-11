@@ -1232,8 +1232,12 @@ decide: the positional @code{reduce}, the comparison with @code{equal}, a
 variable alone as the place of the four, the names in the editor, and
 whether @code{(cons 1 nil)} makes a list, which is not built.  Chosen by the
 row and not decided: a clause of @code{nil} that matches, a clause of
-@code{t} wherever it stands, the count of @code{dotimes} that is not an
-integer, and the functions an expansion calls by name.
+@code{t} wherever it stands, a clause of @code{t} that @code{ecase} refuses,
+an empty clause that is never chosen, the count of @code{dotimes} that is
+not an integer, a loop without a name to leave by, a symbol of @code{gensym}
+that is not uninterned, the quotes in the messages of the errors, and the
+functions an expansion calls by name.  The complete list is section 5 of
+SPEC-437, with what Common Lisp does on each point.
 
 @node Macro System
 @chapter Macro System
