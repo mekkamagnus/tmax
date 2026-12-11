@@ -1,0 +1,105 @@
+# SPEC-452: The history of the undo is one a buffer; the message of an undo is true
+
+**Status:** Proposed 2026-12-11. Branch `rfc054-u1`, from `main` `9f3a1ce6`. Row U1 of the order of the lead (RFC054-ORDER.md, "THE UNDO FIRST"), after the word of the user.
+
+**Issue:** #452.
+
+## Goal
+
+A person who deletes a line gets it back with `u`, in the buffer where it was deleted, and the editor never says that nothing can be undone while it undoes something.
+
+## The rule
+
+### The words of the user
+
+1. "I deleted a line and tried to replace it by undo but it said that we were already at the earliest version." (2026-12-11)
+2. The undo is fixed "First, in the RFC-054 tab" (the label of the option the user chose).
+
+Nothing else is a decision of the user. The design below is a PROPOSAL of this tab, with the goal of the issue; Vim is the model (its undo history is a buffer's).
+
+### What was wrong, measured on `main` `9f3a1ce6`
+
+In an editor with the real core bindings, the keys through the handler (`GRADE/452/probe-1b.log`, `probe-3.log`):
+
+- **The history was one list for the editor.** `dd` on line 2 of `a.txt`, then `dd` on line 2 of `b.txt`. `u` in `b.txt`: the line of `b.txt` stays deleted. A second `u`: **the buffer `b.txt` holds the old text of `a.txt`** (`a1`, `a2`, `a3`), `a.txt` keeps its line deleted, and the message says "Already at oldest change". The state of `b.txt` before its first edit was in no item of the history: one item held the state of the first buffer edited, for the whole editor. (`src/editor/api/undo-redo-ops.ts` on `main`: `history` at line 43; `undo` put the snapshot of the previous item in the place of the current buffer, of whichever buffer, at line 222.)
+- **The message was false.** In one buffer, `dd` then `u`: the line comes back and the message says "Already at oldest change". The same words were returned when nothing could be undone.
+- **A redo said nothing.** After an undo, `(redo)` brought the edit back and left the old message in place.
+
+### The design (a proposal of this tab)
+
+**One history a buffer.** `UndoRedoDomainState` (`model.session.undoRedo`) holds `histories`, a map by the NAME of the buffer, and `pending`, the edit begun and not committed. The history of a buffer (`UndoRedoState`) holds:
+
+| Field | What it holds |
+|---|---|
+| `items` | its edits in order: the text of the buffer AFTER each edit, the cursor after it, the cursor before it, and the description its caller gave |
+| `index` | the edit made last: the one `u` undoes next; `-1` before the first edit |
+| `initial` | the state of THIS buffer before its first edit, and where the cursor was when that edit began |
+
+**The name of a buffer is the key.** The buffer that is current is found by its object among the registered buffers (`src/editor/tlisp-api.ts`): that is the name under which it is registered. A buffer is known by its object, not by a filename: two buffers that show one file have two histories (Open, 3).
+
+**An edit is recorded where it began and ended.** `undo-begin` keeps the buffer and its name; `undo-commit` records the edit in the history of that name, and only when the buffer changed and the buffer that is current still has that name. An edit that changes nothing is not recorded (as before). An edit that began in one buffer and ended in another is not recorded: the state before it is not known (before, it was recorded as an edit of the wrong buffer). The first edit of a buffer keeps the state before it.
+
+**`u` acts on the buffer that is current.** `undo` reads the history of that buffer and no other: it puts back the text before the last edit and the cursor where it was before it, and stays in that buffer. At the first edit it puts back the state the buffer had before that edit. A new edit after an undo clears what could be redone in that buffer. `C-r` (`redo`) is the same the other way.
+
+**The messages.**
+
+| What happens | The message |
+|---|---|
+| an edit is undone | `Undid: ` and the description the edit gave (`Undid: dd`, `Undid: x`) |
+| an edit is made again | `Redid: ` and its description |
+| there is nothing to undo in this buffer | `Already at oldest change` |
+| there is nothing to redo in this buffer | `Already at newest change` |
+| the buffer is read-only | `Buffer is read-only` (unchanged, #341) |
+
+**A buffer that dies takes its history with it; a renamed buffer keeps it.** `editor.killBuffer` forgets the history of that name, as it forgets the mode state of that buffer (#334): a buffer made again under a name has nothing to undo. `editor.renameBuffer` moves the history to the new name.
+
+**`undo-history-count`** answers the edits in the history of the current buffer (before: of the whole editor). `undo-history-clear` forgets the history of every buffer. `undo-history-push` pushes to the history of the current buffer, without a first state: a history made so puts nothing back at its first item, and says so.
+
+**Every caller still records its edit.** No caller changed: `undo-begin` and `undo-commit` keep their names and their contract (58 calls, 29 of each, in 8 files under `src/tlisp/core` and `src/editor/handlers`). The descriptions are what each caller wrote: `x`, `D`, `C`, `p`, `P`, `J`, `C-a`, `visual-change`, `visual-p` (edit-commands), `>>`, `<<`, `>`, `<`, `~` (indent-ops), the combo of an operator (`dd`, `dw`, `cw`, …), `o`, `O`, `substitute`, `r` and its key, `R`, and the combo of a repeat.
+
+### What is not this piece (Open, 1): edits that leave no item in the history
+
+Measured on `main` `9f3a1ce6` with the keys through the handler (`GRADE/452/probe-3.log`), and the same after this piece (they record nothing, before and after):
+
+- typing in the insert mode: a character, Backspace, Enter — `i`, `Z`, `Escape`, then `u`: nothing is restored;
+- the delete of the visual mode: `v l l d`, and `V d` (a whole line);
+- `S` (a line changed whole).
+
+The issue names two defects, and this piece closes them. These edits are a third: they are written under Open, for the user to decide.
+
+## Completion Criteria
+
+Each is checked by a row of `test/unit/undo-per-buffer-452.test.ts` unless said.
+
+1. **U-1: two buffers.** `dd` in `a.txt`, `dd` in `b.txt`: `u` in `b.txt` restores the text of `b.txt`, stays in `b.txt`, and the cursor is where it was before the edit; `u` again says "Already at oldest change" and changes nothing; `a.txt` keeps its line deleted until `u` in `a.txt` restores it.
+2. **U-1: three buffers, interleaved.** Each buffer undoes its own edits, in their order, and no other; `undo-history-count` answers the edits of the buffer that is current.
+3. **U-1: a redo after an undo in another buffer.** `C-r` in a buffer with nothing to redo says so and changes nothing; `C-r` in the buffer that was undone restores its edit.
+4. **U-1: the first state of each buffer.** After edits in two buffers, `u` to the oldest change gives each buffer the text it had before it was first edited.
+5. **U-2: the messages.** The first edit of a buffer: `u` restores the text and says "Undid: dd"; `u` again says "Already at oldest change"; `C-r` says "Redid: dd" and brings the edit back; `C-r` again says "Already at newest change". In a buffer that was never edited, `u` and `C-r` say that there is nothing to do and change nothing.
+6. **U-2: the message names the description the edit gave.** For ten edits made by the keys (`x`, `dd`, `dw`, `D`, `J`, `>>`, `~`, `o`, `p` after `yy`, `r`): the edit is recorded, `u` restores the text before it and says `Undid: ` and its description; `C-r` brings it back and says `Redid: ` and its description.
+7. **U-3: the branch.** A new edit after an undo is made on the text the undo restored; nothing can be redone then; `u` undoes the new edit, and then there is nothing more.
+8. **U-4: a buffer that dies or takes another name.** A killed buffer takes its history with it: a buffer made again under that name has nothing to undo. A renamed buffer keeps its history.
+9. **U-5: what does not change.** `u` with nothing to undo changes no buffer and no register, and stays in the buffer shown. A read-only buffer refuses `u` with "Buffer is read-only"; when it can be written again, `u` undoes.
+10. **U-7: the primitive.** With two buffers known by name: each undoes and redoes its own edits with their descriptions. An edit that begins in one buffer and ends in another is not recorded. An edit that changes nothing is not recorded.
+11. **U-8: THE REAL PATH.** The terminal client in a pseudo-terminal of 80 by 24, on a daemon of this process: `a.txt` and `b.txt` are open; `j`, `d`, `d` in `a.txt`; the prompt of the buffers (`SPC x b`) to `b.txt`; `j`, `d`, `d`; `u`: the line of `b.txt` is on the screen again, the status line says "Undid: dd" and the buffer shown is still `b.txt`; `u` again says "Already at oldest change"; `C-r` deletes the line again and says "Redid: dd"; back in `a.txt` its line is still deleted, and `u` brings it back.
+12. **The tests that read the old answer change, and why** (below).
+13. **No docstring of the change says what the code does not** (SPEC-424, H-10).
+14. **The attack.** A mutation for each line changed (`GRADE/452/mutations/452all.ts`), each killed by the test named for it.
+15. **The checks.** Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
+16. **The live proof, recorded** (`GRADE/452/evidence/`): before (a binary of `main`) and after (a build of the branch), through the daemon on a private socket, with the T-Lisp the keys run: the case of the issue, and the first edit of a buffer; a capture of the screen after `u`.
+
+### The tests that read the old answer change, and why
+
+- `test/unit/undo-redo.test.ts`: no row changed. Its rows drive the factory with one buffer and no name (every buffer is one then); they pass as they were.
+- `test/unit/command-docstrings-429.test.ts`: the descriptions of `undo` and `redo` in its record, and the two rows S-6 that read them. The description of `undo` said "at the oldest change the status line says 'Already at oldest change'": it said so at the first edit too, which was the defect. The rows now read `Undid: edit two`, `Undid: edit one`, `Redid: edit one`, `Redid: edit two`, and the boundary words only at the boundary.
+- `src/editor/api/documentation.ts`: the two descriptions.
+- `tmax-use/playbooks/eval-41-undo-tree.yaml`: six steps added, on two buffers: the bookends of an edit in each, `u` in the second says what it undid and its line is back, the first keeps its line deleted, a second `u` has nothing left, `C-r` deletes the line again and says what it redid. The steps that were there are as they were (their `(buffer-insert "A")` records no edit: see Open, 1).
+- `docs/tmax/tmax.texinfo`: the two lines of `u` and `C-r` say what they do; the Info file is rebuilt.
+
+## Open (proposals, until the user decides)
+
+1. **Edits that leave no item in the history.** Typing in the insert mode (a character, Backspace, Enter), the delete of the visual mode (`v … d`, `V d`), and `S` change the buffer and record nothing: `u` after them says "Already at oldest change" and restores nothing. The issue names two defects; these are a third, and may be how the line of the user was lost. A proposal: an insert session is one step of the history, as in Vim (the edit begins when the insert mode is entered and is committed when it is left), and the delete of the visual mode and `S` are wrapped in the bookends as the other edits are.
+2. **An edit that begins in one buffer and ends in another is not recorded.** No caller of the editor does so today (the 58 calls begin and commit in the buffer that is current); a module of the user could. Before this piece such an edit was recorded as an edit of the wrong buffer.
+3. **Two buffers that show one file have two histories.** The history is kept by the name of the buffer; the minor modes are kept by the filename (two buffers of one file share them). A proposal: as it is built here.
+4. **A history grows without a bound.** `maxUndoLevels` (100) is in the configuration of the editor and is read by the validation of that configuration and by no history, before and after this piece: each edit keeps the whole text of its buffer in the history.
+5. **A history made by `undo-history-push` alone has no first state.** At its first item, `u` moves the cursor and the index, puts nothing back, and says "Already at oldest change". No caller in the editor uses the primitive; its rows are in `test/unit/undo-redo.test.ts`.
