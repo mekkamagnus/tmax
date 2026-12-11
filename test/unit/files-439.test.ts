@@ -149,7 +149,7 @@ describe("SPEC-439: append-file in the standalone runtime", () => {
     expect(value(fresh(), `(progn (append-file ${L(path)} "x") (read-file ${L(path)}))`)).toBe("x");
   });
 
-  test("S-4 the errors: another number of arguments than two, an argument that is not a string, a folder that is not there, and a disabled file system", () => {
+  test("S-4 the errors: another number of arguments than two, an argument that is not a string, a folder that is not there, a path that begins with a tilde, and a disabled file system", () => {
     const path = join(privateTmp, "s4-log.txt");
     const interpreter = fresh();
     expect(value(interpreter, `(append-file ${L(path)} "x")`)).toBe(null);
@@ -165,13 +165,18 @@ describe("SPEC-439: append-file in the standalone runtime", () => {
     expect(notWritten.details?.["path"]).toBe(missing);
     expect(String(notWritten.details?.["error"])).toContain("ENOENT");
 
+    // the path is taken as it is written: a tilde is not the home folder (with an expansion the file would be in the private HOME)
+    const tilde = failure(fresh(), `(append-file "~/.zz-439-tilde.txt" "x")`);
+    expect({ message: tilde.message, namesTheTilde: String(tilde.details?.["error"]).includes("'~/") }).toEqual({ message: "append-file failed", namesTheTilde: true });
+    expect(fs.existsSync(join(privateHome, ".zz-439-tilde.txt"))).toBe(false);
+
     const disabledPath = join(privateTmp, "s4-disabled.txt");
     const disabled = fresh({ allowFilesystem: false });
     expect(failure(disabled, `(append-file ${L(disabledPath)} "x")`).message).toBe("append-file filesystem access is disabled");
     expect(fs.existsSync(disabledPath)).toBe(false);
   });
 
-  test("S-5 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and eight phrases copied from it (the truth of each is asserted by the row written beside it), and apropos gives the name once", () => {
+  test("S-5 the name is bound by the standalone profile only, doc gives its docstring, which begins with its two parameters and holds nine phrases written in this row, and apropos gives the name once", () => {
     const alone = new TLispInterpreterImpl().execute("(append-file \"x\" \"y\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: append-file");
@@ -190,6 +195,7 @@ describe("SPEC-439: append-file in the standalone runtime", () => {
       ["An argument that is not a string makes an error.", "S-4"],
       ["A file that cannot be written makes an error whose message is append-file failed", "S-4"],
       ["When the file system is disabled the call makes an error and writes nothing.", "S-4"],
+      ["PATH is taken as it is written: a tilde is not the home folder, as for write-file.", "S-4"],
     ];
     expect(sentences.filter(([sentence]) => !run.out.includes(sentence)).map(([sentence]) => sentence)).toEqual([]);
     expect(value(fresh(), '(length (filter (lambda (s) (string= s "append-file")) (apropos "append-file")))')).toBe(1);
@@ -278,7 +284,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect(printed.written()).toBe("\"one\"\n\"two\"\n");
   });
 
-  test("S-16 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and thirteen phrases copied from it (the truth of each is asserted by the row written beside it), and apropos gives the name once", () => {
+  test("S-16 the name is bound by the standalone profile only, doc gives its docstring with its two parameters and fifteen phrases written in this row, and apropos gives the name once", () => {
     const alone = new TLispInterpreterImpl().execute("(for-each-line (lambda (line) line) \"x\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: for-each-line");
@@ -289,18 +295,22 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect(run.out).not.toContain("(no docstring)");
     const phrases = [
       "from the first to the last, and give nil, whatever FUNCTION gives.", // S-7, S-11
+      "from the first to the last, and give nil, whatever FUNCTION gives.", // S-7, S-11
       "A line ends at a new line; a return before that new line is part of the line.", // S-9
       "The last line gives its text when the file does not end with a new line.", // S-8
       "An empty file calls FUNCTION with no line; a file of one new line calls it with one empty line.", // S-8
-      "The lines are those of the text read-file gives for FILE", // S-15b
-      "a mark of byte order at the start of the file is a character of the first line.", // S-15b
-      "The file is read in pieces of 65,536 bytes", // S-15 (the size of the first piece)
-      "a file no longer than one piece is read whole, a longer one never is", // S-14
+      "The lines are those of the text read-file gives for FILE", // S-15b, S-15c
+      "a mark of byte order at the start of the file is a character of the first line.", // S-15c
+      "The file is read in pieces of 65,536 bytes", // S-14, S-15 (the size of the first read)
+      "a line is given to FUNCTION when the piece that holds its end has been read", // S-14 (a line between the first read and the last)
+      "A file no longer than one piece is read whole", // S-14 (one read of its whole size)
+      "one line is held whole, however long it is, so a file of one line is held whole.", // S-15 (a line longer than a piece)
       "FUNCTION is a function, or a symbol or a string that names a function of the global scope.", // S-10
       "stops the reading and is the error of the call:", // S-13
-      "the lines before it were given to FUNCTION and the lines after it are not.", // S-13
+      "the lines before it were given to FUNCTION and the lines after it are not, though the rest of the piece read last was read from the file.", // S-13
       "A file that cannot be read makes an error whose message is for-each-line failed", // S-12
       "for a file that cannot be opened, FUNCTION is not called.", // S-12
+
     ];
     expect(phrases.filter((phrase) => !run.out.includes(phrase))).toEqual([]);
     expect(value(fresh(), '(length (filter (lambda (s) (string= s "for-each-line")) (apropos "for-each-line")))')).toBe(1);
@@ -358,7 +368,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect(value(disabled, "(length zz-lines)")).toBe(0);
   });
 
-  test("S-13 an error made by the function stops the reading: the two lines before its line were given to the function and the lines after its line were not, and the error is the error of the function", () => {
+  test("S-13 an error made by the function is the answer of the call: the two lines before its line were given to the function, the lines after its line were not, and the error is the error of the function", () => {
     const file = put("s13.txt", "1\n2\n3\n4\n5\n");
     const { interpreter, seen, read } = reader();
     const failed = failure(interpreter, read(file, `(lambda (line) (if (string= line "3") (zz-missing-439 line) (setq zz-lines (cons line zz-lines))))`));
@@ -385,7 +395,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     expect({ withEach: value(interpreter, "(zz-around-each-439)"), seenWithEach: value(interpreter, "(length zz-lines)"), withMapcar, seenWithMapcar }).toEqual({ withEach: "not-found", seenWithEach: 4, withMapcar: "not-found", seenWithMapcar: 4 });
   });
 
-  test("S-14 the file is read in pieces: a file of 200,000 lines is read by more than one read that brought bytes, the first read is not the whole file, no read is longer than the first, no line is handed to the function before the first read, and lines were handed to the function before the last read was made", () => {
+  test("S-14 the file is read in pieces: a file of 200,000 lines is read by more than one read that brought bytes, the first read is not the whole file, no read is longer than the first, no line is handed to the function before the first read, lines were handed to the function before the last read was made, and a file no longer than one piece is read by one read of its whole size", () => {
     const lines = 200_000;
     const file = put("s14.txt", Array.from({ length: lines }, (_, i) => `line ${i + 1}\n`).join(""));
     const sizes: number[] = [];
@@ -410,6 +420,14 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     // no line before the first read; lines were handed to the function before the last read was made
     expect(handed[0]).toBe(0);
     expect(handed.at(-1)).toBeGreaterThan(0);
+    // a file no longer than one piece: one read brings its whole size
+    const small = put("s14-small.txt", "a\nb\n");
+    const smallSizes: number[] = [];
+    const smallWatch = watchReads((size) => smallSizes.push(size));
+    try {
+      fresh().execute(`(for-each-line (lambda (line) nil) ${L(small)})`);
+    } finally { smallWatch.restore(); }
+    expect(smallSizes.filter((size) => size > 0)).toEqual([statSync(small).size]);
   });
 
   test("S-15 a character of several bytes that the end of a piece cuts in two is one character of its line", () => {
@@ -422,6 +440,7 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     const piece = Math.max(...sizes);
     expect(piece).toBeLessThan(1_000_000);
     // the size of a piece, as the docstring of for-each-line says
+    expect(sizes[0]).toBe(65_536);
     expect(piece).toBe(65_536);
     const first = `a${"a".repeat(piece - 2)}`;
     const file = put("s15.txt", `${first}é\n中\n`);
@@ -441,6 +460,8 @@ describe("SPEC-439: a file read line by line with for-each-line", () => {
     writeFileSync(file, cut);
     const text = readFileSync(file, "utf8");
     expect(value(fresh(), `(read-file ${L(file)})`)).toBe(text);
+    // the call gives nil for that last line
+    expect(value(fresh(), `(for-each-line (lambda (line) line) ${L(file)})`)).toBe(null);
     const { interpreter, seen } = reader();
     interpreter.execute(`(for-each-line (lambda (line) (setq zz-lines (cons line zz-lines))) ${L(file)})`);
     const lines = seen();
@@ -752,9 +773,19 @@ describe("SPEC-439: load", () => {
     const counting = put("s34-count.tlisp", "(setq zz-n-439 (+ zz-n-439 1))\n");
     const interpreter = fresh();
     interpreter.execute("(defvar zz-n-439 0)");
-    interpreter.execute(`(load ${L(counting)})`);
-    interpreter.execute(`(load ${L(counting)})`);
+    const reads: string[] = [];
+    const readFileSync = fs.readFileSync;
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((file: unknown, ...rest: unknown[]) => {
+      reads.push(String(file));
+      return (readFileSync as (...a: unknown[]) => unknown)(file, ...rest);
+    }) as typeof fs.readFileSync);
+    try {
+      interpreter.execute(`(load ${L(counting)})`);
+      interpreter.execute(`(load ${L(counting)})`);
+    } finally { spy.mockRestore(); }
     expect(value(interpreter, "zz-n-439")).toBe(2);
+    // the text of the file was read by each call: two reads of that path
+    expect(reads.filter((file) => file === counting).length).toBe(2);
 
     const answer = put("s34-answer.tlisp", "(setq zz-answer-439 'first)\n");
     const second = fresh();
@@ -778,13 +809,12 @@ describe("SPEC-439: load", () => {
     expect({ first, again }).toEqual({ first: expected, again: expected });
   });
 
-  test("S-46 a file that begins with a shebang: the shebang is not taken away, its line reads as symbols, and the evaluation fails with an undefined symbol; the error says line 1", () => {
+  test("S-46 a file that begins with a shebang: the shebang is not taken away, its line reads as a form whose head is the symbol #!/usr/bin/env, and the evaluation fails with that undefined symbol at line 1", () => {
     const file = put("s46-lib.tlisp", `#!/usr/bin/env tlisp
 (defun zz-shebang-439 () 1)
 `);
     const failed = failure(fresh(), `(load ${L(file)})`);
-    expect(failed.variant).toBe("UndefinedSymbol");
-    expect(failed.message.startsWith(`load: ${file}:1: `)).toBe(true);
+    expect({ variant: failed.variant, said: failed.message }).toEqual({ variant: "UndefinedSymbol", said: `load: ${file}:1: Undefined symbol: #!/usr/bin/env` });
   });
 
   test("S-47 a file that loads itself is loaded again at each load until the limit of the stack stops it: the entry point exits with 1 and the error names the file at two loads", () => {
@@ -829,7 +859,7 @@ describe("SPEC-439: load", () => {
     expect(value(disabled, "zz-made-by-load-439")).toBe(0);
   });
 
-  test("S-36 the name is bound by the standalone profile only and the load of an Editor keeps its own answers; doc gives a docstring with seventeen phrases copied from it (the truth of each is asserted by the row written beside it); apropos gives the name once", async () => {
+  test("S-36 the name is bound by the standalone profile only and the load of an Editor keeps its own answers; doc gives a docstring, which begins with its one parameter and holds eighteen phrases written in this row; apropos gives the name once", async () => {
     const alone = new TLispInterpreterImpl().execute("(load \"x\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: load");
@@ -851,22 +881,25 @@ describe("SPEC-439: load", () => {
     expect(run.out).not.toContain("(no docstring)");
     const phrases = [
       "as the top level of a script does; give t.", // S-18, S-19
+      "as the top level of a script does; give t.", // S-18, S-19
       "The value of the last form is not given.", // S-20
+      "A function the file defines, a variable made at its top level and a module it loads are seen by the code after the load;", // S-19
       "a relative path is beside the working folder of the process.", // S-49
       "the name with .tlisp appended is read.", // S-22
       "No other folder is searched.", // S-49
       "The file is read whole before any form is evaluated.", // S-24b
       "the forms after it are not evaluated and the definitions before it stay.", // S-24, S-31
       "A form that does not read stops the load before any form is evaluated.", // S-24b
-      "load: FILE:LINE: MESSAGE", // S-24
+      "load: FILE:LINE: MESSAGE; when no line is known, the file and the message: load: FILE: MESSAGE.", // S-24 (the first form; the second was not met: no row)
       "The line is that of the expression that failed when the error places it in the file.", // S-26
       "give the line where the form of the file that was running begins.", // S-27, S-28, S-30, S-30b, S-48
       "A form that does not read gives the line where the reader located its error.", // S-29, S-24b
-      "A shebang at the start of the file is not taken away: its line reads as symbols, and the evaluation fails at line 1.", // S-46
+      "A shebang at the start of the file is not taken away: its line reads as symbols, and, when the rest of the file reads, the evaluation fails at line 1.", // S-46
       "load: file not found 'FILE'", // S-23
       "load: cannot read 'FILE': MESSAGE", // S-23
-      "Each call reads the text of the file again.", // S-34
+      "Each call reads the text of the file again.", // S-34 (two reads of the path for two loads)
       "When the file system is disabled the call makes an error and no form is evaluated.", // S-35
+
     ];
     expect(phrases.filter((phrase) => !run.out.includes(phrase))).toEqual([]);
     expect(value(fresh(), '(length (filter (lambda (s) (string= s "load")) (apropos "load")))')).toBe(1);
@@ -960,7 +993,7 @@ describe("SPEC-439: the folder of the script in the search of require-module", (
 });
 
 describe("SPEC-439: the manual", () => {
-  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names, says the folder of the script in its section Standalone Module Loading, has append-file and for-each-line in its section I/O, holds eleven phrases of Files, four of Standalone Module Loading and one of I/O that are written in the row (the truth of each is asserted by the row written beside it), and the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
+  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names and with the thirteen phrases written in this row; its section Standalone Module Loading lists the folder of the script third and holds five phrases written in this row; its section I/O has append-file and for-each-line and one phrase written in this row; the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
     const texinfo = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const start = texinfo.indexOf("@node Standalone Runtime");
     const end = texinfo.indexOf("\n@node ", start + 1);
@@ -977,19 +1010,24 @@ describe("SPEC-439: the manual", () => {
     // the sentences of the section whose truth the rows of this file assert
     const sentences = [
       '(append-file "log.txt" "a second line")  @r{Makes the file, or adds at its end}', // S-1, S-2
+      '(append-file "log.txt" "a second line")  @r{Makes the file, or adds at its end}', // S-1, S-2
       '(load "lib/tools")  @r{Reads @file{lib/tools.tlisp} when no file is named @file{lib/tools}}', // S-22
-      "A line of a file ends at a newline.  A return before that newline is", // S-8, S-9
+      "A line of a file ends at a newline.  A return before that newline is", // S-9
       "last line gives its text when the file does not end with a newline.", // S-8
-      "@code{load: FILE:LINE: MESSAGE}.  The line is that of the expression", // S-24, S-26
+      "@code{load: FILE:LINE: MESSAGE}; when no line is known,", // S-24
       "@code{load: file not found 'FILE'}", // S-23
       "first to the last, and give @code{nil}, whatever @var{function} gives.", // S-7, S-11
-      "file is a character of the first line.  A file no longer than one", // S-15c
-      "that does not read stops the load before any form is evaluated.  The", // S-24b
-      "The file is read whole before any", // S-24b
-      "of @code{read-file}, and the shebang not being taken away are built and\nnot decided.", // section 5 of the spec
+      "No other folder is searched.  @code{load} reads the file", // S-49, S-24b
+      "file is a character of the first line.  A line is given to", // S-15c
+      "evaluated.  The error of a form says the file, a line and the message", // S-24
+      "that does not read stops the load before any form is", // S-24b
+      "as it is written: a tilde is not the home folder, as for", // S-4
+      "of @code{read-file}, and the shebang not being taken away are built and", // what is built and not decided (section 5 of the spec)
+
     ];
     expect(sentences.filter((sentence) => !section.includes(sentence))).toEqual([]);
-    expect(section.split("Available in the standalone runtime").length - 1).toBe(3);
+    // each of the three entries says it: the phrase on one line, a line break allowed after "the"
+    expect(section.match(/Available in the\s+standalone runtime profile\./g)?.length).toBe(3);
 
     const loadingStart = chapter.indexOf("@section Standalone Module Loading");
     const loading = chapter.slice(loadingStart, chapter.indexOf("@section ", loadingStart + 1));
@@ -998,6 +1036,7 @@ describe("SPEC-439: the manual", () => {
       "@item When a script runs, the folder of that script.",
       "It comes after the embedded modules and the core\npath and before the working directory.", // S-40, S-41
       "It is searched for a script only: not for @code{-e}", // S-39
+      "the @command{tlisp} command gives none.", // the sixth item of the list
     ];
     expect(loadingSentences.filter((sentence) => !loading.includes(sentence))).toEqual([]);
     const ioStart = texinfo.indexOf("@section I/O");
