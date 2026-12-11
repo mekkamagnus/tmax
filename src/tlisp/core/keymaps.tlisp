@@ -366,11 +366,16 @@ one key."
                   (if wide (list "major" major "command" wide) nil))))))))
 
 (defun keymap-key-prefixes (key)
-  "The beginnings of KEY that are shorter than KEY: (\"SPC h f\") gives
-(\"SPC\" \"SPC h\"). The space bar, one key that is one space, has none."
+  "The beginnings of KEY that are shorter than KEY and that the key handler
+names (#448): (\"SPC h f\") gives (\"SPC\" \"SPC h\"). A key that holds a
+space inside it (an escape sequence, \"M-[1 $p\") is cut by its spaces here;
+a cut the handler cannot name is no beginning: that key alone has none, and
+in a sequence the cut is left out and the whole key stays one beginning. The
+space bar, one key that is one space, has none."
   (if (string= key " ")
     (list)
-    (keymap-key-prefixes-from (string-split key " ") (list))))
+    (filter (lambda (beginning) (key-handler-name beginning))
+            (keymap-key-prefixes-from (string-split key " ") (list)))))
 
 (defun keymap-key-prefixes-from (parts seen)
   (if (null (cdr parts))
@@ -388,8 +393,8 @@ bindings), and those of the table of the key mappings."
 
 (defun keymap-all-keys ()
   "Every key a level of the lookup holds (keymap-bound-keys) and every beginning
-of those keys, each spelled as the key handler names it (key-handler-name;
-#448) and once: what the page of the mode asks key-binding-resolve over, to
+of those keys that the handler names, each spelled as the key handler names it
+(key-handler-name; #448) and once: what the page of the mode asks key-binding-resolve over, to
 list what acts in a buffer. Two spellings of one key are one (`RET' and
 `Enter', `<Tab>' and `Tab'); the space bar and the leader `SPC' are one key,
 `SPC'. A name that no press gives is left out (`gt': two keys spelled as one)."

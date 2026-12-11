@@ -185,10 +185,11 @@ export function pressKeyNames(
  * t when a press of ONE key can be named NAME by the key handler (#448; RFC-054, R6): a name of
  * one character the handler keeps as it is (a control character the handler renames is not one:
  * `\r` is `Enter`), or a name of several characters that a single key gives (NAMES, `pressKeyNames`),
- * `C-` and a letter among them; and an escape sequence no table names (`M-[99~`, `M-é`), when a
- * front-end delivers the sequence as ONE key (DELIVERS) and the handler names it so: the language
- * of the sequences is open, so it is recognized, never enumerated. `RET`, `TAB` and `gt` are no
- * names of the handler.
+ * `C-` and a letter among them; and an escape sequence no table names (`M-[99~`, `M-é`, the Alt
+ * chord), when a front-end delivers the sequence as ONE key and the handler names THAT key so
+ * (DELIVERS): the language of the sequences is open, so it is recognized, never enumerated. The
+ * name of a key a tokenizer delivers under another name (`ESC [ A` is `Up`) is not a name.
+ * `RET`, `TAB` and `gt` are no names of the handler.
  *
  * The empty name and a name with a space at an end or two spaces beside each other are no names:
  * no level can hold them, as the lookup of `main` always answered. `M- ` is one of them: the
@@ -196,26 +197,46 @@ export function pressKeyNames(
  * under a name that ends in a space. The space bar alone is the one name of one space.
  */
 export function isPressKeyName(
-  name: string, normalize: KeyNamer, names: ReadonlySet<string>, delivers?: (raw: string) => boolean,
+  name: string, normalize: KeyNamer, names: ReadonlySet<string>, delivers?: KeyDeliverer,
 ): boolean {
   if (name === " ") return true;
   if (name === "" || name.startsWith(" ") || name.endsWith(" ") || name.includes("  ")) return false;
   if (Array.from(name).length === 1) return normalize(name) === name;
   if (names.has(name)) return true;
-  // an escape sequence no table names (the Alt chord among them): the handler names it `M-` and the
-  // sequence, so the name must begin with `M-` for the handler to name the input back to it; a
-  // front-end says whether that input is one key
+  // an escape sequence no table names: the handler gives the one key a front-end delivers its
+  // name, `M-` and the bytes of the sequence
   if (delivers === undefined) return false;
-  const raw = `\x1b${name.slice(2)}`;
-  return normalize(raw) === name && delivers(raw);
+  return delivers(`\x1b${name.slice(2)}`) === name;
 }
 
-/** t when a front-end delivers RAW as ONE key, with nothing left pending (`isPressKeyName`). */
-export type KeyDeliverer = (raw: string) => boolean;
+/** The name the handler gives to the ONE key a front-end delivers for RAW, undefined when no
+ *  front-end delivers one key with nothing pending (`isPressKeyName`). */
+export type KeyDeliverer = (raw: string) => string | undefined;
 
 /** The names of Emacs under which a level holds keys that the handler names otherwise. Read by own
  *  property only: `constructor` and `__proto__` are no spellings. */
 const SECOND_SPELLINGS: Readonly<Record<string, string>> = { RET: "Enter", TAB: "Tab" };
+
+/**
+ * The keys of KEY, each spelled as `isKey` spells it: a space separates two keys, unless the parts
+ * on both sides of it are ONE key (`M-[1 $p`, an escape sequence with an intermediate byte). The
+ * longest run of parts is tried first; undefined when some of KEY is no key.
+ */
+function spelledKeys(key: string, isKey: (candidate: string) => string | undefined): string[] | undefined {
+  const parts = key.split(" ");
+  const spelled: string[] = [];
+  let start = 0;
+  while (start < parts.length) {
+    let name: string | undefined;
+    for (let end = parts.length; end > start; end--) {
+      name = isKey(parts.slice(start, end).join(" "));
+      if (name !== undefined) { start = end; break; }
+    }
+    if (name === undefined) return undefined;
+    spelled.push(name);
+  }
+  return spelled;
+}
 
 /**
  * The ONE name of a key on a help page (#448; RFC-054, R6): the name the key handler gives to the
@@ -223,33 +244,28 @@ const SECOND_SPELLINGS: Readonly<Record<string, string>> = { RET: "Enter", TAB: 
  *
  * KEY is a key as a level holds it, or a sequence of keys separated by one space. Each key of it
  * is named: `Enter`, `Tab`, `C-a`, `M-x` and the other names of the handler keep theirs; `RET` is
- * `Enter` and `TAB` is `Tab`; a name in angle brackets (`<Tab>`) is the name in them; an escape
- * sequence no table names is recognized through the tokenizers (`isPressKeyName`), alone and as a
- * key of a sequence; the space
+ * `Enter` and `TAB` is `Tab`; a name in angle brackets (`<Tab>`) is the name in them; the space
  * bar alone, which the handler asks by one space, is `SPC`, the name it has in a sequence; `SPC`
- * in a sequence keeps its name. `gt` (two keys spelled as one) and a key that is no key (empty, a
- * space at an end, two spaces beside each other: `M- `, the Alt chord of Escape and the space bar,
- * among them) answer undefined. `C-i` is a name of its own: the byte of `Tab`, bound under that
- * name in the sources. `constructor` and `__proto__` are no spellings: they are no names.
+ * in a sequence keeps its name; an escape sequence no table names is recognized through the
+ * tokenizers (`isPressKeyName`), alone, in brackets and as a key of a sequence; a key that holds
+ * a space inside it is one key (`spelledKeys`). `gt` (two keys spelled as one) and a key that is
+ * no key (empty, a space at an end, two spaces beside each other: `M- `, the Alt chord of Escape
+ * and the space bar, among them) answer undefined. `C-i` is a name of its own: the byte of `Tab`,
+ * bound under that name in the sources. `constructor` and `__proto__` are no spellings: they are
+ * no names.
  */
 export function handlerKeyName(
   key: string, normalize: KeyNamer, names: ReadonlySet<string>, delivers?: KeyDeliverer,
 ): string | undefined {
   if (key === " ") return "SPC";
-  // a key that holds a space inside it (an escape sequence with an intermediate byte, `M-[1 $p`)
-  // is ONE key: it is recognized whole before a space of it is read as the separator of a sequence
-  if (isPressKeyName(key, normalize, names, delivers)) return key;
-  const spelled: string[] = [];
-  for (const part of key.split(" ")) {
-    const bare = part.length > 2 && part.startsWith("<") && part.endsWith(">") ? part.slice(1, -1) : undefined;
-    const named = (candidate: string | undefined): string | undefined =>
-      candidate !== undefined && isPressKeyName(candidate, normalize, names, delivers) ? candidate : undefined;
-    const aliased = Object.hasOwn(SECOND_SPELLINGS, part) ? SECOND_SPELLINGS[part] : undefined;
-    const name = part === "SPC" ? part : aliased ?? named(part) ?? named(bare);
-    if (name === undefined) return undefined;
-    spelled.push(name);
-  }
-  return spelled.join(" ");
+  const isKey = (candidate: string): string | undefined => {
+    const bare = candidate.length > 2 && candidate.startsWith("<") && candidate.endsWith(">") ? candidate.slice(1, -1) : undefined;
+    const aliased = Object.hasOwn(SECOND_SPELLINGS, candidate) ? SECOND_SPELLINGS[candidate] : undefined;
+    const own = (name: string | undefined): string | undefined =>
+      name !== undefined && isPressKeyName(name, normalize, names, delivers) ? name : undefined;
+    return candidate === "SPC" ? candidate : aliased ?? own(candidate) ?? own(bare);
+  };
+  return spelledKeys(key, isKey)?.join(" ");
 }
 
 export interface KeyBindingCandidate {

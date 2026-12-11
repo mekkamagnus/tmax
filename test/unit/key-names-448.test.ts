@@ -184,6 +184,8 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       // an escape sequence no table names: the tokenizer of the terminal delivers it as one key, and the
       // handler names it `M-` and the sequence (the last holds a space inside it: an intermediate byte)
       "M-[99~", "M-é", "M-OZ", "M-[1 $p", "M-[[",
+      // sequences the table of the client names and the tokenizer of the terminal delivers whole
+      "M-[H", "M-OH", "M-OP",
       // the names of Emacs of the control bytes the handler names otherwise: bound under them in the sources
       "C-h", "C-i", "C-m"];
     const no = ["RET", "TAB", "SPC", "<Tab>", "<Enter>", "<SPC>", "gt", "gT", "C-1", "M-ab", "Ctrl", "S-x", "Enter ", " Ret", "\r", "\t", "\x1b", "\x7f", "", "SPC h f", "a b",
@@ -193,6 +195,8 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       "M- ", "M-  x", "SPC M- ",
       // an escape sequence the tokenizers cut into several keys is no name
       "M-foo", "M-[1 ",
+      // the bytes of a sequence a tokenizer delivers under another name: `ESC [ A` reaches the handler as `Up`
+      "M-[A", "M-[B", "M-[5~", "M-[6~", "M-[Z",
       // the properties every object has are no spellings of a key
       "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString",
       "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "RET constructor", "constructor x"];
@@ -253,16 +257,19 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     ed = await open("fundamental");
     const same = ["Enter", "Tab", "Escape", "S-TAB", "Up", "C-a", "M-x", "a", "SPC", "SPC h f", "g t", "é"];
     expect(same.filter((key) => nameOf(ed, key) !== key)).toEqual([]);
-    // an escape sequence no table names is recognized whole: alone, in brackets, and as a key of a sequence
-    for (const key of ["M-[99~", "M-é", "M-OZ", "M-[1 $p", "M-é x", "SPC M-[99~"]) expect(nameOf(ed, key), key).toBe(key);
+    // an escape sequence no table names is recognized whole: alone, in brackets, and as a key of a sequence;
+    // a key that holds a space inside it is one key there too
+    for (const key of ["M-[99~", "M-é", "M-OZ", "M-[1 $p", "M-é x", "SPC M-[99~", "M-[1 $p x", "SPC M-[1 $p", "SPC M-[1 $p x"]) expect(nameOf(ed, key), key).toBe(key);
     expect(nameOf(ed, "<M-é>")).toBe("M-é");
+    expect(nameOf(ed, "<M-[1 $p>")).toBe("M-[1 $p");
+    expect(nameOf(ed, "<M-é> x")).toBe("M-é x");
     const table: Record<string, string> = { RET: "Enter", TAB: "Tab", "<Tab>": "Tab", "<Enter>": "Enter", "<Up>": "Up", " ": "SPC", "RET x": "Enter x", "<Tab> x": "Tab x", "SPC <Tab>": "SPC Tab" };
     for (const [held, named] of Object.entries(table)) expect(nameOf(ed, held), held).toBe(named);
     const none = ["gt", "gT", "SPCX", "<gt>", "<SPC>", "<>", "", " x", "y ", "x  y", "RET gt", "<Tab> gt",
       "M- ", "M-  x", "<M- >", "SPC M- ",
       // the properties every object has are no spellings: alone, and in a sequence
       "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "RET valueOf", "constructor x",
-      "M-foo", "M-foo x"];
+      "M-foo", "M-foo x", "M-[A", "M-[A x"];
     expect(none.filter((key) => nameOf(ed, key) !== null)).toEqual([]);
   });
 
@@ -448,6 +455,14 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(resolve(ed, "M-é")).toEqual(["buffer", "t448-local", "command", "(t448-me)"]);
     expect((await press(ed, calls, ["\u001bé"])).asked).toEqual(["(t448-me)"]);
     expect((await press(ed, calls, ["\u001b[99~"])).asked).toEqual(["(t448-csi)"]);
+    // a binding under a name that holds a space inside it acts, as on main: the lookup asks no beginning of it
+    executeTlisp(ed, `(progn (defun t448-sp () "Bound under a key with a space inside." nil)
+                            (${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "M-[1 $p" "(t448-sp)") t)`);
+    expect(resolve(ed, "M-[1 $p")).toEqual(["buffer", "t448-local", "command", "(t448-sp)"]);
+    expect((await press(ed, calls, ["\u001b[1 $p"])).asked).toEqual(["(t448-sp)"]);
+    expect(rows(modePage(ed)).filter((row) => row.key === "M-[1 $p").map((row) => row.rest.split(/\s{2,}/)[0])).toEqual(["[t448-sp]"]);
+    // the cut `M-[1` is no beginning: it is on no row and among the keys of no list
+    expect((ev(ed, `(${K}/keymap-all-keys)`) as string[]).filter((key) => key === "M-[1" || key === "M-[1 $p")).toEqual(["M-[1 $p"]);
     // g then t reaches the binding of `g t` of the state (tab-next), never the binding held under `gt`
     expect((await press(ed, calls, ["g", "t"])).asked).toEqual(["(tab-next)"]);
     expect(calls.filter((command) => /^\(t448-(ret|tab|ang|gt|ci)\)$/.test(command))).toEqual([]);
