@@ -291,7 +291,8 @@ element is given as it is, with all it holds, and the elements after it are not 
 that is empty, nil or the empty list, is passed over; one that is not a list makes an error. KEY is
 compared with equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a
 symbol to the one written the same, and nil is not equal to the empty list. Any two functions written in
-T-Lisp are equal to equal, whatever their text. ALIST must be a list: nil is not one."
+T-Lisp are equal to equal, whatever their text. Two hashmaps are equal when they hold the same entries in
+the same order. ALIST must be a list: nil is not one. It takes two arguments exactly."
   (if (atom alist)
       (error "assoc requires a key and a list")
       (let ((index 0)
@@ -320,7 +321,9 @@ error of a function of T-Lisp. LIST must be a list: nil is not one."
 to X is left out. Each element of the new list is the element of LIST itself; a list among them is not
 copied. X is compared with equal: a list is equal to a list that holds the same values at every depth, 1
 to 1.0, a string or a symbol to the one written the same, and nil is not equal to the empty list. Any two
-functions written in T-Lisp are equal to equal, whatever their text. LIST must be a list: nil is not one."
+functions written in T-Lisp are equal to equal, whatever their text. Two hashmaps are equal when they
+hold the same entries in the same order. LIST must be a list: nil is not one. It takes two arguments
+exactly."
   (if (atom list)
       (error "remove requires an item and a list")
       (filter (lambda (element) (not (equal element x))) list)))
@@ -330,7 +333,8 @@ functions written in T-Lisp are equal to equal, whatever their text. LIST must b
 none. The first element is at place 0. X is compared with equal: a list is equal to a list that holds
 the same values at every depth, 1 to 1.0, a string or a symbol to the one written the same, and nil is
 not equal to the empty list. Any two functions written in T-Lisp are equal to equal, whatever their text.
-LIST must be a list: nil is not one."
+Two hashmaps are equal when they hold the same entries in the same order. LIST must be a list: nil is not
+one. It takes two arguments exactly."
   (if (atom list)
       (error "position requires an item and a list")
       (let ((index 0)
@@ -346,14 +350,15 @@ LIST must be a list: nil is not one."
   "Give the number of the elements of LIST that are equal to X: 0 when there is none. X is compared with
 equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a
 symbol to the one written the same, and nil is not equal to the empty list. Any two functions written in
-T-Lisp are equal to equal, whatever their text. LIST must be a list: nil is not one."
+T-Lisp are equal to equal, whatever their text. Two hashmaps are equal when they hold the same entries in
+the same order. LIST must be a list: nil is not one. It takes two arguments exactly."
   (if (atom list)
       (error "count requires an item and a list")
       (length (filter (lambda (element) (equal element x)) list))))
 
 (defun copy-list (list)
   "Give a new list with the elements of LIST in their order. Each element is the element of LIST itself; a
-list among them is not copied. LIST must be a list: nil is not one."
+list among them is not copied. LIST must be a list: nil is not one. It takes one argument exactly."
   (if (atom list)
       (error "copy-list requires a list")
       (append list '())))
