@@ -3,8 +3,8 @@
  * @description SPEC-437: the twelve idioms of SPEC-054. `reduce` is a function written in T-Lisp and the
  * other eleven are macros written in T-Lisp, all in the library file of SPEC-434, so both profiles have
  * them: a module, the global scope and a script reach them without `require-module`. The rows read an
- * interpreter of the standalone profile in process; S-24 runs the real entry point (src/tlisp/cli.ts) in
- * a child process, with a private TMPDIR, a private HOME and a private socket; S-25 reads an Editor.
+ * interpreter of the standalone profile in process; S-23 runs the real entry point (src/tlisp/cli.ts) in
+ * a child process, with a private TMPDIR, a private HOME and a private socket; S-26 reads an Editor.
  * The list of the callables of the editor is `test/unit/command-docstrings-429.test.ts` (S-3, S-4), the
  * macro values of the editor are `test/unit/macro-page-428.test.ts` (S-4), and the names the library
  * binds are `test/unit/tlisp-library-434.test.ts` (S-16a).
@@ -173,6 +173,7 @@ describe("SPEC-437 S-3 to S-6: push and pop", () => {
     [R`(progn (push (progn (defvar zz437-late (list)) 1) zz437-late) zz437-late)`, [1]], // the place is read after the item made it a variable
     [R`(progn (defvar zz437-stack nil) (push 1 zz437-stack) (push 2 zz437-stack))`, [2, 1]], // a variable of the global scope
     [R`(let ((s nil)) (push (list 1 2) s))`, [[1, 2]]],
+    [R`(let ((s nil)) (list (push "a" s) (push 'sym s) (push nil s) (push :key s) (push (list 1) s)))`, [["a"], ["sym", "a"], [null, "sym", "a"], [":key", null, "sym", "a"], [[1], ":key", null, "sym", "a"]]], // a string, a symbol, nil, a keyword, a list
     [R`(let ((s nil)) (dotimes (i 3) (push i s)) s)`, [2, 1, 0]],
   ]);
 
@@ -197,6 +198,7 @@ describe("SPEC-437 S-3 to S-6: push and pop", () => {
     [R`(let ((s (list))) (pop s))`, null],
     [R`(let ((s (list))) (pop s) s)`, []],
     [R`(let ((s (list (list 1)))) (car (pop s)))`, 1],
+    [R`(let ((s '(1 2 3))) (reduce (lambda (a b) (cons b a)) (list) (list (pop s))))`, [1]], // reduce over what pop gives
     [R`(progn (defvar zz437-queue '(7 8)) (list (pop zz437-queue) zz437-queue))`, [7, [8]]],
   ]);
 
@@ -291,7 +293,7 @@ describe("SPEC-437 S-11, S-12: ecase", () => {
     [R`(ecase 1.0 (1 'one) (2 'two))`, "one"],
     [R`(ecase 2 (1 'a) (2 'first) (2 'second))`, "first"],
     [R`(ecase 2 (1 'a) (2))`, null],
-    [R`(case 9 ((1 2) 'a))`, null],
+    [R`(case 1 ((1) (ecase 2 (2 'two))))`, "two"], // ecase in the body of a clause of case
   ]);
 
   errors("S-12 the errors of ecase: no clause holds KEY (the error names KEY and the keys), a clause of t or otherwise, a clause that is not a list, no argument at all", [
@@ -340,6 +342,8 @@ describe("SPEC-437 S-13, S-14: dotimes", () => {
   errors("S-14 the errors of dotimes: a COUNT that is not a number, a first argument that is not the list (VAR COUNT [RESULT]), and no argument at all", [
     [R`(dotimes (i "a") 'x)`, "< requires numeric arguments"],
     [R`(dotimes (i nil) 'x)`, "< requires numeric arguments"],
+    [R`(dotimes (i 'a) 'x)`, "< requires numeric arguments"],
+    [R`(dotimes (i (list 1)) 'x)`, "< requires numeric arguments"],
     [R`(eval '(dotimes (i)))`, '"dotimes takes the list (VAR COUNT [RESULT]) and a body"'],
     [R`(eval '(dotimes (i 1 2 3)))`, '"dotimes takes the list (VAR COUNT [RESULT]) and a body"'],
     [R`(eval '(dotimes i))`, '"dotimes takes the list (VAR COUNT [RESULT]) and a body"'],
@@ -360,7 +364,8 @@ describe("SPEC-437 S-15 to S-17: labels and flet", () => {
     [R`(labels ((f () 'outer)) (labels ((g () (f))) (g)))`, "outer"],
     [R`(labels () 1)`, 1], // no binding
     [R`(labels ((zz437-f () 1)))`, null], // no expression in the BODY
-    [R`(labels ((zz437-f (x))))`, null], // no expression in a function
+    [R`(labels ((zz437-f (x))) (zz437-f 1))`, null], // no expression in a function: called, it gives nil
+    [R`(labels ((f () '(1 2 3))) (reduce '+ 0 (f)))`, 6], // reduce over what a function of labels gives
     [R`(labels ((f (a &rest b) b)) (list (f 1 2) (f 1)))`, [[2], []]],
     [R`(labels ((f (a &optional (b 7)) (list a b))) (list (f 1) (f 1 2)))`, [[1, 7], [1, 2]]],
     [R`(labels ((f (x) (+ x 1))) (list (f 1) (funcall f 2) (apply f (list 3))))`, [2, 3, 4]], // the NAME is the function
@@ -375,6 +380,7 @@ describe("SPEC-437 S-15 to S-17: labels and flet", () => {
     [R`(let ((k 0)) (flet ((f () (setq k (+ k 1)))) (f) (f)) k)`, 2],
     [R`(flet () 1)`, 1],
     [R`(flet ((zz437-f () 1)))`, null],
+    [R`(flet ((zz437-f (x))) (zz437-f 1))`, null], // no expression in a function: called, it gives nil
     [R`(flet ((f (a &rest b) b)) (list (f 1 2) (f 1)))`, [[2], []]],
     [R`(flet ((f (a &optional (b 7)) (list a b))) (list (f 1) (f 1 2)))`, [[1, 7], [1, 2]]],
     [R`(flet ((f (x) (+ x 1))) (list (f 1) (funcall f 2) (apply f (list 3))))`, [2, 3, 4]],
@@ -460,8 +466,9 @@ describe("SPEC-437 S-20, S-21: the expansions", () => {
 
   test("S-21 a macro is run again at each execution of its call (two calls of incf take four symbols of gensym), and the symbols of gensym of an expansion take nothing of the names of the body that are bound around the call", () => {
     const { interpreter } = standalone();
-    // a macro call runs its macro again at each execution: each call of incf takes two symbols of gensym
-    expect(value(standalone().interpreter, R`(list (symbol-name (gensym)) (progn (defvar zz437-count 0) (incf zz437-count) (incf zz437-count) nil) (symbol-name (gensym)))`)).toEqual(["#:G1", null, "#:G6"]);
+    // a macro call runs its macro again at each execution: ONE call site of incf, executed twice, takes four
+    // symbols of gensym, so the next symbol is the sixth (a kept expansion would take two)
+    expect(value(standalone().interpreter, R`(list (symbol-name (gensym)) (progn (defvar zz437-count 0) (defun zz437-tick () (incf zz437-count)) (zz437-tick) (zz437-tick) nil) (symbol-name (gensym)))`)).toEqual(["#:G1", null, "#:G6"]);
     // the names of the variables of the macros themselves, bound in the body around a call: nothing is captured
     for (const [expression, expected] of [
       [R`(let ((item 3) (place (list 4))) (list (push item place) place))`, [[3, 4], [3, 4]]],
@@ -489,6 +496,17 @@ describe("SPEC-437 S-20, S-21: the expansions", () => {
     expect(value(interpreter, IN_A_MODULE)).toEqual([6, [1], 6, "three", "six", 3, true, 12, 7, 10, 10]);
   });
 });
+
+  test("S-21 a definition of the user in the global scope hides a name of the library in that interpreter, and in no other", () => {
+    for (const name of TWELVE) {
+      const { interpreter } = standalone();
+      interpreter.execute(`(defvar ${name} 7)`);
+      expect({ name, value: value(interpreter, name) }).toEqual({ name, value: 7 });
+      // the name is a number now: a call of it is refused, and a fresh interpreter has the name of the library
+      expect({ name, error: errorOf(interpreter, `(${name})`) }).toEqual({ name, error: "Cannot call non-function: number" });
+      expect({ name, other: value(standalone().interpreter, "(reduce '+ 0 '(1))") }).toEqual({ name, other: 1 });
+    }
+  });
 
 describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asynchronous path, the docstrings", () => {
   test("S-22 the twelve names are bound in the environment of the builtins and in no other: the eleven macros are macro values with their docstring, reduce is a function; none is a special form, and the loading adds no name to the global environment (the parameters are the next test)", () => {
@@ -646,7 +664,8 @@ describe("SPEC-437 S-26: the editor", () => {
         expect({ name, kind: (data as { kind?: string })?.kind, text: (data as { text?: string })?.text === docstring.trimEnd() }).toEqual({ name, kind: "macro", text: true });
       }
       const reduce = ev(editor, `(hashmap-get (describe-function-data "reduce") "docstring")`);
-      expect(typeof reduce === "string" && reduce.startsWith("Give INITIAL folded by FUNCTION over LIST")).toBe(true);
+      const reduceDocstring = (editor.getInterpreter().builtinsEnv.bindings.get("reduce") as unknown as { docstring: string }).docstring;
+      expect({ whole: String(reduce).trimEnd() === reduceDocstring.trimEnd() }).toEqual({ whole: true });
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
@@ -667,7 +686,7 @@ describe("SPEC-437 S-26: the editor", () => {
   });
 });
 
-describe("SPEC-437 S-27, S-28: the manual and the build", () => {
+describe("SPEC-437 S-27 to S-29: the manual, the build and the records of SPEC-054", () => {
   test("S-27 the manual has a section Idioms with the twelve entries, tlisp.info has them, and the section holds no line with the word defun", () => {
     const manual = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const at = manual.indexOf("@section Idioms");
@@ -691,7 +710,9 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
       /@code\{\(case 1 \(1\.0 'float\)\)\} gives\s+@code\{nil\}; here the comparison is @code\{equal\}/,
       /Its\s+@code\{dotimes\} takes an integer only and signals a type error for\s+@code\{2\.5\}/,
       /A source of this\s+dialect reads @code\{\(cons 1 nil\)\} as an error/,
-      /whether @code\{\(cons 1 nil\)\} makes a\s+list are built and not\s+decided\./,
+      /whether @code\{\(cons 1 nil\)\} makes a\s+list, which is not built\./,
+      /Stated by the issue that built the twelve and still for the user to\s+decide/,
+      /Chosen by the\s+row and not decided/,
       /The place of @code\{push\}, @code\{pop\}, @code\{incf\} and @code\{decf\} is a\s+variable alone/,
       /[Ii]ts\s+@code\{ecase\} reads a clause of\s+@code\{t\} as the key @code\{t\}/,
       /The expansions call @code\{null\}, @code\{cons\}, @code\{list\},\s+@code\{equal\}, @code\{<\}, @code\{\+\} and @code\{-\} by name/,
