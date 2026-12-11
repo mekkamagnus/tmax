@@ -1,5 +1,4 @@
-# #393 (piece 1a): 454 -> 456 — buffer-set-fixed-lines / buffer-fixed-lines (a half-fixed
-# buffer: the lines above a line keep their text; ADR-0334).
+# #393: 460 -> 464 — fixed lines (ADR-0334), form completeness and top-level form at point.
 # #375 (grading round 3): 448 -> 450 — buffer-id + buffer-id-name (the identity of a
 # buffer: the buffer q returns to is a buffer, not whichever buffer has its name).
 # Refrozen 432->433 (issue #318 landing rebase): +confirmation-token-revoke (the
@@ -95,6 +94,7 @@ buffer-sexp-before-point
 buffer-switch
 buffer-switch-silent
 buffer-text
+buffer-top-level-form-at-point
 cache-get
 cache-load
 cache-save
@@ -436,6 +436,7 @@ syntax-tokenize-line
 terminal-height-get
 terminal-width-get
 text-object-region
+tlisp-form-complete-p
 tmax-mcp-bridge-path
 tmax-root
 ts-capitalize-word

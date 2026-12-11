@@ -14,9 +14,9 @@
  * editor state — e.g. `(set-buffer-filename "/tmp/x")` — actually changes
  * state observable by the next M-x / :w, identically to `tmax -e`.
  *
- * Two primitives:
+ * Evaluation and reader primitives:
  *
- *  - `editor-eval-tlisp` (form) → hashmap { ok, value, error }.
+ *  - `editor-eval-tlisp` (form [filename]) → hashmap { ok, value, error, [diagnostic] }.
  *    Evaluates FORM (a string) in the live interpreter. Returns a structured
  *    hashmap rather than throwing so the T-Lisp caller can branch cleanly on
  *    success vs error without try/catch. The value is rendered with the same
@@ -31,6 +31,8 @@
  *    of what to do with the text (evaluate it, echo it, …) is T-Lisp.
  */
 
+import { UNNAMED_STRING } from "../../tlisp/source-identity.ts";
+import { TLispParser } from "../../tlisp/parser.ts";
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createString, createNumber, createBoolean, createNil, createHashmap } from "../../tlisp/values.ts";
 import { valueToString } from "../../tlisp/values.ts";
@@ -51,7 +53,7 @@ import { createValidationError, type EvalError, AppError } from "../../error/typ
  */
 export interface EvalPrimitiveDeps {
   access: EditorModelAccess;
-  evalTlisp?: (expr: string) => Either<EvalError, TLispValue>;
+  evalTlisp?: (expr: string, filename?: string) => Either<EvalError, TLispValue>;
 }
 
 /**
@@ -68,16 +70,57 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
     runModel(deps.access, readModelField("currentBuffer")) ?? null;
   const api = new Map<string, TLispFunctionImpl>();
 
-  // (editor-eval-tlisp form) → hashmap { ok value error }
+  api.set("tlisp-form-complete-p", (args) => {
+    const count = validateArgsCount(args, 1, "tlisp-form-complete-p");
+    if (Either.isLeft(count)) return count;
+    const type = validateArgType(args[0]!, "string", 0, "tlisp-form-complete-p");
+    if (Either.isLeft(type)) return type;
+    const source = args[0]!.value as string;
+    const read = new TLispParser().parseProgram(source);
+    if (Either.isRight(read)) return Either.right(read.right.length ? createBoolean(true) : createNil());
+    // A malformed but finished expression must be submitted to show its error.
+    const error = read.left;
+    const unfinished = error.endOfInput || error.span?.start.offset === source.length
+      || (error.code === "TL0002" && error.span && source[error.span.start.offset] === '"');
+    return Either.right(unfinished ? createNil() : createBoolean(true));
+  });
+
+  api.set("buffer-top-level-form-at-point", (args) => {
+    const count = validateArgsCount(args, 0, "buffer-top-level-form-at-point");
+    if (Either.isLeft(count)) return count;
+    const content = getCurrentBuffer()?.getContent();
+    const source = content && Either.isRight(content) ? content.right : "";
+    const read = new TLispParser().parseProgram(source);
+    const failure = (message: string) => Either.right(createHashmap([
+      ["ok", createBoolean(false)], ["error", createString(message)],
+    ]));
+    if (Either.isLeft(read)) return failure(read.left.message);
+    const line = getCursorLine();
+    const column = getCursorColumn();
+    const form = read.right.find(({ span: { end } }) =>
+      end.line > line || (end.line === line && end.column > column));
+    if (!form) return failure("no-top-level-form-at-point");
+    const { start, end } = form.span;
+    const text = source.slice(start.offset, end.offset);
+    return Either.right(createHashmap([
+      ["ok", createBoolean(true)], ["text", createString(text)],
+      ["start-line", createNumber(start.line)], ["start-column", createNumber(start.column)],
+      ["end-line", createNumber(end.line)], ["end-column", createNumber(end.column)],
+      // Preserve source coordinates without executing any preceding forms.
+      ["source", createString("\n".repeat(start.line) + " ".repeat(start.column) + text)],
+    ]));
+  });
+
+  // (editor-eval-tlisp form [filename]) → hashmap { ok value error [diagnostic] }
   //
   // Evaluates FORM (a string) against the live interpreter. Always returns
   // Either.right (a hashmap); argument/runtime errors at the primitive layer
   // become Either.left. Eval errors are reported through the hashmap's "error"
   // field so the T-Lisp accept function can branch without try/catch.
   api.set("editor-eval-tlisp", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    const argsValidation = validateArgsCount(args, 1, "editor-eval-tlisp");
-    if (Either.isLeft(argsValidation)) {
-      return Either.left(argsValidation.left);
+    if (args.length < 1 || args.length > 2) {
+      return Either.left(createValidationError("ConstraintViolation",
+        "editor-eval-tlisp requires a form and an optional filename", "args", args.length, "1-2 args"));
     }
 
     const formArg = args[0]!;
@@ -87,6 +130,11 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
     }
 
     const code = formArg.value as string;
+    if (args[1] && args[1].type !== "nil") {
+      const fileType = validateArgType(args[1], "string", 1, "editor-eval-tlisp");
+      if (Either.isLeft(fileType)) return fileType;
+    }
+    const filename = args[1]?.type === "string" ? args[1].value as string : undefined;
 
     // No interpreter wired (e.g. some test contexts). Report as an eval error
     // rather than crashing so the T-Lisp layer still gets a structured reply.
@@ -97,13 +145,14 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
           ["ok", createBoolean(false)],
           ["value", createNil()],
           ["error", createString("editor-eval-tlisp: interpreter not available")],
+          ["diagnostic", createNil()],
         ]),
       );
     }
 
     let result: Either<EvalError, TLispValue>;
     try {
-      result = evalFn(code);
+      result = evalFn(code, filename);
     } catch (error) {
       // Defensive: evalTlisp should return Either, never throw for a normal
       // eval error. If it does throw (e.g. EDITOR_QUIT_SIGNAL propagation),
@@ -114,6 +163,7 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
           ["ok", createBoolean(false)],
           ["value", createNil()],
           ["error", createString(message)],
+          ["diagnostic", createNil()],
         ]),
       );
     }
@@ -124,11 +174,22 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
       const message = (err && typeof err.message === "string" && err.message.length > 0)
         ? err.message
         : "T-Lisp evaluation error";
+      const diagnostic = err.diagnostic;
+      const span = diagnostic?.primarySpan;
+      const location = span?.source?.identity.location ?? filename;
+      const file = location && location !== UNNAMED_STRING ? location : undefined;
+      const detail = diagnostic ? createHashmap([
+        ["code", createString(diagnostic.code)], ["message", createString(diagnostic.message)],
+        ["file", file ? createString(file) : createNil()],
+        ["line", file && span ? createNumber(span.start.line + 1) : createNil()],
+        ["column", file && span ? createNumber(span.start.column + 1) : createNil()],
+      ]) : createNil();
       return Either.right(
         createHashmap([
           ["ok", createBoolean(false)],
           ["value", createNil()],
           ["error", createString(message)],
+          ["diagnostic", detail],
         ]),
       );
     }

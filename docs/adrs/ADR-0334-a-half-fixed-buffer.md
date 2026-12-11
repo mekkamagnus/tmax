@@ -108,9 +108,11 @@ What is NOT decided here:
   of its prompt);
 - what a key that is refused shows: the mode's;
 - undo. Undo puts back the buffer object of before, with the number it had
-  then. A mode that raises the number over time (the REPL, after each
-  value) clears the undo history when it does, or an old state would come
-  back with a smaller number.
+  then. A prompt may also protect a prefix of the first editable line.
+  Edits of that draft share a prefix object and an undo history keyed by
+  that object. Submitting a form starts a fresh history for the next
+  prompt. Undo in the REPL cannot restore a previous transcript or
+  consume the file’s undo history.
 
 ## Consequences
 

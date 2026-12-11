@@ -269,12 +269,12 @@ describe("#399 door 1 — the real TUI client, the bytes of a terminal", () => {
 describe("#399 door 2 — the decoder: every byte, the sequences, and a second implementation of the rule", () => {
   /**
    * What a byte is as ONE key, written here by hand — the rule of the decoder that was
-   * there before this change (Enter and Backspace by their bytes). The expected values of
+   * updated for #393 (Return and Ctrl-J are distinct). The expected values of
    * this door come from this function and from the tables below, never from the decoder
    * that is under test.
    */
   const standalone = (char: string): string[] =>
-    char === "\r" || char === "\n" ? ["\n"] : char === "\b" || char === "\x7f" ? ["\x7f"] : [char];
+    char === "\n" ? ["C-j"] : char === "\r" ? ["\n"] : char === "\b" || char === "\x7f" ? ["\x7f"] : [char];
   const chars = (text: string): string[] => Array.from(text).flatMap(standalone);
 
   /** The table of the decoder, by hand: every sequence it knows and the key it makes. */

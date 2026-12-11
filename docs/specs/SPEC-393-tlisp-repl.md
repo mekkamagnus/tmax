@@ -113,7 +113,7 @@ the mode cannot take those keys away.
 
 ### P1-2. Is this text a complete form?
 
-T-Lisp has no access to its own reader.
+Use the same reader as the live interpreter. An unfinished form needs more input, while a complete invalid form should produce a diagnostic.
 
 - `(tlisp-form-complete-p TEXT)` is `t` when TEXT holds a complete
   top-level form, and `nil` when it does not: the text stops in the middle
@@ -138,8 +138,8 @@ several lines.
 
 ### P1-4. What an error says about its source
 
-`editor-eval-tlisp` returns `{ok, value, error}` today; the error is the
-message alone. The interpreter's error carries more (RFC-043, phase 1).
+`editor-eval-tlisp` keeps the original `{ok, value, error}` fields.
+The interpreter also supplies diagnostic information (RFC-043, phase 1).
 
 - On an error the hashmap has `"diagnostic"`: nil when the error carries
   none, or `{code, message, file, line, column}`; `file`, `line` and
@@ -200,11 +200,14 @@ mode are bound, how the buffer is left and the frame goes back to the
 buffer the user came from.
 
 - **The buffer** `*tlisp-repl*` is created at the first call, with its
-  major mode `tlisp-repl`. A second call returns to the buffer that exists.
-- **The prompt line** is the last line of the buffer: `TLISP> ` and what
-  the user types after it. The lines above it — the forms and their values
-  — are the fixed lines of the buffer (P1-1). Only the function that
-  prints moves that line down.
+  major mode `tlisp-repl-mode`. A second call returns to the buffer that exists.
+- **The prompt** begins on the first line after the fixed transcript.
+  The whole draft following `TLISP> ` stays editable across lines. The
+  optional column count in `(buffer-set-fixed-lines count name columns)`
+  protects the prompt prefix too. Each prompt has its own undo history.
+  This keeps undo from crossing into a submitted form or the previous file.
+- **Terminal input** distinguishes Return (CR) from Ctrl-J (LF). In modes
+  without a Ctrl-J binding, LF retains the usual newline behaviour.
 - **The evaluation** goes through `editor-eval-tlisp`: the same interpreter
   as `tmax -e` and the daemon's `eval`.
 - **The state of the mode** — the list of the forms typed, where one is in
@@ -247,8 +250,10 @@ buffer the user came from.
 
 `SPC l l` (K7) in any buffer: the top-level form at the cursor (P1-3) is
 evaluated through `editor-eval-tlisp`; the form, its value or its error is
-printed in `*tlisp-repl*` (made if it does not exist); the frame stays in
-the file.
+printed above the current draft in `*tlisp-repl*` (created on demand).
+The frame stays in the file at the original cursor position. Evaluation
+uses the optional filename argument of `editor-eval-tlisp` and the reader’s
+`source` field, which preserves the original line and column with whitespace.
 
 - [ ] C10. A `defun` in a file buffer, the key, then the command runs with
       the new definition. `*tlisp-repl*` shows the form and its value; the

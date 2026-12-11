@@ -27,6 +27,8 @@ import type {
  *    Either-returning buffer semantics.
  */
 export interface TextBuffer {
+  /** Shared by edits of one protected prompt. A new prompt starts fresh undo history. */
+  readonly fixedPrefix?: { readonly columns: number };
   /** Get the entire buffer content. */
   getContent(): Either<BufferError, string>;
 
@@ -65,9 +67,10 @@ export interface TextBuffer {
    * COUNT is a whole number from 0 to the number of lines of the buffer; any
    * other is an error and this buffer is not changed.
    * @param count - The number of fixed lines
+   * @param columns - Also protect this prefix of the following line, if supplied.
    * @returns The buffer with that many fixed lines
    */
-  withFixedLines(count: number): Either<BufferError, TextBuffer>;
+  withFixedLines(count: number, columns?: number): Either<BufferError, TextBuffer>;
 }
 
 /**

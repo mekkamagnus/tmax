@@ -174,7 +174,7 @@ export function resolveDocsTmaxDir(fromDir: string): string {
 export type { KeyMapping } from "./key-resolution.ts";
 export { resolveMapping } from "./key-resolution.ts";
 import type { KeyMapping } from "./key-resolution.ts";
-import { keyTableAnswer, keyTableOtherModes, handlerKeyName, isPressKeyName, pressKeyNames } from "./key-resolution.ts";
+import { resolveMapping, keyTableAnswer, keyTableOtherModes, handlerKeyName, isPressKeyName, pressKeyNames } from "./key-resolution.ts";
 import { NAMED_KEY_SEQUENCES, tokenizeTerminalInput as tokenizeTerminalKeys } from "../core/terminal.ts";
 import { ESCAPE_SEQUENCES, tokenizeTerminalInput as tokenizeClientKeys } from "../frontend/render/input.ts";
 import { indentRulesByBuffer } from "./api/indent-ops.ts";
@@ -642,9 +642,9 @@ export class Editor {
       // RFC-043, Phase 1: a callback keeps the owner of the code that started
       // it, and has the origin of a callback.
       reportCallbackError: (error) => editor.reportError(error, { origin: "callback", owner: currentScope()?.owner }),
-      evalTlisp: (expr: string) => {
+      evalTlisp: (expr: string, filename?: string) => {
         try {
-          return editor.interpreter.execute(expr);
+          return editor.interpreter.execute(expr, undefined, filename);
         } catch (e) {
           return Either.left({
             message: e instanceof Error ? e.message : String(e),
@@ -2837,6 +2837,11 @@ export class Editor {
     // Ensure core bindings are loaded before processing keys
     await this.ensureCoreBindingsLoaded();
 
+    // Terminals send CR for Return and LF for Ctrl-J. Preserve the old
+    // newline behaviour wherever Ctrl-J has no dedicated binding.
+    if (key === "C-j" && !resolveMapping(this.getKeyMappings().get(key) ?? [], this.model.mode, this.getCurrentMajorMode())) {
+      key = "\n";
+    }
     const normalizedKey = this.normalizeKey(key);
 
     // Dispatch to mode-specific handlers

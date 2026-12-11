@@ -44,7 +44,7 @@ import { createDeleteOps } from "./api/delete-ops.ts";
 import { createSearchOps } from "./api/search-ops.ts";
 import { createYankOps } from "./api/yank-ops.ts";
 import { createChangeOps } from "./api/change-ops.ts";
-import { createUndoRedoOps } from "./api/undo-redo-ops.ts";
+import { createUndoRedoOps, createUndoRedoDomainState, type UndoRedoDomainState } from "./api/undo-redo-ops.ts";
 import { createCountOps } from "./api/count-ops.ts";
 import { createVisualOps } from "./api/visual-ops.ts";
 import { createFlashOps } from "./api/flash-ops.ts";
@@ -525,8 +525,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         const getModel = (): EditorModel => ctx.access.getModel();
         const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
-        const undoRedoOps = createUndoRedoOps(
-          getModel().session.undoRedo,
+        const opsFor = (state: UndoRedoDomainState) => createUndoRedoOps(
+          state,
           () => getModel().currentBuffer ?? null,
           (buffer) => { ctx.setCurrentBuffer(buffer); },
           () => getModel().cursorPosition.line,
@@ -538,7 +538,24 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           // the question every primitive asks before it changes the text of the current buffer (#341)
           () => isReadOnlyBuffer(getModel().session, getModel().buffers as Map<string, TextBuffer>, getModel().currentBuffer ?? null),
         );
-        return undoRedoOps.api;
+        // Undo restores entire immutable buffers. An editable prompt needs its
+        // own history so undo cannot restore a file or a previous transcript.
+        const ordinary = opsFor(getModel().session.undoRedo).api;
+        const histories = new WeakMap<object, Map<string, TLispFunctionImpl>>();
+        const api = new Map<string, TLispFunctionImpl>();
+        for (const [name, operation] of ordinary) {
+          api.set(name, (args, context) => {
+            const prefix = getModel().currentBuffer?.fixedPrefix;
+            if (!prefix) return operation(args, context);
+            let history = histories.get(prefix);
+            if (!history) {
+              history = opsFor(createUndoRedoDomainState()).api;
+              histories.set(prefix, history);
+            }
+            return history.get(name)!(args, context);
+          });
+        }
+        return api;
       },
     },
 

@@ -64,6 +64,16 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
     return;
   }
 
+  // A major mode may own a special key normally handled by insert mode
+  // itself (for example Enter). Printable input still follows insert-char.
+  if (!isTextKey(key, normalizedKey)) {
+    const mapping = resolveMapping(editor.getKeyMappings().get(normalizedKey) ?? [], "insert", editor.getCurrentMajorMode());
+    if (mapping?.majorMode) {
+      editor.executeCommand(mapping.command);
+      return;
+    }
+  }
+
   // Log Escape key to return to normal mode
   if (normalizedKey === "Escape") {
     handlerLog.info('Returning to normal mode from insert mode', {

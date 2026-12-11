@@ -985,7 +985,7 @@ export function createBufferOps(
     }
   });
 
-  // buffer-set-fixed-lines (count [name]) → number (#393, piece 1a)
+  // buffer-set-fixed-lines (count [name [columns]]) → number (#393, piece 1a)
   //
   // Makes the first COUNT lines of the buffer fixed: no change of text can touch
   // them (the rule is the buffer's own — TextBufferImpl.withFixedLines says it).
@@ -993,8 +993,8 @@ export function createBufferOps(
   // decision of how many lines a mode fixes is the mode's (T-Lisp); this only
   // answers "make it so" and refuses what cannot be. Returns the number set.
   api.set("buffer-set-fixed-lines", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    if (args.length < 1 || args.length > 2) {
-      return Either.left(createValidationError('ConstraintViolation', 'buffer-set-fixed-lines requires 1-2 arguments: count, [name]', 'args', args.length, '1-2 args'));
+    if (args.length < 1 || args.length > 3) {
+      return Either.left(createValidationError('ConstraintViolation', 'buffer-set-fixed-lines requires 1-3 arguments: count, [name, columns]', 'args', args.length, '1-3 args'));
     }
 
     const countArg = args[0]!;
@@ -1004,7 +1004,7 @@ export function createBufferOps(
     const count = countArg.value as number;
 
     // A buffer by name (SPEC-110/SPEC-112, as buffer-set-read-only takes it).
-    if (args.length === 2) {
+    if (args.length >= 2) {
       const nameArg = args[1]!;
       if (nameArg.type !== "string") {
         return Either.left(createValidationError('TypeError', 'buffer-set-fixed-lines requires a buffer name as its second argument', 'name', String(nameArg.value), 'a buffer name'));
@@ -1013,7 +1013,11 @@ export function createBufferOps(
       if (!named) {
         return Either.left(createBufferError('InvalidOperation', `No buffer named ${nameArg.value as string}`));
       }
-      const renamed = named.withFixedLines(count);
+      const columns = args[2];
+      if (columns && columns.type !== "number") {
+        return Either.left(createValidationError('TypeError', 'Expected a fixed prefix length', 'columns', columns.type, 'number'));
+      }
+      const renamed = named.withFixedLines(count, columns?.value as number | undefined);
       if (Either.isLeft(renamed)) {
         return Either.left(createBufferError('InvalidOperation', renamed.left));
       }

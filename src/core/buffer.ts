@@ -169,7 +169,8 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     private readonly fixedLines: number = 0,
     // SPEC-423: the ranges of this buffer, in the order they were set: marked with a face, or
     // declared in a language (piece 2).
-    private readonly ranges: readonly BufferRange[] = []
+    private readonly ranges: readonly BufferRange[] = [],
+    readonly fixedPrefix?: { readonly columns: number },
   ) {}
 
   /** SPEC-423: the ranges of this buffer marked with a face, in the order they were set. */
@@ -184,12 +185,12 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
 
   /** SPEC-423: a new buffer with the text of this one, these ranges with a face, and the ranges in a language it has. */
   withFaces(faces: readonly FaceRange[]): TextBuffer {
-    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, this.fixedLines, [...faces, ...this.getLanguages()]);
+    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, this.fixedLines, [...faces, ...this.getLanguages()], this.fixedPrefix);
   }
 
   /** SPEC-423, piece 2: a new buffer with the text of this one, these ranges in a language, and the ranges with a face it has. */
   withLanguages(languages: readonly LanguageRange[]): TextBuffer {
-    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, this.fixedLines, [...this.getFaces(), ...languages]);
+    return new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, this.fixedLines, [...this.getFaces(), ...languages], this.fixedPrefix);
   }
 
   /**
@@ -291,16 +292,21 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
    * (ADR-0330); it is whole-buffer. This rule is by line, so it is the
    * buffer's own.
    * @param count - A whole number from 0 to the number of lines of the buffer
+   * @param columns - Protect the first columns of the next line, including the preceding line break.
    * @returns The buffer with that many fixed lines, or an error that says why not
    */
-  withFixedLines(count: number): BufferResult<TextBuffer> {
+  withFixedLines(count: number, columns = 0): BufferResult<TextBuffer> {
     if (!Number.isInteger(count) || count < 0) {
       return Either.left(`The number of fixed lines is ${count}: it must be a whole number from 0`);
     }
     if (count > this.lines.length) {
       return Either.left(`The number of fixed lines is ${count}: this buffer has ${this.lines.length} lines`);
     }
-    return Either.right(count === this.fixedLines ? this : new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, count, this.ranges));
+    if (!Number.isInteger(columns) || columns < 0 || columns > (this.lines[count]?.length ?? 0)) {
+      return Either.left("The fixed prefix must fit on the first editable line");
+    }
+    return Either.right(count === this.fixedLines && columns === (this.fixedPrefix?.columns ?? 0) ? this :
+      new TextBufferImpl(this.gapBuffer, this.lines, this.cumulativeLineOffsets, count, this.ranges, columns ? { columns } : undefined));
   }
 
   /**
@@ -316,6 +322,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
    * @returns The offset
    */
   private endOfFixedText(): number {
+    if (this.fixedPrefix) return this.cumulativeLineOffsets[this.fixedLines]! + this.fixedPrefix.columns;
     const last = this.fixedLines - 1;
     return last < 0 ? 0 : this.cumulativeLineOffsets[last]! + this.lines[last]!.length;
   }
@@ -376,7 +383,10 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     // break can go in: it adds lines after the fixed ones, and the last fixed line keeps
     // its text. Asked before anything is built.
     const fixedEnd = this.endOfFixedText();
-    if (this.fixedLines > 0 && text !== "" && offsetResult.right <= fixedEnd
+    if (this.fixedPrefix && text && offsetResult.right < fixedEnd) {
+      return Either.left("Cannot insert into the fixed prefix");
+    }
+    if (!this.fixedPrefix && this.fixedLines > 0 && text !== "" && offsetResult.right <= fixedEnd
       && (offsetResult.right < fixedEnd || !text.startsWith("\n"))) {
       return this.fixedLinesRefusal(`An insert at ${position.line}:${position.column} (${JSON.stringify(text.slice(0, 20))})`);
     }
@@ -417,7 +427,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
         this.rangesMoved({
           startLine: position.line, startCol: askedColumn, endLine: position.line, endCol: askedColumn,
           newLineCount: 1, oldLastLineLength: lineText.length, newLastLineLength: lineText.length,
-        })
+        }), this.fixedPrefix
       ));
     }
 
@@ -458,7 +468,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
       startLine: position.line, startCol: clampedColumn, endLine: position.line, endCol: clampedColumn,
       newLineCount: segments.length, oldLastLineLength: originalLine.length, newLastLineLength: rebuilt[rebuilt.length - 1]!.length,
     });
-    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, this.fixedLines, faces));
+    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, this.fixedLines, faces, this.fixedPrefix));
   }
 
   /**
@@ -495,7 +505,10 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     // changes nothing and is allowed anywhere: its two ends are the same place, or it is
     // given the other way round (the buffer itself makes nothing of that).
     const fixedEnd = this.endOfFixedText();
-    if (this.fixedLines > 0 && startOffsetResult.right < endOffsetResult.right) {
+    if (this.fixedPrefix && startOffsetResult.right < endOffsetResult.right && startOffsetResult.right < fixedEnd) {
+      return Either.left("Cannot delete the fixed prefix");
+    }
+    if (!this.fixedPrefix && this.fixedLines > 0 && startOffsetResult.right < endOffsetResult.right) {
       const low = Math.min(startOffsetResult.right, endOffsetResult.right);
       if (low < fixedEnd || (low === fixedEnd && !this.deletionEndsALine(Math.max(startOffsetResult.right, endOffsetResult.right)))) {
         return this.fixedLinesRefusal(
@@ -529,7 +542,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
         this.rangesMoved({
           startLine: startLineIdx, startCol: startColumn, endLine: startLineIdx, endCol: startColumn,
           newLineCount: 1, oldLastLineLength: startLineText.length, newLastLineLength: startLineText.length,
-        })
+        }), this.fixedPrefix
       ));
     }
 
@@ -564,7 +577,7 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
       startLine: startLineIdx, startCol: startColumn, endLine: endLineIdx, endCol: endColumn,
       newLineCount: 1, oldLastLineLength: endLineText.length, newLastLineLength: rebuilt[0]!.length,
     });
-    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, this.fixedLines, faces));
+    return Either.right(new TextBufferImpl(newGapBuffer.right, newLines, newOffsets, this.fixedLines, faces, this.fixedPrefix));
   }
 
   /**

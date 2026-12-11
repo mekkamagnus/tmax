@@ -156,36 +156,17 @@ export class TLispParser implements TLispParserInterface {
     const forms: ParsedForm[] = [];
 
     while (this.pos < this.tokens.length) {
-      this.skipSemis();
-      if (this.pos >= this.tokens.length) break;
-
+      const first = this.tokens[this.pos]!;
       const exprResult = this.parseExpression();
-      if (Either.isLeft(exprResult)) {
-        return exprResult;
-      }
-      // Re-derive span from the token that started this form
-      const startToken = this.findStartToken(forms.length);
-      if (startToken) {
-        forms.push({ value: exprResult.right, span: startToken.span });
-      } else {
-        forms.push({ value: exprResult.right, span: { start: { line: 0, column: 0, offset: 0 }, end: { line: 0, column: 0, offset: 0 } } });
-      }
+      if (Either.isLeft(exprResult)) return exprResult;
+      const last = this.tokens[this.pos - 1]!;
+      forms.push({
+        value: exprResult.right,
+        span: { ...first.span, end: last.span.end },
+      });
     }
 
     return Either.right(forms);
-  }
-
-  private skipSemis(): void {
-    while (this.pos < this.tokens.length && this.tokens[this.pos]!.text === ")") {
-      // skip stray close parens that would error - actually don't, let parse handle it
-      break;
-    }
-  }
-
-  private findStartToken(formIndex: number): Token | undefined {
-    // Walk back through tokens to find the one that started this form
-    // For simplicity, use the token at current position minus the consumed ones
-    return this.tokens[0]; // simplified: use first token span as fallback
   }
 
   /**
