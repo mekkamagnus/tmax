@@ -205,7 +205,9 @@ export function isPressKeyName(
   if (names.has(name)) return true;
   // an escape sequence no table names: the handler gives the one key a front-end delivers its
   // name, `M-` and the bytes of the sequence
-  if (delivers === undefined) return false;
+  // only such a name can be named back by the handler: the question is asked for every beginning of
+  // every sequence at each press, and this guard keeps the tokenizers from being asked for the others
+  if (delivers === undefined || !name.startsWith("M-")) return false;
   return delivers(`\x1b${name.slice(2)}`) === name;
 }
 

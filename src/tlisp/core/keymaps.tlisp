@@ -536,7 +536,8 @@ ancestor bindings are included; on key collision the INNERMOST level wins."
   "Return sub-bindings for PREFIX as ((full-key command) ...), merged across
 the parent chain (#206 — which-key shows candidates from every level,
 deduped, innermost winning). Intermediate prefixes show as \"..prefix..\".
-The last key of each is spelled as the key handler names it (#448)."
+The last key of each is spelled as the key handler names it (#448); a
+candidate whose last key no press gives a name to is left out."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
     (keymap-merge-bindings
@@ -549,13 +550,18 @@ The last key of each is spelled as the key handler names it (#448)."
       (let ((sub (keymap-walk-prefix pt (string-split prefix " "))))
         (if (hashmapp sub)
           (let ((keys (hashmap-keys sub)))
-            (mapcar (lambda (k)
-                      (let ((v (hashmap-get sub k)))
-                        ;; the last key is spelled as the key handler names it (#448), for the
-                        ;; popup of which-key and its status line
-                        (list (concat prefix " " (or (key-handler-name k) k))
-                              (if (hashmapp v) "..prefix.." v))))
-                    keys))
+            ;; the last key of each candidate is spelled as the key handler names it (#448), for
+            ;; the popup of which-key and its status line; a candidate whose last key no press
+            ;; gives a name to is no candidate, as on every page of the help
+            (filter (lambda (entry) entry)
+                    (mapcar (lambda (k)
+                              (let ((v (hashmap-get sub k))
+                                    (named (key-handler-name k)))
+                                (if named
+                                  (list (concat prefix " " named)
+                                        (if (hashmapp v) "..prefix.." v))
+                                  nil)))
+                            keys)))
           nil))
       nil)))
 

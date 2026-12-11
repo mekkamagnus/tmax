@@ -271,10 +271,13 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       "constructor", "toString", "__proto__", "valueOf", "hasOwnProperty", "RET valueOf", "constructor x",
       "M-foo", "M-foo x", "M-[A", "M-[A x"];
     expect(none.filter((key) => nameOf(ed, key) !== null)).toEqual([]);
-    // the popup of which-key spells the last key of each candidate as the handler names it
+    // the popup of which-key spells the last key of each candidate as the handler names it, and a candidate
+    // whose last key no press gives a name to is no candidate
     executeTlisp(ed, `(${K}/buffer-set-keymap (buffer-current) (${K}/keymap-init "t448-wk"))`);
     executeTlisp(ed, `(${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "C-w RET" "(t448-wk)")`);
-    expect(ev(ed, `(${K}/keymap-prefix-bindings (${K}/buffer-keymap (buffer-current)) "C-w")`)).toEqual([["C-w Enter", "(t448-wk)"]]);
+    executeTlisp(ed, `(${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "C-w gt" "(t448-wk)")`);
+    executeTlisp(ed, `(${K}/keymap-set-key (${K}/buffer-keymap (buffer-current)) "C-w TAB x" "(t448-wk)")`);
+    expect(ev(ed, `(${K}/keymap-prefix-bindings (${K}/buffer-keymap (buffer-current)) "C-w")`)).toEqual([["C-w Enter", "(t448-wk)"], ["C-w Tab", "..prefix.."]]);
   });
 
   test("A4 the one function answers for the name of the handler: nil for a spelling no press gives, the answer of the key for a second spelling", async () => {
@@ -440,7 +443,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     executeTlisp(ed, '(key-bind "Enter" "t448-bare" "normal")');
     expect(str(ed, `(${D}/apropos-text "t448-bare")`).split("\n")[2]).toBe("[t448-bare]  (Enter (normal))");
     // a command the table holds under `(name)`, with its parentheses, gets no key on the page of apropos: the
-    // page matches the bare name only (a limit of main, Open 7 of the spec); it shows no second spelling either
+    // page matches the bare name only (a limit of main); it shows no second spelling either
     expect(str(ed, `(${D}/apropos-text "shell-start")`).split("\n").slice(0, 3).join("|")).toBe("Apropos: shell-start||[shell-start]");
   });
 
