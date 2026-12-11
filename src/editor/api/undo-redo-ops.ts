@@ -35,7 +35,7 @@ export interface HistoryItem {
   preCursorColumn?: number;      // Cursor column immediately before the edit
 }
 
-/** The buffer before its first edit: the text, and where the cursor was when that edit began. */
+/** The first state of a buffer, given by hand (`setInitialBuffer`): the text, and where the cursor was. */
 export interface InitialState {
   buffer: TextBuffer;
   cursorLine?: number;
@@ -49,7 +49,7 @@ export interface InitialState {
 export interface UndoRedoState {
   items: HistoryItem[];         // The edits of this buffer, in the order they were made
   index: number;                // The edit that was made last: the one undo undoes next (-1: before the first edit)
-  initial: InitialState | null; // The buffer before its first edit; null when the history was made without it
+  initial: InitialState | null; // The first state of the buffer given by hand (setInitialBuffer). An edit recorded through undo-begin and undo-commit needs none: each item keeps the state it began from
 }
 
 /** An edit begun by `undo-begin` and not committed yet (#452: the buffer is known by its name). */
@@ -230,8 +230,8 @@ function undo(
 
   // Put back the buffer as it was when the edit began (#452): that state holds what the person
   // made of the buffer before the edit, recorded or not. An item made without it (undo-history-push
-  // alone) puts back the text after the edit before it, or the first state of the buffer. The
-  // cursor goes back to where it was before the edit (the pre-edit cursor of the item).
+  // alone) puts back the text after the edit before it, or the first state of the buffer given by
+  // hand. The cursor goes back to where it was before the edit (the pre-edit cursor of the item).
   history.index--;
   const previous = history.index >= 0 ? history.items[history.index] : undefined;
   const before = undoneItem.before ?? previous?.buffer ?? history.initial?.buffer;
@@ -305,7 +305,7 @@ function redo(
 
   /**
    * Commit an undoable T-Lisp edit when the immutable buffer changed (#452: the edit goes to the
-   * history of the buffer where it began and ended; that buffer keeps its state before its first edit).
+   * history of the buffer where it began and ended, with the state of the buffer when it began).
    */
   api.set("undo-commit", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 1 || args[0]!.type !== 'string') {
@@ -327,10 +327,6 @@ function redo(
       return Either.right(createNil());
     }
     const history = historyOfCurrent();
-    // If this is the first edit of this buffer, keep its state before the edit
-    if (history.items.length === 0 && history.initial === null) {
-      history.initial = { buffer: pending.buffer, cursorLine: pending.cursorLine, cursorColumn: pending.cursorColumn };
-    }
     pushToHistory(
       history,
       args[0]!.value as string,

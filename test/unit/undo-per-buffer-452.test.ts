@@ -176,16 +176,17 @@ describe("SPEC-452 U-1: u puts back the buffer as it was when the edit began", (
 });
 
 describe("SPEC-452 U-1: the cursor after u", () => {
-  test("U-1 the cursor after u is where it was before the edit, not where the edit left it: J on the first line", async () => {
+  test("U-1 the cursor after u is where it was before the edit, not where the edit left it, nor where an edit before it left it: dd on line 2, then J on line 1", async () => {
     const f = await open();
     try {
       const ed = f.editor;
-      executeTlisp(ed, "(progn (cursor-move 0 0) nil)"); // the first cell of the first line
+      await press(ed, "d", "d"); // line 2: the cursor stays on line 2
+      executeTlisp(ed, "(progn (cursor-move 0 0) nil)"); // the first cell of the first line: where the next edit begins
       await press(ed, "J");
       const after = ev(ed, "(list (cursor-line) (cursor-column))");
-      expect({ text: textOf(ed, "a.txt"), after }).toEqual({ text: "a1 a2\na3\n", after: [0, 2] }); // the edit moved the cursor
+      expect({ text: textOf(ed, "a.txt"), after }).toEqual({ text: "a1 a3\n", after: [0, 2] }); // the edit moved the cursor
       await press(ed, "u");
-      expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ text: A, cursor: [0, 0] });
+      expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ text: "a1\na3\n", cursor: [0, 0] });
     } finally { f.dispose(); }
   }, 60_000);
 });
