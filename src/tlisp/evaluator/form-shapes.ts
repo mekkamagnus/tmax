@@ -19,7 +19,8 @@
 import type { TLispValue } from "../types.ts";
 import type { EvalError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
-import { createNil } from "../values.ts";
+import { createNil, createString } from "../values.ts";
+import { copySourceSpan, getReadOnceText } from "../source-metadata.ts";
 
 export type { EvalError };
 
@@ -359,6 +360,23 @@ function isInteractiveForm(value: TLispValue | undefined): boolean {
   return head?.type === "symbol" && head.value === "interactive";
 }
 
+/**
+ * The docstring of a definition, read ONCE (#448; RFC-054, 3.4): a literal of the source keeps the
+ * text the tokenizer read, so that a backslash escaped in its source stays (`C-\\` is `C-\`). Every
+ * other string of the language is unescaped twice, in the tokenizer and again in the parser, and
+ * the sources are written for it. A docstring that is not a literal of the source (made at run
+ * time, or carried from another reader) is the string it is. The form is that of the four forms
+ * that take a docstring: defun and lambda here, defmacro and defvar in the evaluator.
+ */
+export const docstringLiteral = (value: TLispValue): TLispValue => {
+  if (value.type !== "string") return value;
+  const once = getReadOnceText(value);
+  if (once === undefined || once === value.value) return value;
+  const read: TLispValue = createString(once);
+  copySourceSpan(value, read);
+  return read;
+};
+
 /** Parse the common (defun|lambda name? params [docstring] body...) shape. */
 function parseFunctionDef(
   elements: TLispValue[],
@@ -391,7 +409,7 @@ function parseFunctionDef(
     ? idx + 1
     : idx;
   if (docSlot?.type === "string" && elements.length > idx + 1) {
-    docstring = docSlot;
+    docstring = docstringLiteral(docSlot);
   }
   const bodyExprs = elements.slice(tailStart);
   // Detect an optional `(interactive [spec])` marker as the FIRST body form

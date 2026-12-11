@@ -331,7 +331,7 @@ and no cursor."
              (doc (hashmap-get resolved "docstring"))
              (mod (hashmap-get resolved "module"))
              (full (hashmap-get resolved "documentation"))
-             (keys (hashmap-get resolved "keys"))
+             (keys (help-key-names (hashmap-get resolved "keys")))
              (related (hashmap-get resolved "related"))
              (examples (hashmap-get resolved "examples"))
              (src (if source source (help-definition-source name)))
@@ -356,6 +356,21 @@ and no cursor."
               (if (nilp text) nil
                 (list (+ source-line 2)
                       (+ source-line 1 (length (string-split text "\n"))))))))))
+
+(defun help-key-names (keys)
+  "The keys KEYS as a page of the help names them (#448; RFC-054, R6): each
+spelled as the key handler names it (key-handler-name), each once, and none
+that no press gives a name to. KEYS is a list of key strings; nil is no key."
+  (let ((seen (list))
+        (out (list)))
+    (dolist (key (or keys (list)))
+      (let ((name (key-handler-name key)))
+        ;; `name', not the truth of a list: an empty list is truthy to `if'
+        (if (and name (not (member name seen)))
+          (progn
+            (setq seen (cons name seen))
+            (setq out (cons name out))))))
+    (reverse out)))
 
 (defun help-function-text (name &optional source)
   "Return the text of the page of NAME. For a function: its signature, its docstring, its
@@ -848,8 +863,18 @@ sequence of keys; or that KEY is unbound in this mode. With the editor in its
 normal state the command is what key-binding-resolve answers, the ONE function
 the page of the mode asks (SPC h m): the two pages cannot disagree. In another
 state the page is the row of the table of the keys for that state, as before.
-KEY is a key string (e.g. \"j\"). The text is what `describe-key` shows in
-*Help*. Changes no buffer, no mode and no cursor."
+KEY is a key string (e.g. \"j\"). The page is written for the name the key
+handler gives to KEY (key-handler-name, #448): asked for `RET', it is the page
+of `Enter'. A name that no press gives is the name it was asked for, and no
+level answers it: the page says that it is unbound in this mode. The text is
+what `describe-key` shows in *Help*. Changes no buffer, no mode and no
+cursor."
+  ;; `name', not the truth of a list: an empty list is truthy to `if'
+  (let ((name (or (key-handler-name key) key)))
+    (help-key-text-of name)))
+
+(defun help-key-text-of (key)
+  "The page of the key KEY, a name the key handler gives (help-key-text)."
   (let* ((asked (string= (editor-mode) "normal"))
          (act (if asked (key-binding-resolve key) nil))
          ;; the row of the table (its docstring and its mode) is kept only when its command is the

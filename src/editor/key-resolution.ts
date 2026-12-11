@@ -150,6 +150,77 @@ export function keyTableOtherModes(
   return rows;
 }
 
+/** Names a raw key as the key handler does (`Editor.normalizeKey`). */
+export type KeyNamer = (raw: string) => string;
+
+/**
+ * The names a press of ONE key can carry to the key handler (#448; RFC-054, R6).
+ *
+ * The names are DERIVED from the handler and the front-ends, never copied: every control character,
+ * and every escape sequence a front-end knows (SEQUENCES), as each tokenizer of TOKENIZERS splits it
+ * and as NORMALIZE names each key that comes out. What a front-end splits into several keys adds
+ * nothing (the Alt chord is ONE key to the tokenizer of the client; `Escape` and `[` are two). A
+ * character that is not a control character is a name by itself (`isPressKeyName`); the set holds
+ * the names of several characters.
+ */
+export function pressKeyNames(
+  normalize: KeyNamer,
+  tokenizers: ReadonlyArray<(input: string) => readonly string[]>,
+  sequences: Iterable<string>,
+): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (let code = 0; code < 0x20; code++) names.add(normalize(String.fromCharCode(code)));
+  names.add(normalize("\x7f"));
+  for (const sequence of sequences) {
+    for (const tokenize of tokenizers) for (const key of tokenize(sequence)) names.add(normalize(key));
+  }
+  // The name of Emacs of each control byte: `C-` and its letter. Three bytes have another name from
+  // the handler (`Backspace`, `Tab`, `Enter`), and the sources bind them under `C-h`, `C-i` and
+  // `C-m` too: asked by that name, the handler answers.
+  for (let code = 1; code <= 26; code++) names.add(`C-${String.fromCharCode(96 + code)}`);
+  return names;
+}
+
+/**
+ * t when a press of ONE key can be named NAME by the key handler (#448; RFC-054, R6): a name of
+ * one character the handler keeps as it is (a control character is not one: the handler gives it
+ * another name), or a name of several characters that a single key gives (NAMES, `pressKeyNames`),
+ * `C-` and a letter among them. `RET`, `TAB` and `gt` are no names of the handler.
+ */
+export function isPressKeyName(name: string, normalize: KeyNamer, names: ReadonlySet<string>): boolean {
+  if (Array.from(name).length === 1) return normalize(name) === name;
+  return names.has(name);
+}
+
+/** The names of Emacs under which a level holds keys that the handler names otherwise. */
+const SECOND_SPELLINGS: Readonly<Record<string, string>> = { RET: "Enter", TAB: "Tab" };
+
+/**
+ * The ONE name of a key on a help page (#448; RFC-054, R6): the name the key handler gives to the
+ * key that KEY spells, or undefined when no press of one key gives a name of KEY.
+ *
+ * KEY is a key as a level holds it, or a sequence of keys separated by one space. Each key of it
+ * is named: `Enter`, `Tab`, `C-a`, `M-x` and the other names of the handler keep theirs; `RET` is
+ * `Enter` and `TAB` is `Tab`; a name in angle brackets (`<Tab>`) is the name in them; the space
+ * bar alone, which the handler asks by one space, is `SPC`, the name it has in a sequence; `SPC`
+ * in a sequence keeps its name. `gt` (two keys spelled as one) and a key that is no key (empty, a
+ * space at an end, two spaces beside each other) answer undefined. `C-i` is a name of its own: the
+ * byte of `Tab`, bound under that name in the sources.
+ */
+export function handlerKeyName(key: string, normalize: KeyNamer, names: ReadonlySet<string>): string | undefined {
+  if (key === " ") return "SPC";
+  const spelled: string[] = [];
+  for (const part of key.split(" ")) {
+    const bare = part.length > 2 && part.startsWith("<") && part.endsWith(">") ? part.slice(1, -1) : undefined;
+    const named = (candidate: string | undefined): string | undefined =>
+      candidate !== undefined && isPressKeyName(candidate, normalize, names) ? candidate : undefined;
+    const name = part === "SPC" ? part : SECOND_SPELLINGS[part] ?? named(part) ?? named(bare);
+    if (name === undefined) return undefined;
+    spelled.push(name);
+  }
+  return spelled.join(" ");
+}
+
 export interface KeyBindingCandidate {
   key: string;
   command: string;

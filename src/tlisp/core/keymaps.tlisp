@@ -266,6 +266,21 @@ page of the mode and a program ask without PRESS and change nothing."
   "What a press of KEY reaches in the buffer that is current, with the editor
 in its normal state, nothing pending and no macro being recorded (#445;
 RFC-054, 3.2): the ONE function the normal handler and the page of the mode
+ask. KEY is asked under the name the key handler gives it (key-handler-name,
+#448): asked for a second spelling (`RET', `<Tab>'), the function answers for
+the name of the handler (`Enter', `Tab'), as for a press of that key; the
+space bar alone keeps its name of one space, which the handler asks. A name
+that no press gives (`gt': two keys spelled as one) answers nil. What the
+function answers for a name is in key-binding-resolve-named.
+PRESS is t when the normal handler dispatches a press of KEY: it is handed on."
+  (let ((name (if (string= key " ") key (key-handler-name key))))
+    ;; `name', not the truth of a list: an empty list is truthy to `if'
+    (if name (key-binding-resolve-named name press) nil)))
+
+(defun key-binding-resolve-named (key &optional press)
+  "What a press of KEY reaches in the buffer that is current, with the editor
+in its normal state, nothing pending and no macro being recorded (#445;
+RFC-054, 3.2): the ONE function the normal handler and the page of the mode
 ask. In another state of the editor it answers nil for every key: the other
 states have their own dispatch, which this function does not read. The answer
 is (WHERE NAME KIND ACTION): WHERE is \"buffer\" (the keymap of the buffer),
@@ -279,7 +294,8 @@ wider rows of the major mode. The keys the handler takes before it asks the
 levels are answered as the handler takes them: C-g is read of the keymap of the
 buffer alone; Escape is a binding only when the keymap of the buffer, a minor
 mode or the major mode binds it; a digit 1 to 9 alone is never a binding. A key
-the handler cannot name (keymap-named-key-p) answers nil. A sequence is asked
+the handler cannot name cannot come here (key-binding-resolve answers nil for
+it). A sequence is asked
 whole (\"SPC h f\") or by its beginning (\"SPC h\", a prefix), and a sequence
 acts only when its beginning is a prefix and no key of it after the first is
 Escape or C-g: a row of two keys whose first key is bound to nothing and begins
@@ -296,7 +312,6 @@ changes nothing at all: no buffer, no mode, no cursor, no keymap."
      (let ((here (keymap-ref (buffer-keymap (buffer-name)) key)))
        (if (stringp here) (list "buffer" (keymap-own-name) "command" here) nil)))
     ((keymap-digit-alone-p key) nil)
-    ((not (keymap-named-key-p key)) nil)
     ((keymap-sequence-intercepted-p key) nil)
     (t
      (let ((beginning (keymap-key-beginning key)))
@@ -308,17 +323,6 @@ changes nothing at all: no buffer, no mode, no cursor, no keymap."
 (defun key-binding-prefix-p (answer)
   "t when ANSWER, what key-binding-resolve answered, says a prefix."
   (and answer (string= (nth 2 answer) "prefix")))
-
-(defun keymap-named-key-p (key)
-  "t when KEY is spelled as the handler names a key or a sequence of keys. The
-space bar is named by one space; any other key is not empty, has no space at
-its ends and no two spaces beside each other."
-  (if (string= key " ")
-    t
-    (and (not (string= key ""))
-         (not (string-prefix-p " " key))
-         (not (string-suffix-p " " key))
-         (not (string-contains-p "  " key)))))
 
 (defun keymap-key-beginning (key)
   "KEY without its last key: (\"SPC h f\") gives \"SPC h\"; nil when KEY is
@@ -382,30 +386,22 @@ bindings), and those of the table of the key mappings."
     (append (apply 'append (mapcar keys-of (keymap-chain)))
             (mapcar (lambda (row) (nth 0 row)) (key-bindings)))))
 
-(defun keymap-second-spelling-p (key keys)
-  "t when KEY spells a second time a key of KEYS (a hashmap whose keys are
-keys): KEY is written with angle brackets, (<Tab>), and the name in them (Tab)
-is a key of KEYS."
-  (let ((bare (if (and (string-prefix-p "<" key) (string-suffix-p ">" key) (> (length key) 2))
-                (substring key 1 (- (length key) 1))
-                nil)))
-    (and bare (hashmap-get keys bare) t)))
-
 (defun keymap-all-keys ()
   "Every key a level of the lookup holds (keymap-bound-keys) and every beginning
-of those keys: what the page of the mode asks key-binding-resolve over, to list
-what acts in a buffer. A key is once in the answer. A key that another level
-writes with angle brackets (<Tab>) is left out when the name in them (Tab) is
-a key too: it is the same key, and the row is spelled as its level spells it."
+of those keys, each spelled as the key handler names it (key-handler-name;
+#448) and once: what the page of the mode asks key-binding-resolve over, to
+list what acts in a buffer. Two spellings of one key are one (`RET' and
+`Enter', `<Tab>' and `Tab'); the space bar and the leader `SPC' are one key,
+`SPC'. A name that no press gives is left out (`gt': two keys spelled as one)."
   ;; let*: the lambda of the second binding reads the first (a lambda in the
   ;; bindings of a plain let does not see its siblings)
   (let* ((seen (hashmap))
         (put (lambda (key) (keymap-mutable-set! seen key t))))
-    (mapcar put (keymap-bound-keys))
-    (dolist (key (hashmap-keys seen)) (mapcar put (keymap-key-prefixes key)))
-    ;; the second spelling goes, once every key is known
-    (filter (lambda (key) (not (keymap-second-spelling-p key seen)))
-            (hashmap-keys seen))))
+    (dolist (key (keymap-bound-keys))
+      (let ((name (key-handler-name key)))
+        ;; `name', not the truth of a list: an empty list is truthy to `if'
+        (if name (progn (funcall put name) (mapcar put (keymap-key-prefixes name))))))
+    (hashmap-keys seen)))
 
 (defun keymap-set-key (kmap key command)
   "Bind KEY to COMMAND in KMAP. Multi-key sequences (e.g. \"SPC x f\")

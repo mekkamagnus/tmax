@@ -45,7 +45,11 @@ const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort
  *  changes (the 252). */
 const GONE_OF_445 = ["describe-binding-line"];
 const OF_445 = ["help-references-list", "key-binding-resolve", "key-table-lookup", "key-table-other-modes", "keymap-all-keys", "keymap-bindings-local", "keymap-first-level", "keymap-inner-levels", "minor-mode-levels"];
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445].sort();
+/** SPEC-448 (#448): one spelling for each key on a help page. Two primitives of TypeScript enter the
+ *  callables: the name the key handler gives to a key, and whether a press of one key can be named so. No
+ *  command of M-x changes (the 252). */
+const OF_448 = ["key-handler-name", "key-press-name-p"];
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_448].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -82,8 +86,9 @@ const ELEVEN = [
   { name: "search-previous", category: "search", key: "N", description: "Repeat the last search with the same pattern, backwards when the last search was forward and forwards when it was backward. An error when there was no search yet. Takes no argument." },
   { name: "word-under-cursor-next", category: "search", key: "*", description: "Search forward, as plain text, for the word under the cursor: the first occurrence after the cursor, wrapping at the end of the buffer. The word becomes the pattern of search-next and search-previous. An error when the cursor is not on a word. Takes no argument." },
   { name: "word-under-cursor-previous", category: "search", key: "#", description: "Search backward, as plain text, for the word under the cursor: the nearest occurrence before it (on the line of the cursor, an occurrence that begins in the column just left of the cursor is passed over), wrapping at the start of the buffer. The word becomes the pattern of search-next and search-previous. An error when the cursor is not on a word. Takes no argument." },
-  { name: "tab-next", category: "editor", key: "gt", description: "Switch to the tab after the current one; after the last tab, the first. Does nothing when the editor has no tab." },
-  { name: "tab-prev", category: "editor", key: "gT", description: "Switch to the tab before the current one; before the first tab, the last. Does nothing when the editor has no tab." },
+  // since SPEC-448 (#448) the bindings of the list are spelled as the key handler names them (`gt` is `g t`)
+  { name: "tab-next", category: "editor", key: "g t", description: "Switch to the tab after the current one; after the last tab, the first. Does nothing when the editor has no tab." },
+  { name: "tab-prev", category: "editor", key: "g T", description: "Switch to the tab before the current one; before the first tab, the last. Does nothing when the editor has no tab." },
   { name: "yank-pop", category: "editing", key: "M-y", description: "Replace the text pasted last with the next entry of the kill ring; each call takes the next entry, around the ring. Answers the text pasted, or an empty string when nothing was pasted. Refuses a read-only buffer. Takes no argument." },
 ] as const;
 const descriptionOf = (name: string): string => getDocumentation(name)?.description ?? "";
@@ -128,7 +133,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1585 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 and the nine of SPEC-445)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1587 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 and the nine of SPEC-445 and the two of SPEC-448)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -147,7 +152,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1585 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1587 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

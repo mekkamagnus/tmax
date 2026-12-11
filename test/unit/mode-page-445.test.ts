@@ -228,15 +228,15 @@ function heldKeys(ed: Editor): string[] {
   for (const row of (ev(ed, "(key-bindings)") as [string, string?][] ?? [])) keys.add(row[0]!);
   return [...keys];
 }
-/** The keys the levels hold and every beginning of those keys; a key the levels write twice (once with
- *  angle brackets, `<Tab>`, once bare) is kept in the spelling that is not in brackets, as the page does. */
+/** The keys the levels hold and every beginning of those keys, each spelled as the key handler names
+ *  it (`key-handler-name`, #448): the oracle of the rows is what the one function answers over the NAMES,
+ *  as the page asks it (`keymap-all-keys`). A spelling that no press gives a name to is no candidate. */
 function candidates(ed: Editor): string[] {
   const held = heldKeys(ed);
   const all = new Set<string>();
   for (const key of held) {
-    const bare = key.startsWith("<") && key.endsWith(">") ? key.slice(1, -1) : null;
-    if (bare !== null && held.includes(bare)) continue;
-    all.add(key);
+    const named = ev(ed, `(key-handler-name ${JSON.stringify(key)})`);
+    if (named !== null) all.add(String(named));
   }
   for (const key of [...all]) {
     const parts = key.split(" ");
@@ -337,15 +337,17 @@ describe("SPEC-445: the one function answers with the level of the key", () => {
     // (C-x itself is a command of the state, the decrement of SPEC-067)
     expect({ first: resolve(md, "C-x")?.slice(0, 2), row: resolve(md, "C-x b") }).toEqual({ first: ["state", "normal"], row: null });
     // the wider rows of the major mode are asked last: a row of the table whose key the keymap of the
-    // state lost still acts in a buffer of a major mode, and not in fundamental
+    // state lost still acts in a buffer of a major mode, and not in fundamental. The row is a sequence
+    // of three keys (SPC t 9): since #448 a name no press gives (`SPC t9`) is no key
     const fund = await open("fundamental");
     for (const ed of [md, fund]) {
+      expect(resolve(ed, "SPC t 9")).toBeNull(); // the witness: nothing acts under that sequence before the row is made
       // the row stays in the table; the keymap of the state loses the key
-      executeTlisp(ed, `(progn (key-bind "SPC t9" "(vim-reset-pending)" "normal")
+      executeTlisp(ed, `(progn (key-bind "SPC t 9" "(vim-reset-pending)" "normal")
                               (let ((chain (${K}/keymap-chain)))
-                                (${K}/keymap-mutable-set! (hashmap-get (nth (- (length chain) 1) chain) "bindings") "SPC t9" nil)))`);
+                                (${K}/keymap-mutable-set! (hashmap-get (nth (- (length chain) 1) chain) "bindings") "SPC t 9" nil)))`);
       const major = String(ev(ed, "(major-mode-get)"));
-      expect({ major, key: resolve(ed, "SPC t9") }).toEqual({ major, key: major === "fundamental" ? null : ["major", major, "command", "(vim-reset-pending)"] });
+      expect({ major, key: resolve(ed, "SPC t 9") }).toEqual({ major, key: major === "fundamental" ? null : ["major", major, "command", "(vim-reset-pending)"] });
     }
     // a key that is bound nowhere answers nil
     expect(resolve(fund, "C-x M-z")).toBeNull();
@@ -575,22 +577,23 @@ describe("SPEC-445: the handler asks the one function", () => {
 
   test("C3 a row of the wider table (a row the keymap of the state does not hold) is recorded in a macro when it runs, its sequence whole: a change said in the spec", async () => {
     const ed = await open("markdown");
-    // the row stays in the table; the keymap of the state loses the key (the making of the row of C2)
-    executeTlisp(ed, `(progn (key-bind "SPC t9" "(vim-reset-pending)" "normal")
+    // the row stays in the table; the keymap of the state loses the key (the making of the row of C2; a
+    // sequence of three keys since #448: a name no press gives is no key)
+    executeTlisp(ed, `(progn (key-bind "SPC t 9" "(vim-reset-pending)" "normal")
                             (let ((chain (${K}/keymap-chain)))
-                              (${K}/keymap-mutable-set! (hashmap-get (nth (- (length chain) 1) chain) "bindings") "SPC t9" nil)))`);
-    expect(resolve(ed, "SPC t9")).toEqual(["major", "markdown", "command", "(vim-reset-pending)"]);
+                              (${K}/keymap-mutable-set! (hashmap-get (nth (- (length chain) 1) chain) "bindings") "SPC t 9" nil)))`);
+    expect(resolve(ed, "SPC t 9")).toEqual(["major", "markdown", "command", "(vim-reset-pending)"]);
     expect(resolve(ed, "SPC")).toEqual(["state", "normal", "prefix"]); // the sequence is typed: its beginning is a prefix of the state
     // what the handler asks the macro to record: the primitive that records a key is replaced by a recorder
     const interp = ed.getInterpreter() as unknown as { defineBuiltin: (name: string, f: (args: unknown[]) => unknown) => void };
     const recorded: string[] = [];
     interp.defineBuiltin("macro-record-key", (args: unknown[]) => { recorded.push(String((args[0] as { value?: unknown })?.value ?? args[0])); return null; });
     const calls = record(ed);
-    await press(ed, calls, "SPC t9");
+    await press(ed, calls, "SPC t 9");
     expect({ asked: calls, recorded }).toEqual({ asked: ["(vim-reset-pending)"], recorded: [] }); // no macro is being recorded: nothing is recorded (the witness of the recorder comes next)
     interp.defineBuiltin("macro-record-active", () => "t");
-    await press(ed, calls, "SPC t9");
-    expect({ asked: calls.slice(1), recorded }).toEqual({ asked: ["(vim-reset-pending)"], recorded: ["SPC", "t9"] });
+    await press(ed, calls, "SPC t 9");
+    expect({ asked: calls.slice(1), recorded }).toEqual({ asked: ["(vim-reset-pending)"], recorded: ["SPC", "t", "9"] });
   });
 
   test("C3 Escape: a mode binds it (the press asks for its command); a minor mode has it as a prefix only and no mode binds it (the press asks for nothing)", async () => {
@@ -751,11 +754,12 @@ describe("SPEC-445 M1 and D2: a row", () => {
     }
   });
 
-  test("C5 the key of the other spelling is not on the page: the page spells a key as its level does", async () => {
-    // the keymap of the state holds RET and the help mode holds Enter (one spelling for each key is piece 2, #448)
+  test("C5 one row for the key Enter though two levels hold it (RET in the state, Enter in the help mode): the row is spelled as the handler names it", async () => {
+    // since #448 the page spells each key as the key handler names it: RET is Enter, and one key is on one row
     const help = await open("help");
+    expect(heldKeys(help).filter((key) => key === "RET").length).toBe(1); // the witness: the state holds the second spelling
     const keys = thePage(help).rows.map((row) => row.key);
-    expect(keys.includes("RET")).toBe(true);
+    expect(keys.includes("RET")).toBe(false);
     expect(keys.filter((key) => key === "Enter").length).toBe(1);
   });
 

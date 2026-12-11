@@ -1,0 +1,118 @@
+# SPEC-448: One spelling for each key on a help page; the reader of a docstring keeps an escaped backslash
+
+**Status:** Proposed 2026-12-11, with piece 2 of RFC-054. Branch `rfc054-p2`, from `main` `63eb38cd`.
+
+**Issue:** #448. **Design:** [RFC-054](../rfcs/RFC-054-help-pages-readable.md), sections 1.3 (the records B-key-spellings and B-backslash), 1.7, 1.8, 3.4 (R6 and the reader of a docstring) and 4 (M6, M9).
+
+## Goal
+
+A person reads one name for one key on every help page, the name the key handler gives it; and a key that a docstring names is not lost on the page.
+
+## The rule
+
+### The words of the user
+
+No decision of the user is new in this piece. The names of the keys are a design of the RFC (3.4, R6) and a piece of the order of the lead.
+
+### What was wrong, measured on `main` `63eb38cd`
+
+- **The page of the mode of a help buffer** (`GRADE/448/evidence/probe-1.out`): the row `RET  [occur-jump]` beside the row `Enter  [help-follow]`; `gt` and `gT` beside `g t` and `g T`; the space bar on one row whose column of the key is empty (`editor-handle-space`), beside the row `SPC  Prefix`.
+- **The page of a function:** `— Key bindings —` named `RET` for `occur-jump`, `gt` and `g t` for `tab-next`, `<Tab>` for `markdown-tab`. **The list of M-x** annotated `tab-next` with `[gt]`.
+- **The reader of a docstring:** `shell.tlisp` writes `Press C-\\ to return to the editor.` and the page of `shell-start` shows `Press C- to return to the editor.` A string is unescaped twice: in the tokenizer (`src/tlisp/tokenizer.ts`, `readString`) and again in the parser (`parseStringLiteral`).
+- **On a real client** (`GRADE/448/probe-3.json`): in a buffer of no major mode, `Enter` is `Unbound key: Enter`. No binding held under `RET`, `TAB`, `<Tab>` in a keymap or under `gt` is reached by a press: the handler never asks these names. A binding under `C-i` is reached when the name `C-i` is sent, never by the Tab key.
+
+### One spelling of a key (R6, M6)
+
+**The one function: `handlerKeyName`** (`src/editor/key-resolution.ts`), asked through the primitive `(key-handler-name KEY)`. It answers the name the key handler gives to the key that KEY spells, and nothing (nil, undefined) when no press of one key gives a name of KEY.
+
+| KEY, as a level holds it | The name |
+|---|---|
+| `Enter`, `Tab`, `Escape`, `S-TAB`, `Up`, `C-a`, `M-x`, `a`, `SPC`, and every sequence of such keys | itself |
+| `RET`, `TAB` (the names of Emacs) | `Enter`, `Tab` |
+| a name in angle brackets, `<Tab>` | the name in them |
+| the space bar alone, one space | `SPC` (the name the handler gives it in a sequence: `SPC h f`) |
+| `C-h`, `C-i`, `C-m` (the names of Emacs of three control bytes that the handler names `Backspace`, `Tab`, `Enter`) | themselves: the sources bind them so, and the handler answers when they are asked so |
+| a name no press gives: `gt`, `gT`, `SPCX`; a key that is no key: empty, a space at an end, two spaces beside each other | nil |
+
+**The names the handler gives come from the handler.** The primitive `(key-press-name-p NAME)` answers t when a press of ONE key can be named NAME. The names are derived and never copied (`pressKeyNames`, made once by the editor): every control character, and every escape sequence a front-end knows — the tables of the two tokenizers (`src/core/terminal.ts`, `src/frontend/render/input.ts`), the Alt chord (Escape and one printable byte) and the sequence the handler itself names `S-TAB` — as each tokenizer splits it and as the handler names each key that comes out (`normalizeKey`); and `C-` with each of the twenty-six letters, the name of Emacs of each control byte. A name of one character is a name when the handler keeps it as it is.
+
+**Every reader of a key on a page asks the one function:**
+
+| The reader | Where the key is spelled |
+|---|---|
+| the rows of the page of the mode (`keymap-all-keys`, `src/tlisp/core/keymaps.tlisp`) | when the keys of the levels are enumerated: each spelled, once; a name that no press gives is left out |
+| the lookup of the handler (`key-binding-resolve`) | asked for `RET` or `<Tab>`, it answers for `Enter` or `Tab`, as for a press of that key; asked for a name no press gives, it answers nil. The space bar alone keeps its name of one space: the handler asks it so |
+| the list of the other major modes and its count (`key-table-other-modes`) | in the primitive: a row whose key no press gives is not on the list |
+| `— Key bindings —` on the page of a function (`help-key-names`, `describe.tlisp`) | each key once |
+| the page of a key (`help-key-text`) | the page is written for the name. A name no press gives keeps the name it was asked for, and the page says that it is unbound in this mode, as before |
+| the annotation of the list of M-x (`callable-command-details`) | in the primitive |
+
+**What the pages say now.** In a help buffer `RET` and `Enter` are one row, `Enter  [help-follow]`; `gt` has no row and `g t` keeps its; the space bar is one row, `SPC  Prefix`, and the row of `editor-handle-space` is gone: a press of the space bar begins the leader. In a buffer of no major mode no row is `Enter` and none is `RET`: the Enter key acts nowhere there.
+
+### The reader of a docstring (M9)
+
+A string literal is read as before: its escapes are read twice (855 literals under `src/` write a backslash for it; to read every string once would change what they match, and is a change of the interpreter, not of the help). **A docstring is read once.** The docstring of a `defun`, of a `lambda`, of a `defmacro` and of a `defvar` keeps a backslash that is escaped in its source: `C-\\` stays `C-\`. The other escapes read as before: `\"` is a quote, `\n` a line break.
+
+The parser keeps, for every string literal, its text as the tokenizer reads it (`src/tlisp/source-metadata.ts`). The four places that bind a docstring give the function, the macro or the variable that text (`docstringLiteral`, `src/tlisp/evaluator/form-shapes.ts`), when the docstring is a literal of the source; a docstring made at run time is the string it is.
+
+In the repository, 89 docstrings hold a backslash in their source and five change their text when they are read once (`GRADE/448/measure-backslash-4.log`): four say what they meant (`shell-start`; `motions.tlisp`, the formfeed `\f`; `insert-entries.tlisp`, the tab `\t`; `fikra/plan.tlisp`, the `\n` of JSON); the fifth (`markdown-toggle-checkbox`) wrote four backslashes where its text shows one: its source now writes two, and its text is the text of `main`.
+
+### What is chosen where the RFC proposes, and what is not this piece
+
+- **The spellings inside the text of a description** (`RET follows references`, `Bound to RET in help-mode`) are the piece of #447: its body says that a test holds R6 by a pattern on every docstring, and that the descriptions that break a rule are corrected. This piece spells every key a page SHOWS AS A KEY. The closing comment gives the number of the lines of description that carry a second spelling.
+- **The bindings under a name no press gives** are left as they are in the sources: to bind them under the name of the handler makes a key act that acts not today, which is a change outside the help. They are named under Open.
+- **`C-h`, `C-i` and `C-m` stay names of their own.** They are the bytes of `Backspace`, `Tab` and `Enter`, which the handler names so; the sources bind them under the name of Emacs (`C-h f`, `C-i`, `C-m` is bound nowhere) and tests of the dispatch press them by that name. Their rows stay as on `main`. Whether a press of a real keyboard reaches them is a question for the interpreter and the terminal (Open 6).
+
+## Completion Criteria
+
+Each is checked by a row of `test/unit/key-names-448.test.ts` (A) or of `test/unit/docstring-reader-448.test.ts` (B) unless said.
+
+### A. One spelling
+
+1. **A1: the primitive `key-press-name-p`.** t for a character (a letter, a digit, a character outside ASCII, an emoji, the space bar), for `Enter`, `Tab`, `Escape`, `Backspace`, `S-TAB`, `Up`, `Down`, `Left`, `Right`, `PageUp`, `PageDown`, `Home`, `End`, `F1`, `F12`, `Ctrl-Up`, `Shift-Left`, `C-a`, `C-z`, `C-\`, `C-]`, `C-h`, `C-i`, `C-m`, `M-x`, `M-:`, `M-;`; false for `RET`, `TAB`, `SPC`, `<Tab>`, `<Enter>`, `<SPC>`, `gt`, `gT`, `C-1`, `M-ab`, `Ctrl`, `S-x`, a space in the name, a control character, the empty string and a sequence. One argument, a string: anything else is an error.
+2. **A2: M6, the names are the names of the handler.** Raw keys reach the editor as the client delivers them (the tokenizer of the client splits them): every control character, the arrows, Shift-Tab, an Alt chord, letters, the space bar, and the space bar followed by an arrow. The NAME the handler asks the one function for is read at the question. Each is its own name by `key-handler-name`; each that is one key is a name `key-press-name-p` answers t for.
+3. **A3: `key-handler-name`**: the table above, a key at a time and in a sequence (`<Tab> x` is `Tab x`; `RET x` is `Enter x`; `SPC <Tab>` is `SPC Tab`; a sequence with a name that is no key is nil).
+4. **A4: the one function of the lookup answers for the name of the handler.** Asked for `RET`, it answers what it answers for `Enter`, whatever level holds under `RET`; asked for `TAB`, `<Tab>` or `Tab` where no level holds `Tab`, nil; asked for `gt`, nil; asked for `C-i`, its binding.
+5. **A5: M6, the page of the mode.** In a help buffer, a markdown buffer, a buffer with a minor mode and a keymap of its own, and a buffer in `fundamental`: no row holds a second spelling or an empty key; each key is on one row; the name of each row is the key of the row. In a help buffer `Enter` has one row and it is `help-follow`, `Tab` one row (`help-next-ref`), `Escape` one row (`help-bury`), `g t` one row (`tab-next`). In `fundamental` no row is `Enter` and none is `RET`. In the buffer of the test, where a keymap holds `RET`, `<Tab>` and `Enter` and a minor mode holds `TAB`, two keys act: `Enter  [t448-enter]` once and `C-i  [t448-ci]`. In a markdown buffer the row of the table is `Tab  [markdown-tab]`.
+6. **A6: the space bar.** One row is `SPC`, `Prefix`; no row has an empty key. A press of the space bar through the handler runs `editor-handle-space`, and `h` then `f` then asks for `describe-function-at-point`.
+7. **A7: the list of the other modes and its count.** In a help buffer after `v`: the count line is the count of the page hidden; the list has that many rows; none holds `<Tab>`, `RET` or `gt`; one is `Tab  [markdown-tab]`; the key of each row is its own name.
+8. **A8: the page of a function names each of its keys once.** `occur-jump`: `Enter`. `tab-next`: `g t`. `tab-prev`: `g T`. `markdown-tab`: `Tab`. `help-follow`: `Enter`. `help-next-ref`: `Tab`. For eight functions no `Key bindings` line holds a key that is not its own name.
+9. **A9: the page of a key is written for the name of the handler.** In a help buffer `RET` gives `Key: Enter` and `Enter runs the command [(help-follow)]`; `TAB` gives the page of `help-next-ref`; `gt` keeps its name and is unbound in this mode; in a markdown buffer `<Tab>` and `Tab` give the same page, of `markdown-tab`.
+12. **A12: the list of M-x names each key of a command as the handler names it**: `tab-next` is bound to `g t`, `tab-prev` to `g T`, `occur-jump` to `Enter`, `markdown-tab` to `Tab`, and the line the list writes begins `[g t] Switch…`.
+10. **A10: a real client** (the terminal client in a pseudo-terminal of 100 by 40). `SPC h m` in a plain buffer: the page on the screen has no row `Enter`, `RET`, `Tab`, `TAB` or `gt`. `SPC h m` again, in that help buffer: the rows `Enter`, `Escape` and `Tab` are on the screen with their commands. `Tab` puts the cursor on a reference and `Enter` opens the page of that command. The page of `RET`, opened in that help buffer, is on the screen `Key: Enter`.
+11. **A11: the editor outside the help does not change.** In the buffer of the test a press of `Enter` runs the binding held under `Enter`; `Tab` and the byte of `Tab` are unbound (the bindings under `TAB` and `<Tab>` are not reached); `g` then `t` runs `tab-next`, the binding of `g t`, and never the binding held under `gt`. A row of the table that the keymap of the state lost still acts in a buffer of a major mode, and is recorded in a macro whole, as in SPEC-445 (its two rows, with a sequence of three keys). The suites of the dispatch and of the keymaps pass as on `main` (`major-mode-key-precedence`, `keymap-local`, `vim-dispatch`, the macros, the count): the files beside the piece, `GRADE/448/beside-*.summary`.
+
+### B. The reader of a docstring
+
+12. **B1: M9.** The docstring of `shell-start` is read from its source (`require-module`) and keeps `C-\`; the page of the function shows `Press C-\ to return to the editor.`
+13. **B2: the four places.** A `defun`, a `lambda`, a `defmacro` and a `defvar` with an escaped backslash in their docstring keep it.
+14. **B3: the other escapes of a docstring read as before**: `\"` is a quote, `\n` a line break.
+15. **B4: every other string is read as before.** A literal in a body keeps the two readings: `"a\\b"` has two characters, `"\\("` is an open parenthesis.
+16. **B5: a docstring made at run time is the string it is.**
+17. **B6: every reader of a docstring shows the backslash**: the page of a function, of a macro, of a variable, of a key, a row of the page of the mode, the page of apropos and the page of apropos-documentation, the list of M-x (`callable-command-details`), `get-command-documentation` and its cut form.
+21. **B7: the one docstring whose source changed keeps the text of `main`** (`markdown-toggle-checkbox`: four backslashes in its text).
+18. **No docstring of the change says what the code does not** (SPEC-424, H-10; #429).
+
+### The tests that read a page or a count of `main` change, and why
+
+Every file was read before its record changed.
+
+- `test/unit/mode-page-445.test.ts`: the oracle of the rows (`candidates`) spells every key of the levels with `key-handler-name` before it asks the one function: the rows are what the one function answers over the names the handler gives, as the page asks it. In a help buffer the oracle had a second row for `RET`, for `gt`, for `gT` and for the bare space bar; each is one key with one row now. C2 and C3 bound a row of the table under `SPC t9`: two letters in one key, a name no press gives, which the one function answers nil since this spec; the row is bound under `SPC t 9`, a sequence that can be typed, and the row claims what it claimed. C5 (the first) recorded that `RET` was on the page of a help buffer for this piece: it claims the opposite now.
+- `test/unit/command-docstrings-429.test.ts`: S-3 and S-4 count 1587 callables: the 1585 and the two primitives of TypeScript (`key-handler-name`, `key-press-name-p`). The functions of T-Lisp that entered (`help-key-names`, `help-key-text-of`, `key-binding-resolve-named`) and the two that were retired (`keymap-named-key-p`, `keymap-second-spelling-p`) have no docstring that the list reads, and were not counted. No command of M-x changes (252). S-7 names `g t` and `g T` where it named `gt` and `gT`.
+- `test/fixtures/help-428/pages-of-main.json`: one page, `apropos-documentation-run terminal`, shows the docstring of `shell-start`: `Press C-\ to return` where the record had `Press C- to return`.
+- `test/fixtures/help-424/pages-of-main.json`: nothing changes (its two pages with `Press C- to return` are pages of the old page of the mode, which no code composes).
+- `src/tlisp/core/commands/markdown/formatting.tlisp`: the source of one docstring (above).
+
+### The checks
+
+22. Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
+23. **The live proof, recorded** (`GRADE/448/evidence/`): the page of the mode of a help buffer and the page of `shell-start`, before (a binary of `main` `63eb38cd`) and after (a build of the branch), with the names of the keys read from them.
+
+## Open (proposals, until the user decides)
+
+1. **The bindings under a name no press gives** (`main` `63eb38cd`): `RET` — `commands/occur.tlisp:196` (`occur-jump`), `fikra/threads.tlisp:237`, `fikra/chat.tlisp:209`; `TAB` — `fikra/chat.tlisp:225`; `gt`, `gT` — `commands/tabs.tlisp:8` and `:9` (`g t` and `g T` are bound to the same commands in `commands/motions.tlisp:498`). None of them is reached by a key. The proposal: a piece of its own binds them under the name of the handler, with a test through a real client.
+2. **`C-h f`, `C-h m`, `C-h v`, `C-h k` and `C-h A` are asked by a name a real keyboard gives to no other key**: the handler names the byte of Ctrl-H `Backspace`, and the keymap of the normal state binds no `Backspace`. The five rows are reached when a program sends the name `C-h` (the tests of the dispatch do), and by no press of the keyboard. The same holds for `C-i` (`commands/jumplist.tlisp:125`): its byte is the key `Tab`. The proposal: a piece of the interpreter and the terminal says which name a control byte carries.
+3. **`SPC h k` opens no page.** `describe-key-at-point` sets `describeKeyPending` and no handler reads it; the next key acts as a key of the buffer. The page of a key is reached by `(describe-key "j")` alone. The proposal: a piece wires the capture of the key; the page of a key is then read through a real client.
+4. **Shift-Tab does not reach the editor as one key from the tokenizer of the client**: the tokenizer of the client splits the sequence into `Escape`, `[` and `Z`. The handler names the whole sequence `S-TAB` when a front-end delivers it so.
+5. **One reading for every string.** 855 literals under `src/` are written for the two readings. The proposal stands with the interpreter (`work-l1-tlisp-standalone`): one reading, and the literals rewritten; the docstring then needs no rule of its own.
+6. **The docstrings of the user** (`init.tlisp`) are read once from this piece: a backslash escaped in a docstring of the user stays where it was lost.
