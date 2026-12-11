@@ -1,6 +1,6 @@
 # SPEC-448: One spelling for each key on a help page; the reader of a docstring keeps an escaped backslash
 
-**Status:** Proposed 2026-12-11, with piece 2 of RFC-054. Branch `rfc054-p2`, from `main` `63eb38cd`.
+**Status:** Proposed 2026-12-11, with piece 2 of RFC-054. Branch `rfc054-p2`, from `main` `63eb38cd`; rebased onto `main` `db47b631` on 2026-12-11, before grading round 3 (the section "What the rebase onto `main` met").
 
 **Issue:** #448. **Design:** [RFC-054](../rfcs/RFC-054-help-pages-readable.md), sections 1.3 (the records B-key-spellings and B-backslash), 1.7, 1.8, 3.4 (R6 and the reader of a docstring) and 4 (M6, M9).
 
@@ -52,7 +52,7 @@ No decision of the user is new in this piece. The names of the keys are a design
 
 **What the pages say now.** In a help buffer `RET` and `Enter` are one row, `Enter  [help-follow]`; `gt` has no row and `g t` keeps its; the space bar is one row, `SPC  Prefix`, and the row of `editor-handle-space` is gone: a press of the space bar begins the leader. In a buffer of no major mode no row is `Enter` and none is `RET`: the Enter key acts nowhere there.
 
-**Measured, before and after** (`GRADE/448/evidence/before/report.txt` on a binary of `main` `63eb38cd`, `GRADE/448/evidence/after/report.txt` on a build of the branch; a daemon on a private socket, the text of `*Help*` read through `eval`):
+**Measured, before and after** (`GRADE/448/evidence/before/report.txt` on a binary of `main` `db47b631` — the numbers are those first read on `63eb38cd` — and `GRADE/448/evidence/after/report.txt` on a build of the branch after its rebase; a daemon on a private socket, the text of `*Help*` read through `eval`):
 
 | On the page of the mode of a help buffer | Before | After |
 |---|---|---|
@@ -116,16 +116,20 @@ Each is checked by a row of `test/unit/key-names-448.test.ts` (A) or of `test/un
 Every file was read before its record changed.
 
 - `test/unit/mode-page-445.test.ts`: the oracle of the rows (`candidates`) spells every key of the levels with `key-handler-name` before it asks the one function: the rows are what the one function answers over the names the handler gives, as the page asks it. In a help buffer the oracle had a second row for `RET`, for `gt`, for `gT` and for the bare space bar; each is one key with one row now. C2 and C3 bound a row of the table under `SPC t9`: two letters in one key, a name no press gives, which the one function answers nil since this spec; the row is bound under `SPC t 9`, a sequence that can be typed, and the row claims what it claimed. C5 (the first) recorded that `RET` was on the page of a help buffer for this piece: it claims the opposite now.
-- `test/unit/command-docstrings-429.test.ts`: S-3 and S-4 count 1587 callables: the 1585 and the two primitives of TypeScript (`key-handler-name`, `key-press-name-p`). The functions of T-Lisp that entered (`help-key-names`, `help-key-text-of`, `key-binding-resolve-named`) and the two that were retired (`keymap-named-key-p`, `keymap-second-spelling-p`) have no docstring that the list reads, and were not counted. No command of M-x changes (252). S-7 names `g t` and `g T` where it named `gt` and `gT`.
+- `test/unit/command-docstrings-429.test.ts`: S-3 and S-4 count 1588 callables: the 1586 of `main` `db47b631` and the two primitives of TypeScript (`key-handler-name`, `key-press-name-p`). (Before the rebase: the 1585 of `main` `63eb38cd` and the two.) The functions of T-Lisp that entered (`help-key-names`, `help-key-text-of`, `key-binding-resolve-named`) and the two that were retired (`keymap-named-key-p`, `keymap-second-spelling-p`) have no docstring that the list reads, and were not counted. No command of M-x changes (252). S-7 names `g t` and `g T` where it named `gt` and `gT`.
 - `test/fixtures/help-428/pages-of-main.json`: one page, `apropos-documentation-run terminal`, shows the docstring of `shell-start`: `Press C-\ to return` where the record had `Press C- to return`.
 - `test/fixtures/help-424/pages-of-main.json`: nothing changes (its two pages with `Press C- to return` are pages of the old page of the mode, which no code composes).
 - `src/tlisp/core/commands/markdown/formatting.tlisp`: the source of one docstring (above).
 
+### What the rebase onto `main` `db47b631` met (2026-12-11, before grading round 3)
+
+`main` gained #437 (the twelve idioms in `src/tlisp/library.ts`, a chapter of the T-Lisp manual, three tests). One file met a conflict: `test/unit/command-docstrings-429.test.ts` — the list of the callables and the two titles that count them. Each hunk was resolved as a JOIN: what `main` added stays (`OF_437`, `reduce`; the 1586), what this piece changed stays (`OF_448`, the two primitives): the callables are the 1588. The source of the piece met no conflict. After the rebase: typecheck, the four projects, clean; the two files of the piece and the files `main` touched or this piece changed (ten files, each in its own process) pass — `GRADE/448/rebase-1.summary`. The binary of the "before" of the live proof is a build of a clean export of `db47b631` (`GRADE/448/bin/tmax-main-db47b631`); its numbers are those of `63eb38cd`. The docstrings of #437 hold no escaped backslash: their text does not change.
+
 ### The checks
 
 23. Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
-24. **The live proof, recorded** (`GRADE/448/evidence/`): the page of the mode of a help buffer and the page of `shell-start`, before (a binary of `main` `63eb38cd`) and after (a build of the branch), with the names of the keys read from them.
-25. **The time of a press does not change** (`GRADE/448/latency-before-1.log` on the clean export of `main`, `latency-after-2.log` on the head; the best of three rounds): a press of `j` through the handler 0.361 ms before, 0.338 ms after; `key-binding-resolve` of one key 0.236 ms, 0.172 ms; of a sequence 0.546 ms, 0.419 ms.
+24. **The live proof, recorded** (`GRADE/448/evidence/`): the page of the mode of a help buffer and the page of `shell-start`, before (a binary of a clean export of `main` `db47b631`) and after (a build of the branch after its rebase), with the names of the keys read from them.
+25. **The time of a press does not change** (`GRADE/448/latency-before-2.log` on a clean export of `main` `db47b631`, `latency-after-3.log` on the head after the rebase; the best of three rounds): a press of `j` through the handler 0.350 ms before, 0.342 ms after; `key-binding-resolve` of one key 0.188 ms, 0.187 ms; of a sequence 0.457 ms, 0.465 ms. The same measure on `main` `63eb38cd` before the rebase: 0.361 ms and 0.338 ms (`latency-before-1.log`, `latency-after-2.log`).
 
 ## Open (proposals, until the user decides)
 
