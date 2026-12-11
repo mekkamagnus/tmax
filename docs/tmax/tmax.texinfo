@@ -2108,7 +2108,9 @@ its value on one line, however long: that page does not wrap, and a row is
 read to its end by scrolling the window to the side (@kbd{z l} scrolls half a
 window to the right, @kbd{z h} back).  @kbd{v} again breaks the value where
 the window ends.  @code{SPC v} turns the wrap of the help buffer off and on,
-as in any buffer; the next page shown wraps again.
+as in any buffer; the next page shown wraps again.  The buffer of the help
+wraps by @code{visual-line} alone: @code{auto-fill}, which wraps a buffer too,
+is off in it, whatever minor modes are on in the other buffers.
 
 @c ============================================================
 @node Command Reference

@@ -95,15 +95,26 @@ surface is consistent."
 ;; The one page that does not wrap is the page of a variable in its line of one
 ;; piece: its value is on one row, however long, and the window scrolls to the side
 ;; (the decision of the user on how wide a value is written, RFC-052, 6.3).
+;; The wrap of the buffer is visual-line alone. auto-fill wraps a buffer as
+;; visual-line does, and the person may have it on in every buffer: it is off in
+;; the buffer of the help, so that the line of one piece does not wrap then.
 
 (defun help-set-wrap ()
   "Make the buffer of the help wrap its lines where the window ends, or not
 (RFC-054, 3.5). The page of a variable in its line of one piece does not wrap:
 its value is on one row, however long, and is read to its end by scrolling the
 window to the side. Every other page wraps: a line longer than the window is
-shown on several rows and no text is cut. Each page that is written sets its
-own state here, whatever the page before it did."
-  (minor-mode-set "visual-line" (not (and help-page-variable help-value-one-line))))
+shown on several rows and no text is cut. The wrap of the buffer is visual-line
+alone: auto-fill, which wraps a buffer too, is off in the buffer of the help.
+Each page that is written sets its own state here, whatever the page before it
+did. A minor mode whose module did not load is left alone."
+  (progn
+    (if (member "auto-fill" (minor-mode-list-all))
+      (minor-mode-set "auto-fill" nil)
+      nil)
+    (if (member "visual-line" (minor-mode-list-all))
+      (minor-mode-set "visual-line" (not (and help-page-variable help-value-one-line)))
+      nil)))
 
 ;; ── The text of a page for a program (RFC-052, section 7) ──────────────
 ;; Each tool of the help is two functions: one returns the text of its page
