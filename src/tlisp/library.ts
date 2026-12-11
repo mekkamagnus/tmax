@@ -20,7 +20,8 @@ import { createSourceRevision } from "./source-identity.ts";
  *
  * It holds the two functions of macro expansion, `macroexpand-1` and `macroexpand`, `gensym`, and
  * the twelve idioms of SPEC-054 (#437): `reduce` and the eleven macros `push`, `pop`, `incf`, `decf`,
- * `case`, `ecase`, `dotimes`, `labels`, `flet`, `prog1` and `prog2`, each written in T-Lisp.
+ * `case`, `ecase`, `dotimes`, `labels`, `flet`, `prog1` and `prog2`, and the six functions of the list
+ * library of #438: `assoc`, `memq`, `remove`, `position`, `count` and `copy-list`, each written in T-Lisp.
  */
 export const TLISP_LIBRARY_SOURCE = `;; The library of T-Lisp.
 ;; Loaded in the environment of the builtins when the interpreter of a profile is made
@@ -281,6 +282,80 @@ the value of the second. It takes at least two expressions."
            ,@(cdr (cdr args))
            ,value))))
 ;; SPEC-437: the twelve idioms of SPEC-054 (to here)
+;; SPEC-438: the list library (from here)
+;; assoc, remove, position and count compare with equal; memq compares with eq, as member does.
+
+(defun assoc (key alist)
+  "Give the first element of ALIST whose first element is equal to KEY, or nil when there is none. The
+element is given as it is, with all it holds, and the elements after it are not read. An element of ALIST
+that is empty, nil or the empty list, is passed over; one that is not a list makes an error. KEY is
+compared with equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a
+symbol to the one written the same, and nil is not equal to the empty list. ALIST must be a list: nil
+is not one."
+  (if (atom alist)
+      (error "assoc requires a key and a list")
+      (let ((index 0)
+            (size (length alist))
+            (entry nil)
+            (found nil))
+        (while (and (null found) (< index size))
+          (let ((each (nth index alist)))
+            (cond ((null each) (setq index (+ index 1)))
+                  ((not (listp each)) (error "assoc requires each element of the list to be a list"))
+                  ((equal (car each) key) (progn (setq entry each) (setq found t)))
+                  (t (setq index (+ index 1))))))
+        entry)))
+
+(defun memq (x list)
+  "Give a new list with the elements of LIST from the first that is X to the last, or nil when there is
+none. X is compared with eq: a number, a string, a boolean, a symbol or nil is X when it is of the same
+type and holds the same value (1 and 1.0 are the same number); any other value is X only when it is that
+value itself, so a list is found only by the very list. memq gives what member gives, its errors
+included: it is member that does the work. LIST must be a list: nil is not one."
+  (member x list))
+
+(defun remove (x list)
+  "Give a new list with the elements of LIST that are not equal to X, in their order: every element equal
+to X is left out. Each element of the new list is the element of LIST itself; a list among them is not
+copied. X is compared with equal: a list is equal to a list that holds the same values at every depth, 1
+to 1.0, a string or a symbol to the one written the same, and nil is not equal to the empty list. LIST
+must be a list: nil is not one."
+  (if (atom list)
+      (error "remove requires an item and a list")
+      (filter (lambda (element) (not (equal element x))) list)))
+
+(defun position (x list)
+  "Give the place of the first element of LIST that is equal to X, counting from 0, or nil when there is
+none. The first element is at place 0. X is compared with equal: a list is equal to a list that holds
+the same values at every depth, 1 to 1.0, a string or a symbol to the one written the same, and nil is
+not equal to the empty list. LIST must be a list: nil is not one."
+  (if (atom list)
+      (error "position requires an item and a list")
+      (let ((index 0)
+            (size (length list))
+            (place nil))
+        (while (and (null place) (< index size))
+          (if (equal (nth index list) x)
+              (setq place index)
+              (setq index (+ index 1))))
+        place)))
+
+(defun count (x list)
+  "Give the number of the elements of LIST that are equal to X: 0 when there is none. X is compared with
+equal: a list is equal to a list that holds the same values at every depth, 1 to 1.0, a string or a
+symbol to the one written the same, and nil is not equal to the empty list. LIST must be a list: nil is
+not one."
+  (if (atom list)
+      (error "count requires an item and a list")
+      (length (filter (lambda (element) (equal element x)) list))))
+
+(defun copy-list (list)
+  "Give a new list with the elements of LIST in their order. Each element is the element of LIST itself; a
+list among them is not copied. LIST must be a list: nil is not one."
+  (if (atom list)
+      (error "copy-list requires a list")
+      (append list '())))
+;; SPEC-438: the list library (to here)
 `;
 
 /**

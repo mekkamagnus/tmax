@@ -4,7 +4,8 @@
  * profile evaluates in the environment of the builtins when its interpreter is made. At #434 it was
  * empty (a comment, no form); #435 put its first two functions in it (`macroexpand-1` and
  * `macroexpand`), and S-16a and S-16b were written again for that; #436 put `gensym` in it, a
- * name bound to a lambda by a `defvar`; #437 put `reduce` and its eleven macros in it. So the two loads are seen in
+ * name bound to a lambda by a `defvar`; #437 put `reduce` and its eleven macros in it; #438 put its six functions
+ * of the list library in it. So the two loads are seen in
  * two halves: a spy on the loader says that the editor and the standalone call it with their
  * interpreter (it is taken off after each row: every file of a run shares one process); and
  * `loadEmbeddedTlisp`, given a text that defines a function and a macro, says where the names go
@@ -62,9 +63,10 @@ describe("SPEC-434 S-16: the library and its loading", () => {
     if (Either.isLeft(parsed)) throw new Error("the text of the library does not parse");
     const forms = parsed.right.map((form) => form.value as { type: string; value: { type: string; value: unknown }[] });
     const defined = forms.map((form) => form.value[1]!).filter((element) => element.type === "symbol").map((element) => element.value as string);
-    // SPEC-437: one defun (`reduce`) and eleven defmacro, after the three of #435 and #436
-    expect(defined).toEqual(["macroexpand-1", "macroexpand", "gensym", "reduce", "push", "pop", "incf", "decf", "case", "ecase", "dotimes", "labels", "flet", "prog1", "prog2"]); // the order of the text
-    expect(forms.slice(3).map((form) => form.value[0]!.value)).toEqual(["defun", ...Array<string>(11).fill("defmacro")]);
+    // SPEC-437: one defun (`reduce`) and eleven defmacro, after the three of #435 and #436;
+    // SPEC-438: six defun (the list library) after them
+    expect(defined).toEqual(["macroexpand-1", "macroexpand", "gensym", "reduce", "push", "pop", "incf", "decf", "case", "ecase", "dotimes", "labels", "flet", "prog1", "prog2", "assoc", "memq", "remove", "position", "count", "copy-list"]); // the order of the text
+    expect(forms.slice(3).map((form) => form.value[0]!.value)).toEqual(["defun", ...Array<string>(11).fill("defmacro"), ...Array<string>(6).fill("defun")]);
     expect(added).toEqual([...defined].sort()); // the names are read sorted
   });
 
