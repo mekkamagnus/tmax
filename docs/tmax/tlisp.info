@@ -482,9 +482,10 @@ T-Lisp, in the library, and are in both profiles.  ‘assoc’, ‘remove’,
      the same type and holds the same value (1 and 1.0 are the same
      number); any other value is X only when it is that value itself, so
      a list is found only by the very list.  For two arguments ‘memq’
-     gives what ‘member’ gives, the errors for LIST included: it is
-     ‘member’ that does the work.  Another number of arguments is the
-     arity error of a function of T-Lisp.
+     gives what the builtin ‘member’ gives, the errors for LIST
+     included: it is the builtin ‘member’ that does the work, whatever a
+     program defines under that name.  Another number of arguments is
+     the arity error of a function of T-Lisp.
 
  -- Function: remove x list
      Give a new list with the elements of LIST that are not equal to X,
@@ -512,20 +513,24 @@ requires a key and a list’, ‘remove requires an item and a list’,
 ‘position requires an item and a list’, ‘count requires an item and a
 list’, ‘copy-list requires a list’, and for ‘memq’ the error of
 ‘member’.  An element of the association list that is not a list is
-another error of ‘assoc’.  These texts are the ones the row chose; a
-message of the five comes between quotes, because the text given to
+another error of ‘assoc’.  These texts are the ones the row chose; each
+of the five messages comes between quotes, because the text given to
 ‘error’ keeps them.  Five of the six take two arguments exactly and
 ‘copy-list’ one: another number of arguments is the arity error of a
-function of T-Lisp.  ‘equal’ answers ‘t’ for two lists that hold equal
-values element by element at every depth, for a number and another of
-the same value (1 and 1.0), and for a string or a symbol and the one
-written the same.  ‘nil’ is not equal to the empty list, nor a string to
-a symbol.  Any two functions written in T-Lisp are equal to ‘equal’,
-whatever their text: ‘assoc’, ‘remove’, ‘position’ and ‘count’ read
-every function of T-Lisp as one value, where ‘memq’ tells two functions
-apart.  Two hashmaps are equal to ‘equal’ when they hold the same
-entries in the same order.  A variable bound under the name of one of
-the six hides it where it is bound, as it hides any function.
+function of T-Lisp.  These functions take positional arguments only: the
+options of Common Lisp (‘:test’, ‘:key’, ‘:count’, ‘:from-end’, ‘:start’
+and ‘:end’) are not taken.  ‘equal’ answers ‘t’ for two values when it
+writes them alike: for two lists that hold equal values element by
+element at every depth, for a number and another of the same value (1
+and 1.0), and for a string or a symbol and the one written the same.  A
+list is equal too to one whose string reads as two of its elements.
+‘nil’ is not equal to the empty list, nor a string to a symbol.  Any two
+functions written in T-Lisp are equal to ‘equal’, whatever their text:
+‘assoc’, ‘remove’, ‘position’ and ‘count’ read every function of T-Lisp
+as one value, where ‘memq’ tells two functions apart.  Two hashmaps are
+equal to ‘equal’ when they hold the same entries in the same order.  A
+variable bound under the name of one of the six hides it where it is
+bound, as it hides any function.
 
    Common Lisp has no ‘memq’: it is a name of Emacs Lisp, and ‘member’
 stands for it there.  Its ‘assoc’, ‘remove’, ‘position’ and ‘count’
@@ -552,11 +557,16 @@ element at each turn.  On a list of 64000 elements, measured, ‘assoc’
 takes 0.4 second with ‘nth’ and 4.6 with ‘cdr’, and ‘position’ 0.2 and
 4.4.
 
-   That ‘position’ and ‘count’ compare with ‘equal’ is chosen by the row
-and not decided: the issue names ‘assoc’ and ‘remove’.  Stated by the
-issue and still for the user to decide: that the six names go into the
-editor too, and that ‘memq’ is a name of Emacs Lisp and not of Common
-Lisp.  These points are built and not decided.
+   The nine points of section 5 of SPEC-438 are built and not decided:
+that the six names go into the editor too (the issue states it); that
+‘assoc’ and ‘remove’ compare with ‘equal’ (the issue states it); that
+‘memq’ is a name of Emacs Lisp and not of Common Lisp and is ‘member’
+under another name (the issue states it); that ‘nil’ is refused as the
+list; that an entry of an association list is the element itself, empty
+entries passed over and other atoms an error; that ‘position’ and
+‘count’ compare with ‘equal’; that the copy of the empty list is a new
+list; the texts of the error messages; and that every function of T-Lisp
+reads as one value under ‘equal’.
 
 7.5 String Operations
 =====================
@@ -2627,21 +2637,21 @@ Index
 * assoc:                                 Standard Library.    (line 151)
 * association list:                      Standard Library.    (line 151)
 * AST:                                   Editor API --- AST.  (line   6)
-* boundp:                                Standard Library.    (line 496)
+* boundp:                                Standard Library.    (line 506)
 * browse-url:                            Editor API --- Browse URL.
                                                               (line   6)
 * buffer API:                            Editor API --- Buffer.
                                                               (line   6)
 * buffer operations:                     Editor API --- Buffer.
                                                               (line   6)
-* case:                                  Standard Library.    (line 654)
+* case:                                  Standard Library.    (line 664)
 * change:                                Editor API --- Text Editing.
                                                               (line   6)
 * clipboard:                             Editor API --- Kill Ring.
                                                               (line   6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                               (line   6)
-* code as data:                          Standard Library.    (line 592)
+* code as data:                          Standard Library.    (line 602)
 * code navigation:                       Editor API --- LSP.  (line   6)
 * comments:                              Lexical Structure.   (line   6)
 * copy-list:                             Standard Library.    (line 151)
@@ -2651,7 +2661,7 @@ Index
 * cursor operations:                     Editor API --- Cursor.
                                                               (line   6)
 * data types:                            Data Types.          (line   6)
-* decf:                                  Standard Library.    (line 654)
+* decf:                                  Standard Library.    (line 664)
 * defmacro:                              Macro System.        (line   6)
 * defmodule:                             Module System.       (line   6)
 * delete:                                Editor API --- Text Editing.
@@ -2663,19 +2673,19 @@ Index
                                                               (line   6)
 * documentation:                         Editor API --- Miscellaneous.
                                                               (line   6)
-* dotimes:                               Standard Library.    (line 654)
-* ecase:                                 Standard Library.    (line 654)
+* dotimes:                               Standard Library.    (line 664)
+* ecase:                                 Standard Library.    (line 664)
 * editor mode:                           Editor API --- Modes.
                                                               (line   6)
-* eval:                                  Standard Library.    (line 592)
+* eval:                                  Standard Library.    (line 602)
 * evaluation:                            Evaluation.          (line   6)
 * features:                              Editor API --- Loading.
                                                               (line   6)
 * file operations:                       Editor API --- Files.
                                                               (line   6)
-* flet:                                  Standard Library.    (line 654)
+* flet:                                  Standard Library.    (line 664)
 * format:                                Standalone Runtime.  (line  71)
-* gensym:                                Standard Library.    (line 496)
+* gensym:                                Standard Library.    (line 506)
 * GitHub remote:                         Editor API --- Browse URL.
                                                               (line   6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -2683,25 +2693,25 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                               (line   6)
 * identifiers:                           Lexical Structure.   (line   6)
-* idioms:                                Standard Library.    (line 654)
-* incf:                                  Standard Library.    (line 654)
+* idioms:                                Standard Library.    (line 664)
+* incf:                                  Standard Library.    (line 664)
 * incremental search:                    Editor API --- Search.
                                                               (line   6)
 * indentation:                           Editor API --- Indent.
                                                               (line   6)
-* intern:                                Standard Library.    (line 496)
+* intern:                                Standard Library.    (line 506)
 * introduction:                          Introduction.        (line   6)
 * key bindings:                          Editor API --- Key Bindings.
                                                               (line   6)
 * kill ring:                             Editor API --- Kill Ring.
                                                               (line   6)
-* labels:                                Standard Library.    (line 654)
+* labels:                                Standard Library.    (line 664)
 * lexical structure:                     Lexical Structure.   (line   6)
 * load:                                  Editor API --- Loading.
                                                               (line   6)
 * LSP:                                   Editor API --- LSP.  (line   6)
 * macro:                                 Quasiquote System.   (line   6)
-* macroexpand:                           Standard Library.    (line 592)
+* macroexpand:                           Standard Library.    (line 602)
 * macros:                                Macro System.        (line   6)
 * major modes:                           Editor API --- Major Modes.
                                                               (line   6)
@@ -2727,21 +2737,21 @@ Index
                                                               (line   6)
 * plugins:                               Editor API --- Plugins.
                                                               (line   6)
-* pop:                                   Standard Library.    (line 654)
+* pop:                                   Standard Library.    (line 664)
 * position:                              Standard Library.    (line 151)
 * prin1-to-string:                       Standalone Runtime.  (line  71)
-* prog1:                                 Standard Library.    (line 654)
-* prog2:                                 Standard Library.    (line 654)
+* prog1:                                 Standard Library.    (line 664)
+* prog2:                                 Standard Library.    (line 664)
 * provide:                               Editor API --- Loading.
                                                               (line   6)
-* push:                                  Standard Library.    (line 654)
+* push:                                  Standard Library.    (line 664)
 * quasiquote:                            Quasiquote System.   (line   6)
 * query replace:                         Editor API --- Replace.
                                                               (line   6)
-* read-from-string:                      Standard Library.    (line 592)
+* read-from-string:                      Standard Library.    (line 602)
 * redo:                                  Editor API --- Undo/Redo.
                                                               (line   6)
-* reduce:                                Standard Library.    (line 654)
+* reduce:                                Standard Library.    (line 664)
 * registers:                             Editor API --- Registers.
                                                               (line   6)
 * remove:                                Standard Library.    (line 151)
@@ -2759,7 +2769,7 @@ Index
                                                               (line   6)
 * standalone runtime:                    Standalone Runtime.  (line   6)
 * standard library:                      Standard Library.    (line   6)
-* symbols:                               Standard Library.    (line 496)
+* symbols:                               Standard Library.    (line 506)
 * syntax highlighting:                   Editor API --- Syntax.
                                                               (line   6)
 * syntax tree:                           Editor API --- AST.  (line   6)
@@ -2802,43 +2812,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System43612
-Node: Tail Call Optimization44395
-Node: Standalone Runtime45077
-Node: Module System51012
-Node: Editor API --- Buffer52466
-Node: Editor API --- Cursor55656
-Node: Editor API --- Text Editing57746
-Node: Editor API --- Search59375
-Node: Editor API --- Visual61113
-Node: Editor API --- Text Objects62295
-Node: Editor API --- Kill Ring63535
-Node: Editor API --- Undo/Redo64392
-Node: Editor API --- Modes64988
-Node: Editor API --- Files66177
-Node: Editor API --- Key Bindings67109
-Node: Editor API --- Modules67475
-Node: Editor API --- Hooks68486
-Node: Editor API --- Loading69276
-Node: Editor API --- Syntax70191
-Node: Editor API --- Major Modes71130
-Node: Editor API --- Minor Modes72586
-Node: Editor API --- Plugins74809
-Node: Editor API --- Windows75778
-Node: Editor API --- Registers76573
-Node: Editor API --- LSP77372
-Node: Editor API --- Navigation79366
-Node: Editor API --- Count Prefix81592
-Node: Editor API --- Dired82045
-Node: Editor API --- Replace82764
-Node: Editor API --- Indent83584
-Node: Editor API --- Miscellaneous84209
-Node: Editor API --- AST85407
-Node: Editor API --- Clipboard88279
-Node: Editor API --- Terminal & Viewport89016
-Node: Editor API --- Browse URL89901
-Node: Testing Framework90685
-Node: Index91610
+Node: Macro System44331
+Node: Tail Call Optimization45114
+Node: Standalone Runtime45796
+Node: Module System51731
+Node: Editor API --- Buffer53185
+Node: Editor API --- Cursor56375
+Node: Editor API --- Text Editing58465
+Node: Editor API --- Search60094
+Node: Editor API --- Visual61832
+Node: Editor API --- Text Objects63014
+Node: Editor API --- Kill Ring64254
+Node: Editor API --- Undo/Redo65111
+Node: Editor API --- Modes65707
+Node: Editor API --- Files66896
+Node: Editor API --- Key Bindings67828
+Node: Editor API --- Modules68194
+Node: Editor API --- Hooks69205
+Node: Editor API --- Loading69995
+Node: Editor API --- Syntax70910
+Node: Editor API --- Major Modes71849
+Node: Editor API --- Minor Modes73305
+Node: Editor API --- Plugins75528
+Node: Editor API --- Windows76497
+Node: Editor API --- Registers77292
+Node: Editor API --- LSP78091
+Node: Editor API --- Navigation80085
+Node: Editor API --- Count Prefix82311
+Node: Editor API --- Dired82764
+Node: Editor API --- Replace83483
+Node: Editor API --- Indent84303
+Node: Editor API --- Miscellaneous84928
+Node: Editor API --- AST86126
+Node: Editor API --- Clipboard88998
+Node: Editor API --- Terminal & Viewport89735
+Node: Editor API --- Browse URL90620
+Node: Testing Framework91404
+Node: Index92329
 
 End Tag Table
 
