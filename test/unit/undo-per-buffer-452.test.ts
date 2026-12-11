@@ -22,7 +22,7 @@ import { expectRight } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
-import { createUndoRedoDomainState, createUndoRedoOps } from "../../src/editor/api/undo-redo-ops.ts";
+import { createUndoRedoDomainState, createUndoRedoOps, forgetBufferHistory } from "../../src/editor/api/undo-redo-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { TextBufferImpl } from "../../src/core/buffer.ts";
 import { TmaxClient } from "../../src/client/rpc-client.ts";
@@ -245,7 +245,7 @@ describe("SPEC-452 U-2: the messages", () => {
       ["J", ["J"], "Undid: J"],
       [">>", [">", ">"], "Undid: >>"],
       ["~", ["~"], "Undid: ~"],
-      ["o", ["o", "Escape"], "Undid: o"], // a line opened below and nothing typed: what is typed in the insert mode is not recorded (Open, 1)
+      ["o", ["o", "Escape"], "Undid: o"], // a line opened below; Escape closes the visit without more typing
       ["p after yy", ["y", "y", "p"], "Undid: p"],
       ["r", ["r", "z"], "Undid: rz"],
     ];
@@ -359,6 +359,34 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       expect({ text: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: B, items: 0 });
       await press(ed, "u");
       expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a history put aside for a workspace is forgotten under the name of a buffer that workspace receives: the copy of a moved buffer inherits none (what the move RPC does for the target)", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      const workspaceOf = (id: string): Parameters<Editor["applyWorkspace"]>[0] => {
+        const state = ed.getState();
+        return {
+          metadata: { id, name: id, createdAt: "", lastAccessed: "", formatVersion: 1 },
+          buffers: new Map(state.buffers as Map<string, TextBuffer>), bufferMetadata: new Map(), bufferModeStates: new Map(),
+          windows: [], tabs: [], cursorState: { line: 0, column: 0 }, viewportState: { top: 0, left: 0 },
+        };
+      };
+      ed.applyWorkspace(workspaceOf("ws-a"));
+      goTo(ed, "b.txt");
+      await press(ed, "d", "d"); // an edit of b.txt in the first workspace
+      ed.applyWorkspace(workspaceOf("ws-b")); // the histories of the first workspace are put aside
+      forgetBufferHistory(ed.getModel().session.undoRedo, "b.txt", "ws-a"); // the buffer is received by that workspace: another buffer
+      ed.applyWorkspace(workspaceOf("ws-a"));
+      goTo(ed, "b.txt");
+      // the buffer of that workspace is as its last snapshot had it: the line deleted, and nothing to undo
+      expect({ text: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "b1\nb3\n", items: 0 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "b1\nb3\n", status: "Already at oldest change" });
+      goTo(ed, "a.txt");
+      expect(ev(ed, "(undo-history-count)")).toBe(0);
     } finally { f.dispose(); }
   }, 60_000);
 
@@ -860,21 +888,21 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
     }
   }, 120_000);
 
-  test("U-9 a change that enters the insert mode and what is typed after it are ONE edit, as in Vim: u puts the text of before the change back and says the description of the change", async () => {
-    /** The keys of the change, the text typed after it, and the description its edit is recorded under. */
-    const cases: [string[], string][] = [
-      [["S"], "S"], [["c", "w"], "cw"], [["C"], "C"], [["c", "c"], "cc"], [["s"], "cl"], [["c", "l"], "cl"],
-      [["c", "i", "w"], "ciw"], [["c", "f", "2"], "cf"], [["c", "j"], "cj"], [["v", "l", "c"], "visual-change"],
-      [["o"], "o"], [["O"], "O"],
+  test("U-9 a change that enters the insert mode and what is typed after it are ONE edit, as in Vim: the text typed is where the change put it; u puts the text of before the change back and says the description of the change", async () => {
+    /** The keys of the change, the description its edit is recorded under, and the text of the buffer after
+     *  NEW and Escape (measured: GRADE/452/probe-18.log). */
+    const cases: [string[], string, string][] = [
+      [["S"], "S", "a1\nNEW\na3\n"], [["c", "w"], "cw", "a1\nNEW\na3\n"], [["C"], "C", "a1\nNEW\na3\n"], [["c", "c"], "cc", "a1\nNEW\na3\n"],
+      [["s"], "cl", "a1\nNEW2\na3\n"], [["c", "l"], "cl", "a1\nNEW2\na3\n"], [["c", "i", "w"], "ciw", "a1\nNEW\na3\n"],
+      [["c", "f", "2"], "cf", "a1\nNEW\na3\n"], [["c", "j"], "cj", "a1\nNEW\n"], [["v", "l", "c"], "visual-change", "a1\nNEW\na3\n"],
+      [["o"], "o", "a1\na2\nNEW\na3\n"], [["O"], "O", "a1\nNEW\na2\na3\n"],
     ];
-    for (const [change, description] of cases) {
+    for (const [change, description, typed] of cases) {
       const f = await open();
       try {
         const ed = f.editor;
         await press(ed, ...change, "NEW", "Escape");
-        const typed = textOf(ed, "a.txt");
-        expect({ change, typed, items: ev(ed, "(undo-history-count)") }).toEqual({ change, typed: typed, items: 1 });
-        expect(typed).not.toBe(A); // the change and the typing were made
+        expect({ change, text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ change, text: typed, items: 1 });
         await press(ed, "u");
         expect({ change, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ change, text: A, status: `Undid: ${description}` });
         await press(ed, "u");
@@ -885,13 +913,15 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
     }
   }, 300_000);
 
-  test("U-9 the cursor after u of o with typing is where o began, on the line and on the column; an edit begun in another buffer is not taken by the visit; x still fills the unnamed register", async () => {
+  test("U-9 the cursor after u of o with typing is where o began, on the line and on the column; an edit begun in another buffer is not taken by the visit, and is consumed: back in that buffer, the next visit is its own; x still fills the unnamed register", async () => {
     {
       const f = await open();
       try {
         const ed = f.editor;
         executeTlisp(ed, "(progn (cursor-move 1 1) nil)"); // o begins on the second letter of line 2
-        await press(ed, "o", "NEW", "Escape", "u");
+        await press(ed, "o", "NEW", "Escape");
+        expect(textOf(ed, "a.txt")).toBe("a1\na2\nNEW\na3\n"); // the line was opened and NEW was typed on it
+        await press(ed, "u");
         expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, cursor: [1, 1], status: "Undid: o" });
       } finally { f.dispose(); }
     }
@@ -904,6 +934,11 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
         await press(ed, "Y", "Escape", "u");
         // the visit is its own: it began after Q was put in; the edit begun in b.txt is not what u puts back
         expect({ text: textOf(ed, "a.txt"), b: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\nQa2\na3\n", b: B, status: "Undid: insert" });
+        // back in b.txt: the edit begun there was consumed by the visit that rejected it; a visit there is its own
+        goTo(ed, "b.txt");
+        executeTlisp(ed, '(progn (buffer-insert "W") nil)');
+        await press(ed, "i", "Y", "Escape", "u");
+        expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "b1\nWb2\nb3\n", status: "Undid: insert" });
       } finally { f.dispose(); }
     }
     {
@@ -925,11 +960,11 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
     try {
       const ed = f.editor;
       await press(ed, "c", "w", "NEW", "Escape");
-      const first = textOf(ed, "a.txt");
+      const first = "a1\nNEW\na3\n"; // cw on line 2, then NEW
+      expect(textOf(ed, "a.txt")).toBe(first);
       await press(ed, ".", "MORE", "Escape");
-      const second = textOf(ed, "a.txt");
-      expect({ first, second, items: ev(ed, "(undo-history-count)") }).toEqual({ first, second, items: 2 });
-      expect([first !== A, second !== first]).toEqual([true, true]); // the first visit and its repeat each made a change
+      const second = "a1\nNEWMORE\na3\n"; // the repeat of cw at the end of the word, then MORE (measured)
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: second, items: 2 });
       await press(ed, "u");
       expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: first, status: "Undid: cw" });
       // what was typed after the repeat is part of its edit: C-r brings the typed text back, not the deletion alone
@@ -995,7 +1030,7 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
     }
   }, 120_000);
 
-  test("U-9 the insert mode left through editor-set-mode closes the visit too, and entered again while a visit is open does not begin another; an edit a command began that changed nothing is not taken by the visit; the primitive answers the description of the edit it records and records nothing twice; the clear forgets a visit that is open; the primitives refuse what they do not take", async () => {
+  test("U-9 the insert mode left through editor-set-mode closes the visit too, and entered again while a visit is open does not begin another; an edit a command began that changed nothing is not taken by the visit, and is consumed by the visit that rejects it: a second visit takes nothing of it; the primitive answers the description of the edit it records and records nothing twice; the clear forgets a visit that is open; the primitives refuse what they do not take", async () => {
     const f = await open();
     try {
       const ed = f.editor;
@@ -1007,6 +1042,14 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
       // an edit begun and never made: the visit that follows is recorded under its own description
       executeTlisp(ed, '(progn (undo-begin "never made") nil)');
       await press(ed, "i", "Z", "Escape", "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      // ...and the visit that rejected it consumed it: two visits in a row, the second begins where it began
+      executeTlisp(ed, '(progn (undo-begin "never made") nil)');
+      await press(ed, "i", "Z", "Escape", "i", "Y", "Escape");
+      expect(textOf(ed, "a.txt")).toBe("a1\nZYa2\na3\n");
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\nZa2\na3\n", status: "Undid: insert" });
+      await press(ed, "u");
       expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
       expect([ev(ed, '(undo-visit-end "x")'), ev(ed, "(undo-begin 1)"), ev(ed, '(undo-begin "a" "b")')].map((x) => String(x).startsWith("ERROR"))).toEqual([true, true, true]);
       // a visit that is open is not begun again when the insert mode is entered while it is already the mode
@@ -1025,6 +1068,34 @@ describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part o
       expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nQWEa2\na3\n", items: 0 });
     } finally { f.dispose(); }
   }, 60_000);
+
+  test("U-9 the other writers of the mode open and close the visit as editor-set-mode does: the primitives of the command mode, the state set from outside, the selection cleared", async () => {
+    /** The name of the writer, and what leaves the insert mode through it. */
+    const writers: [string, (ed: Editor) => void][] = [
+      ["the primitives of the command mode", (ed) => { executeTlisp(ed, "(progn (editor-enter-command-mode) (editor-exit-command-mode) nil)"); }],
+      ["the state set from outside", (ed) => { ed.setEditorState({ ...ed.getState(), mode: "normal" }); }],
+      ["the selection cleared", (ed) => { ed.clearSelection(); }],
+    ];
+    for (const [writer, leave] of writers) {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, "i", "Z");
+        leave(ed);
+        // the visit closed where the mode was written: one edit, and u undoes it
+        expect({ writer, mode: ev(ed, "(editor-mode)"), items: ev(ed, "(undo-history-count)") }).toEqual({ writer, mode: "normal", items: 1 });
+        await press(ed, "u");
+        expect({ writer, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ writer, text: A, status: "Undid: insert" });
+        // and a visit opens when the insert mode is written from outside
+        ed.setEditorState({ ...ed.getState(), mode: "insert" });
+        expect(ev(ed, "(editor-mode)")).toBe("insert");
+        await press(ed, "Y", "Escape");
+        expect({ writer, text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ writer, text: "a1\nYa2\na3\n", items: 1 });
+        await press(ed, "u");
+        expect({ writer, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ writer, text: A, status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+  }, 180_000);
 
   test("U-9 the fresh state: two editors share no visit (what one began, the other cannot close); a fresh editor has no visit to close", async () => {
     const f1 = await open();
@@ -1174,4 +1245,39 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     await press(editor, "u");
     expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
   }, 60_000);
+
+  test("U-4 THE REAL PATH: a buffer moved to another workspace by workspace-move-window leaves no history under its name in the source, and its copy inherits none in the target", async () => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    const file = join(files, "a.txt");
+    /** One RPC on a client that opens no frame. */
+    const rpc = async (method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const rpcClient = new TmaxClient(sockPath);
+      await rpcClient.connect();
+      try { return await rpcClient.sendRequest(method, params) as Record<string, unknown>; } finally { rpcClient.close(); }
+    };
+    const made = await rpc("workspace-new", { name: "u452-moved-to" });
+    expect(typeof made.id).toBe("string");
+    executeTlisp(editor, `(progn (find-file "${file}") (switch-to-buffer "${file}") (cursor-move 1 0) (message "") nil)`);
+    await press(editor, "d", "d");
+    expect(textOf(editor, file)).toBe("a1\na3\n");
+    // a history put aside for the target under the name of the buffer: what the copy there must not inherit
+    (editor.getModel().session.undoRedo.aside as Map<string, Map<string, unknown>>).set(made.id as string, new Map([[file, {
+      items: [{ description: "stale", buffer: TextBufferImpl.create("STALE\n"), before: TextBufferImpl.create("stale before\n") }], index: 0, initial: null,
+    }]]));
+    const moved = await rpc("workspace-move-window", { target: "u452-moved-to" });
+    expect(moved).toMatchObject({ success: true, moved: file });
+    // in the source: a buffer made again under the name has nothing to undo of the buffer that left
+    editor.createBuffer(file, "replacement\n");
+    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (message "") nil)`);
+    expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "replacement\n", items: 0 });
+    await press(editor, "u");
+    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "replacement\n", status: "Already at oldest change" });
+    // in the target: the copy has the text of the buffer that left, and none of its history nor of the one put aside
+    const switched = await rpc("workspace-switch", { name: "u452-moved-to" });
+    expect(switched).toMatchObject({ success: true, activeWorkspaceId: "u452-moved-to" });
+    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (message "") nil)`);
+    expect({ text: textOf(editor, file), items: ev(editor, "(undo-history-count)") }).toEqual({ text: "a1\na3\n", items: 0 });
+    await press(editor, "u");
+    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "a1\na3\n", status: "Already at oldest change" });
+  }, 120_000);
 });

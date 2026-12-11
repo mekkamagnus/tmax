@@ -44,7 +44,7 @@ import { createDeleteOps } from "./api/delete-ops.ts";
 import { createSearchOps } from "./api/search-ops.ts";
 import { createYankOps } from "./api/yank-ops.ts";
 import { createChangeOps } from "./api/change-ops.ts";
-import { createUndoRedoOps, forgetBufferHistory, beginInsertVisit, endInsertVisit } from "./api/undo-redo-ops.ts";
+import { createUndoRedoOps, forgetBufferHistory, visitOfMode, nameOfCurrentBuffer } from "./api/undo-redo-ops.ts";
 import { createCountOps } from "./api/count-ops.ts";
 import { createVisualOps } from "./api/visual-ops.ts";
 import { createFlashOps } from "./api/flash-ops.ts";
@@ -153,25 +153,6 @@ function readonlyBuffersOf(ctx: EditorAPIContext): Set<string> {
   const names = readonlyBuffers(ctx.access.getModel().session);
   for (const name of ['*Messages*', '*daemon*', '*Shell Output*', '*Async Output*', '*Tests*']) names.add(name);
   return names;
-}
-
-/** #452: the first name under which the buffer that is current is registered: the key of its history of the undo. */
-function nameOfCurrentBuffer(model: EditorModel): string | undefined {
-  const current = model.currentBuffer;
-  if (!current) return undefined;
-  for (const [name, buffer] of model.buffers as Map<string, TextBuffer>) {
-    if (buffer === current) return name;
-  }
-  return undefined;
-}
-
-/** #452: the visit of the insert mode opens when that mode is entered and closes when it is left. */
-function visitOfMode(model: EditorModel, from: EditorModel["mode"], to: EditorModel["mode"]): void {
-  const name = nameOfCurrentBuffer(model);
-  const buffer = model.currentBuffer;
-  if (!name || !buffer || from === to) return;
-  if (to === "insert") beginInsertVisit(model.session.undoRedo, name, buffer, model.cursorPosition.line, model.cursorPosition.column);
-  else if (from === "insert") endInsertVisit(model.session.undoRedo, name, buffer, model.cursorPosition.line, model.cursorPosition.column);
 }
 
 /** #452: a change of the mode made from TypeScript: the visit of the insert mode opens and closes around it, as around `editor-set-mode`. */

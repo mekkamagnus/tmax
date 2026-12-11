@@ -56,6 +56,9 @@ export function createModeOps(
   type EditorMode = EditorModel["mode"];
   const getMode = (): EditorMode => runModel(modelAccess, State.gets<EditorModel, EditorMode>(m => m.mode));
   const setMode = (mode: EditorMode): void => {
+    // #452: every mode the primitives of this file set passes here: the visit of the insert mode opens
+    // and closes around the change, for the primitives of the command mode as for `editor-set-mode`
+    onModeChange?.(modelAccess.getModel().mode, mode);
     runModel(modelAccess, stateUtils.updateProperty<EditorModel, "mode">("mode", mode));
   };
   const api = new Map<string, TLispFunctionImpl>();
@@ -93,7 +96,6 @@ export function createModeOps(
       ));
     }
 
-    onModeChange?.(getMode(), mode as EditorMode);
     setMode(mode as "normal" | "insert" | "visual" | "command" | "mx" | "replace" | "terminal");
 
     return Either.right(createString(mode));

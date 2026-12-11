@@ -29,6 +29,7 @@ import type { FrameTarget } from "../types.ts";
 import { TextBufferImpl } from "../../../core/buffer.ts";
 import type { WorkspaceState } from "../../../core/contracts/workspace.ts";
 import { Either } from "../../../utils/task-either.ts";
+import { forgetBufferHistory } from "../../../editor/api/undo-redo-ops.ts";
 
 /** Resolve a workspace name from params, mirroring the legacy helper. */
 function workspaceNameFromParams(ctx: ServerContext, params: FrameTarget, key: string = 'name'): string {
@@ -278,6 +279,12 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
 
       await ctx.saveWorkspaceSnapshot(stagedTarget);
       await ctx.saveWorkspaceSnapshot(stagedSource);
+      // #452: the buffer that leaves the source and is referenced there no more takes its history of the undo
+      // with it and leaves none under its name; the copy the target receives is another buffer and inherits
+      // none of a history put aside for that workspace under the name
+      const undoRedo = ctx.editor.getModel().session.undoRedo;
+      if (!bufferStillReferenced) forgetBufferHistory(undoRedo, bufferName);
+      forgetBufferHistory(undoRedo, bufferName, target.metadata.id);
       ctx.workspaces.set(sourceName, stagedSource);
       ctx.workspaces.set(targetName, stagedTarget);
       ctx.editor.applyWorkspace(stagedSource);

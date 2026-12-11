@@ -14,7 +14,7 @@ import { languageSpansOf } from "../syntax/highlight-buffer.ts";
 import { languagesOf } from "../core/contracts/buffer.ts";
 import { createEditorAPI } from "./tlisp-api.ts";
 import { docstringOf } from "./api/documentation.ts";
-import { forgetBufferHistory, renameBufferHistory, swapWorkspaceHistories } from "./api/undo-redo-ops.ts";
+import { forgetBufferHistory, renameBufferHistory, swapWorkspaceHistories, visitOfMode } from "./api/undo-redo-ops.ts";
 import type { EditorAPIContext } from "./runtime/editor-api-context.ts";
 import type { TerminalManager } from "../core/terminal-manager.ts"; // #201: terminal-mode state injection
 import { createEditorRuntimeCaches } from "./runtime/caches.ts";
@@ -3747,6 +3747,9 @@ export class Editor {
     // (no defensive cloning beyond the explicit minibuffer clones below),
     // preserving the prior line-by-line direct-commit semantics.
     const currentBufferName = this.findBufferName(newState.currentBuffer);
+    // #452: the mode is written here as by any primitive that sets it: a visit of the insert mode opens
+    // and closes around the change
+    visitOfMode(this.model, this.model.mode, newState.mode);
     this.applyUpdate({
       type: "SetEditorStateExternal",
       patch: {
@@ -4401,6 +4404,7 @@ export class Editor {
    */
   clearSelection(): void {
     this.session.visual.clear();
+    visitOfMode(this.model, this.model.mode, "normal"); // #452: a writer of the mode like the others: a visit of the insert mode that is open closes here
     this.applyUpdate({ type: "SetMode", mode: "normal" });
   }
 

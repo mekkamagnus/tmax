@@ -13,6 +13,7 @@
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createNumber, createString, createNil } from "../../tlisp/values.ts";
 import type { TextBuffer } from "../../core/contracts/buffer.ts";
+import type { EditorModel } from "../functional/model.ts";
 import { Either } from "../../utils/task-either.ts";
 import { stateUtils } from "../../utils/state.ts";
 import {
@@ -102,8 +103,15 @@ export function createUndoRedoDomainState(): UndoRedoDomainState {
 /**
  * The history of the buffer NAME dies with the buffer (#452): a buffer made again under a name
  * has none. The edit begun in it and the visit of the insert mode begun in it are forgotten too.
+ * With the id of a workspace, the history put aside for that workspace dies: a buffer that a
+ * workspace receives is another buffer, and inherits none.
  */
-export function forgetBufferHistory(state: UndoRedoDomainState, name: string): void {
+export function forgetBufferHistory(state: UndoRedoDomainState, name: string, workspaceId?: string): void {
+  // a workspace named (by its id): the histories put aside for it; else the ones in use
+  if (workspaceId !== undefined) {
+    state.aside.get(workspaceId)?.delete(name);
+    return;
+  }
   state.histories.delete(name);
   if (state.pending?.name === name) state.pending = null;
   if (state.visit?.name === name) state.visit = null;
@@ -137,10 +145,12 @@ export function swapWorkspaceHistories(state: UndoRedoDomainState, from: string 
 
 /**
  * The insert mode is entered (#452). An edit a change command began in this buffer, left open, that changed
- * the buffer, is the beginning of the visit. Else the visit begins with the buffer as it is now.
+ * the buffer, is the beginning of the visit. Else the visit begins with the buffer as it is now. The edit
+ * that was begun is consumed here, taken or not: one left open would be taken by a later visit.
  */
 export function beginInsertVisit(state: UndoRedoDomainState, name: string, buffer: TextBuffer, cursorLine: number, cursorColumn: number): void {
   const open = state.pending;
+  state.pending = null;
   const begun = open && open.name === name && open.buffer !== buffer ? open : undefined;
   state.visit = {
     name,
@@ -149,7 +159,30 @@ export function beginInsertVisit(state: UndoRedoDomainState, name: string, buffe
     cursorColumn: begun?.cursorColumn ?? cursorColumn,
     description: begun?.description ?? "insert",
   };
-  if (begun) state.pending = null;
+}
+
+/** #452: the first name under which the buffer that is current is registered: the key of its history of the undo. */
+export function nameOfCurrentBuffer(model: EditorModel): string | undefined {
+  const current = model.currentBuffer;
+  if (!current) return undefined;
+  for (const [name, buffer] of model.buffers as Map<string, TextBuffer>) {
+    if (buffer === current) return name;
+  }
+  return undefined;
+}
+
+/**
+ * #452: every change of the mode passes here — `editor-set-mode` and the primitives of the mode, the
+ * primitives of TypeScript that set the mode, the state set from outside, the selection cleared. The visit
+ * of the insert mode opens when that mode is entered and closes when it is left. A workspace applied is not
+ * a change of the mode: its swap drops the edit begun and the visit.
+ */
+export function visitOfMode(model: EditorModel, from: EditorModel["mode"], to: EditorModel["mode"]): void {
+  const name = nameOfCurrentBuffer(model);
+  const buffer = model.currentBuffer;
+  if (!name || !buffer || from === to) return;
+  if (to === "insert") beginInsertVisit(model.session.undoRedo, name, buffer, model.cursorPosition.line, model.cursorPosition.column);
+  else if (from === "insert") endInsertVisit(model.session.undoRedo, name, buffer, model.cursorPosition.line, model.cursorPosition.column);
 }
 
 /**
