@@ -447,6 +447,7 @@ undo-get-status
 undo-history-clear
 undo-history-count
 undo-history-push
+undo-visit-end
 viewport-left-get
 viewport-left-set
 viewport-top-get

@@ -25,6 +25,7 @@ import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } 
 import { createUndoRedoDomainState, createUndoRedoOps } from "../../src/editor/api/undo-redo-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { TextBufferImpl } from "../../src/core/buffer.ts";
+import { TmaxClient } from "../../src/client/rpc-client.ts";
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value, or `ERROR …`. */
 const ev = (ed: Editor, form: string): unknown => {
@@ -152,21 +153,23 @@ describe("SPEC-452 U-1: the history of the undo is one a buffer", () => {
 });
 
 describe("SPEC-452 U-1: u puts back the buffer as it was when the edit began", () => {
-  test("U-1 what was made of the buffer before the edit stays when the edit is undone: a letter typed in the insert mode (an edit that records nothing), then dd, then u gives the line back and keeps the letter", async () => {
+  test("U-1 what was made of the buffer before the edit stays when the edit is undone: a letter put in the buffer by an edit that records nothing (buffer-insert without the bookends, as a module of the user may), then dd, then u gives the line back and keeps the letter", async () => {
     const f = await open();
     try {
       const ed = f.editor;
       executeTlisp(ed, "(progn (cursor-move 0 0) nil)");
       await press(ed, "x");
-      await press(ed, "i", "z", "Escape"); // typed in the insert mode: recorded nowhere (Open 1)
+      // a letter put in the buffer outside the bookends: no item of the history holds it
+      // (typing in the insert mode is recorded since the word of the user: it is a visit, U-9)
+      executeTlisp(ed, '(progn (buffer-insert "z") nil)');
       expect([textOf(ed, "a.txt"), ev(ed, "(undo-history-count)")]).toEqual(["z1\na2\na3\n", 1]);
       await press(ed, "j", "d", "d");
       expect(textOf(ed, "a.txt")).toBe("z1\na3\n");
       await press(ed, "u");
       expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "z1\na2\na3\n", status: "Undid: dd" });
-      // and on a new branch: everything undone, a letter typed, a recorded edit, u
+      // and on a new branch: everything undone, a visit of the insert mode, a recorded edit, u
       await press(ed, "u");
-      expect(textOf(ed, "a.txt")).toBe(A);
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: x" });
       await press(ed, "i", "Q", "Escape");
       await press(ed, "x");
       expect(textOf(ed, "a.txt")).toBe("Q1\na2\na3\n");
@@ -300,6 +303,141 @@ describe("SPEC-452 U-3: the branch", () => {
 });
 
 describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
+
+  test("U-4 the histories of the undo travel with their workspace and never cross to another: an edit of the first workspace has nothing to undo in the second under the same name, and is undone when the first is applied again; the same workspace applied again keeps them", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      /** A workspace of the buffers that are registered now, under its own id. */
+      const workspaceOf = (id: string): Parameters<Editor["applyWorkspace"]>[0] => {
+        const state = ed.getState();
+        return {
+          metadata: { id, name: id, createdAt: "", lastAccessed: "", formatVersion: 1 },
+          buffers: new Map(state.buffers as Map<string, TextBuffer>), bufferMetadata: new Map(), bufferModeStates: new Map(),
+          windows: [], tabs: [], cursorState: { line: 0, column: 0 }, viewportState: { top: 0, left: 0 },
+        };
+      };
+      const first = workspaceOf("ws-first");
+      ed.applyWorkspace(first);
+      goTo(ed, "b.txt");
+      await press(ed, "d", "d"); // an edit of the first workspace
+      // an edit is begun in a.txt, and a visit of the insert mode is open there, when the workspace goes
+      executeTlisp(ed, '(progn (switch-to-buffer "a.txt") (cursor-move 0 0) (undo-begin) (editor-set-mode "insert") nil)');
+      const second = workspaceOf("ws-second");
+      second.buffers.set("b.txt", TextBufferImpl.create("other 1\n"));
+      ed.applyWorkspace(second);
+      goTo(ed, "b.txt");
+      expect({ text: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "other 1\n", items: 0 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "other 1\n", status: "Already at oldest change" });
+      // the edit begun and the visit of the first workspace do not cross: in a.txt of this workspace nothing
+      // of them can be closed or committed
+      goTo(ed, "a.txt");
+      expect({ text: textOf(ed, "a.txt"), closed: ev(ed, "(undo-visit-end)"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\na2\na3\n", closed: null, items: 0 });
+      executeTlisp(ed, '(progn (cursor-move 0 0) (buffer-insert "X") (undo-commit "begun elsewhere") nil)');
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "Xa1\na2\na3\n", items: 0 });
+      // back in the first workspace: its edit is there to be undone, and what was made in the second is not there
+      ed.applyWorkspace(first);
+      goTo(ed, "b.txt");
+      await press(ed, "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: B, status: "Undid: dd", items: 1 });
+      goTo(ed, "a.txt");
+      expect(ev(ed, "(undo-history-count)")).toBe(0);
+      // the same workspace applied again: every buffer is another object, and the history stays
+      ed.applyWorkspace(workspaceOf("ws-first"));
+      goTo(ed, "b.txt");
+      await press(ed, "u", "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Already at oldest change" });
+      // an edit in the second workspace, put aside when the first comes back; the clear forgets it too
+      ed.applyWorkspace(workspaceOf("ws-second"));
+      goTo(ed, "b.txt");
+      await press(ed, "d", "d");
+      ed.applyWorkspace(first);
+      executeTlisp(ed, "(progn (undo-history-clear) nil)");
+      ed.applyWorkspace(workspaceOf("ws-second"));
+      goTo(ed, "b.txt");
+      expect({ text: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: B, items: 0 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a buffer removed when the whole map of the buffers is replaced (the way of the RPC kill-buffer) takes its history with it; a new buffer object put under a name through the map is another buffer; a map that holds the same buffers changes nothing", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      goTo(ed, "b.txt");
+      await press(ed, "d", "d");
+      // the same buffer objects under other map: the history stays (every setEditorState that spreads the state does this)
+      ed.setEditorState({ ...ed.getState(), cursorPosition: { line: 0, column: 0 } });
+      goTo(ed, "b.txt");
+      await press(ed, "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, status: "Undid: dd" });
+      // a new edit, then the buffer is removed with the map and made again under its name
+      await press(ed, "d", "d");
+      executeTlisp(ed, '(progn (undo-begin) nil)'); // an edit is begun in b.txt when the buffer goes
+      const fewer = new Map(ed.getState().buffers as Map<string, TextBuffer>);
+      fewer.delete("b.txt");
+      ed.setEditorState({ ...ed.getState(), buffers: fewer });
+      ed.createBuffer("b.txt", "made again\n");
+      goTo(ed, "b.txt");
+      executeTlisp(ed, '(progn (buffer-append " and edited") (undo-commit "stale") (message "") (cursor-move 0 0) nil)');
+      expect({ text: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "made again\n and edited", items: 0 });
+      await press(ed, "x");
+      await press(ed, "u", "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "made again\n and edited", status: "Already at oldest change" });
+      // another buffer object under the name of a buffer that has a history: it is another buffer, and nothing
+      // of the old one can be undone in it
+      goTo(ed, "a.txt");
+      await press(ed, "d", "d");
+      const replaced = new Map(ed.getState().buffers as Map<string, TextBuffer>);
+      replaced.set("a.txt", TextBufferImpl.create("another object\n"));
+      ed.setEditorState({ ...ed.getState(), buffers: replaced });
+      goTo(ed, "a.txt");
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "another object\n", items: 0 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "another object\n", status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a log buffer that is rendered again is another buffer: the edit typed in it has nothing to undo after the render", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, '(progn (switch-to-buffer "*Messages*") (buffer-set-read-only nil "*Messages*") (cursor-move 0 0) nil)');
+      await press(ed, "i", "Z", "Escape");
+      expect({ typed: textOf(ed, "*Messages*").startsWith("Z"), items: ev(ed, "(undo-history-count)") }).toEqual({ typed: true, items: 1 });
+      ed.logMessage("U-4: a message, which renders *Messages* again"); // the buffer is made another object under its name
+      expect({ typed: textOf(ed, "*Messages*").startsWith("Z"), items: ev(ed, "(undo-history-count)") }).toEqual({ typed: false, items: 0 });
+      goTo(ed, "*Messages*");
+      await press(ed, "u");
+      expect(ev(ed, "(undo-get-status)")).toBe("Already at oldest change");
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a file attached again under the name of the buffer that lives is that buffer read again, not another buffer: its history stays (the way of openFile, and of the open RPC, which asks createBuffer to keep it)", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      const file = "/u452/again.txt";
+      await f.filesystem.writeFile(file, A);
+      await ed.openFile(file);
+      executeTlisp(ed, '(progn (cursor-move 1 0) (message "") nil)');
+      await press(ed, "d", "d");
+      await ed.openFile(file); // read again from disk
+      expect({ text: textOf(ed, file), items: ev(ed, "(undo-history-count)") }).toEqual({ text: A, items: 1 });
+      executeTlisp(ed, '(progn (cursor-move 1 0) nil)');
+      await press(ed, "d", "d");
+      ed.createBuffer(file, A, true); // what the open RPC does
+      expect({ text: textOf(ed, file), items: ev(ed, "(undo-history-count)") }).toEqual({ text: A, items: 2 }); // both edits are still there
+      executeTlisp(ed, '(progn (cursor-move 1 0) nil)');
+      await press(ed, "d", "d");
+      ed.createBuffer(file, A); // a buffer made anew under the name, as a tab is: the history dies
+      goTo(ed, file);
+      expect({ text: textOf(ed, file), items: ev(ed, "(undo-history-count)") }).toEqual({ text: A, items: 0 });
+    } finally { f.dispose(); }
+  }, 60_000);
+
   test("U-4 a killed buffer takes its history with it, and the edit begun in it: a buffer made again under that name has nothing to undo", async () => {
     const f = await open();
     try {
@@ -357,7 +495,7 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       // the buffer is emptied by a recorded edit
       executeTlisp(ed, '(progn (undo-begin) (buffer-delete-range 0 0 0 10) (undo-commit "erased") (message "") nil)');
       expect(textOf(ed, "*scratch*")).toBe("");
-      ed.showSplashIfEmpty(); // the daemon calls it after its init: the splash goes back into the empty buffer
+      ed.showSplashIfEmpty(); // pressed by hand: the editor calls it once, at its start, after the init file (server.ts:1065); here after two recorded edits
       expect({ text: textOf(ed, "*scratch*").slice(0, 20), items: ev(ed, "(undo-history-count)"), readonly: ev(ed, '(buffer-read-only-p "*scratch*")') }).toEqual({ text: TextBufferImpl.SPLASH_TEXT.slice(0, 20), items: 2, readonly: true });
       executeTlisp(ed, '(progn (buffer-set-read-only nil "*scratch*") nil)');
       await press(ed, "u");
@@ -578,6 +716,16 @@ describe("SPEC-452 U-7: the primitive", () => {
     expect([both.call("undo"), both.text("a"), both.world.cursor]).toEqual(["Already at oldest change", "a1 both", [3, 6]]);
   });
 
+  test("U-7 an item made by undo-history-push alone that was given no coordinate comes after an item given the cursor after its edit: u puts the cursor there", () => {
+    // no bookends here: the primitive alone
+    const w = setup();
+    w.call("undo-history-push", { type: "string", value: "with a cursor" }, { buffer: mock("a1 with a cursor") }, { type: "number", value: 2 }, { type: "number", value: 3 });
+    w.call("undo-history-push", { type: "string", value: "no cursor" }, { buffer: mock("a1 with a cursor, then no cursor") });
+    w.world.buffers.set("a", mock("a1 with a cursor, then no cursor"));
+    w.world.cursor = [0, 0];
+    expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Undid: no cursor", "a1 with a cursor", [2, 3]]);
+  });
+
   test("U-7 two primitives made from two fresh states share nothing: what one records, the other cannot undo", () => {
     const w = setup();
     const other = setup();
@@ -639,10 +787,262 @@ describe("SPEC-452 U-7: the primitive", () => {
     w.call("undo-commit", { type: "string", value: "nothing" });
     expect([w.call("undo-history-count"), w.call("undo")]).toEqual([0, "Already at oldest change"]);
   });
+
+  test("U-7 a fresh primitive has no visit to end: undo-visit-end records nothing, and u has nothing to undo", () => {
+    const w = setup();
+    expect([w.call("undo-visit-end"), w.call("undo-history-count"), w.call("undo")]).toEqual([null, 0, "Already at oldest change"]);
+  });
+
 });
 
-/** The real path (the order: "A test drives the REAL path: keys through a real client: `d`, `d`, then `u`, in a
- *  buffer that is not the first buffer edited"). */
+describe("SPEC-452 U-9: the visit of the insert mode is one edit (Open 1, part of U1 by the word of the user)", () => {
+  test("U-9 typing in the insert mode is one edit: i, Z, Escape records it; u puts the text back as it was before, says Undid: insert and puts the cursor where the visit began; u again says it is at the oldest change; C-r types it again", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "l"); // the cursor on the second letter of line 2: where the visit begins
+      await press(ed, "i", "Z", "Escape");
+      expect(state(ed, ["a.txt"])).toEqual({ current: "a.txt", status: "", items: 1, cursor: [1, 2], "a.txt": "a1\naZ2\na3\n" });
+      await press(ed, "u");
+      expect(state(ed, ["a.txt"])).toEqual({ current: "a.txt", status: "Undid: insert", items: 1, cursor: [1, 1], "a.txt": A });
+      await press(ed, "u");
+      expect(state(ed, ["a.txt"])).toEqual({ current: "a.txt", status: "Already at oldest change", items: 1, cursor: [1, 1], "a.txt": A });
+      await press(ed, "\x12");
+      expect(state(ed, ["a.txt"])).toEqual({ current: "a.txt", status: "Redid: insert", items: 1, cursor: [1, 2], "a.txt": "a1\naZ2\na3\n" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-9 a character, a Backspace and an Enter of one visit are one edit: u puts back the text of before the visit; a visit that changes nothing records no edit", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "i", "Z", "Backspace", "Enter", "Escape");
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\n\na2\na3\n", items: 1 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      await press(ed, "i", "Escape");
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: A, items: 1 });
+      goTo(ed, "b.txt");
+      await press(ed, "i", "Escape", "u");
+      expect({ text: textOf(ed, "b.txt"), items: ev(ed, "(undo-history-count)"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: B, items: 0, status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-9 two visits are two edits, undone one by one; an edit made before a visit stays in the history behind it", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "d", "d"); // an edit before the visits: the second line is gone and the cursor is on the line that took its place
+      await press(ed, "i", "Z", "Escape");
+      await press(ed, "i", "Y", "Escape");
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nZYa3\n", items: 3 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\nZa3\n", status: "Undid: insert" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\na3\n", status: "Undid: insert" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-9 the delete of the visual state records an edit: v l l d and V d; u puts the text back and says Undid: visual-delete", async () => {
+    for (const [keys, after] of [[["v", "l", "l", "d"], "a1\n\na3\n"], [["V", "d"], "a1\na3\n"]] as [string[], string][]) {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, ...keys);
+        expect({ keys, text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ keys, text: after, items: 1 });
+        await press(ed, "u");
+        expect({ keys, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ keys, text: A, status: "Undid: visual-delete" });
+        await press(ed, "u");
+        expect({ keys, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ keys, text: A, status: "Already at oldest change" });
+      } finally { f.dispose(); }
+    }
+  }, 120_000);
+
+  test("U-9 a change that enters the insert mode and what is typed after it are ONE edit, as in Vim: u puts the text of before the change back and says the description of the change", async () => {
+    /** The keys of the change, the text typed after it, and the description its edit is recorded under. */
+    const cases: [string[], string][] = [
+      [["S"], "S"], [["c", "w"], "cw"], [["C"], "C"], [["c", "c"], "cc"], [["s"], "cl"], [["c", "l"], "cl"],
+      [["c", "i", "w"], "ciw"], [["c", "f", "2"], "cf"], [["c", "j"], "cj"], [["v", "l", "c"], "visual-change"],
+      [["o"], "o"], [["O"], "O"],
+    ];
+    for (const [change, description] of cases) {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, ...change, "NEW", "Escape");
+        const typed = textOf(ed, "a.txt");
+        expect({ change, typed, items: ev(ed, "(undo-history-count)") }).toEqual({ change, typed: typed, items: 1 });
+        expect(typed).not.toBe(A); // the change and the typing were made
+        await press(ed, "u");
+        expect({ change, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ change, text: A, status: `Undid: ${description}` });
+        await press(ed, "u");
+        expect({ change, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ change, text: A, status: "Already at oldest change" });
+        await press(ed, "\x12");
+        expect({ change, text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ change, text: typed, status: `Redid: ${description}` });
+      } finally { f.dispose(); }
+    }
+  }, 300_000);
+
+  test("U-9 the cursor after u of o with typing is where o began, on the line and on the column; an edit begun in another buffer is not taken by the visit; x still fills the unnamed register", async () => {
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        executeTlisp(ed, "(progn (cursor-move 1 1) nil)"); // o begins on the second letter of line 2
+        await press(ed, "o", "NEW", "Escape", "u");
+        expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, cursor: [1, 1], status: "Undid: o" });
+      } finally { f.dispose(); }
+    }
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        // an edit is begun in b.txt; the buffer that is current is then a.txt, changed outside the bookends
+        executeTlisp(ed, '(progn (switch-to-buffer "b.txt") (cursor-move 0 0) (undo-begin "begun in b") (switch-to-buffer "a.txt") (cursor-move 1 0) (buffer-insert "Q") (editor-set-mode "insert") nil)');
+        await press(ed, "Y", "Escape", "u");
+        // the visit is its own: it began after Q was put in; the edit begun in b.txt is not what u puts back
+        expect({ text: textOf(ed, "a.txt"), b: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\nQa2\na3\n", b: B, status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, "x", "p");
+        expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\n2a\na3\n", items: 2 });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\n2\na3\n", status: "Undid: p" });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: x" });
+      } finally { f.dispose(); }
+    }
+  }, 120_000);
+
+  test("U-9 the repeat of a change that enters the insert mode is one edit with what is typed after it, beside the first", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "c", "w", "NEW", "Escape");
+      const first = textOf(ed, "a.txt");
+      await press(ed, ".", "MORE", "Escape");
+      const second = textOf(ed, "a.txt");
+      expect({ first, second, items: ev(ed, "(undo-history-count)") }).toEqual({ first, second, items: 2 });
+      expect([first !== A, second !== first]).toEqual([true, true]); // the first visit and its repeat each made a change
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: first, status: "Undid: cw" });
+      // what was typed after the repeat is part of its edit: C-r brings the typed text back, not the deletion alone
+      await press(ed, "\x12");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: second, status: "Redid: cw" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: first, status: "Undid: cw" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: cw" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-9 an edit a command records inside a visit (the primitives by hand) is an edit of its own, and the visit still begins where it began: u puts back the text of before the visit, u again the text of before the command", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "i", "Z");
+      executeTlisp(ed, '(progn (undo-begin) (buffer-insert "k") (undo-commit "k") nil)');
+      await press(ed, "Y", "Escape");
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nZkYa2\na3\n", items: 2 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\nZa2\na3\n", status: "Undid: k" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-9 a visit that ends in another buffer is not recorded; a buffer killed while its visit is open takes the visit with it, and a buffer made again under the name has nothing of it; a renamed buffer keeps it", async () => {
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, "i", "Z");
+        executeTlisp(ed, '(progn (switch-to-buffer "b.txt") nil)');
+        await press(ed, "Escape");
+        expect({ a: textOf(ed, "a.txt"), aItems: ev(ed, '(progn (switch-to-buffer "a.txt") (undo-history-count))'), bItems: ev(ed, '(progn (switch-to-buffer "b.txt") (undo-history-count))') }).toEqual({ a: "a1\nZa2\na3\n", aItems: 0, bItems: 0 });
+      } finally { f.dispose(); }
+    }
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, "i", "Z");
+        // the buffer is killed while its visit is open and made again under its name: the visit died with the old buffer
+        executeTlisp(ed, '(progn (buffer-kill "a.txt") (buffer-create "a.txt") (switch-to-buffer "a.txt") nil)');
+        await press(ed, "Escape");
+        expect({ current: ev(ed, "(buffer-current)"), items: ev(ed, "(undo-history-count)") }).toEqual({ current: "a.txt", items: 0 });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "", status: "Already at oldest change" });
+      } finally { f.dispose(); }
+    }
+    {
+      const f = await open();
+      try {
+        const ed = f.editor;
+        await press(ed, "i", "Z");
+        executeTlisp(ed, '(progn (buffer-rename "renamed.txt") nil)');
+        await press(ed, "Y", "Escape");
+        expect({ text: textOf(ed, "renamed.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nZYa2\na3\n", items: 1 });
+        await press(ed, "u");
+        expect({ text: textOf(ed, "renamed.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      } finally { f.dispose(); }
+    }
+  }, 120_000);
+
+  test("U-9 the insert mode left through editor-set-mode closes the visit too, and entered again while a visit is open does not begin another; an edit a command began that changed nothing is not taken by the visit; the primitive answers the description of the edit it records and records nothing twice; the clear forgets a visit that is open; the primitives refuse what they do not take", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "i", "Z");
+      executeTlisp(ed, '(progn (editor-set-mode "normal") nil)');
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nZa2\na3\n", items: 1 });
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      // an edit begun and never made: the visit that follows is recorded under its own description
+      executeTlisp(ed, '(progn (undo-begin "never made") nil)');
+      await press(ed, "i", "Z", "Escape", "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      expect([ev(ed, '(undo-visit-end "x")'), ev(ed, "(undo-begin 1)"), ev(ed, '(undo-begin "a" "b")')].map((x) => String(x).startsWith("ERROR"))).toEqual([true, true, true]);
+      // a visit that is open is not begun again when the insert mode is entered while it is already the mode
+      await press(ed, "i", "Z");
+      executeTlisp(ed, '(progn (editor-set-mode "insert") nil)');
+      await press(ed, "Y", "Escape", "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: insert" });
+      // the primitive answers the description of the edit it records, and records nothing twice
+      await press(ed, "i", "Q");
+      expect([ev(ed, "(undo-visit-end)"), ev(ed, "(undo-visit-end)"), ev(ed, "(undo-history-count)")]).toEqual(["insert", null, 1]);
+      // the clear forgets a visit that is open: what is typed after it in the same visit is not recorded
+      await press(ed, "W", "Escape");
+      await press(ed, "i", "E");
+      executeTlisp(ed, "(progn (undo-history-clear) nil)");
+      await press(ed, "Escape");
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: "a1\nQWEa2\na3\n", items: 0 });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-9 the fresh state: two editors share no visit (what one began, the other cannot close); a fresh editor has no visit to close", async () => {
+    const f1 = await open();
+    let f2: EditorFixture | undefined;
+    try {
+      f2 = await open();
+      await press(f1.editor, "i", "Z");
+      executeTlisp(f2.editor, "(progn (undo-visit-end) nil)"); // the other editor closes nothing of the first
+      await press(f1.editor, "Escape");
+      expect({ here: textOf(f1.editor, "a.txt"), there: textOf(f2.editor, "a.txt") }).toEqual({ here: "a1\nZa2\na3\n", there: A });
+      executeTlisp(f2.editor, '(progn (cursor-move 0 0) (buffer-insert "X") (undo-visit-end) nil)');
+      expect({ here: ev(f1.editor, "(undo-history-count)"), there: ev(f2.editor, "(undo-history-count)") }).toEqual({ here: 1, there: 0 });
+      await press(f1.editor, "u");
+      expect(textOf(f1.editor, "a.txt")).toBe(A);
+    } finally { f1.dispose(); f2?.dispose(); }
+  }, 60_000);
+});
+
 describe("SPEC-452 U-7: the fresh state of the editor", () => {
   test("U-7 two editors share no history: what one records, the other cannot undo", async () => {
     const f1 = await open();
@@ -666,6 +1066,8 @@ describe("SPEC-452 U-7: the fresh state of the editor", () => {
   }, 60_000);
 });
 
+/** The real path (the order: "A test drives the REAL path: keys through a real client: `d`, `d`, then `u`, in a
+ *  buffer that is not the first buffer edited"). */
 describe("#452 — the real path: the terminal client in a pseudo-terminal of 80 by 24", () => {
   const lines = (f: ScreenFrame): string[] => f.text.split("\n").map((l) => l.replace(/^ *\d+ *│/, "").trimEnd());
   const shows = (f: ScreenFrame, word: string): boolean => lines(f).some((l) => l.includes(word));
@@ -737,4 +1139,39 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     // what the editor holds: a.txt is restored; b.txt keeps the deletion that C-r made again
     expect([textOf(editor, a), textOf(editor, b)]).toEqual([A, "b1\nb3\n"]);
   }, 120_000);
+
+  test("U-9 THE REAL PATH: i, Z, Escape through the client, then u: the letter is gone from the screen and the status line says Undid: insert", async () => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    const file = join(files, "a.txt");
+    executeTlisp(editor, `(progn (find-file "${file}") (switch-to-buffer "${file}") (cursor-move 0 0) (message "") nil)`);
+    client = startTuiInPty(sockPath, isoHome, 80, 24);
+    await client.waitForFrame(() => true, "the first frame of the client", client.mark());
+    await client.takeKeys();
+    const mark = client.mark();
+    client.write("jiZ\x1b");
+    const typed = await client.waitForFrame((x) => shows(x, "Za2") && /--NORMAL--/.test(modeLine(x)), "Z typed on the second line of a.txt", mark, 30_000);
+    expect(lines(typed).filter((l) => /^a[123]$|^Za2$/.test(l))).toEqual(["a1", "Za2", "a3"]);
+    const mark2 = client.mark();
+    client.write("u");
+    const undone = await client.waitForFrame((x) => !shows(x, "Za2") && shows(x, "a2") && lines(x).some((l) => l.startsWith("Undid: insert")), "the letter undone", mark2, 30_000);
+    expect(lines(undone).filter((l) => /^a[123]$/.test(l))).toEqual(["a1", "a2", "a3"]);
+    expect(textOf(editor, file)).toBe(A);
+  }, 120_000);
+
+  test("U-4 THE REAL PATH: a file opened again by the open RPC while it is open keeps its history: dd, open again, u says Undid: dd", async () => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    const file = join(files, "a.txt");
+    const openAgain = async (): Promise<void> => {
+      const rpcClient = new TmaxClient(sockPath);
+      await rpcClient.connect();
+      try { await rpcClient.openFile(file); } finally { rpcClient.close(); }
+    };
+    await openAgain();
+    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (cursor-move 1 0) (message "") nil)`);
+    await press(editor, "d", "d");
+    await openAgain(); // the client of tmax does this for `tmax a.txt` while a.txt is open
+    executeTlisp(editor, `(progn (switch-to-buffer "${file}") (cursor-move 1 0) (message "") nil)`);
+    await press(editor, "u");
+    expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
+  }, 60_000);
 });

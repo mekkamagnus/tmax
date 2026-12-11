@@ -942,6 +942,9 @@ Undo the last change of the current buffer.  The history of the undo is one
 a buffer: an edit made in another buffer is not undone here, and each buffer
 keeps the state it had before its first edit.  The status line says what was
 undone; when there is nothing to undo it says ``Already at oldest change''.
+What is typed in one visit of the insert mode is one change, and a change
+that enters the insert mode (@kbd{cw}, @kbd{S}, @kbd{o}) is one change with
+what is typed after it.
 @item C-r
 Redo the last undone change of the current buffer; the status line says what
 was redone.

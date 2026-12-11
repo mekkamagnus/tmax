@@ -152,6 +152,9 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
     // Done before SetMode while the cursor is still at the insert point.
     // Wrapped so a recording failure can never break the return to normal.
     try { editor.executeCommand("(vim-insert-remember-position)"); } catch (_) { /* mark recording is best-effort */ }
+    // #452: the visit of the insert mode ends here (the mode is set below without `editor-set-mode`,
+    // which closes the visit itself): what the visit made of the buffer is one edit of the undo history.
+    editor.executeCommand("(undo-visit-end)");
     editor.applyUpdate({ type: "SetMode", mode: "normal" });
     // Reset count prefix when switching modes (US-1.3.1)
     editor.resetCount();

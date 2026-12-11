@@ -129,7 +129,7 @@ char (already consumed). The stashed operator count multiplies it."
                       (let ((high (+ (max start-col target-col) 1)))
                         (let ((combo (vim-operator-find-combo operator direction till-p)))
                           (progn
-                            (if (string= operator "y") nil (undo-begin))
+                            (if (string= operator "y") nil (undo-begin combo))
                             (cond
                               ((string= operator "d")
                                 (let ((deleted (buffer-delete-range line low line high)))
@@ -189,7 +189,7 @@ y3aw compose per vim semantics."
               (if (null region)
                 (editor-set-status (concat "Unsupported text-object combo: " combo))
                 (progn
-                  (if (string= operator "y") nil (undo-begin))
+                  (if (string= operator "y") nil (undo-begin combo))
                   (vim-apply-region
                     operator
                     (nth 0 region) (nth 1 region) (nth 2 region) (nth 3 region) (nth 4 region))
@@ -483,7 +483,7 @@ can report \"Unsupported operator\"."
           (progn
           (vim-reset-operator)
           (vim-count-reset)
-          (if (string= operator "y") nil (undo-begin))
+          (if (string= operator "y") nil (undo-begin combo))
           (cond
             ((string= combo "dd") (vim-delete-line-range (cursor-line) (+ (cursor-line) (- count 1))))
             ((string= combo "dw") (delete-word count))

@@ -57,7 +57,12 @@ const OF_445 = ["help-references-list", "key-binding-resolve", "key-table-lookup
  *  callables: the name the key handler gives to a key, and whether a press of one key can be named so. No
  *  command of M-x changes (the 252). */
 const OF_448 = ["key-handler-name", "key-press-name-p"];
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438].sort();
+/** SPEC-452 (#452): the visit of the insert mode is one edit of the history of the undo. One primitive of
+ *  TypeScript enters the callables: the one the handler of the insert mode calls when it leaves the mode
+ *  without `editor-set-mode`. No command of M-x changes (the 252). With #452, the callables are the 1595:
+ *  the 1594 and this one, in the order of the list. */
+const OF_452 = ["undo-visit-end"];
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -88,7 +93,7 @@ const rows = (ed: Editor): string[] => (ed.getState().minibufferView?.rows ?? []
 const ELEVEN = [
   { name: "line-first-non-blank", category: "cursor", key: "^", description: "Move the cursor to the first non-blank character of the current line. Takes no argument." },
   { name: "line-last-column", category: "cursor", key: "g _", description: "Move the cursor to the last non-blank character of the current line; to column 0 on a line that has none. Takes no argument." },
-  { name: "undo", category: "editing", key: "SPC x u", description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. Takes no argument.' },
+  { name: "undo", category: "editing", key: "SPC x u", description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. What is typed in one visit of the insert mode is one edit, and a change that enters the insert mode (cw, S, o) is one edit with what is typed after it. Takes no argument.' },
   { name: "redo", category: "editing", key: "C-r", description: 'Redo the edit of the current buffer that was undone last: put the buffer back as it was after that edit and the cursor where it was after it, and say what was redone. Each call steps one edit further; when there is nothing to redo the status line says "Already at newest change". Takes no argument.' },
   { name: "search-next", category: "search", key: "n", description: "Repeat the last search with the same pattern, forwards when the last search was forward and backwards when it was backward. An error when there was no search yet. Takes no argument." },
   { name: "search-previous", category: "search", key: "N", description: "Repeat the last search with the same pattern, backwards when the last search was forward and forwards when it was backward. An error when there was no search yet. Takes no argument." },
@@ -142,7 +147,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1594 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 the nine of SPEC-445, the one of #437, the two of SPEC-448 and the six of #438)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1595 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438 and the one of #452)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -161,7 +166,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1594 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1595 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

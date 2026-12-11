@@ -140,25 +140,27 @@ there (#381: an emoji is several UTF-16 code units)."
     t))
 
 (defun open-line-below ()
-  "Vim o: open a blank line below current line and enter insert mode."
+  "Vim o: open a blank line below current line and enter insert mode. #452:
+the edit is begun here and closed when the insert mode is left: the line and
+what is typed on it are one edit, as in Vim."
   (let ((line (cursor-line)))
     (progn
-      (undo-begin)
+      (undo-begin "o")
       (cursor-move line (vim-line-length line))
       (buffer-insert "\n")
-      (undo-commit "o")
       (editor-set-mode "insert")
       t)))
 
 (defun open-line-above ()
-  "Vim O: open a blank line above current line and enter insert mode."
+  "Vim O: open a blank line above current line and enter insert mode. #452:
+the edit is begun here and closed when the insert mode is left: the line and
+what is typed on it are one edit, as in Vim."
   (let ((line (cursor-line)))
     (progn
-      (undo-begin)
+      (undo-begin "O")
       (cursor-move line 0)
       (buffer-insert "\n")
       (cursor-move line 0)
-      (undo-commit "O")
       (editor-set-mode "insert")
       t)))
 )

@@ -112,7 +112,8 @@ export function createEditingHandlers(ctx: ServerContext): {
         viewportLeft: 0,
       });
 
-      ctx.editor.createBuffer(filepath, content);
+      // #452: a file opened again while it is open is that buffer read again, not another buffer: its undo history stays.
+      ctx.editor.createBuffer(filepath, content, true);
       const currentState = ctx.editor.getState();
       const newState = {
         ...currentState,

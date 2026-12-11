@@ -200,6 +200,8 @@ export function createEditorSessionState(): EditorSessionState {
     undoRedo: {
       histories: new Map(),
       pending: null,
+      visit: null,
+      aside: new Map(),
     },
     majorMode: {
       registry: new Map<string, MajorModeConfig>([

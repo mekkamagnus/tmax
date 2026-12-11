@@ -702,7 +702,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'undo',
     category: 'editing',
     signature: '(undo)',
-    description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. Takes no argument.',
+    description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. What is typed in one visit of the insert mode is one edit, and a change that enters the insert mode (cw, S, o) is one edit with what is typed after it. Takes no argument.',
     examples: [
       '(undo)'
     ],

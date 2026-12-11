@@ -824,7 +824,9 @@ File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: 
      undo is one a buffer: an edit made in another buffer is not undone
      here, and each buffer keeps the state it had before its first edit.
      The status line says what was undone; when there is nothing to undo
-     it says "Already at oldest change".
+     it says "Already at oldest change".  What is typed in one visit of
+     the insert mode is one change, and a change that enters the insert
+     mode (‘cw’, ‘S’, ‘o’) is one change with what is typed after it.
 ‘C-r’
      Redo the last undone change of the current buffer; the status line
      says what was redone.
@@ -2063,12 +2065,12 @@ Index
 * cond:                                  Configuration.       (line 254)
 * configuration:                         Configuration.       (line   6)
 * configuration variables:               Configuration.       (line  84)
-* count prefix:                          Key Bindings.        (line  91)
+* count prefix:                          Key Bindings.        (line  93)
 * count prefix, operators:               Operators and Text Objects.
                                                               (line  79)
 * creating plugins:                      Plugin System.       (line  54)
 * custom init file:                      Configuration.       (line  42)
-* custom key bindings:                   Key Bindings.        (line 150)
+* custom key bindings:                   Key Bindings.        (line 152)
 * customization:                         Configuration.       (line   6)
 * cycling the kill ring:                 Kill Ring.           (line  41)
 * daemon:                                Daemon/Client Architecture.
@@ -2135,7 +2137,7 @@ Index
                                                               (line  88)
 * key bindings:                          Key Bindings.        (line   6)
 * key bindings, not working:             Troubleshooting.     (line  23)
-* key-bind:                              Key Bindings.        (line 150)
+* key-bind:                              Key Bindings.        (line 152)
 * keymaps:                               Key Bindings.        (line   6)
 * kill ring:                             Introduction.        (line  38)
 * kill ring <1>:                         Kill Ring.           (line   6)
@@ -2165,7 +2167,7 @@ Index
 * normal mode:                           Normal Mode.         (line   6)
 * normal mode key bindings:              Key Bindings.        (line   9)
 * normal mode, returning to:             Basic Usage.         (line  28)
-* numeric prefix:                        Key Bindings.        (line  91)
+* numeric prefix:                        Key Bindings.        (line  93)
 * observability:                         Basic Usage.         (line  72)
 * opening buffers:                       Buffer Management.   (line  13)
 * operators:                             Operators and Text Objects.
@@ -2178,7 +2180,7 @@ Index
 * plugin management:                     Plugin System.       (line  13)
 * plugin system:                         Introduction.        (line  44)
 * plugins:                               Plugin System.       (line   6)
-* prefix keys:                           Key Bindings.        (line 170)
+* prefix keys:                           Key Bindings.        (line 172)
 * prerequisites:                         Installation.        (line   9)
 * problems:                              Troubleshooting.     (line   6)
 * progn:                                 Configuration.       (line 252)
@@ -2249,7 +2251,7 @@ Index
 * visual mode operations:                Visual Mode.         (line  17)
 * which-key:                             Introduction.        (line  41)
 * which-key <1>:                         Minor Modes.         (line  10)
-* which-key <2>:                         Key Bindings.        (line 170)
+* which-key <2>:                         Key Bindings.        (line 172)
 * write-file:                            Mode Detection.      (line  38)
 * yank:                                  Kill Ring.           (line   6)
 * yank operator:                         Operators and Text Objects.
@@ -2277,17 +2279,17 @@ Node: Built-in Major Modes21693
 Node: Mode Detection23982
 Node: Minor Modes26878
 Node: Key Bindings28072
-Node: Operators and Text Objects32076
-Node: Search and Replace34398
-Node: Kill Ring35992
-Node: Buffer Management37763
-Node: Dired40235
-Node: Configuration42797
-Node: Plugin System50125
-Node: Frontends52325
-Node: Troubleshooting54399
-Node: Command Reference56868
-Node: Index63482
+Node: Operators and Text Objects32261
+Node: Search and Replace34583
+Node: Kill Ring36177
+Node: Buffer Management37948
+Node: Dired40420
+Node: Configuration42982
+Node: Plugin System50310
+Node: Frontends52510
+Node: Troubleshooting54584
+Node: Command Reference57053
+Node: Index63667
 
 End Tag Table
 

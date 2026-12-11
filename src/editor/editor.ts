@@ -14,7 +14,7 @@ import { languageSpansOf } from "../syntax/highlight-buffer.ts";
 import { languagesOf } from "../core/contracts/buffer.ts";
 import { createEditorAPI } from "./tlisp-api.ts";
 import { docstringOf } from "./api/documentation.ts";
-import { forgetBufferHistory, renameBufferHistory } from "./api/undo-redo-ops.ts";
+import { forgetBufferHistory, renameBufferHistory, swapWorkspaceHistories } from "./api/undo-redo-ops.ts";
 import type { EditorAPIContext } from "./runtime/editor-api-context.ts";
 import type { TerminalManager } from "../core/terminal-manager.ts"; // #201: terminal-mode state injection
 import { createEditorRuntimeCaches } from "./runtime/caches.ts";
@@ -451,7 +451,8 @@ export class Editor {
     // Log store, log path, and log→buffer rendering). Buffer side-effects come
     // back through these callbacks so buffer management stays with the Editor.
     this.logging = new LoggingRuntime({
-      setBuffer: (name, text) => { this.buffers.set(name, TextBufferImpl.create(text)); },
+      // #452: each render of a log gives its buffer another object: that is another buffer, and the undo history of the name dies with the old one
+      setBuffer: (name, text) => { forgetBufferHistory(this.model.session.undoRedo, name); this.buffers.set(name, TextBufferImpl.create(text)); },
       updateBufferMetadata: (name, meta) => { this.updateBufferMetadata(name, meta); },
     });
 
@@ -2946,6 +2947,9 @@ export class Editor {
    * daemon-global interpreter, keymaps, and message log intact.
    */
   applyWorkspace(workspace: WorkspaceState): void {
+    // #452: the histories of the undo belong to the buffers of a workspace, and every buffer is made
+    // another object below: the histories leave with the workspace that goes and come back with its own.
+    swapWorkspaceHistories(this.model.session.undoRedo, this.currentWorkspace?.metadata?.id, workspace.metadata?.id);
     this.currentWorkspace = workspace;
 
     // R3-1: Build reverse index from OLD workspace buffers before deep-copy.
@@ -3152,13 +3156,14 @@ export class Editor {
    * @param name - Buffer name
    * @param content - Initial content
    * @param keepHistory - #452: the buffer is the SAME buffer shown again (the splash put back into an
-   *   emptied *scratch*), and its undo history stays. By default a buffer made under a name that has
-   *   one is another buffer (a tab, a file attached again): the undo history of that name, and the
-   *   edit begun in the buffer that had it, die with the old one.
+   *   emptied *scratch*; a file attached again under the name of the buffer that lives, read again
+   *   from disk), and its undo history stays. By default a buffer made under a name that has
+   *   one is another buffer (a tab, a buffer created anew under a name in use): the undo history of
+   *   that name, and the edit begun in the buffer that had it, die with the old one.
    */
   createBuffer(name: string, content: string = "", keepHistory = false): void {
     const buffer = TextBufferImpl.create(content);
-    if (!keepHistory && this.buffers.has(name)) forgetBufferHistory(this.model.session.undoRedo, name);
+    if (!keepHistory) forgetBufferHistory(this.model.session.undoRedo, name);
     this.buffers.set(name, buffer);
     this.updateBufferMetadata(name, { modified: false, recency: this.bufferRecency++ });
 
@@ -3248,7 +3253,9 @@ export class Editor {
    * — callers do that once core bindings are loaded. BUG-58.
    */
   private attachFileBuffer(filename: string, content: string): void {
-    this.createBuffer(filename, content);
+    // #452: a file attached again under the name of a buffer that lives is that buffer read again,
+    // not another buffer: its undo history stays.
+    this.createBuffer(filename, content, true);
     this.applyUpdate({ type: "SetCurrentFilename", filename });
     this.associateBufferFilename(filename);
   }
@@ -3762,6 +3769,11 @@ export class Editor {
       this.updateBufferMetadata(currentBufferName, { filename: newState.currentFilename });
     }
     if (newState.buffers && newState.buffers !== this.buffers) {
+      // #452: a name whose buffer is then another object has another buffer: the undo history of that
+      // name, and the edit begun in the buffer that had it, die with the old one.
+      for (const [name, buffer] of this.buffers) {
+        if (newState.buffers.get(name) !== buffer) forgetBufferHistory(this.model.session.undoRedo, name);
+      }
       this.buffers.clear();
       for (const [name, buffer] of newState.buffers.entries()) {
         this.buffers.set(name, buffer as TextBufferImpl);
@@ -3947,8 +3959,8 @@ export class Editor {
     if (scratch) {
       const content = scratch.getContent();
       if (Either.isRight(content) && content.right === "") {
-        // #452: the splash is *scratch* shown again, not another buffer: what was undone to empty it
-        // can still be undone back.
+        // #452: the splash is *scratch* shown again, not another buffer: what a recorded edit made of
+      // *scratch* before it emptied it, u can still bring back.
         this.createBuffer("*scratch*", TextBufferImpl.SPLASH_TEXT, true);
         // BUG-76: make the splash read-only so the user can't accidentally edit it.
         // Cleared on first keystroke (insert-handler + normal-handler clear it

@@ -58,16 +58,32 @@ export interface PendingEdit {
   buffer: TextBuffer;           // The buffer as it was when the edit began
   cursorLine?: number;
   cursorColumn?: number;
+  description?: string;         // The description its command gave: one that enters the insert mode is recorded under it
 }
 
 /**
- * Per-editor undo/redo state (#452): one history a buffer, by the name of the buffer, and the edit
- * that is begun and not committed. Lives at `model.session.undoRedo` and is mutated in place by
- * the ops below.
+ * A visit of the insert mode (#452): what was typed between the entry of the mode and its exit is one edit.
+ * The visit begins with the buffer as it was at the entry, or with the buffer an edit of a change command
+ * began from (`cw`, `S`, `o`: the change and what is typed after it are one edit, as in Vim).
+ */
+export interface InsertVisit {
+  name: string;                 // The name of the buffer where the visit began
+  buffer: TextBuffer;           // The buffer as it was when the visit began
+  cursorLine?: number;
+  cursorColumn?: number;
+  description: string;          // `insert`, or the description the change that began the visit gave
+}
+
+/**
+ * Per-editor undo/redo state (#452): one history a buffer, by the name of the buffer, the edit that is begun
+ * and not committed, the visit of the insert mode, and the histories of the workspaces that are not the one
+ * applied. Lives at `model.session.undoRedo` and is mutated in place by the ops below.
  */
 export interface UndoRedoDomainState {
   histories: Map<string, UndoRedoState>;
   pending: PendingEdit | null;
+  visit: InsertVisit | null;
+  aside: Map<string, Map<string, UndoRedoState>>;  // By the id of the workspace the histories belong to
 }
 
 /**
@@ -78,16 +94,19 @@ export function createUndoRedoDomainState(): UndoRedoDomainState {
   return {
     histories: new Map(),
     pending: null,
+    visit: null,
+    aside: new Map(),
   };
 }
 
 /**
  * The history of the buffer NAME dies with the buffer (#452): a buffer made again under a name
- * has none. The edit begun in it and not committed is forgotten too.
+ * has none. The edit begun in it and the visit of the insert mode begun in it are forgotten too.
  */
 export function forgetBufferHistory(state: UndoRedoDomainState, name: string): void {
   state.histories.delete(name);
   if (state.pending?.name === name) state.pending = null;
+  if (state.visit?.name === name) state.visit = null;
 }
 
 /** The history of a buffer follows its rename (#452): it is kept by the name of the buffer. */
@@ -98,54 +117,61 @@ export function renameBufferHistory(state: UndoRedoDomainState, from: string, to
     state.histories.set(to, history);
   }
   if (state.pending?.name === from) state.pending.name = to;
-}
-
-export function createUndoRedoOps(
-  undoState: UndoRedoDomainState,
-  getCurrentBuffer: () => TextBuffer | null,
-  setCurrentBuffer: (buffer: TextBuffer) => void,
-  getCursorLine: () => number,
-  setCursorLine: (line: number) => void,
-  getCursorColumn: () => number,
-  setCursorColumn: (column: number) => void,
-  getStatusMessage: () => string,
-  setStatusMessage: (msg: string) => void,
-  isReadOnly?: () => boolean,
-  /** The name of the buffer that is current: the key of its history (#452). Without it every buffer is one. */
-  getCurrentBufferName?: () => string | undefined,
-): { api: Map<string, TLispFunctionImpl>; reset: () => void; setInitialBuffer: (buffer: TextBuffer) => void } {
-  // CHORE-44 Change 1: per-editor undo/redo state lives on the model-held
-  // `undoState` parameter (model.session.undoRedo). The history helpers below
-  // close over and mutate that object in place; no module-global state.
-
-/** The key of the history of the buffer that is current. */
-function currentName(): string {
-  return getCurrentBufferName?.() ?? "";
+  if (state.visit?.name === from) state.visit.name = to;
 }
 
 /**
- * Reset undo/redo state (for testing): the history of every buffer is forgotten.
+ * A workspace is applied (#452). Every buffer of a workspace is made another object when the workspace is
+ * applied again, and the history of the undo belongs to the buffers of a workspace: the histories of the
+ * workspace that goes are put aside under its id, and those put aside for the workspace that comes are
+ * given back. No history crosses from one workspace to another. The edit begun and the visit of the insert
+ * mode do not cross either.
  */
-function resetUndoRedoState(): void {
-  // CHORE-39 Phase 4: reset via State-monad immutable updates
-  // (stateUtils.updateProperty) — commits fresh values.
-  const resetHistories = stateUtils.updateProperty<UndoRedoDomainState, "histories">("histories", new Map<string, UndoRedoState>());
-  const resetPending = stateUtils.updateProperty<UndoRedoDomainState, "pending">("pending", null);
-  const [, afterHistories] = resetHistories.run({ histories: undoState.histories, pending: undoState.pending });
-  const [, next] = resetPending.run(afterHistories);
-  undoState.histories = next.histories;
-  undoState.pending = next.pending;
+export function swapWorkspaceHistories(state: UndoRedoDomainState, from: string | undefined, to: string | undefined): void {
+  // a workspace of no id takes none back: its histories are dropped with the buffers of the workspace that goes
+  if (from !== undefined) state.aside.set(from, state.histories);
+  state.histories = to === undefined ? new Map() : (state.aside.get(to) ?? new Map());
+  state.pending = null;
+  state.visit = null;
 }
 
 /**
- * Get the undo history of the buffer that is current: made when the buffer has none yet.
+ * The insert mode is entered (#452). An edit a change command began in this buffer, left open, that changed
+ * the buffer, is the beginning of the visit. Else the visit begins with the buffer as it is now.
  */
-function historyOfCurrent(): UndoRedoState {
-  const name = currentName();
-  let history = undoState.histories.get(name);
+export function beginInsertVisit(state: UndoRedoDomainState, name: string, buffer: TextBuffer, cursorLine: number, cursorColumn: number): void {
+  const open = state.pending;
+  const begun = open && open.name === name && open.buffer !== buffer ? open : undefined;
+  state.visit = {
+    name,
+    buffer: begun?.buffer ?? buffer,
+    cursorLine: begun?.cursorLine ?? cursorLine,
+    cursorColumn: begun?.cursorColumn ?? cursorColumn,
+    description: begun?.description ?? "insert",
+  };
+  if (begun) state.pending = null;
+}
+
+/**
+ * The insert mode is left (#452): what the visit made of the buffer is one edit, under the description the
+ * visit began with. A visit that changed nothing is not recorded. One that ends in another buffer is not
+ * recorded either: the state before it is not known there.
+ * @returns The description of the edit recorded, or nothing when none was
+ */
+export function endInsertVisit(state: UndoRedoDomainState, name: string, buffer: TextBuffer, cursorLine: number, cursorColumn: number): string | undefined {
+  const visit = state.visit;
+  state.visit = null;
+  if (!visit || visit.name !== name || visit.buffer === buffer) return undefined;
+  pushToHistory(historyOfName(state, name), visit.description, buffer, cursorLine, cursorColumn, visit.cursorLine, visit.cursorColumn, visit.buffer);
+  return visit.description;
+}
+
+/** The history of the buffer NAME: made when it has none yet. */
+function historyOfName(state: UndoRedoDomainState, name: string): UndoRedoState {
+  let history = state.histories.get(name);
   if (!history) {
     history = { items: [], index: -1, initial: null };
-    undoState.histories.set(name, history);
+    state.histories.set(name, history);
   }
   return history;
 }
@@ -188,6 +214,56 @@ function pushToHistory(
 
   history.items.push(item);
   history.index = history.items.length - 1;
+}
+
+export function createUndoRedoOps(
+  undoState: UndoRedoDomainState,
+  getCurrentBuffer: () => TextBuffer | null,
+  setCurrentBuffer: (buffer: TextBuffer) => void,
+  getCursorLine: () => number,
+  setCursorLine: (line: number) => void,
+  getCursorColumn: () => number,
+  setCursorColumn: (column: number) => void,
+  getStatusMessage: () => string,
+  setStatusMessage: (msg: string) => void,
+  isReadOnly?: () => boolean,
+  /** The name of the buffer that is current: the key of its history (#452). Without it every buffer is one. */
+  getCurrentBufferName?: () => string | undefined,
+): { api: Map<string, TLispFunctionImpl>; reset: () => void; setInitialBuffer: (buffer: TextBuffer) => void } {
+  // CHORE-44 Change 1: per-editor undo/redo state lives on the model-held
+  // `undoState` parameter (model.session.undoRedo). The history helpers below
+  // close over and mutate that object in place; no module-global state.
+
+/** The key of the history of the buffer that is current. */
+function currentName(): string {
+  return getCurrentBufferName?.() ?? "";
+}
+
+/**
+ * Reset undo/redo state (for testing): the history of every buffer is forgotten.
+ */
+function resetUndoRedoState(): void {
+  // CHORE-39 Phase 4: reset via State-monad immutable updates
+  // (stateUtils.updateProperty) — commits fresh values.
+  const resetHistories = stateUtils.updateProperty<UndoRedoDomainState, "histories">("histories", new Map<string, UndoRedoState>());
+  const resetPending = stateUtils.updateProperty<UndoRedoDomainState, "pending">("pending", null);
+  const resetVisit = stateUtils.updateProperty<UndoRedoDomainState, "visit">("visit", null);
+  const resetAside = stateUtils.updateProperty<UndoRedoDomainState, "aside">("aside", new Map<string, Map<string, UndoRedoState>>());
+  const [, afterHistories] = resetHistories.run(undoState);
+  const [, afterPending] = resetPending.run(afterHistories);
+  const [, afterVisit] = resetVisit.run(afterPending);
+  const [, next] = resetAside.run(afterVisit);
+  undoState.histories = next.histories;
+  undoState.pending = next.pending;
+  undoState.visit = next.visit;
+  undoState.aside = next.aside;
+}
+
+/**
+ * Get the undo history of the buffer that is current: made when the buffer has none yet.
+ */
+function historyOfCurrent(): UndoRedoState {
+  return historyOfName(undoState, currentName());
 }
 
 /**
@@ -233,8 +309,9 @@ function undo(
   // alone) puts back the text after the edit before it, or the first state of the buffer given by
   // hand. The cursor goes back to where it was before the edit (the pre-edit cursor of the item): for an
   // edit recorded through undo-begin and undo-commit that is always so. An item made by undo-history-push
-  // alone has the coordinates it was given (its cursor before the edit, else after it); a coordinate it
-  // was not given leaves the cursor as it is on that axis.
+  // alone takes, on each axis, the coordinate it was given before the edit, else the cursor after the edit
+  // before it, else the cursor of the first state, else the coordinate it was given after it; a coordinate
+  // found on none of these leaves the cursor as it is on that axis.
   history.index--;
   const previous = history.index >= 0 ? history.items[history.index] : undefined;
   const before = undoneItem.before ?? previous?.buffer ?? history.initial?.buffer;
@@ -285,15 +362,17 @@ function redo(
 
   /**
    * Begin an undoable T-Lisp edit by capturing the current immutable buffer and the name it has.
+   * undo-begin [description] — a change that enters the insert mode gives the description its edit is
+   * recorded under (#452): the edit is closed when the insert mode is left, with what was typed.
    */
   api.set("undo-begin", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    if (args.length > 0) {
+    if (args.length > 1 || (args.length === 1 && args[0]!.type !== 'string')) {
       return Either.left(createValidationError(
         'ConstraintViolation',
-        'undo-begin requires 0 arguments',
+        'undo-begin requires 0 arguments, or 1 string argument: the description of the edit',
         'args',
         args,
-        '0 arguments'
+        '0 arguments, or 1 string argument'
       ));
     }
 
@@ -301,9 +380,33 @@ function redo(
       name: currentName(),
       buffer: getCurrentBuffer() as TextBuffer,
       cursorLine: getCursorLine(),
-      cursorColumn: getCursorColumn()
+      cursorColumn: getCursorColumn(),
+      description: args.length === 1 ? (args[0]!.value as string) : undefined
     };
     return Either.right(createNil());
+  });
+
+  /**
+   * undo-visit-end - end the visit of the insert mode (#452): what the visit made of the buffer is one
+   * edit of the history of the buffer. The handler of the insert mode calls it when it leaves the mode
+   * without `editor-set-mode` (Escape); `editor-set-mode` closes the visit itself.
+   * Usage: (undo-visit-end)
+   */
+  api.set("undo-visit-end", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length > 0) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'undo-visit-end requires 0 arguments',
+        'args',
+        args,
+        '0 arguments'
+      ));
+    }
+
+    const currentBuffer = getCurrentBuffer();
+    if (!currentBuffer) return Either.right(createNil());
+    const description = endInsertVisit(undoState, currentName(), currentBuffer, getCursorLine(), getCursorColumn());
+    return Either.right(description === undefined ? createNil() : createString(description));
   });
 
   /**

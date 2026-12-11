@@ -121,6 +121,22 @@ steps:
     expect:
       result_contains: 'deleted again'
 
+  # ---------------------------------------- #452: a visit of the insert mode is one edit
+  - name: a visit of the insert mode is one edit of the history
+    eval: '(progn (editor-set-mode "insert") (buffer-insert "typed") (undo-visit-end) (if (= (undo-history-count) 2) "the visit is an edit" "another answer"))'
+    expect:
+      result_contains: 'the visit is an edit'
+
+  - name: u after the visit says what it undid
+    eval: '(undo)'
+    expect:
+      result_contains: 'Undid: insert'
+
+  - name: what the visit typed is gone
+    eval: '(if (> (length (hashmap-get (string-match-spans-all "typed" (buffer-text)) "matches")) 0) "the typed text is still there" "the typed text is gone")'
+    expect:
+      result_contains: 'the typed text is gone'
+
   # ---------------------------------------------- BUG-59: undo-then-insert is stale
   # The intended branch-clearing guard: undo to drop A, then a NEW insert "B"
   # should truncate the redo future so a follow-up redo hits the newest

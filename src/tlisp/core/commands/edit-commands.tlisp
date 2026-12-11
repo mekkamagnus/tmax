@@ -3,23 +3,34 @@
 
 ;; edit-commands.tlisp -- Single-key Vim edit commands composed in T-Lisp
 
-(defun vim-delete-char (count)
-  "Vim x: delete COUNT characters at point."
+(defun vim-take-char (count)
+  "Delete COUNT characters at point into the unnamed register (#452: without
+the bookends of the undo; vim-delete-char and vim-change-char own them)."
   (progn
-    (undo-begin)
     (let ((deleted (buffer-delete count)))
       (progn
         (set-register "\"" deleted)
-        (undo-commit "x")
-        (vim-record-change "x" count)
         ;; #231: goggles flash at the cut site.
         (flash-region (cursor-line) (cursor-column) (cursor-line) (+ (cursor-column) 1))
         t))))
 
-(defun vim-change-char (count)
-  "Vim cl: delete COUNT characters and enter insert mode."
+(defun vim-delete-char (count)
+  "Vim x: delete COUNT characters at point."
   (progn
-    (vim-delete-char count)
+    (undo-begin)
+    (vim-take-char count)
+    (undo-commit "x")
+    (vim-record-change "x" count)
+    t))
+
+(defun vim-change-char (count)
+  "Vim cl: delete COUNT characters and enter insert mode. #452: the edit is
+begun here and closed when the insert mode is left: the change and what is
+typed after it are one edit, as in Vim."
+  (progn
+    (undo-begin "cl")
+    (vim-take-char count)
+    (vim-record-change "x" count)
     (editor-set-mode "insert")
     t))
 
@@ -33,11 +44,12 @@
     t))
 
 (defun vim-change-to-line-end ()
-  "Vim C: delete to end of current line and enter insert mode."
+  "Vim C: delete to end of current line and enter insert mode. #452: the edit
+is begun here and closed when the insert mode is left: the change and what is
+typed after it are one edit, as in Vim."
   (progn
-    (undo-begin)
+    (undo-begin "C")
     (change-to-line-end)
-    (undo-commit "C")
     (vim-record-change "C" 1)
     t))
 
@@ -137,11 +149,12 @@ register-prefix swap-and-restore logic."
                 t))))))))
 
 (defun visual-change ()
-  "Delete visual selection and enter insert mode."
+  "Delete visual selection and enter insert mode. #452: the edit is begun
+here and closed when the insert mode is left: the change and what is typed
+after it are one edit, as in Vim."
   (progn
-    (undo-begin)
+    (undo-begin "visual-change")
     (visual-delete)
-    (undo-commit "visual-change")
     (editor-set-mode "insert")
     t))
 
@@ -264,9 +277,12 @@ end is INCLUSIVE (#232) — flash it exactly."
     t))
 
 (defun vim-visual-delete-flash ()
-  "Visual delete with goggles flash (#231): flash the cut site."
+  "Visual delete with goggles flash (#231): flash the cut site. #452: the
+delete is one edit of the history of the undo."
   (let ((sel (visual-get-selection)))
+    (undo-begin)
     (visual-delete)
+    (undo-commit "visual-delete")
     (if sel
         (flash-region (nth 0 sel) (nth 1 sel) (nth 0 sel) (+ (nth 1 sel) 1)))
     t))

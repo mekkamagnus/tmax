@@ -60,9 +60,11 @@ for the recorded count (vim semantics for 5.)."
   "Replay COMBO with COUNT. Wraps the mutation in one undo bookend so `u`
 after `.` reverts only the replay. Find-char operator combos (df/dt/dF/dT
 + y/c) are not yet replayable — they require stashing the find target char,
-which is deferred to a follow-up slice."
+which is deferred to a follow-up slice. #452: the edit is named after the
+combo; a replay that ends in the insert mode leaves its edit open, and what
+is typed after it joins it."
   (progn
-    (undo-begin)
+    (undo-begin combo)
     (cond
       ;; Single-key edit commands — use primitives directly to avoid
       ;; double-bookending the vim-* commands that wrap them.

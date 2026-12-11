@@ -35,6 +35,8 @@ export type TLispFunctionWithEither = (args: TLispValue[]) => Either<AppError, T
  * @param setSpacePressed - Function to set space pressed state
  * @param getCursorFocus - Function to get cursor focus state
  * @param setCursorFocus - Function to set cursor focus state
+ * @param onModeChange - #452: told the mode that goes and the mode that comes, before the change: the
+ *   visit of the insert mode opens when that mode is entered and closes when it is left
  * @returns Map of mode function names to implementations
  */
 export function createModeOps(
@@ -45,7 +47,8 @@ export function createModeOps(
   setCommandLine: (command: string) => void,
   setSpacePressed: (pressed: boolean) => void,
   getCursorFocus: () => 'buffer' | 'command',
-  setCursorFocus: (focus: 'buffer' | 'command') => void
+  setCursorFocus: (focus: 'buffer' | 'command') => void,
+  onModeChange?: (from: EditorModel["mode"], to: EditorModel["mode"]) => void
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: mode read/write now flow through the State monad against
   // EditorModel, replacing the old getMode/setMode callbacks. The body below
@@ -90,6 +93,7 @@ export function createModeOps(
       ));
     }
 
+    onModeChange?.(getMode(), mode as EditorMode);
     setMode(mode as "normal" | "insert" | "visual" | "command" | "mx" | "replace" | "terminal");
 
     return Either.right(createString(mode));

@@ -205,11 +205,12 @@
 ;; =================================================================
 ;; SUBSTITUTE (SPEC-069 Phase 3)
 ;; =================================================================
-;; s deletes COUNT chars (yanking to ") and enters insert; vim-delete-char
-;; already populates the unnamed register. S clears COUNT lines and enters
-;; insert — identical to cc.
-(key-bind "s" "(progn (vim-delete-char (vim-count-consume 1)) (editor-set-mode \"insert\"))" "normal")
-(key-bind "S" "(vim-change-line-range (vim-count-consume 1))" "normal")
+;; s deletes COUNT chars (yanking to ") and enters insert; vim-change-char
+;; populates the unnamed register. S clears COUNT lines and enters
+;; insert — identical to cc. #452: each is one edit with what is typed after
+;; it: the edit is begun here and closed when the insert mode is left.
+(key-bind "s" "(progn (vim-change-char (vim-count-consume 1)))" "normal")
+(key-bind "S" "(progn (undo-begin \"S\") (vim-change-line-range (vim-count-consume 1)))" "normal")
 
 ;; =================================================================
 ;; PASTE (count-aware)
