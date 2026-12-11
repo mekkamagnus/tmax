@@ -283,7 +283,7 @@ the value of the second. It takes at least two expressions."
            ,value))))
 ;; SPEC-437: the twelve idioms of SPEC-054 (to here)
 ;; SPEC-438: the list library (from here)
-;; assoc, remove, position and count compare with equal; memq compares with eq, as member does.
+;; assoc, remove, position and count compare with equal; memq compares as the builtin member does.
 
 (defun assoc (key alist)
   "Give the first element of ALIST whose first element is equal to KEY, or nil when there is none. The
@@ -294,7 +294,8 @@ that holds the same values at every depth, 1 to 1.0, a string or a symbol to the
 and nil is not equal to the empty list. Two lists are equal too when a string of one reads as two
 elements of the other. Any two functions written in T-Lisp are equal to equal, whatever their text. Two
 hashmaps are equal when they hold the same entries in the same order. ALIST must be a list: nil is not
-one. It takes two arguments exactly."
+one. It takes two arguments exactly. A variable
+bound under the name assoc hides the function where it is bound."
   (if (atom alist)
       (error "assoc requires a key and a list")
       (let ((index 0)
@@ -311,12 +312,13 @@ one. It takes two arguments exactly."
 
 (defun memq (x list)
   "Give a new list with the elements of LIST from the first that is X to the last, or nil when there is
-none. X is compared with eq: a number, a string, a boolean, a symbol or nil is X when it is of the same
-type and holds the same value (1 and 1.0 are the same number); any other value is X only when it is that
-value itself, so a list is found only by the very list. For two arguments memq gives what the builtin
-member gives, the errors for LIST included: it is the builtin member that does the work, whatever a
-program defines under that name. Another number of arguments is the arity error of a function of T-Lisp.
-LIST must be a list: nil is not one."
+none. X is compared as the builtin member compares it: a number, a string, a boolean, a symbol or nil
+by what it holds (1 and 1.0 are the same number); a list, a hashmap or a function of T-Lisp only with
+itself; and a function of TypeScript by its implementation, so that sort is found in a list that holds
+stable-sort, where eq answers nil for the two. For two arguments memq gives what the builtin member
+gives, the errors for LIST included, whatever a program defines under that name. Another number of
+arguments is the arity error of a function of T-Lisp. LIST must be a list: nil is not one. A variable
+bound under the name memq hides the function where it is bound."
   (member x list))
 
 (defun remove (x list)
@@ -327,7 +329,8 @@ to a list that holds the same values at every depth, 1 to 1.0, a string or a sym
 the same, and nil is not equal to the empty list. Two lists are equal too when a string of one reads as
 two elements of the other. Any two functions written in T-Lisp are equal to equal, whatever their text.
 Two hashmaps are equal when they hold the same entries in the same order. LIST must be a list: nil is not
-one. It takes two arguments exactly."
+one. It takes two arguments exactly. A variable
+bound under the name remove hides the function where it is bound."
   (if (atom list)
       (error "remove requires an item and a list")
       (filter (lambda (element) (not (equal element x))) list)))
@@ -339,7 +342,8 @@ element alike: a list is equal to a list that holds the same values at every dep
 a symbol to the one written the same, and nil is not equal to the empty list. Two lists are equal too
 when a string of one reads as two elements of the other. Any two functions written in T-Lisp are equal to
 equal, whatever their text. Two hashmaps are equal when they hold the same entries in the same order.
-LIST must be a list: nil is not one. It takes two arguments exactly."
+LIST must be a list: nil is not one. It takes two arguments exactly. A variable
+bound under the name position hides the function where it is bound."
   (if (atom list)
       (error "position requires an item and a list")
       (let ((index 0)
@@ -358,14 +362,16 @@ same values at every depth, 1 to 1.0, a string or a symbol to the one written th
 equal to the empty list. Two lists are equal too when a string of one reads as two elements of the
 other. Any two functions written in T-Lisp are equal to equal, whatever their text. Two hashmaps are
 equal when they hold the same entries in the same order. LIST must be a list: nil is not one. It takes
-two arguments exactly."
+two arguments exactly. A variable
+bound under the name count hides the function where it is bound."
   (if (atom list)
       (error "count requires an item and a list")
       (length (filter (lambda (element) (equal element x)) list))))
 
 (defun copy-list (list)
   "Give a new list with the elements of LIST in their order. Each element is the element of LIST itself; a
-list among them is not copied. LIST must be a list: nil is not one. It takes one argument exactly."
+list among them is not copied. LIST must be a list: nil is not one. It takes one argument exactly. A variable
+bound under the name copy-list hides the function where it is bound."
   (if (atom list)
       (error "copy-list requires a list")
       (append list '())))

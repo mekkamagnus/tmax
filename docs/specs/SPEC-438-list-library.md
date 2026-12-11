@@ -46,8 +46,10 @@ Common Lisp (sbcl 2.5.2);
 top level of a script, before they were put in the library. `cost-1.log` and
 `cost-2.log` stopped on a fault of the script of the measure; `cost-3.log`
 is the measure. `hiding.log`, `hiding2.log`, `paths.log`,
-`functions-equal.log`, `functions-equal2.log` and `member-eq.log` are the code of
-the row, whose `eq`, `equal`, `member` and primitives are those of `main`.
+`functions-equal.log`, `functions-equal2.log`, `member-eq.log` and
+`member-eq2.log` are the code of the row, whose `eq`, `equal`, `member` and
+primitives are those of `main` (`member-eq.log` read the symbols `'sort` and
+`'stable-sort`, `member-eq2.log` the functions).
 `measure-3-sbcl.log` is Common Lisp (sbcl 2.5.2) on functions; `round1-findings.log`
 is the code of the row after round 1.
 
@@ -90,8 +92,8 @@ is the code of the row after round 1.
   type, a colon and its value, and two values are equal when their texts
   are alike (`src/tlisp/evaluator.ts`). So two lists that hold equal values
   at every depth are equal (`(equal '(1 (2 3)) '(1 (2 3)))` gives `t`), 1
-  is equal to 1.0 and to -0, and a string or a symbol is equal to the one
-  written the same.
+  is equal to 1.0, 0 is equal to -0 (`(equal 1 -0)` gives `nil`), and a
+  string or a symbol is equal to the one written the same.
 - **Two lists of different values can be equal.** A string of one list can
   read as two elements of the other: `(equal (list "a string:b") (list "a"
   "b"))` gives `t`, `(equal (list "a ()") (list "a" (list)))` gives `t`,
@@ -103,13 +105,15 @@ is the code of the row after round 1.
   `(equal f g)` for two `defun` of different bodies. Two functions of
   TypeScript are equal when their implementation is the same: `(equal car
   cdr)` gives `nil` and `(equal car car)` gives `t` (`functions-equal.log`);
-  `sort` and `stable-sort`, two names over one implementation
-  (`src/tlisp/stdlib.ts`), are two values that are not equal (`(equal
-  'sort 'stable-sort)` gives `nil`, `member-eq.log`). A function of T-Lisp is not
+  **`sort` and `stable-sort`, two names over one implementation
+  (`src/tlisp/stdlib.ts`), are two values that are equal**: `(equal sort
+  stable-sort)` gives `t` (`member-eq2.log`). A function of T-Lisp is not
   equal to one of TypeScript. Two hashmaps are equal when they hold the
   same entries in the same order: two empty ones are, `(hashmap "a" 1)` and
   `(hashmap "a" 1)` are, and `(hashmap "a" 1)` and `(hashmap "b" 2)` are
   not (`functions-equal2.log`, `member-eq.log`).
+- **`eq` tells `sort` and `stable-sort` apart**: they are two values, and
+  `(eq sort stable-sort)` gives `nil` (`member-eq2.log`).
 - `nil` is not equal to the empty list, a string is not equal to a symbol
   of the same name, and 1 is not equal to `"1"`.
 - `equal` takes exactly two arguments: `(equal 1)` is `equal requires
@@ -121,12 +125,20 @@ is the code of the row after round 1.
   first that is the item to the last. It is not the tail of the list itself
   (`(eq (member 1 l) l)` gives `nil`) and its elements are those of the list
   (`(eq (car (member 1 l)) (car l))` gives `t`).
-- It compares as `eq` does, on every row measured: a number (`(member 2.0
-  '(1 2))` gives `(2)`), a string, a symbol, `nil` and `t` by their value; a
-  list only by itself: `(member '(1) '((1) (2)))` and `(member (list)
-  '((x) ()))` give `nil`. So a function, a hashmap, and two names over
-  one implementation (`(member 'sort (list 'stable-sort))` gives `nil`)
-  (`member-eq.log`).
+- It compares as `eq` does for a number (`(member 2.0 '(1 2))` gives
+  `(2)`), a string, a symbol, `nil` and `t`, by their value, and for a list
+  and a hashmap, by the very value: `(member '(1) '((1) (2)))`,
+  `(member (list) '((x) ()))` and `(member (hashmap) (list (hashmap)))`
+  give `nil`. Two functions of T-Lisp are told apart too.
+- **It does not compare as `eq` does for two functions of TypeScript that
+  share one implementation.** `member` compares the implementation the
+  interpreter holds (`element.value === item.value`,
+  `src/tlisp/evaluator.ts`), and `eq` the value object: `(member sort
+  (list stable-sort))` gives `(stable-sort)`, where `(eq sort stable-sort)`
+  gives `nil` (`member-eq2.log`). Two functions of TypeScript of two
+  implementations are told apart (`(member car (list cdr))` gives `nil`).
+  (`member-eq.log` measured the SYMBOLS `'sort` and `'stable-sort`, which
+  are told apart by their names: it says nothing of the functions.)
 - Its errors: `member second argument must be a list` for `nil`, a number
   and a string as the list; `member requires exactly 2 arguments: item,
   list` for one or three arguments.
@@ -239,8 +251,8 @@ is the code of the row after round 1.
 - **`eq`** (for `memq`): `nil`, a number, a string, a boolean and a symbol
   are the same value when they are of one type and hold what the other
   holds: 1 and 1.0 are one number. Every other value is the same as itself
-  only: a list, a function or a hashmap is found by the very value (2,
-  S-13).
+  only: a list, a function or a hashmap is found by the very value, and
+  `(eq sort stable-sort)` gives `nil` (2, S-13).
 - **`equal`** (for `assoc`, `remove`, `position` and `count`) compares the
   texts it writes: two lists that hold equal values at every depth are
   equal, 1 is equal to 1.0, a string or a symbol is equal to the one
@@ -261,8 +273,15 @@ is the code of the row after round 1.
 
 - `(memq x list)` gives a new list with the elements of LIST from the first
   that is X to the last, or `nil` when there is none.
-- X is compared with `eq` (3.2). A list is found only by the very list; a
-  string or a number is found by its value.
+- X is compared as the builtin `member` compares it, and not always as
+  `eq` does: a number, a string, a boolean, a symbol and `nil` by their
+  value; a list, a hashmap and a function of T-Lisp only by the very value;
+  and a function of TypeScript by its implementation (2, Open 3). So a
+  list is found only by the very list, a string or a number by its value,
+  and `sort` is found in a list that holds `stable-sort`, where `(eq sort
+  stable-sort)` gives `nil` (`member-eq2.log`; S-13). The issue says that
+  `memq` compares with `eq`, "which is the comparison of the `member` of
+  today": that holds for every row but this one.
 - **`memq` is `member` under another name.** Its body is the one call
   `(member x list)`, and it is the builtin `member` that is called, whatever
   a program defines under that name in the global scope or in a module
@@ -373,7 +392,9 @@ with `k` bound).
 A step is one call of a primitive; a turn is one pass through the body of a
 `while`. The calls were counted by a wrapper around each builtin on a list
 of 1000 elements, and the times are the median of five calls
-(`cost-3.log`; S-21 reads the counts on the code of the row).
+(`cost-4.log`, on the code of the row: the six as the library holds them;
+`cost-3.log` is the same measure on the prototype, with the same counts;
+S-21 reads the counts on the code of the row).
 
 | Function | Steps for a list of n elements | Calls counted for n = 1000 |
 |---|---|---|
@@ -384,29 +405,30 @@ of 1000 elements, and the times are the median of five calls
 | `assoc` | at most n turns; each reads one element with `nth` and compares it once | `nth` 1000, `equal` 1000 |
 | `position` | at most n turns; each reads one element with `nth` and compares it once | `nth` 1000, `equal` 1000 |
 
-| One call, found at the last element (or none) | 8000 elements | 64000 elements |
+| One call, found at the last element | 8000 elements | 64000 elements |
 |---|---|---|
-| `memq` | 0 ms | 1 ms |
-| `assoc`, the row | 57 ms | 373 ms |
-| `assoc` written as a walk by `cdr` | 138 ms | 4579 ms |
-| `remove`, nothing left out | 23 ms | 94 ms |
-| `remove` written with `cons` and `reverse` | 236 ms | not measured |
-| `position`, the row | 33 ms | 226 ms |
-| `position` written as a walk by `cdr` | 133 ms | 4423 ms |
-| `count` | 9 ms | 59 ms |
+| `memq` | 0 ms | 0 ms |
+| `assoc`, the row | 57 ms | 313 ms |
+| `assoc` written as a walk by `cdr` | 107 ms | 3652 ms |
+| `remove`, nothing left out | 19 ms | 75 ms |
+| `remove` written with `cons` and `reverse` | 181 ms | not measured |
+| `position`, the row | 24 ms | 177 ms |
+| `position` written as a walk by `cdr` | 108 ms | 3639 ms |
+| `count`, none found | 7 ms | 50 ms |
 | `copy-list` | 0 ms | 1 ms |
 
 - Each of the six reads the list once: its cost grows as the length of the
   list. None builds a list by `cons`, whose cost grows as the square of the
-  length (a list of 8000 conses takes 0.24 s).
+  length (on 8000 elements, `remove` written with `cons` and `reverse` takes
+  181 ms where `remove` takes 19).
 - `assoc` and `position` read with `nth`, which copies nothing. A walk by
   `cdr` copies the rest of the list at each turn: for `assoc` twelve times
-  slower on 64000 elements (4579 against 373 ms), for `position` twenty
-  (4423 against 226 ms).
+  slower on 64000 elements (3652 against 313 ms), for `position` twenty
+  (3639 against 177 ms).
 - `remove` and `count` let `filter` build the list in one pass. The
   comparison is a lambda of T-Lisp, called once for each element: on 64000
-  elements that is 94 ms for `remove`, where `filter` with `identity` takes
-  8 ms.
+  elements that is 75 ms for `remove`, where `filter` with `identity` takes
+  7 ms.
 - The row does not change the cost of `member`.
 
 ### 3.11 The records of the tests that are maintained
@@ -463,6 +485,9 @@ Facts of the dialect that this row meets and does not change
   global scope under one of these names does not replace the builtin that
   the library functions see: for each of the fourteen names, a direct call
   answers the new definition and the library function its own answer (S-15).
+  The builtin `error` is not met either: under a function bound to that
+  name, each of the five that reads its list makes the message of the
+  builtin (S-15).
 - **A definition nearer than the library hides a function of the library**
   (`hiding.log`): a `defun` of the global scope or of a module under the
   same name (`(defun remove (x l) 'mine)` makes `(remove 1 '(1 2))` give
@@ -486,7 +511,9 @@ Each criterion names the test that checks it, in
    or `nil`; the elements after the entry are not read; an empty element is
    passed over; and makes the errors of 3.4 and 3.9 (S-1, S-2).
 2. **`memq`** gives what `member` gives for two arguments: the new list
-   from the first element that is X, or `nil`; compares with `eq`; and
+   from the first element that is X, or `nil`; compares as `member`
+   compares, which is as `eq` does but for two functions of TypeScript
+   that share one implementation (3.3); and
    makes the error of `member` for a list that is not a list, and the
    arity error of a function of T-Lisp for another number of arguments
    (S-3, S-4).
@@ -498,8 +525,9 @@ Each criterion names the test that checks it, in
    makes the errors of 3.9 (S-9, S-10).
 6. **`copy-list`** gives a new list with the same elements, and makes the
    errors of 3.9 (S-11, S-12).
-7. **`eq` and `equal` are read as 3.2 states**, on main and on the row
-   (S-13).
+7. **`eq` and `equal` are read as 3.2 states**, on main and on the row,
+   and what `member` and `memq` answer for two functions that share one
+   implementation (S-13).
 8. **At least three tests for each function**: found, not found, and a
    list of lists are rows of the five that search (S-1, S-3, S-5, S-7,
    S-9); `copy-list` searches nothing, and its rows are a list, a list
@@ -520,7 +548,9 @@ Each criterion names the test that checks it, in
     (S-14, S-16) and in an Editor (S-17). Two scripts of the standalone
     call the six without `require-module` for them: the one of the test of
     the entry point (S-14), and the one of the live proof, which also
-    requires the module of its folder.
+    requires the module of its folder. Each of the six is called by its
+    name through `funcall` and through `apply`, and `copy-list` through
+    `mapcar` (S-22).
 12. **Each has a docstring.** The six function values hold one (S-16); the
     sentences named for each are in it, and it holds none of six words of
     recorded pages (S-16, S-17). That each sentence is true to the code is
@@ -578,8 +608,11 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
 
 3. **`memq` is a name of Emacs Lisp, not of Common Lisp**, and it is
    `member` under another name. Common Lisp compares `member` with `eql`;
-   the `member` of T-Lisp compares as `eq` reads it, and it is not changed:
-   to change it is to change a name the editor has (57 calls today).
+   the `member` of T-Lisp compares as `eq` reads it, but for two functions
+   of TypeScript that share one implementation (2), and it is not changed:
+   to change it is to change a name the editor has (57 calls today). So
+   `memq` does not compare with `eq` on that one point: whether `member`
+   should is for the user.
 
 ### 5.2 Chosen by the row, for the user to decide
 
@@ -629,6 +662,14 @@ document decides (`L1-ORDER.md`, correction 18; `GRADE/438/decisions.md`).
 
 ## 6. Seen on the way (not filed, not changed)
 
+- **`member` compares the implementation of a function and `eq` the value.**
+  `sort` and `stable-sort` are two values over one implementation
+  (`src/tlisp/stdlib.ts`): `(member sort (list stable-sort))` gives
+  `(stable-sort)` and `(eq sort stable-sort)` gives `nil`
+  (`member-eq2.log`). A property of `member` on `main`; `memq` inherits it
+  (3.3, Open 3). The entry of `member` in the manual does not say it.
+- **`equal` answers `t` for two functions of TypeScript that share one
+  implementation**: `(equal sort stable-sort)` gives `t` (`member-eq2.log`).
 - **`equal` answers `t` for any two functions written in T-Lisp**, whatever
   their text: `(equal (lambda (x) x) (lambda (a b) (+ a b)))` gives `t`
   (`functions-equal.log`). It is a property of `equal` on `main`, which the
