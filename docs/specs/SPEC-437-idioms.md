@@ -41,10 +41,12 @@ What the row changes beside the twelve names:
 ## 2. What is on main today (`d8bdf552`)
 
 Measured on 2026-12-11. The measures 1c, 2b and 4b were made on the binary
-of `main` (`head=d8bdf552`). `measure-3-sbcl.log`, `measure-5-sbcl.log`,
-`measure-8-sbcl.log`, `measure-9-sbcl.log` and `measure-10-sbcl.log` are
-Common Lisp (sbcl 2.5.2); the measures 5, 6 and 7
-were made on the binary of the row.
+of `main` (`head=d8bdf552`); the measures 5, 6, 7 and 11 on the binary of the
+row. `measure-3-sbcl.log`, `measure-5-sbcl.log`, `measure-8-sbcl.log`,
+`measure-9-sbcl.log`, `measure-10-sbcl.log` and `measure-12-sbcl.log` are
+Common Lisp (sbcl 2.5.2); `measure-4-sbcl.log` is the second half of the
+script of the third. What `GRADE/437/known.md` names as a try is not a
+measure.
 
 **The names**
 
@@ -92,23 +94,29 @@ were made on the binary of the row.
   `shape-otherwise`). `(listp x)` answers t for a list and nil for `nil`,
   `t` and a number; `(atom x)` the opposite.
 - `symbolp` answers nil for `nil` and for `t`.
-- `>=` and `<=` exist. `consp`, `eql`, `cadr`, `first`, `block`, `return`,
-  `catch`, `throw` and `function` are bound nowhere. `member` takes two
+- `>=`, `<=`, `let*`, `append`, `reverse`, `nth` and `length` exist.
+  `consp`, `eql`, `first`, `block`, `return`, `catch` and `function` are bound
+  nowhere (`measure-2b.log`), `cadr` (`measure-1.log`), `throw`
+  (`measure-7.log`) and `type-of` (`measure-6.log`). `member` takes two
   arguments and no `:test`.
 - `error` with a string gives the message with its quotes: `(error "the
-  text")` signals `"the text"`. With a string that holds `%s` and another
-  argument it puts the arguments in the string; `%s` of a list gives
-  `[object Object]` and of `nil` gives `null`. With arguments that are not
-  that shape it joins them with a space, each as `print` writes it: a symbol
-  by its name, a list in parentheses (`src/tlisp/stdlib.ts`, the builtin
-  `error`).
+  text")` signals `"the text"`. With a string that holds `%s`, `%d` or `%%`
+  and another argument it puts the arguments in the string: `%s` writes
+  `[object Object]` for each element of a list and nothing for the empty
+  list, and `null` for `nil` (`measure-4b.log`, `err-list`, `err-nil`). With
+  arguments of any other shape it joins them with a space, each as `print`
+  writes it: a symbol by its name, a list in parentheses (`src/tlisp/stdlib.ts`,
+  the builtin `error`; `measure-7.log`, `error-join-path`).
 - A `defun` or a `defmacro` made inside a function is bound in the scope of
   that call only.
 - A dotted form does not read: `(case 5 (1 'a) . rest)` is the error of the
   reader `Unexpected character '.'`, before any macro runs (`measure-7.log`).
-- A recursion through the direct call of a `labels` function is a tail call;
-  the same recursion through `funcall` stops with `Maximum call stack size
-  exceeded` at a depth of 11000 (`measure-5.log`, `l7`, `l8`).
+- A function of `labels` that calls itself by name in tail position runs
+  through 11000 turns (`measure-5.log`, `l7`); the same recursion through
+  `funcall` stops with `Maximum call stack size exceeded` at a depth of 11000
+  (`l8`). A direct call that is not in tail position is not a tail call: the
+  factorial of S-15 calls itself under `*`; the depth it reaches was not
+  measured.
 
 **What Common Lisp does** (sbcl 2.5.2: `measure-3-sbcl.log`,
 `measure-5-sbcl.log`)
@@ -118,9 +126,10 @@ were made on the binary of the row.
   &KEY arguments`. `(reduce 7 0 '(1))` signals the same error
   (`measure-3-sbcl.log`, `measure-8-sbcl.log`).
 - `(push 1 s)` gives the new list `(1)`; `(pop s)` gives the first element
-  and leaves the rest. `(pop s)` on `nil` gives `NIL` and leaves `NIL`.
-  `(push 1)` and `(pop)` are errors of the number of arguments.
-  `(push 0 (car l))` works: the place is general.
+  and leaves the rest. `(pop s)` on `nil` gives `NIL` and leaves `NIL`. `(push 1)`
+  and `(pop)` are errors of the number of arguments.
+  `(push 0 (car l))` and `(pop (car l))` work: the place is general
+  (`measure-3-sbcl.log`, `measure-12-sbcl.log`).
 - `(incf c)` gives the new value; on a string it signals
   `SIMPLE-TYPE-ERROR`. DELTA is evaluated before PLACE is read: `(let ((c
   0)) (list (incf c (setq c 100)) c))` gives `(200 200)`, `(let ((c 10))
@@ -129,25 +138,38 @@ were made on the binary of the row.
   (`measure-9-sbcl.log`, `measure-10-sbcl.log`). For `push` the order is
   the item, the reading and the writing (`(:ITEM :READ :WRITE)`), and `pop`
   reads the place once (`measure-10-sbcl.log`).
-- `case` compares with `eql`: `(case 1 (1.0 'float))` gives `NIL` and a
+- A function of the caller cannot be named `+` or `cons` under a call of
+  `incf` or `push`: sbcl refuses the form at compilation
+  (`measure-12-sbcl.log`).
+- `case` compares with `eql`: `(case 1 (1.0 'float))` gives `NIL`, a
   string written in a clause gives no match, and a copy of it gives no match
-  either (`measure-8-sbcl.log`). `(case nil (nil 'is-nil))` gives
-  `NIL`: a clause written `(nil …)` holds no key there. A clause of `t` that
-  is not the last one is refused at expansion (`Bad CASE clause`). A clause
-  with no body gives `NIL`, and a key alone is a key.
+  either (`measure-3-sbcl.log`, `measure-8-sbcl.log`, `measure-12-sbcl.log`).
+  A clause written `(nil body…)` holds no key there: `(case nil (nil 'is-nil)
+  (t 'default))` gives `DEFAULT`. A clause of `t` that is not the last one is
+  refused at expansion (`Bad CASE clause`), and `otherwise` alone as much;
+  a clause written `((t) body)` holds the key `t`. A clause with no body
+  gives `NIL`, and a key alone is a key. An empty clause is refused at
+  compilation (`measure-12-sbcl.log`).
 - `ecase` signals `CASE-FAILURE: 9 fell through ECASE expression. Wanted one
-  of (1 2).` A clause of `t` or `otherwise` in `ecase` is a key that never
-  matches: `(ecase 2 (1 'a) (t 'd))` signals the same failure.
+  of (1 2).` A clause written `(t body)` in `ecase` holds the key `t` there:
+  `(ecase t (t 'd) (1 'a))` gives `D` (`measure-12-sbcl.log`). An empty
+  clause is refused at compilation.
 - `dotimes` takes an integer: `(dotimes (i 2.5) …)` signals
-  `SIMPLE-TYPE-ERROR`; `-1` runs zero turns. `(dotimes (i 3 i))` gives 3.
-  `(dotimes (i 100) (when (= i 3) (return 99)))` gives 99: the loop is a
-  block.
+  `SIMPLE-TYPE-ERROR`; `-1` runs zero turns. `(dotimes (i 3 i))` gives 3 and
+  `(dotimes (i 10 (1+ i)) (incf i 4))` gives 11: RESULT sees the variable as
+  the body left it. A body that raises the variable by 4 at each turn runs
+  twice, and sees 4 and 9: `(2 (4 9))`. `(dotimes (i 100) (when (= i 3)
+  (return 99)))` gives 99: the loop is a block (`measure-3-sbcl.log`,
+  `measure-12-sbcl.log`).
 - `labels` binds functions that see each other; `flet` binds functions that
-  do not: in both, a name bound twice keeps the last function, a body may be
-  empty, and the name is undefined after the body (`UNDEFINED-FUNCTION`,
-  `measure-8-sbcl.log`).
-- `(prog1 a b c)` gives the first value, `(prog2 a b c)` the second;
-  `(prog2 a)` is an error.
+  do not: in both, a name bound twice keeps the last function (`TWO`), a body
+  may be empty, the parameters take `&optional` and `&rest`
+  (`((1 7 NIL) (1 2 (3)))`), and the name is undefined after the body
+  (`UNDEFINED-FUNCTION`) (`measure-5-sbcl.log`, `measure-8-sbcl.log`,
+  `measure-12-sbcl.log`).
+- `(prog1 a b c)` gives the first value, `(prog2 a b c)` the second, in the
+  order of the expressions (`(:FIRST :SECOND)`); `(prog2 a)` is an error
+  (`measure-3-sbcl.log`, `measure-5-sbcl.log`, `measure-10-sbcl.log`).
 
 ## 3. The rule
 
@@ -190,9 +212,7 @@ from the left.
   of LIST in its order; what it gives is the value so far. The value after
   the last element is the answer. With no element the answer is INITIAL.
 - FUNCTION is called as `funcall` calls it: a lambda, or a symbol that names
-  a function. A FUNCTION that is not callable, or that takes other
-  arguments, makes the error of its call, as with `mapcar`: the row adds no
-  test of its own.
+  a function. FUNCTION is not called when LIST holds no element.
 - LIST must be a list; `nil` is not one. Another value is the error
   `reduce requires a function, an initial value and a list`.
 - Three arguments exactly: another number is the arity error of a function
@@ -239,11 +259,12 @@ from the left.
 - A clause is `(keys body…)`. KEYS is a list of values, or one value alone,
   and none of them is evaluated: a clause is chosen when one of its keys is
   `equal` to KEY, as the issue states.
-- A clause whose first element is `t` or `otherwise` is always chosen. An
-  empty clause (`()`) is never chosen, nor is a clause whose keys are the
-  empty list (`(() body)`).
+- The clause whose first element is `t` or `otherwise` holds every key, and
+  is chosen when no clause before it does. An empty clause, and a clause whose
+  keys are the empty list, are never chosen.
 - The last value of the body is given, and every expression of the body is
-  evaluated; a clause with no body gives `nil`. No clause gives `nil`.
+  evaluated; a clause with no body gives `nil`. When no clause holds KEY the
+  value is `nil`.
 - The expansion is `(let ((g key)) (cond (test body) …))`: the test of a
   clause of several keys is `(or (equal g 'k1) (equal g 'k2) …)`, in the
   order of the source; with no clause at all the `cond` holds the clause
@@ -266,6 +287,8 @@ from the left.
   quotes and joins the other values as `print` writes them (2).
 - A clause whose first element is `t` or `otherwise` is refused when the
   macro runs: `ecase takes no clause of t or otherwise`.
+- An empty clause is never chosen and adds no key to the error: `(ecase 9 ())`
+  gives `ecase: 9 fell through the ecase expression: wanted one of ()`.
 
 ### 3.7 `dotimes`
 
@@ -274,10 +297,16 @@ from the left.
   when RESULT is not written.
 - COUNT is evaluated once, before the first turn, into a symbol of
   `gensym`. RESULT is evaluated with VAR bound to the value it has when the
-  loop ends: COUNT when the loop ran, 0 when it did not.
+  loop ends: COUNT for an integer COUNT when the loop ran, 0 when the loop did
+  not run, 3 for 2.5.
 - With a COUNT of zero or less BODY is not evaluated. A COUNT that is a
   number and not an integer runs the loop until VAR is not less than it:
   2.5 gives three turns. A COUNT that is no number is the error of `<`.
+- BODY sees VAR and can change it: the next turn adds 1 to the value VAR has
+  then, and the loop ends when that value is not less than COUNT.
+  `(let ((n 0) (r (list))) (dotimes (i 10) (setq n (+ n 1)) (setq i (+ i 4))
+  (setq r (cons i r))) (list n (reverse r)))` gives `(2 (4 9))`, as on sbcl
+  (`measure-12-sbcl.log`, `measure-11.log`).
 - VAR is bound in the loop and in RESULT only. BODY may have no expression.
 - The expansion is `(let ((var 0) (limit count)) (while (< var limit) body…
   (set! var (+ var 1))) result)`.
@@ -306,8 +335,10 @@ from the left.
 ### 3.9 `prog1` and `prog2`
 
 - `(prog1 expression…)` evaluates the expressions in their order and gives
-  the value of the first. `(prog2 first second expression…)` gives the value
-  of the second. The first is bound to a symbol of `gensym`.
+  the value of the first; its first value is bound to a symbol of `gensym`.
+  `(prog2 first second expression…)` gives the value of the second: its
+  expansion binds the value of `(progn first second)`, which is the second,
+  to a symbol of `gensym`.
 - `prog1` takes at least one expression and `prog2` at least two; another
   call is the error `prog1 takes at least one expression` or `prog2 takes at
   least two expressions`. An error in a later expression stops the ones
@@ -393,17 +424,27 @@ Limits of the macro system that this row meets and does not change
   `let`, a `defvar` of the global scope, or a `defmacro` of the user under
   the same name.
 - **A recursion through `funcall` is not a tail call**: a function of
-  `labels` that calls itself by name is a tail call, and the same call
-  through `funcall` stops with `Maximum call stack size exceeded` at a
-  depth of 11000.
+  `labels` that calls itself by name in tail position runs through 11000
+  turns, and the same call through `funcall` stops with `Maximum call stack
+  size exceeded` at a depth of 11000. A direct call under another form (the
+  factorial under `*`) is not in tail position.
+- **The functions an expansion calls are met in the environment of the
+  call.** An expansion calls `null`, `cons`, `list`, `equal`, `<`, `+` and `-`
+  by name. A function of the caller under one of these names changes what the
+  expansion does: `(flet ((+ (a b) (* a b))) (let ((c 3)) (incf c 2)))` gives 6
+  and `(flet ((equal (a b) t)) (case 9 ((1 2) 'a) (t 'no)))` gives `a`. A
+  variable of the caller under one is the error `Cannot call non-function:
+  number` (`measure-11.log`). Common Lisp refuses both forms
+  (`measure-12-sbcl.log`).
 
 ## 4. Completion Criteria
 
 Each criterion names the test that checks it, in
 `test/unit/idioms-437.test.ts` unless another file is named.
 
-1. **`reduce`** folds from the left, gives INITIAL for no element, takes a
-   lambda or the name of a function, and makes the errors of 3.2 (S-1, S-2).
+1. **`reduce`** folds from the left, gives INITIAL for no element without
+   calling FUNCTION, takes a lambda or the name of a function, and makes the
+   errors of 3.2 (S-1, S-2).
 2. **`push` and `pop`** work on a variable that holds `nil`, the empty list
    or a list; ITEM is evaluated once and first; a place that is not a
    variable, a name without value and a wrong number of arguments are errors
@@ -411,12 +452,15 @@ Each criterion names the test that checks it, in
 3. **`incf` and `decf`** give the new value, evaluate DELTA before they
    read PLACE, and make the errors of 3.4 and of the arity (S-7, S-8).
 4. **`case`** chooses by `equal`, with keys that are not evaluated, a
-   clause of `t` or `otherwise`, one key alone, the first clause that holds,
-   a body of several expressions and a body of none (S-9, S-10).
-5. **`ecase`** chooses as `case` does, names the key and the keys in its
-   error, and refuses a clause of `t` or `otherwise` (S-11, S-12).
-6. **`dotimes`** runs COUNT turns, evaluates COUNT once, gives RESULT with
-   VAR bound, runs no turn for zero or less, and refuses a malformed first
+   clause of `t` or `otherwise` when no clause before it holds, one key
+   alone, the first clause that holds, a body of several expressions and a
+   body of none (S-9, S-10).
+5. **`ecase`** chooses as `case` does, names the key and the keys of the
+   clauses in its error (an empty clause adds no key), and refuses a clause
+   of `t` or `otherwise` (S-11, S-12).
+6. **`dotimes`** runs while VAR is less than COUNT (COUNT turns for an
+   integer COUNT), evaluates COUNT once, gives RESULT with VAR bound, runs no
+   turn for zero or less, lets BODY change VAR, and refuses a malformed first
    argument (S-13, S-14).
 7. **`labels`** binds functions that see each other; **`flet`** binds
    functions that do not; both bind the NAMEs in the BODY only and refuse a
@@ -426,10 +470,11 @@ Each criterion names the test that checks it, in
 9. **Each of the twelve exists in both profiles.** In the standalone: S-1
    to S-25. In the editor: a module of the editor calls the twelve
    unqualified and the pages show them (S-26).
-10. **Macros are written in T-Lisp, `reduce` is written in T-Lisp.** No
-    file of TypeScript changes beside `src/tlisp/library.ts`, which holds a
-    string (S-28: the library holds the text of `reduce` and `push`, and
-    `build:tlisp` names no asset).
+10. **Macros are written in T-Lisp, `reduce` is written in T-Lisp.** The
+    only file of src the change touches is `src/tlisp/library.ts`, which
+    holds a string (S-28: the names of the files of src the change touches,
+    read from git; the twelve definitions in the text; `build:tlisp` names no
+    asset).
 11. **The tests of SPEC-054: at least three cases for each form** (a normal
     case, a limit, an error or an edge): S-1 to S-19 hold the cases of the
     twelve; each has at least three.
@@ -438,12 +483,15 @@ Each criterion names the test that checks it, in
     `require-module`.** `IN_A_MODULE` is one function of a module that uses
     the twelve; it runs in the standalone (S-21, S-24) and in an Editor
     (S-26). The script is `S-23` and the script of the live proof.
-13. **Each has a docstring, and each sentence is true to the code.** The
-    function and the eleven macro values hold one (S-22, S-25); the sentences
-    named for each are in it; no docstring holds a word of a recorded page
-    (S-25, S-26).
-14. **The expansions are those of 3.3 to 3.9**, and the symbols of `gensym`
-    of an expansion take nothing of the body (S-20, S-21).
+13. **Each has a docstring.** The function and the eleven macro values hold
+    one (S-22); the sentences named for each are in it, and it holds none of
+    six words of recorded pages (S-25, S-26). That each sentence is true to
+    the code is the work of the reader before round 1 (`read-1`), not of a
+    test.
+14. **The expansions are those of 3.3 to 3.9**, and for the names of the
+    body that are bound around the call the symbols of `gensym` of an
+    expansion take nothing of them (S-20, S-21; a symbol of `gensym` written
+    by hand is Open 10).
 15. **The asynchronous path of the evaluator answers as the synchronous
     path**, for a value and for an error (S-24).
 16. **The live proof, recorded** (`GRADE/437/evidence/`): nineteen commands
@@ -472,11 +520,12 @@ Each criterion names the test that checks it, in
 3. **A clause of `case` written `(nil body…)` holds the key `nil`** and is
    chosen for a key `nil`. In Common Lisp it holds no key and is never
    chosen. In T-Lisp `nil` is not a list, so it is one key alone.
-4. **A clause of `t` or `otherwise` is chosen wherever it stands** in
-   `case`. sbcl refuses one that is not the last clause.
+4. **A clause of `t` or `otherwise` is allowed wherever it stands** in
+   `case`, and is chosen when no clause before it holds the key. sbcl refuses
+   one that is not the last clause.
 5. **`ecase` refuses a clause of `t` or `otherwise`** when the macro runs.
-   sbcl gives `t` for a key that never matches and signals its failure at
-   run time.
+   sbcl reads it as the key `t`: `(ecase t (t 'd) (1 'a))` gives `d` there and
+   any other key signals its failure.
 6. **A COUNT of `dotimes` that is a number and not an integer** runs the
    loop until VAR is not less than COUNT. Common Lisp takes an integer and
    signals a type error for 2.5.
@@ -499,20 +548,22 @@ Each criterion names the test that checks it, in
     string** given to `error` (`"case takes a key and its clauses"`), as the
     message of `gensym` does on `main`. The message of `ecase` does not:
     its words are symbols.
+13. **The expansions call `null`, `cons`, `list`, `equal`, `<`, `+` and `-`
+    by name**: a function, or a variable, of the caller under one of these
+    names is met by the expansion (3.13). Common Lisp does not let a function
+    of the caller take the name of one of its own functions.
+14. **An empty clause of `case` or `ecase` is never chosen.** sbcl refuses
+    one at compilation.
 
 ## 6. Seen on the way (not filed, not changed)
 
 - `doc` gives the name and the kind of a macro, not its docstring, in the
   standalone: `(doc 'push)` gives `push: #<macro push>`. The docstring is
   on the value and on the page of the editor.
-- A function called with no arguments where the name is bound to a value
   that is not a function gives that value: `(flet ((f () 1)) (funcall f))`
-  gives 1, where `(funcall 5 1)` is `Value is not callable`
   (`proto-17.log`, `flet-value-not-function`; `measure-2b.log`,
-  `funcall-number`).
 - `when` and `unless` are special forms of the evaluator on `main`, not
   macros as RFC-016 step 1.2 planned. The row does not touch them.
-- `async-let` is bound nowhere in the standalone (`measure-5.log` of the
   first run, removed with its script).
 - The manual shows `#t`, `#f` and `'()` for booleans and nil in its chapter
   Data Types; the row does not touch that chapter.

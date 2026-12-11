@@ -1098,6 +1098,7 @@ each execution of its call.
 (labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))  ; @r{gives 120}
 (flet ((double (x) (* x 2))) (double 21))    ; @r{gives 42}
 (let ((c 0)) (prog1 (setq c 1) (setq c 2)))  ; @r{gives 1, and c is 2}
+(let ((c 0)) (prog2 (setq c 1) (setq c 2) (setq c 3)))  ; @r{gives 2, and c is 3}
 @end example
 
 @deffn Function reduce function initial list
@@ -1107,7 +1108,8 @@ left.  @var{function} is called with the value so far and one element of
 is the value so far; the value after the last element is the answer.
 With no element the answer is @var{initial}.  @var{function} is called
 as @code{funcall} calls it: a lambda or the name of a function.
-@var{list} must be a list; @code{nil} is not one.
+@var{list} must be a list; @code{nil} is not one.  @var{function} is not
+called when @var{list} holds no element.
 @end deffn
 
 @deffn Macro push item place
@@ -1140,15 +1142,16 @@ Evaluate @var{key} once and give what the first clause whose keys hold
 it gives; @code{nil} when no clause holds it.  A clause is
 @code{(keys body...)}: @var{keys} is a list of values, or one value
 alone, and none of them is evaluated.  A clause is chosen when one of
-its keys is @code{equal} to the key.  A clause whose first element is
-@code{t} or @code{otherwise} is always chosen; an empty clause never
-is.  The last value of the body is given; a clause with no body gives
-@code{nil}.
+its keys is @code{equal} to the key.  The clause whose first element is
+@code{t} or @code{otherwise} holds every key, and is chosen when no
+clause before it does; an empty clause, and a clause whose keys are the
+empty list, are never chosen.  The last value of the body is given; a
+clause with no body gives @code{nil}.
 @end deffn
 
 @deffn Macro ecase key clause...
 As @code{case}, and an error when no clause holds the key.  The error
-names the key and the keys of the clauses.  A clause whose first
+names the key and the keys of the clauses; an empty clause adds no key.  A clause whose first
 element is @code{t} or @code{otherwise} is an error: it would hide the
 first one.
 @end deffn
@@ -1159,38 +1162,48 @@ Evaluate the body with @var{var} bound to 0, 1, and so on while
 @code{nil} when it is not written.  @var{count} is evaluated once,
 before the first turn.  @var{result} is evaluated with @var{var} bound
 to the value it has when the loop ends.  With a @var{count} of zero or
-less the body is not evaluated.
+less the body is not evaluated.  The body sees @var{var} and can change
+it: the next turn adds 1 to the value it has then, and the loop ends
+when that value is not less than @var{count}.
 @end deffn
 
 @deffn Macro labels ((name params body)...) body...
 Evaluate the body with each @var{name} bound to its function, and give
 the last value of the body.  Each function sees every @var{name} of the
 list, so they can call each other.  The names are bound in the body and
-in these functions only.
+in these functions only.  @var{params} are what @code{lambda} takes.  A
+name written twice keeps its last function.
 @end deffn
 
 @deffn Macro flet ((name params body)...) body...
 Evaluate the body with each @var{name} bound to its function, and give
 the last value of the body.  Each function is made before the names are
 bound, so it does not see the other names of the list: a name called
-inside one of them is the one outside this @code{flet}.
+inside one of them is the one outside this @code{flet}.  @var{params}
+are what @code{lambda} takes.  A name written twice keeps its last
+function.
 @end deffn
 
 @deffn Macro prog1 expression...
 Evaluate the expressions in their order and give the value of the
-first.
+first.  It takes at least one expression.
 @end deffn
 
 @deffn Macro prog2 first second expression...
 Evaluate the expressions in their order and give the value of the
-second.
+second.  It takes at least two expressions.
 @end deffn
 
 The place of @code{push}, @code{pop}, @code{incf} and @code{decf} is a
 variable alone: @code{(car l)} is refused and the error says so.  A
-body of no expression gives @code{nil} in @code{dotimes}, @code{labels}
-and @code{flet}.  A loop has no name to leave: the block and the return
-of Common Lisp are not built.
+body of no expression gives @code{nil} in @code{labels} and @code{flet},
+and in @code{dotimes} when no @var{result} is written.  An empty clause
+of @code{case} or @code{ecase} is never chosen; sbcl refuses one.  A
+loop has no name to leave: the block and the return of Common Lisp are
+not built.  The expansions call @code{null}, @code{cons}, @code{list},
+@code{equal}, @code{<}, @code{+} and @code{-} by name: a function, or a
+variable, that the caller binds under one of these names is the one the
+expansion meets.
 
 Common Lisp differs on the points that follow (measured on sbcl 2.5.2).
 Its @code{reduce} takes the list second and the initial value after
@@ -1200,12 +1213,15 @@ object gives no match and @code{(case 1 (1.0 'float))} gives
 @code{nil}; here the comparison is @code{equal}.  A clause written
 @code{(nil body)} never matches there; here @code{nil} alone is the key
 @code{nil}.  It refuses a clause of @code{t} that is not the last one,
-and its @code{ecase} gives @code{t} for a key that never matches; here
-the first is chosen wherever it stands, and the second is refused.  Its
+and its @code{ecase} reads a clause of @code{t} as the key @code{t}:
+@code{(ecase t (t 'd) (1 'a))} gives @code{d} there.  Here a clause of
+@code{t} is allowed wherever it stands and is chosen when no clause
+before it holds the key, and @code{ecase} refuses such a clause.  Its
 @code{dotimes} takes an integer only and signals a type error for
 @code{2.5}; here the loop runs while the variable is less than the
-count.  Its @code{push} and @code{pop} take the car of a list as a
-place.  Its @code{ecase} signals @code{case-failure}; here the error is
+count.  A body that changes the variable gives the same two loops:
+@code{(dotimes (i 10) (incf i 4) (push i r))} runs twice there and here.
+Its @code{push} and @code{pop} take the car of a list as a place.  Its @code{ecase} signals @code{case-failure}; here the error is
 of the kind @code{RuntimeError}, and a handler of
 @code{condition-case} catches it as @code{error}.  A source of this
 dialect reads @code{(cons 1 nil)} as an error: @code{nil} is not a list,
@@ -1213,8 +1229,9 @@ which is why @code{push} tests for @code{nil}.
 The positional @code{reduce}, the comparison with @code{equal}, a clause
 of @code{nil} that matches, a clause of @code{t} wherever it stands, the
 count of @code{dotimes} that is not an integer, the variable alone as a
-place, the names in the editor, and whether @code{(cons 1 nil)} makes a
-list are built and not decided.
+place, the names in the editor, the functions an expansion calls by
+name, and whether @code{(cons 1 nil)} makes a list are built and not
+decided.
 
 @node Macro System
 @chapter Macro System

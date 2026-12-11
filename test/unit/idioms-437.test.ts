@@ -146,6 +146,7 @@ describe("SPEC-437 S-1, S-2: reduce", () => {
     [R`(let ((log (list))) (list (reduce (lambda (a b) (setq log (cons (list a b) log)) (+ a b)) 0 '(1 2 3)) (reverse log)))`, [6, [[0, 1], [1, 2], [3, 3]]]], // the calls from the first element to the last
     [R`(let ((strings (list "a" "b"))) (reduce (lambda (a b) (string-append a b)) "" strings))`, "ab"],
     [R`(reduce (lambda (a b) (cons b a)) (list) (reverse '(1 2 3)))`, [1, 2, 3]],
+    [R`(reduce 7 7 (list))`, 7], // the function is not called when the list holds no element
   ]);
 
   errors("S-2 the errors of reduce: a LIST that is not a list (nil is not one), a FUNCTION that is not callable, and the arity of reduce and of FUNCTION", [
@@ -215,6 +216,7 @@ describe("SPEC-437 S-7, S-8: incf and decf", () => {
     [R`(let ((c 10)) (list (decf c) (decf c 3) c))`, [9, 6, 6]],
     [R`(let ((c 1.5)) (incf c))`, 2.5],
     [R`(let ((c 1)) (decf c 0.25))`, 0.75],
+    [R`(let ((c 0) (k 0)) (list (decf c (setq k (+ k 1))) k))`, [-1, 1]], // DELTA once, for decf
     [R`(let ((c 0)) (decf c))`, -1],
     [R`(let ((c 0) (k 0)) (list (incf c (setq k (+ k 1))) k))`, [1, 1]], // DELTA once
     [R`(let ((c 0)) (list (incf c (setq c 100)) c))`, [200, 200]], // DELTA is evaluated first, then PLACE is read: sbcl gives (200 200)
@@ -240,7 +242,7 @@ describe("SPEC-437 S-7, S-8: incf and decf", () => {
 });
 
 describe("SPEC-437 S-9, S-10: case", () => {
-  rows("S-9 case gives what the first clause whose keys hold KEY gives: the keys are not evaluated and one of them is equal to KEY; a clause of t or otherwise is always chosen; the BODY gives its last value, and a clause with no BODY gives nil", [
+  rows("S-9 case gives what the first clause whose keys hold KEY gives: the keys are not evaluated and one of them is equal to KEY; a clause of t or otherwise is chosen when no clause before it does; the BODY gives its last value, and a clause with no BODY gives nil", [
     [R`(case 2 ((1 2) 'a) (3 'b))`, "a"],
     [R`(case 3 (1 'a) (3 'b))`, "b"], // one key alone
     [R`(case 9 ((1 2) 'a) (3 'b))`, null], // no clause holds: nil
@@ -304,6 +306,7 @@ describe("SPEC-437 S-11, S-12: ecase", () => {
     [R`(eval '(ecase 5 1 'a))`, '"each clause of ecase must be a list"'],
     [R`(ecase (list 1 2) (1 'a))`, "ecase: (1 2) fell through the ecase expression: wanted one of (1)"], // a key that is a list
     [R`(eval '(ecase 5 1))`, '"each clause of ecase must be a list"'],
+    [R`(ecase 9 (1 'a) ())`, 'ecase: 9 fell through the ecase expression: wanted one of (1)'], // an empty clause adds no key
     [R`(eval '(ecase))`, '"ecase takes a key and its clauses"'],
   ]);
 });
@@ -331,6 +334,7 @@ describe("SPEC-437 S-13, S-14: dotimes", () => {
     [R`(let ((r (list))) (dotimes (i 3) (setq r (append r (list i)))) r)`, [0, 1, 2]],
     [R`(let ((acc nil)) (dotimes (i 1000) (push i acc)) (list (length acc) (car acc) (car (reverse acc))))`, [1000, 999, 0]],
     [R`(let ((n 0)) (dotimes (i 10000) (setq n (+ n i))) n)`, 49995000],
+    [R`(let ((n 0) (r (list))) (dotimes (i 10) (setq n (+ n 1)) (setq i (+ i 4)) (setq r (cons i r))) (list n (reverse r)))`, [2, [4, 9]]], // BODY changes VAR: two turns, as on sbcl
   ]);
 
   errors("S-14 the errors of dotimes: a COUNT that is not a number, a first argument that is not the list (VAR COUNT [RESULT]), and no argument at all", [
@@ -346,7 +350,7 @@ describe("SPEC-437 S-13, S-14: dotimes", () => {
 });
 
 describe("SPEC-437 S-15 to S-17: labels and flet", () => {
-  rows("S-15 labels binds each NAME to a function that sees every NAME of the list, in the BODY only", [
+  rows("S-15 labels binds each NAME to a function that sees every NAME of the list (that the NAMEs are bound nowhere else is S-17)", [
     [R`(labels ((even-p (n) (if (= n 0) t (odd-p (- n 1)))) (odd-p (n) (if (= n 0) nil (even-p (- n 1))))) (list (even-p 10) (odd-p 10)))`, [true, null]],
     [R`(labels ((f (x) (* x 2)) (g (x) (f x))) (g 3))`, 6],
     [R`(labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))`, 120], // a function that calls itself
@@ -407,9 +411,10 @@ describe("SPEC-437 S-18: prog1 and prog2", () => {
     [R`(let ((s nil)) (list (prog1 (push 1 s) (push 2 s)) s))`, [[1], [2, 1]]],
     [R`(let ((k 0)) (list (prog2 'first (prog1 (setq k (+ k 1)) 'x) (setq k (+ k 10))) k))`, [1, 11]],
     [R`(let ((value 5)) (list (prog1 value (setq value 6)) value))`, [5, 6]], // the name of the body is its own
+    [R`(let ((k 0)) (list (condition-case e (prog1 'kept (error "stop %s" k) (setq k 99)) (error (e) e)) k))`, ["stop 0", 0]], // the expression after the error is not evaluated
   ]);
 
-  errors("S-19 the errors of prog1 and prog2: no expression for the first, less than two for the second", [
+  errors("S-19 the errors of prog1 and prog2: no expression for the first, less than two for the second, and an error in a later expression stops the ones after it", [
     [R`(eval '(prog1))`, '"prog1 takes at least one expression"'],
     [R`(eval '(prog2 7))`, '"prog2 takes at least two expressions"'],
     [R`(eval '(prog2))`, '"prog2 takes at least two expressions"'],
@@ -453,8 +458,10 @@ describe("SPEC-437 S-20, S-21: the expansions", () => {
     expect(value(interpreter, `(symbolp (car (car (nth 1 (macroexpand-1 '(push 1 s))))))`)).toBe(true);
   });
 
-  test("S-21 a macro is run again at each execution of its call, and its symbols of gensym take nothing of the body: the names the macros give their own values are names of the body too", () => {
+  test("S-21 a macro is run again at each execution of its call (two calls of incf take four symbols of gensym), and the symbols of gensym of an expansion take nothing of the names of the body that are bound around the call", () => {
     const { interpreter } = standalone();
+    // a macro call runs its macro again at each execution: each call of incf takes two symbols of gensym
+    expect(value(standalone().interpreter, R`(list (symbol-name (gensym)) (progn (defvar zz437-count 0) (incf zz437-count) (incf zz437-count) nil) (symbol-name (gensym)))`)).toEqual(["#:G1", null, "#:G6"]);
     // the names of the variables of the macros themselves, bound in the body around a call: nothing is captured
     for (const [expression, expected] of [
       [R`(let ((item 3) (place (list 4))) (list (push item place) place))`, [[3, 4], [3, 4]]],
@@ -476,17 +483,19 @@ describe("SPEC-437 S-20, S-21: the expansions", () => {
   test("S-21 the reach: funcall and apply take reduce; a module calls the twelve unqualified; the top level calls them", () => {
     const { interpreter } = standalone();
     expect(value(interpreter, R`(list (funcall 'reduce '+ 0 '(1 2)) (apply 'reduce (list '+ 0 '(1 2))) (mapcar (lambda (each) (reduce '+ 0 each)) '((1 2) (3))))`)).toEqual([3, 3, [3, 3]]);
+    // the top level: one expression that calls each of the twelve by its bare name
+    expect(value(interpreter, R`(list (reduce '+ 0 '(1 2)) (let ((s nil)) (push 1 s) (push 2 s) (pop s) s) (let ((c 1)) (incf c) (decf c) c) (case 1 ((1) 'one)) (ecase 2 (2 'two)) (dotimes (i 3 'done)) (labels ((f (x) (* x 2))) (f 3)) (flet ((g (x) (+ x 1))) (g 1)) (prog1 'first 'second) (prog2 'first 'second 'third))`)).toEqual([3, [1], 1, "one", "two", "done", 6, 2, "first", "second"]);
     // a module: defined in the interpreter, each name called without require-module and without a qualified name
     expect(value(interpreter, IN_A_MODULE)).toEqual([6, [1], 6, "three", "six", 3, true, 12, 7, 10, 10]);
   });
 });
 
 describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asynchronous path, the docstrings", () => {
-  test("S-22 the twelve names are bound in the environment of the builtins and in no other: the eleven macros are macro values with their docstring and their parameters, reduce is a function; none is a special form", () => {
+  test("S-22 the twelve names are bound in the environment of the builtins and in no other: the eleven macros are macro values with their docstring, reduce is a function; none is a special form, and the loading adds no name to the global environment (the parameters are the next test)", () => {
     const bare = new TLispInterpreterImpl();
     for (const name of TWELVE) expect({ name, before: bare.builtinsEnv.bindings.has(name) }).toEqual({ name, before: false });
+    const globalBefore = Array.from(bare.globalEnv.bindings.keys()).sort();
     loadTlispLibrary(bare);
-    const globalBefore = Array.from(bare.globalEnv.bindings.keys()).length;
     const { interpreter } = standalone();
     for (const [of, env] of [["a bare interpreter with the library loaded", bare.builtinsEnv], ["the standalone", interpreter.builtinsEnv]] as const) {
       for (const name of TWELVE) {
@@ -494,7 +503,7 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
         expect({ of, name, type: bound?.type, docstring: typeof (bound as { docstring?: unknown } | undefined)?.docstring === "string" && (bound as unknown as { docstring: string }).docstring.length > 0 }).toEqual({ of, name, type: name === "reduce" ? "function" : "macro", docstring: true });
       }
     }
-    expect({ globalAdded: Array.from(bare.globalEnv.bindings.keys()).length - globalBefore }).toEqual({ globalAdded: 0 });
+    expect({ globalAdded: Array.from(bare.globalEnv.bindings.keys()).filter((name) => !globalBefore.includes(name)) }).toEqual({ globalAdded: [] });
     const { interpreter: fresh } = standalone();
     for (const name of TWELVE) expect({ name, inGlobal: fresh.globalEnv.bindings.has(name), special: Object.hasOwn(SPECIAL_FORMS, name) }).toEqual({ name, inGlobal: false, special: false });
     const { interpreter: one } = standalone();
@@ -511,7 +520,7 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
     }
   });
 
-  test("S-23 the entry point: a script without require-module uses the twelve, and -e too", () => {
+  test("S-23 the entry point: a script without require-module uses the twelve, and -e has reduce", () => {
     writeFileSync(join(privateTmp, "script-437.tlisp"), [
       ";; the twelve idioms, with no require-module",
       R`(defun sum (numbers) (reduce (lambda (a b) (+ a b)) 0 numbers))`,
@@ -535,7 +544,7 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
     expect({ code: direct.code, err: direct.err, out: direct.out }).toEqual({ code: 0, err: "", out: "12nil\n" });
   }, 30000);
 
-  test("S-24 the asynchronous path of the evaluator: the twelve answer what the synchronous path answers, for a value and for an error", async () => {
+  test("S-24 the asynchronous path of the evaluator: the twelve answer what the synchronous path answers, for a value and for an error (one error of each)", async () => {
     const plainOf = (v: TLispValue): unknown => {
       if (v.type === "list") return (v.value as TLispValue[]).map(plainOf);
       if (v.type === "nil") return null;
@@ -566,27 +575,35 @@ describe("SPEC-437 S-22 to S-25: where the names live, the entry point, the asyn
     await both(R`(reduce '+ 0 nil)`, 'ERROR "reduce requires a function, an initial value and a list" at no place');
     await both(R`(push 1 nil)`, 'ERROR "push requires the name of a variable as its place" at no place');
     await both(R`(eval '(dotimes (i)))`, 'ERROR "dotimes takes the list (VAR COUNT [RESULT]) and a body" at no place');
+    await both(R`(eval '(decf))`, 'ERROR "decf takes a variable and at most one delta" at no place');
+    await both(R`(pop nil)`, 'ERROR "pop requires the name of a variable as its place" at no place');
+    await both(R`(eval '(case))`, 'ERROR "case takes a key and its clauses" at no place');
+    await both(R`(eval '(labels))`, 'ERROR "labels takes a list of bindings and a body" at no place');
+    await both(R`(eval '(flet))`, 'ERROR "flet takes a list of bindings and a body" at no place');
+    await both(R`(eval '(prog1))`, 'ERROR "prog1 takes at least one expression" at no place');
+    await both(R`(eval '(prog2 7))`, 'ERROR "prog2 takes at least two expressions" at no place');
+    await both(R`(reduce '+ 0 '(1))`, '1'); // every path gives the same value for the twelfth name
     await both(R`(zz437-unbound-async)`, "ERROR Undefined symbol: zz437-unbound-async at 0:1"); // an evaluation that fails still makes its own error, with its place
   });
 
-  test("S-25 (doc 'reduce) gives the signature and the docstring of reduce; each macro keeps a docstring with the sentences named for it; no docstring holds a word of a recorded page", () => {
+  test("S-25 (doc 'reduce) gives the signature and the docstring of reduce; each macro keeps a docstring with the sentences named for it; no docstring holds one of six words of recorded pages (form, forms, window, describe, terminal, defun)", () => {
     const { interpreter } = standalone();
     const doc = String(value(interpreter, "(doc 'reduce)"));
     expect(doc.split("\n")[0]).toBe("reduce (function initial list)");
     expect(doc.endsWith(String((interpreter.builtinsEnv.bindings.get("reduce") as unknown as { docstring: string }).docstring))).toBe(true);
     const sentences: Record<string, string[]> = {
-      reduce: ["Give INITIAL folded by FUNCTION over LIST, from the left", "With no element in LIST the answer is INITIAL", "FUNCTION is called as funcall calls it", "LIST must be a list: nil is not one"],
+      reduce: ["Give INITIAL folded by FUNCTION over LIST, from the left", "With no element in LIST the answer is INITIAL", "FUNCTION is called as funcall calls it, and is not called when LIST holds no element", "LIST must be a list: nil is not one", "makes the error of the call that reaches it"],
       push: ["Put ITEM at the head of the variable PLACE and give the new list", "ITEM is evaluated once, before PLACE is read", "A variable that holds nil takes its first value: after (push 1 s) and (push 2 s), a s that held nil holds (2 1)", "PLACE must be the name of a bound variable"],
       pop: ["Give the first element of the variable PLACE and make PLACE the rest of its list", "PLACE is read once", "gives nil and keeps its value"],
       incf: ["Add to the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "DELTA is evaluated before PLACE is read"],
       decf: ["Take from the variable PLACE the number DELTA, 1 when DELTA is not written, and give the new value", "DELTA is evaluated before PLACE is read", "makes the error of -"],
-      case: ["the first clause of CLAUSES whose keys hold KEY gives; nil when no clause holds KEY", "KEY, evaluated once", "or one value alone, none of them evaluated", "A clause whose first element is t or otherwise is always chosen, and an empty clause never", "a clause with no BODY gives nil"],
+      case: ["the first clause of CLAUSES whose keys hold KEY gives; nil when no clause holds KEY", "KEY, evaluated once", "or one value alone, none of them evaluated", "holds every key, and is chosen when no clause before it does", "a clause whose keys are the empty list, are never chosen", "a clause with no BODY gives nil"],
       ecase: ["as case does, and make an error when no clause holds KEY", "A clause whose first element is t or otherwise is refused", "The error names KEY and the keys of the clauses"],
-      dotimes: ["Evaluate BODY with VAR bound to 0, 1, and so on while VAR is less than COUNT, then give RESULT, or nil when RESULT is not written", "(VAR COUNT [RESULT])", "COUNT is evaluated once, before the first turn", "RESULT is evaluated with VAR bound to the value it has when the loop ends", "With a COUNT of zero or less, BODY is not evaluated"],
-      labels: ["with each NAME of BINDINGS bound to a function", "Each function sees every NAME of the list", "the NAMEs are bound in BODY and in these functions only", "A BODY of no expression gives nil"],
-      flet: ["Each function is made before the NAMEs are bound, so it does not see the other NAMEs of the list", "a NAME called inside one of them is the one outside this flet"],
-      prog1: ["Evaluate EXPRESSION and every expression after it, in their order, and give the value of EXPRESSION"],
-      prog2: ["give the value of the second"],
+      dotimes: ["Evaluate BODY with VAR bound to 0, 1, and so on while VAR is less than COUNT, then give RESULT, or nil when RESULT is not written", "(VAR COUNT [RESULT])", "COUNT is evaluated once, before the first turn", "RESULT is evaluated with VAR bound to the value it has when the loop ends", "With a COUNT of zero or less, BODY is not evaluated", "BODY sees VAR and can change it"],
+      labels: ["with each NAME of BINDINGS bound to a function", "Each function sees every NAME of the list", "the NAMEs are bound in BODY and in these functions only", "PARAMETERS are what a lambda takes", "A NAME written twice keeps its last function", "A BODY of no expression gives nil"],
+      flet: ["Each function is made before the NAMEs are bound, so it does not see the other NAMEs of the list", "a NAME called inside one of them is the one outside this flet", "PARAMETERS are what a lambda takes", "A NAME written twice keeps its last function"],
+      prog1: ["Evaluate EXPRESSION and every expression after it, in their order, and give the value of EXPRESSION", "It takes at least one expression"],
+      prog2: ["give the value of the second", "It takes at least two expressions"],
     };
     for (const [name, wanted] of Object.entries(sentences)) {
       const docstring = (interpreter.builtinsEnv.bindings.get(name) as unknown as { docstring: string }).docstring;
@@ -633,10 +650,15 @@ describe("SPEC-437 S-26: the editor", () => {
     } finally { fixture?.dispose(); fixture = undefined; }
   });
 
-  test("S-26 no docstring of the twelve holds a word of a recorded page of apropos: the pages of `form` and of `terminal` have no row of reduce", async () => {
+  test("S-26 no docstring of the twelve holds one of six words of recorded pages of apropos; and the pages of `form` and of `terminal` have no row of reduce, the one callable of the twelve", async () => {
     const { editor } = await open();
     try {
       editor.getInterpreter().execute('(progn (require-module "editor/commands/describe") t)');
+      // the docstring of each of the twelve as the editor holds it: none holds one of the six words
+      for (const name of TWELVE) {
+        const docstring = (editor.getInterpreter().builtinsEnv.bindings.get(name) as unknown as { docstring: string }).docstring;
+        expect({ name, words: docstring.match(/\b(form|forms|window|describe|terminal|defun)\b/gi) }).toEqual({ name, words: null });
+      }
       for (const word of ["form", "terminal"]) {
         const rows = String(ev(editor, `(editor/commands/describe/apropos-documentation-run "${word}")`)).split("\n");
         expect({ word, rowsOfReduce: (rows ?? []).filter((line) => /^reduce\b|\[reduce\]/.test(line)) }).toEqual({ word, rowsOfReduce: [] });
@@ -669,14 +691,25 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
       /@code\{\(case 1 \(1\.0 'float\)\)\} gives\s+@code\{nil\}; here the comparison is @code\{equal\}/,
       /Its\s+@code\{dotimes\} takes an integer only and signals a type error for\s+@code\{2\.5\}/,
       /A source of this\s+dialect reads @code\{\(cons 1 nil\)\} as an error/,
-      /whether @code\{\(cons 1 nil\)\} makes a\s+list are built and not decided\./,
+      /whether @code\{\(cons 1 nil\)\} makes a\s+list are built and not\s+decided\./,
       /The place of @code\{push\}, @code\{pop\}, @code\{incf\} and @code\{decf\} is a\s+variable alone/,
+      /[Ii]ts\s+@code\{ecase\} reads a clause of\s+@code\{t\} as the key @code\{t\}/,
+      /The expansions call @code\{null\}, @code\{cons\}, @code\{list\},\s+@code\{equal\}, @code\{<\}, @code\{\+\} and @code\{-\} by name/,
+      /@r\{gives 2, and c is 3\}/, // the example of prog2
+      /A\s+name written twice keeps its last function/,
+      /The body sees @var\{var\} and can change\s+it:/,
+      /@var\{function\} is not\s+called when @var\{list\} holds no element/,
+      /an empty clause adds no key/,
+      /first\.  It takes at least one expression/,
+      /second\.  It takes at least two expressions/,
       /folded by @var\{function\} over @var\{list\}, from the\s+left\./,
       /the loop runs while the variable is less than the\s+count\./,
+      /[Ii]ts\s+@code\{ecase\} reads a clause of\s+@code\{t\} as the key @code\{t\}/,
+      /The expansions call @code\{null\}, @code\{cons\}, @code\{list\},\s+@code\{equal\}, @code\{<\}, @code\{\+\} and @code\{-\} by name/,
     ]) expect({ sentence: String(sentence), found: sentence.test(section) }).toEqual({ sentence: String(sentence), found: true });
   });
 
-  test("S-29 SPEC-054: the boxes of steps 4, 5, 7, 8, 9 and 11 are ticked and each step has under it the line that says where the form is built; the steps of the forms that are not built by this row keep their boxes as they are", () => {
+  test("S-29 SPEC-054: the boxes of steps 4, 5, 7, 8, 9 and 11 are ticked and each step has under it the line that says where the form is built; the other six steps have no box ticked and no note of this row", () => {
     const spec = readFileSync(join(ROOT, "docs/specs/SPEC-054-tlisp-common-lisp-parity-phases-1-2.md"), "utf8");
     // each step: from its title to the title of the next one
     const steps = [...spec.matchAll(/^### Step (\d+) —[^\n]*\n([\s\S]*?)(?=^### Step |^## |^### Phase |$(?![\r\n]))/gm)];
@@ -684,8 +717,8 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
     for (const n of ["4", "5", "7", "8", "9", "11"]) {
       const section = of(n);
       const boxes = section.split("\n").filter((line) => /^- \[[ x]\]/.test(line));
-      const notes = section.split("\n").filter((line) => line.startsWith("> Built by #437 (SPEC-437):"));
-      expect({ step: n, boxes: boxes.length, unticked: boxes.filter((line) => line.startsWith("- [ ]")).length, notes: notes.length, inTlisp: notes.every((line) => line.includes("src/tlisp/library.ts") && line.includes("test/unit/idioms-437.test.ts")) }).toEqual({ step: n, boxes: boxes.length, unticked: 0, notes: 1, inTlisp: true });
+      const notes = section.split("\n").filter((line) => line.startsWith("> Built by #437 (SPEC-437)"));
+      expect({ step: n, boxes: boxes.length, unticked: boxes.filter((line) => line.startsWith("- [ ]")).length, notes: notes.length, inTlisp: notes.every((line) => line.includes("box by box") && /Box(es)? \d/.test(line) && line.includes("src/tlisp/library.ts") && line.includes("test/unit/idioms-437.test.ts")) }).toEqual({ step: n, boxes: boxes.length, unticked: 0, notes: 1, inTlisp: true });
       expect(boxes.length).toBeGreaterThanOrEqual(2);
     }
     // the steps of the forms that another row builds or that nothing built: no box was ticked by this row
@@ -698,11 +731,18 @@ describe("SPEC-437 S-27, S-28: the manual and the build", () => {
     expect(steps.map((m) => m[1])).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]);
   });
 
-  test("S-28 the script build:tlisp names no asset, the library is a text of TypeScript, and its text is that of the twelve", () => {
+  test("S-28 the script build:tlisp names no asset, the library is a text of TypeScript that defines the twelve and no other name of them; the only file of src the change touches is the library", () => {
     const scripts = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> }).scripts;
     expect(scripts["build:tlisp"]).not.toContain("--asset");
     expect(TLISP_LIBRARY_SOURCE).toContain("(defun reduce (function initial list)");
     expect(TLISP_LIBRARY_SOURCE).toContain("(defmacro push (item place)");
     expect(TLISP_LIBRARY_SOURCE).not.toContain("defmodule");
+    for (const name of MACROS) expect({ name, defined: TLISP_LIBRARY_SOURCE.split(`(defmacro ${name} (`).length - 1 }).toEqual({ name, defined: 1 });
+    expect(TLISP_LIBRARY_SOURCE.split("(defun reduce (function initial list)").length - 1).toBe(1);
+    // the only file of src the change touches, read from git (the base is the head of main when the issue began)
+    const files = Bun.spawnSync(["/usr/local/bin/git", "-C", ROOT, "diff", "--name-only", "d8bdf552...HEAD", "--", "src"], { stdout: "pipe", stderr: "pipe" });
+    const names = new TextDecoder().decode(files.stdout).split("\n").filter(Boolean);
+    const baseThere = new TextDecoder().decode(Bun.spawnSync(["/usr/local/bin/git", "-C", ROOT, "cat-file", "-t", "d8bdf552"], { stdout: "pipe" }).stdout).trim() === "commit";
+    expect({ baseThere, names }).toEqual({ baseThere: true, names: ["src/tlisp/library.ts"] });
   });
 });

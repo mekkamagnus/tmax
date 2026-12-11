@@ -868,6 +868,7 @@ each execution of its call.
      (labels ((fact (n) (if (= n 0) 1 (* n (fact (- n 1)))))) (fact 5))  ; gives 120
      (flet ((double (x) (* x 2))) (double 21))    ; gives 42
      (let ((c 0)) (prog1 (setq c 1) (setq c 2)))  ; gives 1, and c is 2
+     (let ((c 0)) (prog2 (setq c 1) (setq c 2) (setq c 3)))  ; gives 2, and c is 3
 
  -- Function: reduce function initial list
      Give INITIAL folded by FUNCTION over LIST, from the left.  FUNCTION
@@ -876,7 +877,8 @@ each execution of its call.
      far; the value after the last element is the answer.  With no
      element the answer is INITIAL.  FUNCTION is called as ‘funcall’
      calls it: a lambda or the name of a function.  LIST must be a list;
-     ‘nil’ is not one.
+     ‘nil’ is not one.  FUNCTION is not called when LIST holds no
+     element.
 
  -- Macro: push item place
      Put ITEM at the head of the variable PLACE and give the new list.
@@ -902,47 +904,58 @@ each execution of its call.
      gives; ‘nil’ when no clause holds it.  A clause is ‘(keys
      body...)’: KEYS is a list of values, or one value alone, and none
      of them is evaluated.  A clause is chosen when one of its keys is
-     ‘equal’ to the key.  A clause whose first element is ‘t’ or
-     ‘otherwise’ is always chosen; an empty clause never is.  The last
-     value of the body is given; a clause with no body gives ‘nil’.
+     ‘equal’ to the key.  The clause whose first element is ‘t’ or
+     ‘otherwise’ holds every key, and is chosen when no clause before it
+     does; an empty clause, and a clause whose keys are the empty list,
+     are never chosen.  The last value of the body is given; a clause
+     with no body gives ‘nil’.
 
  -- Macro: ecase key clause...
      As ‘case’, and an error when no clause holds the key.  The error
-     names the key and the keys of the clauses.  A clause whose first
-     element is ‘t’ or ‘otherwise’ is an error: it would hide the first
-     one.
+     names the key and the keys of the clauses; an empty clause adds no
+     key.  A clause whose first element is ‘t’ or ‘otherwise’ is an
+     error: it would hide the first one.
 
  -- Macro: dotimes (var count [result]) body...
      Evaluate the body with VAR bound to 0, 1, and so on while VAR is
      less than COUNT, then give RESULT, or ‘nil’ when it is not written.
      COUNT is evaluated once, before the first turn.  RESULT is
      evaluated with VAR bound to the value it has when the loop ends.
-     With a COUNT of zero or less the body is not evaluated.
+     With a COUNT of zero or less the body is not evaluated.  The body
+     sees VAR and can change it: the next turn adds 1 to the value it
+     has then, and the loop ends when that value is not less than COUNT.
 
  -- Macro: labels ((name params body)...) body...
      Evaluate the body with each NAME bound to its function, and give
      the last value of the body.  Each function sees every NAME of the
      list, so they can call each other.  The names are bound in the body
-     and in these functions only.
+     and in these functions only.  PARAMS are what ‘lambda’ takes.  A
+     name written twice keeps its last function.
 
  -- Macro: flet ((name params body)...) body...
      Evaluate the body with each NAME bound to its function, and give
      the last value of the body.  Each function is made before the names
      are bound, so it does not see the other names of the list: a name
-     called inside one of them is the one outside this ‘flet’.
+     called inside one of them is the one outside this ‘flet’.  PARAMS
+     are what ‘lambda’ takes.  A name written twice keeps its last
+     function.
 
  -- Macro: prog1 expression...
      Evaluate the expressions in their order and give the value of the
-     first.
+     first.  It takes at least one expression.
 
  -- Macro: prog2 first second expression...
      Evaluate the expressions in their order and give the value of the
-     second.
+     second.  It takes at least two expressions.
 
    The place of ‘push’, ‘pop’, ‘incf’ and ‘decf’ is a variable alone:
 ‘(car l)’ is refused and the error says so.  A body of no expression
-gives ‘nil’ in ‘dotimes’, ‘labels’ and ‘flet’.  A loop has no name to
-leave: the block and the return of Common Lisp are not built.
+gives ‘nil’ in ‘labels’ and ‘flet’, and in ‘dotimes’ when no RESULT is
+written.  An empty clause of ‘case’ or ‘ecase’ is never chosen; sbcl
+refuses one.  A loop has no name to leave: the block and the return of
+Common Lisp are not built.  The expansions call ‘null’, ‘cons’, ‘list’,
+‘equal’, ‘<’, ‘+’ and ‘-’ by name: a function, or a variable, that the
+caller binds under one of these names is the one the expansion meets.
 
    Common Lisp differs on the points that follow (measured on sbcl
 2.5.2).  Its ‘reduce’ takes the list second and the initial value after
@@ -951,19 +964,23 @@ compares with ‘eql’, so a string that is not the same object gives no
 match and ‘(case 1 (1.0 'float))’ gives ‘nil’; here the comparison is
 ‘equal’.  A clause written ‘(nil body)’ never matches there; here ‘nil’
 alone is the key ‘nil’.  It refuses a clause of ‘t’ that is not the last
-one, and its ‘ecase’ gives ‘t’ for a key that never matches; here the
-first is chosen wherever it stands, and the second is refused.  Its
-‘dotimes’ takes an integer only and signals a type error for ‘2.5’; here
-the loop runs while the variable is less than the count.  Its ‘push’ and
-‘pop’ take the car of a list as a place.  Its ‘ecase’ signals
-‘case-failure’; here the error is of the kind ‘RuntimeError’, and a
-handler of ‘condition-case’ catches it as ‘error’.  A source of this
-dialect reads ‘(cons 1 nil)’ as an error: ‘nil’ is not a list, which is
-why ‘push’ tests for ‘nil’.  The positional ‘reduce’, the comparison
-with ‘equal’, a clause of ‘nil’ that matches, a clause of ‘t’ wherever
-it stands, the count of ‘dotimes’ that is not an integer, the variable
-alone as a place, the names in the editor, and whether ‘(cons 1 nil)’
-makes a list are built and not decided.
+one, and its ‘ecase’ reads a clause of ‘t’ as the key ‘t’: ‘(ecase t (t
+'d) (1 'a))’ gives ‘d’ there.  Here a clause of ‘t’ is allowed wherever
+it stands and is chosen when no clause before it holds the key, and
+‘ecase’ refuses such a clause.  Its ‘dotimes’ takes an integer only and
+signals a type error for ‘2.5’; here the loop runs while the variable is
+less than the count.  A body that changes the variable gives the same
+two loops: ‘(dotimes (i 10) (incf i 4) (push i r))’ runs twice there and
+here.  Its ‘push’ and ‘pop’ take the car of a list as a place.  Its
+‘ecase’ signals ‘case-failure’; here the error is of the kind
+‘RuntimeError’, and a handler of ‘condition-case’ catches it as ‘error’.
+A source of this dialect reads ‘(cons 1 nil)’ as an error: ‘nil’ is not
+a list, which is why ‘push’ tests for ‘nil’.  The positional ‘reduce’,
+the comparison with ‘equal’, a clause of ‘nil’ that matches, a clause of
+‘t’ wherever it stands, the count of ‘dotimes’ that is not an integer,
+the variable alone as a place, the names in the editor, the functions an
+expansion calls by name, and whether ‘(cons 1 nil)’ makes a list are
+built and not decided.
 
 
 File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
@@ -2665,43 +2682,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System35740
-Node: Tail Call Optimization36523
-Node: Standalone Runtime37205
-Node: Module System43140
-Node: Editor API --- Buffer44594
-Node: Editor API --- Cursor47784
-Node: Editor API --- Text Editing49874
-Node: Editor API --- Search51503
-Node: Editor API --- Visual53241
-Node: Editor API --- Text Objects54423
-Node: Editor API --- Kill Ring55663
-Node: Editor API --- Undo/Redo56520
-Node: Editor API --- Modes57116
-Node: Editor API --- Files58305
-Node: Editor API --- Key Bindings59237
-Node: Editor API --- Modules59603
-Node: Editor API --- Hooks60614
-Node: Editor API --- Loading61404
-Node: Editor API --- Syntax62319
-Node: Editor API --- Major Modes63258
-Node: Editor API --- Minor Modes64714
-Node: Editor API --- Plugins66937
-Node: Editor API --- Windows67906
-Node: Editor API --- Registers68701
-Node: Editor API --- LSP69500
-Node: Editor API --- Navigation71494
-Node: Editor API --- Count Prefix73720
-Node: Editor API --- Dired74173
-Node: Editor API --- Replace74892
-Node: Editor API --- Indent75712
-Node: Editor API --- Miscellaneous76337
-Node: Editor API --- AST77535
-Node: Editor API --- Clipboard80407
-Node: Editor API --- Terminal & Viewport81144
-Node: Editor API --- Browse URL82029
-Node: Testing Framework82813
-Node: Index83738
+Node: Macro System37056
+Node: Tail Call Optimization37839
+Node: Standalone Runtime38521
+Node: Module System44456
+Node: Editor API --- Buffer45910
+Node: Editor API --- Cursor49100
+Node: Editor API --- Text Editing51190
+Node: Editor API --- Search52819
+Node: Editor API --- Visual54557
+Node: Editor API --- Text Objects55739
+Node: Editor API --- Kill Ring56979
+Node: Editor API --- Undo/Redo57836
+Node: Editor API --- Modes58432
+Node: Editor API --- Files59621
+Node: Editor API --- Key Bindings60553
+Node: Editor API --- Modules60919
+Node: Editor API --- Hooks61930
+Node: Editor API --- Loading62720
+Node: Editor API --- Syntax63635
+Node: Editor API --- Major Modes64574
+Node: Editor API --- Minor Modes66030
+Node: Editor API --- Plugins68253
+Node: Editor API --- Windows69222
+Node: Editor API --- Registers70017
+Node: Editor API --- LSP70816
+Node: Editor API --- Navigation72810
+Node: Editor API --- Count Prefix75036
+Node: Editor API --- Dired75489
+Node: Editor API --- Replace76208
+Node: Editor API --- Indent77028
+Node: Editor API --- Miscellaneous77653
+Node: Editor API --- AST78851
+Node: Editor API --- Clipboard81723
+Node: Editor API --- Terminal & Viewport82460
+Node: Editor API --- Browse URL83345
+Node: Testing Framework84129
+Node: Index85054
 
 End Tag Table
 
