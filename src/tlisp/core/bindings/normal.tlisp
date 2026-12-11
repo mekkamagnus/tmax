@@ -126,6 +126,7 @@
   (require-module editor/commands/grep)
   ;; RFC-043, Phase 1: the error report buffer and its mode (items 11 and 12).
   (require-module editor/commands/debugger)
+  (require-module editor/commands/tlisp-repl)
 
 ;; normal.tlisp
 ;; Default key bindings for normal mode — single source of truth.

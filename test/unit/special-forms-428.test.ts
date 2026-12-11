@@ -587,7 +587,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos-documentation for `form` is the record of main and nine rows (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, and that of help-references-list, which SPEC-445 added), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
+  test("S-8 apropos-documentation for form includes the documented changes through #393", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -595,6 +595,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // SPEC-435: the docstring of each of its five names holds the word too; the row is the name and its first line
       const docPage = page(ed, `(editor/commands/describe/apropos-documentation-run "form")`).split("\n");
       const mainDocPage = MAIN_PAGE("apropos-documentation-run form").split("\n");
+      // The new last row includes the separator after the formerly last row.
+      expect(docPage.splice(-3)).toEqual([
+        "", "[tlisp-repl-eval-at-point]  (function)",
+        "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*.",
+      ]);
       const docRows = new Map([
         ["[help-function-text]", "  Return the text of the page of NAME. For a function: its signature, its docstring, its"],
         // SPEC-426 wrote the docstring of describe-function again: its source is the definition that runs, which the key s opens
@@ -699,7 +704,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos for `form` and for `describe`: the record of main, one row more (describe-form-data) and, for `describe`, the rows of describe-function, describe-to-help and describe-mode with the docstrings #426 and SPEC-445 wrote again, without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
+  test("S-8 apropos for form and describe includes the reader primitives and the updated help rows", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -735,7 +740,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           "list of the other major modes and hides it again.",
         ]],
       ];
-      for (const [word, rewritten] of [["form", []], ["describe", of426]] as [string, [string, string[]][]][]) {
+      const readers: [string, string[]][] = [
+        ["[buffer-top-level-form-at-point]", ["  No documentation available"]],
+        ["[tlisp-form-complete-p]", ["  No documentation available"]],
+      ];
+      for (const [word, rewritten] of [["form", readers], ["describe", of426]] as [string, [string, string[]][]][]) {
         const lines = page(ed, `(editor/commands/describe/apropos-run "${word}")`).split("\n");
         const main = MAIN_PAGE(`apropos-run ${word}`).split("\n");
         // the new primitive has its row: its name and the docstring the page of a function would show

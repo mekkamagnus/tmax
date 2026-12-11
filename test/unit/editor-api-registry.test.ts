@@ -4,7 +4,7 @@
  * is composed declaratively through {@link registerContributions}:
  *
  * - AC7.1: the live `createEditorAPI()` inventory exactly equals the checked-in
- *   baseline (463 names — regenerated when features intentionally add APIs;
+ *   baseline (465 names — regenerated when features intentionally add APIs;
  *   asserted by `chore44-baseline-inventory` separately; here we assert count +
  *   a deterministic superset directly). A checked-in snapshot forces every API
  *   addition to surface as a reviewed diff in `api-names-static.txt`.
@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (463 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (465 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -82,7 +82,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #452: 460 -> 461 — undo-visit-end (the handler of the insert mode ends the visit of that mode: what was
     // typed in it is one edit of the history of the undo).
     // #393 (piece 1a): 461 -> 463 — buffer-set-fixed-lines / buffer-fixed-lines (a half-fixed buffer).
-    expect(live.length).toBe(463);
+    // #393: fixed line and reader primitives.
+    expect(live.length).toBe(465);
     expect(live).toEqual(expected);
   });
 

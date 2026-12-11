@@ -1,0 +1,54 @@
+name: tlisp-repl
+description: |
+  Evaluate a source definition without moving focus, then use it in the live REPL.
+setup:
+  - action: setup_file
+    var: FILE
+    name: repl-source.tlisp
+    content: |
+      (defun repl-double (n)
+        (+ n n))
+
+steps:
+  - name: open the source
+    eval: '(find-file "${FILE}")'
+    expect:
+      buffer_contains: "defun repl-double"
+  - name: move inside the definition
+    eval: '(cursor-move 1 4)'
+  - name: evaluate the enclosing form and keep the file selected
+    keys: "<SPC>ll"
+    expect:
+      buffer_contains: "defun repl-double"
+      cursor_line: 1
+      cursor_column: 4
+      mode: normal
+  - name: open the prompt through M-x
+    keys: "<SPC>;tlisp-repl<Enter>"
+    expect:
+      mode: insert
+      buffer_contains: "=> repl-double"
+  - name: continue an unfinished call
+    keys: "(repl-double<Enter>"
+    expect:
+      mode: insert
+      buffer_contains: "TLISP> (repl-double"
+  - name: evaluate in the same interpreter
+    keys: "21)<Enter>"
+    expect:
+      buffer_contains: "=> 42"
+  - name: show errors inline
+    keys: "unknown-repl-name<Enter>"
+    expect:
+      buffer_contains: "Error: Undefined symbol: unknown-repl-name"
+  - name: navigate the transcript
+    keys: "<Escape>"
+    expect:
+      mode: normal
+      buffer_contains: "=> 42"
+  - name: return to the original file
+    keys: "q"
+    expect:
+      cursor_line: 1
+      cursor_column: 4
+      buffer_contains: "defun repl-double"

@@ -46,7 +46,13 @@ const OF_437 = ["reduce"];
  *  `copy-list`, `memq`, `position` and `remove`. None is a command, so the 252 commands are those above.
  *  With #438, the callables are the 1594: the 1588 and these six, in the order of the list. */
 const OF_438 = ["assoc", "count", "copy-list", "memq", "position", "remove"];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort();
+const REPL_COMMANDS = ["tlisp-repl", "tlisp-repl-eval-at-point"];
+const OF_393 = [
+  ...REPL_COMMANDS, "tlisp-repl-mode", "tlisp-repl-enter", "tlisp-repl-arrow",
+  "tlisp-repl-recall", "tlisp-repl-resume", "tlisp-repl-quit", "buffer-fixed-lines",
+  "buffer-set-fixed-lines", "buffer-top-level-form-at-point", "tlisp-form-complete-p",
+];
+const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
@@ -62,7 +68,7 @@ const OF_448 = ["key-handler-name", "key-press-name-p"];
  *  without `editor-set-mode`. No command of M-x changes (the 252). With #452, the callables are the 1595:
  *  the 1594 and this one, in the order of the list. */
 const OF_452 = ["undo-visit-end"];
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */

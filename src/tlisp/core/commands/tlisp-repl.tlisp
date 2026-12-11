@@ -1,0 +1,141 @@
+(defmodule editor/commands/tlisp-repl
+  (export tlisp-repl tlisp-repl-mode tlisp-repl-eval-at-point
+          tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit)
+
+(defvar tlisp-repl--name "*tlisp-repl*")
+(defvar tlisp-repl--prompt "TLISP> ")
+(defvar tlisp-repl--return nil)
+(defvar tlisp-repl--position nil)
+(defvar tlisp-repl--saved "TLISP> ")
+(defvar tlisp-repl--fixed 0)
+(defvar tlisp-repl--history '())
+(defvar tlisp-repl--index -1)
+(defvar tlisp-repl--draft "")
+
+(defun tlisp-repl-mode ()
+  "Use the T-Lisp REPL keymap."
+  (major-mode-set "tlisp-repl-mode"))
+
+(defun tlisp-repl--select ()
+  (unless (member tlisp-repl--name (buffer-list))
+    (buffer-create tlisp-repl--name)
+    (buffer-switch tlisp-repl--name)
+    (buffer-insert-at-position 0 0 tlisp-repl--saved)
+    (buffer-set-fixed-lines tlisp-repl--fixed tlisp-repl--name (length tlisp-repl--prompt))
+    (set-buffer-modified-p nil))
+  (unless (string= (buffer-current) tlisp-repl--name)
+    (buffer-switch tlisp-repl--name))
+  (tlisp-repl-mode))
+
+(defun tlisp-repl--last () (- (buffer-line-count) 1))
+(defun tlisp-repl--end () (length (buffer-line (tlisp-repl--last))))
+
+(defun tlisp-repl-resume ()
+  (editor-set-mode "insert")
+  (cursor-move (tlisp-repl--last) (tlisp-repl--end)))
+
+(defun tlisp-repl ()
+  "Open the live T-Lisp prompt. Enter evaluates, C-j adds a line, Escape navigates and q returns."
+  (interactive)
+  (unless (string= (buffer-current) tlisp-repl--name)
+    (setq tlisp-repl--return (buffer-id))
+    (setq tlisp-repl--position (list (cursor-line) (cursor-column))))
+  (tlisp-repl--select)
+  (tlisp-repl-resume))
+
+(defun tlisp-repl-quit ()
+  (setq tlisp-repl--saved (buffer-text))
+  (funcall "bury-buffer-and-switch" tlisp-repl--name tlisp-repl--return tlisp-repl--position))
+
+;; The first editable line starts the whole draft, even when the cursor
+;; has moved to a continuation line.
+(defun tlisp-repl--input ()
+  (buffer-get-range (buffer-fixed-lines) (length tlisp-repl--prompt)
+                    (tlisp-repl--last) (tlisp-repl--end)))
+
+(defun tlisp-repl-recall (delta)
+  (let ((next (+ tlisp-repl--index delta)))
+    (when (and (>= next -1) (< next (length tlisp-repl--history)))
+      (when (= tlisp-repl--index -1)
+        (setq tlisp-repl--draft (tlisp-repl--input)))
+      (setq tlisp-repl--index next)
+      (buffer-replace-range (buffer-fixed-lines) (length tlisp-repl--prompt)
+                            (tlisp-repl--last) (tlisp-repl--end)
+                            (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history)))
+      (tlisp-repl-resume))))
+
+(defun tlisp-repl-arrow (delta)
+  (if (= (cursor-line) (tlisp-repl--last))
+      (tlisp-repl-recall delta)
+    (cursor-move (- (cursor-line) delta) (cursor-column))))
+
+(defun tlisp-repl--format (result)
+  (if (hashmap-get result "ok")
+      (concat "=> " (hashmap-get result "value"))
+    (let ((diag (hashmap-get result "diagnostic")))
+      (concat "Error: " (hashmap-get result "error")
+              (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
+                  (concat "\n   at " (hashmap-get diag "file") ":"
+                          (number-to-string (hashmap-get diag "line")) ":"
+                          (number-to-string (hashmap-get diag "column")))
+                "")))))
+
+;; Evaluation can switch buffers. Select the transcript again before
+;; writing anything. A file evaluation inserts above the unfinished draft.
+(defun tlisp-repl--print (form result from-file)
+  (tlisp-repl--select)
+  (let ((output (tlisp-repl--format result)))
+    (if from-file
+        (let ((before (buffer-line-count)))
+          (buffer-set-fixed-lines tlisp-repl--fixed)
+          (buffer-insert-at-position (buffer-fixed-lines) 0
+            (concat tlisp-repl--prompt form "\n" output "\n"))
+          (setq tlisp-repl--fixed (+ (buffer-fixed-lines) (- (buffer-line-count) before))))
+      (progn
+        (buffer-insert-at-position (tlisp-repl--last) (tlisp-repl--end)
+          (concat "\n" output "\n" tlisp-repl--prompt))
+        (setq tlisp-repl--fixed (tlisp-repl--last))
+        (setq tlisp-repl--history (cons form tlisp-repl--history))
+        (setq tlisp-repl--index -1)))
+    (buffer-set-fixed-lines tlisp-repl--fixed tlisp-repl--name (length tlisp-repl--prompt))
+    (setq tlisp-repl--saved (buffer-text))
+    (set-buffer-modified-p nil)))
+
+(defun tlisp-repl-enter ()
+  (let ((form (tlisp-repl--input)))
+    (if (tlisp-form-complete-p form)
+        (progn
+          (tlisp-repl--print form (editor-eval-tlisp form) nil)
+          (tlisp-repl-resume))
+      (buffer-insert "\n"))))
+
+(defun tlisp-repl-eval-at-point ()
+  "Evaluate the enclosing top-level form and show its result in *tlisp-repl*."
+  (interactive)
+  (let ((form (buffer-top-level-form-at-point))
+        (id (buffer-id)) (line (cursor-line)) (column (cursor-column)))
+    (if (hashmap-get form "ok")
+        (progn
+          (tlisp-repl--print (hashmap-get form "text")
+            (editor-eval-tlisp (hashmap-get form "source") (buffer-filename)) t)
+          (let ((name (buffer-id-name id)))
+            (when name
+              (buffer-switch name)
+              (editor-set-mode "normal")
+              (cursor-move line column))))
+      (editor-set-status (hashmap-get form "error")))))
+
+(major-mode-register "tlisp-repl-mode" '() nil)
+(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. M-p and M-n recall input. Escape navigates, A or o resumes editing, and q returns to the source.")
+(key-bind "Enter" "(tlisp-repl-enter)" "insert" "tlisp-repl-mode")
+(key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "tlisp-repl-mode")
+(key-bind "Up" "(tlisp-repl-arrow 1)" "insert" "tlisp-repl-mode")
+(key-bind "Down" "(tlisp-repl-arrow -1)" "insert" "tlisp-repl-mode")
+(key-bind "M-p" "(tlisp-repl-recall 1)" "insert" "tlisp-repl-mode")
+(key-bind "M-n" "(tlisp-repl-recall -1)" "insert" "tlisp-repl-mode")
+(key-bind "A" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
+(key-bind "o" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
+(key-bind "q" "(tlisp-repl-quit)" "normal" "tlisp-repl-mode")
+(key-bind "SPC l l" "(tlisp-repl-eval-at-point)" "normal")
+(provide "tlisp-repl")
+)

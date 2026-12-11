@@ -112,7 +112,9 @@ export const tokenizeTerminalInput = (
     const key = String.fromCodePoint(codePoint);
     index += key.length;
 
-    if (key === "\r" || key === "\n") {
+    if (key === "\n") {
+      keys.push("C-j");
+    } else if (key === "\r") {
       keys.push("\n");
     } else if (key === "\b" || key === "\x7f") {
       keys.push("\x7f");
