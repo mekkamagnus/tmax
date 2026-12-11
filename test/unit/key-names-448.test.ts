@@ -395,12 +395,15 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
 
   test("A13 the page of apropos names the keys of a command as the handler names it", async () => {
     ed = await open("fundamental");
-    // apropos matches a command that the table holds under its bare name: one is made, under two spellings of one key
-    executeTlisp(ed, '(progn (defun t448-bare () "A command bound under its bare name." (interactive) nil) (key-bind "RET" "t448-bare" "normal") (key-bind "Enter" "t448-bare" "normal") t)');
+    // apropos matches a command that the table holds under its bare name: one is made
+    executeTlisp(ed, '(progn (defun t448-bare () "A command bound under its bare name." (interactive) nil) (key-bind "RET" "t448-bare" "normal") t)');
+    // bound under the second spelling only: the page names the key as the handler names it, with its mode as apropos writes it
     const page = str(ed, `(${D}/apropos-text "t448-bare")`);
-    // the key spelled as the handler names it, once, with its mode as apropos writes it
     expect(page.split("\n").slice(0, 4).join("|")).toBe("Apropos: t448-bare||[t448-bare]  (Enter (normal))|  A command bound under its bare name.");
     expect(page.split("\n")[2]).not.toMatch(/\bRET\b/);
+    // bound under both spellings of one key: the key is named once
+    executeTlisp(ed, '(key-bind "Enter" "t448-bare" "normal")');
+    expect(str(ed, `(${D}/apropos-text "t448-bare")`).split("\n")[2]).toBe("[t448-bare]  (Enter (normal))");
     // a command the table holds under `(name)`, with its parentheses, gets no key on the page of apropos: the
     // page matches the bare name only (a limit of main, Open 7 of the spec); it shows no second spelling either
     expect(str(ed, `(${D}/apropos-text "shell-start")`).split("\n").slice(0, 3).join("|")).toBe("Apropos: shell-start||[shell-start]");
