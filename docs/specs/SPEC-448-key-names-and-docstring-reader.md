@@ -49,6 +49,19 @@ No decision of the user is new in this piece. The names of the keys are a design
 
 **What the pages say now.** In a help buffer `RET` and `Enter` are one row, `Enter  [help-follow]`; `gt` has no row and `g t` keeps its; the space bar is one row, `SPC  Prefix`, and the row of `editor-handle-space` is gone: a press of the space bar begins the leader. In a buffer of no major mode no row is `Enter` and none is `RET`: the Enter key acts nowhere there.
 
+**Measured, before and after** (`GRADE/448/evidence/before/report.txt` on a binary of `main` `63eb38cd`, `GRADE/448/evidence/after/report.txt` on a build of the branch; a daemon on a private socket, the text of `*Help*` read through `eval`):
+
+| On the page of the mode of a help buffer | Before | After |
+|---|---|---|
+| lines, rows | 237, 221 | 233, 217 |
+| the keys on more than one row | none | none |
+| a second spelling on a row (`RET`, `gT`, `gt`, and the empty key of the space bar) | 4 | 0 |
+| the rows of Enter | `Enter  [help-follow]` and `RET  [occur-jump]` | `Enter  [help-follow]` |
+| the rows of `gt` and `g t` | `gt  [tab-next]`, `g t  [tab-next]` (and `gT`, `g T`) | `g t  [tab-next]`, `g T  [tab-prev]` |
+| the rows of the space bar | `SPC  Prefix` and a row with no key, `[editor-handle-space]` | `SPC  Prefix` |
+
+The list of the other modes (83 rows before and after): `<Tab>  [markdown-tab]` is `Tab  [markdown-tab]`. `— Key bindings —`: `occur-jump` `RET` → `Enter`; `tab-next` `g t, gt` → `g t`; `tab-prev` `g T, gT` → `g T`; `markdown-tab` `<Tab>` → `Tab`. The list of M-x: the bindings of `occur-jump` are `Enter` (were `RET`), of `tab-next` `g t` (were `g t`, `gt`). The page of the key `RET` asked in a help buffer: `Key: RET` → `Key: Enter`. On the page of `shell-start`: `Press C- to return` → `Press C-\ to return`, on the page of apropos too.
+
 ### The reader of a docstring (M9)
 
 A string literal is read as before: its escapes are read twice (855 literals under `src/` write a backslash for it; to read every string once would change what they match, and is a change of the interpreter, not of the help). **A docstring is read once.** The docstring of a `defun`, of a `lambda`, of a `defmacro` and of a `defvar` keeps a backslash that is escaped in its source: `C-\\` stays `C-\`. The other escapes read as before: `\"` is a quote, `\n` a line break.
@@ -107,12 +120,13 @@ Every file was read before its record changed.
 
 22. Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
 23. **The live proof, recorded** (`GRADE/448/evidence/`): the page of the mode of a help buffer and the page of `shell-start`, before (a binary of `main` `63eb38cd`) and after (a build of the branch), with the names of the keys read from them.
+24. **The time of a press does not change** (`GRADE/448/latency-before-1.log` on the clean export of `main`, `latency-after-1.log` on the branch; the best of three rounds): a press of `j` through the handler 0.361 ms before, 0.364 ms after; `key-binding-resolve` of one key 0.236 ms, 0.196 ms; of a sequence 0.546 ms, 0.469 ms.
 
 ## Open (proposals, until the user decides)
 
 1. **The bindings under a name no press gives** (`main` `63eb38cd`): `RET` — `commands/occur.tlisp:196` (`occur-jump`), `fikra/threads.tlisp:237`, `fikra/chat.tlisp:209`; `TAB` — `fikra/chat.tlisp:225`; `gt`, `gT` — `commands/tabs.tlisp:8` and `:9` (`g t` and `g T` are bound to the same commands in `commands/motions.tlisp:498`). None of them is reached by a key. The proposal: a piece of its own binds them under the name of the handler, with a test through a real client.
 2. **`C-h f`, `C-h m`, `C-h v`, `C-h k` and `C-h A` are asked by a name a real keyboard gives to no other key**: the handler names the byte of Ctrl-H `Backspace`, and the keymap of the normal state binds no `Backspace`. The five rows are reached when a program sends the name `C-h` (the tests of the dispatch do), and by no press of the keyboard. The same holds for `C-i` (`commands/jumplist.tlisp:125`): its byte is the key `Tab`. The proposal: a piece of the interpreter and the terminal says which name a control byte carries.
 3. **`SPC h k` opens no page.** `describe-key-at-point` sets `describeKeyPending` and no handler reads it; the next key acts as a key of the buffer. The page of a key is reached by `(describe-key "j")` alone. The proposal: a piece wires the capture of the key; the page of a key is then read through a real client.
-4. **Shift-Tab does not reach the editor as one key from the tokenizer of the client**: the tokenizer of the client splits the sequence into `Escape`, `[` and `Z`. The handler names the whole sequence `S-TAB` when a front-end delivers it so.
+4. **Shift-Tab does not reach the editor as one key on the real client.** The tokenizer of the client splits the sequence into `Escape`, `[` and `Z`: on the page of the mode of a help buffer, with the cursor on a reference after `Tab`, the key Shift-Tab leaves the help buffer (`Escape` is `help-bury` there) — `GRADE/448/probe-13.json`, on a pseudo-terminal. The handler names the whole sequence `S-TAB` when a front-end delivers it so; `help-prev-ref` is reached by no key of the keyboard. The proposal: a piece of the client adds the sequence to its table.
 5. **One reading for every string.** 855 literals under `src/` are written for the two readings. The proposal stands with the interpreter (`work-l1-tlisp-standalone`): one reading, and the literals rewritten; the docstring then needs no rule of its own.
 6. **The docstrings of the user** (`init.tlisp`) are read once from this piece: a backslash escaped in a docstring of the user stays where it was lost.
