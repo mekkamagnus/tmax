@@ -130,7 +130,7 @@ Every file was read before its record changed.
 
 23. Typecheck, the four projects; the tests of the piece and the files beside it; the full unit suite and the sweep once, behind the gate, at the end.
 24. **The live proof, recorded** (`GRADE/448/evidence/`): the page of the mode of a help buffer and the page of `shell-start`, before (a binary of a clean export of `main` `db47b631`) and after (a build of the branch after its rebase), with the names of the keys read from them.
-25. **The time of a press does not change** (`GRADE/448/latency-before-2.log` on a clean export of `main` `db47b631`, `latency-after-3.log` on the head after the rebase; the best of three rounds): a press of `j` through the handler 0.350 ms before, 0.342 ms after; `key-binding-resolve` of one key 0.188 ms, 0.187 ms; of a sequence 0.457 ms, 0.465 ms. The same measure on `main` `63eb38cd` before the rebase: 0.361 ms and 0.338 ms (`latency-before-1.log`, `latency-after-2.log`).
+25. **The time of a press does not change** (`GRADE/448/latency-before-2.log` on a clean export of `main` `db47b631`, `latency-after-4.log` on the head after the fixes of round 3; the best of three rounds): a press of `j` through the handler 0.350 ms before, 0.358 ms after; `key-binding-resolve` of one key 0.188 ms, 0.179 ms; of a sequence 0.457 ms, 0.500 ms (the lookup asks the name of each beginning of a sequence now). Before the fixes of round 3, on the same `main`: 0.350 ms and 0.342 ms (`latency-after-3.log`).
 
 ## Open (proposals, until the user decides)
 
