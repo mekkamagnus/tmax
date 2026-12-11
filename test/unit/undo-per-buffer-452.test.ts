@@ -150,6 +150,46 @@ describe("SPEC-452 U-1: the history of the undo is one a buffer", () => {
   }, 60_000);
 });
 
+describe("SPEC-452 U-1: u puts back the buffer as it was when the edit began", () => {
+  test("U-1 what was made of the buffer before the edit stays when the edit is undone: a letter typed in the insert mode (an edit that records nothing), then dd, then u gives the line back and keeps the letter", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, "(progn (cursor-move 0 0) nil)");
+      await press(ed, "x");
+      await press(ed, "i", "z", "Escape"); // typed in the insert mode: recorded nowhere (Open 1)
+      expect([textOf(ed, "a.txt"), ev(ed, "(undo-history-count)")]).toEqual(["z1\na2\na3\n", 1]);
+      await press(ed, "j", "d", "d");
+      expect(textOf(ed, "a.txt")).toBe("z1\na3\n");
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "z1\na2\na3\n", status: "Undid: dd" });
+      // and on a new branch: everything undone, a letter typed, a recorded edit, u
+      await press(ed, "u");
+      expect(textOf(ed, "a.txt")).toBe(A);
+      await press(ed, "i", "Q", "Escape");
+      await press(ed, "x");
+      expect(textOf(ed, "a.txt")).toBe("Q1\na2\na3\n");
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "Qa1\na2\na3\n", status: "Undid: x" });
+    } finally { f.dispose(); }
+  }, 60_000);
+});
+
+describe("SPEC-452 U-1: the cursor after u", () => {
+  test("U-1 the cursor after u is where it was before the edit, not where the edit left it: J on the first line", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, "(progn (cursor-move 0 0) nil)"); // the first cell of the first line
+      await press(ed, "J");
+      const after = ev(ed, "(list (cursor-line) (cursor-column))");
+      expect({ text: textOf(ed, "a.txt"), after }).toEqual({ text: "a1 a2\na3\n", after: [0, 2] }); // the edit moved the cursor
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), cursor: ev(ed, "(list (cursor-line) (cursor-column))") }).toEqual({ text: A, cursor: [0, 0] });
+    } finally { f.dispose(); }
+  }, 60_000);
+});
+
 describe("SPEC-452 U-2: the messages", () => {
   test("U-2 the first edit of a buffer: u restores the text and says what it undid; u again says that it is at the oldest change; C-r says what it redid and brings the edit back; C-r again says that it is at the newest", async () => {
     const f = await open();
@@ -245,7 +285,21 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
     } finally { f.dispose(); }
   }, 60_000);
 
-  test("U-4 a renamed buffer keeps its history, and the edit begun in it follows the new name", async () => {
+  test("U-4 a buffer made anew under a name in use is another buffer: it has nothing to undo of the buffer that had the name", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      goTo(ed, "b.txt");
+      await press(ed, "d", "d");
+      executeTlisp(ed, '(progn (buffer-create "b.txt") (switch-to-buffer "b.txt") (buffer-insert-at-position 0 0 "made anew\n") (cursor-move 0 0) nil)');
+      expect({ items: ev(ed, "(undo-history-count)"), text: textOf(ed, "b.txt") }).toEqual({ items: 0, text: "made anew\n" });
+      await press(ed, "x");
+      await press(ed, "u", "u");
+      expect({ text: textOf(ed, "b.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "made anew\n", status: "Already at oldest change" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-4 a renamed buffer keeps its history, and the edit begun in it follows the new name; a buffer made again under the old name has a history of its own", async () => {
     const f = await open();
     try {
       const ed = f.editor;
@@ -258,6 +312,12 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       expect({ text: textOf(ed, "renamed.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\na3\n", status: "Undid: typed" });
       await press(ed, "u");
       expect({ text: textOf(ed, "renamed.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
+      // the old name is free of that history: a buffer made again under it edits and undoes on its own
+      executeTlisp(ed, '(progn (buffer-create "a.txt") (switch-to-buffer "a.txt") (buffer-insert-at-position 0 0 "again\n") (cursor-move 0 0) nil)');
+      expect(ev(ed, "(undo-history-count)")).toBe(0);
+      await press(ed, "x");
+      await press(ed, "u", "u");
+      expect({ text: textOf(ed, "a.txt"), renamed: textOf(ed, "renamed.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "again\n", renamed: A, status: "Already at oldest change" });
     } finally { f.dispose(); }
   }, 60_000);
 });
@@ -277,7 +337,7 @@ describe("SPEC-452 U-5: what does not change", () => {
     } finally { f.dispose(); }
   }, 60_000);
 
-  test("U-5 a read-only buffer refuses u and C-r with a message, and its history stays", async () => {
+  test("U-5 a read-only buffer refuses u with a message and its history stays; then u undoes", async () => {
     const f = await open();
     try {
       const ed = f.editor;
@@ -288,6 +348,40 @@ describe("SPEC-452 U-5: what does not change", () => {
       executeTlisp(ed, "(buffer-set-read-only nil)");
       await press(ed, "u");
       expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
+    } finally { f.dispose(); }
+  }, 60_000);
+
+  test("U-5 a read-only buffer refuses C-r with a message and changes nothing; then C-r redoes", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      await press(ed, "d", "d");
+      await press(ed, "u"); // the edit can be made again
+      executeTlisp(ed, "(buffer-set-read-only t)");
+      await press(ed, "C-r");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Buffer is read-only" });
+      executeTlisp(ed, "(buffer-set-read-only nil)");
+      await press(ed, "C-r");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "a1\na3\n", status: "Redid: dd" });
+    } finally { f.dispose(); }
+  }, 60_000);
+});
+
+describe("SPEC-452 U-6: a limit that is as on main (Open 6)", () => {
+  test("U-6 an edit that leaves the text as it was is recorded when the buffer object changed, as on main: it is a step of the history, and what could be redone is gone", async () => {
+    const f = await open();
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, "(progn (cursor-move 0 0) nil)");
+      await press(ed, "x");
+      await press(ed, "u"); // the x can be made again
+      await press(ed, "<", "<"); // the line is at its first column: the text is as it was
+      // the edit is a step of the history in the place of the one that could be made again
+      expect({ text: textOf(ed, "a.txt"), items: ev(ed, "(undo-history-count)") }).toEqual({ text: A, items: 1 });
+      await press(ed, "C-r");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Already at newest change" }); // the redo of x is gone
+      await press(ed, "u");
+      expect({ text: textOf(ed, "a.txt"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: <<" }); // a step that puts the same text back
     } finally { f.dispose(); }
   }, 60_000);
 });
@@ -325,7 +419,7 @@ describe("SPEC-452 U-7: the primitive", () => {
       world.buffers.set(name, mock(`${text(name)} ${description}`));
       call("undo-commit", { type: "string", value: description });
     };
-    return { world, call, text, edit };
+    return { world, call, text, edit, setFirstState: ops.setInitialBuffer };
   };
 
   test("U-7 two buffers by their name: each undoes and redoes its own edits, with their descriptions", () => {
@@ -363,6 +457,19 @@ describe("SPEC-452 U-7: the primitive", () => {
     expect([w.call("undo-history-count"), w.text("b"), w.call("undo")]).toEqual([0, "b1 changed", "Already at oldest change"]);
     w.world.current = "a";
     expect([w.call("undo-history-count"), w.text("a")]).toEqual([0, "a1"]);
+  });
+
+  test("U-7 a history made by undo-history-push alone puts back the text after the edit before, and at its first item the first state given by hand, with its cursor", () => {
+    const w = setup();
+    // no bookends here: the primitive alone
+    w.call("undo-history-push", { type: "string", value: "first" }, { buffer: mock("a1 first") });
+    w.call("undo-history-push", { type: "string", value: "second" }, { buffer: mock("a1 first second") });
+    w.world.buffers.set("a", mock("a1 first second"));
+    expect([w.call("undo"), w.text("a")]).toEqual(["Undid: second", "a1 first"]);
+    w.world.cursor = [0, 0];
+    w.setFirstState(mock("a1")); // where the buffer was before its first edit, and the cursor then
+    expect([w.call("undo"), w.text("a"), w.world.cursor]).toEqual(["Undid: first", "a1", [0, 0]]);
+    expect([w.call("undo"), w.text("a")]).toEqual(["Already at oldest change", "a1"]);
   });
 
   test("U-7 an edit that changes nothing is not recorded", () => {
