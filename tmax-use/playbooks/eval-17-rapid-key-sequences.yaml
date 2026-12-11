@@ -84,13 +84,13 @@ steps:
     expect:
       result_contains: 'one'
 
-  # -- undo the whole batch --
-  # vim-delete-char is the only undo-committed edit, so undo hits the oldest
-  # boundary.
+  # -- undo the delete of the characters --
+  # vim-delete-char is the only undo-committed edit of this sequence; #452: u
+  # undoes it and says what it undid (before: "oldest change").
   - name: undo char delete
     eval: '(undo)'
     expect:
-      result_contains: 'oldest'
+      result_contains: 'Undid: x'
 
   - name: line 0 after undo
     eval: '(buffer-line 0)'

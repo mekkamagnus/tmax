@@ -74,12 +74,13 @@ steps:
     expect:
       result_contains: 'lpha line'
 
-  # -- undo (vim-delete-char is the only undo-committed edit, so undo hits the
-  #    oldest-change boundary and returns that status string) --
+  # -- undo (#452: the delete of vim-delete-char is an edit of this buffer; u undoes
+  #    it and says what it undid. Before #452 the same undo restored the text and
+  #    said "Already at oldest change") --
   - name: undo delete-char
     eval: '(undo)'
     expect:
-      result_contains: 'oldest change'
+      result_contains: 'Undid: x'
 
   - name: alpha restored
     eval: '(buffer-line 0)'
@@ -121,14 +122,14 @@ steps:
     expect:
       result_contains: 'alpha line'
 
+  # #452: the join is an edit of this buffer; u undoes it and says what it undid.
   - name: undo join
     eval: '(undo)'
     expect:
-      result_contains: 'oldest change'
+      result_contains: 'Undid: J'
 
-  # Undo of the join stays at the joined state (oldest-change boundary).
-  - name: line 0 still joined after undo
-    eval: '(buffer-line 0)'
+  - name: alpha is on line 1 again after undo
+    eval: '(buffer-line 1)'
     expect:
       result_contains: 'alpha line'
 
@@ -136,7 +137,7 @@ steps:
   - name: redo join
     eval: '(redo)'
     expect:
-      result_contains: 'null'
+      result_contains: 'Redid: J'
 
   - name: alpha back after redo
     eval: '(buffer-line 0)'
