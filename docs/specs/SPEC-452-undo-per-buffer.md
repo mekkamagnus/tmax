@@ -1,6 +1,6 @@
 # SPEC-452: The history of the undo is one a buffer; the message of an undo is true
 
-**Status:** Proposed 2026-12-11. Branch `rfc054-u1`, from `main` `9f3a1ce6`. Row U1 of the order of the lead (RFC054-ORDER.md, "THE UNDO FIRST"), after the word of the user. **Widened on 2026-12-11 by the decision of the user ("Add it to U1 now"): Open 1, the edits that recorded nothing, is part of U1 (criterion 19).**
+**Status:** Landed 2026-12-12 (9 of 10 at grading round 6 by codex; the criteria of the evidence judged once in the chain of the end: PASS). Branch `rfc054-u1`, from `main` `9f3a1ce6`. Proposed 2026-12-11. Row U1 of the order of the lead (RFC054-ORDER.md, "THE UNDO FIRST"), after the word of the user. **Widened on 2026-12-11 by the decision of the user ("Add it to U1 now"): Open 1, the edits that recorded nothing, is part of U1 (criterion 19).**
 
 **Issue:** #452.
 
@@ -214,6 +214,16 @@ The graders of the rounds: rounds 1 and 2 were graded by codex; round 3 by `glm-
 2. The row of a state set from outside promised a visit closed with the buffer and the cursor that were current, and pressed the entry only. A block presses an exit that selects another buffer and moves the cursor: `u` in the first buffer restores its text with the cursor where the visit began, and `C-r` puts the cursor where it was when the visit closed.
 
 The criteria of the evidence (15, 16, 17) were not counted in the rounds; they are judged once, in the chain of the end, before the landing.
+
+### The chain of the end (2026-12-12): the criteria of the evidence, judged once
+
+The grading stopped at the 9 of round 6. On the final head (`535bfeaf`; the code is that of `90e9eb21`), each record naming its head:
+
+- **15, the attack**: 141 mutations, 141 killed by the test named for each (`GRADE/452/mutations/attack-14.md`); the table of every changed line (`LINES.md`), with a table for the lines the diff shows as unchanged; three mutations retired with their reason (`RETIRED.md`).
+- **16, the checks**: the typecheck of the four projects; the test file of the piece, 58 rows; the 61 files beside; the full unit suite (8100 pass, 18 fail: 16 rows known on `main`, measured on a clean export of `main` itself; the daily note of #374, which fails from midnight to eight on a machine at UTC+8 because the command takes the date of the machine and the test the UTC date — on `main` too; one real-path row of another piece that passes alone); the sweep (60 passed, 2 failed: `eval-27` and `eval-47`, red on a clean export of `main` too); the playbook of the piece alone.
+- **17, the live proof, recorded**: before (a binary of `main`) and after (a build of the branch), with the captures.
+
+The reading was made three times, by `glm-5.4[1m]` (codex was at its limit): the first said GAPS (four gaps in the records, among them a failure called known on a false ground), the second said GAPS (a sentence written to answer the first was itself false), the third said PASS (`GRADE/452/round-end/grade-1.md`, `grade-2.md`, `grade.md`). No line of the code or of the tests changed for them. `GRADE/452/known.md` holds every failure and its measure.
 
 ## Open (proposals, until the user decides)
 
