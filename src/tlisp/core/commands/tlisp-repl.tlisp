@@ -31,6 +31,7 @@
 (defun tlisp-repl--end () (length (buffer-line (tlisp-repl--last))))
 
 (defun tlisp-repl-resume ()
+  "Go to the prompt of the REPL in the insert mode, the cursor at its end. Bound to A and to o in the REPL; tlisp-repl calls it."
   (editor-set-mode "insert")
   (cursor-move (tlisp-repl--last) (tlisp-repl--end)))
 
@@ -44,6 +45,7 @@
   (tlisp-repl-resume))
 
 (defun tlisp-repl-quit ()
+  "Leave the REPL for the buffer tlisp-repl was called from, the cursor where it was there. Bound to q in the REPL."
   (setq tlisp-repl--saved (buffer-text))
   (funcall "bury-buffer-and-switch" tlisp-repl--name tlisp-repl--return tlisp-repl--position))
 
@@ -54,6 +56,7 @@
                     (tlisp-repl--last) (tlisp-repl--end)))
 
 (defun tlisp-repl-recall (delta)
+  "Put at the prompt the input DELTA steps away in the history of the REPL, in place of the draft, and go to the end of the prompt. Bound to M-p (1) and to M-n (-1)."
   (let ((next (+ tlisp-repl--index delta)))
     (when (and (>= next -1) (< next (length tlisp-repl--history)))
       (when (= tlisp-repl--index -1)
@@ -65,6 +68,7 @@
       (tlisp-repl-resume))))
 
 (defun tlisp-repl-arrow (delta)
+  "On the last line of the REPL recall the input before (DELTA 1) or the input after (DELTA -1); on an earlier line of a draft of several lines move the cursor one line down or up. Bound to Up and to Down in the REPL."
   (if (= (cursor-line) (tlisp-repl--last))
       (tlisp-repl-recall delta)
     (cursor-move (- (cursor-line) delta) (cursor-column))))
@@ -82,6 +86,9 @@
 
 ;; Evaluation can switch buffers. Select the transcript again before
 ;; writing anything. A file evaluation inserts above the unfinished draft.
+;; What is printed is transcript: u never takes it back. So the history of
+;; the undo of this buffer begins anew with every print (#452: the histories
+;; are those of the buffers, and a visit of the insert mode is one edit).
 (defun tlisp-repl--print (form result from-file)
   (tlisp-repl--select)
   (let ((output (tlisp-repl--format result)))
@@ -99,12 +106,18 @@
         (setq tlisp-repl--index -1)))
     (buffer-set-fixed-lines tlisp-repl--fixed tlisp-repl--name (length tlisp-repl--prompt))
     (setq tlisp-repl--saved (buffer-text))
-    (set-buffer-modified-p nil)))
+    (set-buffer-modified-p nil)
+    (undo-history-forget)))
 
+;; Enter leaves the insert mode before the print and tlisp-repl-resume enters
+;; it again after: the visit of the typing is closed and the next one begins
+;; at the new prompt (the mode entered while it is open already begins none).
 (defun tlisp-repl-enter ()
+  "Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not. Bound to Enter in the REPL."
   (let ((form (tlisp-repl--input)))
     (if (tlisp-form-complete-p form)
         (progn
+          (editor-set-mode "normal")
           (tlisp-repl--print form (editor-eval-tlisp form) nil)
           (tlisp-repl-resume))
       (buffer-insert "\n"))))

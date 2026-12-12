@@ -623,6 +623,28 @@ function redo(
   });
 
   /**
+   * undo-history-forget - forget the undo history of the current buffer (#393): its edits, the edit
+   * begun in it and the visit of the insert mode open in it. The histories of the other buffers stay.
+   * A mode whose text must never come back calls it where that text is written (the REPL, after a
+   * form and its value are printed): the next visit of the insert mode begins the history there.
+   * Usage: (undo-history-forget)
+   */
+  api.set("undo-history-forget", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length > 0) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'undo-history-forget requires 0 arguments',
+        'args',
+        args,
+        '0 arguments'
+      ));
+    }
+
+    forgetBufferHistory(undoState, currentName());
+    return Either.right(createNil());
+  });
+
+  /**
    * undo-history-clear - clear the undo history of every buffer
    * Usage: (undo-history-clear)
    */

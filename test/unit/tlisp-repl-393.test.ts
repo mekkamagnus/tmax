@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createEditorFixture } from "../helpers/editor-fixture.ts";
 import { tokenizeTerminalInput } from "../../src/frontend/render/input.ts";
+import { Either } from "../../src/utils/task-either.ts";
 
 async function setup(initialContent = "") {
   const fixture = await createEditorFixture({ initialContent });
@@ -8,7 +9,7 @@ async function setup(initialContent = "") {
   const keys = async (input: string) => {
     for (const key of tokenizeTerminalInput(input).keys) await fixture.editor.handleKey(key);
   };
-  return { ...fixture, ev, keys, text: () => ev("(buffer-text)") };
+  return { ...fixture, ev, keys, text: () => ev("(buffer-text)"), status: () => ev("(undo-get-status)") };
 }
 
 test("reader distinguishes incomplete input from errors and finds the enclosing quoted form", async () => {
@@ -137,6 +138,168 @@ test("undo cannot cross a submitted prompt or replace a file with REPL text", as
     await keys("q");
     await keys("u");
     expect(text()).toBe("original");
+  } finally { dispose(); }
+});
+
+test("a letter typed at the prompt is one edit: u takes it back and says Undid: insert; u again says Already at oldest change; C-r types it again and says Redid: insert", async () => {
+  const { keys, text, status, dispose } = await setup("original");
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("ab\x1b");
+    expect(text()).toBe("TLISP> ab");
+    await keys("u");
+    expect(text()).toBe("TLISP> ");
+    expect(status()).toBe("Undid: insert");
+    await keys("u");
+    expect(text()).toBe("TLISP> ");
+    expect(status()).toBe("Already at oldest change");
+    await keys("\x12");
+    expect(text()).toBe("TLISP> ab");
+    expect(status()).toBe("Redid: insert");
+  } finally { dispose(); }
+});
+
+test("u at a new prompt says Already at oldest change and changes nothing; C-r there says Already at newest change and changes nothing", async () => {
+  const { keys, text, status, dispose } = await setup();
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("42\r");
+    const submitted = text();
+    expect(submitted).toBe("TLISP> 42\n=> 42\nTLISP> ");
+    await keys("\x1b");
+    await keys("u");
+    expect(text()).toBe(submitted);
+    expect(status()).toBe("Already at oldest change");
+    await keys("\x12");
+    expect(text()).toBe(submitted);
+    expect(status()).toBe("Already at newest change");
+  } finally { dispose(); }
+});
+
+test("after a submitted form, u takes back only what was typed at the new prompt: the form and its value stay; u again says Already at oldest change; C-r types it again", async () => {
+  const { keys, text, status, dispose } = await setup();
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("42\r");
+    const submitted = text();
+    await keys("ab\x1b");
+    expect(text()).toBe(submitted + "ab");
+    await keys("u");
+    expect(text()).toBe(submitted);
+    expect(status()).toBe("Undid: insert");
+    await keys("u");
+    expect(text()).toBe(submitted);
+    expect(status()).toBe("Already at oldest change");
+    await keys("\x12");
+    expect(text()).toBe(submitted + "ab");
+    expect(status()).toBe("Redid: insert");
+  } finally { dispose(); }
+});
+
+test("a form recalled in place of a draft goes with the draft when u undoes the typing: one typing is one edit", async () => {
+  const { keys, text, status, dispose } = await setup();
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("42\r");
+    const submitted = text();
+    await keys("xy");
+    await keys("\x1b[A");
+    expect(text()).toEndWith("TLISP> 42");
+    await keys("\x1b");
+    await keys("u");
+    expect(text()).toBe(submitted);
+    expect(status()).toBe("Undid: insert");
+  } finally { dispose(); }
+});
+
+test("SPC l l from a file begins the history of the prompt anew: u after it says Already at oldest change, the form and its value stay, and the draft typed before stays and is not undone", async () => {
+  const { keys, text, status, dispose } = await setup("(+ 1 2)");
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("draft\x1b");
+    await keys("q");
+    await keys(" ll");
+    await keys(" ;tlisp-repl\r");
+    const shown = text();
+    expect(shown).toBe("TLISP> (+ 1 2)\n=> 3\nTLISP> draft");
+    await keys("\x1b");
+    await keys("u");
+    expect(text()).toBe(shown);
+    expect(status()).toBe("Already at oldest change");
+  } finally { dispose(); }
+});
+
+test("undo-history-forget forgets the history of the current buffer alone: the edit begun in it and the visit open in it go too, a visit entered after it records from there, another buffer keeps its history, and it refuses an argument", async () => {
+  const { ev, keys, text, status, editor, dispose } = await setup("original");
+  try {
+    const other = ev("(buffer-current)");
+    await keys("x");
+    ev('(buffer-create "b-393")');
+    ev('(buffer-switch "b-393")');
+    // a history that has an edit
+    ev('(undo-begin "begun")');
+    ev('(buffer-insert "p")');
+    ev('(undo-commit "begun")');
+    expect(ev("(undo-history-count)")).toBe(1);
+    ev("(undo-history-forget)");
+    expect(ev("(undo-history-count)")).toBe(0);
+    await keys("u");
+    expect(text()).toBe("p");
+    expect(status()).toBe("Already at oldest change");
+    // the edit begun in it is forgotten: the commit that follows has no begin and records nothing
+    ev('(undo-begin "begun")');
+    ev("(undo-history-forget)");
+    ev('(buffer-insert "q")');
+    ev('(undo-commit "after")');
+    expect(ev("(undo-history-count)")).toBe(0);
+    // the visit open in it is forgotten: leaving the insert mode records nothing
+    ev('(editor-set-mode "insert")');
+    await keys("r");
+    ev("(undo-history-forget)");
+    await keys("\x1b");
+    expect(ev("(undo-history-count)")).toBe(0);
+    expect(text()).toBe("pqr");
+    // a visit entered after it begins there
+    ev('(editor-set-mode "insert")');
+    await keys("s\x1b");
+    expect(ev("(undo-history-count)")).toBe(1);
+    await keys("u");
+    expect(text()).toBe("pqr");
+    // the other buffer keeps its history
+    ev(`(buffer-switch ${JSON.stringify(other)})`);
+    expect(ev("(undo-history-count)")).toBe(1);
+    await keys("u");
+    expect(text()).toBe("original");
+    // it refuses what it does not take
+    const refused = editor.getInterpreter().execute('(undo-history-forget "x")');
+    expect(Either.isLeft(refused)).toBe(true);
+  } finally { dispose(); }
+});
+
+/** The thirteen names #393 adds to the callables of the editor: its two commands, the six functions its keys and
+ *  its command call, and the five primitives of TypeScript. */
+const NAMES_OF_393 = [
+  "tlisp-repl", "tlisp-repl-eval-at-point", "tlisp-repl-mode", "tlisp-repl-enter", "tlisp-repl-arrow",
+  "tlisp-repl-recall", "tlisp-repl-resume", "tlisp-repl-quit", "buffer-fixed-lines", "buffer-set-fixed-lines",
+  "buffer-top-level-form-at-point", "tlisp-form-complete-p", "undo-history-forget",
+];
+
+test("each of the thirteen names of the REPL has a docstring: the page of the function says what the code does and never that there is no documentation, and the line of the callables is its first line", async () => {
+  const { ev, keys, dispose } = await setup();
+  try {
+    const page = (name: string): string => String(ev(`(hashmap-get (describe-function-data "${name}") "docstring")`));
+    const line = (name: string): string => String(ev(`(hashmap-get (car (filter (lambda (d) (string= (hashmap-get d "name") "${name}")) (callable-command-details))) "documentation")`));
+    const listed = String(ev("(length (callable-command-details))"));
+    for (const name of NAMES_OF_393) {
+      const doc = page(name);
+      expect([name, doc === "No documentation available", doc.length > 0, doc.endsWith("."), line(name)]).toEqual([name, false, true, true, doc.split("\n")[0]!]);
+    }
+    // the examples the pages give answer what they say
+    expect([ev('(tlisp-form-complete-p "(+ 1 2)")'), ev('(tlisp-form-complete-p "(+ 1")'), ev('(tlisp-form-complete-p "; nothing to evaluate")')]).toEqual([true, null, null]);
+    await keys(" ;tlisp-repl\r");
+    await keys("42\r");
+    expect([ev('(buffer-fixed-lines "*tlisp-repl*")'), ev('(buffer-set-fixed-lines 2 "*tlisp-repl*" 7)')]).toEqual([2, 2]);
+    expect(listed).toBe("1608"); // the thirteen are among the callables
   } finally { dispose(); }
 });
 

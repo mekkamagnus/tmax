@@ -44,7 +44,7 @@ import { createDeleteOps } from "./api/delete-ops.ts";
 import { createSearchOps } from "./api/search-ops.ts";
 import { createYankOps } from "./api/yank-ops.ts";
 import { createChangeOps } from "./api/change-ops.ts";
-import { createUndoRedoOps, createUndoRedoDomainState, type UndoRedoDomainState, forgetBufferHistory, visitOfMode, nameOfCurrentBuffer } from "./api/undo-redo-ops.ts";
+import { createUndoRedoOps, forgetBufferHistory, visitOfMode, nameOfCurrentBuffer } from "./api/undo-redo-ops.ts";
 import { createCountOps } from "./api/count-ops.ts";
 import { createVisualOps } from "./api/visual-ops.ts";
 import { createFlashOps } from "./api/flash-ops.ts";
@@ -536,8 +536,12 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         const getModel = (): EditorModel => ctx.access.getModel();
         const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
-        const opsFor = (state: UndoRedoDomainState) => createUndoRedoOps(
-          state,
+        // #452: the histories of the undo are those of the buffers, by name. The prompt of the
+        // REPL (#393) has no history of its own: what was typed there is a visit of the insert
+        // mode like any other, and each form submitted begins the history of its buffer anew
+        // (`undo-history-forget`, called by the mode).
+        return createUndoRedoOps(
+          getModel().session.undoRedo,
           () => getModel().currentBuffer ?? null,
           (buffer) => { ctx.setCurrentBuffer(buffer); },
           () => getModel().cursorPosition.line,
@@ -551,25 +555,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           // #452: the history of the undo is one a buffer, kept by the first name under which the buffer
           // that is current is registered
           () => nameOfCurrentBuffer(getModel()),
-        );
-        // Undo restores entire immutable buffers. An editable prompt needs its
-        // own history so undo cannot restore a file or a previous transcript.
-        const ordinary = opsFor(getModel().session.undoRedo).api;
-        const histories = new WeakMap<object, Map<string, TLispFunctionImpl>>();
-        const api = new Map<string, TLispFunctionImpl>();
-        for (const [name, operation] of ordinary) {
-          api.set(name, (args, context) => {
-            const prefix = getModel().currentBuffer?.fixedPrefix;
-            if (!prefix) return operation(args, context);
-            let history = histories.get(prefix);
-            if (!history) {
-              history = opsFor(createUndoRedoDomainState()).api;
-              histories.set(prefix, history);
-            }
-            return history.get(name)!(args, context);
-          });
-        }
-        return api;
+        ).api;
       },
     },
 
