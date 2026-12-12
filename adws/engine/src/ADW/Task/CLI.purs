@@ -22,15 +22,18 @@ import Data.Either (Either(..))
 import Data.Int (fromString, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Number (fromString) as Number
+import Data.String (length) as Str
 import Data.String.Common (joinWith)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (setExitCode)
 
-import ADW.Json (enc, jArr, jInt, jNull, jNum, jStr, stringify)
+import ADW.Json (enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Task.Decide (Group, Request, usageOf, used)
-import ADW.Task.Ledger (Line, Task, blank, requestKinds, unknownCredits, unknownTokens)
-import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, settleAbandoned)
+import ADW.Task.Ledger (Attempt, Line, Task, blank, requestKinds, unknownCredits, unknownTokens)
+import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, settleAbandoned, stamp)
+import ADW.Args (givenOrNothing)
+import ADW.Workspace (checkStage)
 import ADW.Task.Job (job) as Job
 
 type Flags = Array { k :: String, v :: String }
@@ -64,46 +67,56 @@ task words' = case parse words' of
     error ("adw-task: " <> why)
     error usage
     setExitCode 2
-  Right { sub, flags, command } ->
-    if sub == "" then do
-      error usage
-      setExitCode 2
-    else if f "id" "" flags == "" then do
-      error "adw-task: no --id <workspace id>"
-      setExitCode 2
-    else do
-      ctx <- ctxOf (f "agents-dir" "agents" flags) (f "id" "" flags)
-      case sub of
-        "open" -> opened ctx flags
-        "job" -> job ctx flags (on "--shadow" flags)
-        "ask" -> ask ctx flags command false
-        "shadow" -> ask ctx flags command true
-        "status" -> status ctx flags
-        "extend" -> case wholeFlags flags [ "--calls", "--time-ms", "--tokens" ] of
+  Right p
+    | p.sub == "" -> do
+        error usage
+        setExitCode 2
+    | f "id" "" p.flags == "" -> do
+        error "adw-task: no --id <workspace id>"
+        setExitCode 2
+    -- The task is read where its workspace keeps it: at the root of the folder (the old
+    -- layout), or under a run of it (the new layout: the run given, or the latest). A
+    -- workspace that cannot be read as either is refused.
+    | otherwise -> do
+        ctxE <- ctxOf (f "agents-dir" "agents" p.flags) (f "id" "" p.flags) (givenOrNothing (f "run" "" p.flags))
+        case ctxE of
           Left why -> do
             error ("adw-task: " <> why)
             setExitCode 2
-          Right _ ->
-            plain ctx "extended"
-              (\b -> b { by = f "by" "" flags, calls = fi "calls" 0 flags, timeMs = fi "time-ms" 0 flags, tokens = fi "tokens" 0 flags, reason = f "reason" "" flags })
-        "approve" -> plain ctx "approved" (\b -> b { request = f "request" "" flags, note = f "gap" "" flags, by = f "by" "" flags })
-        "outcome" -> plain ctx "delegation" (\b -> b { request = f "request" "" flags, used = f "used" "" flags, note = f "note" "" flags })
-        "report" -> case reportOf flags of
-          Left why -> do
-            error ("adw-task: " <> why)
-            setExitCode 2
-          Right fill ->
-            if f "request" "" flags == "" then do
-              error "adw-task: no --request <id>"
-              setExitCode 2
-            else plain ctx "reported" fill
-        "reconcile" -> do
-          r <- settleAbandoned ctx (f "request" "" flags)
-          say r
-          setExitCode r.code
-        other -> do
-          error ("adw-task: unknown task command `" <> other <> "`")
+          Right ctx -> commandOf ctx p.sub p.flags p.command
+  where
+  commandOf ctx sub flags command = case sub of
+      "open" -> opened ctx flags
+      "job" -> job ctx flags (on "--shadow" flags)
+      "ask" -> ask ctx flags command false
+      "shadow" -> ask ctx flags command true
+      "status" -> status ctx flags
+      "extend" -> case wholeFlags flags [ "--calls", "--time-ms", "--tokens" ] of
+        Left why -> do
+          error ("adw-task: " <> why)
           setExitCode 2
+        Right _ ->
+          plain ctx "extended"
+            (\b -> b { by = f "by" "" flags, calls = fi "calls" 0 flags, timeMs = fi "time-ms" 0 flags, tokens = fi "tokens" 0 flags, reason = f "reason" "" flags })
+      "approve" -> plain ctx "approved" (\b -> b { request = f "request" "" flags, note = f "gap" "" flags, by = f "by" "" flags })
+      "outcome" -> plain ctx "delegation" (\b -> b { request = f "request" "" flags, used = f "used" "" flags, note = f "note" "" flags })
+      "report" -> case reportOf flags of
+        Left why -> do
+          error ("adw-task: " <> why)
+          setExitCode 2
+        Right fill ->
+          if f "request" "" flags == "" then do
+            error "adw-task: no --request <id>"
+            setExitCode 2
+          else plain ctx "reported" fill
+      "reconcile" -> do
+        r <- settleAbandoned ctx (f "request" "" flags)
+        say r
+        setExitCode r.code
+      other -> do
+        error ("adw-task: unknown task command `" <> other <> "`")
+        setExitCode 2
+
 
 -- -- -- arguments
 
@@ -116,6 +129,7 @@ valueFlags =
   , "--findings", "--remaining", "--proposal", "--calls", "--time-ms", "--tokens", "--by", "--used", "--note"
   , "--route", "--prompt", "--out", "--cwd", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm"
   , "--input", "--output", "--cached", "--credits-milli"
+  , "--run", "--stage"
   ]
 
 nameFlags :: Array String
@@ -225,18 +239,42 @@ opened ctx flags = case wholeFlags flags [ "--calls", "--time-ms", "--tokens" ] 
 
 openedWith :: Ctx -> Flags -> Effect Unit
 openedWith ctx flags = do
-  let
-    tokens = fi "tokens" unknownTokens flags
-  rE <- record ctx 1
-    (\_ -> pure (Right (blank { seq = 0, kind = "task-opened", calls = fi "calls" (-1) flags, timeMs = fi "time-ms" (-1) flags, tokens = tokens, by = f "by" "" flags })))
-  case rE of
-    Left why -> do
-      error ("adw-task: the task was not opened: " <> why)
-      setExitCode 2
-    Right _ -> do
-      log ("the task " <> ctx.id <> " is opened: " <> show (fi "calls" (-1) flags) <> " calls, " <> show (fi "time-ms" (-1) flags) <> " ms"
-        <> (if tokens == unknownTokens then ", no token allowance (tokens will be unknown unless reported)" else ", " <> show tokens <> " tokens"))
-      setExitCode 0
+  tE <- readLedger ctx
+  case tE of
+    Right t
+      | t.opened && ctx.run /= "" -> resumed t
+    _ -> openedNow
+  where
+  tokens = fi "tokens" unknownTokens flags
+
+  -- The opening of a task and the resume of a run belong to the run, to no stage.
+  noStage = (requestOf []) { stage = "", attempt = 0 }
+
+  -- A run worked in again: its ledger, its reservations, its identity and its usage are
+  -- kept. A record says that it was resumed; nothing else changes.
+  resumed t = do
+    _ <- record ctx 16 (\t' -> pure (Right (stamp ctx noStage (blank { seq = t'.seqOf + 1, kind = "resumed", by = f "by" "" flags }))))
+    log
+      ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is resumed: its ledger is kept ("
+          <> show (length t.attempts) <> " request(s), " <> show t.extensions <> " extension(s), "
+          <> (if isJust t.held then "HELD" else "not held") <> ")"
+      )
+    setExitCode 0
+
+  openedNow = do
+    rE <- record ctx 1
+      (\_ -> pure (Right (stamp ctx noStage (blank { seq = 0, kind = "task-opened", calls = fi "calls" (-1) flags, timeMs = fi "time-ms" (-1) flags, tokens = tokens, by = f "by" "" flags }))))
+    case rE of
+      Left why -> do
+        error ("adw-task: the task was not opened: " <> why)
+        setExitCode 2
+      Right _ -> do
+        log
+          ( "the task " <> ctx.id <> (if ctx.run /= "" then " (run " <> ctx.run <> ")" else "") <> " is opened: " <> show (fi "calls" (-1) flags)
+              <> " calls, " <> show (fi "time-ms" (-1) flags) <> " ms"
+              <> (if tokens == unknownTokens then ", no token allowance (tokens will be unknown unless reported)" else ", " <> show tokens <> " tokens")
+          )
+        setExitCode 0
 
 -- One record that is not a reservation: an extension, an approval, an outcome, a report.
 plain :: Ctx -> String -> (Line -> Line) -> Effect Unit
@@ -262,8 +300,8 @@ status ctx flags = do
           error "adw-task: the ledger cannot be read: the task is not opened (task open --calls <n> --time-ms <n>)"
           setExitCode 2
       | otherwise -> do
-          if on "--json" flags then log (stringify (jsonOf t))
-          else log (joinWith "\n" (linesOf t))
+          if on "--json" flags then log (stringify (jsonOf ctx t))
+          else log (joinWith "\n" (linesOfRun ctx t <> linesOf t))
           setExitCode 0
 
 -- -- -- a request
@@ -285,7 +323,7 @@ job ctx flags shadow = do
       , glm: f "glm" "claude" flags
       }
 
-    request = (requestOf flags) { kind = "delegate" }
+    request = (requestOf flags) { kind = "delegate", stage = f "stage" (f "role" "" flags) flags }
   if f "request" "" flags == "" then do
     error "adw-task: no --request <id>"
     setExitCode 2
@@ -297,12 +335,18 @@ job ctx flags shadow = do
       if f "now-ms" "" flags /= "" && a.nowMs < 0.0 then do
         error ("adw-task: --now-ms needs a number of 0 or more (milliseconds since the epoch), not `" <> f "now-ms" "" flags <> "`")
         setExitCode 2
-      else Job.job ctx request a shadow
+      else case stageCheck ctx request of
+        Left why -> do
+          error ("adw-task: " <> why)
+          setExitCode 2
+        Right _ -> Job.job ctx request a shadow
 
 ask :: Ctx -> Flags -> Array String -> Boolean -> Effect Unit
 ask ctx flags command shadow = do
   let
-    request = requestOf flags
+    asked = requestOf flags
+
+    request = withStage ctx asked asked.kind
   if f "request" "" flags == "" then do
     error "adw-task: no --request <id>"
     setExitCode 2
@@ -313,10 +357,27 @@ ask ctx flags command shadow = do
     Left why -> do
       error ("adw-task: " <> why)
       setExitCode 2
-    Right _ -> do
-      r <- dispatch ctx request shadow command
-      say r
-      setExitCode r.code
+    Right _ -> case stageCheck ctx request of
+      Left why -> do
+        error ("adw-task: " <> why)
+        setExitCode 2
+      Right _ -> do
+        r <- dispatch ctx request shadow command
+        say r
+        setExitCode r.code
+
+-- The stage of a request in a run: the one given (`--stage`), or the one it is by what it
+-- is. In a task of the old layout there are no stages and none is named.
+withStage :: Ctx -> Request -> String -> Request
+withStage ctx request byItself
+  | ctx.run == "" || request.stage /= "" = request
+  | otherwise = request { stage = byItself }
+
+-- A stage named in a run is checked before anything is read or written (a shadow too).
+stageCheck :: Ctx -> Request -> Either String Unit
+stageCheck ctx request
+  | ctx.run == "" = Right unit
+  | otherwise = checkStage request.stage
 
 requestOf :: Flags -> Request
 requestOf flags =
@@ -337,6 +398,8 @@ requestOf flags =
   , role: f "role" "explore" flags
   , provider: f "provider" "unknown" flags
   , note: ""
+  , stage: f "stage" "" flags
+  , attempt: 0
   , model: f "model" "unknown" flags
   , findings: f "findings" "" flags
   , remaining: f "remaining" "" flags
@@ -423,10 +486,51 @@ maybeInt n =
   if n == unknownTokens then jNull
   else jInt n
 
-jsonOf :: Task -> Json
-jsonOf t = enc
+-- Where the task is and what its attempts are: said first, in the status of a run.
+linesOfRun :: Ctx -> Task -> Array String
+linesOfRun ctx t
+  | ctx.run == "" = []
+  | otherwise =
+      [ "workspace " <> ctx.workspace <> ", run " <> ctx.run
+      , "attempts (" <> show (length t.attempts) <> "), each with its stage and its number: "
+          <> joinWith ", " (map saidAttempt t.attempts)
+      ]
+  where
+  saidAttempt a =
+    a.request <> " [" <> (if a.stage == "" then "no stage" else a.stage <> "/attempt-" <> pad (show a.attempt)) <> "] " <> a.state
+      <> (if a.provider /= "" && a.provider /= "unknown" then " " <> a.provider <> "/" <> a.model else "")
+      <> (if a.state == "settled" then " (exit " <> show a.exitCode <> ")" else "")
+
+  pad text = if Str.length text >= 3 then text else pad ("0" <> text)
+
+-- One attempt of the task, as the status gives it in JSON.
+attemptJson :: Attempt -> Json
+attemptJson a = enc
+  [ { k: "request", v: jStr a.request }
+  , { k: "kind", v: jStr a.rkind }
+  , { k: "stage", v: jStr a.stage }
+  , { k: "attempt", v: jInt a.attempt }
+  , { k: "state", v: jStr a.state }
+  , { k: "role", v: jStr a.role }
+  , { k: "provider", v: jStr a.provider }
+  , { k: "model", v: jStr a.model }
+  , { k: "calls", v: jInt a.calls }
+  , { k: "timeMs", v: jInt a.timeMs }
+  , { k: "tokens", v: if a.tokens == unknownTokens then jNull else jInt a.tokens }
+  , { k: "cached", v: if a.cached == unknownTokens then jNull else jInt a.cached }
+  , { k: "credits", v: if a.credits == unknownCredits then jNull else jNum a.credits }
+  , { k: "costSource", v: jStr a.costSource }
+  , { k: "exitCode", v: jInt a.exitCode }
+  , { k: "reported", v: jBool a.reported }
+  , { k: "used", v: jStr a.used }
+  ]
+
+jsonOf :: Ctx -> Task -> Json
+jsonOf ctx t = enc
   [ { k: "tool", v: jStr "adw-task" }
   , { k: "schema", v: jInt 1 }
+  , { k: "workspace", v: jStr ctx.workspace }
+  , { k: "run", v: jStr ctx.run }
   , { k: "allowance", v: enc
       [ { k: "calls", v: jInt t.calls }, { k: "timeMs", v: jInt t.timeMs }, { k: "tokens", v: maybeInt t.tokens } ] }
   , { k: "used", v: enc
@@ -451,6 +555,7 @@ jsonOf t = enc
   , { k: "toolingExceptions", v: jInt c.tools }
   , { k: "approved", v: jArr (map (\x -> enc [ { k: "request", v: jStr x.request }, { k: "gap", v: jStr x.gap } ]) t.approved) }
   , { k: "usage", v: jArr (map groupJson (usageOf t)) }
+  , { k: "attempts", v: jArr (map attemptJson t.attempts) }
   , { k: "reportsNotCounted", v: jInt t.reportsNotCounted }
   , { k: "creditSources", v: jArr (map jStr (creditSourcesOf t)) }
   , { k: "creditNote", v: jStr "the cost of the provider as each source reports it: not a credit of another program" }

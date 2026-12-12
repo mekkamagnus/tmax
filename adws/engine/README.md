@@ -398,14 +398,51 @@ bun $B run show --agents-dir $A --id 0f0e0d0c [--run <run>] [--json]
 | `agents/<workspace>/workspace.json` | `id`, `createdAt` (UTC) and `createdAtMs`, `description`, `repository`, `issues`. |
 | `agents/<workspace>/relationships.json` | `parents`, `children`, `related` (other workspaces) and `artifacts` (documents of the repository: `path`, `kind`, `origin`, `registeredAt`). |
 | `agents/<workspace>/runs/<run>/run.json` | `id`, `workspace`, `createdAt` and `createdAtMs`, `sequence`, `description`. |
-| `agents/<workspace>/runs/<run>/p2-task/` | The ledger, the receipts and the usage files of the task controls, for that run. |
-| `agents/<workspace>/runs/<run>/stages/<stage>/attempt-001/` | One attempt of one stage: `attempt.json` (its number, the request it was taken for, when), and the private files of a job of a model. |
+| `agents/<workspace>/runs/<run>/p2-task/` | The task of that run, as under a workspace of the old layout: `ledger/` (the records), `receipts/` (a receipt, a log, a usage file and a pid file by request). |
+| `agents/<workspace>/runs/<run>/stages/<stage>/attempt-001/` | One attempt of one stage, never overwritten: `attempt.json` (its number, the request it was taken for, when). A job of a model keeps its private files under it, in `private/` (`job.json`, the raw output, and for Codex `answer.md`), each for its owner alone. |
 
 - **A run starts fresh.** To resume is to work again in the same run: its ledger, its reservations, its identity and its usage are kept. The next run is a new one.
 - **The latest run is taken by the time recorded in its files**, never by the sort of its id. `--run <run>` names another.
 - **A link is said once, on both sides.** A parent drives a child; a cycle is refused. A related link needs `workspace.json` on both sides (a workspace of the old layout can be a parent, and nothing is written into it).
 - **The workspaces of the old layout keep their files** at the root of their folder (`agents/<id>/p2-task/…`), as before. The id of one is ten characters of Crockford's alphabet, uppercase (`01JZX8DRT2`), as `adws/adws-modules/workspace.ts` knows it; such a workspace can be the parent of a new one, and nothing is written into it.
 - **Refused, visibly:** an id with a slash or `..` in it; an id from the source that is not eight lowercase hex characters (the source is random; a test can replace it only with `ADW_TEST_HOOKS=1`, and what it hands out is checked before any path is made of it); a folder shaped like a workspace with no `workspace.json` (ambiguous); a `workspace.json` or a `run.json` that names another id than its folder; a file that cannot be read (the reason names the file); a document path that is absolute, has `..` or `.` in it, or is not Markdown; a run that is not of the workspace.
+
+### The task controls in a run
+
+Every `task` command takes the workspace, and the run:
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents; W=0f0e0d0c
+bun $B task open   --id $W --run aaaaaaaa --agents-dir $A --calls 4 --time-ms 3600000 --tokens 900000 --by coordinator
+bun $B task job    --id $W --agents-dir $A --request j1 --route codex-first --role build … --prompt job/prompt.md --cwd .   # no --run: the latest
+bun $B task status --id $W --agents-dir $A
+bun $B run show    --id $W --run aaaaaaaa --agents-dir $A [--json]
+```
+
+- **Where the task is.** A workspace of the new layout keeps the task of each run under `agents/<workspace>/runs/<run>/p2-task/`; `--run` names one, and without it the latest is taken. A workspace of the new layout with no run is refused (`run new`). A task of the old layout (any other id, under any name) keeps its files and its records exactly as before.
+- **Opening a run that was opened already is a resume.** The ledger, the reservations, the identity and the usage of the run are kept, and one record (`resumed`) says so. The next run (`run new`) starts with an empty ledger.
+- **Every execution belongs to a stage and to an attempt of that stage.** The stage is `--stage`, or the role of a job (`build`, `review`), or the kind of another request (`search`, `read`, …). The attempt is taken by making `stages/<stage>/attempt-NNN/` (an exclusive create) **before** the reservation, and its number is on the reservation and on its settlement; the next attempt of a stage takes the next number and nothing is overwritten. An attempt that was taken for a request which was then denied or held is given back. In a shadow nothing is taken.
+- **A job of a model needs no `--out` in a run:** its private folder is `stages/<stage>/attempt-NNN/private/`. The prompt, the answer and the raw output stay there, for their owner alone.
+
+**What is stored, and what is computed.** Nothing below is written twice, and nothing is counted twice.
+
+| Fact | Where it lives |
+|---|---|
+| The workspace (id, when made, why, repository, issues) | `workspace.json` — stored |
+| Its documents and the workspaces linked to it | `relationships.json` — stored |
+| A run (id, when made, its number) | `runs/<run>/run.json` — stored |
+| Every decision and every settlement, with workspace, run, stage and attempt | the records of `runs/<run>/p2-task/ledger/` — stored, one record a file, never rewritten |
+| The identity of an attempt (number, request, when) | `stages/<stage>/attempt-NNN/attempt.json` — stored; all that the attempt did is in the ledger |
+| What a provider reported | `p2-task/receipts/<request>.json` and `.usage.json` — stored |
+| The counts of a job of a model (`job.json`) | `stages/<stage>/attempt-NNN/private/job.json` — stored, private |
+| **The journal** | **computed**: `run show` prints the records of the ledger in their order; there is no journal file |
+| **The usage rollup** | **computed**: the settled records folded once by attempt, by the fold of `task status`; there is no usage file per run |
+| **The cost aggregation** | **computed**: the credits that were reported, summed once with their source, and what the CLIs estimated in dollars kept apart |
+| **The summary** | **computed**: `run show` (and `--json`) reads the run, the ledger, the folders of the stages and the `job.json` of each job, and says what is there; `job.json` is read to check that its model and its tokens are those of the ledger |
+
+`run show` is the human summary and the machine report of one run: the journal, the attempts by stage, the usage, the cost and the private record of each job of a model (counts only). `ws show` is the summary of a workspace.
+
+**Commits.** End the message of a commit made for a workspace with a trailer naming it: `ADW-ID: <workspace id>` (as `ADW-ID: 0f0e0d0c`). The commands print the trailer of the workspace they make.
 
 ## Not in phases 1 and 2
 

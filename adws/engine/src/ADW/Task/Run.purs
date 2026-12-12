@@ -14,7 +14,10 @@ module ADW.Task.Run
   , paths
   , ctxOf
   , readLedger
+  , readLedgerLines
   , record
+  , takeAttempt
+  , stamp
   , receiptPath
   , logPath
   , usagePath
@@ -31,6 +34,7 @@ module ADW.Task.Run
 import Prelude
 
 import Data.Array (length, range)
+import Data.Bifunctor (lmap)
 import Data.Either (Either(..))
 import Data.Int (round)
 import Data.Maybe (Maybe(..), isJust)
@@ -45,6 +49,7 @@ import ADW.Host (createExclusive, listDir, nowMs, pathExists, pidAlive, readText
 import ADW.Json (compact, decInt, decNum, decObj, decStr, enc, jInt, jNum, jStr, parse)
 import ADW.Task.Decide (Decision(..), Request, decide, normalize, warningsAfter)
 import ADW.Task.Ledger (Line, Task, blank, decodeLine, encodeLine, findAttempt, foldFrom, foldLines, unknownCredits, unknownTokens)
+import ADW.Workspace (Layout(..), allocateAttempt, checkStage, layoutOf, releaseAttemptIn, resolveRun, runDir, stagesDir)
 
 type Ctx =
   { id :: String
@@ -54,6 +59,12 @@ type Ctx =
   , script :: String
   , exec :: String
   , myPid :: Int
+  -- Where the task is (RFC-056, checkpoint 4): the workspace and the run, empty in a
+  -- task of the old layout (there the workspace is the id and there is no run).
+  , agents :: String
+  , workspace :: String
+  , run :: String
+  , stages :: String -- the folder of the stages of the run (empty in the old layout)
   }
 
 -- How a dispatch ended.
@@ -78,6 +89,7 @@ type Receipt =
   , model :: String -- the model the usage names; empty when it names none
   }
 
+-- The files of a task of the old layout: at the root of the folder of the workspace.
 paths :: String -> String -> { dir :: String, ledgerDir :: String, statePath :: String }
 paths agentsDir id =
   { dir: agentsDir <> "/" <> id <> "/p2-task"
@@ -85,22 +97,54 @@ paths agentsDir id =
   , statePath: agentsDir <> "/" <> id <> "/adw-state.json"
   }
 
-ctxOf :: String -> String -> Effect Ctx
-ctxOf agentsDir id = do
+-- The context of a task. A workspace of the old layout (or any name that is not shaped
+-- like a workspace of the new layout) keeps its files where they always were. A workspace
+-- of the new layout keeps them under a run: the one given, or the latest by its recorded
+-- time; a workspace of the new layout with no run to work in is refused.
+ctxOf :: String -> String -> Maybe String -> Effect (Either String Ctx)
+ctxOf agentsDir id run = do
+  lE <- layoutOf agentsDir id
   script <- thisScript
   exec <- thisExec
   myPid <- thisPid
   let
-    p = paths agentsDir id
-  pure
-    { id
-    , dir: p.dir
-    , ledgerDir: p.ledgerDir
-    , statePath: p.statePath
-    , script
-    , exec
-    , myPid
-    }
+    base =
+      { id
+      , script
+      , exec
+      , myPid
+      , agents: agentsDir
+      , workspace: id
+      , run: ""
+      , dir: p.dir
+      , ledgerDir: p.ledgerDir
+      , statePath: p.statePath
+      , stages: ""
+      }
+      where
+      p = paths agentsDir id
+  case lE of
+    Left why -> pure (Left why)
+    Right LegacyLayout -> pure (Right base)
+    Right (RunLayout _) -> do
+      rE <- resolveRun agentsDir id run
+      pure $ case rE of
+        Left why -> Left why
+        Right r ->
+          let
+            -- The folder of the task is `p2-task/` under the run, as under a workspace of the
+            -- old layout: the ledger and the receipts are in it, together.
+            d = runDir agentsDir id r.id
+          in
+            Right
+              base
+                { workspace = id
+                , run = r.id
+                , dir = d <> "/p2-task"
+                , ledgerDir = d <> "/p2-task/ledger"
+                , statePath = d <> "/adw-state.json"
+                , stages = stagesDir agentsDir id r.id
+                }
 
 -- -- -- the ledger
 
@@ -110,27 +154,29 @@ slotName n = Str.drop (Str.length text - 8) text
   where
   text = "00000000000" <> show n
 
--- The ledger on disk: the opening is number 0, then every record by its number,
--- folded. A file that is not a record, or a number whose file is not there,
+-- The records of the ledger on disk, by their numbers: the opening is number 0, then
+-- every record. A file that is not a record, or a number whose file is not there,
 -- refuses the ledger whole.
-readLedger :: Ctx -> Effect (Either String Task)
-readLedger ctx = do
+readLedgerLines :: Ctx -> Effect (Either String (Array Line))
+readLedgerLines ctx = do
   names <- listDir ctx.ledgerDir
   let
-    -- `range 1 0` runs downwards in PureScript: an empty ledger is folded on its own.
+    -- `range 1 0` runs downwards in PureScript: an empty ledger is read on its own.
     numbers =
       if length names == 0 then []
       else range 0 (length names - 1)
-  if names /= map slotName numbers then pure (Left ("the ledger has a file that is not the next number: " <> joinWith ", " names))
-  else do
-    slots <- traverse readSlot numbers
-    let
-      decoded = sequence slots
-    pure (decoded >>= foldLines)
+  if names /= map slotName numbers then
+    pure (Left ("the ledger has a file that is not the next number: " <> joinWith ", " names))
+  else map sequence (traverse readSlot numbers)
   where
+  -- A record that cannot be read is refused with the file it is in.
   readSlot n = do
     text <- readText (ctx.ledgerDir <> "/" <> slotName n)
-    pure (decodeLine n text)
+    pure (lmap (_ <> " (" <> ctx.ledgerDir <> "/" <> slotName n <> ")") (decodeLine n text))
+
+-- The ledger on disk, folded. The journal of a run reads the records themselves.
+readLedger :: Ctx -> Effect (Either String Task)
+readLedger ctx = map (\rE -> rE >>= foldLines) (readLedgerLines ctx)
 
 -- -- -- writing one record
 
@@ -324,38 +370,93 @@ knownRequest ctx rid = do
 
 reserve :: Ctx -> Request -> Array String -> Effect Result
 reserve ctx request command = do
-  rE <- decideAndRecord ctx 16 request
-  case rE of
+  takenE <- takeAttempt ctx request
+  case takenE of
     Left why -> pure (refused 2 why)
-    Right (Left out) -> pure out
-    Right (Right { task, line: l }) -> case l.kind of
-      "reserved" -> do
-        -- The warnings are found from the ledger as it stands with this reservation in it.
-        warned <- warnAll ctx (warningsAfter task)
-        cwd <- thisCwd
-        pid <- spawnDetached ctx.exec (childCommand ctx request.id command) cwd
-        out <- waitAndSettle ctx request.id
-        pure out
-          { launches = 1
-          , said =
-              [ "reserved as record " <> show l.seq <> " (" <> show l.calls <> " call, " <> show l.timeMs <> " ms"
-                  <> (if l.tokens == unknownTokens then "" else ", " <> show l.tokens <> " tokens") <> "), then started: the child is pid "
-                  <> show pid
-              ] <> warned <> out.said
-          }
-      "denied" -> pure { code: 4, launches: 0, kind: "denied", said: [ l.rule <> ": " <> l.reason, "nothing was launched" ] }
-      "held" -> pure { code: 6, launches: 0, kind: "held", said: [ l.rule <> ": " <> l.reason, "the hold is a record of the ledger; nothing was launched" ] }
-      other -> pure (internal ("a record of another kind was written: " <> other))
+    Right { request: request', dir } -> do
+      rE <- decideAndRecord ctx 16 request'
+      let
+        -- An attempt taken and not reserved is given back: it held nothing but its identity.
+        notTaken out = do
+          _ <- case dir of
+            Just d -> releaseAttemptIn ctx.stages request.stage d
+            Nothing -> pure false
+          pure out
+      case rE of
+        Left why -> notTaken (refused 2 why)
+        Right (Left out) -> notTaken out
+        Right (Right { task, line: l }) -> case l.kind of
+          "reserved" -> do
+            -- The warnings are found from the ledger as it stands with this reservation in it.
+            warned <- warnAll ctx (warningsAfter task)
+            cwd <- thisCwd
+            pid <- spawnDetached ctx.exec (childCommand ctx request.id command) cwd
+            out <- waitAndSettle ctx request.id
+            pure out
+              { launches = 1
+              , said =
+                  [ "reserved as record " <> show l.seq <> " (" <> show l.calls <> " call, " <> show l.timeMs <> " ms"
+                      <> (if l.tokens == unknownTokens then "" else ", " <> show l.tokens <> " tokens") <> "), then started: the child is pid "
+                      <> show pid
+                  ] <> warned <> out.said
+              }
+          "denied" -> notTaken { code: 4, launches: 0, kind: "denied", said: [ l.rule <> ": " <> l.reason, "nothing was launched" ] }
+          "held" -> notTaken { code: 6, launches: 0, kind: "held", said: [ l.rule <> ": " <> l.reason, "the hold is a record of the ledger; nothing was launched" ] }
+          other -> notTaken (internal ("a record of another kind was written: " <> other))
+-- -- -- where an execution belongs
+
+-- Where an execution belongs, on its record: the workspace and the run of the task, and
+-- the stage and the number of the attempt of the request.
+stamp :: Ctx -> Request -> Line -> Line
+stamp ctx request l = l { workspace = ctx.workspace, run = ctx.run, stage = request.stage, attempt = request.attempt }
+
+-- The same for a settlement: the stage and the number are those of its reservation.
+stampSettled :: Ctx -> Task -> String -> Line -> Line
+stampSettled ctx t request l =
+  l
+    { workspace = ctx.workspace
+    , run = ctx.run
+    , stage = case findAttempt t request of
+        Just a -> a.stage
+        Nothing -> ""
+    , attempt = case findAttempt t request of
+        Just a -> a.attempt
+        Nothing -> 0
+    }
+
+-- Takes the attempt of a stage for a request, in a run: the next number of the stage, by
+-- making its folder. In a task of the old layout there are no stages and nothing is taken;
+-- a request that has its number already (a job, which took it for its private folder)
+-- keeps it. Taken BEFORE the reservation, so that the reservation carries it.
+takeAttempt :: Ctx -> Request -> Effect (Either String { request :: Request, dir :: Maybe String })
+takeAttempt ctx request
+  | ctx.run == "" = pure (Right { request, dir: Nothing })
+  | request.attempt > 0 = pure (Right { request, dir: Nothing })
+  | otherwise = case checkStage request.stage of
+      Left why -> pure (Left why)
+      Right _ -> do
+        aE <- allocateAttempt ctx.stages request.stage request.id
+        pure
+          ( case aE of
+              Left why -> Left why
+              Right a ->
+                Right
+                  { request: request { attempt = a.attempt }
+                  , dir: Just a.dir
+                  }
+          )
+
 -- The record of a decision, built from the task the ledger was at when it was made:
 -- the decision of a first reading is never the one that reserves.
-built :: Request -> Task -> Decision -> Line
-built r t decision = case decision of
+built :: Ctx -> Request -> Task -> Decision -> Line
+built ctx r t decision = case decision of
   Allow _ time tokens _ ->
     -- A tool keeps its gap where a question goes: an approval is bound to it.
-    blank { seq = t.seqOf + 1, kind = "reserved", request = r.id, rkind = r.kind
+    stamp ctx r
+      (blank { seq = t.seqOf + 1, kind = "reserved", request = r.id, rkind = r.kind
         , question = if r.kind == "tool" then r.checked else normalize r.question, role = r.role
         , provider = r.provider, model = r.model, calls = 1, timeMs = time, tokens = tokens
-        , note = if r.kind == "tool" && r.newTool then "new-tool" else r.note }
+        , note = if r.kind == "tool" && r.newTool then "new-tool" else r.note })
   Deny rule reason -> blank { seq = t.seqOf + 1, kind = "denied", request = r.id, rkind = r.kind, rule = rule, reason = reason }
   Hold rule reason ->
     blank { seq = t.seqOf + 1, kind = "held", request = r.id, rkind = r.kind, rule = rule, reason = reason
@@ -388,7 +489,7 @@ decideAndRecord ctx tries request
           decision -> do
             now <- nowMs
             let
-              l = (built request t decision) { seq = t.seqOf + 1, at = now }
+              l = (built ctx request t decision) { seq = t.seqOf + 1, at = now }
             case foldFrom t [ l ] of
               Left why -> do
                 error ("adw-task: a record was not written: " <> why)
@@ -418,15 +519,18 @@ waitAndSettle :: Ctx -> String -> Effect Result
 waitAndSettle ctx request = loop 0
   where
   loop tries = do
+    -- The child is looked at FIRST, and its receipt after: a child that writes its receipt
+    -- and ends between the two looks is read as ended with a receipt, never as gone
+    -- without one.
+    started <- pathExists (pidPath ctx request)
+    alive <-
+      if started then do
+        text <- readText (pidPath ctx request)
+        pidAlive (readPid text)
+      else pure true
     there <- pathExists (receiptPath ctx request)
     if there then settle
     else do
-      started <- pathExists (pidPath ctx request)
-      alive <-
-        if started then do
-          text <- readText (pidPath ctx request)
-          pidAlive (readPid text)
-        else pure true
       let
         -- A child gone without a receipt (after a moment), or one that never started (two seconds).
         lost = (started && not alive && tries >= 4) || (not started && tries >= 40)
@@ -446,9 +550,9 @@ waitAndSettle ctx request = loop 0
       Right receipt -> do
         let
           timeMs = round (receipt.endedAt - receipt.startedAt)
-        rE <- record ctx 16 (\t -> pure (Right (blank { seq = t.seqOf + 1, kind = "settled", request = request, exitCode = receipt.exitCode
+        rE <- record ctx 16 (\t -> pure (Right (stampSettled ctx t request (blank { seq = t.seqOf + 1, kind = "settled", request = request, exitCode = receipt.exitCode
           , timeMs = timeMs, tokens = receipt.tokens, cached = receipt.cached, credits = receipt.credits, costSource = receipt.costSource
-          , model = receipt.model, how = "receipt" })))
+          , model = receipt.model, how = "receipt" }))))
         case rE of
           -- The ledger refused the settlement (a receipt of another model, a malformed count): the
           -- reservation stays open, and the task is held until it is reconciled.
@@ -489,8 +593,8 @@ settleAbandoned ctx request = do
     Left why -> pure (refused 2 why)
     Right t -> case findAttempt t request of
       Just a | a.state == "open" -> do
-        rE <- record ctx 16 (\_ -> pure (Right (blank { kind = "settled", request = request, exitCode = -1, timeMs = a.timeMs
-          , tokens = a.tokens, cached = unknownTokens, credits = unknownCredits, how = "abandoned", by = "reconciled" })))
+        rE <- record ctx 16 (\t' -> pure (Right (stampSettled ctx t' request (blank { kind = "settled", request = request, exitCode = -1, timeMs = a.timeMs
+          , tokens = a.tokens, cached = unknownTokens, credits = unknownCredits, how = "abandoned", by = "reconciled" }))))
         case rE of
           Left why -> pure (refused 2 why)
           Right _ -> pure

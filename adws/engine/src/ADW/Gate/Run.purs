@@ -286,10 +286,13 @@ factsOf ctx p = do
   case p.pending of
     Nothing -> pure { receipt: false, childAlive: false, overDeadline: false, now }
     Just pend -> do
-      receipt <- pathExists (receiptPath ctx pend.command)
+      -- The child is looked at FIRST, and its receipt after: a child that writes its
+      -- receipt and ends between the two looks is read as ended with a receipt, never as
+      -- gone without one.
       childAlive <- case pend.attached of
         Just { pid } -> pidAlive pid
         Nothing -> pure false
+      receipt <- pathExists (receiptPath ctx pend.command)
       let
         since = case pend.attached of
           Just { at } -> at
