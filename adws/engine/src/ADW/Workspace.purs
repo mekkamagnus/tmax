@@ -64,6 +64,7 @@ module ADW.Workspace
   , resolveRun
   , allocateAttempt
   , releaseAttempt
+  , releaseAttemptIn
   , attemptsOf
   ) where
 
@@ -631,3 +632,11 @@ attemptJson n label createdAt = compact (enc
 -- folder is removed only when it holds nothing but its identity file.
 releaseAttempt :: String -> Effect Boolean
 releaseAttempt dir = removeDirWithOnly dir [ "attempt.json" ]
+
+-- The same, under the folder of a stage: when that is left empty it is removed too, so a
+-- request that was refused leaves nothing behind in the run.
+releaseAttemptIn :: String -> String -> String -> Effect Boolean
+releaseAttemptIn stages stage dir = do
+  givenBack <- releaseAttempt dir
+  _ <- removeDirWithOnly (stages <> "/" <> stage) []
+  pure givenBack

@@ -28,6 +28,7 @@ import ADW.Task.Run (encodeReceipt) as TaskReceipt
 import ADW.Task.CLI (task) as Task
 import ADW.GLM (run) as Glm
 import ADW.Codex (run) as Codex
+import ADW.Workspace (safeName)
 import ADW.Workspace.CLI (runCommand, ws)
 
 import ADW.Gate.Check (Checked, projection)
@@ -81,6 +82,11 @@ main = do
     Right (Ws words'') -> ws words''
     Right (RunOf words'') -> runCommand words''
     Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
+    Right (Run args)
+      -- An id a path is made of is a name a workspace can have: no slash, no `..`.
+      | not (safeName args.id) -> do
+          error ("adw-gate: `" <> args.id <> "` is not a name a workspace can have: no slash, no `..`, never empty")
+          setExitCode 2
     Right (Run args) -> do
       r <- run args
       tell args started r.out r.position

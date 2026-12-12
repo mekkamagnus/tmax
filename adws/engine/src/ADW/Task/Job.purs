@@ -36,13 +36,14 @@ import ADW.Host (askServer, nowMs)
 import ADW.Route (Role(..), Route(..), Selection, choose, hello, replyIds, rest, roleOf, routeOf, sandboxOf)
 import ADW.Task.Decide (Request)
 import ADW.Task.Ledger (findAttempt)
-import ADW.Task.Run (Ctx, dispatch, readLedger, refused)
+import ADW.Task.Run (Ctx, dispatch, readLedger, refused, takeAttempt)
+import ADW.Workspace (releaseAttemptIn)
 
 type Args =
   { route :: String
   , role :: String
   , prompt :: String
-  , out :: String
+  , out :: String -- a folder that is not there yet; empty: under the attempt of the job, in a run
   , cwd :: String
   , deadlineMs :: Int
   , quotaDeadlineMs :: Int
@@ -56,10 +57,14 @@ check :: Args -> Either String { route :: Route, role :: Role }
 check a = do
   route <- routeOf a.route
   role <- roleOf a.role
-  if a.prompt == "" || a.out == "" || a.cwd == "" then Left "no --prompt <file>, --out <new folder> and --cwd <folder>" else Right { route, role }
+  if a.prompt == "" || a.cwd == "" then Left "no --prompt <file> and --cwd <folder>" else Right { route, role }
 
 job :: Ctx -> Request -> Args -> Boolean -> Effect Unit
-job ctx request a shadow = case check a of
+job ctx request a shadow = jobOf ctx (if ctx.run == "" then request { stage = "" } else request) a shadow
+
+-- A task of the old layout has no stages: its records name none, as they always did.
+jobOf :: Ctx -> Request -> Args -> Boolean -> Effect Unit
+jobOf ctx request a shadow = case check a of
   Left why -> do
     error ("adw-task: " <> why)
     setExitCode 2
@@ -96,6 +101,8 @@ job ctx request a shadow = case check a of
     log (joinWith "\n" r.said)
     setExitCode r.code
 
+  needOut = "no --out <new folder>: a job in a task of the old layout needs one (in a run it is kept under the attempt of the job)"
+
   -- The moment of the decision. Given (`--now-ms`, for the tests), or the clock of this
   -- machine, read WHEN the decision is made: after the quota, never before it.
   clock = if a.nowMs >= 0.0 then pure a.nowMs else nowMs
@@ -123,10 +130,34 @@ job ctx request a shadow = case check a of
             , note = selection.why
             }
 
-        command = stageCommand ctx a ok.role selection
+      if shadow then do
+        out <- dispatch ctx r true (stageCommand ctx a ok.role selection)
+        finish out { said = selection.why : out.said }
+      else do
+        -- The attempt of the stage is taken before the reservation (the job keeps its
+        -- private folder under it when no folder is given), and is given back when nothing
+        -- was reserved.
+        takenE <- takeAttempt ctx r
+        case takenE of
+          Left why -> finish ((refused 2 why) { said = [ why, "nothing was written and nothing was launched" ] })
+          Right { request: r', dir } -> do
+            let
+              folder = case a.out of
+                "" -> case dir of
+                  Just d -> d <> "/private"
+                  Nothing -> ""
+                given -> given
 
-      out <- dispatch ctx r shadow command
-      finish out { said = selection.why : out.said }
+            if folder == "" then
+              finish ((refused 2 needOut) { said = [ needOut, "nothing was written and nothing was launched" ] })
+            else do
+              out <- dispatch ctx r' false (stageCommand ctx a { out = folder } ok.role selection)
+              _ <-
+                if out.launches == 0 then case dir of
+                  Just d -> releaseAttemptIn ctx.stages r'.stage d
+                  Nothing -> pure false
+                else pure false
+              finish out { said = selection.why : out.said }
 
 -- The command of the request: the stage of the provider selected, with the model reserved.
 stageCommand :: Ctx -> Args -> Role -> Selection -> Array String

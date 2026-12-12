@@ -30,6 +30,7 @@ import Prelude
 import Data.Array (any, elem, find, uncons)
 import Data.Either (Either(..))
 import Data.Maybe (Maybe(..), isJust)
+import Foreign.Object (member)
 
 import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jBool, jInt, jNum, jStr, parse)
 
@@ -67,6 +68,12 @@ type Line =
   , counted :: Boolean
   , how :: String
   , resource :: String
+  -- Where an execution belongs (RFC-056, checkpoint 4). A record written before these
+  -- were kept reads with their empty values.
+  , workspace :: String -- the workspace; an id of the old layout for a task of the old layout
+  , run :: String -- the run of the workspace; empty in a task of the old layout
+  , stage :: String -- the stage of the run the execution belongs to; empty when none
+  , attempt :: Int -- the number of that stage's attempt; 0 when none
   }
 
 blank :: Line
@@ -95,6 +102,10 @@ blank =
   , counted: false
   , how: ""
   , resource: ""
+  , workspace: ""
+  , run: ""
+  , stage: ""
+  , attempt: 0
   }
 
 knownKinds :: Array String
@@ -109,6 +120,7 @@ knownKinds =
   , "delegation"
   , "approved"
   , "reported"
+  , "resumed"
   ]
 
 requestKinds :: Array String
@@ -138,6 +150,8 @@ type Attempt =
   , state :: String -- open | settled | denied
   , reported :: Boolean -- the tokens are what the provider reported, not a charge kept back
   , used :: String -- a delegation: used | unused | unknown, or "" while not said
+  , stage :: String -- the stage of the run (empty in a task of the old layout)
+  , attempt :: Int -- the number of that stage's attempt (0 when none)
   }
 
 type Task =
@@ -206,6 +220,8 @@ attemptOf l =
   , costSource: ""
   , reported: false
   , used: ""
+  , stage: l.stage
+  , attempt: l.attempt
   }
 
 -- -- -- one record, to and from its file
@@ -238,6 +254,10 @@ encodeLine l = compact
       , { k: "counted", v: jBool l.counted }
       , { k: "how", v: jStr l.how }
       , { k: "resource", v: jStr l.resource }
+      , { k: "workspace", v: jStr l.workspace }
+      , { k: "run", v: jStr l.run }
+      , { k: "stage", v: jStr l.stage }
+      , { k: "attempt", v: jInt l.attempt }
       ]
   ) <> "\n"
 
@@ -271,13 +291,24 @@ decodeLine number text = do
   counted <- decBool "counted" o
   how <- decStr "how" o
   resource <- decStr "resource" o
+  -- Kept since checkpoint 4: a record written before reads with the empty values.
+  workspace <- keptStr "workspace" o
+  run <- keptStr "run" o
+  stage <- keptStr "stage" o
+  attempt <- keptInt "attempt" o
   pure
     { seq, at, kind, request, rkind, question, role, provider, model, calls, timeMs, tokens, cached, credits, costSource
-    , exitCode, rule, reason, by, note, used, counted, how, resource
+    , exitCode, rule, reason, by, note, used, counted, how, resource, workspace, run, stage, attempt
     }
   where
   ctx (Left why) = Left ("record " <> show number <> ": " <> why)
   ctx (Right a) = Right a
+
+  -- A field a record written before it was kept does not have: its empty value. A field
+  -- that is there and cannot be read is refused.
+  keptStr key o = if member key o then decStr key o else Right ""
+
+  keptInt key o = if member key o then decInt key o else Right 0
 
 -- -- -- the fold
 
@@ -348,6 +379,8 @@ foldFrom = go
                 else "receipt"
             , exitCode = l.exitCode, reported = l.tokens /= unknownTokens })))
         Nothing -> bad "no reservation of that request is there to settle"
+      -- A run worked in again: said in the journal, and it changes nothing else.
+      else if l.kind == "resumed" then Right (next t)
       else if l.kind == "denied" then
         if l.rule == "" || l.reason == "" then bad "a denial names its rule and its reason"
         else Right (next

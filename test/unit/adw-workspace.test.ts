@@ -68,6 +68,53 @@ const names = (path: string): string[] => (existsSync(path) ? readdirSync(path).
 
 const MON_1359 = Date.UTC(2026, 11, 14, 5, 59); // a Monday, outside the peak hours, in Shanghai
 
+type Box = ReturnType<typeof sandbox>;
+
+/** A workspace of the new layout with one run, made through the commands. */
+function workspaceWithRun(box: Box, description = "the quota fallback", ids: string[] = ["1a2b3c4d"], runIds: string[] = ["aaaaaaaa"]): { id: string; run: string } {
+  const id = idOf(newWorkspace(box, description, [], ids));
+  const run = runIdOf(cmd(["run", "new", "--agents-dir", box.agents, "--id", id, "--description", "the first run"], {}, runIds));
+  return { id, run };
+}
+
+const runPath = (box: Box, id: string, run: string) => join(box.agents, id, "runs", run);
+
+/** The records of the ledger of a task, in their order. */
+const records = (dir: string): Record<string, any>[] => names(join(dir, "p2-task", "ledger")).map((n) => json(join(dir, "p2-task", "ledger", n)));
+
+const opened = (box: Box, id: string, run: string | null, calls = 6) =>
+  cmd(["task", "open", "--id", id, ...(run ? ["--run", run] : []), "--agents-dir", box.agents, "--calls", String(calls), "--time-ms", "600000", "--tokens", "50000", "--by", "coordinator"]);
+
+const asked = (request: string, question = `who reads the ledger of a task (${request})`) => [
+  "--question", question, "--reason", "the fix is one file; the tests run outside the model", "--scope", "adws/engine/src/ADW/Task",
+  "--expect", "the one row that fails is changed", "--stop", "when the row is changed, or the deadline", "--estimate-ms", "60000", "--estimate-tokens", "5000",
+];
+
+type JobOptions = { route?: string; role?: string; quota?: string; now?: number; glmReports?: string; shadow?: boolean; more?: string[]; question?: string };
+
+/** A job of a model, asked of the task controls of a run, with the two stand-ins. */
+function job(box: Box, id: string, run: string | null, request: string, o: JobOptions = {}): Run {
+  const now = o.now ?? MON_1359;
+  return cmd(
+    ["task", "job", "--id", id, ...(run ? ["--run", run] : []), "--agents-dir", box.agents, "--request", request, "--route", o.route ?? "codex-first", "--role", o.role ?? "build",
+      ...asked(request, o.question), "--prompt", PROMPT_FILE, "--cwd", box.cwd, "--now-ms", String(now), "--quota-deadline-ms", "5000", "--deadline-ms", "5000",
+      "--codex", FAKE_CODEX, "--glm", FAKE_CLAUDE, ...(o.shadow ? ["--shadow"] : []), ...(o.more ?? [])],
+    {
+      FAKE_CODEX_QUOTA: o.quota ?? "ok", FAKE_CODEX_JOB: "ok", FAKE_CODEX_NOW_MS: String(now), FAKE_CODEX_ECHO: box.echo.codex,
+      FAKE_CLAUDE_SCENARIO: "ok", FAKE_CLAUDE_ECHO: box.echo.claude, FAKE_CLAUDE_REPORTS: o.glmReports ?? "glm-fake",
+    },
+  );
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitFor(ready: () => boolean, limitMs: number, what: string): Promise<void> {
+  const until = performance.now() + limitMs;
+  while (!ready()) {
+    if (performance.now() > until) throw new Error(`waited ${limitMs} ms for ${what}`);
+    await sleep(20);
+  }
+}
+
 describe("adw ws and run: the workspace, the run and their files", () => {
   test("a new workspace: eight lowercase hex characters, its files, and a taken id is skipped", () => {
     const box = sandbox();
@@ -162,7 +209,7 @@ describe("adw ws and run: the workspace, the run and their files", () => {
     const show = cmd(["run", "show", "--agents-dir", box.agents, "--id", id]);
     expect([show.code, show.out]).toEqual([0, expect.stringContaining(`the run ${second} of the workspace ${id} (`)]);
     expect(show.out).toContain("the second");
-    expect(show.out).toContain("stages: (none yet)");
+    expect(show.out).toContain("attempts by stage (0 stage(s))");
     expect(cmd(["run", "show", "--agents-dir", box.agents, "--id", id, "--run", first]).out).toContain("the first");
     expect(names(join(box.agents, id, "runs"))).toEqual([second, first].sort());
     // A run that is not of this workspace, an id that is not a run id, a workspace without runs.
@@ -244,9 +291,221 @@ describe("adw ws and run: the workspace, the run and their files", () => {
     expect(cmd(["ws", "show", "--agents-dir", box.agents]).all).toContain("no --id <workspace>");
     expect(cmd(["ws", "bogus", "--agents-dir", box.agents, "--id", id]).all).toContain("unknown ws command");
     expect(cmd(["ws", "show", "--agents-dir", box.agents, "--id", id, "--bogus"]).all).toContain("unknown argument `--bogus`");
-    void FAKE_CODEX;
-    void FAKE_CLAUDE;
-    void PROMPT_FILE;
-    void MON_1359;
+  });
+  test("one run from end to end: allocation, a job of a model, the same stage again, a resume, and the next run", () => {
+    const box = sandbox();
+    const { id, run } = workspaceWithRun(box);
+    const dir = runPath(box, id, run);
+    // The task is opened in the run: nothing is written at the root of the workspace.
+    const open = opened(box, id, run);
+    expect([open.code, open.out]).toEqual([0, expect.stringContaining(`the task ${id} (run ${run}) is opened`)]);
+    expect(records(dir)[0]).toMatchObject({ kind: "task-opened", workspace: id, run, stage: "", attempt: 0 });
+    expect(existsSync(join(box.agents, id, "p2-task"))).toBe(false);
+
+    // A job of a model: Codex, while its plan has capacity. No folder was given for its private
+    // files: they are under the attempt of its stage.
+    const j1 = job(box, id, run, "j1");
+    expect([j1.code, j1.all]).toEqual([0, expect.not.stringContaining("adw-")]);
+    const attempt = join(dir, "stages", "build", "attempt-001");
+    expect(names(attempt).sort()).toEqual(["attempt.json", "private"]);
+    expect(names(join(attempt, "private")).sort()).toEqual(["answer.md", "job.json", "stderr.log", "stdout.jsonl"]);
+    expect(json(join(attempt, "attempt.json"))).toMatchObject({ schema: 1, attempt: 1, label: "j1" });
+    expect(records(dir).map((r) => r.kind)).toEqual(["task-opened", "reserved", "settled"]);
+    for (const record of records(dir).slice(1)) expect(record).toMatchObject({ workspace: id, run, stage: "build", attempt: 1 });
+    expect(records(dir)[1]).toMatchObject({ request: "j1", provider: "codex", model: "gpt-fake" });
+    const firstJob = readFileSync(join(attempt, "private", "job.json"), "utf8");
+
+    // The same stage, again, in the same run: the next number. The first attempt is not touched.
+    const j2 = job(box, id, run, "j2", { route: "glm-auto", glmReports: "glm-5.4", question: "what the review left (j2)" });
+    expect([j2.code, j2.all]).toEqual([0, expect.not.stringContaining("adw-")]);
+    expect(names(join(dir, "stages", "build")).sort()).toEqual(["attempt-001", "attempt-002"]);
+    expect(readFileSync(join(attempt, "private", "job.json"), "utf8")).toBe(firstJob);
+    expect(json(join(dir, "stages", "build", "attempt-002", "attempt.json"))).toMatchObject({ attempt: 2, label: "j2" });
+    expect(records(dir).at(-2)).toMatchObject({ kind: "reserved", request: "j2", provider: "glm", model: "glm-5.4", stage: "build", attempt: 2 });
+
+    // A resume: worked in again, the ledger, the reservations, the identity and the usage are kept.
+    const before = records(dir).length;
+    const resume = opened(box, id, run);
+    expect([resume.code, resume.out]).toEqual([0, expect.stringContaining(`the run ${run} of the workspace ${id} is resumed: its ledger is kept (2 request(s)`)]);
+    expect(records(dir)).toHaveLength(before + 1);
+    expect(records(dir).at(-1)).toMatchObject({ kind: "resumed", by: "coordinator", workspace: id, run });
+    // The first job, asked again when the quota is used up: it keeps its identity; nothing is launched.
+    const again = job(box, id, run, "j1", { quota: "primary-exhausted" });
+    expect([again.code, again.all]).toEqual([0, expect.stringContaining("is in the ledger already (settled, codex/gpt-fake)")]);
+    expect(records(dir)).toHaveLength(before + 1);
+    expect(names(join(dir, "stages", "build"))).toEqual(["attempt-001", "attempt-002"]);
+
+    // The status of the run (the latest is taken), and its report from the durable evidence.
+    const status = cmd(["task", "status", "--id", id, "--agents-dir", box.agents]);
+    expect(status.out).toContain(`workspace ${id}, run ${run}`);
+    expect(status.out).toContain("j1 [build/attempt-001] settled codex/gpt-fake (exit 0)");
+    const statusJson = JSON.parse(cmd(["task", "status", "--id", id, "--agents-dir", box.agents, "--json"]).out);
+    expect(statusJson).toMatchObject({ workspace: id, run });
+    expect(statusJson.attempts.map((a: Record<string, any>) => [a.request, a.stage, a.attempt, a.state])).toEqual([["j1", "build", 1, "settled"], ["j2", "build", 2, "settled"]]);
+    const report = cmd(["run", "show", "--id", id, "--agents-dir", box.agents, "--run", run]);
+    expect([report.code, report.out]).toEqual([0, expect.stringContaining(`the run ${run} of the workspace ${id} (`)]);
+    expect(report.out).toContain("worked in again 1 time(s)");
+    expect(report.out).toContain("resumed: worked in again by coordinator");
+    expect(report.out).toContain("reserved j1 [build/attempt-001]: reserved for build codex/gpt-fake: 1 call, 60000 ms, 5000 tokens");
+    expect(report.out).toContain("why: route codex-first: Codex/gpt-fake");
+    expect(report.out).toContain("settled j1 [build/attempt-001]: settled (exit 0)");
+    expect(report.out).toContain("build: attempt-001 j1 settled codex/gpt-fake (exit 0), 1200 tokens; attempt-002 j2 settled glm/glm-5.4 (exit 0), 650 tokens");
+    // The usage, each attempt once; the cost, with the estimates kept apart; the private record read against the ledger.
+    expect(report.out).toContain("build, codex, gpt-fake: 1 attempt(s), 1 call(s)");
+    expect(report.out).toContain("build, glm, glm-5.4: 1 attempt(s), 1 call(s)");
+    expect(report.out).toContain("no credits were reported (2 attempt(s): unknown, never read as zero)");
+    const shown = JSON.parse(cmd(["run", "show", "--id", id, "--agents-dir", box.agents, "--run", run, "--json"]).out);
+    expect(shown).toMatchObject({ workspace: id, run, sequence: 1, resumed: 1 });
+    expect(shown.journal.map((r: Record<string, any>) => r.kind)).toEqual(["task-opened", "reserved", "settled", "reserved", "settled", "resumed"]);
+    expect(shown.stages).toEqual([expect.objectContaining({ stage: "build" })]);
+    expect(shown.usage.map((g: Record<string, any>) => [g.role, g.provider, g.model, g.attempts, g.tokensCharged, g.creditsKnown, g.creditsUnknown])).toEqual([
+      ["build", "codex", "gpt-fake", 1, 1200, null, 1],
+      ["build", "glm", "glm-5.4", 1, 650, null, 1],
+    ]);
+    // The GLM job's CLI estimated 12 milli-USD: kept apart from the credits, and both private records match the ledger.
+    expect(shown.cost).toMatchObject({ creditsKnown: null, creditsUnknown: 2, sources: [], estimatesMilliUsd: 12 });
+    expect(shown.cost.evidence.map((e: Record<string, any>) => [e.stage, e.attempt, e.request, e.tool, e.model, e.tokens, e.estimatedMilliUsd, e.matchesLedger])).toEqual([
+      ["build", 1, "j1", "adw-codex", "gpt-fake", 1200, null, true],
+      ["build", 2, "j2", "adw-glm", "glm-5.4", 650, 12, true],
+    ]);
+    expect(report.out).toContain("12 milli-USD over 1 job(s) (an estimate by a price table: not credits, and no bill)");
+    expect(report.out).toContain("build/attempt-002 j2: adw-glm, the model glm-5.4, 650 tokens (the same as in the ledger); the estimate of the CLI: 12 milli-USD");
+    // No prompt, no answer and no raw output in the report.
+    expect(JSON.stringify(shown)).not.toContain("PROMPT-MARKER-7f3a");
+    expect(JSON.stringify(shown)).not.toContain("ANSWER-CODEX-MARKER-5b2a");
+
+    // The next run starts fresh; the first is where it was.
+    const firstKept = records(dir).map((r) => r.seq).join(",");
+    const second = runIdOf(cmd(["run", "new", "--agents-dir", box.agents, "--id", id, "--description", "the second run"], {}, ["bbbbbbbb"]));
+    expect(second).toBe("bbbbbbbb");
+    expect(opened(box, id, null).out).toContain(`the task ${id} (run ${second}) is opened`);
+    expect(records(runPath(box, id, second)).map((r) => r.kind)).toEqual(["task-opened"]);
+    expect(names(join(runPath(box, id, second), "stages"))).toEqual([]);
+    expect(records(dir).map((r) => r.seq).join(",")).toBe(firstKept);
+    // Either run is worked in by its id.
+    expect(cmd(["task", "status", "--id", id, "--agents-dir", box.agents, "--run", run]).out).toContain("2 requests");
+    expect(cmd(["task", "status", "--id", id, "--agents-dir", box.agents]).out).toContain("0 requests");
+    // A workspace with no run yet is refused for the task commands, and says what to do.
+    const bare = idOf(newWorkspace(box, "no run"));
+    expect([cmd(["task", "status", "--id", bare, "--agents-dir", box.agents]).code]).toEqual([2]);
+    expect(cmd(["task", "status", "--id", bare, "--agents-dir", box.agents]).all).toContain("has no run: make one");
+    expect(cmd(["task", "status", "--id", id, "--agents-dir", box.agents, "--run", bare]).all).toContain("has no run");
+  });
+
+  test("what is refused or not launched leaves nothing in a run: a shadow, a denial, a quota that cannot be read", () => {
+    const box = sandbox();
+    const { id, run } = workspaceWithRun(box);
+    const dir = runPath(box, id, run);
+    opened(box, id, run);
+    const before = records(dir).length;
+    // The shadow of a job and of a request: nothing written, nothing taken, nothing started.
+    const shadow = job(box, id, run, "j1", { shadow: true });
+    expect([shadow.code, shadow.all]).toEqual([0, expect.stringContaining("nothing was written and nothing was started")]);
+    expect(cmd(["task", "shadow", "--id", id, "--run", run, "--agents-dir", box.agents, "--request", "s1", "--kind", "search", "--question", "q", "--target", "x", "--estimate-ms", "1000", "--estimate-tokens", "500", "--", "true"]).code).toBe(0);
+    expect(existsSync(join(dir, "stages"))).toBe(false);
+    expect(records(dir)).toHaveLength(before);
+    // A request that is denied after its attempt was taken: the attempt and its empty stage are given back.
+    const denied = job(box, id, run, "j1", { quota: "stale" });
+    expect([denied.code, denied.all]).toEqual([2, expect.stringContaining("the reading is stale")]);
+    expect(existsSync(join(dir, "stages"))).toBe(false);
+    expect(records(dir)).toHaveLength(before);
+    // The same question asked twice: the second is a duplicate assignment (denied by the ledger).
+    expect(job(box, id, run, "j1").code).toBe(0);
+    const duplicate = job(box, id, run, "j9", { question: "who reads the ledger of a task (j1)" });
+    expect([duplicate.code, duplicate.all]).toEqual([4, expect.stringContaining("duplicate-assignment")]);
+    expect(names(join(dir, "stages", "build"))).toEqual(["attempt-001"]);
+    expect(names(join(dir, "stages"))).toEqual(["build"]);
+    expect(records(dir).at(-1)).toMatchObject({ kind: "denied", request: "j9", stage: "", attempt: 0 });
+    // A stage that is not a name a stage can have is refused before anything, in a shadow too.
+    expect(job(box, id, run, "j5", { more: ["--stage", "Bad Name"], shadow: true }).all).toContain("--stage is one to thirty-two lowercase letters");
+    expect(job(box, id, run, "j5", { more: ["--stage", "../x"] }).code).toBe(2);
+    // A stage given is kept on the record.
+    expect(job(box, id, run, "j6", { role: "build", more: ["--stage", "spec-build"], question: "a stage of its own (j6)" }).code).toBe(0);
+    expect(records(dir).at(-2)).toMatchObject({ kind: "reserved", request: "j6", stage: "spec-build", attempt: 1 });
+    // A request of the controls that is not a job, in a run: its stage is its kind.
+    const search = cmd(["task", "ask", "--id", id, "--run", run, "--agents-dir", box.agents, "--request", "s1", "--kind", "search", "--question", "q", "--target", "x", "--estimate-ms", "1000", "--estimate-tokens", "500", "--", "sh", "-c", "echo found"]);
+    expect(search.code).toBe(0);
+    expect(records(dir).at(-2)).toMatchObject({ kind: "reserved", request: "s1", stage: "search", attempt: 1 });
+    expect(json(join(dir, "stages", "search", "attempt-001", "attempt.json"))).toMatchObject({ attempt: 1, label: "s1" });
+  });
+
+  test("the reservation of a dead worker keeps its attempt; its reconciliation writes the stage and the number on the settlement", 60000, async () => {
+    const box = sandbox();
+    const { id, run } = workspaceWithRun(box);
+    const dir = runPath(box, id, run);
+    opened(box, id, run);
+    const slow = join(box.folder, "slow.sh");
+    writeFileSync(slow, "sleep 20\n");
+    const worker = Bun.spawn(["bun", BUNDLE, "task", "ask", "--id", id, "--run", run, "--agents-dir", box.agents, "--request", "w1", "--kind", "search", "--question", "q", "--target", "x", "--estimate-ms", "9000", "--estimate-tokens", "500", "--", "sh", slow], {
+      cwd: ROOT, stdout: "pipe", stderr: "pipe", env: { ...process.env },
+    });
+    const pidFile = join(dir, "p2-task", "receipts", "w1.pid");
+    const said = async () => ((await new Response(worker.stdout).text()) + (await new Response(worker.stderr).text())).slice(0, 600);
+    await waitFor(() => existsSync(pidFile), 5000, `the child to start; the worker said: ${await Promise.race([said(), sleep(1500).then(() => "(no end in 1500 ms: still running)")])}; the ledger holds ${records(dir).map((r) => r.kind).join(",")}; the run folder holds ${existsSync(dir) ? readdirSync(join(dir, "p2-task")).join(",") : "(no run folder)"}`);
+    const child = Number(readFileSync(pidFile, "utf8").trim());
+    process.kill(worker.pid, "SIGKILL");
+    process.kill(child, "SIGKILL");
+    await worker.exited;
+    await waitFor(() => {
+      try {
+        process.kill(child, 0);
+        return false;
+      } catch {
+        return true;
+      }
+    }, 5000, "the child to be gone");
+    expect(records(dir).at(-1)).toMatchObject({ kind: "reserved", request: "w1", stage: "search", attempt: 1 });
+    expect(names(join(dir, "stages", "search"))).toEqual(["attempt-001"]);
+    // A second request of that stage takes the next number while the first is still open.
+    expect(cmd(["task", "ask", "--id", id, "--run", run, "--agents-dir", box.agents, "--request", "w2", "--kind", "search", "--question", "q2", "--target", "x", "--estimate-ms", "1000", "--estimate-tokens", "500", "--", "true"]).code).toBe(0);
+    expect(names(join(dir, "stages", "search"))).toEqual(["attempt-001", "attempt-002"]);
+    const reconciled = cmd(["task", "reconcile", "--id", id, "--run", run, "--agents-dir", box.agents, "--request", "w1"]);
+    expect(reconciled.code).toBe(0);
+    const settled = records(dir).at(-1);
+    expect(settled).toMatchObject({ kind: "settled", request: "w1", how: "abandoned", stage: "search", attempt: 1, workspace: id, run });
+    const report = JSON.parse(cmd(["run", "show", "--id", id, "--agents-dir", box.agents, "--json"]).out);
+    expect(report.stages.find((s: Record<string, any>) => s.stage === "search").attempts.map((a: Record<string, any>) => [a.attempt, a.request, a.state])).toEqual([[1, "w1", "settled"], [2, "w2", "settled"]]);
+  });
+
+  test("old and new side by side: a task of the old layout keeps its files and its records as they were", () => {
+    const box = sandbox();
+    // The real shape of a workspace of the old runner.
+    const legacy = "01JZX8DRT2";
+    mkdirSync(join(box.agents, legacy));
+    const modern = workspaceWithRun(box, "a workspace of the new layout", ["2b3c4d5e"], ["cccccccc"]);
+    expect(opened(box, legacy, null).code).toBe(0);
+    expect(opened(box, modern.id, modern.run).code).toBe(0);
+    const oldDir = join(box.agents, legacy);
+    expect(records(oldDir)[0]).toMatchObject({ kind: "task-opened", workspace: legacy, run: "", stage: "", attempt: 0 });
+    const search = cmd(["task", "ask", "--id", legacy, "--agents-dir", box.agents, "--request", "s1", "--kind", "search", "--question", "q", "--target", "x", "--estimate-ms", "1000", "--estimate-tokens", "500", "--", "sh", "-c", "echo found"]);
+    expect(search.code).toBe(0);
+    expect(names(oldDir)).toEqual(["p2-task"]); // no stages, no runs: nothing of the new layout is written
+    for (const record of records(oldDir).slice(1)) expect(record).toMatchObject({ workspace: legacy, run: "", stage: "", attempt: 0 });
+    // A job of a model in a task of the old layout needs a folder for its private files, as before.
+    const noFolder = job(box, legacy, null, "j1", {});
+    expect([noFolder.code, noFolder.all]).toEqual([2, expect.stringContaining("a job in a task of the old layout needs one")]);
+    expect(names(oldDir)).toEqual(["p2-task"]);
+    const withFolder = job(box, legacy, null, "j1", { more: ["--out", join(box.folder, "private-j1")] });
+    expect([withFolder.code, withFolder.all]).toEqual([0, expect.not.stringContaining("adw-")]);
+    expect(records(oldDir).at(-2)).toMatchObject({ kind: "reserved", request: "j1", provider: "codex", stage: "", attempt: 0 });
+    // A record written before these were kept reads as before; one that cannot be read is refused.
+    for (const name of names(join(oldDir, "p2-task", "ledger"))) {
+      const file = join(oldDir, "p2-task", "ledger", name);
+      const { workspace, run, stage, attempt, ...older } = json(file);
+      writeFileSync(file, JSON.stringify(older) + "\n");
+    }
+    expect(cmd(["task", "status", "--id", legacy, "--agents-dir", box.agents]).out).toContain("2 requests");
+    expect(cmd(["task", "status", "--id", legacy, "--agents-dir", box.agents, "--json"]).out).toContain(`"run": ""`);
+    const last = join(oldDir, "p2-task", "ledger", names(join(oldDir, "p2-task", "ledger")).at(-1) as string);
+    const good = json(last);
+    writeFileSync(last, JSON.stringify({ ...good, attempt: "1" }) + "\n");
+    expect(cmd(["task", "status", "--id", legacy, "--agents-dir", box.agents]).all).toContain("field `attempt`");
+    // The report of a run refuses a ledger that cannot be read, and says which record.
+    const dir = runPath(box, modern.id, modern.run);
+    writeFileSync(join(dir, "p2-task", "ledger", "00000000"), "{\n");
+    const report = cmd(["run", "show", "--id", modern.id, "--agents-dir", box.agents]);
+    expect([report.code, report.all]).toEqual([1, expect.stringContaining("ledger/00000000)")]); // the file is named
+    // The gate stage refuses an id a path cannot be made of.
+    expect(cmd(["status", "--id", "../../etc", "--agents-dir", box.agents]).all).toContain("is not a name a workspace can have");
   });
 });

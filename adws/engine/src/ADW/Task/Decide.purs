@@ -56,6 +56,10 @@ type Request =
   , provider :: String
   , model :: String
   , note :: String -- why the request goes to that provider and that model (a job of `task job`): kept in the note of its reservation
+  -- Where the execution belongs in a run of a workspace of the new layout (checkpoint 4):
+  -- the stage it is an attempt of, and the number of that attempt once it is taken.
+  , stage :: String
+  , attempt :: Int
   , findings :: String
   , remaining :: String
   , proposal :: String
