@@ -39,12 +39,13 @@ import Effect.Unsafe (unsafePerformEffect)
 import Node.Process (setExitCode)
 
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
-import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, flowOf, knownChecks, plan, promptText, recipes, recipeOf, scopeOf)
+import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs)
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
+import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
 import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, writePrivateExclusive)
-import ADW.Json (decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, stringify)
+import ADW.Json (decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
 import ADW.Ledger (releaseLock, syncRun, takeLock, withLock)
 import ADW.Route (Role(..))
@@ -70,6 +71,9 @@ usage =
     <> "                       --criterion \"<id>: <the criterion>\" (one or more) and --check-final \"<command>\"\n"
     <> "  --repo <folder>      the source checkout the worktree is made from (default: this folder; it is read, never written)\n"
     <> "  --base <rev>         the commit the worktree starts from (default HEAD): a full id, a short id, a branch\n"
+    <> "  --docs               after the steps, the documentation of what the run changed: an impact is read, the\n"
+    <> "                       documentation is written, and only documents may differ from the verified candidate;\n"
+    <> "                       needs --check-docs \"<command>\" (its validation, once)\n"
     <> "  Exit: 0 done, 1 a step failed, 2 refused, 3 stopped, 4 denied by the task controls, 6 held."
 
 -- -- -- arguments
@@ -105,7 +109,7 @@ valueFlags =
   , "--heavy-lock"
   ]
     <> map (\n -> "--check-" <> n) (nub (concatMap checkNames recipes))
-    <> [ "--check-final" ] -- the final checks of a graded run
+    <> [ "--check-final", "--check-docs" ] -- the final checks of a graded run; the validation of its documentation
 
 -- The flags without a value are taken out here (`--shadow`, `--retry`): the reader of
 -- flags knows `--json` only.
@@ -114,10 +118,11 @@ type Given =
   , shadow :: Boolean
   , retry :: Boolean
   , graded :: Boolean
+  , docs :: Boolean
   }
 
 takeFlags :: Array String -> Given
-takeFlags = go { words: [], shadow: false, retry: false, graded: false }
+takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: false }
   where
   go g rest = case uncons rest of
     Nothing -> g
@@ -128,6 +133,7 @@ takeFlags = go { words: [], shadow: false, retry: false, graded: false }
         if head == "--shadow" then go g { shadow = true } tail
         else if head == "--retry" then go g { retry = true } tail
         else if head == "--graded" then go g { graded = true } tail
+        else if head == "--docs" then go g { docs = true } tail
         else go g { words = g.words <> [ head ] } tail
 
 -- The value of a flag, or its default.
@@ -227,8 +233,8 @@ flow words' = case uncons words' of
                     <> "To preview another recipe for that workspace, leave `--id` out; to run it there, `flow start --id … --recipe …`."
                 )
             else if isJust (givenOrNothing (f "id" "" flags)) then withRun flags (shadowRun flags)
-            else previewOf flags g.graded
-          "start" -> startOf flags g.shadow g.graded
+            else previewOf flags g.graded g.docs
+          "start" -> startOf flags g.shadow g.graded g.docs
           "resume" -> withRun flags (resumeWith flags g.retry)
           "status" -> withRun flags (statusOf flags)
           other -> refuseWith "adw-flow" ("unknown flow command `" <> other <> "`")
@@ -236,8 +242,8 @@ flow words' = case uncons words' of
 -- -- -- the recipe and the flow from the flags
 
 -- The scope of the flags: what a preview checks. No commit is read.
-scopeFrom :: String -> Flags -> Boolean -> Either String Flow
-scopeFrom base flags graded = scopeOf
+scopeFrom :: String -> Flags -> Boolean -> Boolean -> Either String Flow
+scopeFrom base flags graded docs = scopeOf
   { recipe: f "recipe" "" flags
   , request: f "input" "" flags
   , spec: f "spec" "" flags
@@ -249,18 +255,20 @@ scopeFrom base flags graded = scopeOf
   , codex: f "codex" "codex" flags
   , glm: f "glm" "claude" flags
   , graded
+  , docs
   , criteria: valuesOf "--criterion" flags
   }
 
 -- The flow a command line describes, checked against a base commit: its scope, and every
 -- check of the recipe with its command.
-flowFrom :: String -> Flags -> Boolean -> Either String { recipe :: Recipe, flow :: Flow }
-flowFrom base flags graded = do
-  bare <- scopeFrom base flags graded
+flowFrom :: String -> Flags -> Boolean -> Boolean -> Either String { recipe :: Recipe, flow :: Flow }
+flowFrom base flags graded docs = do
+  bare <- scopeFrom base flags graded docs
   r <- recipeOf bare.recipe
-  -- A graded run has the final checks too, run once on the candidate that was accepted.
+  -- A graded run has the final checks too, run once on the candidate that was accepted;
+  -- a run that documents its change has their validation.
   let
-    names = checkNames r <> (if graded then [ "final" ] else [])
+    names = checkNames r <> extraChecks graded docs
 
   checks <- traverse (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" flags) }) names
   fl <- flowOf
@@ -275,6 +283,7 @@ flowFrom base flags graded = do
     , codex: bare.codex
     , glm: bare.glm
     , graded
+    , docs
     , criteria: valuesOf "--criterion" flags
     }
   pure { recipe: r, flow: fl }
@@ -297,11 +306,13 @@ kindName (Model Build _) = "a job of a model, role build (it writes)"
 kindName (Model Review _) = "a job of a model, role review (it reads only)"
 kindName (Check _) = "a check: a command of the operator, with a receipt"
 kindName (Loop _) = "the bounded loop of build, verify, review and correct (a graded run)"
+kindName DocsStep = "the documentation of what the run changed: an impact read, a documentation job, a validation (--docs)"
 
 asksOf :: StepKind -> String
 asksOf (Model _ text) = text
 asksOf (Check _) = ""
 asksOf (Loop _) = ""
+asksOf DocsStep = ""
 
 roleName :: Role -> String
 roleName Build = "build"
@@ -321,8 +332,8 @@ listRecipes = do
 
 -- The recipe as it would run: its steps, and the command of each check or that it lacks
 -- one. Nothing is read of a repository and nothing is written: a preview makes no run.
-previewOf :: Flags -> Boolean -> Effect Unit
-previewOf flags graded = orStop (previewOfFlags flags graded) \{ recipe: r, flow: fl } -> do
+previewOf :: Flags -> Boolean -> Boolean -> Effect Unit
+previewOf flags graded docs = orStop (previewOfFlags flags graded docs) \{ recipe: r, flow: fl } -> do
   let
     checks = fl.checks
 
@@ -335,6 +346,11 @@ previewOf flags graded = orStop (previewOfFlags flags graded) \{ recipe: r, flow
           <> (case commandGiven n of
               [] -> "  NO COMMAND GIVEN: --check-" <> n <> " \"<command>\""
               argv -> "  `" <> joinWith " " argv <> "`")
+      DocsStep ->
+        show i <> ". " <> s.name <> ": " <> kindName s.kind
+          <> (case commandGiven "docs" of
+              [] -> "  NO COMMAND GIVEN: --check-docs \"<command>\""
+              argv -> "  validation: `" <> joinWith " " argv <> "`")
       Loop n ->
         show i <> ". " <> s.name <> ": " <> kindName s.kind <> ", on the check `" <> n <> "`"
           <> (case commandGiven n of
@@ -345,6 +361,7 @@ previewOf flags graded = orStop (previewOfFlags flags graded) \{ recipe: r, flow
       filter (\n -> length (commandGiven n) == 0) (checkNames r)
         <> (if graded && length (valuesOf "--criterion" flags) == 0 then [ "--criterion (a graded run is held to at least one: --criterion \"<id>: <the criterion>\")" ] else [])
         <> (if graded && length (commandGiven "final") == 0 then [ "--check-final (the final checks of a graded run: --check-final \"<command>\")" ] else [])
+        <> (if docs && length (commandGiven "docs") == 0 then [ "--check-docs (the validation of the documentation: --check-docs \"<command>\")" ] else [])
 
     lines =
       [ "recipe `" <> r.name <> "`: "
@@ -371,22 +388,21 @@ previewOf flags graded = orStop (previewOfFlags flags graded) \{ recipe: r, flow
   where
   -- No commit is read here: the base is checked when a run starts. A check that has no
   -- command yet is shown, not refused: the preview says what a start would ask for.
-  previewOfFlags fs isGraded = do
-    bare <- scopeFrom "0000000000000000000000000000000000000000" fs isGraded
+  previewOfFlags fs isGraded hasDocs = do
+    bare <- scopeFrom "0000000000000000000000000000000000000000" fs isGraded hasDocs
     plain <- recipeOf bare.recipe
-    -- A graded run works the loop where the recipe has a check followed by a review.
-    r <- pure (if isGraded then L.withLoop plain else plain)
+    r <- pure (recipeFor isGraded hasDocs plain)
     checks <-
       traverse
         (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" fs) })
         -- A graded run has the final checks too.
-        (checkNames r <> (if isGraded then [ "final" ] else []))
+        (checkNames r <> extraChecks isGraded hasDocs)
     -- A command given for a check this recipe has not is refused, as a start refuses it.
     given <-
       traverse
         (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" fs) })
         (nub (concatMap checkNames recipes) <> [ "final" ])
-    _ <- knownChecks bare.graded bare.recipe (filter (\c -> length c.argv > 0) given)
+    _ <- knownChecks (extraChecks bare.graded bare.docs) bare.recipe (filter (\c -> length c.argv > 0) given)
     pure { recipe: r, flow: bare { checks = checks } }
 
 -- -- -- a run and its files
@@ -426,6 +442,16 @@ writePrompt ctx step n text = go 1
 privateOf :: Ctx -> String -> Int -> String
 privateOf ctx step n = attemptDir (stageDir ctx.agents ctx.workspace ctx.run step) n <> "/private"
 
+-- The recipe a run works, from what it was given: a graded run works the loop where its
+-- recipe has a check followed by a review; a run that documents its change has that step
+-- after all the others.
+recipeFor :: Boolean -> Boolean -> Recipe -> Recipe
+recipeFor graded docs r0 =
+  let
+    r1 = if graded then L.withLoop r0 else r0
+  in
+    if docs then withDocs r1 else r1
+
 -- The context of the run of a workspace: the run given, or the latest. A workspace of the
 -- old layout has no runs a flow works in.
 withRun :: Flags -> (Ctx -> Effect Unit) -> Effect Unit
@@ -464,7 +490,7 @@ readFlow ctx = do
       fl <- decodeFlow flText
       given <- recipeOf fl.recipe
       -- A graded run works the loop where its recipe has a check followed by a review.
-      r <- pure (if fl.graded then L.withLoop given else given)
+      r <- pure (recipeFor fl.graded fl.docs given)
       wt <- decodeWorktree wtText
       _ <-
         if wt.base == fl.base then Right unit
@@ -476,9 +502,9 @@ readFlow ctx = do
 
 -- -- -- start
 
-startOf :: Flags -> Boolean -> Boolean -> Effect Unit
-startOf flags shadow graded
-  | shadow = previewOf flags graded
+startOf :: Flags -> Boolean -> Boolean -> Boolean -> Effect Unit
+startOf flags shadow graded docs
+  | shadow = previewOf flags graded docs
   | otherwise = do
       let
         repoGiven = f "repo" "." flags
@@ -487,11 +513,11 @@ startOf flags shadow graded
       else do
         source <- realPath repoGiven
         orStopM (resolveBase source (f "base" "HEAD" flags)) \base ->
-          orStop (flowFrom base flags graded) \{ recipe: given, flow: fl } -> do
+          orStop (flowFrom base flags graded docs) \{ recipe: given, flow: fl } -> do
             -- The recipe the run is started with is the one every resume reads from its
             -- record: a graded run works the loop.
             let
-              recipe = if graded then L.withLoop given else given
+              recipe = recipeFor graded docs given
 
             -- A new run is opened here: its allowances are asked for before anything is made.
             orStop (if isJust (givenOrNothing (f "run" "" flags)) then Right unit else needAllowances flags) \_ -> do
@@ -620,7 +646,7 @@ drive ctx flags r fl wt retry = do
                   <> "` says what ends it (a recorded extension, an approval, a reconciliation); then `flow resume --id "
                   <> ctx.workspace <> " --run " <> ctx.run <> "`."
               ]
-          Nothing -> orStopM (readLoop ctx) \l -> case (plan r t (loopStateOf l)).current of
+          Nothing -> orStopM (readLoop ctx) \l -> orStopM (readDocs ctx) \d -> case (plan r t { loop: loopStateOf l, docs: docsStateOf d }).current of
             Nothing -> doneOf ctx flags r fl wt
             Just s
               | s.state == "pending" || s.state == "open" -> runStep t s (if s.state == "open" then s.attempts else s.attempts + 1)
@@ -650,6 +676,7 @@ drive ctx flags r fl wt retry = do
           log (joinWith "\n" out.said)
           afterStep step
       Loop name -> runLoop ctx flags r fl wt name (afterStep step)
+      DocsStep -> runDocs ctx flags r fl wt (afterStep step)
 
   afterStep step = orStopM (readLedger ctx) \t2 -> do
     keepAnswer ctx step t2
@@ -679,6 +706,7 @@ requestOf flags r step n =
       Model _ _ -> "delegate"
       Check _ -> "check"
       Loop _ -> "check"
+      DocsStep -> "check"
   , -- Distinct by its attempt: the ledger refuses an assignment given before.
     question: step.title <> " (attempt " <> show n <> ")"
   , target: ""
@@ -696,14 +724,17 @@ requestOf flags r step n =
       Model _ _ -> fi "estimate-ms" 1200000 flags
       Check _ -> 600000
       Loop _ -> 600000
+      DocsStep -> 600000
   , estimateTokens: case step.kind of
       Model _ _ -> fi "estimate-tokens" 100000 flags
       Check _ -> 1
       Loop _ -> 1
+      DocsStep -> 1
   , role: case step.kind of
       Model role _ -> roleName role
       Check _ -> "check"
       Loop _ -> "check"
+      DocsStep -> "check"
   , provider: ""
   , model: ""
   , note: ""
@@ -743,7 +774,7 @@ latestOf t name = last (filter (\a -> Str.take (Str.length name + 1) a.request =
 beforeOf :: Ctx -> Recipe -> Task -> Effect (Array { step :: String, attempt :: Int, answer :: String })
 beforeOf ctx r t = sequence (map one (filter endedWell r.steps))
   where
-  endedWell s = case s.kind, find (\x -> x.name == s.name) (plan r t "").steps of
+  endedWell s = case s.kind, find (\x -> x.name == s.name) (plan r t { loop: "", docs: "" }).steps of
     Model _ _, Just st -> st.state == "ok"
     _, _ -> false
 
@@ -766,6 +797,7 @@ keepAnswer :: Ctx -> Step -> Task -> Effect Unit
 keepAnswer ctx step t = case step.kind of
   Check _ -> pure unit
   Loop _ -> pure unit
+  DocsStep -> pure unit
   Model _ _ -> case latestOf t step.name of
     Just a
       | a.state == "settled" && a.exitCode == 0 -> keepAnswerIn (privateOf ctx step.name a.attempt)
@@ -838,6 +870,21 @@ blockedOf :: Ctx -> Recipe -> StepState -> L.Loop -> Effect Unit
 blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
   Nothing -> stop 3 [ "adw-flow: the step `" <> s.name <> "` is not a step of the recipe `" <> r.name <> "`" ]
   Just step -> case step.kind of
+    -- The documentation is over: what ended it is on record, and `--retry` does not open it again.
+    DocsStep -> orStopM (readDocs ctx) \d -> case d.phase of
+      D.Over state rule ->
+        stop 1
+          [ "the flow `" <> r.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED at step "
+              <> show (positionOf r s.name) <> " of " <> show (length r.steps) <> ": the documentation is over, "
+              <> (if state == "failed" then "FAILED" else "BLOCKED")
+              <> " ("
+              <> rule
+              <> "): "
+              <> D.ruleSaid rule
+          , "The documentation step is not opened again by `--retry`: another try is a new run (`flow start --id " <> ctx.workspace
+              <> " …`), and that is a decision. The candidate that was verified is kept as it was."
+          ]
+      _ -> stop 3 [ "adw-flow: the documentation stands in the middle: `flow resume` goes on from its journal" ]
     -- The loop is over: what ended it is on record, and `--retry` does not open it again.
     Loop _ -> case l.phase of
       L.Over state rule ->
@@ -868,6 +915,7 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
             Check _ -> "what the check printed is in " <> ctx.dir <> "/receipts/" <> s.request <> ".log"
             Model _ _ -> "the private files of the job are under " <> attemptDir (stageDir ctx.agents ctx.workspace ctx.run s.name) 1
             Loop _ -> ""
+            DocsStep -> ""
 
         canRetry = not refused && s.attempts < attemptCap
 
@@ -908,7 +956,7 @@ shadowRun flags ctx = orStopM (readFlow ctx) \kept -> orStopM (readLedger ctx) \
   where
   go r fl wt t steps = case uncons steps of
     Nothing -> pure unit
-    Just { head: step, tail } -> orStopM (readLoop ctx) \l -> case find (\x -> x.name == step.name) (plan r t (loopStateOf l)).steps of
+    Just { head: step, tail } -> orStopM (readLoop ctx) \l -> orStopM (readDocs ctx) \d -> case find (\x -> x.name == step.name) (plan r t { loop: loopStateOf l, docs: docsStateOf d }).steps of
       Just st
         | st.state == "ok" -> do
             log ("`" <> step.name <> "`: ended well already (" <> st.request <> ")")
@@ -920,6 +968,11 @@ shadowRun flags ctx = orStopM (readFlow ctx) \kept -> orStopM (readLedger ctx) \
               + fromMaybe 0 (map (_.attempts) st)
           log (stepLine r (fromMaybe blankState st) n <> ": a job of a model, role " <> roleName role <> " — the decision only")
           Job.job ctx (requestOf flags r step n) (argsOf flags fl wt role (promptFile ctx step.name n 1)) true
+            (go r fl wt t tail)
+        DocsStep -> do
+          log "`docs`: the documentation of the change — the impact is read; the decision only"
+          Job.job ctx (loopRequest flags fl "impact" "impact.1" "delegate" "the impact of the change on the documentation" Review)
+            (argsOf flags fl wt Review (promptFile ctx "impact" 1 1)) true
             (go r fl wt t tail)
         Loop _ -> do
           log "`loop`: the bounded loop, on the check of its first round — the decision only"
@@ -944,11 +997,14 @@ statusOf :: Flags -> Ctx -> Effect Unit
 statusOf flags ctx =
   orStopM (readFlow ctx) \kept ->
     orStopM (readLedger ctx) \t ->
-      orStopM (readLoop ctx) \l -> do
+      orStopM (readLoop ctx) \l ->
+        orStopM (readDocs ctx) \dd -> do
         let
           loopState = loopStateOf l
 
-          p = plan kept.recipe t loopState
+          p = plan kept.recipe t { loop: loopState, docs: docsState }
+
+          docsState = docsStateOf dd
 
           state
             | isJust t.held = "held"
@@ -977,7 +1033,17 @@ statusOf flags ctx =
                 <> [ "rounds reviewed: " <> show (length l.scores) <> "; scores: " <> scoresText l
                       <> "; the candidate last pinned: " <> Str.take 12 l.candidate
                   ]
-        if on "--json" flags then log (jsonOf ctx kept state t p l)
+
+          -- A run that documents its change says where that stands.
+          docsLines = case kept.flow.docs, docsState of
+            false, _ -> []
+            _, "" -> [ "the documentation: not begun" ]
+            _, _ ->
+              [ "the documentation: " <> docsSaid dd
+              , "documents named: " <> (if length dd.documents == 0 then "none" else joinWith ", " dd.documents)
+                  <> "; an ADR " <> (if dd.adr then "proposed" else "not proposed")
+              ]
+        if on "--json" flags then log (jsonOf ctx kept state t p l dd)
           else
             log
               ( joinWith "\n"
@@ -989,6 +1055,7 @@ statusOf flags ctx =
                     ]
                       <> mapWithIndex (\i s -> statusLine kept.recipe t (i + 1) s) p.steps
                       <> loopLines
+                      <> docsLines
                   )
               )
         setExitCode 0
@@ -1001,7 +1068,8 @@ statusLine r t i s = case find (\x -> x.name == s.name) r.steps, latestOf t s.na
       <> (case step.kind of
           Model _ _ -> "  its result: " <> (if a.used == "" then "outcome not recorded" else a.used)
           Check _ -> ""
-          Loop _ -> "")
+          Loop _ -> ""
+          DocsStep -> "")
   _, _ -> show i <> ". " <> s.name <> "  " <> s.state
 
 -- What a reservation used, as far as anybody reported it.
@@ -1014,8 +1082,8 @@ usageOf a =
     <> (if a.credits < 0.0 then "cost unknown" else "cost " <> show a.credits)
 
 -- The status as JSON (version 1).
-jsonOf :: Ctx -> Kept -> String -> Task -> { steps :: Array StepState, current :: Maybe StepState } -> L.Loop -> String
-jsonOf ctx kept state t p l = stringify (enc fields)
+jsonOf :: Ctx -> Kept -> String -> Task -> { steps :: Array StepState, current :: Maybe StepState } -> L.Loop -> D.Docs -> String
+jsonOf ctx kept state t p l dd = stringify (enc fields)
   where
   fields =
     [ { k: "v", v: jInt 1 }
@@ -1027,6 +1095,7 @@ jsonOf ctx kept state t p l = stringify (enc fields)
     , { k: "base", v: jStr kept.flow.base }
     , { k: "worktree", v: enc [ { k: "path", v: jStr kept.worktree.path }, { k: "branch", v: jStr kept.worktree.branch }, { k: "source", v: jStr kept.worktree.source } ] }
     , { k: "loop", v: loopJson }
+    , { k: "docs", v: docsJson }
     , { k: "steps", v: jArr (mapWithIndex (\i s -> stepJson i s) p.steps) }
     ]
 
@@ -1046,13 +1115,31 @@ jsonOf ctx kept state t p l = stringify (enc fields)
             _ -> { k: "rule", v: jNull }
         ]
 
+  -- A run that documents its change: where that stands. Not asked for: null.
+  docsJson =
+    if not kept.flow.docs then jNull
+    else if dd.seqOf < 0 then enc [ { k: "state", v: jStr "not-begun" } ]
+    else
+      enc
+        [ { k: "state", v: jStr (docsStateOf dd) }
+        , { k: "next", v: jStr (D.phaseName dd.phase) }
+        , { k: "documents", v: jArr (map jStr dd.documents) }
+        , { k: "adrProposed", v: jBool dd.adr }
+        , { k: "candidateBefore", v: jStr dd.before }
+        , { k: "candidateWithDocs", v: jStr dd.after }
+        , case dd.phase of
+            D.Over _ rule -> { k: "rule", v: jStr rule }
+            _ -> { k: "rule", v: jNull }
+        ]
+
   stepJson i s = case kept.recipe.steps !! i, latestOf t s.name of
-    -- A loop has no request of its own: where it stands is under `loop`.
-    Just step, Nothing
-      | isLoop step.kind ->
+    -- A loop or the documentation has requests of its own: where it stands is under `loop`
+    -- or `docs`.
+    Just step, _
+      | isLoop step.kind || isDocs step.kind ->
           enc
             [ { k: "name", v: jStr s.name }
-            , { k: "kind", v: jStr "loop" }
+            , { k: "kind", v: jStr (if isLoop step.kind then "loop" else "docs") }
             , { k: "role", v: jStr "" }
             , { k: "state", v: jStr s.state }
             , { k: "attempts", v: jInt s.attempts }
@@ -1068,7 +1155,8 @@ jsonOf ctx kept state t p l = stringify (enc fields)
         , { k: "kind", v: jStr (case step.kind of
             Model _ _ -> "model"
             Check _ -> "check"
-            Loop _ -> "loop") }
+            Loop _ -> "loop"
+            DocsStep -> "docs") }
         , { k: "role", v: jStr (case step.kind of
             Model role _ -> roleName role
             _ -> "") }
@@ -1089,7 +1177,329 @@ jsonOf ctx kept state t p l = stringify (enc fields)
   isLoop (Loop _) = true
   isLoop _ = false
 
+  isDocs DocsStep = true
+  isDocs _ = false
+
+-- -- -- the documentation of what the run changed, after the others (ADW.Flow.Docs)
+
+docsFile :: Ctx -> String
+docsFile ctx = runDir ctx.agents ctx.workspace ctx.run <> "/docs.jsonl"
+
+readDocs :: Ctx -> Effect (Either String D.Docs)
+readDocs ctx = do
+  there <- pathExists (docsFile ctx)
+  if not there then pure (Right D.emptyDocs)
+  else do
+    text <- readText (docsFile ctx)
+    pure (traverse D.decodeEvent (filter (\x -> x /= "") (split (Pattern "\n") text)) >>= D.foldEvents)
+
+-- The state of the documentation as its journal ends: "" when there is no journal.
+docsStateOf :: D.Docs -> String
+docsStateOf d
+  | d.seqOf < 0 = ""
+  | otherwise = case d.phase of
+      D.Over state _ -> state
+      _ -> "in-progress"
+
+-- One event more, checked by the fold before anything is written, then appended.
+emitDocs :: Ctx -> D.Docs -> (D.Event -> D.Event) -> Effect (Either String D.Docs)
+emitDocs ctx d fill = do
+  now <- nowMs
+  let
+    e = (fill D.blankEvent) { seq = d.seqOf + 1, at = now }
+  case D.step d e of
+    Left why -> pure (Left ("the journal of the documentation cannot take event " <> show e.seq <> ": " <> why))
+    Right d' ->
+      if d.seqOf < 0 then do
+        made <- writePrivateExclusive (docsFile ctx) (D.encodeEvent e)
+        pure (if made then Right d' else Left ("the journal of the documentation is there already (" <> docsFile ctx <> ")"))
+      else do
+        appendLine (docsFile ctx) (D.encodeEvent e)
+        pure (Right d')
+
+impactInstruction :: String
+impactInstruction = "Say what the change of this run does to the documentation of the repository: which manuals, pages and the indexes that list them it makes wrong or incomplete, and whether it asks for an ADR. Read the change (`git status` and `git diff` from the commit the worktree started at) and the documents it touches. Do not change anything. Name only what you read and found wrong or incomplete: a document you did not read is not named."
+
+writeInstruction :: String
+writeInstruction = "Write the documentation the impact names: change the manuals, pages and indexes it names as it says, and write the ADR proposed as a proposal in the form of the ADRs of this repository, under `docs/adrs/`, with the next free number. Change nothing that is not a document: no code, no test, no configuration."
+
+-- The impact as it is given to the job that writes the documentation.
+impactText :: D.Impact -> String
+impactText im = joinWith "\n"
+  ( [ "## The impact of the change on the documentation" ]
+      <> map (\x -> "- `" <> x.path <> "`: " <> x.change) im.documents
+      <> ( if im.adr.proposed then
+            [ "- an ADR is proposed: " <> im.adr.title <> " — because " <> im.adr.because ]
+          else [ "- no ADR is proposed" ]
+        )
+      <> [ "", "Why: " <> im.because ]
+  )
+
+-- The prompt of a job of the step: what every step of the flow gets, then what the job asks.
+docsPrompt :: Ctx -> Recipe -> Flow -> Worktree -> String -> Role -> String -> String -> Effect (Either String String)
+docsPrompt ctx r fl wt stage role instruction more = do
+  tE <- readLedger ctx
+  case tE of
+    Left why -> pure (Left why)
+    Right t -> do
+      before <- beforeOf ctx r t
+      let
+        step = { name: stage, title: instruction, kind: Model role instruction }
+
+        framing =
+          { workspace: ctx.workspace, run: ctx.run, worktree: wt.path, branch: wt.branch }
+      pure (Right (promptText framing fl r step "after the steps of the run" before <> "\n\n" <> more))
+
+-- What the documentation is, for a reader.
+docsSaid :: D.Docs -> String
+docsSaid d = case d.phase of
+  D.Over state rule ->
+    (case state of
+        "verified" -> "VERIFIED"
+        "failed" -> "FAILED"
+        "none" -> "NO IMPACT"
+        _ -> "BLOCKED")
+      <> " (" <> rule <> "): " <> D.ruleSaid rule
+  _ -> "IN PROGRESS (next: " <> D.phaseName d.phase <> ")"
+
+-- Runs the documentation step from where its journal stands. Each phase waits for one
+-- request: launched when the ledger does not know it, looked up while it is open, read
+-- into an event when it settled. The candidate that was verified is kept as it was: the
+-- tree is read before and after each job (the reader of the impact is read-only), what
+-- the writing job changed is judged against the impact (the documents named, a new ADR
+-- when one was proposed, nothing else, and each of them), and the tree is read again
+-- after the validation.
+runDocs :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Effect Unit -> Effect Unit
+runDocs ctx flags r fl wt go = orStopM (readDocs ctx) \d0 -> do
+  log ("the documentation: " <> D.phaseName d0.phase)
+  pass d0
+  where
+  pass d = case d.phase of
+    D.Over state rule -> report d state rule Nothing
+    _ -> orStopM (readLedger ctx) \t ->
+      if isJust t.held then do
+        _ <- mirror ctx flags
+        stop 6
+          [ "the documentation in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD ("
+              <> fromMaybe "" (map (_.rule) t.held)
+              <> "): "
+              <> fromMaybe "" (map (_.reason) t.held)
+          , "nothing is launched past a hold; what ends it is on record, then `flow resume` goes on from the journal."
+          ]
+      else act d t
+
+  emitThen d kind fill next = do
+    -- The hook of the tests may stop BEFORE the event is written: its request settled and
+    -- the journal does not say so, as after a crash between the two.
+    beforeIt <- testStopBefore kind
+    if beforeIt then
+      stop 0
+        [ "STOPPED BY THE TEST HOOK before `" <> kind <> "` (its request settled; its event is not in the journal): `flow resume` goes on from the journal" ]
+    else orStopM (emitDocs ctx d fill) \d' -> do
+      _ <- mirror ctx flags
+      stopIt <- testStop kind
+      if stopIt then
+        stop 0
+          [ "STOPPED BY THE TEST HOOK after `" <> kind <> "` (event " <> show d'.seqOf <> " of the journal of the documentation): `flow resume` goes on from the journal" ]
+      else next d'
+
+  -- What the driver found: the end of the step, on record.
+  end d rule why = case d.phase of
+    D.Over _ _ -> report d "blocked" rule (Just why)
+    _ ->
+      emitThen d "over"
+        (\e -> e { kind = "over", state = "blocked", rule = rule, why = why })
+        (\d' -> report d' "blocked" rule (Just why))
+
+  -- The request the phase waits for: launched when the ledger does not know it or it is
+  -- open (a job is looked up by its own command, never launched twice), read when it
+  -- settled. A request the task controls refused ends the step.
+  withReq t d rule request launch settled = case findAttempt t request of
+    Just a
+      | a.state == "open" -> launch
+      | a.state /= "settled" -> end d rule ("the task controls refused the request `" <> request <> "`")
+      | otherwise -> settled a
+    Nothing -> launch
+
+  -- A job of the step: its prompt is written, then it goes through `task job`.
+  launchJob d stage role title promptE = orStopM promptE \prompt -> do
+    fileE <- writePrompt ctx stage 1 prompt
+    case fileE of
+      Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of the " <> stage <> " of the documentation: nothing was dispatched" ]
+      Just file -> do
+        log ("the documentation: a job of a model, " <> stage <> ", role " <> roleName role)
+        Job.job ctx (loopRequest flags fl stage (stage <> ".1") "delegate" title role) (argsOf flags fl wt role file) false (pass d)
+
+  act d t = case d.phase of
+    D.ReadImpact
+      | d.before == "" -> begin d
+      | otherwise ->
+          withReq t d "impact-failed" "impact.1"
+            (launchJob d "impact" Review "the impact of the change on the documentation"
+              (docsPrompt ctx r fl wt "impact" Review impactInstruction ("\n\n## The shape of your answer\n" <> D.impactFormat)))
+            (\a ->
+              if a.exitCode /= 0 then end d "impact-failed" ("the job that reads the impact ended with exit code " <> show a.exitCode)
+                else do
+                  text <- answerAt ctx "impact" a.attempt
+                  -- The reader is read-only: the tree is the same after it, or the step is over.
+                  same <- unchanged d "while the impact was read"
+                  if not same then pure unit
+                  else case D.parseImpact text of
+                      Left why -> end d "impact-invalid" ("the answer is not an impact that stands: " <> why)
+                      Right im ->
+                        emitThen d "impact"
+                          (\e -> e { kind = "impact", candidate = d.before, documents = map (_.path) im.documents, adr = im.adr.proposed })
+                          pass)
+    D.Write ->
+      withReq t d "docs-failed" "write.1"
+        (do
+          imE <- impactOf
+          case imE of
+            Left why -> end d "docs-failed" why
+            Right im -> launchJob d "write" Build "the documentation of the change" (docsPrompt ctx r fl wt "write" Build writeInstruction ("\n\n" <> impactText im)))
+        (\a ->
+          if a.exitCode /= 0 then end d "docs-failed" ("the job that writes the documentation ended with exit code " <> show a.exitCode)
+            else do
+              -- The tree with its documentation, read again; what differs from the tree the
+              -- step began from is judged: only the documents named, and a new ADR when one
+              -- was proposed, may differ; each named document must differ.
+              treeE <- candidateOf wt.path (loopIndex ctx)
+              case treeE of
+                Left why -> end d "docs-failed" why
+                Right tree
+                  | tree == d.before -> end d "docs-missing" ("nothing changed: the documents named did not change (" <> joinWith ", " d.documents <> ")")
+                  | otherwise -> do
+                      diffE <- gitIn wt.path [ "diff", "--name-status", "--no-renames", d.before, tree ]
+                      if diffE.code /= 0 then end d "docs-failed" ("the tree before the documentation and the tree after it cannot be compared (git ended with " <> show diffE.code <> ")")
+                        else case D.judge d.documents d.adr (D.changesOf (filter (\x -> x /= "") (split (Pattern "\n") diffE.out))) of
+                          v
+                            | length v.overreach > 0 ->
+                                end d "docs-overreach"
+                                  ( "what changed is not only the documents named and a new ADR: " <> joinWith ", " v.overreach
+                                      <> ". The verified candidate is kept"
+                                  )
+                            | length v.missing > 0 ->
+                                end d "docs-missing" ("documents the impact named that did not change: " <> joinWith ", " v.missing)
+                            | otherwise ->
+                                emitThen d "docs"
+                                  (\e -> e { kind = "docs", candidate = tree })
+                                  pass)
+    D.Check ->
+      withReq t d "docs-check-failed" "docs.1"
+        (do
+          ok <- launchCheckDocs
+          if ok then pass d else pure unit)
+        -- A check is read whatever its exit code is (the fold says verified, or failed),
+        -- and the tree is read again first: no stale success, as in the loop.
+        (\a -> do
+          same <- unchanged d "after the documentation was written"
+          if same then emitThen d "checked" (\e -> e { kind = "checked", exitCode = a.exitCode }) pass
+            else pure unit)
+    D.Over state rule -> report d state rule Nothing
+
+  -- The step begins: the tree as it stands is written once, and it is the tree that was
+  -- verified (a graded run) or the tree the run left (no candidate was verified: none is
+  -- claimed here either).
+  begin d = do
+    treeE <- candidateOf wt.path (loopIndex ctx)
+    case treeE of
+      Left why -> end d "impact-failed" why
+      Right tree -> do
+        verifiedE <- verifiedOf
+        case verifiedE of
+          Just verified
+            | verified /= tree ->
+                end d "candidate-changed"
+                  ( "the worktree is not the candidate that was verified (" <> Str.take 12 verified <> "): it is " <> Str.take 12 tree
+                      <> ". The documentation is written for what was verified, never for another tree."
+                  )
+          _ -> emitThen d "begin" (\e -> e { kind = "begin", candidate = tree }) pass
+
+  -- The tree now, read again: whether it is the one the step recorded (`d.after`, or
+  -- the one it began from). When it is not, the step is over, blocked, and false is
+  -- given back.
+  unchanged d when' = do
+    treeE <- candidateOf wt.path (loopIndex ctx)
+    let
+      recorded = if d.after == "" then d.before else d.after
+    case treeE of
+      Left why -> do
+        _ <- pure ("end d \"docs-failed\" why")
+        end d "candidate-changed" ("the worktree cannot be read " <> when' <> ": " <> why)
+        pure false
+      Right tree
+        | tree == recorded -> pure true
+        | otherwise -> do
+            _ <- pure unit
+            end d "candidate-changed"
+              ( "the worktree changed " <> when' <> " (" <> Str.take 12 recorded <> " recorded, " <> Str.take 12 tree
+                  <> " now): what was verified or written is not what is there"
+              )
+            pure false
+
+  -- The candidate the loop verified, when the run is graded and the loop verified one.
+  verifiedOf = do
+    lE <- readLoop ctx
+    pure
+      ( case lE of
+          Right l
+            | l.seqOf >= 0 && l.phase == L.Over "verified" "verified" -> Just l.candidate
+          _ -> Nothing
+      )
+
+  -- The validation of the documentation: the operator's command, once, in the worktree.
+  -- Only a request that settled goes on; a hold, a denial or a refusal ends the command.
+  launchCheckDocs = case commandOf fl "docs" of
+    [] -> do
+      stop 2 [ "adw-flow: the validation of the documentation has no command in the flow of this run" ]
+      pure false
+    argv -> do
+      log ("the documentation: the check `" <> joinWith " " argv <> "`")
+      out <- dispatch (ctx { childCwd = wt.path }) (loopRequest flags fl "docs" "docs.1" "check" "the validation of the documentation" Build) false argv
+      log (joinWith "\n" out.said)
+      if out.kind == "settled" || out.kind == "settled-before" then pure true
+          else do
+            _ <- mirror ctx flags
+            stop (if out.code == 0 then 3 else out.code)
+              [ ( if out.kind == "held" then "the documentation in run " <> ctx.run <> " is HELD: the request `"
+                    else "the documentation stops here: the request `"
+                )
+                  <> "docs.1` was not launched ("
+                  <> out.kind
+                  <> ")."
+              , "what ends it is on record; then `flow resume` goes on from the journal."
+              ]
+            pure false
+
+  -- The impact of the step, read again from the answer of its job.
+  impactOf = do
+    tE <- readLedger ctx
+    case tE of
+      Left why -> pure (Left why)
+      Right t -> case findAttempt t "impact.1" of
+        Nothing -> pure (Left "no impact of this run is settled")
+        Just a -> do
+          text <- answerAt ctx "impact" a.attempt
+          pure (D.parseImpact text)
+
+  report d _state _rule mwhy = do
+    log
+      ( "the documentation of the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is " <> docsSaid d
+          <> (case mwhy of
+              Just why -> " — " <> why
+              Nothing -> "")
+          <> "\n"
+          <> "documents named: "
+          <> (if length d.documents == 0 then "none" else joinWith ", " d.documents)
+          <> "; an ADR "
+          <> (if d.adr then "proposed" else "not proposed")
+          <> (if d.before == "" then "" else "; the candidate before the documentation " <> Str.take 12 d.before)
+          <> (if d.after == "" then "" else ", with its documentation " <> Str.take 12 d.after)
+      )
+    go
+
 -- -- -- the loop: build, verify, review and correct, bounded (ADW.Flow.Loop)
+
 
 loopFile :: Ctx -> String
 loopFile ctx = runDir ctx.agents ctx.workspace ctx.run <> "/loop.jsonl"

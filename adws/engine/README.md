@@ -103,6 +103,7 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Ledger.purs`, `src/ADW/Ledger/CLI.purs` | The committed record of runs in the convention of `agents/ledger/`: the records and their keys, the lock, the sync; `ledger sync|link|end|show|search`. |
 | `src/ADW/Flow.purs`, `src/ADW/Flow/Worktree.purs`, `src/ADW/Flow/CLI.purs` | The workflows of typed steps: the recipes and the plan computed from the ledger; the worktree of a run, made and verified; `flow recipes|preview|start|resume|status`. |
 | `src/ADW/Flow/Loop.purs` | The graded loop: the typed verdict and the plan of the coach, read strictly; the append-only journal of the loop and its fold; the rules that say what happens next. |
+| `src/ADW/Flow/Docs.purs` | The documentation step: the typed impact, the judge of what the writing changed, the append-only journal of the step and its fold. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
@@ -678,6 +679,44 @@ On a resume each phase looks at the ledger: a request that settled is read into 
 - The allowance of time has to cover the estimate of the final checks (`--final-estimate-ms`, half an hour by default), and the calls those of every round (four by round below the bar): a run opened without room is held where it runs out.
 - The criteria are pinned at the start; a change of scope is a new run. A `landing` record is never written by the flow.
 - One review a round: there is no second reviewer and no adjudication of an inconsistent verdict, the loop stops for the operator.
+
+## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in
+
+`--docs` on a start adds one step after all the others of a recipe (after the loop of a graded run). It needs `--check-docs "<command>"`: the validation of the documentation, the operator's command, run once.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents; W=0f0e0d0c
+bun $B flow preview --graded --docs --recipe patch --input "make the count start at one" --repo . \
+                    --criterion "C1: the count starts at one" --check-verify "bun test test/unit/count.test.ts" \
+                    --check-final "bun run typecheck" --check-docs "test -f docs/manual/count.md"
+bun $B flow start   --graded --docs --recipe patch --input "make the count start at one" --repo . --agents-dir $A --route glm-auto \
+                    --criterion "C1: the count starts at one" --check-verify "bun test test/unit/count.test.ts" \
+                    --check-final "bun run typecheck" --check-docs "test -f docs/manual/count.md" \
+                    --calls 30 --time-ms 7200000 --tokens 900000 --by coordinator
+bun $B flow status  --id $W --agents-dir $A            # says where the documentation stands
+```
+
+| In the step | Request | What holds it |
+|---|---|---|
+| The tree is written down | — (`begin`) | The tree as it stands when the step begins. In a graded run it must be the **candidate that was verified**: another tree is refused before anything is asked (`candidate-changed`). |
+| The impact is read | `impact.1`, a job of a model that **reads only** | ONE JSON object: the documents the change makes wrong or incomplete, with what changes in each; whether an ADR is proposed, its title and why; and why — or why **nothing** is touched. Read strictly: a path that is not a document, a document named twice or without its change, an ADR without a title: refused (`impact-invalid`). The tree is read again after the job, and must be the same — with an impact and without one. Nothing touched and no ADR: the step is over, **no impact** (`no-impact`). |
+| The documentation is written | `write.1`, a job of a model that writes | What differs from the tree the step began from is read with `git diff --name-status --no-renames` and **judged**: every document the impact named must have changed (`docs-missing` otherwise); nothing else may change but a **new** ADR under `docs/adrs/` when one was proposed (`docs-overreach` otherwise: a document not named, a document deleted, code, a test, a configuration, or code moved into `docs/`, which a rename would hide). The documents the job makes are stamped with the workspace, as every build's are. |
+| The documentation is validated | `docs.1`, the operator's command | Its receipt. The tree is read again first and must be the one the writing left: a worktree that changed is `candidate-changed`, never VERIFIED — also on a resume that finds the validation settled but never taken. Pass: **verified**. Fail: **failed** (`docs-check-failed`), not run again. |
+
+The impact the review gives is a proposal to write; the written documentation is checked by the machine against it and by the operator's command. The verified candidate is never replaced: its id stays in the journal of the loop, the tree with its documentation is its own in the journal of the step, and what differs is listed by the step.
+
+**The verdict-like answer of the impact** is ONE JSON object:
+
+```json
+{"impact":{"documents":[{"path":"docs/manual/count.md","change":"say the count starts at one"}],"adr":{"proposed":true,"title":"the count starts at one","because":"a reader has to know"},"because":"the manual still says zero"}}
+```
+
+| File of the run | What it holds |
+|---|---|
+| `docs.jsonl` | **Append-only**: `begin` (the tree), `impact`, `docs` (the tree with its documentation), `checked`, `over`. Where the step stands is **computed** by folding it. |
+| the attempts of `impact`, `write`, `docs` | The prompts, the answers and the receipt, private. |
+
+**Limits.** An impact is read, not checked for truth: whether a document was missed is for the operator. The judge knows a document by its path (`docs/`, or Markdown, Texinfo or a compiled manual by its end); a manual elsewhere is a path to name in the impact. Indexes are documents like the others: the impact has to name them, and each named one has to change. One impact, one writing: a writing job that fails ends the step, and `--retry` does not open it again. Nothing is committed by the step.
 
 ## Not in phases 1 and 2
 

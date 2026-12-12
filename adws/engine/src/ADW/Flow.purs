@@ -18,6 +18,7 @@ module ADW.Flow
   , Step
   , Recipe
   , Check
+  , withDocs
   , Criterion
   , parseCriterion
   , Flow
@@ -28,6 +29,7 @@ module ADW.Flow
   , recipes
   , recipeOf
   , checkNames
+  , extraChecks
   , scopeOf
   , flowOf
   , knownChecks
@@ -61,6 +63,7 @@ data StepKind
   = Model Role String -- a job of a model: its role (build writes, review reads), and what the step asks
   | Check String -- a controlled command the operator gives for the name (`--check-<name> "<argv>"`)
   | Loop String -- the bounded loop of build, verify, review and correct (ADW.Flow.Loop), on the check of the name
+  | DocsStep -- the documentation of what the run changed, after the others (ADW.Flow.Docs)
 
 type Step =
   { name :: String -- the stage of the run the step is an attempt of, and the first part of its request ids
@@ -118,6 +121,7 @@ type Flow =
   , glm :: String -- the executable that is the Claude CLI for GLM: the same
   , graded :: Boolean -- whether the run is graded: the bounded loop of build, verify, review and correct (ADW.Flow.Loop)
   , criteria :: Array Criterion -- what a graded run is held to; empty when it is not graded
+  , docs :: Boolean -- whether the documentation of the change is made after the others (`--docs`)
   }
 
 -- What a prompt of a step needs to know of where the run works.
@@ -127,6 +131,11 @@ type Framing =
   , worktree :: String
   , branch :: String
   }
+
+-- The recipe with its documentation step: one step more, after all the others.
+-- Its name is `document`: the recipe `docs` has a step named `docs` already.
+withDocs :: Recipe -> Recipe
+withDocs r = r { steps = r.steps <> [ { name: "document", title: "the documentation of what the run changed", kind: DocsStep } ] }
 
 -- -- -- the recipes
 
@@ -236,6 +245,7 @@ checkNames r = map only (filter (\s -> isCheck s.kind) r.steps)
   only s = case s.kind of
     Check n -> n
     Loop n -> n
+    DocsStep -> ""
     _ -> ""
 
 -- -- -- the flow of a run, checked, to and from its file
@@ -254,12 +264,12 @@ isIssue text =
 -- the recipe is known, the request is said, the issues are numbers, a command given
 -- belongs to a check of the recipe (a command nobody asked for is not kept), the base is
 -- the full id of a commit, and the route is one the job knows.
-scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, criteria :: Array String } -> Either String Flow
+scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String } -> Either String Flow
 scopeOf given = do
   _ <- recipeOf given.recipe
   _ <- if trim given.request == "" then Left "no --input <text>: what the work is" else Right unit
   _ <- if isHexOf 40 given.base then Right unit else Left ("the base is not the full id of a commit: `" <> given.base <> "`")
-  _ <- knownChecks given.graded given.recipe given.checks
+  _ <- knownChecks (extraChecks given.graded given.docs) given.recipe given.checks
   criteria <- traverse parseCriterion given.criteria
   _ <- if length (nub (map (_.id) criteria)) == length criteria then Right unit else Left "a criterion is given twice under one id"
   _ <- traverse
@@ -281,21 +291,26 @@ scopeOf given = do
     , glm: given.glm
     , graded: given.graded
     , criteria
+    , docs: given.docs
     }
+-- The checks a run has beside those of its recipe: a graded run has the final checks; a
+-- run that documents its change has their validation.
+extraChecks :: Boolean -> Boolean -> Array String
+extraChecks graded docs = (if graded then [ "final" ] else []) <> (if docs then [ "docs" ] else [])
+
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
--- A graded run has one more, the final checks.
-knownChecks :: Boolean -> String -> Array Check -> Either String Unit
-knownChecks graded recipe cs = case recipeOf recipe of
+knownChecks :: Array String -> String -> Array Check -> Either String Unit
+knownChecks extra recipe cs = case recipeOf recipe of
   Left _ -> Right unit -- said by the recipe itself
   Right r -> traverse_ (one r) cs
   where
   one r c =
-    if elem c.name (checkNames r) || (graded && c.name == "final") then Right unit
+    if elem c.name (checkNames r) || elem c.name extra then Right unit
     else Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
 
 -- The record of a flow a run is started with: its scope, and every check of the recipe
 -- with its command.
-flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, criteria :: Array String } -> Either String Flow
+flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String } -> Either String Flow
 flowOf given = do
   fl <- scopeOf given
   r <- recipeOf fl.recipe
@@ -304,6 +319,9 @@ flowOf given = do
   _ <- absolute "codex" given.codex
   _ <- absolute "glm" given.glm
   _ <- traverse (hasCommand r) (checkNames r)
+  _ <-
+    if not fl.docs || isJust (find (\c -> c.name == "docs" && length c.argv > 0) given.checks) then Right unit
+    else Left "a run with --docs validates its documentation: --check-docs \"<command>\" (run once, on the documentation)"
   -- A graded run is held to at least one criterion, and its final checks have a command.
   _ <-
     if not fl.graded || length fl.criteria > 0 then Right unit
@@ -339,6 +357,7 @@ encodeFlow fl = stringify
       , { k: "codex", v: jStr fl.codex }
       , { k: "glm", v: jStr fl.glm }
       , { k: "graded", v: jBool fl.graded }
+      , { k: "docs", v: jBool fl.docs }
       , { k: "criteria", v: jArr (map (\c -> enc [ { k: "id", v: jStr c.id }, { k: "text", v: jStr c.text } ]) fl.criteria) }
       ]
   ) <> "\n"
@@ -362,9 +381,10 @@ decodeFlow text = do
   codex <- decStr "codex" o
   glm <- decStr "glm" o
   graded <- decBool "graded" o
+  docs <- decBool "docs" o
   criteriaJs <- note "field `criteria`: missing, or not an array" (lookup "criteria" o >>= toArray)
   criteriaTexts <- traverse criterionText criteriaJs
-  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, criteria: criteriaTexts }
+  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts }
   where
   criterionText j = do
     c <- parse (compact j) >>= decObj "a criterion"
@@ -398,10 +418,11 @@ type Plan =
   , current :: Maybe StepState -- the first step that did not end well: where the run stands
   }
 
--- `loop`: the state of the loop of the recipe as its journal ends ("" when there is no
--- journal yet): verified, failed, blocked, or in-progress.
-plan :: Recipe -> Task -> String -> Plan
-plan r t loop = { steps, current: find (\s -> s.state /= "ok") steps }
+-- `loop` and `docs`: the states of the loop and of the documentation of the recipe as
+-- their journals end ("" when there is no journal yet): verified, failed, blocked, none,
+-- or in-progress.
+plan :: Recipe -> Task -> { loop :: String, docs :: String } -> Plan
+plan r t journals = { steps, current: find (\s -> s.state /= "ok") steps }
   where
   steps = map one r.steps
 
@@ -412,7 +433,16 @@ plan r t loop = { steps, current: find (\s -> s.state /= "ok") steps }
       lastA = last mine
 
       -- A loop has no request of its own: its state is that of its journal.
-      loopState = case loop of
+      loopState = case journals.loop of
+        "verified" -> "ok"
+        "failed" -> "failed"
+        "blocked" -> "failed"
+        "" -> "pending"
+        _ -> "open"
+
+      -- The documentation step has requests of its own; its state is that of its journal.
+      docsState = case journals.docs of
+        "none" -> "ok"
         "verified" -> "ok"
         "failed" -> "failed"
         "blocked" -> "failed"
@@ -421,6 +451,7 @@ plan r t loop = { steps, current: find (\s -> s.state /= "ok") steps }
 
       state = case s.kind of
         Loop _ -> loopState
+        DocsStep -> docsState
         _ ->
           case lastA of
             Nothing -> "pending"
@@ -503,6 +534,7 @@ promptText fr fl r s said before = joinWith "\n"
              Model Review _ -> "- Change nothing: not a file, not a commit. Your final answer is what this step gives."
              Check _ -> "- Give your result as your final answer."
              Loop _ -> ""
+             DocsStep -> ""
          , "- Read narrowly first: what the request names, then what that calls. Read the whole repository only when you say why."
          , "- Stop when the step is done, or when you cannot do it: say which, and why."
          ]
@@ -512,3 +544,4 @@ promptText fr fl r s said before = joinWith "\n"
     Model _ text -> text
     Check _ -> ""
     Loop _ -> ""
+    DocsStep -> ""
