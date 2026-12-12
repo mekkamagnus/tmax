@@ -89,13 +89,14 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `fixtures/issue-452.report.txt` | The report of that record. |
 | `src/ADW/Gate/*.purs` | The gate stage: journal, plan, check, controller, CLI. |
 | `src/ADW/Host.js`, `src/ADW/Host.purs` | The host primitives of the gate stage: the only foreign code. |
-| `fixtures/gate/*.sh` | Harmless stand-ins for a gate. |
+| `fixtures/gate/*.sh` | Harmless stand-ins for a gate; one reports tokens as a model command would. |
+| `src/ADW/Task/*.purs` | The task controls: ledger, decision, dispatch, commands. |
 
-The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage has one file of foreign code (`src/ADW/Host.js`).
+The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
 ## The gate stage (RFC-056, phase 2) — opt-in
 
-`bundle/adw-gate.js` runs one local command as a supervised child of a workspace. Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
+`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
 
 ```sh
 B=adws/engine/bundle/adw-gate.js; A=agents   # the folder of the workspaces (default: agents)
@@ -149,8 +150,79 @@ The scenarios print their time. They use `fixtures/gate/*.sh` (a stand-in that p
 - A dead owner is known by its pid being gone. A pid reused by another process reads as alive: the lease is then refused, never taken twice.
 - A child that outlives the stage deadline is not killed: the stage is held and says so.
 - `--wait` polls every 50 ms.
-- No budget, no token or time allowance, no enforcement: see below.
+- No budget of its own: the allowances are those of the task controls below. No enforcement.
+
+## The task controls (RFC-056 §4.1 and §5) — opt-in
+
+`task` commands of `bundle/adw-gate.js` are the dispatch boundary of a task's investigation: a request becomes a child only after its reservation is a record of the task's ledger. The decision is `ADW.Task.Decide`; the ledger and its fold are `ADW.Task.Ledger`; `ADW.Task.Run` executes. Nothing under `adws/*.ts` calls it, and nothing is enforced in production: a worker that does not go through `task ask` is not seen at all.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents
+bun $B task open   --id t1 --agents-dir $A --calls 8 --time-ms 1800000 --tokens 200000 --by user
+# A targeted search: the first action.
+bun $B task ask    --id t1 --agents-dir $A --request s1 --kind search --question "where is the lease taken" \
+     --target adws/engine/src/ADW/Gate/Run.purs --estimate-ms 60000 -- sh -c 'rg -n acquire adws/engine/src/ADW/Gate'
+# A broad read: only after a search of this task that ended, and with the reason.
+bun $B task ask    --id t1 --agents-dir $A --request r1 --kind read --question "who takes the lease" --target adws/engine/src \
+     --after s1 --why-broad "the search found the file; its callers are in 40 files" --estimate-ms 120000 -- sh -c 'cat adws/engine/src/ADW/Gate/*.purs'
+# A delegation: five things, or it is refused; the same assignment twice is refused.
+bun $B task ask    --id t1 --agents-dir $A --request d1 --kind delegate --question "who retires a stale lease" \
+     --reason "the callers are spread over 40 files" --scope adws/engine/src --expect "a list of callers" \
+     --stop "after the list, or five minutes" --estimate-ms 300000 -- sh tools/investigate.sh
+bun $B task outcome --id t1 --agents-dir $A --request d1 --used used
+# New tooling: the existing option is named; a new tool waits for the coordinator's approval of that gap.
+bun $B task ask    --id t1 --agents-dir $A --request x1 --kind tool --checked "bun build --target=bun on the entry: works for one entry only" \
+     --new-tool --estimate-ms 60000 -- sh tools/new-bundler.sh            # held, nothing launched
+bun $B task approve --id t1 --agents-dir $A --request x1 --gap "bun build --target=bun on the entry: works for one entry only" --by coordinator
+bun $B task ask    --id t1 --agents-dir $A --request x1 --kind tool --checked "bun build --target=bun on the entry: works for one entry only" \
+     --new-tool --estimate-ms 60000 -- sh tools/new-bundler.sh            # allowed
+bun $B task status --id t1 --agents-dir $A [--json]
+bun $B task shadow --id t1 --agents-dir $A --request s9 --kind search …   # the decision only: no record, no launch
+# At the limit: the hold is a checkpoint; only a recorded, bounded extension resumes.
+bun $B task extend --id t1 --agents-dir $A --by user --calls 4 --time-ms 900000 --reason "four callers remain"
+```
+
+Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usage, a ledger that cannot stand), `4` denied, `6` held.
+
+| Rule | What it asks |
+|---|---|
+| `search-needs-a-target` | A search names its question and where it looks. |
+| `broad-read-follows-a-search`, `broad-read-needs-a-reason` | A broad read names a search of this task that settled, and says why it is broad. It is never a first action. |
+| `delegation-needs-a-justification`, `duplicate-assignment` | A delegation names a question, why the worker cannot answer it, a bounded scope, an expected result and a stop condition. A question assigned before is refused; `task outcome` records whether the result was used, unused or unknown. |
+| `tooling-needs-a-check`, `tooling-approval` | A tool names the existing option tried. A new tool is held until the coordinator approves that gap; an approval of another gap approves nothing, and the ledger refuses the reservation itself. |
+| `limit-calls`, `limit-time`, `limit-tokens` | Each request reserves one call, an estimate of time and, where the task has a token allowance, an estimate of tokens. At the limit the request is not launched and the hold is written with the spend, the findings, the remaining question and the smallest proposed extension. |
+| `warned` | At 80 per cent of an allowance, once for calls, time and tokens each. |
+
+**How the reservation is atomic.** The ledger is `agents/<id>/p2-task/ledger/`: one record a file, named by its number and made by an exclusive create (the file appears complete or not at all). Eight workers may read the same ledger and all find room: one takes the number, each other reads again and decides again from what is on disk now. So the first reading never reserves.
+
+**How usage is settled.** The child writes a receipt when it ends: the time it took, its exit code, and the tokens it reported in the file `ADW_TASK_USAGE` names. Time is settled at what the command took.
+
+- Tokens the provider does not report are **unknown**, never zero: with a token allowance the reserved tokens stay charged until `task report` replaces them, and the status shows the attempt as not reported.
+- A report is counted once, over a usage nothing counted before. A report over a usage a receipt carried is not counted again (`reportsNotCounted`), and a parent reporting a child's mediated usage changes nothing: the attempt is already counted once.
+- Credits are what was supplied (`--credits-milli`), else null; nothing is estimated.
+- `status` gives usage by role, provider and model: attempts, calls, time, tokens charged and reported, credits.
+
+**Mediated scope.** Only requests that pass through `task ask` are seen: their reservation, their launch, their receipt. What a worker reads or searches inside its own process is not observable here and is counted nowhere. A child cannot obtain a fresh budget: it has no ledger of its own.
+
+**Recovery.** A retry of a settled request launches nothing. A request reserved by a worker that died is settled from its receipt, or its child is waited on. A child gone without a receipt holds the task and keeps its reservation charged; `task reconcile` settles it as abandoned.
+
+### Limitations of the task controls
+
+- Whether a tool is new is declared by the requester (`--new-tool`). The check of what exists is asked either way; the approval covers the tools declared new.
+- A question is compared as its words; two assignments are the same when the words are the same, in the same order. Case is kept.
+- The time of an attempt is measured by the child around its command. It includes nothing of the queue before the launch.
+- Tokens are what the command reports. A provider that reports nothing is unknown, and no price is inferred.
+- The hold at the limit ends by a recorded extension (calls and time; at most twice the opening allowance) or, for tokens, by a report that lowers what is charged.
+- These controls run where the worker uses them. Nothing stops a worker from running a command outside `task ask`.
+
+### Tests of the task controls
+
+```sh
+bun test test/unit/adw-task-controls.test.ts   # 13 scenarios with harmless real processes
+```
+
+Denial with zero launches, a broad read after its search, an approval bound to its gap, eight workers asking at once for three calls, a retry of a settled request, two kinds of recovery, the limit and a bounded extension, the warning at 80 per cent, shadow with no record and no launch, unknown and reported usage, a ledger that cannot stand.
 
 ## Not in phases 1 and 2
 
-The other stages and the orchestrators, the lock over heavy runs, process isolation, enforcement, any change under `adws/*.ts`. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.
+The other stages and the orchestrators, the lock over heavy runs, process isolation, enforcement, any change under `adws/*.ts`. Shadow comparison with the TypeScript path was made by reading the code for the gate stage and not at all for the task controls. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.

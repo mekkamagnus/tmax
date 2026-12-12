@@ -8,6 +8,7 @@ module ADW.Host
   , thisScript
   , thisExec
   , thisCwd
+  , putEnv
   , listDir
   , pidAlive
   , sleepMs
@@ -29,6 +30,7 @@ foreign import thisPid :: Effect Int
 foreign import thisScript :: Effect String
 foreign import thisExec :: Effect String
 foreign import thisCwd :: Effect String
+foreign import putEnv :: String -> String -> Effect Unit
 foreign import listDir :: String -> Effect (Array String)
 foreign import pidAlive :: Int -> Effect Boolean
 foreign import sleepMs :: Int -> Effect Unit

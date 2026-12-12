@@ -18,6 +18,10 @@ export const thisScript = () => Bun.main;
 // not with whatever `bun` is first on a PATH.
 export const thisExec = () => process.execPath;
 export const thisCwd = () => process.cwd();
+// One variable of the environment of this process, which its children inherit.
+export const putEnv = (name) => (value) => () => {
+  process.env[name] = value;
+};
 
 // A process that ended and was not waited for by its controller is a zombie:
 // the signal-0 probe succeeds on it, and it is gone all the same. `ps` tells the two apart.
@@ -38,7 +42,9 @@ export const sleepMs = (ms) => () => Bun.sleepSync(ms);
 export const pathExists = (path) => () => fs.existsSync(path);
 export const readText = (path) => () => fs.readFileSync(path, "utf8");
 // The names in a folder, sorted; an empty array when the folder is not there.
-export const listDir = (path) => () => (fs.existsSync(path) ? fs.readdirSync(path).sort() : []);
+// The names in a folder, sorted; an empty array when the folder is not there. A file still being
+// written beside its name (`.tmp-`) is not listed: it is not a record yet.
+export const listDir = (path) => () => (fs.existsSync(path) ? fs.readdirSync(path).filter((name) => !name.includes(".tmp-")).sort() : []);
 
 export const appendLine = (path) => (line) => () => {
   fs.mkdirSync(dirname(path), { recursive: true });
@@ -53,18 +59,23 @@ export const writeAtomic = (path) => (text) => () => {
   fs.renameSync(tmp, path);
 };
 
-// The one call that makes a lease exclusive: the file is created only when no
-// file of that name is there (O_EXCL). False when it is there.
+// The one call that makes a lease, or a record, exclusive: the file appears
+// complete, or it does not appear. It is written beside its name and linked
+// onto it: a link fails when the name is taken, and a reader never sees a
+// file that is still empty. False when the name is taken.
+let exclusiveCount = 0;
 export const createExclusive = (path) => (text) => () => {
   fs.mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp-${process.pid}-${exclusiveCount++}`;
+  fs.writeFileSync(tmp, text);
   try {
-    const fd = fs.openSync(path, "wx");
-    fs.writeFileSync(fd, text);
-    fs.closeSync(fd);
+    fs.linkSync(tmp, path);
     return true;
   } catch (e) {
     if (e.code === "EEXIST") return false;
     throw e;
+  } finally {
+    fs.unlinkSync(tmp);
   }
 };
 

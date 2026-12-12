@@ -1,0 +1,336 @@
+-- ADW.Task.CLI — the `task` commands of bundle/adw-gate.js: the controls of
+-- exploration and the tracking of usage of one task (RFC-056 §4.1 and §5), opt-in.
+--   task open      --id <id> --calls <n> --time-ms <n> [--tokens <n>] [--by <who>]
+--   task ask       --id <id> --request <id> --kind <search|read|delegate|tool|check> … -- <command…>
+--   task status    --id <id> [--json]
+--   task extend    --id <id> --by <who> --calls <n> --time-ms <n> --reason <why>
+--   task approve   --id <id> --request <id> --by <who>
+--   task outcome   --id <id> --request <id> --used <used|unused|unknown>
+--   task report    --id <id> --request <id> --input <n> --output <n> [--credits-milli <n>]
+--   task reconcile --id <id> --request <id>
+--   task shadow    the flags of `ask`: what would be decided; nothing is written or started
+module ADW.Task.CLI (task, usage) where
+
+import Prelude
+
+import Data.Argonaut.Core (Json)
+import Data.Array (concatMap, elem, filter, length, reverse, uncons)
+import Data.Either (Either(..))
+import Data.Int (fromString, toNumber)
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
+import Data.String.Common (joinWith)
+import Effect (Effect)
+import Effect.Class.Console (error, log)
+import Node.Process (setExitCode)
+
+import ADW.Json (enc, jArr, jInt, jNull, jNum, jStr, stringify)
+import ADW.Task.Decide (Group, Request, usageOf, used)
+import ADW.Task.Ledger (Line, Task, blank, requestKinds, unknownTokens)
+import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, settleAbandoned)
+
+type Flags = Array { k :: String, v :: String }
+
+usage :: String
+usage =
+  "usage: bun adws/engine/bundle/adw-gate.js task <open|ask|status|extend|approve|outcome|report|reconcile|shadow> --id <id> [options]\n"
+    <> "  The controls of exploration of one task (RFC-056 §4.1), opt-in. A request is launched only after\n"
+    <> "  its reservation is a record of the ledger of the task (agents/<id>/p2-task/ledger/).\n"
+    <> "    open      --calls <n> --time-ms <n> [--tokens <n>] [--by <who>]      the allowances of the task\n"
+    <> "    ask       --request <id> --kind <kind> [the fields of the kind] [--estimate-ms <n> --estimate-tokens <n>]\n"
+    <> "              [--role <role> --provider <p> --model <m>] -- <command…>\n"
+    <> "    status    [--json]\n"
+    <> "    extend    --by <who> --calls <n> --time-ms <n> --reason <why>      at most twice the opening allowance\n"
+    <> "    approve   --request <id> --gap <the gap as the request names it> --by <who>   a new tool, before its launch\n"
+    <> "    outcome   --request <id> --used <used|unused|unknown>              whether a delegation's result was used\n"
+    <> "    report    --request <id> --input <n> --output <n> [--credits-milli <n>]  usage the receipt did not carry; never counted twice\n"
+    <> "    reconcile --request <id>                                            an open reservation nobody can settle: charged as abandoned\n"
+    <> "    shadow    the flags of `ask`: the decision only; nothing is written or started\n"
+    <> "  Kinds of request: search (--question --target); read (besides: --why-broad, and --after <a search of\n"
+    <> "  this task that ended>); delegate (besides:\n"
+    <> "  --reason --scope --expect --stop); tool (--checked <the existing option tried> [--new-tool]); check.\n"
+    <> "  The command may report its tokens: it writes { inputTokens, outputTokens, cachedTokens } to the file\n"
+    <> "  named by ADW_TASK_USAGE. Roles: build | explore | monitor | review | correct.\n"
+    <> "  Exit: 0 done, 1 the command failed, 2 refused, 3 stopped, 4 denied, 6 held."
+
+task :: Array String -> Effect Unit
+task words' = case parse words' of
+  Left why -> do
+    error ("adw-task: " <> why)
+    error usage
+    setExitCode 2
+  Right { sub, flags, command } ->
+    if sub == "" then do
+      error usage
+      setExitCode 2
+    else if f "id" "" flags == "" then do
+      error "adw-task: no --id <workspace id>"
+      setExitCode 2
+    else do
+      ctx <- ctxOf (f "agents-dir" "agents" flags) (f "id" "" flags)
+      case sub of
+        "open" -> opened ctx flags
+        "ask" -> ask ctx flags command false
+        "shadow" -> ask ctx flags command true
+        "status" -> status ctx flags
+        "extend" -> plain ctx "extended" (\b -> b { by = f "by" "" flags, calls = fi "calls" 0 flags, timeMs = fi "time-ms" 0 flags, reason = f "reason" "" flags })
+        "approve" -> plain ctx "approved" (\b -> b { request = f "request" "" flags, note = f "gap" "" flags, by = f "by" "" flags })
+        "outcome" -> plain ctx "delegation" (\b -> b { request = f "request" "" flags, used = f "used" "" flags, note = f "note" "" flags })
+        "report" -> plain ctx "reported"
+          (\b -> b { request = f "request" "" flags, tokens = fi "input" 0 flags + fi "output" 0 flags, cached = fi "cached" unknownTokens flags
+              , credits = toNumber (fi "credits-milli" (-1000) flags) / 1000.0, counted = true, how = "reported" })
+        "reconcile" -> do
+          r <- settleAbandoned ctx (f "request" "" flags)
+          say r
+          setExitCode r.code
+        other -> do
+          error ("adw-task: unknown task command `" <> other <> "`")
+          setExitCode 2
+
+-- -- -- arguments
+
+type Parsed = { sub :: String, flags :: Flags, command :: Array String }
+
+valueFlags :: Array String
+valueFlags =
+  [ "--id", "--agents-dir", "--request", "--kind", "--question", "--target", "--why-broad", "--reason", "--scope"
+  , "--expect", "--stop", "--checked", "--after", "--gap", "--estimate-ms", "--estimate-tokens", "--role", "--provider", "--model"
+  , "--findings", "--remaining", "--proposal", "--calls", "--time-ms", "--tokens", "--by", "--used", "--note"
+  , "--input", "--output", "--cached", "--credits-milli"
+  ]
+
+nameFlags :: Array String
+nameFlags = [ "--new-tool", "--json" ]
+
+parse :: Array String -> Either String Parsed
+parse words' = case uncons words' of
+  Nothing -> Right { sub: "", flags: [], command: [] }
+  Just { head, tail } -> go tail { sub: head, flags: [], command: [] }
+  where
+  go rest p = case uncons rest of
+    Nothing -> Right p
+    Just { head, tail } ->
+      if head == "--" then Right p { command = tail }
+      else if elem head valueFlags then case uncons tail of
+        Just { head: v, tail: more } -> go more p { flags = p.flags <> [ { k: head, v } ] }
+        Nothing -> Left (head <> " needs a value")
+      else if elem head nameFlags then go tail p { flags = p.flags <> [ { k: head, v: "" } ] }
+      else Left ("unknown argument `" <> head <> "`")
+
+-- The value of a flag, or its default. A flag given twice keeps its last value.
+f :: String -> String -> Flags -> String
+f key fallback flags = fromMaybe fallback (map (_.v) (first (\x -> x.k == "--" <> key) (reverse flags)))
+
+-- A whole number, or its default (also when the flag is there and is not one).
+fi :: String -> Int -> Flags -> Int
+fi key fallback flags = fromMaybe fallback (fromString (f key "" flags))
+
+on :: String -> Flags -> Boolean
+on key flags = f key "" flags /= "" || given
+  where
+  given = length (filter (\x -> x.k == key) flags) > 0
+
+first :: forall a. (a -> Boolean) -> Array a -> Maybe a
+first p xs = case uncons xs of
+  Nothing -> Nothing
+  Just { head, tail } ->
+    if p head then Just head
+    else first p tail
+
+-- -- -- opening and the plain records
+
+opened :: Ctx -> Flags -> Effect Unit
+opened ctx flags = do
+  let
+    tokens = fi "tokens" unknownTokens flags
+  rE <- record ctx 1
+    (\_ -> pure (Right (blank { seq = 0, kind = "task-opened", calls = fi "calls" (-1) flags, timeMs = fi "time-ms" (-1) flags, tokens = tokens, by = f "by" "" flags })))
+  case rE of
+    Left why -> do
+      error ("adw-task: the task was not opened: " <> why)
+      setExitCode 2
+    Right _ -> do
+      log ("the task " <> ctx.id <> " is opened: " <> show (fi "calls" (-1) flags) <> " calls, " <> show (fi "time-ms" (-1) flags) <> " ms"
+        <> (if tokens == unknownTokens then ", no token allowance (tokens will be unknown unless reported)" else ", " <> show tokens <> " tokens"))
+      setExitCode 0
+
+-- One record that is not a reservation: an extension, an approval, an outcome, a report.
+plain :: Ctx -> String -> (Line -> Line) -> Effect Unit
+plain ctx sub fill = do
+  rE <- record ctx 16 (\t -> pure (Right (fill (blank { seq = t.seqOf + 1, kind = sub }))))
+  case rE of
+    Left why -> do
+      error ("adw-task: refused: " <> why)
+      setExitCode 2
+    Right { line } -> do
+      log ("record " <> show line.seq <> " (" <> line.kind <> ") is on record; nothing was launched")
+      setExitCode 0
+
+status :: Ctx -> Flags -> Effect Unit
+status ctx flags = do
+  tE <- readLedger ctx
+  case tE of
+    Left why -> do
+      error ("adw-task: the ledger cannot be read: " <> why)
+      setExitCode 2
+    Right t -> do
+      if on "--json" flags then log (stringify (jsonOf t))
+      else log (joinWith "\n" (linesOf t))
+      setExitCode 0
+
+-- -- -- a request
+
+ask :: Ctx -> Flags -> Array String -> Boolean -> Effect Unit
+ask ctx flags command shadow = do
+  let
+    request = requestOf flags
+  if f "request" "" flags == "" then do
+    error "adw-task: no --request <id>"
+    setExitCode 2
+  else if not (elem request.kind requestKinds) then do
+    error ("adw-task: --kind is one of " <> joinWith ", " requestKinds)
+    setExitCode 2
+  else do
+    r <- dispatch ctx request shadow command
+    say r
+    setExitCode r.code
+
+requestOf :: Flags -> Request
+requestOf flags =
+  { id: f "request" "" flags
+  , kind: f "kind" "" flags
+  , question: f "question" "" flags
+  , target: f "target" "" flags
+  , whyBroad: f "why-broad" "" flags
+  , after: f "after" "" flags
+  , reason: f "reason" "" flags
+  , scope: f "scope" "" flags
+  , expect: f "expect" "" flags
+  , stop: f "stop" "" flags
+  , checked: f "checked" "" flags
+  , newTool: on "--new-tool" flags
+  , estimateMs: fi "estimate-ms" 0 flags
+  , estimateTokens: fi "estimate-tokens" unknownTokens flags
+  , role: f "role" "explore" flags
+  , provider: f "provider" "unknown" flags
+  , model: f "model" "unknown" flags
+  , findings: f "findings" "" flags
+  , remaining: f "remaining" "" flags
+  , proposal: f "proposal" "" flags
+  }
+
+-- -- -- what is printed
+
+say :: Result -> Effect Unit
+say r = do
+  -- The report of a dispatch is the output of the command, on standard output.
+  log (joinWith "\n" (map (\s -> "- " <> s) r.said))
+  log ("exit " <> show r.code <> " (" <> r.kind <> "); launches by this invocation: " <> show r.launches)
+
+-- Counts by which the status speaks of the task.
+type Counts =
+  { open :: Array { request :: String, timeMs :: Int }
+  , reads :: Int
+  , tools :: Int
+  , delegations :: { used :: Int, unused :: Int, unknown :: Int, unsaid :: Int }
+  }
+
+countsOf :: Task -> Counts
+countsOf t =
+  { open: map (\a -> { request: a.request, timeMs: a.timeMs }) (filter (\a -> a.state == "open") t.attempts)
+  , reads: live "read"
+  , tools: live "tool"
+  , delegations:
+      { used: deleg "used"
+      , unused: deleg "unused"
+      , unknown: deleg "unknown"
+      , unsaid: deleg ""
+      }
+  }
+  where
+  live kind = length (filter (\a -> a.rkind == kind && a.state /= "denied") t.attempts)
+
+  deleg value = length (filter (\a -> a.rkind == "delegate" && a.state /= "denied" && a.used == value) t.attempts)
+
+linesOf :: Task -> Array String
+linesOf t =
+  [ "the task as its ledger stands it: " <> show (length t.attempts) <> " requests, " <> show t.extensions <> " extension(s), "
+      <> (if isJust t.held then "HELD" else "not held")
+  , "allowance: " <> show t.calls <> " calls, " <> show t.timeMs <> " ms"
+      <> (if t.tokens == unknownTokens then ", no token allowance" else ", " <> show t.tokens <> " tokens")
+  , "used (settled and reserved): " <> show u.calls <> " calls, " <> show u.timeMs <> " ms"
+      <> (if t.tokens == unknownTokens then "" else ", " <> show u.tokens <> " tokens")
+  , "open reservations: " <> show (length c.open) <> " (" <> joinWith ", " (map (\a -> a.request <> ": " <> show a.timeMs <> " ms") c.open) <> ")"
+  , "warned at 80 per cent: " <> listed t.warned
+  , "holds: " <> show t.holds <> "; extensions: " <> show t.extensions <> "; denials: " <> show (length t.denials)
+  , "widened searches (read): " <> show c.reads <> "; delegations: used " <> show c.delegations.used <> ", unused "
+      <> show c.delegations.unused <> ", unknown " <> show c.delegations.unknown <> ", not said " <> show c.delegations.unsaid
+      <> "; tooling exceptions: " <> show c.tools <> ", approved " <> show (length t.approved)
+  , "usage by role, provider and model (mediated requests only; each attempt once):"
+  ]
+    <> concatMap groupLines (usageOf t)
+    <> [ "not observable here: what a worker reads or searches inside its own process; only mediated requests are counted" ]
+  where
+  u = used t
+
+  c = countsOf t
+
+  listed xs =
+    if length xs == 0 then "none"
+    else joinWith ", " xs
+
+groupLines :: Group -> Array String
+groupLines g =
+  [ "  " <> g.role <> ", " <> g.provider <> ", " <> g.model <> ": " <> show g.attempts <> " attempt(s), " <> show g.timeMs
+      <> " ms; tokens charged " <> show g.tokensCharged <> " (reported " <> show g.tokensReported <> "; " <> show g.tokensUnknown
+      <> " attempt(s) not reported, their reservation charged); credits "
+      <> show g.creditsKnown <> " known, " <> show g.creditsUnknown <> " unknown"
+  ]
+
+-- A token count that is unknown is null, never a number.
+maybeInt :: Int -> Json
+maybeInt n =
+  if n == unknownTokens then jNull
+  else jInt n
+
+jsonOf :: Task -> Json
+jsonOf t = enc
+  [ { k: "tool", v: jStr "adw-task" }
+  , { k: "schema", v: jInt 1 }
+  , { k: "allowance", v: enc
+      [ { k: "calls", v: jInt t.calls }, { k: "timeMs", v: jInt t.timeMs }, { k: "tokens", v: maybeInt t.tokens } ] }
+  , { k: "used", v: enc
+      [ { k: "calls", v: jInt u.calls }, { k: "timeMs", v: jInt u.timeMs }
+      , { k: "tokens", v: maybeInt (if t.tokens == unknownTokens then unknownTokens else u.tokens) } ] }
+  , { k: "openReservations", v: jArr (map (\a -> enc [ { k: "request", v: jStr a.request }, { k: "timeMs", v: jInt a.timeMs } ]) c.open) }
+  , { k: "warned", v: jArr (map jStr t.warned) }
+  , { k: "held", v: case t.held of
+      Nothing -> jNull
+      Just h -> enc [ { k: "request", v: jStr h.request }, { k: "reason", v: jStr h.reason } ] }
+  , { k: "holds", v: jInt t.holds }
+  , { k: "extensions", v: jInt t.extensions }
+  , { k: "denials", v: jArr (map (\d -> enc [ { k: "rule", v: jStr d.rule }, { k: "reason", v: jStr d.reason } ]) t.denials) }
+  , { k: "widenedSearches", v: jInt c.reads }
+  , { k: "delegations", v: enc
+      [ { k: "used", v: jInt c.delegations.used }, { k: "unused", v: jInt c.delegations.unused }
+      , { k: "unknown", v: jInt c.delegations.unknown }, { k: "unsaid", v: jInt c.delegations.unsaid } ] }
+  , { k: "toolingExceptions", v: jInt c.tools }
+  , { k: "approved", v: jArr (map (\x -> enc [ { k: "request", v: jStr x.request }, { k: "gap", v: jStr x.gap } ]) t.approved) }
+  , { k: "usage", v: jArr (map groupJson (usageOf t)) }
+  , { k: "reportsNotCounted", v: jInt t.reportsNotCounted }
+  , { k: "coverage", v: jStr "mediated requests only: what a worker reads or searches inside its own process is not observable" }
+  ]
+  where
+  u = used t
+
+  c = countsOf t
+
+groupJson :: Group -> Json
+groupJson g = enc
+  [ { k: "role", v: jStr g.role }, { k: "provider", v: jStr g.provider }, { k: "model", v: jStr g.model }
+  , { k: "attempts", v: jInt g.attempts }, { k: "calls", v: jInt g.calls }, { k: "timeMs", v: jInt g.timeMs }
+  , { k: "tokensCharged", v: jInt g.tokensCharged }, { k: "tokensReported", v: jInt g.tokensReported }
+  , { k: "tokensUnknown", v: jInt g.tokensUnknown }
+  -- Credits nobody reported are null, never a zero that reads as free.
+  , { k: "creditsKnown", v: if g.attempts > 0 && g.creditsUnknown == g.attempts then jNull else jNum g.creditsKnown }
+  , { k: "creditsUnknown", v: jInt g.creditsUnknown }
+  ]

@@ -1,0 +1,477 @@
+-- ADW.Task.Run — the dispatch boundary of a task's investigation (RFC-056 §4.1):
+-- the only place a request becomes a child. The order never changes:
+--   read the ledger; decide; take the next number of the ledger by an exclusive
+--   create (the reservation, on disk BEFORE any launch); launch; read the
+--   receipt; settle.
+-- When another worker took that number first, the ledger is read again and the
+-- request is decided again from what is on disk now: the first reading may be
+-- old by then. What the host cannot see (what a worker reads inside its own
+-- process) is not here at all: only mediated requests are.
+module ADW.Task.Run
+  ( Ctx
+  , Receipt
+  , Result
+  , paths
+  , ctxOf
+  , readLedger
+  , record
+  , receiptPath
+  , logPath
+  , usagePath
+  , pidPath
+  , readReceipt
+  , encodeReceipt
+  , childCommand
+  , dispatch
+  , settleAbandoned
+  , refused
+  , internal
+  ) where
+
+import Prelude
+
+import Data.Array (length, range)
+import Data.Either (Either(..))
+import Data.Int (round)
+import Data.Maybe (Maybe(..), isJust)
+import Data.String (drop, length) as Str
+import Data.String.Common (joinWith, trim)
+import Data.Traversable (sequence, traverse)
+import Effect (Effect)
+import Effect.Class.Console (error)
+
+import ADW.Gate.Run (pollMs)
+import ADW.Host (createExclusive, listDir, nowMs, pathExists, pidAlive, readText, sleepMs, spawnDetached, thisCwd, thisExec, thisPid, thisScript)
+import ADW.Json (compact, decInt, decNum, decObj, enc, jInt, jNum, parse)
+import ADW.Task.Decide (Decision(..), Request, decide, normalize, warningsAfter)
+import ADW.Task.Ledger (Line, Task, blank, decodeLine, encodeLine, findAttempt, foldFrom, foldLines, unknownCredits, unknownTokens)
+
+type Ctx =
+  { id :: String
+  , dir :: String
+  , ledgerDir :: String
+  , statePath :: String
+  , script :: String
+  , exec :: String
+  , myPid :: Int
+  }
+
+-- How a dispatch ended.
+type Result =
+  { code :: Int
+  , launches :: Int
+  , kind :: String -- settled | denied | held | settled-before | refused | internal | shadow
+  , said :: Array String
+  }
+
+-- What the child wrote when it ended. Tokens and credits are what the command
+-- reported in its usage file, or unknown: nothing is estimated.
+type Receipt =
+  { pid :: Int
+  , exitCode :: Int
+  , startedAt :: Number
+  , endedAt :: Number
+  , tokens :: Int
+  , cached :: Int
+  , credits :: Number
+  }
+
+paths :: String -> String -> { dir :: String, ledgerDir :: String, statePath :: String }
+paths agentsDir id =
+  { dir: agentsDir <> "/" <> id <> "/p2-task"
+  , ledgerDir: agentsDir <> "/" <> id <> "/p2-task/ledger"
+  , statePath: agentsDir <> "/" <> id <> "/adw-state.json"
+  }
+
+ctxOf :: String -> String -> Effect Ctx
+ctxOf agentsDir id = do
+  script <- thisScript
+  exec <- thisExec
+  myPid <- thisPid
+  let
+    p = paths agentsDir id
+  pure
+    { id
+    , dir: p.dir
+    , ledgerDir: p.ledgerDir
+    , statePath: p.statePath
+    , script
+    , exec
+    , myPid
+    }
+
+-- -- -- the ledger
+
+-- Eight digits: the files sort as the numbers.
+slotName :: Int -> String
+slotName n = Str.drop (Str.length text - 8) text
+  where
+  text = "00000000000" <> show n
+
+-- The ledger on disk: the opening is number 0, then every record by its number,
+-- folded. A file that is not a record, or a number whose file is not there,
+-- refuses the ledger whole.
+readLedger :: Ctx -> Effect (Either String Task)
+readLedger ctx = do
+  names <- listDir ctx.ledgerDir
+  let
+    -- `range 1 0` runs downwards in PureScript: an empty ledger is folded on its own.
+    numbers =
+      if length names == 0 then []
+      else range 0 (length names - 1)
+  if names /= map slotName numbers then pure (Left ("the ledger has a file that is not the next number: " <> joinWith ", " names))
+  else do
+    slots <- traverse readSlot numbers
+    let
+      decoded = sequence slots
+    pure (decoded >>= foldLines)
+  where
+  readSlot n = do
+    text <- readText (ctx.ledgerDir <> "/" <> slotName n)
+    pure (decodeLine n text)
+
+-- -- -- writing one record
+
+-- Write one record of the ledger. `build` makes it from the task as it is on
+-- disk now. Its number is taken by an exclusive create; when another worker
+-- took it first, the ledger is read again and the record is built again.
+record :: Ctx -> Int -> (Task -> Effect (Either String Line)) -> Effect (Either String { task :: Task, line :: Line })
+record ctx tries build
+  | tries <= 0 = pure (Left "the ledger changed under this worker sixteen times; ask once more")
+  | otherwise = do
+      tE <- readLedger ctx
+      case tE of
+        Left why -> pure (Left why)
+        Right t -> do
+          builtE <- build t
+          case builtE of
+            Left why -> pure (Left why)
+            Right raw -> do
+              now <- nowMs
+              let
+                l = raw { seq = t.seqOf + 1, at = now }
+              case foldFrom t [ l ] of
+                Left why -> do
+                  error ("adw-task: a record was not written: " <> why)
+                  pure (Left why)
+                Right t' -> do
+                  made <- createExclusive (ctx.ledgerDir <> "/" <> slotName l.seq) (encodeLine l)
+                  if made then pure (Right { task: t', line: l })
+                  else record ctx (tries - 1) build
+
+-- -- -- the child and its files
+
+receiptPath :: Ctx -> String -> String
+receiptPath ctx request = ctx.dir <> "/receipts/" <> request <> ".json"
+
+logPath :: Ctx -> String -> String
+logPath ctx request = ctx.dir <> "/receipts/" <> request <> ".log"
+
+-- Where the command reports the tokens it used, if it reports any.
+usagePath :: Ctx -> String -> String
+usagePath ctx request = ctx.dir <> "/receipts/" <> request <> ".usage.json"
+
+-- Where the child writes its pid as it starts.
+pidPath :: Ctx -> String -> String
+pidPath ctx request = ctx.dir <> "/receipts/" <> request <> ".pid"
+
+encodeReceipt :: Receipt -> String
+encodeReceipt r = compact
+  ( enc
+      [ { k: "pid", v: jInt r.pid }
+      , { k: "exitCode", v: jInt r.exitCode }
+      , { k: "startedAt", v: jNum r.startedAt }
+      , { k: "endedAt", v: jNum r.endedAt }
+      , { k: "tokens", v: jInt r.tokens }
+      , { k: "cached", v: jInt r.cached }
+      , { k: "credits", v: jNum r.credits }
+      ]
+  ) <> "\n"
+
+-- A receipt without usage fields is a receipt of unknown usage.
+readReceipt :: String -> Either String Receipt
+readReceipt text = do
+  o <- parse text >>= decObj "a receipt"
+  pid <- decInt "pid" o
+  exitCode <- decInt "exitCode" o
+  startedAt <- decNum "startedAt" o
+  endedAt <- decNum "endedAt" o
+  _ <- if pid > 0 then Right unit else Left "field `pid`: not a pid"
+  pure
+    { pid, exitCode, startedAt, endedAt
+    , tokens: orUnknown unknownTokens (decInt "tokens" o)
+    , cached: orUnknown unknownTokens (decInt "cached" o)
+    , credits: orUnknownNum (decNum "credits" o)
+    }
+  where
+  orUnknown fallback result = case result of
+    Left _ -> fallback
+    Right a -> a
+
+  orUnknownNum result = case result of
+    Left _ -> unknownCredits
+    Right a -> a
+
+-- The pid a child wrote as it started; 0 when the file is not a pid.
+readPid :: String -> Int
+readPid text = case parse ("{ \"pid\": " <> trim text <> " }") >>= decObj "the pid file" >>= decInt "pid" of
+  Right n -> n
+  Left _ -> 0
+
+-- The command line of the child wrapper: it runs the command to its end, with
+-- ADW_TASK_USAGE naming the file the command may report its tokens in.
+childCommand :: Ctx -> String -> Array String -> Array String
+childCommand ctx request command =
+  [ ctx.script, "child", "--receipt", receiptPath ctx request, "--log", logPath ctx request, "--usage", usagePath ctx request
+  , "--pid", pidPath ctx request, "--" ] <> command
+
+-- -- -- a request
+
+-- Dispatch a request. In the shadow nothing is written and nothing is started.
+dispatch :: Ctx -> Request -> Boolean -> Array String -> Effect Result
+dispatch ctx request shadow command = do
+  tE <- readLedger ctx
+  case tE of
+    Left why -> pure (refused 2 why)
+    Right t ->
+      if shadow then pure (shadowOf t)
+      else case findAttempt t request.id of
+        Just a | a.state == "settled" -> pure
+          { code: if a.exitCode == 0 then 0 else 1
+          , launches: 0
+          , kind: "settled-before"
+          , said: [ "the request `" <> request.id <> "` was settled already (exit code " <> show a.exitCode
+              <> "): a retry launches nothing" ]
+          }
+        Just a | a.state == "open" -> do
+          -- Reserved by a worker that died, or still running: the receipt is read, or the child is waited on.
+          out <- waitAndSettle ctx request.id
+          pure out { said = [ "the request `" <> request.id <> "` was reserved already (" <> show a.timeMs
+            <> " ms): nothing is launched again" ] <> out.said }
+        _ -> ask ctx request command
+  where
+  shadowOf t =
+    let
+      d = decide t request
+    in
+      { code: 0
+      , launches: 0
+      , kind: "shadow"
+      , said:
+          [ "the request `" <> request.id <> "` (" <> request.kind <> ") would be " <> shadowSaid d
+          , case findAttempt t request.id of
+              Just a -> "the ledger knows this request: " <> a.state
+              Nothing -> "the ledger does not know this request"
+          , "nothing was written and nothing was started"
+          ]
+      }
+
+  shadowSaid (Allow _ time tokens warnings) =
+    "ALLOWED: it would reserve " <> show time <> " ms" <> tokensSaid tokens
+      <> (if length warnings == 0 then "" else "; it would warn: 80 per cent of the " <> joinWith ", " warnings <> " allowance")
+  shadowSaid (Deny rule reason) = "DENIED (" <> rule <> "): " <> reason
+  shadowSaid (Hold rule reason) = "HELD (" <> rule <> "): " <> reason
+
+  tokensSaid tokens =
+    if tokens == unknownTokens then ""
+    else " and " <> show tokens <> " tokens"
+
+-- A new request: the reservation, the denial or the hold is a record of the
+-- ledger; only a reservation on disk is followed by a launch.
+ask :: Ctx -> Request -> Array String -> Effect Result
+ask ctx request command = do
+  known <- knownRequest ctx request.id
+  if length command == 0 && not known then pure (refused 2 "no command after `--`")
+  else do
+    tE <- readLedger ctx
+    case tE of
+      -- A held task stays held: said again, with no second hold record and no launch.
+      Right t | isJust t.held -> case decide t request of
+        Hold rule reason ->
+          pure { code: 6, launches: 0, kind: "held"
+              , said: [ rule <> ": " <> reason, "the task is held: the hold is a record of the ledger; nothing was launched" ] }
+        _ -> reserve ctx request command
+      _ -> reserve ctx request command
+
+-- A request the ledger knows otherwise than as refused: it was reserved.
+knownRequest :: Ctx -> String -> Effect Boolean
+knownRequest ctx rid = do
+  tE <- readLedger ctx
+  pure
+    ( case tE of
+        Right t -> case findAttempt t rid of
+          Just a -> a.state /= "denied"
+          Nothing -> false
+        Left _ -> false
+    )
+
+reserve :: Ctx -> Request -> Array String -> Effect Result
+reserve ctx request command = do
+  rE <- decideAndRecord ctx 16 request
+  case rE of
+    Left why -> pure (refused 2 why)
+    Right (Left out) -> pure out
+    Right (Right { task, line: l }) -> case l.kind of
+      "reserved" -> do
+        -- The warnings are found from the ledger as it stands with this reservation in it.
+        warned <- warnAll ctx (warningsAfter task)
+        cwd <- thisCwd
+        pid <- spawnDetached ctx.exec (childCommand ctx request.id command) cwd
+        out <- waitAndSettle ctx request.id
+        pure out
+          { launches = 1
+          , said =
+              [ "reserved as record " <> show l.seq <> " (" <> show l.calls <> " call, " <> show l.timeMs <> " ms"
+                  <> (if l.tokens == unknownTokens then "" else ", " <> show l.tokens <> " tokens") <> "), then started: the child is pid "
+                  <> show pid
+              ] <> warned <> out.said
+          }
+      "denied" -> pure { code: 4, launches: 0, kind: "denied", said: [ l.rule <> ": " <> l.reason, "nothing was launched" ] }
+      "held" -> pure { code: 6, launches: 0, kind: "held", said: [ l.rule <> ": " <> l.reason, "the hold is a record of the ledger; nothing was launched" ] }
+      other -> pure (internal ("a record of another kind was written: " <> other))
+-- The record of a decision, built from the task the ledger was at when it was made:
+-- the decision of a first reading is never the one that reserves.
+built :: Request -> Task -> Decision -> Line
+built r t decision = case decision of
+  Allow _ time tokens _ ->
+    -- A tool keeps its gap where a question goes: an approval is bound to it.
+    blank { seq = t.seqOf + 1, kind = "reserved", request = r.id, rkind = r.kind
+        , question = if r.kind == "tool" then r.checked else normalize r.question, role = r.role
+        , provider = r.provider, model = r.model, calls = 1, timeMs = time, tokens = tokens
+        , note = if r.kind == "tool" && r.newTool then "new-tool" else "" }
+  Deny rule reason -> blank { seq = t.seqOf + 1, kind = "denied", request = r.id, rkind = r.kind, rule = rule, reason = reason }
+  Hold rule reason ->
+    blank { seq = t.seqOf + 1, kind = "held", request = r.id, rkind = r.kind, rule = rule, reason = reason
+        , note = "findings: " <> said r.findings <> "; remaining question: " <> said r.remaining <> "; proposed extension: " <> said r.proposal }
+  where
+  said text =
+    if text == "" then "(not given)" else text
+
+-- A hold on a task already held: said, and nothing is written.
+heldAgain :: String -> String -> Result
+heldAgain rule reason =
+  { code: 6, launches: 0, kind: "held"
+  , said: [ rule <> ": " <> reason, "the task is held: the hold is a record of the ledger; nothing was launched" ] }
+
+-- Decide from the ledger as it is now, and write the record of that decision under
+-- the next number. Two workers may read the same ledger and both find room: one
+-- takes the number, the other reads again and decides again from what is on disk
+-- now. A hold on a task that is held already is said without a second record.
+decideAndRecord :: Ctx -> Int -> Request -> Effect (Either String (Either Result { task :: Task, line :: Line }))
+decideAndRecord ctx tries request
+  | tries <= 0 = pure (Left "the ledger changed under this worker sixteen times; ask once more")
+  | otherwise = do
+      tE <- readLedger ctx
+      case tE of
+        Left why -> pure (Left why)
+        Right t -> case decide t request of
+          Hold rule reason | isJust t.held -> pure (Right (Left (heldAgain rule reason)))
+          decision -> do
+            now <- nowMs
+            let
+              l = (built request t decision) { seq = t.seqOf + 1, at = now }
+            case foldFrom t [ l ] of
+              Left why -> do
+                error ("adw-task: a record was not written: " <> why)
+                pure (Left why)
+              Right t' -> do
+                made <- createExclusive (ctx.ledgerDir <> "/" <> slotName l.seq) (encodeLine l)
+                if made then pure (Right (Right { task: t', line: l }))
+                else decideAndRecord ctx (tries - 1) request
+
+-- Each warning is a record, written once (the ledger refuses a second record).
+warnAll :: Ctx -> Array String -> Effect (Array String)
+warnAll ctx warnings = traverse warn warnings
+  where
+  warn resource = do
+    rE <- record ctx 16 (\t -> pure (Right (blank { seq = t.seqOf + 1, kind = "warned", resource = resource })))
+    pure
+      ( case rE of
+          Left _ -> ""
+          Right _ -> "warned: 80 per cent of the " <> resource <> " allowance is used"
+      )
+
+-- -- -- waiting and settling
+
+-- Wait for the receipt of a reserved request and settle from it. A child that
+-- is gone and left no receipt holds the task: the reservation stays open.
+waitAndSettle :: Ctx -> String -> Effect Result
+waitAndSettle ctx request = loop 0
+  where
+  loop tries = do
+    there <- pathExists (receiptPath ctx request)
+    if there then settle
+    else do
+      started <- pathExists (pidPath ctx request)
+      alive <-
+        if started then do
+          text <- readText (pidPath ctx request)
+          pidAlive (readPid text)
+        else pure true
+      let
+        -- A child gone without a receipt (after a moment), or one that never started (two seconds).
+        lost = (started && not alive && tries >= 4) || (not started && tries >= 40)
+      if lost then do
+        _ <- hold (request <> " is reserved and its child left no receipt: whether it ran is not known")
+        pure { code: 6, launches: 0, kind: "held", said: [ "the reservation of " <> request <> " stays open; reconcile it (task reconcile --request " <> request <> ")" ] }
+      else do
+        sleepMs pollMs
+        loop (tries + 1)
+
+  settle = do
+    text <- readText (receiptPath ctx request)
+    case readReceipt text of
+      Left why -> do
+        _ <- hold ("the receipt of " <> request <> " cannot be read (" <> why <> ")")
+        pure { code: 6, launches: 0, kind: "held", said: [ "the receipt cannot be read: " <> why ] }
+      Right receipt -> do
+        let
+          timeMs = round (receipt.endedAt - receipt.startedAt)
+        rE <- record ctx 16 (\t -> pure (Right (blank { seq = t.seqOf + 1, kind = "settled", request = request, exitCode = receipt.exitCode
+          , timeMs = timeMs, tokens = receipt.tokens, cached = receipt.cached, credits = receipt.credits, how = "receipt" })))
+        case rE of
+          Left why -> pure (refused 2 why)
+          Right _ -> pure
+            { code: if receipt.exitCode == 0 then 0 else 1
+            , launches: 0
+            , kind: "settled"
+            , said:
+                [ request <> " ended with exit code " <> show receipt.exitCode <> " after " <> show timeMs <> " ms; "
+                    <> (if receipt.tokens == unknownTokens then "its tokens are unknown (it reported none)"
+                        else "it reported " <> show receipt.tokens <> " tokens")
+                    <> "; "
+                    <> (if receipt.credits == unknownCredits then "its credits are unknown (none were supplied)"
+                        else "it reported " <> show receipt.credits <> " credits")
+                    <> "; settled"
+                ]
+            }
+
+  hold reason =
+    record ctx 16 (\t -> pure (Right (blank { seq = t.seqOf + 1, kind = "held", request = request, rule = "unknown-outcome", reason = reason })))
+
+-- An open reservation whose outcome nobody can know is settled as abandoned:
+-- the time it reserved is charged, the tokens stay unknown, and a hold that
+-- waited for this reconciliation ends with it (the ledger does that).
+settleAbandoned :: Ctx -> String -> Effect Result
+settleAbandoned ctx request = do
+  tE <- readLedger ctx
+  case tE of
+    Left why -> pure (refused 2 why)
+    Right t -> case findAttempt t request of
+      Just a | a.state == "open" -> do
+        rE <- record ctx 16 (\_ -> pure (Right (blank { kind = "settled", request = request, exitCode = -1, timeMs = a.timeMs
+          , tokens = a.tokens, cached = unknownTokens, credits = unknownCredits, how = "abandoned", by = "reconciled" })))
+        case rE of
+          Left why -> pure (refused 2 why)
+          Right _ -> pure
+            { code: 0, launches: 0, kind: "reconciled"
+            , said: [ request <> " is settled as abandoned: the " <> show a.timeMs <> " ms it reserved are charged; nothing was launched" ]
+            }
+      _ -> pure (refused 2 ("no open reservation of `" <> request <> "` is there to reconcile"))
+
+refused :: Int -> String -> Result
+refused code text = { code, launches: 0, kind: "refused", said: [ text ] }
+
+internal :: String -> Result
+internal text = { code: 3, launches: 0, kind: "internal", said: [ "the controller stopped on a state it cannot handle: " <> text ] }
+

@@ -21,13 +21,16 @@ import Data.String.Common (joinWith)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (argv, setExitCode)
+import ADW.Host (nowMs, pathExists, putEnv, readText, runLogged, thisPid, writeAtomic)
+import ADW.Json (decInt, decObj, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
+import ADW.Task.Ledger (unknownCredits, unknownTokens)
+import ADW.Task.Run (encodeReceipt) as TaskReceipt
+import ADW.Task.CLI (task) as Task
 
 import ADW.Gate.Check (Checked, projection)
 import ADW.Gate.Journal (Position, encodeReceipt)
 import ADW.Gate.Plan (Plan(..), plan, sayPlan)
 import ADW.Gate.Run (Args, Ctx, Mode(..), Outcome, Seen, acquire, emit, held, checkFiles, ctxOf, drive, factsOf, observe, openJournal, over, paths, refused, internal)
-import ADW.Host (nowMs, runLogged, thisPid, writeAtomic)
-import ADW.Json (enc, jArr, jInt, jNull, jNum, jStr, stringify)
 import Data.Argonaut.Core (Json)
 import ADW.Policy (policy)
 
@@ -47,7 +50,14 @@ usage =
 
 data Command
   = Run Args
-  | Child { receipt :: String, logFile :: String, command :: Array String }
+  | TaskOf (Array String)
+  | Child
+      { receipt :: String
+      , logFile :: String
+      , usageFile :: Maybe String -- where the command reports its tokens (a task request)
+      , pidFile :: Maybe String -- where the child writes its pid as it starts
+      , command :: Array String
+      }
 
 main :: Effect Unit
 main = do
@@ -58,7 +68,8 @@ main = do
       error ("adw-gate: " <> why)
       error usage
       setExitCode 2
-    Right (Child { receipt, logFile, command }) -> child receipt logFile command
+    Right (TaskOf words'') -> Task.task words''
+    Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
     Right (Run args) -> do
       r <- run args
       tell args started r.out r.position
@@ -73,7 +84,8 @@ parseCommand :: Array String -> Either String Command
 parseCommand words' = case uncons words' of
   Nothing -> Left "no command"
   Just { head, tail } -> case head of
-    "child" -> parseChild tail Nothing Nothing []
+    "child" -> parseChild tail Nothing Nothing Nothing Nothing []
+    "task" -> Right (TaskOf tail)
     "start" -> parseRun Start tail defaults
     "resume" -> parseRun Resume tail defaults
     "status" -> parseRun Status tail defaults
@@ -101,16 +113,18 @@ parseRun mode words' a = case uncons words' of
     Just { head: v, tail: more } | not (elem v flags) -> k v more
     _ -> Left (flag <> " needs a value")
 
-parseChild :: Array String -> Maybe String -> Maybe String -> Array String -> Either String Command
-parseChild words' receipt logFile command = case uncons words' of
+parseChild :: Array String -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> Array String -> Either String Command
+parseChild words' receipt logFile usageFile pidFile command = case uncons words' of
   Nothing -> case receipt, logFile of
-    Just r, Just l -> Right (Child { receipt: r, logFile: l, command })
+    Just r, Just l -> Right (Child { receipt: r, logFile: l, usageFile, pidFile, command })
     Nothing, _ -> Left "child: no --receipt <file>"
     _, Nothing -> Left "child: no --log <file>"
   Just { head, tail } -> case head of
-    "--receipt" -> withValue head tail \v more -> parseChild more (Just v) logFile command
-    "--log" -> withValue head tail \v more -> parseChild more receipt (Just v) command
-    "--" -> parseChild [] receipt logFile tail
+    "--receipt" -> withValue head tail \v more -> parseChild more (Just v) logFile usageFile pidFile command
+    "--log" -> withValue head tail \v more -> parseChild more receipt (Just v) usageFile pidFile command
+    "--usage" -> withValue head tail \v more -> parseChild more receipt logFile (Just v) pidFile command
+    "--pid" -> withValue head tail \v more -> parseChild more receipt logFile usageFile (Just v) command
+    "--" -> parseChild [] receipt logFile usageFile pidFile tail
     other -> Left ("child: unknown argument `" <> other <> "`")
   where
   withValue flag xs k = case uncons xs of
@@ -119,18 +133,59 @@ parseChild words' receipt logFile command = case uncons words' of
 
 -- -- -- the child wrapper: runs the command to its end and writes the receipt
 
-child :: String -> String -> Array String -> Effect Unit
-child receipt logFile command = case uncons command of
+child ::
+  { receipt :: String, logFile :: String, usageFile :: Maybe String, pidFile :: Maybe String, command :: Array String } ->
+  Effect Unit
+child c = case uncons c.command of
   Nothing -> do
     error "adw-gate child: no command after `--`"
     setExitCode 2
   Just { head: cmd, tail: args } -> do
     startedAt <- nowMs
     pid <- thisPid
-    code <- runLogged logFile cmd args
+    -- The pid is on disk before the command runs: the controller knows whom it waits for.
+    case c.pidFile of
+      Just p -> writeAtomic p (show pid)
+      Nothing -> pure unit
+    case c.usageFile of
+      Just u -> putEnv "ADW_TASK_USAGE" u
+      Nothing -> pure unit
+    code <- runLogged c.logFile cmd args
     endedAt <- nowMs
-    writeAtomic receipt (encodeReceipt { pid, exitCode: code, startedAt, endedAt })
+    -- The receipt is the result, whoever reads it: an owner or the next one.
+    receiptText <- case c.usageFile of
+      Nothing -> pure (encodeReceipt { pid, exitCode: code, startedAt, endedAt })
+      Just u -> do
+        there <- pathExists u
+        text <-
+          if there then readText u
+          else pure ""
+        pure
+          ( TaskReceipt.encodeReceipt
+              { pid, exitCode: code, startedAt, endedAt, tokens: usageField false text, cached: usageField true text, credits: unknownCredits }
+          )
+    writeAtomic c.receipt receiptText
     setExitCode (if code < 0 then 1 else code)
+
+-- What the command reported in its usage file: the tokens (input and output) or
+-- the cached tokens. Unknown (-1) when it reported nothing that can be read.
+usageField :: Boolean -> String -> Int
+usageField cached text = case parse text >>= decObj "the usage file" of
+  Left _ -> unknownTokens
+  Right o ->
+    let
+      input = orZero (decInt "inputTokens" o)
+
+      output = orZero (decInt "outputTokens" o)
+
+      cachedTokens = orZero (decInt "cachedTokens" o)
+    in
+      if cached then cachedTokens
+      else input + output
+  where
+  orZero result = case result of
+    Left _ -> 0
+    Right a -> a
 
 -- -- -- the four modes
 
