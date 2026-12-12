@@ -12,7 +12,6 @@ import { Either } from "../utils/task-either.ts";
 import { defineDocumentedBuiltin } from "./documented-builtin.ts";
 import type { TLispInterpreterImpl } from "./interpreter.ts";
 import type { ParsedForm } from "./parser.ts";
-import { getSourceSpan } from "./source-metadata.ts";
 import { createSourceRevision, type SourceRevision } from "./source-identity.ts";
 import type { TLispFunction, TLispInterpreter, TLispValue } from "./types.ts";
 import { createBoolean, createList, createNil, createString, valueToString } from "./values.ts";
@@ -198,8 +197,8 @@ const sameRevision = (a: SourceRevision | undefined, b: SourceRevision): boolean
  * @param file - The name of the file as it was given
  * @param revision - The revision that was evaluated
  * @param running - The form of the file that was running when the error was made, when one was. Its
- *   place is read with `getSourceSpan`, as the evaluator reads the place of an expression: the field
- *   `span` of a parsed form is the span of the first token of the program, for every form
+ *   place is the field `span` of the parsed form: since #393 the parser gives each top-level form its
+ *   own span, from its first token to its last
  * @returns The error
  */
 function loadFailure(error: EvalError, file: string, revision: SourceRevision, running: ParsedForm | undefined): EvalError {
@@ -208,7 +207,7 @@ function loadFailure(error: EvalError, file: string, revision: SourceRevision, r
   // names the revision of an earlier load of the same text, so the revisions are compared by what they are
   const located = failure && sameRevision(failure.source, revision) ? failure : undefined;
   const inFile = located !== undefined;
-  const form = running === undefined ? undefined : getSourceSpan(running.value);
+  const form = running?.span;
   const line = inFile ? located.line : form?.start.line;
   const message = `load: ${file}${line === undefined ? "" : `:${line + 1}`}: ${error.message}`;
   const diagnostic = error.diagnostic;
