@@ -31,7 +31,7 @@ import Data.Number (fromString) as Number
 import Data.String (length, take) as Str
 import Data.String.Common (joinWith, split)
 import Data.String.Pattern (Pattern(..))
-import Data.Traversable (traverse)
+import Data.Traversable (sequence, traverse)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (setExitCode)
@@ -514,12 +514,11 @@ drive ctx flags r fl wt retry = do
     Nothing -> stop 3 [ "adw-flow: the step `" <> s.name <> "` is not a step of the recipe `" <> r.name <> "`" ]
     Just step -> case step.kind of
       Model role _ -> do
+        log (stepLine r s n <> ": a job of a model, role " <> roleName role)
+        before <- beforeOf ctx r t
         let
-          before = beforeOf ctx r t
-
           prompt =
             promptText { workspace: ctx.workspace, run: ctx.run, worktree: wt.path, branch: wt.branch } fl r step n before
-        log (stepLine r s n <> ": a job of a model, role " <> roleName role)
         fileE <- writePrompt ctx s.name n prompt
         case fileE of
           Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of " <> s.name <> "." <> show n <> ": nothing was dispatched" ]
@@ -614,17 +613,28 @@ argsOf flags fl wt role prompt =
 latestOf :: Task -> String -> Maybe Attempt
 latestOf t name = last (filter (\a -> Str.take (Str.length name + 1) a.request == name <> ".") t.attempts)
 
--- What came before: the answers of the steps of a model that ended well.
-beforeOf :: Ctx -> Recipe -> Task -> Array { step :: String, attempt :: Int, answer :: String }
-beforeOf ctx r t = map one (filter endedWell r.steps)
+-- What came before: the answers of the steps of a model that ended well. The TEXT of each
+-- answer is read here and put into the prompt: a job reads its prompt where it may not
+-- read the folder of the run (a job of GLM reads inside its worktree).
+beforeOf :: Ctx -> Recipe -> Task -> Effect (Array { step :: String, attempt :: Int, answer :: String })
+beforeOf ctx r t = sequence (map one (filter endedWell r.steps))
   where
   endedWell s = case s.kind, find (\x -> x.name == s.name) (plan r t).steps of
     Model _ _, Just st -> st.state == "ok"
     _, _ -> false
 
   one s = case latestOf t s.name of
-    Just a -> { step: s.name, attempt: a.attempt, answer: privateOf ctx s.name a.attempt <> "/answer.md" }
-    Nothing -> { step: s.name, attempt: 0, answer: "" }
+    Nothing -> pure { step: s.name, attempt: 0, answer: "(no attempt of this step is recorded)" }
+    Just a -> do
+      let
+        file = privateOf ctx s.name a.attempt <> "/answer.md"
+      there <- pathExists file
+      text <- if there then readText file else pure ""
+      pure
+        { step: s.name
+        , attempt: a.attempt
+        , answer: if there then text else "(the answer of this step was not kept: nothing of it is passed on)"
+        }
 
 -- The answer of a job of GLM is the last result its CLI printed (it writes no file of its
 -- own): it is kept where a job of Codex keeps its answer, for the steps that come after.

@@ -21,6 +21,12 @@ import ADW.Task.Ledger (Line, blank, foldLines, unknownCredits, unknownTokens)
 import ADW.Workspace (checkStage)
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
+-- A text of `n` times a word.
+repeated :: Int -> String -> String
+repeated n word = go n
+  where
+  go k = if k <= 0 then "" else word <> go (k - 1)
+
 base :: String
 base = "0123456789abcdef0123456789abcdef01234567"
 
@@ -158,14 +164,19 @@ cases =
         research <- stepAt bugfix 0
         fix <- stepAt bugfix 1
         let
-          before = [ { step: "research", attempt: 1, answer: "/private/run/stages/research/attempt-001/private/answer.md" } ]
+          answer = "REVIEW-MARKER: 2 findings, both minor"
+
+          before = [ { step: "research", attempt: 1, answer } ]
 
           prompt1 = promptText framing fl bugfix research 1 []
 
           prompt2 = promptText framing fl bugfix fix 2 before
         expectTrue "the first step is told nothing came before" (has "Nothing: this is the first step." prompt1)
-        expectTrue "the answer of the research, by its path"
-          (has "`research` (attempt 1) ended well. Its answer, for you alone: `/private/run/stages/research/attempt-001/private/answer.md`" prompt2)
+        -- The TEXT of the answer travels in the prompt: a job reads its prompt where it may not
+        -- read the folder of the run.
+        expectTrue "the answer of the research, as its text" (has ("### The answer of `research`\n\n" <> answer) prompt2)
+        expectTrue "a long answer is cut, and the prompt says so"
+          (has "(the answer is cut here: " (promptText framing fl bugfix fix 2 [ { step: "research", attempt: 1, answer: repeated 4010 "xxxxx" } ]))
         expectTrue "the work" (has "the count is one short" prompt2)
         expectTrue "the issue" (has "The issue: 402." prompt2)
         expectTrue "the worktree and the branch" (has "checkout `/private/src.adw-aaaaaaaa` (branch `adw/0f0e0d0c-aaaaaaaa`" prompt2)
