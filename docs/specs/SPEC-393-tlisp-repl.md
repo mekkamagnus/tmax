@@ -55,6 +55,25 @@ counts when it is in a file (decision 5).
   where the user looks at variables, redefines a function and continues.
   The pause is not built here.
 
+**Six decisions more (2026-12-12, about 16:50, through the dialog of questions with
+options; the label is the one the user chose):**
+
+- **9. What `u` undoes at a prompt: "Never the transcript".** A form submitted
+  and its value stay for good; only what is typed at a prompt is one edit, and
+  `u` at a fresh prompt says that there is nothing to undo. As built.
+- **10. A draft, then `SPC l l`: "History starts anew".** The draft stays as
+  text and is no longer undone after the evaluation from the file: one rule for
+  every print. As built.
+- **11. `apropos` and a docstring in the table: "A new issue for help".** Every
+  primitive of TypeScript will carry the text of the table on its function
+  value: #467. Not of this piece; nothing changes here until it is built.
+- **12. `workspace-move-window` and a buffer without a file: "A new issue".**
+  Filed after the REPL lands, with the log of the probe. Not of this piece.
+- **13. A key to evaluate again a form of the transcript: "No key".** A form is
+  recalled (`Up`, `M-p`) and submitted with `Enter`. As built.
+- **14. A workspace brought into the editor: "Normal mode, press A".** The user
+  presses `A` or `o` in the REPL to come back to the prompt. As built.
+
 ## Where a pause would sit (decision 4)
 
 A pause would sit at the prompt line: the debugger would print its report
@@ -287,7 +306,7 @@ buffer the user came from.
     rest), and the next begins at the new prompt.
   - `SPC l l` from a file begins the history anew in the same way: a draft
     typed at the prompt before it stays as text, and is no longer undone
-    (Open 2).
+    (decision 10).
 
 - **Terminal input** distinguishes Return (CR) from Ctrl-J (LF). In modes
   without a Ctrl-J binding, LF retains the usual newline behaviour.
@@ -404,7 +423,7 @@ handler names them (#368).
 | `SPC l l` | any buffer | evaluate the top-level form at the cursor; the result in `*tlisp-repl*`; stay in the file | K7 |
 
 A form of the buffer is evaluated again by recalling it (`Up`, `M-p`) and
-pressing `Enter` (R-9). A key for it in the normal mode is a proposal (Open 5).
+pressing `Enter` (R-9). There is no key for it in the normal mode (decision 13).
 
 Proposed also, a look and not a key: an error is printed as `Error: <the
 message>` and, when the error has them, `   at <file>:<line>:<column>` on
@@ -507,34 +526,15 @@ loaded again (#406); saving the state of the instance.
 
 ## Open (proposals, until the user decides; a point here is no finding)
 
-1. **What `u` undoes at a prompt.** Built as above: a typing is one edit; the
-   transcript (a form submitted, its value or its error) is never undone; a new
-   prompt has nothing to undo. The alternative is the undo of any buffer: `u`
-   takes back the last submission, form and value together (then `u` twice takes
-   back the one before). To confirm by the user.
-2. **`SPC l l` and a draft.** A draft typed at the prompt before `SPC l l` stays
-   as text but can no longer be undone: the history of the prompt begins anew
-   with the print. The alternative keeps the history of the prompt over the
-   evaluation, which asks that the states kept by the undo be written again
-   with the lines the evaluation added. To decide by the user.
-3. **`apropos` and a primitive whose docstring is in the table.** `apropos` reads
-   the docstring of the function value alone (SPEC-429, section 5): the rows of
-   the five primitives of this piece say that there is no documentation, while
-   the page of each shows it. Giving every primitive of TypeScript the text of
-   the table on its function value would change the pages of apropos for every
-   name: a decision for the help, not for this piece.
-4. **`workspace-move-window` and a buffer without a file.** Measured
-   (`GRADE/393/probe-move.log`): the RPC answers that it moved the buffer that is
-   current (made by `buffer-create`, in no window), and after the switch that
-   workspace does not hold it. The REPL buffer is such a buffer. Not of #393.
-5. **A key to evaluate again a form of the transcript** in the normal mode.
-   Not built: a form is recalled (`Up`, `M-p`) and submitted.
-6. **A workspace brought in leaves the editor in the normal mode.** In the REPL
-   the user presses `A` to come back to the prompt.
-7. **The limit of #452 at the prompt.** A typing that leaves the text as it was
+The six points that were here (what `u` undoes at a prompt; `SPC l l` and a
+draft; `apropos` and a docstring in the table; `workspace-move-window` and a
+buffer without a file; a key to evaluate again a form; the mode after a
+workspace is brought in) were decided by the user on 2026-12-12: decisions 9 to
+14, above.
+
+1. **The limit of #452 at the prompt.** A typing that leaves the text as it was
    (a letter typed, then erased, in one visit) is recorded when the buffer object
    changed: `u` then says `Undid: insert` and puts back the same text.
-8. **L1 row 7 (#439) and the span of a form.** Both fix the same defect of the
+2. **L1 row 7 (#439) and the span of a form.** Both fix the same defect of the
    parser (every top-level form had the span of the first token). This piece
    lands its fix first; #439, which comes after, takes the fix on `main`.
-
