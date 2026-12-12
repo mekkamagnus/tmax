@@ -14,20 +14,20 @@ module ADW.Json
   , decInt
   , decNum
   , decArrStr
+  , decBool
   , stringify
   , compact
   ) where
 
 import Prelude
 
-import Data.Argonaut.Core (Json, fromArray, fromBoolean, fromObject, fromString, jsonNull, stringify, stringifyWithIndent, toArray, toObject, toString)
+import Data.Argonaut.Core (Json, fromArray, fromBoolean, fromObject, fromString, jsonNull, stringifyWithIndent, toArray, toObject, toString, toBoolean)
 import Data.Argonaut.Core (fromNumber, toNumber) as J
 import Data.Argonaut.Core (stringify) as C
 import Data.Argonaut.Parser (jsonParser)
 import Data.Array (foldl)
-import Data.Either (Either(..), note)
+import Data.Either (Either, note)
 import Data.Int (fromNumber, toNumber)
-import Data.Maybe (Maybe(..))
 import Data.Traversable (traverse)
 import Foreign.Object (Object, empty, insert, lookup)
 
@@ -81,3 +81,5 @@ decArrStr k o = do
 -- JSON on one line: the shape of a journal event, a receipt or a lease.
 compact :: Json -> String
 compact = C.stringify
+decBool :: String -> Object Json -> Either String Boolean
+decBool k o = note ("field `" <> k <> "`: missing, or not a boolean") (lookup k o >>= toBoolean)

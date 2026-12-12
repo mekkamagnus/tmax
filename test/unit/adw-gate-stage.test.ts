@@ -305,7 +305,9 @@ describe("adw-gate: the gate stage on harmless local processes", () => {
     expect(k.filter((x) => x === "reconciled")).toHaveLength(1);
     expect(k.filter((x) => x === "command-reserved")).toHaveLength(2);
     expect(six.filter((r) => r.out.includes("reconciled as abandoned"))).toHaveLength(1);
-    for (const r of six) expect([0, 5]).toContain(r.code);
+    expect(six.map((r) => r.code)).toEqual(expect.arrayContaining([0]));
+    console.log(`    the six exits: ${six.map((r) => r.code).join(",")}`);
+    for (const r of six) expect([0, 5]).toContain(r.code ?? -1);
   });
 
   test("a contender that waits for a live owner re-reads the journal under the lease: it launches nothing and writes no duplicate seq", async () => {

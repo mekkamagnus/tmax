@@ -12,8 +12,9 @@ import Effect (Effect)
 import Test.ADW.Gate (cases) as Gate
 import Test.ADW.Issue452 (cases) as Issue452
 import Test.ADW.Recording (cases) as Recording
+import Test.ADW.Task (cases) as Task
 import Test.ADW.Rules (cases) as Rules
 import Test.Support (run)
 
 main :: Effect Unit
-main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases)
+main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases)

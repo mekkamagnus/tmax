@@ -1,0 +1,423 @@
+-- ADW.Task.Ledger — the durable, shared record of a task's investigation
+-- (RFC-056 §4.1 and §5). One record a file, named by its number and made by an
+-- exclusive create: workers of one task write it at once and never the same
+-- number twice. A reservation is a record written BEFORE any launch; what was
+-- actually used is settled by a later record. Nothing is rewritten.
+-- Pure: reading the folder is ADW.Task.Run's.
+module ADW.Task.Ledger
+  ( Line
+  , Attempt
+  , Task
+  , emptyTask
+  , knownKinds
+  , requestKinds
+  , knownResources
+  , usedValues
+  , unknownTokens
+  , unknownCredits
+  , blank
+  , encodeLine
+  , decodeLine
+  , foldLines
+  , foldFrom
+  , findAttempt
+  , withAttempt
+  , attemptOf
+  ) where
+
+import Prelude
+
+import Data.Array (any, elem, find, uncons)
+import Data.Either (Either(..))
+import Data.Maybe (Maybe(..), isJust)
+
+import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jBool, jInt, jNum, jStr, parse)
+
+-- A token count the provider did not report.
+unknownTokens :: Int
+unknownTokens = -1
+
+-- A credit count the provider did not report.
+unknownCredits :: Number
+unknownCredits = -1.0
+
+-- One record. A field holds what its kind needs and its empty value otherwise.
+type Line =
+  { seq :: Int
+  , at :: Number
+  , kind :: String
+  , request :: String
+  , rkind :: String -- the kind of the request it speaks of
+  , question :: String
+  , role :: String
+  , provider :: String
+  , model :: String
+  , calls :: Int
+  , timeMs :: Int
+  , tokens :: Int
+  , cached :: Int
+  , credits :: Number
+  , exitCode :: Int
+  , rule :: String
+  , reason :: String
+  , by :: String
+  , note :: String
+  , used :: String
+  , counted :: Boolean
+  , how :: String
+  , resource :: String
+  }
+
+blank :: Line
+blank =
+  { seq: 0
+  , at: 0.0
+  , kind: ""
+  , request: ""
+  , rkind: ""
+  , question: ""
+  , role: ""
+  , provider: ""
+  , model: ""
+  , calls: 0
+  , timeMs: 0
+  , tokens: 0
+  , cached: 0
+  , credits: 0.0
+  , exitCode: 0
+  , rule: ""
+  , reason: ""
+  , by: ""
+  , note: ""
+  , used: ""
+  , counted: false
+  , how: ""
+  , resource: ""
+  }
+
+knownKinds :: Array String
+knownKinds =
+  [ "task-opened"
+  , "reserved"
+  , "settled"
+  , "denied"
+  , "warned"
+  , "held"
+  , "extended"
+  , "delegation"
+  , "approved"
+  , "reported"
+  ]
+
+requestKinds :: Array String
+requestKinds = [ "search", "read", "delegate", "tool", "check" ]
+
+knownResources :: Array String
+knownResources = [ "calls", "time", "tokens" ]
+
+usedValues :: Array String
+usedValues = [ "used", "unused", "unknown" ]
+
+-- A request as the ledger knows it: open (reserved, not settled), settled, or denied.
+type Attempt =
+  { request :: String
+  , rkind :: String
+  , question :: String
+  , role :: String
+  , provider :: String
+  , model :: String
+  , calls :: Int
+  , timeMs :: Int -- the time settled; the time reserved while it is open
+  , tokens :: Int
+  , cached :: Int
+  , credits :: Number
+  , exitCode :: Int
+  , state :: String -- open | settled | denied
+  , reported :: Boolean -- the tokens are what the provider reported, not a charge kept back
+  , used :: String -- a delegation: used | unused | unknown, or "" while not said
+  }
+
+type Task =
+  { opened :: Boolean
+  , calls :: Int -- the allowance, extensions included
+  , timeMs :: Int
+  , tokens :: Int -- unknownTokens when the task has no token allowance
+  , baseCalls :: Int -- the allowance at the opening: the extensions double it at most
+  , baseTimeMs :: Int
+  , baseTokens :: Int
+  , extensions :: Int
+  , holds :: Int -- the hold records, extensions ended some of them
+  , attempts :: Array Attempt
+  , held :: Maybe { request :: String, rule :: String, reason :: String }
+  , warned :: Array String
+  , denials :: Array { rule :: String, reason :: String }
+  , approved :: Array { request :: String, gap :: String } -- a new tool, for the gap named
+  , reportsNotCounted :: Int -- reports of a usage that was counted already
+  , seqOf :: Int -- the number of the last record: -1 when the task is not opened
+  , lastAt :: Number
+  }
+
+emptyTask :: Task
+emptyTask =
+  { opened: false
+  , calls: 0
+  , timeMs: 0
+  , tokens: 0
+  , baseCalls: 0
+  , baseTimeMs: 0
+  , baseTokens: 0
+  , extensions: 0
+  , holds: 0
+  , attempts: []
+  , held: Nothing
+  , warned: []
+  , denials: []
+  , approved: []
+  , reportsNotCounted: 0
+  , seqOf: -1
+  , lastAt: 0.0
+  }
+
+findAttempt :: Task -> String -> Maybe Attempt
+findAttempt t request = find (\a -> a.request == request) t.attempts
+
+withAttempt :: Task -> String -> (Attempt -> Attempt) -> Task
+withAttempt t request f = t { attempts = map (\a -> if a.request == request then f a else a) t.attempts }
+
+-- The request of a reservation as the ledger keeps it.
+attemptOf :: Line -> Attempt
+attemptOf l =
+  { request: l.request
+  , rkind: l.rkind
+  , question: l.question
+  , role: l.role
+  , provider: l.provider
+  , model: l.model
+  , calls: l.calls
+  , timeMs: l.timeMs
+  , tokens: l.tokens
+  , cached: l.cached
+  , credits: l.credits
+  , exitCode: l.exitCode
+  , state: "open"
+  , reported: false
+  , used: ""
+  }
+
+-- -- -- one record, to and from its file
+
+encodeLine :: Line -> String
+encodeLine l = compact
+  ( enc
+      [ { k: "v", v: jInt 1 }
+      , { k: "seq", v: jInt l.seq }
+      , { k: "at", v: jNum l.at }
+      , { k: "kind", v: jStr l.kind }
+      , { k: "request", v: jStr l.request }
+      , { k: "rkind", v: jStr l.rkind }
+      , { k: "question", v: jStr l.question }
+      , { k: "role", v: jStr l.role }
+      , { k: "provider", v: jStr l.provider }
+      , { k: "model", v: jStr l.model }
+      , { k: "calls", v: jInt l.calls }
+      , { k: "timeMs", v: jInt l.timeMs }
+      , { k: "tokens", v: jInt l.tokens }
+      , { k: "cached", v: jInt l.cached }
+      , { k: "credits", v: jNum l.credits }
+      , { k: "exitCode", v: jInt l.exitCode }
+      , { k: "rule", v: jStr l.rule }
+      , { k: "reason", v: jStr l.reason }
+      , { k: "by", v: jStr l.by }
+      , { k: "note", v: jStr l.note }
+      , { k: "used", v: jStr l.used }
+      , { k: "counted", v: jBool l.counted }
+      , { k: "how", v: jStr l.how }
+      , { k: "resource", v: jStr l.resource }
+      ]
+  ) <> "\n"
+
+decodeLine :: Int -> String -> Either String Line
+decodeLine number text = do
+  o <- parse text >>= decObj "not a record"
+  v <- decInt "v" o
+  _ <- ctx (if v == 1 then Right unit else Left ("version " <> show v <> " is not 1"))
+  seq <- decInt "seq" o
+  at <- decNum "at" o
+  kind <- decStr "kind" o
+  _ <- ctx (if elem kind knownKinds then Right unit else Left ("unknown kind `" <> kind <> "`"))
+  request <- decStr "request" o
+  rkind <- decStr "rkind" o
+  question <- decStr "question" o
+  role <- decStr "role" o
+  provider <- decStr "provider" o
+  model <- decStr "model" o
+  calls <- decInt "calls" o
+  timeMs <- decInt "timeMs" o
+  tokens <- decInt "tokens" o
+  cached <- decInt "cached" o
+  credits <- decNum "credits" o
+  exitCode <- decInt "exitCode" o
+  rule <- decStr "rule" o
+  reason <- decStr "reason" o
+  by <- decStr "by" o
+  note <- decStr "note" o
+  used <- decStr "used" o
+  counted <- decBool "counted" o
+  how <- decStr "how" o
+  resource <- decStr "resource" o
+  pure
+    { seq, at, kind, request, rkind, question, role, provider, model, calls, timeMs, tokens, cached, credits
+    , exitCode, rule, reason, by, note, used, counted, how, resource
+    }
+  where
+  ctx (Left why) = Left ("record " <> show number <> ": " <> why)
+  ctx (Right a) = Right a
+
+-- -- -- the fold
+
+-- The records, by their numbers, folded into the task. A record that cannot
+-- stand refuses the ledger whole.
+foldLines :: Array Line -> Either String Task
+foldLines = foldFrom emptyTask
+
+-- The records after a task already folded.
+foldFrom :: Task -> Array Line -> Either String Task
+foldFrom = go
+  where
+  go t records = case uncons records of
+    Nothing -> Right t
+    Just { head, tail } -> do
+      t' <- step t head
+      go t' tail
+
+  step t l =
+    let
+      bad why = Left ("record " <> show l.seq <> " (" <> l.kind <> "): " <> why)
+
+      next t' = t' { seqOf = l.seq, lastAt = l.at }
+    in
+      if l.kind == "task-opened" then
+        if l.seq /= 0 then bad "the task is opened at another number than 0"
+        else if t.opened then bad "the task is opened twice"
+        else if l.calls < 0 || l.timeMs < 0 || l.tokens < unknownTokens then bad "an allowance is missing or negative"
+        else Right emptyTask
+          { opened = true
+          , calls = l.calls
+          , timeMs = l.timeMs
+          , tokens = l.tokens
+          , baseCalls = l.calls
+          , baseTimeMs = l.timeMs
+          , baseTokens = l.tokens
+          , seqOf = 0
+          , lastAt = l.at
+          }
+      else if not t.opened then bad "the task is not opened"
+      else if l.seq /= t.seqOf + 1 then bad ("its number is not " <> show (t.seqOf + 1))
+      else if l.at < t.lastAt then bad "its time is before the time of the record before it"
+      else if l.kind == "reserved" then reserve t l
+      else if l.kind == "settled" then case findAttempt t l.request of
+        Just a ->
+          if a.state /= "open" then bad "that request is not open"
+          else if l.timeMs < 0 then bad "the time settled is negative"
+          -- A settlement as abandoned ends a hold that waited for it.
+          else if l.how == "abandoned" && (case t.held of
+            Just h -> h.request == l.request
+            Nothing -> false) then Right (next (unheld (withAttempt t l.request (\a' -> a'
+            { state = "settled", timeMs = l.timeMs, tokens = l.tokens, cached = l.cached, credits = l.credits, exitCode = l.exitCode }))))
+          else Right (next (withAttempt t l.request (\a' -> a'
+            -- Tokens the provider did not report are not zero: the reserved tokens stay charged
+            -- until a report replaces them (a conservative charge, shown as not reported).
+            { state = "settled", timeMs = l.timeMs, tokens = if l.tokens == unknownTokens then a.tokens else l.tokens
+            , cached = l.cached, credits = l.credits, exitCode = l.exitCode, reported = l.tokens /= unknownTokens })))
+        Nothing -> bad "no reservation of that request is there to settle"
+      else if l.kind == "denied" then
+        if l.rule == "" || l.reason == "" then bad "a denial names its rule and its reason"
+        else Right (next
+          ( t
+              { denials = t.denials <> [ { rule: l.rule, reason: l.reason } ]
+              , attempts = case findAttempt t l.request of
+                  Just _ -> t.attempts
+                  Nothing -> t.attempts <>
+                    [ (attemptOf l) { state = "denied", calls = 0, timeMs = 0, tokens = unknownTokens, credits = unknownCredits } ]
+              }
+          ))
+      else if l.kind == "warned" then
+        if not (elem l.resource knownResources) then bad ("unknown resource `" <> l.resource <> "`")
+        else if elem l.resource t.warned then bad ("the " <> l.resource <> " allowance was warned already")
+        else Right (next t { warned = t.warned <> [ l.resource ] })
+      else if l.kind == "held" then
+        if l.rule == "" || l.reason == "" then bad "a hold names its rule and its reason"
+        else if isJust t.held then bad "the task is held already"
+        else Right (next t { held = Just { request: l.request, rule: l.rule, reason: l.reason }, holds = t.holds + 1 })
+      else if l.kind == "extended" then
+        if l.by == "" || l.reason == "" then bad "an extension names who gave it and why"
+        else if l.calls < 0 || l.timeMs < 0 || (l.calls == 0 && l.timeMs == 0) then bad "an extension adds calls or time"
+        else if t.calls + l.calls > 2 * t.baseCalls || t.timeMs + l.timeMs > 2 * t.baseTimeMs then
+          bad ("the extension goes past twice the allowance at the opening ("
+            <> show (2 * t.baseCalls) <> " calls, " <> show (2 * t.baseTimeMs) <> " ms)")
+        else Right (next t { calls = t.calls + l.calls, timeMs = t.timeMs + l.timeMs, extensions = t.extensions + 1, held = Nothing })
+      else if l.kind == "delegation" then case findAttempt t l.request of
+        Just a ->
+          if a.rkind /= "delegate" then bad "that request is not a delegation"
+          else if not (elem l.used usedValues) then bad ("unknown outcome `" <> l.used <> "`")
+          else if a.used /= "" then bad "that delegation has an outcome already"
+          else Right (next (withAttempt t l.request (\a' -> a' { used = l.used })))
+        Nothing -> bad "no delegation of that request is there"
+      else if l.kind == "approved" then
+        if l.request == "" || l.by == "" || l.note == "" then bad "an approval names the request, the gap it approves and who gave it"
+        else if elem { request: l.request, gap: l.note } t.approved then bad "that gap of that request is approved already"
+        -- The approval ends a hold that waited for it.
+        else Right (next t
+          { approved = t.approved <> [ { request: l.request, gap: l.note } ]
+          , held = case t.held of
+              Just h | h.request == l.request -> Nothing
+              _ -> t.held
+          })
+      else if l.kind == "reported" then case findAttempt t l.request of
+        Just a ->
+          if a.state /= "settled" then bad "that request is not settled"
+          -- Counted only when nothing counted that usage before.
+          else if l.counted && (a.reported || l.tokens == unknownTokens) then
+            Right (next t { reportsNotCounted = t.reportsNotCounted + 1 })
+          else if l.counted then Right (next (unheldOnTokens (withAttempt t l.request
+            (\a' -> a' { tokens = l.tokens, cached = l.cached, credits = l.credits, reported = true }))))
+          else Right (next t { reportsNotCounted = t.reportsNotCounted + 1 })
+        Nothing -> bad "no settled request of that name is there"
+      else bad "unknown kind"
+
+  reserve t l =
+    let
+      bad why = Left ("record " <> show l.seq <> " (" <> l.kind <> "): " <> why)
+    in
+      if l.request == "" then bad "no request is named"
+      else if not (elem l.rkind requestKinds) then bad ("unknown kind of request `" <> l.rkind <> "`")
+      else if reservedAlready t l.request then bad ("the request `" <> l.request <> "` is reserved already")
+      else if l.calls /= 1 then bad "a request reserves one call"
+      else if l.timeMs < 0 || l.tokens < unknownTokens then bad "a reservation is negative"
+      -- A new tool is reserved only under an approval of ITS gap: an approval given for
+      -- another gap, or another request, approves nothing here.
+      else if l.rkind == "tool" && l.note == "new-tool" && l.question == "" then bad "a new tool names its gap"
+      else if l.rkind == "tool" && l.note == "new-tool" && not (elem { request: l.request, gap: l.question } t.approved) then
+        bad "a new tool is reserved without the approval of the coordinator on record, for its gap"
+      else Right t { seqOf = l.seq, lastAt = l.at, attempts = replaceAttempt l.request (attemptOf l) t.attempts }
+
+-- A request refused before is asked again under its id: the refusal was not a reservation.
+reservedAlready :: Task -> String -> Boolean
+reservedAlready t request = case findAttempt t request of
+  Just a -> a.state /= "denied"
+  Nothing -> false
+
+replaceAttempt :: String -> Attempt -> Array Attempt -> Array Attempt
+replaceAttempt request a xs =
+  if any (\x -> x.request == request) xs then map (\x -> if x.request == request then a else x) xs
+  else xs <> [ a ]
+
+unheld :: Task -> Task
+unheld t = t { held = Nothing }
+
+-- A usage reported over a charge kept back may leave room again: a hold on the
+-- tokens ends with it. No other hold does.
+unheldOnTokens :: Task -> Task
+unheldOnTokens t = case t.held of
+  Just h | h.rule == "limit-tokens" -> t { held = Nothing }
+  _ -> t
