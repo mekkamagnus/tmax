@@ -74,7 +74,7 @@ type Receipt =
   , tokens :: Int
   , cached :: Int
   , credits :: Number
-  , costSource :: String -- who says what the credits are: the CLI, a report, nobody ("")
+  , costSource :: String -- who says what the credits are: a receipt, a report, nobody ("")
   , model :: String -- the model the usage names; empty when it names none
   }
 
@@ -502,7 +502,6 @@ settleAbandoned ctx request = do
 -- Who says what the cost is.
 costBy :: String -> String
 costBy source = case source of
-  "claude-cli" -> "the price table of the Claude CLI"
   "receipt" -> "its receipt"
   "report" -> "a report given by hand"
   other -> other

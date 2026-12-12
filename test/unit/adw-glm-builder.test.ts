@@ -5,7 +5,7 @@
 // like the CLI's print mode. No model is called. Every scenario uses a task of its own in a
 // private folder.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -128,7 +128,7 @@ describe("adw glm: the builder stage through the task dispatch, with a fake prov
     // Shadow decided and started nothing; the one launch is the ask.
     expect(echoes(box)).toHaveLength(1);
     expect(JSON.parse(report(["status", "--json"]).out).usage).toEqual([
-      expect.objectContaining({ role: "build", provider: "glm", model: "glm-fake", attempts: 1, calls: 1, tokensCharged: 650, tokensReported: 650, creditsKnown: 0.012 }),
+      expect.objectContaining({ role: "build", provider: "glm", model: "glm-fake", attempts: 1, calls: 1, tokensCharged: 650, tokensReported: 650, creditsKnown: null, creditsUnknown: 1 }),
     ]);
   });
 
@@ -150,17 +150,18 @@ describe("adw glm: the builder stage through the task dispatch, with a fake prov
     const j = job(box);
     expect(j).toMatchObject({
       status: "success", exit: 0, model: "glm-fake", reportedModels: ["glm-fake"], subtype: "success", turns: 3,
-      tokens: { inputTokens: 350, outputTokens: 300, cachedTokens: 200 }, creditsMilliUsd: 12,
+      tokens: { inputTokens: 350, outputTokens: 300, cachedTokens: 200 }, estimatedMilliUsd: 12,
     });
     expect(j.identity).toContain("confirmed");
     expect(JSON.stringify(j)).not.toContain(PROMPT_MARKER);
     expect(JSON.stringify(j)).not.toContain(ANSWER_MARKER);
     // The ledger: one attempt, charged what was reported, under the model the request reserved.
+    // The 0.0123 USD the CLI says are NOT credits: the provider reported none, so they are unknown.
     const s = status(box);
     expect(s.usage).toEqual([
-      { role: "build", provider: "glm", model: "glm-fake", attempts: 1, calls: 1, timeMs: expect.any(Number), tokensCharged: 650, tokensReported: 650, tokensUnknown: 0, creditsKnown: 0.012, creditsUnknown: 0 },
+      { role: "build", provider: "glm", model: "glm-fake", attempts: 1, calls: 1, timeMs: expect.any(Number), tokensCharged: 650, tokensReported: 650, tokensUnknown: 0, creditsKnown: null, creditsUnknown: 1 },
     ]);
-    expect(s.creditSources).toEqual(["claude-cli"]);
+    expect(s.creditSources).toEqual([]);
     expect(s.used).toEqual({ calls: 1, timeMs: expect.any(Number), tokens: 650 });
   });
 
@@ -243,7 +244,7 @@ describe("adw glm: the builder stage through the task dispatch, with a fake prov
     opened(free);
     expect(build(free, "b1", "zero-cost").code).toBe(0);
     expect(status(free).usage[0]).toMatchObject({ tokensCharged: 650, tokensReported: 650, tokensUnknown: 0, creditsKnown: null, creditsUnknown: 1 });
-    expect(job(free).costNote).toContain("no price for this model");
+    expect(job(free).estimateNote).toContain("no price for this model");
 
     const partial = sandbox();
     opened(partial);
@@ -256,7 +257,7 @@ describe("adw glm: the builder stage through the task dispatch, with a fake prov
     opened(missing);
     const notFound = build(missing, "b1", "ok", ["--provider", "/no/such/claude"]);
     expect(notFound.code).toBe(1);
-    expect(job(missing)).toMatchObject({ status: "not-found", exit: 127, tokens: null, creditsMilliUsd: null });
+    expect(job(missing)).toMatchObject({ status: "not-found", exit: 127, tokens: null, estimatedMilliUsd: null });
     expect(status(missing).usage[0]).toMatchObject({ tokensCharged: 5000, tokensUnknown: 1 });
 
     const slow = sandbox();
@@ -306,6 +307,75 @@ describe("adw glm: the builder stage through the task dispatch, with a fake prov
     expect(s.openReservations).toEqual([{ request: "b1", timeMs: 60000 }]);
     expect(s.usage).toEqual([]); // nothing was settled under a model that did not answer
     expect(s.held).toMatchObject({ request: "b1", rule: "unknown-outcome" });
+  });
+
+  test("the dollars the CLI estimates are never the credits of the task, in a group of mixed sources too", () => {
+    const box = sandbox();
+    opened(box, 20000);
+    // b1: the builder stage. The CLI says the job cost 0.0123 USD (its price table).
+    expect(build(box, "b1", "ok").code).toBe(0);
+    expect(job(box).estimatedMilliUsd).toBe(12);
+    expect(job(box).estimateNote).toContain("0.0123");
+    expect(JSON.parse(readFileSync(join(box.agents, "t1", "p2-task", "receipts", "b1.json"), "utf8"))).not.toHaveProperty("credits");
+    expect(ledgerText(box)).not.toContain("claude-cli");
+    expect(ledgerText(box)).not.toContain("0.012");
+    // b2: the same group (role, provider, model), a command that reports real credits from another source.
+    const reported = task(box.agents, "t1", [
+      "ask", "--request", "b2", ...JUSTIFICATION, "--question", "a usage file with credits, given by a bill (b2)", "--model", "glm-fake",
+      "--", "bun", "-e",
+      "require('node:fs').writeFileSync(process.env.ADW_TASK_USAGE, JSON.stringify({ inputTokens: 100, outputTokens: 0, cachedTokens: 0, credits: 0.5, costSource: 'bill' }))",
+    ]);
+    expect([reported.code, reported.all]).toEqual([0, expect.not.stringContaining("refused")]);
+    // The group sums the credits that were reported (0.5, by the bill) and counts the other attempt
+    // as unknown. The estimate of the CLI is in none of it.
+    const s = status(box);
+    expect(s.usage).toEqual([
+      expect.objectContaining({ role: "build", provider: "glm", model: "glm-fake", attempts: 2, calls: 2, tokensCharged: 750, tokensReported: 750, tokensUnknown: 0, creditsKnown: 0.5, creditsUnknown: 1 }),
+    ]);
+    expect(s.creditSources).toEqual(["bill"]);
+    expect(task(box.agents, "t1", ["status"]).out).toContain("credits 0.5 known, 1 unknown");
+  });
+
+  test("the output of the command is private from its creation: a fresh folder for the owner alone, while it runs, and after the deadline ends it", () => {
+    const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+    const files = (box: ReturnType<typeof sandbox>) => [mode(box.out), mode(join(box.out, "stdout.json")), mode(join(box.out, "stderr.log"))];
+    const box = sandbox();
+    opened(box);
+    // The folder of the job is not there: the stage makes it, and nothing wider.
+    expect(existsSync(box.out)).toBe(false);
+    expect(build(box, "b1", "ok").code).toBe(0);
+    // What the command saw while it ran, and what is left.
+    expect(echoes(box)[0].modes).toEqual(["600", "600"]);
+    expect(files(box)).toEqual(["700", "600", "600"]);
+    expect(mode(join(box.out, "job.json"))).toBe("600");
+
+    // A command the deadline ends: the files are closed, and stay private.
+    const slow = sandbox();
+    opened(slow);
+    expect(build(slow, "b1", "hang", ["--deadline-ms", "400"]).code).toBe(1);
+    expect(echoes(slow)[0].modes).toEqual(["600", "600"]);
+    expect(files(slow)).toEqual(["700", "600", "600"]);
+  });
+
+  test("a folder of the job that is there already is refused before anything starts: its data and its permissions are not touched", () => {
+    const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+    // A folder the caller gave, open to everybody, holding a file of a job before.
+    const box = sandbox();
+    mkdirSync(box.out);
+    writeFileSync(join(box.out, "stdout.json"), "the answer of a job before\n");
+    mkdirSync(join(box.out, "keep"));
+    chmodSync(box.out, 0o757);
+    chmodSync(join(box.out, "stdout.json"), 0o644);
+    chmodSync(join(box.out, "keep"), 0o777);
+    opened(box);
+    const r = build(box, "b1", "ok");
+    expect([r.code, childLog(box, "b1")]).toEqual([1, expect.stringContaining("the folder of the job is there already")]);
+    expect(echoes(box)).toHaveLength(0); // nothing was started
+    expect(readdirSync(box.out).sort()).toEqual(["keep", "stdout.json"]); // no job.json, no stderr.log: no job
+    expect(readFileSync(join(box.out, "stdout.json"), "utf8")).toBe("the answer of a job before\n");
+    expect([mode(box.out), mode(join(box.out, "stdout.json")), mode(join(box.out, "keep"))]).toEqual(["757", "644", "777"]);
+    // The failed request is charged as unknown, like any other: it is never a success.
+    expect(status(box).usage[0]).toMatchObject({ attempts: 1, calls: 1, tokensReported: 0, tokensUnknown: 1 });
   });
 
   test("the tools and the model are pinned: no argument widens them", () => {

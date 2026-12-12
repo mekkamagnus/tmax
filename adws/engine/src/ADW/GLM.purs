@@ -5,8 +5,9 @@
 --     bun adws/engine/bundle/adw-gate.js glm --prompt <file> --out <folder>
 --
 -- The host does four things here (ADW/Host.js): read one variable of the
--- environment, read a file, run one command to its end under a deadline, make a
--- file private to its owner. All that decides is in this module.
+-- environment, read a file, run one command to its end under a deadline with its
+-- output private from its creation, make a file private to its owner. All that
+-- decides is in this module.
 --
 -- What is pinned here, and is not an option:
 --   the tools: Read, Grep, Glob, Edit. No shell, no file made, no task or agent
@@ -51,7 +52,7 @@ import Effect.Class.Console (error)
 import Foreign.Object (Object, keys, lookup)
 import Node.Process (setExitCode)
 
-import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runWithInput, thisCwd, writeAtomic)
+import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runPrivate, thisCwd, writeAtomic)
 import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 
 -- -- -- the job
@@ -252,15 +253,18 @@ judge model report =
   else if map (_.model) report.models /= [ model ] then OtherModel (map (_.model) report.models)
   else Success
 
--- What is written for the receipt of the request: the counts the CLI reported, from
--- the same answer that decided the verdict. The credits are what the price table
--- of the CLI says: the cost of the provider, not a credit of another program. A
--- cost of 0 for tokens used is no price, not a free job: it is left unknown.
+-- What the CLI said about the usage of the job, from the same answer that decided
+-- the verdict: the counts go to the receipt of the request. The dollars the CLI
+-- reports are NOT credits: they are what the price table of the CLI estimates, for
+-- a model a gateway may serve at another price. They are kept apart, in job.json
+-- (`estimatedMilliUsd`), and are never summed into the credits of the task: the
+-- provider reported no credits here, so they stay unknown in the ledger. A cost of
+-- 0 for tokens used is no price, not a free job: the estimate is unknown.
 type UsageFile =
   { inputTokens :: Int
   , outputTokens :: Int
   , cachedTokens :: Int
-  , creditsMilli :: Maybe Int
+  , estimateMilli :: Maybe Int -- the estimate of the CLI, in thousandths of a dollar
   , note :: String
   }
 
@@ -277,13 +281,13 @@ usageFileOf report = case report.usage of
         { inputTokens: u.input
         , outputTokens: u.output
         , cachedTokens: u.cacheRead
-        , creditsMilli: case cost of
+        , estimateMilli: case cost of
             Just c | c > 0.0 -> Just (round (c * 1000.0))
             _ -> Nothing
         , note: case cost of
-            Nothing -> "the CLI reported no cost"
-            Just 0.0 -> "the CLI reported a cost of 0 for " <> show tokens <> " tokens: no price for this model in its table"
-            Just c -> "the price table of the CLI: " <> show c <> " USD"
+            Nothing -> "the CLI reported no dollars"
+            Just 0.0 -> "the CLI estimated 0 USD for " <> show tokens <> " tokens: no price for this model in its table"
+            Just c -> "the CLI estimates " <> show c <> " USD by its price table"
         }
 
 type Outcome =
@@ -386,23 +390,31 @@ launch job = case providerCommand job of
       Left why -> pure (Left why)
       Right model -> do
         there <- pathExists job.promptFile
+        taken <- pathExists job.out
         if not there then pure (Left ("the prompt file is not there: " <> job.promptFile))
+        else if taken then
+          pure
+            ( Left
+                ( "the folder of the job is there already: " <> job.out
+                    <> " (give a folder that is not there yet: it is made for the owner alone, nothing of an old job is overwritten, and no permission of a folder is changed)"
+                )
+            )
         else do
           prompt <- readText job.promptFile
           cwd <- case job.cwd of
             Just c -> pure c
             Nothing -> thisCwd
           started <- nowMs
-          code <- runWithInput (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgs model job.budget) cwd job.deadlineMs
+          code <- runPrivate (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgs model job.budget) cwd job.deadlineMs
           ended <- nowMs
           outText <- readIfExists (job.out <> "/stdout.json")
           let
             outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
           writeAtomic (job.out <> "/job.json") (jobJson job model prompt outcome)
           whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome u)
-          -- The raw output of the provider and the answer are for the owner alone.
-          makePrivate (job.out <> "/stdout.json")
-          makePrivate (job.out <> "/stderr.log")
+          -- The folder was made for the owner alone and the two files of the command
+          -- were opened so, fresh, before it started (Host.runPrivate). The summary
+          -- is made so now.
           makePrivate (job.out <> "/job.json")
           pure (Right outcome.exit)
 
@@ -416,7 +428,7 @@ readIfExists path = do
 jobJson :: Job -> String -> String -> Outcome -> String
 jobJson job model prompt outcome = stringify (enc
   [ { k: "tool", v: jStr "adw-glm" }
-  , { k: "schema", v: jInt 1 }
+  , { k: "schema", v: jInt 2 }
   , { k: "status", v: jStr outcome.status }
   , { k: "exit", v: jInt outcome.exit }
   , { k: "why", v: jStr outcome.why }
@@ -439,31 +451,28 @@ jobJson job model prompt outcome = stringify (enc
         , { k: "cachedTokens", v: jInt u.cachedTokens }
         ]
   }
-  , { k: "creditsMilliUsd", v: maybeJson jInt (case outcome.usage of
-      Just u -> u.creditsMilli
+  -- What the CLI estimates the job cost, by its price table: apart from the credits
+  -- of the task, which the provider did not report (they stay unknown in the ledger).
+  , { k: "estimatedMilliUsd", v: maybeJson jInt (case outcome.usage of
+      Just u -> u.estimateMilli
       Nothing -> Nothing) }
-  , { k: "costNote", v: jStr (case outcome.usage of
+  , { k: "estimateNote", v: jStr (case outcome.usage of
       Just u -> u.note
       Nothing -> "the CLI reported no usage") }
-  , { k: "costSource", v: jStr "the price table of the Claude CLI for the provider: not a credit of another program" }
   ])
 
--- The usage of the request, for the receipt the child wrapper writes: the model
--- among them, so that the ledger can refuse a receipt of a model that was not reserved.
--- It is the model the CLI reported when it named exactly one (the tokens were that
--- model's), and the model that was asked for otherwise.
+-- The usage of the request, for the receipt the child wrapper writes: the counts
+-- and the model among them, so that the ledger can refuse a receipt of a model
+-- that was not reserved. It is the model the CLI reported when it named exactly
+-- one (the tokens were that model's), and the model that was asked for otherwise.
+-- No credits: the provider reported none. The estimate of the CLI is in job.json.
 usageJson :: String -> Outcome -> UsageFile -> String
 usageJson asked outcome u = compact (enc
   ( [ { k: "inputTokens", v: jInt u.inputTokens }
     , { k: "outputTokens", v: jInt u.outputTokens }
     , { k: "cachedTokens", v: jInt u.cachedTokens }
-    , { k: "costSource", v: jStr "claude-cli" }
     , { k: "model", v: jStr named }
-    , { k: "costNote", v: jStr u.note }
     ]
-      <> (case u.creditsMilli of
-          Just milli -> [ { k: "credits", v: jNum (toNumber milli / 1000.0) } ]
-          Nothing -> [])
       <> (case outcome.turns of
           Just n -> [ { k: "turns", v: jInt n } ]
           Nothing -> [])

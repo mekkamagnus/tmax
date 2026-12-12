@@ -11,7 +11,7 @@ module ADW.Host
   , putEnv
   , getEnv
   , makePrivate
-  , runWithInput
+  , runPrivate
   , listDir
   , pidAlive
   , sleepMs
@@ -37,7 +37,12 @@ foreign import thisCwd :: Effect String
 foreign import putEnv :: String -> String -> Effect Unit
 foreign import getEnv :: String -> Effect (Maybe String)
 foreign import makePrivate :: String -> Effect Unit
-foreign import runWithInput :: String -> String -> String -> String -> Array String -> String -> Int -> Effect Int
+-- Runs a command to its end with its output PRIVATE FROM ITS CREATION: each file
+-- is opened fresh and exclusive, for the owner alone (0600), before the command
+-- starts (a folder this has to make is 0700; one that is there already is not
+-- changed: the stage refuses that before calling this), so nothing of the raw
+-- output is readable by another user while the command runs or after it ends.
+foreign import runPrivate :: String -> String -> String -> String -> Array String -> String -> Int -> Effect Int
 foreign import listDir :: String -> Effect (Array String)
 foreign import pidAlive :: Int -> Effect Boolean
 foreign import sleepMs :: Int -> Effect Unit

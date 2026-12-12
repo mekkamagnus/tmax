@@ -105,11 +105,20 @@ export const getEnv = (name) => () => {
 // exit code: 124 when the deadline ended it, 127 when the command cannot be
 // found, 126 when it could not start otherwise, 129 when a signal ended it.
 // A process it started itself may outlive it: the deadline ends the command, not its tree.
-export const runWithInput = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
-  fs.mkdirSync(dirname(outPath), { recursive: true });
-  const out = fs.openSync(outPath, "w");
-  const err = fs.openSync(errPath, "w");
+// The two files are PRIVATE FROM THEIR CREATION: each is opened FRESH and EXCLUSIVE
+// (`wx`: it fails when the name is taken, so nothing that is there is overwritten)
+// for the owner alone (0600), BEFORE the command starts. A folder this has to make
+// is made for the owner alone (0700); the permissions of a folder that is there
+// already are not touched (the stage refuses a folder of a job that is there
+// already: ADW.GLM). So the raw output of the command is readable by nobody else
+// while the command runs, and a command the deadline ends (the `finally` closes
+// what was opened) leaves it so.
+export const runPrivate = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
+  fs.mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
+  const out = fs.openSync(outPath, "wx", 0o600);
+  let err;
   try {
+    err = fs.openSync(errPath, "wx", 0o600);
     const result = spawnSync(command, args, {
       cwd,
       input,
@@ -125,7 +134,7 @@ export const runWithInput = (outPath) => (errPath) => (input) => (command) => (a
     return result.status ?? 129;
   } finally {
     fs.closeSync(out);
-    fs.closeSync(err);
+    if (err !== undefined) fs.closeSync(err);
   }
 };
 
