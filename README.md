@@ -139,6 +139,7 @@ bun run dev
 
 #### Normal Mode
 - `h`, `j`, `k`, `l` - Move cursor left, down, up, right
+- `C-n`, `C-p` - Move cursor down, up (same as `j`, `k`)
 - `w`, `b`, `e` - Word forward, backward, end of word
 - `0`, `$` - Line start, line end
 - `gg`, `G` - Jump to top, jump to bottom

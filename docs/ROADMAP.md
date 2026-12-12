@@ -64,7 +64,7 @@ To avoid confusion, here are Emacs features we're **not** implementing:
 
 | Feature | Reason | Alternative |
 |---------|--------|-------------|
-| **Emacs Navigation** (C-n, C-p, C-f, C-b, C-a, C-e) | Use Vim motions instead | `j`, `k`, `l`, `h`, `0`, `$` |
+| **Emacs Navigation** (C-f, C-b, C-a, C-e) | Use Vim motions instead | `l`, `h`, `0`, `$` (`C-n` and `C-p` are `j` and `k`, as in Vim) |
 | **Emacs Word Navigation** (M-f, M-b) | Use Vim motions | `w`, `b` |
 | **Mark/Region** (C-SPC, C-x C-x) | Evil visual mode covers this | `v`, `V` |
 | **Emacs Buffer Menu** (C-x C-b) | Use command-mode or M-x | `:ls`, `M-x buffer-list` |

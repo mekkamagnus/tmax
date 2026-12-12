@@ -1753,8 +1753,16 @@ File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: 
      Move cursor left (‘cursor-move-visible’).
 ‘j’
      Move cursor down (‘cursor-move’).
+‘C-n’
+     Move cursor down (‘cursor-move’): the key of Vim for ‘j’, with the
+     same count and the same column.  After an operator (‘d’, ‘y’, ‘c’)
+     it is the motion of a line, as ‘j’ is.
 ‘k’
      Move cursor up (‘cursor-move’).
+‘C-p’
+     Move cursor up (‘cursor-move’): the key of Vim for ‘k’, with the
+     same count and the same column.  After an operator it is the motion
+     of a line, as ‘k’ is.
 ‘l’
      Move cursor right (‘cursor-move-visible’).
 ‘w’
@@ -3046,18 +3054,17 @@ folder of the editor.
      row by heading in the order of the buffer, without its ‘#’ marks,
      indented two cells by level after the first and with the number of
      its line beside it, as ‘Top 1’ and ‘ Two 3’.  Typing narrows the
-     list to the rows that hold what is typed.  While the selection
-     moves, the buffer shows the heading under the cursor, on the first
-     row of the window.  ‘Enter’ puts the cursor on the heading picked,
-     at its first column; ‘C-g’ closes the list and leaves the cursor
-     and the viewport as they were, and the command prints no message.
-     In a buffer of another major mode the list is that of the named
-     places of that mode (*note The Index of a Buffer::); when there are
-     none, the message ‘No headings found’ is shown and no list opens.
-     In a buffer of the major mode ‘markdown’ the key is bound again, to
-     the same command.  A count typed before it is not used and is not
-     cleared: it stays for the key that follows.  In a buffer of the
-     major mode ‘markdown’ it is discarded once the command has run.
+     list to the rows that hold what is typed.  ‘Enter’ puts the cursor
+     on the heading picked, at its first column; ‘C-g’ closes the list
+     and leaves the cursor and the viewport as they were, and the
+     command prints no message.  In a buffer of another major mode the
+     list is that of the named places of that mode (*note The Index of a
+     Buffer::); when there are none, the message ‘No headings found’ is
+     shown and no list opens.  In a buffer of the major mode ‘markdown’
+     the key is bound again, to the same command.  A count typed before
+     it is not used and is not cleared: it stays for the key that
+     follows.  In a buffer of the major mode ‘markdown’ it is discarded
+     once the command has run.
 ‘g T’
      Go to the tab before the current one (‘tab-prev’), wrapping past
      the first.  With one tab nothing changes.  A count typed before it
@@ -4115,14 +4122,12 @@ count typed before them is not read: ‘2 ] h’ goes one heading.
      Pick a heading (‘markdown-heading-outline’): the list of the
      headings of the buffer opens in the completion stack, one row by
      heading in the order of the buffer, without its ‘#’ marks, indented
-     two cells by level after the first and with the number of its line
-     beside it, as ‘Top 1’ and ‘ Two 3’.  Typing narrows the list to the
-     rows that hold what is typed.  While the selection moves, the
-     buffer shows the heading under the cursor, on the first row of the
-     window.  ‘Enter’ puts the cursor on the heading picked, at its
-     first column; ‘C-g’ closes the list and leaves the cursor and the
-     viewport as they were.  With no heading in the buffer, the message
-     ‘No headings found’ is shown and no list opens (*note Key
+     two cells by level and with the number of its line beside it, as
+     ‘Top 1’ and ‘ Two 3’.  Typing narrows the list to the rows that
+     hold what is typed.  ‘Enter’ puts the cursor on the heading picked,
+     at its first column; ‘C-g’ closes the list and leaves the cursor
+     and the viewport as they were.  With no heading in the buffer, the
+     message ‘No headings found’ is shown and no list opens (*note Key
      Bindings::, ‘g O’, for a buffer of another major mode).
 
 13.2 The Folds and the Tab
@@ -5503,7 +5508,7 @@ Index
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
-* bold:                                  Markdown.           (line  135)
+* bold:                                  Markdown.           (line  133)
 * buffer index:                          The Index of a Buffer.
                                                              (line    6)
 * buffer management:                     Buffer Management.  (line    6)
@@ -5527,7 +5532,7 @@ Index
 * client commands:                       Daemon/Client Architecture.
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
-* code blocks, markdown:                 Markdown.           (line  394)
+* code blocks, markdown:                 Markdown.           (line  392)
 * comint-mode:                           Minor Modes.        (line   19)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
@@ -5535,19 +5540,19 @@ Index
 * cond:                                  Configuration.      (line  254)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   84)
-* count prefix:                          Key Bindings.       (line   97)
+* count prefix:                          Key Bindings.       (line  105)
 * count prefix, operators:               Operators and Text Objects.
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1870)
+* custom key bindings:                   Key Bindings.       (line 1877)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
                                                              (line    6)
 * daemon, won't start:                   Troubleshooting.    (line    9)
 * daemon/client:                         Introduction.       (line   33)
-* daily note:                            Markdown.           (line  477)
+* daily note:                            Markdown.           (line  475)
 * defmacro:                              Configuration.      (line  250)
 * defun:                                 Configuration.      (line  248)
 * delete operator:                       Operators and Text Objects.
@@ -5579,11 +5584,11 @@ Index
 * evaluating buffer contents:            Configuration.      (line   64)
 * ex commands:                           Command Mode.       (line    6)
 * exiting insert mode:                   Insert Mode.        (line   11)
-* export, markdown:                      Markdown.           (line  477)
+* export, markdown:                      Markdown.           (line  475)
 * FAQ:                                   Troubleshooting.    (line    6)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
-* folds, markdown:                       Markdown.           (line   87)
+* folds, markdown:                       Markdown.           (line   85)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
 * frames:                                Daemon/Client Architecture.
@@ -5620,12 +5625,12 @@ Index
 * interactive evaluation:                Command Reference.  (line  179)
 * interchangeable frontends:             Frontends.          (line    6)
 * introduction:                          Introduction.       (line    6)
-* italic:                                Markdown.           (line  135)
+* italic:                                Markdown.           (line  133)
 * JSON-RPC:                              Daemon/Client Architecture.
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1870)
+* key-bind:                              Key Bindings.       (line 1877)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -5636,8 +5641,8 @@ Index
 * launcher scripts:                      Installation.       (line   36)
 * let:                                   Configuration.      (line  244)
 * line-wise selection:                   Visual Mode.        (line   13)
-* links, markdown:                       Markdown.           (line  213)
-* lists, markdown:                       Markdown.           (line  135)
+* links, markdown:                       Markdown.           (line  211)
+* lists, markdown:                       Markdown.           (line  133)
 * LSP diagnostics:                       Introduction.       (line   46)
 * M-x examples:                          M-x Mode.           (line   15)
 * M-x mode:                              M-x Mode.           (line    6)
@@ -5662,7 +5667,7 @@ Index
 * normal mode:                           Normal Mode.        (line    6)
 * normal mode key bindings:              Key Bindings.       (line    9)
 * normal mode, returning to:             Basic Usage.        (line   28)
-* numeric prefix:                        Key Bindings.       (line   97)
+* numeric prefix:                        Key Bindings.       (line  105)
 * observability:                         Basic Usage.        (line   78)
 * opening buffers:                       Buffer Management.  (line   13)
 * operators:                             Operators and Text Objects.
@@ -5675,7 +5680,7 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1890)
+* prefix keys:                           Key Bindings.       (line 1897)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  252)
@@ -5729,15 +5734,15 @@ Index
 * status line:                           Basic Usage.        (line   59)
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
-* subtree, markdown:                     Markdown.           (line  323)
+* subtree, markdown:                     Markdown.           (line  321)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
 * T-Lisp interpreter:                    Introduction.       (line   28)
 * T-Lisp REPL:                           The Buffer of the REPL.
                                                              (line    6)
 * T-Lisp testing:                        Command Reference.  (line  151)
-* tables, markdown:                      Markdown.           (line  394)
-* tags, markdown:                        Markdown.           (line  213)
+* tables, markdown:                      Markdown.           (line  392)
+* tags, markdown:                        Markdown.           (line  211)
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
                                                              (line    6)
@@ -5775,8 +5780,8 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1890)
-* wiki links:                            Markdown.           (line  213)
+* which-key <2>:                         Key Bindings.       (line 1897)
+* wiki links:                            Markdown.           (line  211)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -5809,19 +5814,19 @@ Node: The Buffer of the REPL63601
 Node: Pages of Help66604
 Node: Minor Modes80413
 Node: Key Bindings81606
-Node: Operators and Text Objects183836
-Node: Search and Replace186158
-Node: Kill Ring187752
-Node: Buffer Management189523
-Node: Dired191995
-Node: Markdown198572
-Node: The ADW View230485
-Node: Configuration237382
-Node: Plugin System244717
-Node: Frontends246917
-Node: Troubleshooting248991
-Node: Command Reference251460
-Node: Index258074
+Node: Operators and Text Objects184140
+Node: Search and Replace186462
+Node: Kill Ring188056
+Node: Buffer Management189827
+Node: Dired192299
+Node: Markdown198876
+Node: The ADW View230656
+Node: Configuration237553
+Node: Plugin System244888
+Node: Frontends247088
+Node: Troubleshooting249162
+Node: Command Reference251631
+Node: Index258245
 
 End Tag Table
 

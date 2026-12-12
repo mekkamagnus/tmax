@@ -1919,8 +1919,16 @@ project-wide file search/dired commands (@kbd{SPC p f}, @kbd{SPC p s},
 Move cursor left (@code{cursor-move-visible}).
 @item j
 Move cursor down (@code{cursor-move}).
+@item C-n
+Move cursor down (@code{cursor-move}): the key of Vim for @kbd{j}, with
+the same count and the same column.  After an operator (@kbd{d},
+@kbd{y}, @kbd{c}) it is the motion of a line, as @kbd{j} is.
 @item k
 Move cursor up (@code{cursor-move}).
+@item C-p
+Move cursor up (@code{cursor-move}): the key of Vim for @kbd{k}, with
+the same count and the same column.  After an operator it is the motion
+of a line, as @kbd{k} is.
 @item l
 Move cursor right (@code{cursor-move-visible}).
 @item w
