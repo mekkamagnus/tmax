@@ -57,6 +57,7 @@ type Line =
   , tokens :: Int
   , cached :: Int
   , credits :: Number
+  , costSource :: String -- who says what the credits are (the CLI, a report, a receipt)
   , exitCode :: Int
   , rule :: String
   , reason :: String
@@ -84,6 +85,7 @@ blank =
   , tokens: 0
   , cached: 0
   , credits: 0.0
+  , costSource: ""
   , exitCode: 0
   , rule: ""
   , reason: ""
@@ -131,6 +133,7 @@ type Attempt =
   , tokens :: Int
   , cached :: Int
   , credits :: Number
+  , costSource :: String -- empty while the credits are unknown
   , exitCode :: Int
   , state :: String -- open | settled | denied
   , reported :: Boolean -- the tokens are what the provider reported, not a charge kept back
@@ -200,6 +203,7 @@ attemptOf l =
   , credits: l.credits
   , exitCode: l.exitCode
   , state: "open"
+  , costSource: ""
   , reported: false
   , used: ""
   }
@@ -224,6 +228,7 @@ encodeLine l = compact
       , { k: "tokens", v: jInt l.tokens }
       , { k: "cached", v: jInt l.cached }
       , { k: "credits", v: jNum l.credits }
+      , { k: "costSource", v: jStr l.costSource }
       , { k: "exitCode", v: jInt l.exitCode }
       , { k: "rule", v: jStr l.rule }
       , { k: "reason", v: jStr l.reason }
@@ -256,6 +261,7 @@ decodeLine number text = do
   tokens <- decInt "tokens" o
   cached <- decInt "cached" o
   credits <- decNum "credits" o
+  costSource <- decStr "costSource" o
   exitCode <- decInt "exitCode" o
   rule <- decStr "rule" o
   reason <- decStr "reason" o
@@ -266,7 +272,7 @@ decodeLine number text = do
   how <- decStr "how" o
   resource <- decStr "resource" o
   pure
-    { seq, at, kind, request, rkind, question, role, provider, model, calls, timeMs, tokens, cached, credits
+    { seq, at, kind, request, rkind, question, role, provider, model, calls, timeMs, tokens, cached, credits, costSource
     , exitCode, rule, reason, by, note, used, counted, how, resource
     }
   where
@@ -322,6 +328,10 @@ foldFrom = go
           -- A receipt that says less than "unknown" is malformed: the reservation stays open.
           else if l.tokens < unknownTokens || l.credits < unknownCredits then
             bad "the tokens or the credits settled are below unknown: the receipt is malformed"
+          -- The usage belongs to the model that was reserved. A receipt that names another
+          -- model is no receipt of this reservation: it settles nothing.
+          else if l.model /= "" && l.model /= a.model then
+            bad ("the receipt names the model `" <> l.model <> "`, and the reservation names `" <> a.model <> "`")
           -- A settlement as abandoned ends a hold that waited for it.
           else if l.how == "abandoned" && (case t.held of
             Just h -> h.request == l.request
@@ -331,7 +341,12 @@ foldFrom = go
             -- Tokens the provider did not report are not zero: the reserved tokens stay charged
             -- until a report replaces them (a conservative charge, shown as not reported).
             { state = "settled", timeMs = l.timeMs, tokens = if l.tokens == unknownTokens then a.tokens else l.tokens
-            , cached = l.cached, credits = l.credits, exitCode = l.exitCode, reported = l.tokens /= unknownTokens })))
+            , cached = l.cached, credits = l.credits
+            , costSource =
+                if l.credits == unknownCredits then ""
+                else if l.costSource /= "" then l.costSource
+                else "receipt"
+            , exitCode = l.exitCode, reported = l.tokens /= unknownTokens })))
         Nothing -> bad "no reservation of that request is there to settle"
       else if l.kind == "denied" then
         if l.rule == "" || l.reason == "" then bad "a denial names its rule and its reason"

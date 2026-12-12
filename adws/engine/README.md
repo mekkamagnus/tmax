@@ -91,12 +91,14 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Host.js`, `src/ADW/Host.purs` | The host primitives of the gate stage: the only foreign code. |
 | `fixtures/gate/*.sh` | Harmless stand-ins for a gate; one reports tokens as a model command would. |
 | `src/ADW/Task/*.purs` | The task controls: ledger, decision, dispatch, commands. |
+| `src/ADW/GLM.purs` | The builder stage: one bounded job of a model, its tools, its verdict, its usage. |
+| `fixtures/glm/` | A stand-in for the provider's CLI (one executable and its script), a prompt, two settings files. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
 ## The gate stage (RFC-056, phase 2) — opt-in
 
-`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
+`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands and the `glm` stage (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
 
 ```sh
 B=adws/engine/bundle/adw-gate.js; A=agents   # the folder of the workspaces (default: agents)
@@ -234,6 +236,60 @@ bun test test/unit/adw-task-controls.test.ts   # 18 scenarios with harmless real
 ```
 
 Denial with zero launches, a broad read after its search, an approval bound to its gap, eight workers asking at once for three calls, a retry of a settled request, two kinds of recovery, the limit and a bounded extension (tokens too, and the holds an extension does not end), the warning at 80 per cent, shadow with no record and no launch, unknown and reported usage, amounts that are refused, an estimate of zero tokens, a malformed receipt, a ledger that cannot stand, and the block above run as it is written.
+
+## The builder stage (RFC-056 phase 2, checkpoint 3) — opt-in
+
+`glm` is a bounded job of a model, run as the command of a `delegate` request of the task controls. The reservation, the launch, the receipt and the settlement are those of the controls; the stage decides which model answers, with which tools, whether the answer stands, and what was used. It is opt-in: nothing else calls it.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents
+bun $B task open   --id t2 --agents-dir $A --calls 1 --time-ms 1500000 --tokens 400000 --by coordinator
+# The decision only: no record, no launch.
+bun $B task shadow --id t2 --agents-dir $A --request b1 --kind delegate --question "the row takes its date from UTC" \
+     --reason "one file; the tests run outside the model" --scope "test/unit/buffer-default-directory.test.ts" \
+     --expect "the row takes the date the command takes" --stop "when the one row is changed, or the deadline" \
+     --estimate-ms 1200000 --estimate-tokens 300000 --role build --provider glm --model glm-5.4 \
+     -- bun $B glm --prompt job/prompt.md --out job/b1 --model glm-5.4 --cwd .
+# The job. Give the stage the same model as the task: the ledger refuses a receipt of another model.
+bun $B task ask    --id t2 --agents-dir $A --request b1 --kind delegate --question "the row takes its date from UTC" \
+     --reason "one file; the tests run outside the model" --scope "test/unit/buffer-default-directory.test.ts" \
+     --expect "the row takes the date the command takes" --stop "when the one row is changed, or the deadline" \
+     --estimate-ms 1200000 --estimate-tokens 300000 --role build --provider glm --model glm-5.4 \
+     -- bun $B glm --prompt job/prompt.md --out job/b1 --model glm-5.4 --cwd . --deadline-ms 1200000
+bun $B task status --id t2 --agents-dir $A
+```
+
+| Option of `glm` | What |
+|---|---|
+| `--prompt <file>` | The prompt, given to the CLI on its input. It is never an argument, and never a record. |
+| `--out <folder>` | Where the job's files go, for the owner alone: `job.json` (counts and verdicts), `stdout.json` (the CLI's answer), `stderr.log`. Put it outside the repository, or in a folder git ignores. |
+| `--model <name>` | The model. Not given: the `model` of the settings of the CLI (`~/.claude/settings.json`, or `--settings <file>`). It is compared with the model the task reserved. |
+| `--cwd <folder>` | Where the model reads and edits. The folder of this process when not given. |
+| `--deadline-ms <n>` | A bound on the job (15 minutes by default; 0 for none). |
+| `--max-budget-milli-usd <n>` | The most to spend, as the CLI counts it. |
+| `--provider <file>` | `claude` (the CLI on the path), or one executable file that stands in for it (the tests). Never a command line. |
+
+**What is pinned, and is not an option.** The CLI runs in print mode and answers with one JSON object; no session is kept; no skill; no server of tools; and four tools: `Read`, `Grep`, `Glob`, `Edit`. There is no shell, no file made, no task or agent tool. A job reads and edits; it does not run, and no tool of it can start another model. There is no argument that adds to what the CLI is asked: the tests refuse `--allow`, `--claude-arg` and a provider given as a command line.
+
+**What stands.** The answer is a result, the CLI does not flag an error, the job ended as `success`, and the CLI names the reserved model and no other. Anything else fails the request: an answer that cannot be read (exit 2), an error or a job out of turns (1), another model (3), a command that cannot be found (127), ran past its deadline (124) or was signalled (129). A request asked for again settles nothing new: a settled request is reported as it ended, and an open one is waited for or reconciled.
+
+**What is recorded, once.** The usage is read from the answer that decided the verdict: tokens (input, with cache creation and cache read counted as input; output; the cached among them), the cost as the price table of the CLI gives it, the turns and the time. In the ledger of the task the attempt carries its role, its provider, its model, the time it took and its exit code.
+
+- The model of the usage is the model the CLI named. The ledger refuses a receipt that names a model that was not reserved: the reservation stays open and the task is held for a reconciliation.
+- A cost of 0 for tokens used is no price: it is left unknown. Missing counts are unknown. A job that reports nothing keeps its reservation charged.
+- The cost is the cost of the provider as the CLI's price table says it. It is not a credit of another program, and it is no bill: the table of the CLI may not be the table of the gateway. `task status` names the source (`creditSources`).
+- Nothing retries a paid call. A failed job is a failed attempt, charged; a second one is a second request, by a decision.
+
+**What stays private.** The prompt, the answer and the raw output are never in the ledger. They are in the folder of the job, each file for its owner alone (`job.json` holds counts: the length of the prompt and of the answer, never their text).
+
+**Limits.**
+
+- The identity of the model is confirmed as far as the CLI reports it. Which model the gateway served is not observable here.
+- A deadline ends the command; with no shell the command starts nothing that could outlive it.
+- The CLI of this machine (2.1.329) has no flag for a number of turns: the job is bounded by its deadline and, when given, its budget.
+- A job that used a tool this stage does not give (a shell command, a nested model) cannot: but what the CLI's own tools do inside the CLI is not observed here, only their counts.
+
+Tests: `sh adws/engine/test.sh` (the decisions of the stage on answers written in the tests) and `bun test test/unit/adw-glm-builder.test.ts` (11 cases: the example above as it is written, and scenarios through the dispatch of the task controls with a fake provider: no model is called).
 
 ## Not in phases 1 and 2
 

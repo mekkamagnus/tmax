@@ -22,13 +22,14 @@ import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (argv, setExitCode)
 import ADW.Host (nowMs, pathExists, putEnv, readText, runLogged, thisPid, writeAtomic)
-import ADW.Json (decInt, decObj, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
+import ADW.Json (decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 import ADW.Task.Ledger (unknownCredits, unknownTokens)
 import ADW.Task.Run (encodeReceipt) as TaskReceipt
 import ADW.Task.CLI (task) as Task
+import ADW.GLM (run) as Glm
 
 import ADW.Gate.Check (Checked, projection)
-import ADW.Gate.Journal (Position, encodeReceipt)
+import ADW.Gate.Journal (Position)
 import ADW.Gate.Plan (Plan(..), plan, sayPlan)
 import ADW.Gate.Run (Args, Ctx, Mode(..), Outcome, Seen, acquire, emit, held, checkFiles, ctxOf, drive, factsOf, observe, openJournal, over, paths, refused, internal)
 import Data.Argonaut.Core (Json)
@@ -51,6 +52,7 @@ usage =
 data Command
   = Run Args
   | TaskOf (Array String)
+  | Glm (Array String) -- the builder stage: one bounded job of a model (ADW.GLM)
   | Child
       { receipt :: String
       , logFile :: String
@@ -69,6 +71,7 @@ main = do
       error usage
       setExitCode 2
     Right (TaskOf words'') -> Task.task words''
+    Right (Glm words'') -> Glm.run words''
     Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
     Right (Run args) -> do
       r <- run args
@@ -86,6 +89,7 @@ parseCommand words' = case uncons words' of
   Just { head, tail } -> case head of
     "child" -> parseChild tail Nothing Nothing Nothing Nothing []
     "task" -> Right (TaskOf tail)
+    "glm" -> Right (Glm tail)
     "start" -> parseRun Start tail defaults
     "resume" -> parseRun Resume tail defaults
     "status" -> parseRun Status tail defaults
@@ -154,7 +158,7 @@ child c = case uncons c.command of
     endedAt <- nowMs
     -- The receipt is the result, whoever reads it: an owner or the next one.
     receiptText <- case c.usageFile of
-      Nothing -> pure (encodeReceipt { pid, exitCode: code, startedAt, endedAt })
+      Nothing -> pure (TaskReceipt.encodeReceipt { pid, exitCode: code, startedAt, endedAt, tokens: unknownTokens, cached: unknownTokens, credits: unknownCredits, costSource: "", model: "" })
       Just u -> do
         there <- pathExists u
         text <-
@@ -162,10 +166,27 @@ child c = case uncons c.command of
           else pure ""
         pure
           ( TaskReceipt.encodeReceipt
-              { pid, exitCode: code, startedAt, endedAt, tokens: usageField false text, cached: usageField true text, credits: unknownCredits }
+              { pid, exitCode: code, startedAt, endedAt
+              , tokens: usageField false text, cached: usageField true text
+              , credits: usageCredits text, costSource: usageText "costSource" text, model: usageText "model" text
+              }
           )
     writeAtomic c.receipt receiptText
     setExitCode (if code < 0 then 1 else code)
+
+-- The credits the command reported in its usage file, in dollars: unknown (-1)
+-- when it reported none that can be read.
+usageCredits :: String -> Number
+usageCredits text = case parse text >>= decObj "the usage file" >>= decNum "credits" of
+  Right n | n >= 0.0 -> n
+  _ -> unknownCredits
+
+-- A word the command reported in its usage file (the source of its credits, the
+-- model it names): empty when it reported none.
+usageText :: String -> String -> String
+usageText key text = case parse text >>= decObj "the usage file" >>= decStr key of
+  Right s -> s
+  Left _ -> ""
 
 -- What the command reported in its usage file: the tokens (input and output) or
 -- the cached tokens. Unknown (-1) when it reported nothing that can be read.

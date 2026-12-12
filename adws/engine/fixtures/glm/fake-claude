@@ -1,0 +1,4 @@
+#!/bin/sh
+# fake-claude — the executable the tests give the builder stage as its provider
+# (`--provider <this file>`): one file, no argument, that stands in for the CLI.
+exec bun "$(dirname "$0")/fake-claude.ts" "$@"

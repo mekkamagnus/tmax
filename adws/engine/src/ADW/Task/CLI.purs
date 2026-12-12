@@ -14,7 +14,7 @@ module ADW.Task.CLI (task, usage) where
 import Prelude
 
 import Data.Argonaut.Core (Json)
-import Data.Array (concatMap, elem, filter, length, reverse, uncons)
+import Data.Array (concatMap, elem, filter, length, nub, reverse, uncons)
 import Data.Either (Either(..))
 import Data.Int (fromString, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
@@ -312,6 +312,10 @@ say r = do
   log (joinWith "\n" (map (\s -> "- " <> s) r.said))
   log ("exit " <> show r.code <> " (" <> r.kind <> "); launches by this invocation: " <> show r.launches)
 
+-- Who says what the credits of the settled attempts are.
+creditSourcesOf :: Task -> Array String
+creditSourcesOf t = nub (map (_.costSource) (filter (\a -> a.costSource /= "") t.attempts))
+
 -- Counts by which the status speaks of the task.
 type Counts =
   { open :: Array { request :: String, timeMs :: Int }
@@ -354,6 +358,8 @@ linesOf t =
   , "usage by role, provider and model (mediated requests only; each attempt once):"
   ]
     <> concatMap groupLines (usageOf t)
+    <> [ "the cost is reported by: " <> listed (creditSourcesOf t)
+          <> " (the cost of the provider by that source: not a credit of another program)" ]
     <> [ "not observable here: what a worker reads or searches inside its own process; only mediated requests are counted" ]
   where
   u = used t
@@ -407,6 +413,8 @@ jsonOf t = enc
   , { k: "approved", v: jArr (map (\x -> enc [ { k: "request", v: jStr x.request }, { k: "gap", v: jStr x.gap } ]) t.approved) }
   , { k: "usage", v: jArr (map groupJson (usageOf t)) }
   , { k: "reportsNotCounted", v: jInt t.reportsNotCounted }
+  , { k: "creditSources", v: jArr (map jStr (creditSourcesOf t)) }
+  , { k: "creditNote", v: jStr "the cost of the provider as each source reports it: not a credit of another program" }
   , { k: "coverage", v: jStr "mediated requests only: what a worker reads or searches inside its own process is not observable" }
   ]
   where
