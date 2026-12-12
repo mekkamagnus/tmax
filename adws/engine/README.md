@@ -262,7 +262,7 @@ bun $B task status --id t2 --agents-dir $A
 | Option of `glm` | What |
 |---|---|
 | `--prompt <file>` | The prompt, given to the CLI on its input. It is never an argument, and never a record. |
-| `--out <folder>` | Where the job's files go, for the owner alone: `job.json` (counts and verdicts), `stdout.json` (the CLI's answer), `stderr.log`. Put it outside the repository, or in a folder git ignores. |
+| `--out <folder>` | Where the job's files go, for the owner alone: `job.json` (counts and verdicts), `stdout.json` (the CLI's answer), `stderr.log`. A folder that is **not there yet**: the stage makes it. A folder that is there already is refused before anything starts: nothing of an old job is overwritten, and no permission of a folder you gave is changed. Put it outside the repository, or in a folder git ignores. |
 | `--model <name>` | The model. Not given: the `model` of the settings of the CLI (`~/.claude/settings.json`, or `--settings <file>`). It is compared with the model the task reserved. |
 | `--cwd <folder>` | Where the model reads and edits. The folder of this process when not given. |
 | `--deadline-ms <n>` | A bound on the job (15 minutes by default; 0 for none). |
@@ -273,23 +273,23 @@ bun $B task status --id t2 --agents-dir $A
 
 **What stands.** The answer is a result, the CLI does not flag an error, the job ended as `success`, and the CLI names the reserved model and no other. Anything else fails the request: an answer that cannot be read (exit 2), an error or a job out of turns (1), another model (3), a command that cannot be found (127), ran past its deadline (124) or was signalled (129). A request asked for again settles nothing new: a settled request is reported as it ended, and an open one is waited for or reconciled.
 
-**What is recorded, once.** The usage is read from the answer that decided the verdict: tokens (input, with cache creation and cache read counted as input; output; the cached among them), the cost as the price table of the CLI gives it, the turns and the time. In the ledger of the task the attempt carries its role, its provider, its model, the time it took and its exit code.
+**What is recorded, once.** The usage is read from the answer that decided the verdict: tokens (input, with cache creation and cache read counted as input; output; the cached among them), the turns and the time. In the ledger of the task the attempt carries its role, its provider, its model, the time it took and its exit code.
 
 - The model of the usage is the model the CLI named. The ledger refuses a receipt that names a model that was not reserved: the reservation stays open and the task is held for a reconciliation.
-- A cost of 0 for tokens used is no price: it is left unknown. Missing counts are unknown. A job that reports nothing keeps its reservation charged.
-- The cost is the cost of the provider as the CLI's price table says it. It is not a credit of another program, and it is no bill: the table of the CLI may not be the table of the gateway. `task status` names the source (`creditSources`).
+- Missing counts are unknown. A job that reports nothing keeps its reservation charged.
+- **The dollars the CLI reports are not credits.** They are what the price table of the CLI estimates, for a model a gateway may serve at another price. They are kept apart, in `job.json` (`estimatedMilliUsd`, `estimateNote`; null when the CLI names no price, or a price of 0), and are never written to a receipt or summed into the credits of the task. The provider reports no credits here, so in the ledger they stay unknown: `creditsKnown` is null for a group of such attempts alone, and `creditsUnknown` counts each. In a group shared with attempts that do report credits (a report given by hand, a receipt of another command), only those are summed, and `creditSources` names them.
 - Nothing retries a paid call. A failed job is a failed attempt, charged; a second one is a second request, by a decision.
 
-**What stays private.** The prompt, the answer and the raw output are never in the ledger. They are in the folder of the job, each file for its owner alone (`job.json` holds counts: the length of the prompt and of the answer, never their text).
+**What stays private.** The prompt, the answer and the raw output are never in the ledger. They are in the folder of the job, for the owner alone: the folder is made so (0700) and the two files of the command's output are opened so, fresh and exclusive (0600), before the command starts. Nothing of the raw output is readable by another user while the command runs or after its deadline ends it. `job.json` holds counts: the length of the prompt and of the answer, never their text.
 
 **Limits.**
 
 - The identity of the model is confirmed as far as the CLI reports it. Which model the gateway served is not observable here.
 - A deadline ends the command; with no shell the command starts nothing that could outlive it.
-- The CLI of this machine (2.1.329) has no flag for a number of turns: the job is bounded by its deadline and, when given, its budget.
+- The CLI of this machine (2.1.329) has no flag for a number of turns: the job is bounded by its deadline and, when given, its budget. A budget is what the CLI counts: for a model its table has no price for, the CLI counts nothing and the budget never ends the job. The deadline is the bound that holds.
 - A job that used a tool this stage does not give (a shell command, a nested model) cannot: but what the CLI's own tools do inside the CLI is not observed here, only their counts.
 
-Tests: `sh adws/engine/test.sh` (the decisions of the stage on answers written in the tests) and `bun test test/unit/adw-glm-builder.test.ts` (11 cases: the example above as it is written, and scenarios through the dispatch of the task controls with a fake provider: no model is called).
+Tests: `sh adws/engine/test.sh` (the decisions of the stage on answers written in the tests) and `bun test test/unit/adw-glm-builder.test.ts` (14 cases: the example above as it is written, and scenarios through the dispatch of the task controls with a fake provider: no model is called).
 
 ## Not in phases 1 and 2
 

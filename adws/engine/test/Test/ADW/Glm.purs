@@ -148,14 +148,15 @@ cases =
         let
           success = outcomeOf "glm-x" 0 (answer (oneModel "glm-x" "0.0123")) 20.0
 
-          counts o = map (\u -> { inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedTokens: u.cachedTokens, creditsMilli: u.creditsMilli }) o.usage
+          counts o = map (\u -> { inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedTokens: u.cachedTokens, estimateMilli: u.estimateMilli }) o.usage
         expectEq "success" { exit: 0, status: "success" } { exit: success.exit, status: success.status }
         expectTrue "the identity is confirmed" (contains (Pattern "confirmed") success.identity)
-        expectEq "the tokens and the cost in thousandths of a dollar"
-          (Just { inputTokens: 350, outputTokens: 300, cachedTokens: 200, creditsMilli: Just 12 })
+        -- The dollars of the CLI are an ESTIMATE, kept apart: they are never the credits of the task.
+        expectEq "the tokens, and the estimate of the CLI in thousandths of a dollar"
+          (Just { inputTokens: 350, outputTokens: 300, cachedTokens: 200, estimateMilli: Just 12 })
           (counts success)
-        expectEq "a cost of 0 for tokens used is no price" (Just Nothing)
-          (map (\u -> u.creditsMilli) (outcomeOf "glm-x" 0 (answer (oneModel "glm-x" "0")) 20.0).usage)
+        expectEq "an estimate of 0 for tokens used is no price" (Just Nothing)
+          (map (\u -> u.estimateMilli) (outcomeOf "glm-x" 0 (answer (oneModel "glm-x" "0")) 20.0).usage)
         let
           none = outcomeOf "glm-x" 0 (answer "") 20.0
         expectEq "no usage reported: none" Nothing none.usage
@@ -175,8 +176,8 @@ cases =
     [ it "a receipt names the model of its usage; the ledger refuses a settlement under another model" do
         let
           receipt = readReceipt
-            "{ \"pid\": 5, \"exitCode\": 0, \"startedAt\": 1, \"endedAt\": 5, \"tokens\": 650, \"credits\": 0.0123, \"costSource\": \"claude-cli\", \"model\": \"glm-y\" }"
-        expectEq "the receipt" (Just { model: "glm-y", source: "claude-cli", tokens: 650 })
+            "{ \"pid\": 5, \"exitCode\": 0, \"startedAt\": 1, \"endedAt\": 5, \"tokens\": 650, \"model\": \"glm-y\" }"
+        expectEq "the receipt" (Just { model: "glm-y", source: "", tokens: 650 })
           (map (\r -> { model: r.model, source: r.costSource, tokens: r.tokens }) (receiptOf receipt))
         let
           other = ledgerOf "glm-y"
@@ -189,7 +190,7 @@ cases =
           (taskOf same >>= fieldOf _.tokens)
         expectEq "no model named in the receipt: the one reserved stands" (Just "glm-x")
           (taskOf unnamed >>= fieldOf _.model)
-        expectEq "the source of the cost is kept" (Just "claude-cli")
+        expectEq "the receipt named no source of credits: none is kept" (Just "")
           (taskOf same >>= fieldOf _.costSource)
     ]
   where
@@ -202,5 +203,5 @@ cases =
     , (blank { seq = 1, at = 2.0, kind = "reserved" })
         { request = "b1", rkind = "delegate", question = "the row", role = "build", provider = "glm", model = "glm-x", calls = 1, timeMs = 60, tokens = 500 }
     , (blank { seq = 2, at = 3.0, kind = "settled" })
-        { request = "b1", timeMs = 5, tokens = 650, credits = 0.0123, costSource = "claude-cli", model = model, exitCode = 0 }
+        { request = "b1", timeMs = 5, tokens = 650, credits = -1.0, costSource = "", model = model, exitCode = 0 }
     ]

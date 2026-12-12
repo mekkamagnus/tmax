@@ -679,11 +679,12 @@ var getEnv = (name) => () => {
   const value = process.env[name];
   return typeof value === "string" ? new Just(value) : Nothing;
 };
-var runWithInput = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
-  fs.mkdirSync(dirname(outPath), { recursive: true });
-  const out = fs.openSync(outPath, "w");
-  const err = fs.openSync(errPath, "w");
+var runPrivate = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
+  fs.mkdirSync(dirname(outPath), { recursive: true, mode: 448 });
+  const out = fs.openSync(outPath, "wx", 384);
+  let err;
   try {
+    err = fs.openSync(errPath, "wx", 384);
     const result = spawnSync(command, args, {
       cwd,
       input,
@@ -701,7 +702,8 @@ var runWithInput = (outPath) => (errPath) => (input) => (command) => (args) => (
     return result.status ?? 129;
   } finally {
     fs.closeSync(out);
-    fs.closeSync(err);
+    if (err !== undefined)
+      fs.closeSync(err);
   }
 };
 var runLogged = (logPath) => (command) => (args) => () => {
@@ -2326,7 +2328,7 @@ var whenJust = function(v) {
     if (v instanceof Nothing) {
       return pure2(unit);
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 479, column 1 - line 479, column 67): " + [v.constructor.name, v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 488, column 1 - line 488, column 67): " + [v.constructor.name, v1.constructor.name]);
   };
 };
 var whenJustM = function(e) {
@@ -2356,26 +2358,9 @@ var usageJson = function(asked) {
         k: "cachedTokens",
         v: jInt(u.cachedTokens)
       }, {
-        k: "costSource",
-        v: jStr("claude-cli")
-      }, {
         k: "model",
         v: jStr(named)
-      }, {
-        k: "costNote",
-        v: jStr(u.note)
-      }])(append2(function() {
-        if (u.creditsMilli instanceof Just) {
-          return [{
-            k: "credits",
-            v: jNum(toNumber2(u.creditsMilli.value0) / 1000)
-          }];
-        }
-        if (u.creditsMilli instanceof Nothing) {
-          return [];
-        }
-        throw new Error("Failed pattern match at ADW.GLM (line 464, column 11 - line 466, column 24): " + [u.creditsMilli.constructor.name]);
-      }())(function() {
+      }])(function() {
         if (outcome.turns instanceof Just) {
           return [{
             k: "turns",
@@ -2385,8 +2370,8 @@ var usageJson = function(asked) {
         if (outcome.turns instanceof Nothing) {
           return [];
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 467, column 11 - line 469, column 24): " + [outcome.turns.constructor.name]);
-      }()))));
+        throw new Error("Failed pattern match at ADW.GLM (line 476, column 11 - line 478, column 24): " + [outcome.turns.constructor.name]);
+      }())));
     };
   };
 };
@@ -2400,7 +2385,7 @@ var usageFileOf = function(report) {
       inputTokens: report.usage.value0.input,
       outputTokens: report.usage.value0.output,
       cachedTokens: report.usage.value0.cacheRead,
-      creditsMilli: function() {
+      estimateMilli: function() {
         if (report.costUsd instanceof Just && report.costUsd.value0 > 0) {
           return new Just(round2(report.costUsd.value0 * 1000));
         }
@@ -2408,19 +2393,19 @@ var usageFileOf = function(report) {
       }(),
       note: function() {
         if (report.costUsd instanceof Nothing) {
-          return "the CLI reported no cost";
+          return "the CLI reported no dollars";
         }
         if (report.costUsd instanceof Just && report.costUsd.value0 === 0) {
-          return "the CLI reported a cost of 0 for " + (show3(tokens) + " tokens: no price for this model in its table");
+          return "the CLI estimated 0 USD for " + (show3(tokens) + " tokens: no price for this model in its table");
         }
         if (report.costUsd instanceof Just) {
-          return "the price table of the CLI: " + (show1(report.costUsd.value0) + " USD");
+          return "the CLI estimates " + (show1(report.costUsd.value0) + " USD by its price table");
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 283, column 17 - line 286, column 73): " + [report.costUsd.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 287, column 17 - line 290, column 82): " + [report.costUsd.constructor.name]);
       }()
     });
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 268, column 22 - line 287, column 10): " + [report.usage.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 272, column 22 - line 291, column 10): " + [report.usage.constructor.name]);
 };
 var sumOf = /* @__PURE__ */ foldl2(add2)(0);
 var sumNum = /* @__PURE__ */ foldl2(/* @__PURE__ */ add(semiringNumber))(0);
@@ -2443,7 +2428,7 @@ var providerCommand = function(job) {
   if (otherwise) {
     return new Left("--provider is `claude` or the path of one executable file");
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 107, column 1 - line 107, column 47): " + [job.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 108, column 1 - line 108, column 47): " + [job.constructor.name]);
 };
 var processWhy = function(code) {
   if (code === 124) {
@@ -2483,15 +2468,15 @@ var modelOf = function(job) {
     return function __do() {
       var home = getEnv("HOME")();
       var file = function() {
-        var $103 = job.settings !== "";
-        if ($103) {
+        var $101 = job.settings !== "";
+        if ($101) {
           return job.settings;
         }
         return fromMaybe("")(home) + "/.claude/settings.json";
       }();
       var there = pathExists(file)();
-      var $104 = !there;
-      if ($104) {
+      var $102 = !there;
+      if ($102) {
         return new Left("no model: give --model, or name a settings file that has one (" + (file + " is not there)"));
       }
       var text = readText(file)();
@@ -2502,10 +2487,10 @@ var modelOf = function(job) {
       if (v instanceof Right) {
         return new Right(v.value0);
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 129, column 11 - line 131, column 31): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 130, column 11 - line 132, column 31): " + [v.constructor.name]);
     };
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 115, column 15 - line 132, column 10): " + [job.model.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 116, column 15 - line 133, column 10): " + [job.model.constructor.name]);
 };
 var maybeJson = function(v) {
   return function(v1) {
@@ -2515,7 +2500,7 @@ var maybeJson = function(v) {
     if (v1 instanceof Just) {
       return v(v1.value0);
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 499, column 1 - line 499, column 54): " + [v.constructor.name, v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 508, column 1 - line 508, column 54): " + [v.constructor.name, v1.constructor.name]);
   };
 };
 var judge = function(model) {
@@ -2523,14 +2508,14 @@ var judge = function(model) {
     if (report.isError) {
       return new Failed("the CLI reports an error (subtype `" + (report.subtype + "`)"));
     }
-    var $112 = report.subtype !== "success";
-    if ($112) {
+    var $110 = report.subtype !== "success";
+    if ($110) {
       return new Failed("the job ended as `" + (report.subtype + "`, not `success`"));
     }
-    var $113 = notEq1(map12(function(v) {
+    var $111 = notEq1(map12(function(v) {
       return v.model;
     })(report.models))([model]);
-    if ($113) {
+    if ($111) {
       return new OtherModel(map12(function(v) {
         return v.model;
       })(report.models));
@@ -2547,7 +2532,7 @@ var jobJson = function(job) {
           v: jStr("adw-glm")
         }, {
           k: "schema",
-          v: jInt(1)
+          v: jInt(2)
         }, {
           k: "status",
           v: jStr(outcome.status)
@@ -2608,21 +2593,21 @@ var jobJson = function(job) {
                 v: jInt(outcome.usage.value0.cachedTokens)
               }]);
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 434, column 23 - line 440, column 10): " + [outcome.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 446, column 23 - line 452, column 10): " + [outcome.usage.constructor.name]);
           }()
         }, {
-          k: "creditsMilliUsd",
+          k: "estimatedMilliUsd",
           v: maybeJson(jInt)(function() {
             if (outcome.usage instanceof Just) {
-              return outcome.usage.value0.creditsMilli;
+              return outcome.usage.value0.estimateMilli;
             }
             if (outcome.usage instanceof Nothing) {
               return Nothing.value;
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 442, column 48 - line 444, column 25): " + [outcome.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 456, column 50 - line 458, column 25): " + [outcome.usage.constructor.name]);
           }())
         }, {
-          k: "costNote",
+          k: "estimateNote",
           v: jStr(function() {
             if (outcome.usage instanceof Just) {
               return outcome.usage.value0.note;
@@ -2630,11 +2615,8 @@ var jobJson = function(job) {
             if (outcome.usage instanceof Nothing) {
               return "the CLI reported no usage";
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 445, column 31 - line 447, column 45): " + [outcome.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 459, column 35 - line 461, column 45): " + [outcome.usage.constructor.name]);
           }())
-        }, {
-          k: "costSource",
-          v: jStr("the price table of the Claude CLI for the provider: not a credit of another program")
         }]));
       };
     };
@@ -2647,7 +2629,7 @@ var eitherToMaybe = function(v) {
   if (v instanceof Right) {
     return new Just(v.value0);
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 495, column 1 - line 495, column 51): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 504, column 1 - line 504, column 51): " + [v.constructor.name]);
 };
 var readModelUse = function(m) {
   return function(model) {
@@ -2675,15 +2657,15 @@ var readModelUse = function(m) {
     if (v instanceof Nothing) {
       return new Left("modelUsage." + (model + " is not an object"));
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 224, column 24 - line 232, column 66): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 225, column 24 - line 233, column 66): " + [v.constructor.name]);
   };
 };
 var readReport = function(text) {
   return bind12(bind12(parse(text))(decObj("the answer of the CLI")))(function(o) {
     return bind12(decStr("type")(o))(function(kind) {
       return bind12(function() {
-        var $131 = kind === "result";
-        if ($131) {
+        var $129 = kind === "result";
+        if ($129) {
           return new Right(unit);
         }
         return new Left("the answer is of type `" + (kind + "`, not `result`"));
@@ -2701,7 +2683,7 @@ var readReport = function(text) {
                 if (v instanceof Nothing) {
                   return new Right([]);
                 }
-                throw new Error("Failed pattern match at ADW.GLM (line 187, column 13 - line 191, column 24): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.GLM (line 188, column 13 - line 192, column 24): " + [v.constructor.name]);
               }())(function(models) {
                 return bind12(function() {
                   var v = lookup("usage")(o);
@@ -2726,7 +2708,7 @@ var readReport = function(text) {
                   if (v instanceof Nothing) {
                     return new Right(Nothing.value);
                   }
-                  throw new Error("Failed pattern match at ADW.GLM (line 192, column 15 - line 200, column 29): " + [v.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.GLM (line 193, column 15 - line 201, column 29): " + [v.constructor.name]);
                 }())(function(topUsage) {
                   return bind12(function() {
                     var v = lookup("total_cost_usd")(o);
@@ -2736,7 +2718,7 @@ var readReport = function(text) {
                     if (v instanceof Nothing) {
                       return new Right(Nothing.value);
                     }
-                    throw new Error("Failed pattern match at ADW.GLM (line 201, column 14 - line 203, column 29): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.GLM (line 202, column 14 - line 204, column 29): " + [v.constructor.name]);
                   }())(function(topCost) {
                     return pure1({
                       subtype,
@@ -2745,8 +2727,8 @@ var readReport = function(text) {
                       durationMs: eitherToMaybe(decNum("duration_ms")(o)),
                       numTurns: eitherToMaybe(decInt("num_turns")(o)),
                       usage: function() {
-                        var $138 = length(models) > 0;
-                        if ($138) {
+                        var $136 = length(models) > 0;
+                        if ($136) {
                           return new Just({
                             input: sumOf(map12(function(m) {
                               return (m.inputTokens + m.cacheCreation | 0) + m.cacheRead | 0;
@@ -2766,8 +2748,8 @@ var readReport = function(text) {
                       }(),
                       models,
                       costUsd: function() {
-                        var $139 = length(models) > 0;
-                        if ($139) {
+                        var $137 = length(models) > 0;
+                        if ($137) {
                           return map23(sumNum)(sequence22(map12(function(v) {
                             return v.costUsd;
                           })(models)));
@@ -2868,9 +2850,9 @@ var outcomeOf = function(model) {
                 result: ""
               };
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 339, column 9 - line 347, column 16): " + [v1.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 343, column 9 - line 351, column 16): " + [v1.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.GLM (line 328, column 21 - line 347, column 16): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.GLM (line 332, column 21 - line 351, column 16): " + [v.constructor.name]);
         }();
         var processOutcome = function() {
           var report = eitherToMaybe(readReport(text));
@@ -2887,7 +2869,7 @@ var outcomeOf = function(model) {
               if (report instanceof Nothing) {
                 return Nothing.value;
               }
-              throw new Error("Failed pattern match at ADW.GLM (line 318, column 16 - line 320, column 29): " + [report.constructor.name]);
+              throw new Error("Failed pattern match at ADW.GLM (line 322, column 16 - line 324, column 29): " + [report.constructor.name]);
             }(),
             subtype: "",
             models: [],
@@ -2896,8 +2878,8 @@ var outcomeOf = function(model) {
             elapsedMs: elapsed
           };
         }();
-        var $148 = code !== 0;
-        if ($148) {
+        var $146 = code !== 0;
+        if ($146) {
           return processOutcome;
         }
         return responseOutcome;
@@ -2927,7 +2909,7 @@ var parseJob = /* @__PURE__ */ function() {
       if (v instanceof Nothing) {
         return fallback;
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 100, column 25 - line 102, column 24): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 101, column 25 - line 103, column 24): " + [v.constructor.name]);
     };
   };
   var go = function($copy_job) {
@@ -3063,9 +3045,9 @@ var parseJob = /* @__PURE__ */ function() {
             $tco_done = true;
             return new Left("unknown argument `" + (v.value0.head + "`"));
           }
-          throw new Error("Failed pattern match at ADW.GLM (line 87, column 28 - line 98, column 61): " + [v1.constructor.name]);
+          throw new Error("Failed pattern match at ADW.GLM (line 88, column 28 - line 99, column 61): " + [v1.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 85, column 17 - line 98, column 61): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 86, column 17 - line 99, column 61): " + [v.constructor.name]);
       }
       while (!$tco_done) {
         $tco_result = $tco_loop($tco_var_job, $copy_rest);
@@ -3084,7 +3066,7 @@ var cliArgs = function(model) {
       if (budget instanceof Nothing) {
         return [];
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 144, column 9 - line 146, column 22): " + [budget.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 145, column 9 - line 147, column 22): " + [budget.constructor.name]);
     }());
   };
 };
@@ -3101,9 +3083,13 @@ var launch = function(job) {
       }
       if (modelE instanceof Right) {
         var there = pathExists(job.promptFile)();
-        var $166 = !there;
-        if ($166) {
+        var taken = pathExists(job.out)();
+        var $164 = !there;
+        if ($164) {
           return new Left("the prompt file is not there: " + job.promptFile);
+        }
+        if (taken) {
+          return new Left("the folder of the job is there already: " + (job.out + " (give a folder that is not there yet: it is made for the owner alone, nothing of an old job is overwritten, and no permission of a folder is changed)"));
         }
         var prompt = readText(job.promptFile)();
         var cwd = function() {
@@ -3113,10 +3099,10 @@ var launch = function(job) {
           if (job.cwd instanceof Nothing) {
             return thisCwd();
           }
-          throw new Error("Failed pattern match at ADW.GLM (line 392, column 18 - line 394, column 31): " + [job.cwd.constructor.name]);
+          throw new Error("Failed pattern match at ADW.GLM (line 404, column 18 - line 406, column 31): " + [job.cwd.constructor.name]);
         }();
         var started = nowMs();
-        var code = runWithInput(job.out + "/stdout.json")(job.out + "/stderr.log")(prompt)(v.value0)(cliArgs(modelE.value0)(job.budget))(cwd)(job.deadlineMs)();
+        var code = runPrivate(job.out + "/stdout.json")(job.out + "/stderr.log")(prompt)(v.value0)(cliArgs(modelE.value0)(job.budget))(cwd)(job.deadlineMs)();
         var ended = nowMs();
         var outText = readIfExists(job.out + "/stdout.json")();
         var outcome = outcomeOf(modelE.value0)(code)(fromMaybe("")(outText))(ended - started);
@@ -3126,15 +3112,13 @@ var launch = function(job) {
             return writeAtomic(path)(usageJson(modelE.value0)(outcome)(u));
           });
         })();
-        makePrivate(job.out + "/stdout.json")();
-        makePrivate(job.out + "/stderr.log")();
         makePrivate(job.out + "/job.json")();
         return new Right(outcome.exit);
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 385, column 5 - line 407, column 36): " + [modelE.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 389, column 5 - line 419, column 36): " + [modelE.constructor.name]);
     };
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 381, column 14 - line 407, column 36): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 385, column 14 - line 419, column 36): " + [v.constructor.name]);
 };
 var run3 = function(args) {
   return function __do() {
@@ -3151,7 +3135,7 @@ var run3 = function(args) {
           return launch(v.value0)();
         }
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 369, column 13 - line 373, column 32): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 373, column 13 - line 377, column 32): " + [v.constructor.name]);
     }();
     if (result instanceof Left) {
       error3("adw-glm: " + result.value0)();
@@ -3160,7 +3144,7 @@ var run3 = function(args) {
     if (result instanceof Right) {
       return setExitCode(result.value0)();
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 374, column 3 - line 378, column 35): " + [result.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 378, column 3 - line 382, column 35): " + [result.constructor.name]);
   };
 };
 
@@ -6874,9 +6858,6 @@ var ctxOf2 = function(agentsDir) {
   };
 };
 var costBy = function(source) {
-  if (source === "claude-cli") {
-    return "the price table of the Claude CLI";
-  }
   if (source === "receipt") {
     return "its receipt";
   }

@@ -7,13 +7,17 @@
 //
 // Scenarios: ok (the default), other-model, two-models, error, error-flagged, max-turns,
 // invalid, empty, no-usage, zero-cost, partial-cost, crash, hang.
-import { appendFileSync } from "node:fs";
+import { appendFileSync, fstatSync } from "node:fs";
 
 const scenario = process.env.FAKE_CLAUDE_SCENARIO ?? "ok";
 const input = await Bun.stdin.text();
 
 if (process.env.FAKE_CLAUDE_ECHO) {
-  const line = JSON.stringify({ scenario, cwd: process.cwd(), argv: process.argv.slice(2), stdin: input, at: Date.now() });
+  const line = JSON.stringify({
+    scenario, cwd: process.cwd(), argv: process.argv.slice(2), stdin: input, at: Date.now(),
+    // The modes of its output and error files AS THE COMMAND SEES THEM WHILE IT RUNS.
+    modes: [fstatSync(1).mode & 0o777, fstatSync(2).mode & 0o777].map((m) => m.toString(8)),
+  });
   appendFileSync(process.env.FAKE_CLAUDE_ECHO, `${line}\n`);
 }
 
