@@ -84,12 +84,73 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Replay.purs` | Folds a recording through `decide`. Pure. |
 | `src/ADW/Recording.purs` | Reads a recording; the boundary where every value is checked. |
 | `src/ADW/Report.purs` | The text and the JSON. |
-| `src/ADW/CLI.purs` | Arguments, one file read, standard output. The only effects. |
+| `src/ADW/CLI.purs` | Arguments, one file read, standard output. The only effects of the replay. |
 | `fixtures/issue-452.json` | The record of #452, observed and sanitized: no home path, no pid, no private folder; every entry names its source. |
 | `fixtures/issue-452.report.txt` | The report of that record. |
+| `src/ADW/Gate/*.purs` | The gate stage: journal, plan, check, controller, CLI. |
+| `src/ADW/Host.js`, `src/ADW/Host.purs` | The host primitives of the gate stage: the only foreign code. |
+| `fixtures/gate/*.sh` | Harmless stand-ins for a gate. |
 
-There is no foreign code: the host calls come from the `node-fs` and `node-process` libraries.
+The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage has one file of foreign code (`src/ADW/Host.js`).
 
-## Not in phase 1
+## The gate stage (RFC-056, phase 2) — opt-in
 
-Execution, the journal and the owner lease, the lock, shadow mode, process isolation, token and time budgets, any change under `adws/*.ts`. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.
+`bundle/adw-gate.js` runs one local command as a supervised child of a workspace. Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents   # the folder of the workspaces (default: agents)
+bun $B start  --id <id> --agents-dir $A -- bun run typecheck:src   # reserve, start, wait, record
+bun $B status --id <id> --agents-dir $A                            # read only
+bun $B resume --id <id> --agents-dir $A [--reconcile] [--wait <ms>] # after an interruption
+bun $B shadow --id <id> --agents-dir $A [--reconcile] [--json]      # read only: what would run
+```
+
+Exit codes: `0` the stage passed (or the look ended), `1` the stage failed, `2` refused (the usage, or a workspace or journal that cannot stand), `3` the controller stopped on a state it cannot handle, `4` `start` on a stage that was started already, `5` another owner holds the lease, `6` held for a reconciliation.
+
+The workspace is the one of the TypeScript runner: `agents/<id>/adw-state.json` must be there, name the same run in `adw_id`, and carry a status the runner knows. The stage rewrites `status` (`running`, `completed`, `failed` with `failed_stage`) and adds `p2_gate`, a projection of its journal; the other fields stay.
+
+| Under `agents/<id>/p2-gate/` | What |
+|---|---|
+| `journal.jsonl` | The versioned, append-only journal: one event a line, checked before it is written and refused whole when it cannot stand. |
+| `leases/<generation>.lock` | The owner lease: one file by generation, made by an exclusive create, never renamed or removed. |
+| `receipts/<command>.json`, `.log` | The result of a child, written by the child itself, and what it printed. |
+
+The order of a life: `journal-opened`, `lease-taken`, `command-reserved` (on disk before any spawn), `child-attached`, `child-ended`, `stage-finished`, `lease-released`.
+
+- **One owner.** Two `start` or `resume` cannot make the same lease file. An owner that is alive refuses the other (exit 5); with `--wait <ms>` the other waits for it.
+- **Read under the lease.** After the lease is taken the journal is read again before anything is appended: what was read before may be old by then (another owner may have finished the stage). A contender that waited for a live owner finds the stage over and launches nothing.
+- **An interruption.** A child that is alive is reattached. A receipt that is there is read. Anything else is held (exit 6): only `resume --reconcile` records `abandoned` and opens the next attempt, which runs the command on record.
+- **Shadow and status** read only: no lease, no line in the journal, no launch.
+
+What still depends on TypeScript: the workspace is created by the TypeScript stages (the gate stage requires one that exists); every other stage, the three orchestrators, the launcher, the status, the watchdog, the worktree and the remote paths are TypeScript.
+
+### Compared with the TypeScript path (read in the code, not run)
+
+| | TypeScript (`adws/adws-modules/dispatcher-runtime.ts`) | The gate stage |
+|---|---|---|
+| State file | `readWorkspaceState` reads `adw_id` and `status` without checking them (`:433-445`); `writeState` truncates and rewrites the file (`:104-117`) | `adw_id` must equal the workspace, `status` must be a known one; the file is written beside its target and renamed |
+| A stage | `spawnStage` keeps the exit code in the memory of the orchestrator (`:344-382`) | The reservation is on disk before the spawn; the result is a receipt written by the child |
+| Two resumes | No lease: both can dispatch | One lease by exclusive create; the other is refused |
+| The orchestrator dies after the spawn | The result is lost; a resume dispatches again | Resume reattaches, or reads the receipt, or holds; it never launches on a doubt |
+| Events | `appendEvent`, a line per event (`:80-90`) | A journal that is checked before each line: seq, generation, order |
+
+### Tests
+
+```sh
+sh adws/engine/test.sh                                    # 105 cases: 78 of phase one, 27 of the pure core
+bun test test/unit/adw-gate-stage.test.ts                 # 14 scenarios with harmless real processes
+```
+
+The scenarios print their time. They use `fixtures/gate/*.sh` (a stand-in that passes, one that fails, two that take a moment) in a workspace of their own under a private folder, and count launches in a file the stand-in writes.
+
+### Limitations of this checkpoint
+
+- One stage. It is a gate: one command. It is not a port of `adw-test.ts`, `adw-patch-review.ts` or of the orchestrators.
+- A dead owner is known by its pid being gone. A pid reused by another process reads as alive: the lease is then refused, never taken twice.
+- A child that outlives the stage deadline is not killed: the stage is held and says so.
+- `--wait` polls every 50 ms.
+- No budget, no token or time allowance, no enforcement: see below.
+
+## Not in phases 1 and 2
+
+The other stages and the orchestrators, the lock over heavy runs, process isolation, enforcement, any change under `adws/*.ts`. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.
