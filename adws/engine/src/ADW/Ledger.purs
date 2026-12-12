@@ -328,21 +328,31 @@ endedOf w run links l = case parse l.note >>= decObj "the summary of the end" of
   Right o -> do
     accepted <- decInt "accepted" o
     blocked <- decInt "blocked" o
+    -- Only a record written since 2026-12-13 says how many reservations are unclassified.
+    -- One written before is written to the ledger of agents as it stands.
+    unclassified <- case lookup "unclassified" o of
+      Nothing -> Right Nothing
+      Just _ -> Just <$> decInt "unclassified" o
     calls <- decInt "calls" o
     wall <- decNum "wallMinutes" o
     tokens <- decNum "tokens" o
     credits <- decNum "credits" o
     let
       orNull n = if n < 0.0 then jNull else jNum n
-    pure
-      ( Just
-          { key: "record-" <> show l.seq
-          , line: compact (enc
-              [ { k: "event", v: jStr "run-end" }
-              , { k: "ts", v: jStr (utcStamp l.at) }
-              , { k: "units-accepted", v: jInt accepted }
-              , { k: "units-blocked", v: jInt blocked }
-              , { k: "totals", v: enc
+
+      unclassifiedField = case unclassified of
+        Just n -> [ { k: "units-unclassified", v: jInt n } ]
+        Nothing -> []
+
+      fields =
+        [ { k: "event", v: jStr "run-end" }
+        , { k: "ts", v: jStr (utcStamp l.at) }
+        , { k: "units-accepted", v: jInt accepted }
+        , { k: "units-blocked", v: jInt blocked }
+        ]
+          <> unclassifiedField
+          <>
+            [ { k: "totals", v: enc
                   [ { k: "calls", v: jInt calls }
                   , { k: "wall-minutes", v: jNum wall }
                   , { k: "tokens", v: orNull tokens }
@@ -351,17 +361,22 @@ endedOf w run links l = case parse l.note >>= decObj "the summary of the end" of
                   , { k: "credits", v: orNull credits }
                   ]
               }
-              , { k: "adw", v: adwOf ("record-" <> show l.seq) w.id run.id links [ { k: "result", v: jStr "ended" }, { k: "ended-by", v: jStr (ruleName l.by) } ] }
-              ])
-          }
-      )
+            , { k: "adw", v: adwOf ("record-" <> show l.seq) w.id run.id links [ { k: "result", v: jStr "ended" }, { k: "ended-by", v: jStr (ruleName l.by) } ] }
+            ]
+    pure (Just { key: "record-" <> show l.seq, line: compact (enc fields) })
 
 -- -- -- what is written by hand
 
 -- The record that ends a run, for the ledger of the run itself. A reservation is
 -- accepted only by an outcome recorded as used (`task outcome --used used`): an exit
--- code of 0 claims nothing. A run with a reservation still open does not end: the
--- outcome of that reservation is not known. A run that was ended is not ended again.
+-- code of 0 claims nothing. A reservation is BLOCKED when the task controls held or
+-- denied it (a record `held` or `denied` of its own): a check that ended well, and a job
+-- whose outcome nobody recorded, are not blocked — they are UNCLASSIFIED, and are
+-- counted as such (`unclassified`, since 2026-12-13: before, every reservation without an
+-- outcome recorded as used was counted as blocked, successful checks included; the
+-- records that stand are not rewritten). A run with a reservation still open does not
+-- end: the outcome of that reservation is not known. A run that was ended is not ended
+-- again.
 -- Once the record is in the ledger of a run, the task controls dispatch nothing more
 -- in it (ADW.Task.Run).
 endedRecord :: Run -> Number -> String -> Array Line -> Either String Line
@@ -392,7 +407,8 @@ endedRecord run now by records = do
         , by = by
         , note = compact (enc
             [ { k: "accepted", v: jInt (length accepted) }
-            , { k: "blocked", v: jInt (length reserved - length accepted) }
+            , { k: "blocked", v: jInt (length held) }
+            , { k: "unclassified", v: jInt (length reserved - length accepted - length held) }
             , { k: "calls", v: jInt (length reserved) }
             , { k: "wallMinutes", v: jNum ((now - openedAt) / 60000.0) }
             , { k: "tokens", v: if tokensKnown then jNum (sum (map (\l -> toNumber l.tokens) allUsages)) else jNum (-1.0) }
@@ -408,6 +424,9 @@ endedRecord run now by records = do
   usedOf request = length (filter (\l -> l.kind == "delegation" && l.request == request && l.used == "used") records) > 0
 
   accepted = filter (\l -> usedOf l.request) reserved
+
+  -- A reservation is blocked when the task controls held or denied it: by a record of its own.
+  held = filter (\l -> length (filter (\h -> (h.kind == "held" || h.kind == "denied") && h.request == l.request) records) > 0) reserved
 
   -- The usage of a reservation is what its LAST record of usage says (a report can replace a settlement's).
   usageRecordsOf request = filter (\l -> l.request == request && (l.kind == "settled" || l.kind == "reported")) records

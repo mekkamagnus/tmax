@@ -282,4 +282,17 @@ describe('validateLedgerLine', () => {
     if (r.ok) throw new Error('expected schema failure');
     expect(r.errors.join('; ')).toContain('missing required field');
   });
+
+  // 2026-12-13 (RFC-056): `units-unclassified` is optional — a record written before it
+  // existed stands — and, when it is there, a non-negative integer.
+  test('run-end: `units-unclassified` may be absent; when it is there it is a non-negative integer', () => {
+    const line = (extra: Record<string, unknown>) => JSON.stringify({ ...good['run-end'], ...extra });
+    expect(validateLedgerLine(line({})).ok).toBe(true);
+    expect(validateLedgerLine(line({ 'units-unclassified': 2 })).ok).toBe(true);
+    for (const bad of [-1, '2', 1.5, null]) {
+      const r = validateLedgerLine(line({ 'units-unclassified': bad }));
+      if (r.ok) throw new Error(`expected a refusal for ${JSON.stringify(bad)}`);
+      expect(r.errors.join('; ')).toContain("'units-unclassified'");
+    }
+  });
 });

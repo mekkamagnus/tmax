@@ -245,7 +245,7 @@ describe("adw ledger: the committed record of PureScript ADW runs", () => {
     expect(cmd(["task", "outcome", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents, "--request", "j1", "--used", "used", "--by", "coordinator"]).code).toBe(0);
     expect(end().out).toContain("is ended");
     const ended = events(runFile(b)).at(-1) as Record<string, any>;
-    expect(ended).toMatchObject({ event: "run-end", "units-accepted": 1, "units-blocked": 0, totals: { calls: 1, tokens: 1200, "in-tokens": null, "out-tokens": null, credits: null } });
+    expect(ended).toMatchObject({ event: "run-end", "units-accepted": 1, "units-blocked": 0, "units-unclassified": 0, totals: { calls: 1, tokens: 1200, "in-tokens": null, "out-tokens": null, credits: null } });
     expect(ended.adw).toMatchObject({ result: "ended", "ended-by": "coordinator" });
     // Not ended a second time; and closed: nothing more is written in it or dispatched in it.
     const before = [text(runFile(b)), text(wsFile(b))];
@@ -281,7 +281,20 @@ describe("adw ledger: the committed record of PureScript ADW runs", () => {
     expect(cmd(["task", "reconcile", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents, "--request", "j1"]).code).toBe(0);
     const ended = cmd(["ledger", "end", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents, "--by", "coordinator"]);
     expect(ended.out).toContain("is ended");
-    expect(events(runFile(b)).at(-1)).toMatchObject({ event: "run-end", "units-accepted": 0, "units-blocked": 1, totals: expect.objectContaining({ calls: 1 }) });
+    // The reservation was HELD by the task controls (its escalation is in the ledger): that is the one blocked.
+    expect(events(runFile(b)).at(-1)).toMatchObject({ event: "run-end", "units-accepted": 0, "units-blocked": 1, "units-unclassified": 0, totals: expect.objectContaining({ calls: 1 }) });
+  });
+
+  test("a check that ended well is not blocked at the end of a run: it is unclassified, as is a job whose outcome nobody recorded (2026-12-13)", () => {
+    const b = box();
+    const check = cmd(["task", "ask", "--request", "c1", "--kind", "check", "--estimate-ms", "5000", "--estimate-tokens", "100", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents, "--", "true"]);
+    expect([check.code, check.all]).toEqual([0, expect.not.stringContaining("escalation")]);
+    expect(cmd(["ledger", "end", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents, "--by", "coordinator"]).out).toContain("is ended");
+    const ended = events(runFile(b)).at(-1) as Record<string, any>;
+    // An exit code of 0 is neither an acceptance nor a block: the reservation is counted as unclassified.
+    expect(ended).toMatchObject({ event: "run-end", "units-accepted": 0, "units-blocked": 0, "units-unclassified": 1, totals: expect.objectContaining({ calls: 1 }) });
+    expect(ended.adw).toMatchObject({ result: "ended" });
+    expect(validateLedgerLine(lines(runFile(b)).at(-1) ?? "").ok).toBe(true);
   });
 
   test("interrupted or malformed evidence: a missed record is recovered; a file that cannot be read is refused and left as it is", 60000, async () => {

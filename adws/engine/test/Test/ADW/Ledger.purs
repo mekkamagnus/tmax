@@ -137,11 +137,24 @@ cases =
         case endedRecord run 1797094810000.0 "coordinator" used of
           Right line -> do
             expectEq "the kind" "run-ended" line.kind
-            expectEq "accepted 1, blocked 0, calls 1, tokens 1200 (every reservation's usage), credits unknown (-1)"
-              "{\"accepted\":1,\"blocked\":0,\"calls\":1,\"wallMinutes\":0.15,\"tokens\":1200,\"credits\":-1}" line.note
+            expectEq "accepted 1, blocked 0, unclassified 0, calls 1, tokens 1200 (every reservation's usage), credits unknown (-1)"
+              "{\"accepted\":1,\"blocked\":0,\"unclassified\":0,\"calls\":1,\"wallMinutes\":0.15,\"tokens\":1200,\"credits\":-1}" line.note
           Left why -> failWith ("refused: " <> why)
         case endedRecord run 1797094810000.0 "coordinator" records of
-          Right line -> expectEq "no outcome recorded: nothing is accepted" "{\"accepted\":0,\"blocked\":1" (Str.take 25 line.note)
+          Right line -> expectEq "no outcome recorded: nothing is accepted, and nothing is blocked: the reservation is unclassified" "{\"accepted\":0,\"blocked\":0,\"unclassified\":1" (Str.take 42 line.note)
+          Left why -> failWith ("refused: " <> why)
+    , it "a reservation the task controls held or denied is blocked; one that ended well, or whose outcome nobody recorded, is unclassified — never blocked (2026-12-13)" do
+        let
+          heldLine = (at 1797094804000.0 3 "held") { request = "j1", rule = "limit-tokens", reason = "the allowance of tokens is used" }
+
+          checkLine = (at 1797094804000.0 3 "reserved") { request = "c1" }
+
+          settledCheck = (at 1797094805000.0 4 "settled") { request = "c1", exitCode = 0 }
+        case endedRecord run 1797094810000.0 "coordinator" (records <> [ heldLine ]) of
+          Right line -> expectEq "held: blocked 1, nothing unclassified" "{\"accepted\":0,\"blocked\":1,\"unclassified\":0" (Str.take 42 line.note)
+          Left why -> failWith ("refused: " <> why)
+        case endedRecord run 1797094810000.0 "coordinator" (records <> [ checkLine, settledCheck ]) of
+          Right line -> expectEq "a check that ended well is not blocked and not accepted: unclassified" "{\"accepted\":0,\"blocked\":0,\"unclassified\":2" (Str.take 42 line.note)
           Left why -> failWith ("refused: " <> why)
     ]
   <> describe "the committed ledger: links and files"

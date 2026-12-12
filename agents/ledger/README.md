@@ -58,7 +58,7 @@ One file by run, because `scripts/ledger-report.ts` takes the first `run-start` 
 | a settlement, a usage given by hand | `telemetry` | what was reported. `in-tokens` and `out-tokens` are `null` (the receipt has the tokens together: the total is in `adw.tokens`); `active-minutes` and `ctx-remaining-pct` are `null` (not measured) |
 | a hold, a denial | `escalation` | `blocked`, and the rule of the task controls by name |
 | a commit was linked | `commit-link` | the id of the commit, and nothing of its message |
-| the run was ended | `run-end` | what was accepted, what was blocked, the totals |
+| the run was ended | `run-end` | what was accepted; what the task controls **held or denied** (`units-blocked`), and since 2026-12-13 what is neither (`units-unclassified`: a check that ended well, a job whose outcome nobody recorded); the totals. Before 2026-12-13 `units-blocked` counted every unit without an outcome recorded as used, a check that ended well included: read such a record as "without a recorded used outcome", not as blocked. The records that stand are not rewritten. |
 
 What the ledgers of an ADW run know beyond the event is under `adw` on every record: the workspace, the run, its parent, child and related workspaces, its issue numbers, its documents (paths in the repository), and the result. The links of the workspace are written when they change, as `workspace-links` in the workspace's own file. Two kinds were added to the schema for these ledgers ([docs/agent-ledger.md](../../docs/agent-ledger.md)): `commit-link` and `workspace-links`.
 

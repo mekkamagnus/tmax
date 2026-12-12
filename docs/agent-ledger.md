@@ -210,7 +210,8 @@ Tab conclusion. Closes the run.
 | field | type | rule |
 |---|---|---|
 | `units-accepted` | number | non-negative integer |
-| `units-blocked` | number | non-negative integer |
+| `units-blocked` | number | non-negative integer. Since 2026-12-13 (the runner of RFC-056): the units the task controls **held or denied**. In a record written before, every unit without an outcome recorded as used was counted here, successful checks included: read such a record as "without a recorded used outcome", not as blocked. Records that stand are never rewritten. |
+| `units-unclassified` | number | optional, since 2026-12-13: non-negative integer. The units that are neither accepted nor blocked — a check that ended well, a job whose outcome nobody recorded. |
 | `totals` | object | cumulative counts; every value a non-negative number or honest null. Conventional keys: `wall-minutes`, `active-minutes`, `in-tokens`, `out-tokens` |
 
 **Valid:**
