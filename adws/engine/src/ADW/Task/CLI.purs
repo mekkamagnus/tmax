@@ -31,7 +31,9 @@ import Node.Process (setExitCode)
 import ADW.Json (enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Task.Decide (Group, Request, usageOf, used)
 import ADW.Task.Ledger (Attempt, Line, Task, blank, requestKinds, unknownCredits, unknownTokens)
-import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, settleAbandoned, stamp)
+import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, runIsEnded, settleAbandoned, stamp)
+import ADW.Ledger (syncRun)
+import ADW.Host (exitCodeIs)
 import ADW.Args (givenOrNothing)
 import ADW.Workspace (checkStage)
 import ADW.Task.Job (job) as Job
@@ -59,6 +61,8 @@ usage =
     <> "  --reason --scope --expect --stop); tool (--checked <the existing option tried> [--new-tool]); check.\n"
     <> "  The command may report its tokens: it writes { inputTokens, outputTokens, cachedTokens } to the file\n"
     <> "  named by ADW_TASK_USAGE. Roles: build | explore | monitor | review | correct.\n"
+    <> "  --ledger-dir <folder>  where the committed record of the run goes (default <agents-dir>/ledger);\n"
+    <> "  --no-ledger            this command writes nothing there (the next one that writes takes every record).\n"
     <> "  Exit: 0 done, 1 the command failed, 2 refused, 3 stopped, 4 denied, 6 held."
 
 task :: Array String -> Effect Unit
@@ -83,11 +87,27 @@ task words' = case parse words' of
           Left why -> do
             error ("adw-task: " <> why)
             setExitCode 2
-          Right ctx -> commandOf ctx p.sub p.flags p.command
+          Right ctx -> do
+            -- A run that was ended is over: nothing more is written in its ledger and nothing
+            -- is dispatched in it. Only its status is still read.
+            endedE <- if ctx.run == "" || p.sub == "status" then pure (Right false) else runIsEnded ctx
+            case endedE of
+              Left why -> do
+                error ("adw-task: " <> why)
+                setExitCode 2
+              Right true -> do
+                error
+                  ( "adw-task: the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " was ended (a record of its ledger says so): "
+                      <> "nothing is written in it and nothing is dispatched in it. A new run starts with `run new --id " <> ctx.workspace <> "`."
+                  )
+                setExitCode 2
+              Right false -> do
+                commandOf ctx p.sub p.flags p.command
+                mirrorOf ctx p.sub p.flags
   where
   commandOf ctx sub flags command = case sub of
       "open" -> opened ctx flags
-      "job" -> job ctx flags (on "--shadow" flags)
+      "job" -> job ctx flags (on "--shadow" flags) (if on "--shadow" flags then pure unit else mirrorOf ctx "job-ended" flags)
       "ask" -> ask ctx flags command false
       "shadow" -> ask ctx flags command true
       "status" -> status ctx flags
@@ -118,6 +138,31 @@ task words' = case parse words' of
         setExitCode 2
 
 
+-- After a command that changed a run, what changed is written to the ledger of agents
+-- (agents/ledger/: RFC-036; ADW.Ledger), only in a run of a workspace of the new layout.
+-- Status, shadow and a query never write: there is no transition in them. A file of that
+-- ledger that cannot be read is said, and a command that ended well then ends with 2.
+mirrorOf :: Ctx -> String -> Flags -> Effect Unit
+mirrorOf ctx sub flags
+  | ctx.run == "" = pure unit
+  -- Status and shadow never write. A job writes its own record when it ends: it may wait
+  -- for the quota of Codex, and what follows that wait is its to do.
+  | sub == "status" || sub == "shadow" || sub == "job" = pure unit
+  | on "--no-ledger" flags = pure unit
+  | otherwise = do
+      out <- syncRun { ledgerDir: f "ledger-dir" (ctx.agents <> "/ledger") flags, agentsDir: ctx.agents, workspace: ctx.workspace, run: Just ctx.run }
+      case out of
+        Left why -> do
+          code <- exitCodeIs
+          error
+            ( "adw-ledger: the record of the run in agents/ledger was not written (" <> why <> "): run `ledger sync --id "
+                <> ctx.workspace <> " --run " <> ctx.run <> "`"
+            )
+          if code == 0 then setExitCode 2 else pure unit
+        Right { appended }
+          | appended > 0 -> error ("adw-ledger: " <> show appended <> " record(s) of this run written to agents/ledger")
+          | otherwise -> pure unit
+
 -- -- -- arguments
 
 type Parsed = { sub :: String, flags :: Flags, command :: Array String }
@@ -129,11 +174,11 @@ valueFlags =
   , "--findings", "--remaining", "--proposal", "--calls", "--time-ms", "--tokens", "--by", "--used", "--note"
   , "--route", "--prompt", "--out", "--cwd", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm"
   , "--input", "--output", "--cached", "--credits-milli"
-  , "--run", "--stage"
+  , "--run", "--stage", "--ledger-dir"
   ]
 
 nameFlags :: Array String
-nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp" ]
+nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp", "--no-ledger" ]
 
 parse :: Array String -> Either String Parsed
 parse words' = case uncons words' of
@@ -253,13 +298,26 @@ openedWith ctx flags = do
   -- A run worked in again: its ledger, its reservations, its identity and its usage are
   -- kept. A record says that it was resumed; nothing else changes.
   resumed t = do
-    _ <- record ctx 16 (\t' -> pure (Right (stamp ctx noStage (blank { seq = t'.seqOf + 1, kind = "resumed", by = f "by" "" flags }))))
-    log
-      ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is resumed: its ledger is kept ("
-          <> show (length t.attempts) <> " request(s), " <> show t.extensions <> " extension(s), "
-          <> (if isJust t.held then "HELD" else "not held") <> ")"
-      )
-    setExitCode 0
+    endedE <- runIsEnded ctx
+    case endedE of
+      Left why -> do
+        error ("adw-task: " <> why)
+        setExitCode 2
+      -- A run that was ended is over: it is not resumed, and nothing is dispatched in it.
+      Right true -> do
+        error
+          ( "adw-task: the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " was ended (a record of its ledger says so): "
+              <> "it is not resumed and nothing is dispatched in it. A new run starts with `run new --id " <> ctx.workspace <> "`."
+          )
+        setExitCode 2
+      Right false -> do
+        _ <- record ctx 16 (\t' -> pure (Right (stamp ctx noStage (blank { seq = t'.seqOf + 1, kind = "resumed", by = f "by" "" flags }))))
+        log
+          ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is resumed: its ledger is kept ("
+              <> show (length t.attempts) <> " request(s), " <> show t.extensions <> " extension(s), "
+              <> (if isJust t.held then "HELD" else "not held") <> ")"
+          )
+        setExitCode 0
 
   openedNow = do
     rE <- record ctx 1
@@ -307,8 +365,8 @@ status ctx flags = do
 -- -- -- a request
 
 -- A job of a model: where it goes is decided before its reservation (ADW.Task.Job).
-job :: Ctx -> Flags -> Boolean -> Effect Unit
-job ctx flags shadow = do
+job :: Ctx -> Flags -> Boolean -> Effect Unit -> Effect Unit
+job ctx flags shadow after = do
   let
     a =
       { route: f "route" "" flags
@@ -340,7 +398,7 @@ job ctx flags shadow = do
         Left why -> do
           error ("adw-task: " <> why)
           setExitCode 2
-        Right _ -> Job.job ctx request a shadow
+        Right _ -> Job.job ctx request a shadow after
 
 ask :: Ctx -> Flags -> Array String -> Boolean -> Effect Unit
 ask ctx flags command shadow = do

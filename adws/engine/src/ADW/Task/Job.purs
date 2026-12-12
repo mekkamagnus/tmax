@@ -63,12 +63,15 @@ check a = do
   role <- roleOf a.role
   if a.prompt == "" || a.cwd == "" then Left "no --prompt <file> and --cwd <folder>" else Right { route, role }
 
-job :: Ctx -> Request -> Args -> Boolean -> Effect Unit
-job ctx request a shadow = jobOf ctx (if ctx.run == "" then request { stage = "" } else request) a shadow
+-- `after` runs when the command is over, whatever came of it: a job that waits for the
+-- quota of Codex continues in the answer's callback, so what must come after it (the
+-- record of the run in agents/ledger) is given to it, not left to the caller.
+job :: Ctx -> Request -> Args -> Boolean -> Effect Unit -> Effect Unit
+job ctx request a shadow after = jobOf ctx (if ctx.run == "" then request { stage = "" } else request) a shadow after
 
 -- A task of the old layout has no stages: its records name none, as they always did.
-jobOf :: Ctx -> Request -> Args -> Boolean -> Effect Unit
-jobOf ctx request a shadow = case check a of
+jobOf :: Ctx -> Request -> Args -> Boolean -> Effect Unit -> Effect Unit
+jobOf ctx request a shadow after = case check a of
   Left why -> do
     error ("adw-task: " <> why)
     setExitCode 2
@@ -104,6 +107,7 @@ jobOf ctx request a shadow = case check a of
   finish r = do
     log (joinWith "\n" r.said)
     setExitCode r.code
+    after
 
   needOut = "no --out <new folder>: a job in a task of the old layout needs one (in a run it is kept under the attempt of the job)"
 

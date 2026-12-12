@@ -121,6 +121,7 @@ knownKinds =
   , "approved"
   , "reported"
   , "resumed"
+  , "run-ended"
   ]
 
 requestKinds :: Array String
@@ -381,6 +382,9 @@ foldFrom = go
         Nothing -> bad "no reservation of that request is there to settle"
       -- A run worked in again: said in the journal, and it changes nothing else.
       else if l.kind == "resumed" then Right (next t)
+      -- The end of a run, written by `ledger end` (its summary is in the note). Nothing is
+      -- dispatched in a run after it (ADW.Task.Run looks for it before any dispatch).
+      else if l.kind == "run-ended" then Right (next t)
       else if l.kind == "denied" then
         if l.rule == "" || l.reason == "" then bad "a denial names its rule and its reason"
         else Right (next

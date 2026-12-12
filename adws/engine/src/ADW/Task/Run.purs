@@ -15,6 +15,7 @@ module ADW.Task.Run
   , ctxOf
   , readLedger
   , readLedgerLines
+  , runIsEnded
   , record
   , takeAttempt
   , stamp
@@ -33,7 +34,7 @@ module ADW.Task.Run
 
 import Prelude
 
-import Data.Array (length, range)
+import Data.Array (filter, length, range)
 import Data.Bifunctor (lmap)
 import Data.Either (Either(..))
 import Data.Int (round)
@@ -290,9 +291,34 @@ childCommand ctx request command =
 
 -- -- -- a request
 
+-- -- -- the end of a run
+
+-- Whether a record of the ledger says that the run was ended (`ledger end`). A run that
+-- ended dispatches nothing more: its record in agents/ledger says it ended, and nothing
+-- may happen in it after that.
+runIsEnded :: Ctx -> Effect (Either String Boolean)
+runIsEnded ctx = do
+  recordsE <- readLedgerLines ctx
+  pure (map (\records -> length (filter (\l -> l.kind == "run-ended") records) > 0) recordsE)
+
 -- Dispatch a request. In the shadow nothing is written and nothing is started.
+-- A run that was ended dispatches nothing: not a launch, not a reservation.
 dispatch :: Ctx -> Request -> Boolean -> Array String -> Effect Result
 dispatch ctx request shadow command = do
+  endedE <- runIsEnded ctx
+  case endedE of
+    Left why -> pure (refused 2 why)
+    Right true ->
+      pure
+        ( refused 2
+            ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " was ended (a record of its ledger says so): nothing is dispatched in it. "
+                <> "A new run starts with `run new --id " <> ctx.workspace <> "`."
+            )
+        )
+    Right false -> dispatchIn ctx request shadow command
+
+dispatchIn :: Ctx -> Request -> Boolean -> Array String -> Effect Result
+dispatchIn ctx request shadow command = do
   tE <- readLedger ctx
   case tE of
     Left why -> pure (refused 2 why)

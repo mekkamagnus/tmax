@@ -253,6 +253,51 @@ surface as alarm rows in `ledger-report.ts` and drive the claim-verification ben
 {"event":"spotcheck","ts":"2026-11-20T12:00:00Z","unit":"#322","sha":"2b37dcd","command":"bun test x.test.ts","verdict":"probably-fine","expected":"23 pass / 0 fail","actual":"23 pass / 0 fail"}
 ```
 
+### `commit-link`
+
+Added by RFC-056 (checkpoint 5) for the ADW ledgers, `agents/ledger/adw-<workspace>-<run>.jsonl`:
+a commit of the repository linked to a run of the opt-in PureScript ADW. It is **not** a
+`landing`: it carries no pasted test output and claims nothing but that the commit exists
+and was linked. It is written by `bun adws/engine/bundle/adw-gate.js ledger link`, after
+the commit was checked against git. What run and workspace it belongs to is in the
+additive `adw` object.
+
+| field | type | rule |
+|---|---|---|
+| `sha` | string | a full 40-character lowercase commit id, as `git rev-parse` gives it |
+
+**Valid:**
+
+```json
+{"event":"commit-link","ts":"2026-12-12T09:03:11Z","sha":"0123456789abcdef0123456789abcdef01234567","adw":{"key":"link-0123456789abcdef0123456789abcdef01234567","workspace":"0f0e0d0c","run":"aaaaaaaa"}}
+```
+
+**Invalid — `sha` is an abbreviation, not a commit id:**
+
+```json
+{"event":"commit-link","ts":"2026-12-12T09:03:11Z","sha":"0123456","adw":{"key":"link-0123456","workspace":"0f0e0d0c","run":"aaaaaaaa"}}
+```
+
+### `workspace-links`
+
+Added by RFC-056 (checkpoint 5) for the ADW ledgers, `agents/ledger/adw-<workspace>.jsonl`:
+the links of an ADW workspace as they stood — its parent, child and related workspaces,
+its issue numbers and its documents (paths in the repository). It has no field of its own
+besides `ts`: everything it holds is in the additive `adw` object. It is written when the
+links are not those of a record already there.
+
+**Valid:**
+
+```json
+{"event":"workspace-links","ts":"2026-12-12T09:03:11Z","adw":{"key":"links-5381","workspace":"0f0e0d0c","run":"","parents":["01JZX8DRT2"],"related":[],"issues":["412"],"documents":[{"path":"docs/specs/SPEC-777-quota.md","origin":true}]}}
+```
+
+**Invalid — `ts` has no timezone (a common-field violation, shown for this kind):**
+
+```json
+{"event":"workspace-links","ts":"2026-12-12T09:03:11","adw":{"key":"links-5381","workspace":"0f0e0d0c","run":""}}
+```
+
 ### Common-field violations
 
 These examples are invalid regardless of event kind.
