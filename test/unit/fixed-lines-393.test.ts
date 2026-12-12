@@ -736,9 +736,9 @@ describe("#393 piece 1a — 3. the number goes with the text wherever a buffer i
       buffers,
       bufferMetadata: new Map([
         ["*scratch*", { name: "*scratch*", modified: false, cursorLine: 0, cursorColumn: 0 }],
-        [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl", cursorLine: 2, cursorColumn: 0 }],
+        [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl-mode", cursorLine: 2, cursorColumn: 0 }],
       ]),
-      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl" }]]),
+      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
       windows: [],
       tabs: [],
       cursorState: { line: 0, column: 0 },
@@ -894,9 +894,9 @@ describe("#393 — 3b. the prefix goes with the text wherever a buffer is made a
       buffers,
       bufferMetadata: new Map([
         ["*scratch*", { name: "*scratch*", modified: false, cursorLine: 0, cursorColumn: 0 }],
-        [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl", cursorLine: 2, cursorColumn: 7 }],
+        [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl-mode", cursorLine: 2, cursorColumn: 7 }],
       ]),
-      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl" }]]),
+      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
       windows: [], tabs: [], cursorState: { line: 2, column: 7 }, viewportState: { top: 0 }, currentBufferName: NAME,
     };
   };

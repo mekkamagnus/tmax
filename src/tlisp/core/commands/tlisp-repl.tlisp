@@ -65,9 +65,14 @@
       (when (= tlisp-repl--index -1)
         (setq tlisp-repl--draft (tlisp-repl--input)))
       (setq tlisp-repl--index next)
-      (buffer-replace-range (buffer-fixed-lines) (length tlisp-repl--prompt)
-                            (tlisp-repl--last) (tlisp-repl--end)
-                            (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history)))
+      ;; With no draft the range to replace is empty, and at the end of the buffer
+      ;; an empty range is refused by buffer-replace-range: the text goes in then.
+      (if (string= (tlisp-repl--input) "")
+          (buffer-insert-at-position (buffer-fixed-lines) (length tlisp-repl--prompt)
+            (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history)))
+        (buffer-replace-range (buffer-fixed-lines) (length tlisp-repl--prompt)
+                              (tlisp-repl--last) (tlisp-repl--end)
+                              (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history))))
       (tlisp-repl-resume))))
 
 (defun tlisp-repl-arrow (delta)
@@ -125,21 +130,32 @@
           (tlisp-repl-resume))
       (buffer-insert "\n"))))
 
+;; SPC l l is for a T-Lisp file. In the REPL there is no form of a file (a
+;; word of the transcript would be taken for one), and in a buffer of another
+;; mode a plain word that names a function would run it: the key does nothing
+;; there and the status line says why (decisions 15 and 16 of the user).
+(defvar tlisp-repl--in-repl "In the REPL, recall a form with Up or M-p and press Enter")
+(defvar tlisp-repl--not-lisp "SPC l l evaluates the form at the cursor of a T-Lisp buffer: the major mode of this buffer is not lisp")
+
 (defun tlisp-repl-eval-at-point ()
-  "Evaluate the enclosing top-level form and show its result in *tlisp-repl*."
+  "Evaluate the enclosing top-level form and show its result in *tlisp-repl*. Bound to SPC l l, in a buffer whose major mode is lisp and not in the REPL."
   (interactive)
-  (let ((form (buffer-top-level-form-at-point))
-        (id (buffer-id)) (line (cursor-line)) (column (cursor-column)))
-    (if (hashmap-get form "ok")
-        (progn
-          (tlisp-repl--print (hashmap-get form "text")
-            (editor-eval-tlisp (hashmap-get form "source") (buffer-filename)) t)
-          (let ((name (buffer-id-name id)))
-            (when name
-              (buffer-switch name)
-              (editor-set-mode "normal")
-              (cursor-move line column))))
-      (editor-set-status (hashmap-get form "error")))))
+  (if (string= (buffer-current) tlisp-repl--name)
+      (editor-set-status tlisp-repl--in-repl)
+    (if (not (string= (major-mode-get) "lisp"))
+        (editor-set-status tlisp-repl--not-lisp)
+      (let ((form (buffer-top-level-form-at-point))
+            (id (buffer-id)) (line (cursor-line)) (column (cursor-column)))
+        (if (hashmap-get form "ok")
+            (progn
+              (tlisp-repl--print (hashmap-get form "text")
+                (editor-eval-tlisp (hashmap-get form "source") (buffer-filename)) t)
+              (let ((name (buffer-id-name id)))
+                (when name
+                  (buffer-switch name)
+                  (editor-set-mode "normal")
+                  (cursor-move line column))))
+          (editor-set-status (hashmap-get form "error")))))))
 
 (major-mode-register "tlisp-repl-mode" '() nil)
 (major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. M-p and M-n recall input. Escape navigates, A or o resumes editing, and q returns to the source.")

@@ -599,7 +599,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // by the empty line that ends the row before (the record ends with the row before them, without that line)
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
-        "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*.",
+        "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*. Bound to SPC l l, in a buffer whose major mode is lisp and not in the REPL.",
         "", "[tlisp-repl-enter]  (function)",
         "  Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not. Bound to Enter in the REPL.",
       ]);

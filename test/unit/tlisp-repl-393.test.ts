@@ -5,7 +5,20 @@ import { Either } from "../../src/utils/task-either.ts";
 import { TextBufferImpl } from "../../src/core/buffer.ts";
 import type { TextBuffer } from "../../src/core/contracts/buffer.ts";
 import { createStartedEditor } from "../helpers/editor-fixture.ts";
+import { tlispParser } from "../../src/syntax/ast/parsers/tlisp-parser.ts";
+import { getNodeAtPosition } from "../../src/syntax/ast/tree-ops.ts";
 
+/** A T-Lisp value as a plain value: a list becomes an array, a hashmap an object, nil becomes null. */
+const plain = (value: unknown): unknown => {
+  const v = value as { type?: string; value?: unknown } | null;
+  if (v === null || typeof v !== "object") return v;
+  if (v.type === "nil") return null;
+  if (v.type === "list" && Array.isArray(v.value)) return v.value.map(plain);
+  if (Array.isArray(v)) return v.map(plain);
+  if (v instanceof Map) return Object.fromEntries([...v].map(([key, x]) => [plain(key), plain(x)]));
+  if (v.type === "hashmap" && v.value instanceof Map) return Object.fromEntries([...v.value.entries()].map(([k, x]) => [plain(k), plain(x)]));
+  return "value" in v ? plain(v.value) : v;
+};
 async function setup(initialContent = "") {
   const fixture = await createEditorFixture({ initialContent });
   const ev = (expr: string) => fixture.executeTlisp(expr).value;
@@ -16,7 +29,7 @@ async function setup(initialContent = "") {
 }
 
 test("reader distinguishes incomplete input from errors and finds the enclosing quoted form", async () => {
-  const form = "'(a\n  \"(\" ; )\n  (b))";
+  const form = "'(a\n  \"(\" ; ( )\n  (b))";
   const { ev, dispose } = await setup("(first)\n" + form + "\n(last)");
   try {
     for (const source of ["", "; comment", "(+ 1", '("abc', "'", "(+ 1 ; )"]) {
@@ -27,7 +40,43 @@ test("reader distinguishes incomplete input from errors and finds the enclosing 
     }
     ev("(cursor-move 2 2)");
     expect(ev('(hashmap-get (buffer-top-level-form-at-point) "text")')).toBe(form);
+    // the form whole, from its first character to the one after its last: a ( in a string and a ( ) in a comment open and close nothing
+    expect(formAt(ev)).toEqual([form, 1, 0, 3, 6, "\n" + form]);
   } finally { dispose(); }
+});
+
+/** What `buffer-top-level-form-at-point` answers at the cursor, its fields by name. */
+const formAt = (ev: (expr: string) => unknown, fields = ["text", "start-line", "start-column", "end-line", "end-column", "source"]): unknown =>
+  plain(ev(`(mapcar (lambda (field) (hashmap-get (buffer-top-level-form-at-point) field)) (list ${fields.map((f) => JSON.stringify(f)).join(" ")}))`));
+
+test("the form at the cursor by the position of the cursor, with its place: before the first form, on its first line, in its middle and up to the character before its end it is that form; from the column after its end it is the next form, from a line between too; after the end of the last form there is none", async () => {
+  const { ev, dispose } = await setup(";; head\n(defun repl-place-393 (n)\n  (+ n\n     1))\n\n;; gap\n42\n");
+  const DEFUN = ["(defun repl-place-393 (n)\n  (+ n\n     1))", 1, 0, 3, 8, "\n(defun repl-place-393 (n)\n  (+ n\n     1))"];
+  const LAST = ["42", 6, 0, 6, 2, "\n\n\n\n\n\n42"];
+  try {
+    for (const [line, column] of [[0, 0], [1, 0], [1, 22], [2, 5], [3, 7]]) {
+      ev(`(cursor-move ${line} ${column})`);
+      expect([line, column, formAt(ev)]).toEqual([line, column, DEFUN]);
+    }
+    for (const [line, column] of [[4, 0], [5, 0], [6, 0], [6, 1]]) {
+      ev(`(cursor-move ${line} ${column})`);
+      expect([line, column, formAt(ev)]).toEqual([line, column, LAST]);
+    }
+    ev("(cursor-move 6 2)");
+    expect(plain(ev('(buffer-top-level-form-at-point)'))).toEqual({ ok: false, error: "no-top-level-form-at-point" });
+  } finally { dispose(); }
+});
+
+test("the span of each top-level form is its own: the root of the tree of a T-Lisp file ends where its last form ends, and the node at a position is found in every form and not after the last", () => {
+  const source = "(defvar x 1)\n(defun f (y)\n  y)\n\n;; a comment after the last form\n";
+  const parsed = tlispParser.parse(source, "x.tlisp");
+  if (Either.isLeft(parsed)) throw new Error(parsed.left.message);
+  const root = parsed.right;
+  const kindAt = (offset: number): string | null => getNodeAtPosition(root, { line: 0, column: 0, offset })?.kind ?? null;
+  // the root: from the first character of the first form to the one after the last of the last (before this piece it ended at its first token)
+  expect([root.kind, root.span.start.offset, root.span.end.offset, source.slice(root.span.start.offset, root.span.end.offset)]).toEqual(["file", 0, 30, "(defvar x 1)\n(defun f (y)\n  y)"]);
+  // a node is found in the last form, where none was found before this piece; the root itself right after the last form; nothing after it
+  expect([kindAt(27) !== null, kindAt(30), kindAt(40)]).toEqual([true, "file", null]);
 });
 
 test("REPL handles terminal input, multiline drafts, recall, errors, live definitions and reopening", async () => {
@@ -47,6 +96,9 @@ test("REPL handles terminal input, multiline drafts, recall, errors, live defini
     await keys("\x1bp\r");
     await keys("(defun repl-live () 42)\rmissing-393\r");
     expect(text()).toContain("Error: Undefined symbol: missing-393");
+    // an error of a form typed in the REPL prints no place: no line `at` follows its message
+    expect(text()).not.toContain("   at ");
+    expect(plain(ev('(mapcar (lambda (field) (hashmap-get (hashmap-get (editor-eval-tlisp "missing-393") "diagnostic") field)) (list "file" "line" "column"))'))).toEqual([null, null, null]);
     expect(ev("(repl-live)")).toBe(42);
     const transcript = text();
     await keys("\x1b");
@@ -62,6 +114,7 @@ test("SPC l l evaluates in the source buffer and preserves the REPL draft", asyn
   const form = "(defun repl-file ()\n  17)";
   const { ev, keys, text, dispose } = await setup(form);
   try {
+    ev('(major-mode-set "lisp")');
     ev("(tlisp-repl)");
     await keys("draft\x1b");
     await keys("q");
@@ -79,6 +132,7 @@ test("source failures carry original file coordinates and leave the file selecte
   const { ev, keys, text, dispose } = await setup("; header\n  (+ 1\n     unknown-393)");
   try {
     ev('(set-buffer-filename "/tmp/source-393.tlisp")');
+    ev('(major-mode-set "lisp")');
     ev("(cursor-move 1 3)");
     await keys(" ll");
     expect(ev("(cursor-line)")).toBe(1);
@@ -86,6 +140,53 @@ test("source failures carry original file coordinates and leave the file selecte
     ev("(tlisp-repl)");
     expect(text()).toContain("Error: Undefined symbol: unknown-393");
     expect(text()).toContain("/tmp/source-393.tlisp:3:6");
+  } finally { dispose(); }
+});
+
+test("a form recalled at the prompt is evaluated again by Enter: its value is printed under it a second time, with Up and with M-p", async () => {
+  const { keys, text, dispose } = await setup();
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("42\r43\r");
+    const two = "TLISP> 42\n=> 42\nTLISP> 43\n=> 43\nTLISP> ";
+    expect(text()).toBe(two);
+    await keys("\x1b[A");
+    expect(text()).toEndWith("TLISP> 43");
+    await keys("\r");
+    // the form submitted again is in the history again, the first: M-p recalls it a second time
+    expect(text()).toBe(two + "43\n=> 43\nTLISP> ");
+    await keys("\x1bp");
+    expect(text()).toEndWith("TLISP> 43");
+    await keys("\r");
+    expect(text()).toBe(two + "43\n=> 43\nTLISP> 43\n=> 43\nTLISP> ");
+  } finally { dispose(); }
+});
+
+test("SPC l l is the one key under SPC l, bound in the normal mode", async () => {
+  const { ev, dispose } = await setup();
+  try {
+    const under = (plain(ev("(key-bindings)")) as string[][]).filter(([key]) => key!.startsWith("SPC l"));
+    expect(under).toEqual([["SPC l l", "(tlisp-repl-eval-at-point)", "normal"]]);
+    expect(plain(ev('(key-binding "SPC l x")'))).toBe(null);
+  } finally { dispose(); }
+});
+
+test("SPC l l does nothing in the REPL and in a buffer whose major mode is not lisp, and the status line says why; in a buffer of the major mode lisp it evaluates", async () => {
+  const { ev, keys, text, status, dispose } = await setup("(+ 1 2)");
+  const IN_REPL = "In the REPL, recall a form with Up or M-p and press Enter";
+  const NOT_LISP = "SPC l l evaluates the form at the cursor of a T-Lisp buffer: the major mode of this buffer is not lisp";
+  try {
+    expect(ev("(major-mode-get)")).not.toBe("lisp");
+    await keys(" ll");
+    expect([text(), status(), plain(ev('(member "*tlisp-repl*" (buffer-list))'))]).toEqual(["(+ 1 2)", NOT_LISP, null]);
+    ev('(major-mode-set "lisp")');
+    await keys(" ll");
+    expect(text()).toBe("(+ 1 2)");
+    await keys(" ;tlisp-repl\r");
+    expect(text()).toBe("TLISP> (+ 1 2)\n=> 3\nTLISP> ");
+    await keys("\x1b");
+    await keys(" ll");
+    expect([text(), status(), ev("(editor-mode)")]).toEqual(["TLISP> (+ 1 2)\n=> 3\nTLISP> ", IN_REPL, "normal"]);
   } finally { dispose(); }
 });
 
@@ -216,8 +317,9 @@ test("a form recalled in place of a draft goes with the draft when u undoes the 
 });
 
 test("SPC l l from a file begins the history of the prompt anew: u after it says Already at oldest change, the form and its value stay, and the draft typed before stays and is not undone", async () => {
-  const { keys, text, status, dispose } = await setup("(+ 1 2)");
+  const { ev, keys, text, status, dispose } = await setup("(+ 1 2)");
   try {
+    ev('(major-mode-set "lisp")');
     await keys(" ;tlisp-repl\r");
     await keys("draft\x1b");
     await keys("q");
@@ -345,7 +447,7 @@ test("THE REAL PATH of finding 1: after the workspace is taken out of the editor
   } finally { dispose(); }
 });
 
-test("THE REAL PATH: the REPL buffer comes back by a workspace with its fixed lines, into an editor where the module of the REPL begins fresh; SPC l l from a file prints the form and its value above the draft, and every line above the draft stays fixed", async () => {
+test("THE REAL PATH: the REPL buffer comes back by a workspace with its fixed lines, into an editor where the module of the REPL begins fresh; SPC l l from a file prints the form and its value above the draft, every line above the draft stays fixed, and A in that buffer goes to the prompt", async () => {
   const ed = await createStartedEditor("(+ 1 2)");
   try {
     const ev = (expr: string): unknown => (ed.getInterpreter().execute(expr) as unknown as { right?: { value?: unknown } }).right?.value;
@@ -356,16 +458,22 @@ test("THE REAL PATH: the REPL buffer comes back by a workspace with its fixed li
       metadata: { id: "repl-came-back", name: "repl-came-back", createdAt: "", lastAccessed: "", formatVersion: 1 },
       buffers: new Map<string, TextBuffer>([["*tlisp-repl*", fixed.right], ["test", TextBufferImpl.create("(+ 1 2)")]]),
       bufferMetadata: new Map([
-        ["*tlisp-repl*", { name: "*tlisp-repl*", modified: false, majorMode: "tlisp-repl", cursorLine: 2, cursorColumn: 12 }],
-        ["test", { name: "test", modified: false, majorMode: "fundamental", cursorLine: 0, cursorColumn: 0 }],
+        ["*tlisp-repl*", { name: "*tlisp-repl*", modified: false, majorMode: "tlisp-repl-mode", cursorLine: 2, cursorColumn: 12 }],
+        ["test", { name: "test", modified: false, majorMode: "lisp", cursorLine: 0, cursorColumn: 0 }],
       ]),
-      bufferModeStates: new Map([["*tlisp-repl*", { majorMode: "tlisp-repl" }]]),
+      bufferModeStates: new Map([["*tlisp-repl*", { majorMode: "tlisp-repl-mode" }]]),
       windows: [], tabs: [], cursorState: { line: 0, column: 0 }, viewportState: { top: 0 }, currentBufferName: "test",
     });
     expect([ev('(buffer-fixed-lines "*tlisp-repl*")'), ev("(buffer-current)")]).toEqual([2, "test"]);
+    // the buffer of the file is a buffer of T-Lisp: a file opened by its name has the major mode lisp
+    expect([ev('(progn (major-mode-set "lisp") (major-mode-get))')]).toEqual(["lisp"]);
     for (const key of [" ", "l", "l"]) await ed.handleKey(key);
     expect([ev("(buffer-current)"), ev("(buffer-text)")]).toEqual(["test", "(+ 1 2)"]);
     expect([ev('(progn (buffer-switch "*tlisp-repl*") (buffer-fixed-lines))'), ev("(buffer-text)")]).toEqual([4, "TLISP> 42\n=> 42\nTLISP> (+ 1 2)\n=> 3\nTLISP> draft"]);
+    // the keys of the mode act in the buffer that came back, the major mode being the one the mode registers
+    expect([ev("(major-mode-get)"), plain(ev('(key-binding "A" "normal")'))]).toEqual(["tlisp-repl-mode", ["(tlisp-repl-resume)", "source", "normal"]]);
+    await ed.handleKey("A");
+    expect([ev("(editor-mode)"), ev("(cursor-line)"), ev("(cursor-column)")]).toEqual(["insert", 4, 12]);
     // the four lines above the draft are fixed: the earlier form and its value too; the draft line can change
     const tried = (line: number, column: number): unknown => ev(`(condition-case nil (progn (buffer-insert-at-position ${line} ${column} "!") (quote took)) (error () (quote refused)))`);
     expect([tried(0, 0), tried(1, 0), tried(2, 0), tried(3, 0), tried(4, 3), tried(4, 7)]).toEqual(["refused", "refused", "refused", "refused", "refused", "took"]);
@@ -383,6 +491,7 @@ test("Ctrl-J keeps ordinary insert-mode newline behaviour", async () => {
 test("only the enclosing or next top-level form runs, including adjacent forms", async () => {
   const { ev, keys, dispose } = await setup("(defvar untouched-393 1)(defvar chosen-393 2)\n; gap\n42\n; end");
   try {
+    ev('(major-mode-set "lisp")');
     ev("(cursor-move 0 24)");
     await keys(" ll");
     expect(ev("chosen-393")).toBe(2);
