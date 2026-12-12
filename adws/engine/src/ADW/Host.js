@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 import * as fs from "node:fs";
+import { Just, Nothing } from "../Data.Maybe/index.js";
 
 export const nowMs = () => Date.now();
 export const thisPid = () => process.pid;
@@ -85,6 +86,47 @@ export const spawnDetached = (command) => (args) => (cwd) => () => {
   const child = Bun.spawn({ cmd: [command, ...args], cwd, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
   child.unref();
   return child.pid;
+};
+
+// A file for its owner alone: read and written by nobody else.
+export const makePrivate = (path) => () => {
+  fs.chmodSync(path, 0o600);
+};
+
+// One variable of the environment of this process, in the shape PureScript reads
+// (`Just`/`Nothing` of its own Data.Maybe); `Nothing` when it is not set.
+export const getEnv = (name) => () => {
+  const value = process.env[name];
+  return typeof value === "string" ? new Just(value) : Nothing;
+};
+
+// Runs a command to its end: its input is given, its output and its error output
+// go to two files, and a deadline (in milliseconds; 0 for none) ends it. The
+// exit code: 124 when the deadline ended it, 127 when the command cannot be
+// found, 126 when it could not start otherwise, 129 when a signal ended it.
+// A process it started itself may outlive it: the deadline ends the command, not its tree.
+export const runWithInput = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
+  fs.mkdirSync(dirname(outPath), { recursive: true });
+  const out = fs.openSync(outPath, "w");
+  const err = fs.openSync(errPath, "w");
+  try {
+    const result = spawnSync(command, args, {
+      cwd,
+      input,
+      stdio: ["pipe", out, err],
+      env: { ...process.env },
+      timeout: deadlineMs > 0 ? deadlineMs : undefined,
+    });
+    if (result.error) {
+      if (result.error.code === "ETIMEDOUT") return 124;
+      if (result.error.code === "ENOENT") return 127;
+      return 126;
+    }
+    return result.status ?? 129;
+  } finally {
+    fs.closeSync(out);
+    fs.closeSync(err);
+  }
 };
 
 // Runs a command to the end with its output in a log file. The exit code, or

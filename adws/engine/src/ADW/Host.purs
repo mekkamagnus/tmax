@@ -9,6 +9,9 @@ module ADW.Host
   , thisExec
   , thisCwd
   , putEnv
+  , getEnv
+  , makePrivate
+  , runWithInput
   , listDir
   , pidAlive
   , sleepMs
@@ -23,6 +26,7 @@ module ADW.Host
 
 import Prelude
 
+import Data.Maybe (Maybe)
 import Effect (Effect)
 
 foreign import nowMs :: Effect Number
@@ -31,6 +35,9 @@ foreign import thisScript :: Effect String
 foreign import thisExec :: Effect String
 foreign import thisCwd :: Effect String
 foreign import putEnv :: String -> String -> Effect Unit
+foreign import getEnv :: String -> Effect (Maybe String)
+foreign import makePrivate :: String -> Effect Unit
+foreign import runWithInput :: String -> String -> String -> String -> Array String -> String -> Int -> Effect Int
 foreign import listDir :: String -> Effect (Array String)
 foreign import pidAlive :: Int -> Effect Boolean
 foreign import sleepMs :: Int -> Effect Unit

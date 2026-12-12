@@ -42,7 +42,7 @@ import Effect.Class.Console (error)
 
 import ADW.Gate.Run (pollMs)
 import ADW.Host (createExclusive, listDir, nowMs, pathExists, pidAlive, readText, sleepMs, spawnDetached, thisCwd, thisExec, thisPid, thisScript)
-import ADW.Json (compact, decInt, decNum, decObj, enc, jInt, jNum, parse)
+import ADW.Json (compact, decInt, decNum, decObj, decStr, enc, jInt, jNum, jStr, parse)
 import ADW.Task.Decide (Decision(..), Request, decide, normalize, warningsAfter)
 import ADW.Task.Ledger (Line, Task, blank, decodeLine, encodeLine, findAttempt, foldFrom, foldLines, unknownCredits, unknownTokens)
 
@@ -74,6 +74,8 @@ type Receipt =
   , tokens :: Int
   , cached :: Int
   , credits :: Number
+  , costSource :: String -- who says what the credits are: the CLI, a report, nobody ("")
+  , model :: String -- the model the usage names; empty when it names none
   }
 
 paths :: String -> String -> { dir :: String, ledgerDir :: String, statePath :: String }
@@ -189,6 +191,8 @@ encodeReceipt r = compact
           <> (if r.tokens >= 0 then [ { k: "tokens", v: jInt r.tokens } ] else [])
           <> (if r.cached >= 0 then [ { k: "cached", v: jInt r.cached } ] else [])
           <> (if r.credits >= 0.0 then [ { k: "credits", v: jNum r.credits } ] else [])
+          <> (if r.costSource /= "" then [ { k: "costSource", v: jStr r.costSource } ] else [])
+          <> (if r.model /= "" then [ { k: "model", v: jStr r.model } ] else [])
       )
   ) <> "\n"
 
@@ -202,10 +206,14 @@ readReceipt text = do
   endedAt <- decNum "endedAt" o
   _ <- if pid > 0 then Right unit else Left "field `pid`: not a pid"
   _ <- if endedAt >= startedAt then Right unit else Left "the receipt ends before it starts"
+  let
+    word key = case decStr key o of
+      Right s -> s
+      Left _ -> ""
   tokens <- count "tokens" o
   cached <- count "cached" o
   credits <- creditsOf o
-  pure { pid, exitCode, startedAt, endedAt, tokens, cached, credits }
+  pure { pid, exitCode, startedAt, endedAt, tokens, cached, credits, costSource: word "costSource", model: word "model" }
   where
   -- A count the receipt does not carry is unknown. A count below zero is a receipt
   -- that cannot be read: it settles nothing, and the reservation stays open.
@@ -439,9 +447,18 @@ waitAndSettle ctx request = loop 0
         let
           timeMs = round (receipt.endedAt - receipt.startedAt)
         rE <- record ctx 16 (\t -> pure (Right (blank { seq = t.seqOf + 1, kind = "settled", request = request, exitCode = receipt.exitCode
-          , timeMs = timeMs, tokens = receipt.tokens, cached = receipt.cached, credits = receipt.credits, how = "receipt" })))
+          , timeMs = timeMs, tokens = receipt.tokens, cached = receipt.cached, credits = receipt.credits, costSource = receipt.costSource
+          , model = receipt.model, how = "receipt" })))
         case rE of
-          Left why -> pure (refused 2 why)
+          -- The ledger refused the settlement (a receipt of another model, a malformed count): the
+          -- reservation stays open, and the task is held until it is reconciled.
+          Left why -> do
+            _ <- hold ("the receipt of " <> request <> " was refused by the ledger (" <> why <> ")")
+            pure
+              { code: 6, launches: 0, kind: "held"
+              , said: [ "the receipt of " <> request <> " cannot be settled: " <> why
+                  , "the reservation stays open; reconcile it (task reconcile --request " <> request <> ")" ]
+              }
           Right _ -> pure
             { code: if receipt.exitCode == 0 then 0 else 1
             , launches: 0
@@ -451,9 +468,11 @@ waitAndSettle ctx request = loop 0
                     <> (if receipt.tokens == unknownTokens then "its tokens are unknown (it reported none)"
                         else "it reported " <> show receipt.tokens <> " tokens")
                     <> "; "
-                    <> (if receipt.credits == unknownCredits then "its credits are unknown (none were supplied)"
-                        else "it reported " <> show receipt.credits <> " credits")
+                    <> (if receipt.credits == unknownCredits then "its cost is unknown (none was supplied)"
+                        else "its cost is " <> show receipt.credits <> " USD, by " <> costBy receipt.costSource
+                            <> " (the cost of the provider: not a credit of another program)")
                     <> "; settled"
+                    <> (if receipt.exitCode == 0 then "" else "; what the command printed is in " <> logPath ctx request)
                 ]
             }
 
@@ -479,6 +498,14 @@ settleAbandoned ctx request = do
             , said: [ request <> " is settled as abandoned: the " <> show a.timeMs <> " ms it reserved are charged; nothing was launched" ]
             }
       _ -> pure (refused 2 ("no open reservation of `" <> request <> "` is there to reconcile"))
+
+-- Who says what the cost is.
+costBy :: String -> String
+costBy source = case source of
+  "claude-cli" -> "the price table of the Claude CLI"
+  "receipt" -> "its receipt"
+  "report" -> "a report given by hand"
+  other -> other
 
 refused :: Int -> String -> Result
 refused code text = { code, launches: 0, kind: "refused", said: [ text ] }

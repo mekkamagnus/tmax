@@ -1,0 +1,501 @@
+-- ADW.GLM — one bounded job of a model: the builder stage (RFC-056 phase 2,
+-- checkpoint 3). It runs as the COMMAND of a request of the task controls:
+--
+--   bun adws/engine/bundle/adw-gate.js task ask … -- \
+--     bun adws/engine/bundle/adw-gate.js glm --prompt <file> --out <folder>
+--
+-- The host does four things here (ADW/Host.js): read one variable of the
+-- environment, read a file, run one command to its end under a deadline, make a
+-- file private to its owner. All that decides is in this module.
+--
+-- What is pinned here, and is not an option:
+--   the tools: Read, Grep, Glob, Edit. No shell, no file made, no task or agent
+--   tool, no skill, no server of tools. A job reads and edits; it does not run,
+--   and it cannot start another model.
+--   the mode: print mode, one JSON object as the answer, no session kept.
+-- What stays out of the ledger: the prompt, the answer and the raw output of the
+-- provider. They go to the folder the caller names, private to its owner; the
+-- ledger receives counts.
+module ADW.GLM
+  ( Job
+  , Report
+  , ModelUse
+  , Usage
+  , Verdict(..)
+  , Outcome
+  , UsageFile
+  , defaults
+  , parseJob
+  , providerCommand
+  , cliArgs
+  , modelOf
+  , readReport
+  , judge
+  , outcomeOf
+  , run
+  ) where
+
+import Prelude
+
+import Data.Argonaut.Core (Json)
+import Data.Array (foldl, length, uncons)
+import Data.Either (Either(..))
+import Data.Int (fromString, round, toNumber)
+import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String (contains, length) as Str
+import Data.String.Common (joinWith)
+import Data.String.Pattern (Pattern(..))
+import Data.Traversable (sequence)
+import Effect (Effect)
+import Effect.Class.Console (error)
+import Foreign.Object (Object, keys, lookup)
+import Node.Process (setExitCode)
+
+import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runWithInput, thisCwd, writeAtomic)
+import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
+
+-- -- -- the job
+
+type Job =
+  { settings :: String -- the settings of the Claude CLI: where its model is configured
+  , provider :: String -- `claude`, or the path of an executable that stands in for it (the tests)
+  , cwd :: Maybe String -- where the command runs; the folder of this process when not given
+  , promptFile :: String
+  , out :: String -- the folder of the files of the job, private to its owner
+  , model :: Maybe String -- given, or read from the settings
+  , deadlineMs :: Int -- 0: no deadline
+  , budget :: Maybe Int -- the most to spend, in thousandths of a dollar
+  }
+
+defaults :: Job
+defaults =
+  { settings: ""
+  , provider: "claude"
+  , cwd: Nothing
+  , promptFile: ""
+  , out: ""
+  , model: Nothing
+  , deadlineMs: 900000
+  , budget: Nothing
+  }
+
+parseJob :: Array String -> Either String Job
+parseJob = go defaults
+  where
+  go job rest = case uncons rest of
+    Nothing -> Right job
+    Just { head, tail } -> case uncons tail of
+      Nothing -> Left (head <> " needs a value")
+      Just { head: v, tail: more } -> case head of
+        "--settings" -> go job { settings = v } more
+        "--provider" -> go job { provider = v } more
+        "--cwd" -> go job { cwd = Just v } more
+        "--prompt" -> go job { promptFile = v } more
+        "--out" -> go job { out = v } more
+        "--model" -> go job { model = Just v } more
+        "--deadline-ms" -> go job { deadlineMs = whole v job.deadlineMs } more
+        "--max-budget-milli-usd" -> go job { budget = Just (whole v 0) } more
+        other -> Left ("unknown argument `" <> other <> "`")
+
+  whole text fallback = case fromString text of
+    Just n -> n
+    Nothing -> fallback
+
+-- The provider's command is the CLI on the path, or one executable file: a path,
+-- with no space in it. It is never a command line: nothing given here can add to
+-- what the CLI is asked, so nothing can widen the tools or change the model.
+providerCommand :: Job -> Either String String
+providerCommand job
+  | job.provider == "claude" = Right "claude"
+  | Str.contains (Pattern "/") job.provider && not (Str.contains (Pattern " ") job.provider) = Right job.provider
+  | otherwise = Left "--provider is `claude` or the path of one executable file"
+
+-- The model of the job: the one given, or the one the settings of the CLI name.
+modelOf :: Job -> Effect (Either String String)
+modelOf job = case job.model of
+  Just m -> pure (Right m)
+  Nothing -> do
+    home <- getEnv "HOME"
+    let
+      file =
+        if job.settings /= "" then job.settings
+        else fromMaybe "" home <> "/.claude/settings.json"
+    there <- pathExists file
+    if not there then
+      pure (Left ("no model: give --model, or name a settings file that has one (" <> file <> " is not there)"))
+    else do
+      text <- readText file
+      pure
+        ( case parse text >>= decObj "the settings file" >>= decStr "model" of
+            Left _ -> Left ("no model: " <> file <> " names none (give --model)")
+            Right m -> Right m
+        )
+
+-- The command line of the CLI: in print mode, one JSON object as its answer; the
+-- model named; no session kept; no skill; no server of tools; and the four tools.
+cliArgs :: String -> Maybe Int -> Array String
+cliArgs model budget =
+  [ "-p", "--output-format", "json", "--model", model
+  , "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"
+  , "--tools", "Read,Edit,Grep,Glob"
+  , "--allowedTools", "Read", "Grep", "Glob", "Edit"
+  , "--disallowedTools", "Write", "Bash", "Task", "Agent", "Skill", "WebFetch", "WebSearch"
+  ]
+    <> (case budget of
+        Just milli -> [ "--max-budget-usd", show (toNumber milli / 1000.0) ]
+        Nothing -> [])
+
+-- -- -- what the command answered
+
+type ModelUse =
+  { model :: String
+  , inputTokens :: Int
+  , outputTokens :: Int
+  , cacheRead :: Int
+  , cacheCreation :: Int
+  , costUsd :: Maybe Number
+  }
+
+type Usage =
+  { input :: Int
+  , output :: Int
+  , cacheRead :: Int
+  , cacheCreation :: Int
+  }
+
+type Report =
+  { subtype :: String
+  , isError :: Boolean
+  , result :: String
+  , durationMs :: Maybe Number
+  , numTurns :: Maybe Int
+  , usage :: Maybe Usage
+  , models :: Array ModelUse -- one entry by the model the CLI says answered
+  , costUsd :: Maybe Number -- what the CLI says the job cost, in dollars
+  }
+
+-- The answer of the CLI in print mode: one JSON object of type `result`. Anything
+-- else is an answer that cannot stand.
+readReport :: String -> Either String Report
+readReport text = do
+  o <- parse text >>= decObj "the answer of the CLI"
+  kind <- decStr "type" o
+  _ <- if kind == "result" then Right unit else Left ("the answer is of type `" <> kind <> "`, not `result`")
+  subtype <- decStr "subtype" o
+  isError <- decBool "is_error" o
+  result <- decStr "result" o
+  models <- case lookup "modelUsage" o of
+    Just j -> do
+      m <- parse (compact j) >>= decObj "modelUsage"
+      sequence (map (readModelUse m) (keys m))
+    Nothing -> Right []
+  topUsage <- case lookup "usage" o of
+    Just j -> do
+      u <- parse (compact j) >>= decObj "usage"
+      input <- decInt "input_tokens" u
+      output <- decInt "output_tokens" u
+      cacheCreation <- decInt "cache_creation_input_tokens" u
+      cacheRead <- decInt "cache_read_input_tokens" u
+      pure (Just { input, output, cacheRead, cacheCreation })
+    Nothing -> Right Nothing
+  topCost <- case lookup "total_cost_usd" o of
+    Just _ -> Right (eitherToMaybe (decNum "total_cost_usd" o))
+    Nothing -> Right Nothing
+  pure
+    { subtype, isError, result
+    , durationMs: eitherToMaybe (decNum "duration_ms" o)
+    , numTurns: eitherToMaybe (decInt "num_turns" o)
+    , usage:
+        if length models > 0 then
+          Just
+            { input: sumOf (map (\m -> m.inputTokens + m.cacheCreation + m.cacheRead) models)
+            , output: sumOf (map (_.outputTokens) models)
+            , cacheRead: sumOf (map (_.cacheRead) models)
+            , cacheCreation: sumOf (map (_.cacheCreation) models)
+            }
+        else topUsage
+    , models
+    , costUsd:
+        if length models > 0 then map sumNum (sequence (map (_.costUsd) models))
+        else topCost
+    }
+
+readModelUse :: Object Json -> String -> Either String ModelUse
+readModelUse m model = case lookup model m of
+  Just j -> do
+    o <- parse (compact j) >>= decObj ("modelUsage." <> model)
+    inputTokens <- decInt "inputTokens" o
+    outputTokens <- decInt "outputTokens" o
+    cacheRead <- decInt "cacheReadInputTokens" o
+    cacheCreation <- decInt "cacheCreationInputTokens" o
+    pure { model, inputTokens, outputTokens, cacheRead, cacheCreation, costUsd: eitherToMaybe (decNum "costUSD" o) }
+  Nothing -> Left ("modelUsage." <> model <> " is not an object")
+
+data Verdict
+  = Success
+  -- The CLI says the job failed, or ended for another reason than success.
+  | Failed String
+  -- The CLI names another model than the one asked for: the identity is not confirmed.
+  | OtherModel (Array String)
+
+derive instance eqVerdict :: Eq Verdict
+
+instance showVerdict :: Show Verdict where
+  show Success = "Success"
+  show (Failed why) = "Failed " <> show why
+  show (OtherModel others) = "OtherModel " <> show others
+
+judge :: String -> Report -> Verdict
+judge model report =
+  if report.isError then Failed ("the CLI reports an error (subtype `" <> report.subtype <> "`)")
+  else if report.subtype /= "success" then Failed ("the job ended as `" <> report.subtype <> "`, not `success`")
+  else if map (_.model) report.models /= [ model ] then OtherModel (map (_.model) report.models)
+  else Success
+
+-- What is written for the receipt of the request: the counts the CLI reported, from
+-- the same answer that decided the verdict. The credits are what the price table
+-- of the CLI says: the cost of the provider, not a credit of another program. A
+-- cost of 0 for tokens used is no price, not a free job: it is left unknown.
+type UsageFile =
+  { inputTokens :: Int
+  , outputTokens :: Int
+  , cachedTokens :: Int
+  , creditsMilli :: Maybe Int
+  , note :: String
+  }
+
+usageFileOf :: Report -> Maybe UsageFile
+usageFileOf report = case report.usage of
+  Nothing -> Nothing
+  Just u ->
+    let
+      tokens = u.input + u.output
+
+      cost = report.costUsd
+    in
+      Just
+        { inputTokens: u.input
+        , outputTokens: u.output
+        , cachedTokens: u.cacheRead
+        , creditsMilli: case cost of
+            Just c | c > 0.0 -> Just (round (c * 1000.0))
+            _ -> Nothing
+        , note: case cost of
+            Nothing -> "the CLI reported no cost"
+            Just 0.0 -> "the CLI reported a cost of 0 for " <> show tokens <> " tokens: no price for this model in its table"
+            Just c -> "the price table of the CLI: " <> show c <> " USD"
+        }
+
+type Outcome =
+  { exit :: Int
+  , status :: String -- success | failed | other-model | invalid-response | timed-out | not-found | not-started | signalled | crashed
+  , why :: String
+  , identity :: String
+  , result :: String
+  , usage :: Maybe UsageFile
+  , subtype :: String
+  , models :: Array String
+  , turns :: Maybe Int
+  , providerMs :: Maybe Number
+  , elapsedMs :: Number
+  }
+
+outcomeOf :: String -> Int -> String -> Number -> Outcome
+outcomeOf model code text elapsed =
+  if code /= 0 then processOutcome
+  else responseOutcome
+  where
+  -- The command did not end well. Its answer, if it left one that can be read, is still the usage.
+  processOutcome =
+    let
+      report = eitherToMaybe (readReport text)
+    in
+      { exit: code
+      , status: processStatus code
+      , why: processWhy code
+      , identity: "not confirmed: the command did not end well"
+      , result: ""
+      , usage: case report of
+          Just r -> usageFileOf r
+          Nothing -> Nothing
+      , subtype: ""
+      , models: []
+      , turns: Nothing
+      , providerMs: Nothing
+      , elapsedMs: elapsed
+      }
+
+  responseOutcome = case readReport text of
+    Left why ->
+      { exit: 2, status: "invalid-response", why, identity: "not confirmed: the answer cannot be read", result: "", usage: Nothing
+      , subtype: "", models: [], turns: Nothing, providerMs: Nothing, elapsedMs: elapsed }
+    Right report ->
+      let
+        base =
+          { exit: 0, status: "", why: "", identity: "", result: report.result, usage: usageFileOf report
+          , subtype: report.subtype, models: map (_.model) report.models, turns: report.numTurns
+          , providerMs: report.durationMs, elapsedMs: elapsed }
+      in
+        case judge model report of
+          Success -> base { status = "success", identity = "confirmed: the CLI names the model `" <> model <> "` and no other" }
+          Failed why -> base { exit = 1, status = "failed", why = why, identity = "not confirmed: the job did not succeed", result = "" }
+          OtherModel others ->
+            base
+              { exit = 3, status = "other-model"
+              , why = "the CLI names the model(s) " <> joinWith ", " others <> ", not `" <> model <> "`"
+              , identity = "not confirmed", result = ""
+              }
+
+processStatus :: Int -> String
+processStatus code = case code of
+  124 -> "timed-out"
+  127 -> "not-found"
+  126 -> "not-started"
+  129 -> "signalled"
+  _ -> "crashed"
+
+processWhy :: Int -> String
+processWhy code = case code of
+  124 -> "the deadline ended the command"
+  127 -> "the command of the provider cannot be found"
+  126 -> "the command could not start"
+  129 -> "a signal ended the command"
+  _ -> "the command ended with the exit code " <> show code <> " before an answer that stands"
+
+-- -- -- running the job
+
+run :: Array String -> Effect Unit
+run args = do
+  result <- case parseJob args of
+    Left why -> pure (Left why)
+    Right job
+      | job.promptFile == "" || job.out == "" -> pure (Left "no --prompt <file> and --out <folder>")
+      | otherwise -> launch job
+  case result of
+    Left why -> do
+      error ("adw-glm: " <> why)
+      setExitCode 2
+    Right code -> setExitCode code
+
+launch :: Job -> Effect (Either String Int)
+launch job = case providerCommand job of
+  Left why -> pure (Left why)
+  Right command -> do
+    modelE <- modelOf job
+    case modelE of
+      Left why -> pure (Left why)
+      Right model -> do
+        there <- pathExists job.promptFile
+        if not there then pure (Left ("the prompt file is not there: " <> job.promptFile))
+        else do
+          prompt <- readText job.promptFile
+          cwd <- case job.cwd of
+            Just c -> pure c
+            Nothing -> thisCwd
+          started <- nowMs
+          code <- runWithInput (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgs model job.budget) cwd job.deadlineMs
+          ended <- nowMs
+          outText <- readIfExists (job.out <> "/stdout.json")
+          let
+            outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
+          writeAtomic (job.out <> "/job.json") (jobJson job model prompt outcome)
+          whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome u)
+          -- The raw output of the provider and the answer are for the owner alone.
+          makePrivate (job.out <> "/stdout.json")
+          makePrivate (job.out <> "/stderr.log")
+          makePrivate (job.out <> "/job.json")
+          pure (Right outcome.exit)
+
+readIfExists :: String -> Effect (Maybe String)
+readIfExists path = do
+  there <- pathExists path
+  if there then map Just (readText path)
+  else pure Nothing
+
+-- The summary of the job: counts and verdicts. No prompt, no answer, no raw output.
+jobJson :: Job -> String -> String -> Outcome -> String
+jobJson job model prompt outcome = stringify (enc
+  [ { k: "tool", v: jStr "adw-glm" }
+  , { k: "schema", v: jInt 1 }
+  , { k: "status", v: jStr outcome.status }
+  , { k: "exit", v: jInt outcome.exit }
+  , { k: "why", v: jStr outcome.why }
+  , { k: "model", v: jStr model }
+  , { k: "reportedModels", v: jArr (map jStr outcome.models) }
+  , { k: "identity", v: jStr outcome.identity }
+  , { k: "subtype", v: jStr outcome.subtype }
+  , { k: "tools", v: jStr "Read,Edit,Grep,Glob" }
+  , { k: "turns", v: maybeJson jInt outcome.turns }
+  , { k: "providerDurationMs", v: maybeJson jNum outcome.providerMs }
+  , { k: "elapsedMs", v: jNum outcome.elapsedMs }
+  , { k: "deadlineMs", v: jInt job.deadlineMs }
+  , { k: "promptCharacters", v: jInt (Str.length prompt) }
+  , { k: "answerCharacters", v: jInt (Str.length outcome.result) }
+  , { k: "tokens", v: case outcome.usage of
+      Nothing -> jNull
+      Just u -> enc
+        [ { k: "inputTokens", v: jInt u.inputTokens }
+        , { k: "outputTokens", v: jInt u.outputTokens }
+        , { k: "cachedTokens", v: jInt u.cachedTokens }
+        ]
+  }
+  , { k: "creditsMilliUsd", v: maybeJson jInt (case outcome.usage of
+      Just u -> u.creditsMilli
+      Nothing -> Nothing) }
+  , { k: "costNote", v: jStr (case outcome.usage of
+      Just u -> u.note
+      Nothing -> "the CLI reported no usage") }
+  , { k: "costSource", v: jStr "the price table of the Claude CLI for the provider: not a credit of another program" }
+  ])
+
+-- The usage of the request, for the receipt the child wrapper writes: the model
+-- among them, so that the ledger can refuse a receipt of a model that was not reserved.
+-- It is the model the CLI reported when it named exactly one (the tokens were that
+-- model's), and the model that was asked for otherwise.
+usageJson :: String -> Outcome -> UsageFile -> String
+usageJson asked outcome u = compact (enc
+  ( [ { k: "inputTokens", v: jInt u.inputTokens }
+    , { k: "outputTokens", v: jInt u.outputTokens }
+    , { k: "cachedTokens", v: jInt u.cachedTokens }
+    , { k: "costSource", v: jStr "claude-cli" }
+    , { k: "model", v: jStr named }
+    , { k: "costNote", v: jStr u.note }
+    ]
+      <> (case u.creditsMilli of
+          Just milli -> [ { k: "credits", v: jNum (toNumber milli / 1000.0) } ]
+          Nothing -> [])
+      <> (case outcome.turns of
+          Just n -> [ { k: "turns", v: jInt n } ]
+          Nothing -> [])
+  ))
+
+  where
+  named = case outcome.models of
+    [ one ] -> one
+    _ -> asked
+
+-- -- -- small helpers
+
+whenJust :: forall a. Maybe a -> (a -> Effect Unit) -> Effect Unit
+whenJust (Just a) f = f a
+whenJust Nothing _ = pure unit
+
+-- An effect that answers maybe, then what to do with its answer.
+whenJustM :: forall a. Effect (Maybe a) -> (a -> Effect Unit) -> Effect Unit
+whenJustM e f = do
+  a <- e
+  whenJust a f
+
+sumOf :: Array Int -> Int
+sumOf = foldl (+) 0
+
+sumNum :: Array Number -> Number
+sumNum = foldl (+) 0.0
+
+eitherToMaybe :: forall a b. Either a b -> Maybe b
+eitherToMaybe (Left _) = Nothing
+eitherToMaybe (Right b) = Just b
+
+maybeJson :: forall a. (a -> Json) -> Maybe a -> Json
+maybeJson _ Nothing = jNull
+maybeJson f (Just a) = f a
