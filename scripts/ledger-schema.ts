@@ -8,7 +8,13 @@
  *   (scripts/ledger-report.ts, scripts/ledger-spotcheck.ts).
  */
 
-/** The minimum-viable event set (RFC-036 §3.1; `spotcheck` added by #325). */
+/**
+ * The minimum-viable event set (RFC-036 §3.1; `spotcheck` added by #325;
+ * `commit-link` and `workspace-links` added by RFC-056 checkpoint 5, for the ADW ledgers
+ * (`agents/ledger/adw-*.jsonl`): a commit of the repository linked to a run, without the
+ * pasted test output a `landing` carries — it claims nothing but that the commit exists
+ * and was linked —, and the links of a workspace as they stood).
+ */
 export const LEDGER_EVENT_KINDS = [
   'run-start',
   'unit-start',
@@ -18,6 +24,8 @@ export const LEDGER_EVENT_KINDS = [
   'escalation',
   'run-end',
   'spotcheck',
+  'commit-link',
+  'workspace-links',
 ] as const;
 export type LedgerEventKind = (typeof LEDGER_EVENT_KINDS)[number];
 
@@ -61,6 +69,11 @@ const isPosInt: Check = (v) =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1
     ? null
     : 'must be an integer >= 1';
+
+/** `commit-link.sha` — a full commit id as git gives it, never an abbreviation. */
+const FULL_SHA_RE = /^[0-9a-f]{40}$/;
+const isFullSha: Check = (v) =>
+  typeof v === 'string' && FULL_SHA_RE.test(v) ? null : 'must be a full 40-character lowercase commit id';
 
 /** ISO-8601 date-time with an explicit timezone (escalation-latency math needs it). */
 const ISO_TS_RE =
@@ -165,6 +178,11 @@ const KIND_FIELDS: Record<LedgerEventKind, Record<string, Check>> = {
     expected: isNonEmptyStr,
     actual: isNonEmptyStr,
   },
+  'commit-link': {
+    sha: isFullSha,
+  },
+  // What a `workspace-links` event holds is all in its additive `adw` object (RFC-056).
+  'workspace-links': {},
 };
 
 const err = (errors: string[]): Validation => ({ ok: false, errors });

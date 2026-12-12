@@ -18,6 +18,9 @@ module ADW.Host
   , makeDirExclusive
   , removeDirWithOnly
   , realPath
+  , exitCodeIs
+  , removeFile
+  , gitIn
   , listUntracked
   , listTracked
   , listDir
@@ -78,6 +81,16 @@ foreign import realPath :: String -> Effect String
 -- The files a git repository does not track yet under one folder of it, one a line; the
 -- exit code is git's own (anything but 0: not a repository git can read).
 foreign import listUntracked :: String -> String -> Effect { code :: Int, out :: String }
+
+-- Removes one file, if it is there (a lock a writer held).
+foreign import removeFile :: String -> Effect Unit
+
+-- The exit code the process will end with: what a command set, or 0.
+foreign import exitCodeIs :: Effect Int
+
+-- One command of git in a repository, with the arguments the caller gives; the output and
+-- git's own exit code.
+foreign import gitIn :: String -> Array String -> Effect { code :: Int, out :: String }
 
 -- The files a git repository knows under one folder of it (in its index), one a line.
 foreign import listTracked :: String -> String -> Effect { code :: Int, out :: String }

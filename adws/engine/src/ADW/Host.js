@@ -207,6 +207,21 @@ export const listTracked = (repo) => (folder) => () => {
   return { code: r.status ?? 1, out: r.stdout.toString() };
 };
 
+// Removes one file, if it is there (a lock a writer held).
+export const removeFile = (path) => () => {
+  fs.rmSync(path, { force: true });
+};
+
+// The exit code the process will end with: what a command set, or 0.
+export const exitCodeIs = () => process.exitCode ?? 0;
+
+// One command of git in a repository. The arguments are given by the caller (what is asked
+// of git is decided in PureScript); the output and git's own exit code are returned.
+export const gitIn = (repo) => (args) => () => {
+  const r = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  return { code: r.status ?? 1, out: r.stdout.toString() };
+};
+
 // The path with every link and `..` of it resolved.
 export const realPath = (path) => () => fs.realpathSync(path);
 

@@ -100,6 +100,7 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Workspace.purs`, `src/ADW/Workspace/CLI.purs` | The identity of a workspace and of a run, where their files are, and the `ws` commands. |
 | `src/ADW/Run.purs`, `src/ADW/Args.purs` | `run show` from the durable evidence of a run; the arguments of `ws` and `run`. |
 | `src/ADW/Document.purs` | The mark of a workspace on a document: `adw_id`, `related_adws`; what a job made. Pure, but for reading and writing the file. |
+| `src/ADW/Ledger.purs`, `src/ADW/Ledger/CLI.purs` | The committed record of runs in the convention of `agents/ledger/`: the records and their keys, the lock, the sync; `ledger sync|link|end|show|search`. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
@@ -484,6 +485,62 @@ bun $B ws show  --agents-dir $A --id 0f0e0d0c        # its documents, with which
 - A document made outside `docs/`, or one whose name does not start with one of the five words, is stamped by hand only.
 - A document renamed after it was stamped keeps its `adw_id`; register its new path by hand (`ws stamp` says `already marked` and records the path).
 - `--issue` keeps a known issue on the workspace; a document itself carries no issue list from the stamp.
+
+## The ledger of agents (RFC-036; RFC-056, checkpoint 5) — opt-in
+
+A workspace of the new layout keeps a second record, **committed**: `agents/ledger/` (or `--ledger-dir`), in the convention of [agents/ledger/README.md](../../agents/ledger/README.md). One append-only JSONL file by run (`adw-<workspace>-<run>.jsonl`) and one by workspace (`adw-<workspace>.jsonl`). Every line stands the canonical validator (`scripts/ledger-schema.ts`), and `scripts/ledger-report.ts` reads the files.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents; W=0f0e0d0c
+bun $B task open --id $W --run aaaaaaaa --agents-dir $A --calls 12 --time-ms 3600000 --tokens 900000 --by coordinator
+# … then the commands of the task, each with --id $W --run aaaaaaaa: every transition is written as it happens.
+bun $B ledger sync  --id $W --run aaaaaaaa --agents-dir $A     # what a missed transition left out: nothing, twice
+bun $B ledger link  --id $W --run aaaaaaaa --sha 0123456789abcdef0123456789abcdef01234567 --repo . --agents-dir $A
+bun $B ledger end   --id $W --run aaaaaaaa --by coordinator --agents-dir $A
+bun $B ledger show    --adw $W --run aaaaaaaa          # --json gives the lines of the files, as an array
+bun $B ledger search  --issue 412 --agents-dir $A      # --json alike; --commit takes a prefix of the id
+```
+
+| Command | What it does |
+|---|---|
+| `task open`, `task ask`, `task job`, `task reconcile`, `task report`, `task outcome`, `task extend`, `task approve` | Write what changed in the run, at the end of the command, under the lock of the workspace. Only in a run of the new layout: a task of the old layout never writes there. |
+| `ledger sync --id <workspace> [--run <run>]` | Writes every record of the run's ledger (of every run, without `--run`) that is not in its file, and the links of the workspace when no record holds them. So a changed link (a parent, a child, an issue, a document) is recorded with no new record of a run, and what a command could not write (`--no-ledger`, a lock that was held) is written then. |
+| `ledger link --id <workspace> --run <run> --sha <commit> [--repo <folder>]` | Links a commit to a run: a full 40-character id, checked against git to be a commit (`--repo`, the current folder by default). Nothing of its message is copied. A commit linked already writes nothing. |
+| `ledger end --id <workspace> --run <run> --by <who>` | Ends a run: a record of its own ledger says so, and from then on the task controls write nothing more in it and dispatch nothing in it (a new run starts with `run new`). Refused: a run that was ended already; a run with a reservation still open. |
+| `ledger show --adw <workspace> [--run <run>] [--json]` | The records of a workspace, or of one of its runs. |
+| `ledger search [--adw <id>] [--run <run>] [--issue <number>] [--doc <path>] [--commit <sha>] [--result <result>] [--json]` | The records that match every criterion given. `--issue` takes `412` or `#412`; `--commit` takes a prefix of the id (seven characters or more). |
+
+`show` and `search` only read: they work from the committed files alone, after the workspace's own folder is gone. Nothing found exits 1: a sentence for a reader, `[]` for `--json`. A refused command exits 2.
+
+**What is written, and when.**
+
+| Transition in the run | Event in the ledger of agents |
+|---|---|
+| The run was opened | `run-start` (the workspace and the run by their ids; no description) |
+| A reservation | `unit-start` (the stage and the attempt; who was asked; the route and its outcome by name) |
+| A settlement, a usage given by hand | `telemetry` (what was reported; `null` for what nobody measures) |
+| A hold, a denial | `escalation` (`blocked`, and the rule by name) |
+| The links of the workspace changed | `workspace-links`, in the workspace's file (parents, children, related, issue numbers, documents) |
+| A commit was linked | `commit-link` (its id only) |
+| The run was ended | `run-end` |
+
+- **Nothing is estimated.** `in-tokens`, `out-tokens`, `active-minutes` and `ctx-remaining-pct` are `null`: the receipt has the tokens together (the total is in `adw.tokens`), and the context of a model is not read. A number nobody reported is `null`.
+- **A unit is accepted only by an outcome recorded as used** (`task outcome --used used`). An exit code of 0 is recorded as `exit-0`, never as accepted. The totals of the end of a run are what every reservation used; where nobody reported, they are `null`.
+- **No `landing` is written.** A landing carries pasted test output, which this runner does not have. Append it by the protocol when a unit lands, with the output the runner printed.
+- **No free text is copied**: no description, question, sentence of a route, reason of a hold, subject of a commit; no prompt, answer, command output, path of a machine or credential. A stage and a role pass a list of names; an issue that is not a number is not copied.
+- **A record is written once.** Its key is the number of the record of the run's ledger it mirrors; a repeated `sync`, a resume, a second `link` or a second `end` append nothing. Past lines are never changed.
+- **One writer at a time** holds the lock of the ledgers of a workspace (`agents/<workspace>/ledger.lock`, which git ignores, with the pid of its writer). While the writer lives, the next one waits up to two seconds and is then refused, the holder named. A writer that died is taken over.
+- **Refused, visibly, with the file left as it is:** a line of a ledger file that is not a record of the convention (the file and the line are named; `show` and `search` refuse the whole folder); a record of the run whose content cannot be read; a commit that is not in the repository; the end of a run that has an open reservation or was ended already.
+
+**Commands that never write there:** `status`, `shadow`, a shadow of a job, `show` and `search`. `--no-ledger` holds the writing of one command back (the next command that writes, or a sync, takes every record of the run, these included). `--ledger-dir <folder>` puts the files elsewhere.
+
+**Limits.**
+
+- The committed ledger mirrors the records of the run and nothing else: a resume, a warning, an extension, an approval and the outcome of a delegation are in the run's own ledger (`run show`) and not in the committed one; the outcome is counted at the end of the run.
+- The end of a run is written in two steps: the record in the run's ledger, then the copy in the ledger of agents. If the second did not happen (the lock was held), the run is ended and `ledger end` says so: `ledger sync` takes the record.
+- The lock is by workspace, on one machine.
+- `scripts/ledger-report.ts` is for the file of a run. Given the file of a workspace, which has no `run-start`, it says that the window is undefined: that file holds links, not a run. It attributes commits by the `Agent-Run:` trailer of their message, whose value is the stem of the file of the run (`adw-<workspace>-<run>`); `commit-link` is the explicit record of one commit.
+- The commands stage and commit nothing ([how to keep the history in git](../../agents/ledger/README.md)).
 
 ## Not in phases 1 and 2
 

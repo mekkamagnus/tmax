@@ -141,6 +141,14 @@ const good = {
     command: 'bun test test/unit/agent-ledger-schema.test.ts', verdict: 'match',
     expected: '23 pass / 0 fail', actual: '23 pass / 0 fail',
   },
+  // RFC-056 checkpoint 5: the ADW ledgers (agents/ledger/adw-*.jsonl).
+  'commit-link': {
+    event: 'commit-link', ts: '2026-12-12T09:03:11Z', sha: '0123456789abcdef0123456789abcdef01234567',
+    adw: { key: 'link-0123456789abcdef0123456789abcdef01234567', workspace: '0f0e0d0c', run: 'aaaaaaaa' },
+  },
+  'workspace-links': {
+    event: 'workspace-links', ts: '2026-12-12T09:03:11Z', adw: { key: 'links-5381', workspace: '0f0e0d0c', run: '' },
+  },
 } as const;
 
 const errorsOf = (raw: unknown): string => {
@@ -204,6 +212,25 @@ describe('ledger schema validator', () => {
     const { goal, ...noGoal } = good['run-start'];
     expect(goal).toBeDefined();
     expect(errorsOf(noGoal)).toContain("run-start: missing required field 'goal'");
+  });
+
+  test('commit-link takes a full commit id, never an abbreviation, and nothing claims a landing', () => {
+    expect(validateLedgerEvent(good['commit-link']).ok).toBe(true);
+    for (const sha of ['0123456', '0123456789ABCDEF0123456789ABCDEF01234567', 'not-a-sha', '']) {
+      expect(errorsOf({ ...good['commit-link'], sha })).toContain("'sha'");
+    }
+    expect(errorsOf({ event: 'commit-link', ts: '2026-12-12T09:03:11Z' })).toContain(
+      "commit-link: missing required field 'sha'",
+    );
+    // It carries no test output: a reader finds no `tests-run` in it and no `shas`.
+    expect('tests-run' in good['commit-link']).toBe(false);
+    expect('shas' in good['commit-link']).toBe(false);
+  });
+
+  test('workspace-links has no field of its own but `ts`: what it holds is additive', () => {
+    expect(validateLedgerEvent(good['workspace-links']).ok).toBe(true);
+    expect(validateLedgerEvent({ event: 'workspace-links', ts: '2026-12-12T09:03:11Z' }).ok).toBe(true);
+    expect(errorsOf({ event: 'workspace-links', ts: '2026-12-12T09:03:11' })).toContain("'ts'");
   });
 
   test('unknown event kinds are rejected', () => {
