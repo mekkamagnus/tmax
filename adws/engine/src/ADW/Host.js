@@ -9,6 +9,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 import * as fs from "node:fs";
+import { randomBytes } from "node:crypto";
 import { Just, Nothing } from "../Data.Maybe/index.js";
 
 export const nowMs = () => Date.now();
@@ -137,6 +138,58 @@ export const runPrivate = (outPath) => (errPath) => (input) => (command) => (arg
     if (err !== undefined) fs.closeSync(err);
   }
 };
+
+// `n` random bytes, as lowercase hex: from the cryptographic source of the runtime.
+// A test may give the ids to hand out, in order, in ADW_TEST_IDS (comma-separated): each
+// call takes the first and drops it; a call past the last takes the random source.
+export const randomHex = (n) => () => {
+  const given = process.env.ADW_TEST_IDS;
+  if (given) {
+    const ids = given.split(",");
+    const first = ids.shift();
+    if (first) {
+      process.env.ADW_TEST_IDS = ids.join(",");
+      return first;
+    }
+  }
+  return randomBytes(n).toString("hex");
+};
+
+// Makes a folder and the folders above it that are not there yet.
+export const makeDirs = (path) => () => {
+  fs.mkdirSync(path, { recursive: true });
+};
+
+// Makes a folder that is not there, under a folder that is: false when the name is taken
+// (an existing folder or file), never over anything. The one call that makes a workspace,
+// a run or an attempt exclusive.
+export const makeDirExclusive = (path) => () => {
+  try {
+    fs.mkdirSync(path);
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+};
+
+// Removes a folder ONLY when it holds exactly the files named, and nothing else (a folder
+// this worker made a moment ago and did not use). False when anything else is in it.
+export const removeDirWithOnly = (path) => (names) => () => {
+  let entries;
+  try {
+    entries = fs.readdirSync(path).sort();
+  } catch (e) {
+    return false;
+  }
+  const wanted = [...names].sort();
+  if (entries.length !== wanted.length || entries.some((name, i) => name !== wanted[i])) return false;
+  fs.rmSync(path, { recursive: true });
+  return true;
+};
+
+// The path with every link and `..` of it resolved.
+export const realPath = (path) => () => fs.realpathSync(path);
 
 // Asks a server that speaks JSON-RPC on its input and output, and gives what it wrote to
 // `k`. Lean: the output pipe is read line by line as it comes (no file, no loop that waits);
