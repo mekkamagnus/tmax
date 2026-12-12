@@ -355,9 +355,180 @@ describe("adw task: the controls of exploration on the real dispatch path", () =
     expect(task(agents, "tokens", ["ask", "--request", "u2", "--kind", "check", "--estimate-ms", "5000", "--estimate-tokens", "500"], ["sh", USAGE]).code).toBe(0);
     // u2 settled at the 150 tokens it reported, not at the 500 it reserved.
     expect(status(agents, "tokens").used.tokens).toBe(350);
-    // Without an estimate of the tokens a task with a token allowance refuses the request.
+    // Without an estimate of the tokens a request on a task with a token allowance is denied: not
+    // let through without a charge, and not a hold on the whole task.
     const noEstimate = task(agents, "tokens", ["ask", "--request", "u3", "--kind", "check", "--estimate-ms", "5000"], ["sh", USAGE]);
-    expect(noEstimate.code).toBe(6);
+    expect(noEstimate.code).toBe(4);
+    expect(noEstimate.all).toContain("estimate-tokens-needed");
+  });
+
+  test("an extension with --tokens resumes a hold on the tokens; an extension never frees a hold for an unknown outcome or an approval", async () => {
+    // The tokens.
+    const a = sandbox();
+    openTask(a.agents, "tok", 8, 600000, 1000);
+    const check = (id: string, tokens: string) => task(a.agents, "tok", ["ask", "--request", id, "--kind", "check", "--estimate-ms", "5000", "--estimate-tokens", tokens], ["sh", USAGE]);
+    expect(check("u1", "900").code).toBe(0); // it reported 150
+    expect(check("u2", "900").code).toBe(6); // 150 + 900 does not fit in 1000
+    expect(task(a.agents, "tok", ["extend", "--by", "user", "--tokens", "1000", "--reason", "the readers report more than estimated"]).code).toBe(0);
+    expect(status(a.agents, "tok")).toMatchObject({ allowance: { calls: 8, timeMs: 600000, tokens: 2000 }, held: null });
+    expect(check("u2", "900").code).toBe(0);
+    expect(task(a.agents, "tok", ["extend", "--by", "user", "--tokens", "1", "--reason", "past twice"]).code).toBe(2);
+
+    // A hold for an outcome nobody knows: an extension does not end it; a reconciliation does.
+    const b = sandbox();
+    openTask(b.agents, "lost", 8, 600000);
+    const worker = askAsync(b.agents, b.counter, "lost", ["--request", "w1", ...SEARCH, "--estimate-ms", "9000"], ["sh", SLOW2]);
+    await waitFor(() => existsSync(join(b.agents, "lost", "p2-task", "receipts", "w1.pid")) && launches(b.counter) === 1, 5000, "the child to run its command");
+    process.kill(Number(readFileSync(join(b.agents, "lost", "p2-task", "receipts", "w1.pid"), "utf8").trim()), "SIGKILL");
+    expect(await worker.exited).toBe(6);
+    expect(task(b.agents, "lost", ["extend", "--by", "user", "--calls", "2", "--time-ms", "10000", "--reason", "more room"]).code).toBe(0);
+    expect(status(b.agents, "lost").held.rule).toBe("unknown-outcome");
+    expect(task(b.agents, "lost", ["ask", "--request", "w2", ...SEARCH, "--estimate-ms", "1000"], ["sh", OK]).code).toBe(6);
+    expect(task(b.agents, "lost", ["reconcile", "--request", "w1"]).code).toBe(0);
+    expect(status(b.agents, "lost").held).toBeNull();
+
+    // A hold for an approval: an extension does not end it and takes no approval away; the approval of the gap does.
+    const c = sandbox();
+    openTask(c.agents, "tool", 8, 600000);
+    const gap = "bun build --target=bun on the entry: works for one entry only";
+    const tool = () => task(c.agents, "tool", ["ask", "--request", "x1", "--kind", "tool", "--checked", gap, "--new-tool", "--estimate-ms", "1000"], ["sh", OK]);
+    expect(tool().code).toBe(6);
+    expect(task(c.agents, "tool", ["approve", "--request", "x1", "--gap", "another gap", "--by", "coordinator"]).code).toBe(0);
+    expect(task(c.agents, "tool", ["extend", "--by", "user", "--calls", "1", "--time-ms", "0", "--reason", "more room"]).code).toBe(0);
+    expect(status(c.agents, "tool").held.rule).toBe("tooling-approval");
+    expect(tool().code).toBe(6);
+    expect(task(c.agents, "tool", ["approve", "--request", "x1", "--gap", gap, "--by", "coordinator"]).code).toBe(0);
+    expect(status(c.agents, "tool").approved).toHaveLength(2);
+    expect(tool().code).toBe(0);
+  });
+
+  test("a report without its tokens is refused and changes nothing; an amount that is missing, invalid, negative or too large is refused; an explicit 0 reports zero", () => {
+    const { agents, counter } = sandbox();
+    openTask(agents, "amt", 8, 600000, 1000);
+    expect(task(agents, "amt", ["ask", "--request", "u1", "--kind", "check", "--estimate-ms", "5000", "--estimate-tokens", "180"], ["sh", OK]).code).toBe(0);
+    // u1 reported nothing: its 180 tokens are charged, and are not reported.
+    const none = task(agents, "amt", ["report", "--request", "u1"]);
+    expect([none.code, none.all]).toEqual([2, expect.stringContaining("--input is missing")]);
+    expect(status(agents, "amt").used.tokens).toBe(180);
+    expect(status(agents, "amt").usage[0]).toMatchObject({ tokensCharged: 180, tokensReported: 0, tokensUnknown: 1 });
+    const bad: string[][] = [
+      ["--input", "abc", "--output", "10"],
+      ["--input", "10"],
+      ["--output", "10"],
+      ["--input", "-5", "--output", "10"],
+      ["--input", "1.5", "--output", "10"],
+      ["--input", "1073741824", "--output", "0"],
+      ["--input", "99999999999999999999", "--output", "0"],
+      ["--input", "0", "--output", "0", "--credits-milli", "-1"],
+      ["--input", "0", "--output", "0", "--cached", "x"],
+    ];
+    for (const args of bad) {
+      const refused = task(agents, "amt", ["report", "--request", "u1", ...args]);
+      expect([refused.code, args.join(" ")]).toEqual([2, args.join(" ")]);
+      expect(refused.all).toMatch(/is missing|needs a whole number/);
+    }
+    expect(status(agents, "amt").used.tokens).toBe(180);
+    // An explicit zero is a report of zero.
+    expect(task(agents, "amt", ["report", "--request", "u1", "--input", "0", "--output", "0"]).code).toBe(0);
+    expect(status(agents, "amt").usage[0]).toMatchObject({ tokensCharged: 0, tokensReported: 0, tokensUnknown: 0 });
+
+    // The largest amount a command takes is accepted; one more is refused.
+    expect(task(agents, "edge", ["open", "--calls", "2", "--time-ms", "1000", "--tokens", "1073741823"]).code).toBe(0);
+    expect(task(agents, "edge2", ["open", "--calls", "2", "--time-ms", "1000", "--tokens", "1073741824"]).code).toBe(2);
+    expect(task(agents, "edge2", ["status"]).code).toBe(2);
+
+    // An allowance that is not a whole number never becomes a silent zero or "no allowance".
+    for (const args of [["--calls", "x"], ["--time-ms", "-1"], ["--tokens", "abc"], ["--tokens", "-1"], ["--tokens", "1073741824"]]) {
+      expect(task(agents, "bad", ["open", "--calls", "2", "--time-ms", "1000", ...args]).code).toBe(2);
+    }
+    expect(task(agents, "bad", ["status"]).code).toBe(2);
+    openTask(agents, "ok", 4, 60000);
+    for (const args of [["--tokens", "abc"], ["--tokens", "-1"], ["--calls", "1.5"], ["--time-ms", "1073741824"]]) {
+      expect(task(agents, "ok", ["extend", "--by", "user", "--reason", "why", ...args]).code).toBe(2);
+    }
+    expect(status(agents, "ok").extensions).toBe(0);
+    expect(task(agents, "ok", ["ask", "--request", "z", ...SEARCH, "--estimate-tokens", "abc"], ["sh", OK]).code).toBe(2);
+    expect(launches(counter)).toBe(1);
+  });
+
+  test("--estimate-tokens 0 on a token-limited task is denied with zero launches; an estimate over what remains holds", () => {
+    const { agents, counter } = sandbox();
+    openTask(agents, "zero", 8, 600000, 1000);
+    const zero = task(agents, "zero", ["ask", "--request", "z1", "--kind", "check", "--estimate-ms", "5000", "--estimate-tokens", "0"], ["sh", USAGE]);
+    expect(zero.code).toBe(4);
+    expect(zero.all).toContain("estimate-tokens-needed");
+    expect(launches(counter)).toBe(0);
+    expect(status(agents, "zero").held).toBeNull();
+    const over = task(agents, "zero", ["ask", "--request", "z2", "--kind", "check", "--estimate-ms", "5000", "--estimate-tokens", "1001"], ["sh", USAGE]);
+    expect(over.code).toBe(6);
+    expect(over.all).toContain("limit-tokens");
+    expect(launches(counter)).toBe(0);
+  });
+
+  test("a malformed receipt settles nothing: the reservation stays open and the task is held", async () => {
+    const { agents, counter } = sandbox();
+    openTask(agents, "bad", 8, 600000, 1000);
+    const again = () => task(agents, "bad", ["ask", "--request", "w1", ...SEARCH, "--estimate-ms", "9000", "--estimate-tokens", "500"]);
+    const worker = askAsync(agents, counter, "bad", ["--request", "w1", ...SEARCH, "--estimate-ms", "9000", "--estimate-tokens", "500"], ["sh", SLOW2]);
+    await waitFor(() => existsSync(join(agents, "bad", "p2-task", "receipts", "w1.pid")) && launches(counter) === 1, 5000, "the child to run its command");
+    process.kill(Number(readFileSync(join(agents, "bad", "p2-task", "receipts", "w1.pid"), "utf8").trim()), "SIGKILL");
+    process.kill(worker.pid, "SIGKILL");
+    await worker.exited;
+    // A receipt that ends before it starts.
+    writeFileSync(join(agents, "bad", "p2-task", "receipts", "w1.json"), JSON.stringify({ pid: 5, exitCode: 0, startedAt: 10, endedAt: 5, tokens: 0, cached: 0, credits: 0 }));
+    const held = again();
+    expect(held.code).toBe(6);
+    expect(held.all).toContain("cannot be read");
+    expect(held.out).toContain("launches by this invocation: 0");
+    expect(status(agents, "bad")).toMatchObject({
+      openReservations: [{ request: "w1", timeMs: 9000 }],
+      used: { calls: 1, timeMs: 9000, tokens: 500 },
+      held: { request: "w1", rule: "unknown-outcome" },
+    });
+    expect(launches(counter)).toBe(1);
+    // It ends by a reconciliation, never by the malformed receipt.
+    expect(task(agents, "bad", ["reconcile", "--request", "w1"]).code).toBe(0);
+    expect(status(agents, "bad").openReservations).toEqual([]);
+    expect(status(agents, "bad").held).toBeNull();
+  });
+
+  test("the examples of the README run as they are written", () => {
+    const { agents } = sandbox();
+    const readme = readFileSync(join(ROOT, "adws", "engine", "README.md"), "utf8");
+    const start = readme.indexOf("## The task controls");
+    const open = readme.indexOf("```sh", start) + 5;
+    const block = readme.slice(open, readme.indexOf("```", open));
+    // A line that ends with a backslash continues on the next line; a comment says when a command is held.
+    const joined: { text: string; held: boolean }[] = [];
+    for (const raw of block.split("\n")) {
+      const line = raw.trimEnd();
+      const previous = joined.at(-1);
+      if (previous && previous.text.endsWith("\\")) previous.text = `${previous.text.slice(0, -1)} ${line.trim()}`;
+      else joined.push({ text: line, held: false });
+      if (line.includes("# held")) joined.at(-1)!.held = true;
+    }
+    const commands = joined.filter((l) => l.text.startsWith("bun $B task"));
+    expect(commands.length).toBe(13);
+    for (const command of commands) {
+      // As a shell reads it: a word in double quotes is one argument.
+      const words = (command.text.replace(/#.*$/, "").trim().replace("bun $B ", "").match(/"[^"]*"|\S+/g) ?? []).map((word) =>
+        word.startsWith('"') ? word.slice(1, -1) : word,
+      );
+      words[words.indexOf("--agents-dir") + 1] = agents; // the folder of the workspaces is the sandbox's
+      const result = Bun.spawnSync(["bun", BUNDLE, ...words], { stdout: "pipe", stderr: "pipe", env: { ...process.env, ADW_GATE_COUNTER: join(dirname(agents), "launches.txt") } });
+      const said = result.stdout.toString() + result.stderr.toString();
+      expect([words.slice(0, 4).join(" "), result.exitCode]).toEqual([words.slice(0, 4).join(" "), command.held ? 6 : 0]);
+      if (!command.held) expect(said).not.toContain("refused");
+    }
+    const s = status(agents, "t1");
+    expect(s.allowance).toEqual({ calls: 12, timeMs: 2700000, tokens: 300000 });
+    expect(s.held).toBeNull();
+    type Group = { role: string; provider: string; model: string; attempts: number; creditsKnown: number | null; creditsUnknown: number };
+    const group = (role: string, provider: string) => s.usage.find((g: Group) => g.role === role && g.provider === provider);
+    expect(s.usage).toHaveLength(3);
+    expect(group("explore", "unknown")).toMatchObject({ attempts: 2, creditsKnown: 0.015, creditsUnknown: 1 });
+    expect(group("explore", "local")).toMatchObject({ model: "none", attempts: 1, creditsKnown: null, creditsUnknown: 1 });
+    expect(group("build", "unknown")).toMatchObject({ attempts: 1 });
   });
 
   test("a task that was not opened, or a ledger that cannot stand, is refused with nothing launched", () => {

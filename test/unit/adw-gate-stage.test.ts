@@ -386,4 +386,3 @@ describe("adw-gate: the gate stage on harmless local processes", () => {
     expect(statSync(BUNDLE).size).toBeGreaterThan(100_000);
   });
 });
-

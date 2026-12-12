@@ -459,4 +459,3 @@ refused code text = { code, launches: 0, kind: "refused", said: [ text ] }
 
 internal :: String -> Outcome
 internal text = { code: 3, launches: 0, kind: "internal", said: [ "the controller stopped on a state it cannot handle: " <> text ] }
-

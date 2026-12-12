@@ -16,6 +16,7 @@ import Effect (Effect)
 
 import ADW.Task.Decide (Decision(..), Request, decide, normalize, usageOf, used, warningsAfter)
 import ADW.Task.Ledger (Line, Task, blank, emptyTask, findAttempt, foldLines, unknownCredits, unknownTokens)
+import ADW.Task.Run (readReceipt)
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 -- -- -- records of a ledger made in a test (the time of a record grows with its number)
@@ -39,6 +40,9 @@ toolIn seq request gap = rec seq "reserved" (_ { request = request, rkind = "too
 
 settledIn :: Int -> String -> Int -> Int -> Line
 settledIn seq request timeMs tokens = rec seq "settled" (_ { request = request, timeMs = timeMs, exitCode = 0, tokens = tokens, credits = unknownCredits })
+
+extendedTokens :: Int -> Int -> Line
+extendedTokens seq tokens = rec seq "extended" (_ { by = "user", reason = "one more allowance", calls = 0, timeMs = 0, tokens = tokens })
 
 settledHow :: Int -> String -> Int -> String -> Line
 settledHow seq request timeMs how = rec seq "settled" (_ { request = request, timeMs = timeMs, exitCode = -1, tokens = unknownTokens, how = how })
@@ -139,11 +143,35 @@ cases =
         refusedWith "approved twice" [ opened 4 60000 unknownTokens, approvedIn 1 "x" "gap A", approvedIn 2 "x" "gap A" ] "approved already"
         expectEq "a tool that is not new needs no approval" 1
           (standing [ opened 4 60000 unknownTokens, rec 1 "reserved" (_ { request = "y", rkind = "tool", question = "works", calls = 1, timeMs = 1000 }) ]).seqOf
-    , it "an extension names who gave it and why, and is bounded by twice the opening allowance" do
+    , it "an extension names who gave it and why, adds calls, time or tokens, and is bounded by twice the opening allowance" do
         refusedWith "no reason" [ opened 2 10000 unknownTokens, rec 1 "extended" (_ { by = "user", calls = 1, timeMs = 0 }) ] "names who gave it and why"
-        refusedWith "adds nothing" [ opened 2 10000 unknownTokens, rec 1 "extended" (_ { by = "user", reason = "why", calls = 0, timeMs = 0 }) ] "adds calls or time"
-        refusedWith "past twice" [ opened 2 10000 unknownTokens, extendedIn 1 2 10000, extendedIn 2 1 0 ] "goes past twice"
-        expectEq "inside the bound" 4 (standing [ opened 2 10000 unknownTokens, extendedIn 1 2 10000 ]).calls
+        refusedWith "adds nothing" [ opened 2 10000 unknownTokens, rec 1 "extended" (_ { by = "user", reason = "why", calls = 0, timeMs = 0 }) ] "adds calls, time or tokens"
+        refusedWith "past the calls" [ opened 2 10000 unknownTokens, extendedIn 1 2 10000, extendedIn 2 1 0 ] "goes past twice the calls"
+        refusedWith "past the time" [ opened 2 10000 unknownTokens, extendedIn 1 2 10000, extendedIn 2 0 1 ] "goes past twice the time"
+        refusedWith "no token allowance" [ opened 2 10000 unknownTokens, rec 1 "extended" (_ { by = "user", reason = "why", tokens = 100 }) ] "has no token allowance"
+        refusedWith "past the tokens" [ opened 2 10000 1000, extendedTokens 1 1000, extendedTokens 2 1 ] "goes past twice the tokens"
+        -- Overflow-safe: the largest whole number is refused by the room that is left.
+        refusedWith "the largest whole number" [ opened 2 10000 1000, extendedTokens 1 2147483647 ] "goes past twice the tokens"
+        -- The edge: twice the largest allowance a command takes is still a whole number, and no more fits.
+        expectEq "twice the largest allowance" 2147483646
+          (standing [ opened 2 10000 1073741823, extendedTokens 1 1073741823 ]).tokens
+        refusedWith "past the edge" [ opened 2 10000 1073741823, extendedTokens 1 1073741823, extendedTokens 2 1 ] "goes past twice the tokens"
+        expectEq "the tokens inside the bound" 2000 (standing [ opened 2 10000 1000, extendedTokens 1 1000 ]).tokens
+        expectEq "inside the calls" 4 (standing [ opened 2 10000 unknownTokens, extendedIn 1 2 10000 ]).calls
+    , it "an extension ends only a hold on the allowance it adds, never a hold for an unknown outcome or an approval" do
+        let
+          stays records = case (standing records).held of
+            Just _ -> true
+            Nothing -> false
+        expectEq "an unknown outcome stays" true (stays [ opened 2 10000 unknownTokens, heldIn 1 "a" "unknown-outcome", extendedIn 2 2 0 ])
+        expectEq "an approval hold stays" true (stays [ opened 2 10000 unknownTokens, heldIn 1 "x" "tooling-approval", extendedIn 2 2 0 ])
+        expectEq "calls end a hold on the calls" Nothing (standing [ opened 2 10000 unknownTokens, heldIn 1 "a" "limit-calls", extendedIn 2 1 0 ]).held
+        expectEq "time alone does not" true (stays [ opened 2 10000 unknownTokens, heldIn 1 "a" "limit-calls", extendedIn 2 0 1000 ])
+        expectEq "time ends a hold on the time" Nothing (standing [ opened 2 10000 unknownTokens, heldIn 1 "a" "limit-time", extendedIn 2 0 1000 ]).held
+        expectEq "tokens end a hold on the tokens" Nothing (standing [ opened 2 10000 1000, heldIn 1 "a" "limit-tokens", extendedTokens 2 100 ]).held
+        expectEq "calls alone do not" true (stays [ opened 2 10000 1000, heldIn 1 "a" "limit-tokens", extendedIn 2 1 0 ])
+        expectEq "an extension takes no approval away" 1
+          (length (standing [ opened 2 10000 unknownTokens, approvedIn 1 "x" "gap A", extendedIn 2 2 0 ]).approved)
     , it "a hold keeps its rule, and is written once" do
         refusedWith "twice" [ opened 2 10000 unknownTokens, heldIn 1 "a" "limit-calls", heldIn 2 "b" "limit-time" ] "held already"
         expectEq "the rule" (Just "limit-calls")
@@ -224,7 +252,8 @@ cases =
         expectEq "the time does not fit" "hold: limit-time" (decides oneGone base { estimateMs = 3000 })
         expectEq "the time fits" "allow" (decides oneGone base { estimateMs = 2000 })
         expectEq "the last call is gone" "hold: limit-calls" (decides lastCall base { id = "b" })
-        expectEq "no estimate of the tokens" "hold: limit-tokens" (decides tokens (withTokens unknownTokens))
+        expectEq "no estimate of the tokens" "deny: estimate-tokens-needed" (decides tokens (withTokens unknownTokens))
+        expectEq "an estimate of zero tokens" "deny: estimate-tokens-needed" (decides tokens (withTokens 0))
         expectEq "more tokens than remain" "hold: limit-tokens" (decides tokens (withTokens 1001))
         expectEq "inside" "allow" (decides tokens (withTokens 1000))
     , it "a held task holds every request until a recorded extension" do
@@ -263,7 +292,24 @@ cases =
         expectEq "eighty per cent of the calls" [ "calls" ] (warningsAfter four)
         expectEq "the time, by what is used" [ "time" ]
           (warningsAfter (standing [ opened 5 10000 unknownTokens, searchIn 1 "a" 9000 ]))
-, it "usage by role, provider and model: unknown is counted as unknown, never estimated" do
+    , it "a report that is counted names its tokens; an explicit 0 is a report of zero" do
+        refusedWith "no tokens" [ opened 2 60000 unknownTokens, searchIn 1 "a" 1000, settledIn 2 "a" 5 unknownTokens, reportedIn 3 "a" (-1) ] "names its tokens"
+        expectEq "zero reported" (Just { tokens: 0, reported: true })
+          (map (\a -> { tokens: a.tokens, reported: a.reported }) (findAttempt (standing [ opened 2 60000 1000, reservedIn 1 "a" "check" 1000 600, settledIn 2 "a" 5 unknownTokens, reportedIn 3 "a" 0 ]) "a"))
+    , it "a settlement below unknown, or before it starts, is a malformed receipt: nothing is settled" do
+        refusedWith "tokens below unknown" [ opened 2 60000 1000, reservedIn 1 "a" "check" 1000 600, rec 2 "settled" (_ { request = "a", timeMs = 5, tokens = -5 }) ] "below unknown"
+        refusedWith "a negative time" [ opened 2 60000 unknownTokens, searchIn 1 "a" 1000, rec 2 "settled" (_ { request = "a", timeMs = -1 }) ] "negative"
+        expectEq "a receipt that ends before it starts" true (case readReceipt "{ \"pid\": 5, \"exitCode\": 0, \"startedAt\": 10, \"endedAt\": 5 }" of
+          Left _ -> true
+          Right _ -> false)
+        expectEq "a receipt with tokens below zero" true (case readReceipt "{ \"pid\": 5, \"exitCode\": 0, \"startedAt\": 1, \"endedAt\": 5, \"tokens\": -7 }" of
+          Left _ -> true
+          Right _ -> false)
+        expectEq "a receipt without tokens is a receipt of unknown tokens" (Just unknownTokens)
+          (case readReceipt "{ \"pid\": 5, \"exitCode\": 0, \"startedAt\": 1, \"endedAt\": 5 }" of
+            Right r -> Just r.tokens
+            Left _ -> Nothing)
+    , it "usage by role, provider and model: unknown is counted as unknown, never estimated" do
         let
           rec' seq request role provider = rec seq "reserved" (_ { request = request, rkind = "check", question = "", role = role, provider = provider, calls = 1, timeMs = 500, tokens = 500 })
 

@@ -95,4 +95,3 @@ openCommand :: Position -> String
 openCommand p = case p.pending of
   Just pend -> pend.command
   Nothing -> "no command"
-

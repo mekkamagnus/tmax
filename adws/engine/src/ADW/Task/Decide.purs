@@ -169,8 +169,12 @@ budgetOf t r =
   in
     if remainingCalls < 1 then Hold "limit-calls" (holdText t r)
     else if r.estimateMs > remainingTime then Hold "limit-time" (holdText t r)
-    else if hasTokens && (r.estimateTokens < 0 || r.estimateTokens > remainingTokens) then
-      Hold "limit-tokens" (holdText t r)
+    -- A task with a token allowance reserves tokens for every request: an estimate of
+    -- none (0, or missing) is refused, never let through as a request without a charge.
+    else if hasTokens && r.estimateTokens <= 0 then
+      Deny "estimate-tokens-needed"
+        "the task has a token allowance: a request estimates the tokens it will use (--estimate-tokens, more than 0); the usage reported at the end is what is charged"
+    else if hasTokens && r.estimateTokens > remainingTokens then Hold "limit-tokens" (holdText t r)
     else
       Allow 1 r.estimateMs
         ( if hasTokens then r.estimateTokens
