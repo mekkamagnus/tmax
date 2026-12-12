@@ -39,7 +39,7 @@ afterAll(() => {
 });
 
 type Run = { code: number | null; out: string; err: string; all: string };
-type Box = { folder: string; src: string; agents: string; echo: string; ws: string; run: string; wt: string; base: string };
+type Box = { folder: string; src: string; agents: string; echo: string; answers: string; ws: string; run: string; wt: string; base: string };
 
 /** One command of the bundle. `ids` are the ids it hands out, in order (the hook of a test). */
 function cmd(args: string[], env: Record<string, string> = {}, ids: string[] = []): Run {
@@ -79,7 +79,7 @@ function source(): Omit<Box, "ws" | "run" | "wt"> {
   writeFileSync(join(src, "untracked-and-private.txt"), "not committed: the worktree never holds it\n");
   git(src, ["add", "count.c"]);
   git(src, ["commit", "-q", "-m", "first"]);
-  return { folder, src, agents: join(folder, "agents"), echo: join(folder, "echo.jsonl"), base: git(src, ["rev-parse", "HEAD"]) };
+  return { folder, src, agents: join(folder, "agents"), echo: join(folder, "echo.jsonl"), answers: join(folder, "answers.json"), base: git(src, ["rev-parse", "HEAD"]) };
 }
 
 /** The flags every flow of these tests is started with: the automatic route of GLM and its stand-in. */
@@ -91,7 +91,7 @@ const withRun = (b: Box, more: string[]) => ["--id", b.ws, "--run", b.run, "--ag
 
 /** A source, and a flow started in it under the ids 0f0e0d0c / aaaaaaaa. What the command printed is returned with the box. `hook` is what the test hook hands out: the run's id alone when the workspace is given. */
 function startWith(b: Omit<Box, "ws" | "run" | "wt">, more: string[], env: Record<string, string> = {}, ws = "0f0e0d0c", run = "aaaaaaaa", hook: string[] = ids(ws, run)): { box: Box; r: Run } {
-  const r = cmd(started(b, more), { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo, ...env }, hook);
+  const r = cmd(started(b, more), { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo, FAKE_MODEL_ANSWERS: b.answers, ...env }, hook);
   return { box: { ...b, ws, run, wt: `${b.src}.adw-${run}` }, r };
 }
 
@@ -384,6 +384,183 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
     // A task of the old layout has no run a flow works in.
     mkdirSync(join(s.agents, "01JZX8DRT2"), { recursive: true });
     expect(cmd(["flow", "status", "--id", "01JZX8DRT2", "--agents-dir", s.agents]).all).toContain("is a workspace of the old layout");
+  });
+});
+
+// -- -- the graded loop: build, verify, review and correct (RFC-056 §3 and §4; checkpoint 7)
+
+/** A verdict of the stand-in: at `score`, about C1 (met or not), with one finding of a severity (none when empty). */
+const V = (score: number, severity: string, met = true): string =>
+  JSON.stringify({ verdict: { score, criteria: [{ id: "C1", met, evidence: "the file says so" }], findings: severity ? [{ id: "F1", criterion: "C1", severity, location: "made-by-the-model.txt:1", what: "what is wrong" }] : [] } });
+/** A plan of the stand-in that covers F1. */
+const PLAN = JSON.stringify({ coach: [{ finding: "F1", class: "old-version", locations: ["made-by-the-model.txt:1"], correction: "write the next version" }] });
+/** What the stand-in answers in a box, by role and in order. */
+const script = (b: Pick<Box, "answers">, o: object) => writeFileSync(b.answers, JSON.stringify(o));
+/** The array with `n` of its elements from `i` replaced. */
+const swapped = (a: string[], i: number, n: number, ...replaced: string[]): string[] => [...a.slice(0, i), ...replaced, ...a.slice(i + n)];
+const GRADED = ["--graded", "--recipe", "patch", "--input", "make the change", "--criterion", "C1: the file says version two", "--check-verify", "true", "--check-final", "true", "--calls", "24", "--time-ms", "7200000"];
+const journal = (b: Box): Record<string, any>[] => lines(join(runDir(b), "loop.jsonl")).map((l) => JSON.parse(l));
+/** Every request the ledger of the run reserved, in the order of the records. */
+const reserved = (b: Box): string[] =>
+  readdirSync(ledgerOf(b)).sort().flatMap((f) => { const e = JSON.parse(text(join(ledgerOf(b), f))); return e.kind === "reserved" ? [e.request] : []; });
+const roles = (b: Box) => asked(b).map((x) => x.role);
+const loopOf = (b: Box): Record<string, any> => statusJson(b).loop;
+const versions = ["version one\n", "version two\n", "version three\n", "version four\n", "version five\n", "version six\n", "version seven\n", "version eight\n", "version nine\n", "version ten\n", "version eleven\n"];
+
+/** The environment of every command on a graded box: the stand-in with its script of answers. */
+const gradedEnv = (b: Pick<Box, "echo" | "answers">, more: Record<string, string> = {}): Record<string, string> => ({ ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo, FAKE_MODEL_ANSWERS: b.answers, ...more });
+
+describe("adw flow, graded: the bounded loop of build, verify, review and correct", () => {
+  test("a review at 8, a coach, a correction, a review at 9, the final checks once: VERIFIED, with every step on record", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "minor")], coach: [PLAN] });
+    const { box: b, r } = startWith(s, GRADED);
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    expect(r.all).toContain("ends at: GRADED");
+    // The journal: in order, every round pinned to its candidate, the second another than the first.
+    const j = journal(b);
+    const at = (i: number): Record<string, any> => {
+      const e = j[i];
+      if (!e) throw new Error(`no event ${i} in the journal`);
+      return e;
+    };
+    expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "coach", "corrected", "round", "verify", "verdict", "final"]);
+    expect(j.map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([at(0).candidate, at(5).candidate]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/)]);
+    expect(at(0).candidate).not.toBe(at(5).candidate);
+    expect([at(2).score, at(2).major, at(7).score, at(7).minor, at(8).request, at(8).exitCode]).toEqual([8, 1, 9, 1, "final.1", 0]);
+    // Every request is one reservation in the ledger of the run: the final checks once.
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
+    expect(roles(b)).toEqual(["build", "verdict", "coach", "build", "verdict"]);
+    const prompts = asked(b).map((x) => String(x.stdin));
+    expect(prompts[1]).toContain("## The criteria this candidate is held to\n- C1: the file says version two");
+    expect(prompts[1]).toContain("## The shape of your answer");
+    expect(prompts[2]).toContain("## The verdict of the review (round 1)\n\nscore 8");
+    expect(prompts[2]).toContain("finding F1 (major, C1, made-by-the-model.txt:1): what is wrong");
+    expect(prompts[3]).toContain("## What this correction answers\n\n" + PLAN);
+    expect(prompts[4]).toContain("round 2"); // no two rounds ask the same thing
+    // The status, as text and as JSON.
+    expect(loopOf(b)).toMatchObject({ state: "verified", round: 2, next: "nothing: the loop is over", scores: [8, 9], rule: "verified" });
+    expect(statusJson(b).steps.map((x: Record<string, any>) => [x.name, x.kind, x.state])).toEqual([["patch", "model", "ok"], ["loop", "loop", "ok"]]);
+    expect(cmd(["flow", "status", ...withRun(b, [])], FAKE_ENV).out).toContain("the loop: VERIFIED (verified)");
+    canonical(committed(b));
+    committedIsPublic(b);
+    // A resume of the finished run dispatches nothing: the final checks do not run twice.
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([again.code, reserved(b).length, asked(b).length, text(join(b.wt, "made-by-the-model.txt"))]).toEqual([0, 8, 5, "version two\n"]);
+    expect(git(s.src, ["status", "--porcelain"])).toContain("?? untracked-and-private.txt"); // the source, as it was
+  });
+
+  test("a check that fails twice in a row blocks the loop; --retry does not open it again", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 2) });
+    const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-verify") + 1, 1, "false"));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("the loop is over, BLOCKED (verify-failed-twice)")]);
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify"]);
+    expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "verify-failed-twice", scores: [] });
+    expect(String(asked(b)[1]?.stdin)).toContain("## What this correction answers\n"); // the correction was given what the check printed
+    const before = reserved(b).length;
+    const retry = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([retry.code, retry.all, reserved(b).length]).toEqual([1, expect.stringContaining("The loop is not opened again by `--retry`"), before]);
+  });
+
+  test("an answer that is not a verdict blocks the loop and no grade is fabricated: not JSON, a score that does not agree with its findings, a criterion that is not pinned", 60000, () => {
+    for (const [answer, said] of [
+      ["The change looks good to me.", "no JSON object"],
+      [V(9, "blocking"), "inconsistent"],
+      [V(8, "major", false).replace('"C1"', '"C9"'), "not about the criteria pinned"],
+    ] as const) {
+      const s = source();
+      script(s, { build: versions.slice(0, 1), verdict: [answer] });
+      const { box: b, r } = startWith(s, GRADED);
+      expect([r.code, r.all]).toEqual([1, expect.stringContaining("the loop is over, BLOCKED (verdict-invalid)")]);
+      expect(r.all).toContain(said);
+      expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "verdict-invalid", scores: [] });
+      expect(journal(b).at(-1)).toMatchObject({ kind: "over", state: "blocked", rule: "verdict-invalid" });
+      expect(reserved(b)).not.toContain("final.1"); // nothing runs finally on a candidate nobody accepted
+    }
+  });
+
+  test("the same score three rounds in a row, below the bar, stalls the grade; ten rounds without acceptance end the loop", 120000, () => {
+    const stalled = source();
+    script(stalled, { build: versions.slice(0, 4), verdict: [V(8, "major"), V(8, "major"), V(8, "major")], coach: [PLAN, PLAN, PLAN] });
+    const a = startWith(stalled, GRADED);
+    expect([a.r.code, a.r.all]).toEqual([1, expect.stringContaining("BLOCKED (grade-stalled): the same score three rounds in a row")]);
+    expect(loopOf(a.box)).toMatchObject({ state: "blocked", rule: "grade-stalled", scores: [8, 8, 8], round: 3 });
+    // 8, 7, 8, 7 … is never three in a row: the loop runs its ten rounds and stops there.
+    const ten = source();
+    script(ten, { build: versions, verdict: versions.slice(0, 10).map((_, k) => V(k % 2 === 0 ? 8 : 7, "major")), coach: versions.map(() => PLAN) });
+    const b = startWith(ten, swapped(GRADED, GRADED.indexOf("--calls") + 1, 1, "60")); // a round is four calls: ten rounds need forty, and the final checks
+    expect([b.r.code, b.r.all]).toEqual([1, expect.stringContaining("BLOCKED (rounds-exhausted)")]);
+    expect(loopOf(b.box)).toMatchObject({ state: "blocked", rule: "rounds-exhausted", round: 10 });
+    expect(loopOf(b.box).scores).toEqual([8, 7, 8, 7, 8, 7, 8, 7, 8, 7]);
+    expect(reserved(b.box).filter((x) => x.startsWith("review."))).toHaveLength(10);
+  });
+
+  test("the candidate changes after its acceptance: the final checks are not run on what is no longer there", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "minor")] });
+    // Stopped by the hook of the test right after the acceptance, as a crash would.
+    const { box: b, r } = startWith(s, GRADED, { ADW_TEST_STOP_AFTER: "verdict" });
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("STOPPED BY THE TEST HOOK after `verdict`")]);
+    expect(loopOf(b)).toMatchObject({ state: "in-progress", next: "the final checks" });
+    writeFileSync(join(b.wt, "made-by-hand.txt"), "somebody changed the worktree\n");
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed): the worktree changed under the loop")]);
+    expect(reserved(b)).not.toContain("final.1");
+    expect(journal(b).at(-1)).toMatchObject({ kind: "over", rule: "candidate-changed" });
+  });
+
+  test("a resume goes on from the journal: what settled is read, not run again; what is open is looked up, never launched twice", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "")], coach: [PLAN] });
+    const { box: b, r } = startWith(s, GRADED, { ADW_TEST_STOP_AFTER: "verify" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK after `verify`");
+    expect([reserved(b), asked(b).length]).toEqual([["patch.1", "verify.1"], 1]);
+    // Stopped again, after the plan of the coach: the correction has not been asked.
+    const mid = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b, { ADW_TEST_HOOKS: "1", ADW_TEST_STOP_AFTER: "coach" }));
+    expect(mid.all).toContain("STOPPED BY THE TEST HOOK after `coach`");
+    expect([reserved(b), asked(b).map((x) => x.role)]).toEqual([["patch.1", "verify.1", "review.1", "coach.1"], ["build", "verdict", "coach"]]);
+    const done = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([done.code, done.all]).toEqual([0, expect.stringContaining("is VERIFIED")]);
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
+    expect(loopOf(b).scores).toEqual([8, 9]);
+    // The journal was only appended to: its first events are those of the first command.
+    expect(journal(b).map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  test("a hold inside the loop ends the command once (never a second ask), and a recorded extension lets it go on", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "")], coach: [PLAN] });
+    // Five calls: the patch, the check, the review, the coach and the correction take them; the check of round 2 finds none.
+    const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--calls") + 1, 1, "5"));
+    expect([r.code, r.all]).toEqual([6, expect.stringContaining("is HELD: the request `verify.2` was not launched (held)")]);
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1"]);
+    expect(cmd(["task", "extend", ...withRun(b, ["--by", "coordinator", "--calls", "5", "--reason", "the run needs its second round and its final checks"]), "--no-ledger"]).code).toBe(0);
+    const going = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([going.code, going.all]).toEqual([0, expect.stringContaining("is VERIFIED")]);
+  });
+
+  test("the final checks that fail end the loop as FAILED, once: a resume does not run them again", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+    const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, "false"));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (final-checks-failed)")]);
+    expect(loopOf(b)).toMatchObject({ state: "failed", rule: "final-checks-failed", scores: [9] });
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([again.code, reserved(b).filter((x) => x.startsWith("final.")), journal(b).filter((e) => e.kind === "final").length]).toEqual([1, ["final.1"], 1]);
+  });
+
+  test("a graded run is held to at least one criterion and has final checks; without --graded a run is not graded (the director's choice)", () => {
+    const noCriterion = cmd(["flow", "preview", "--graded", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--check-final", "true"]);
+    expect([noCriterion.code, noCriterion.out]).toEqual([1, expect.stringContaining("not given: --criterion")]);
+    const noFinal = cmd(["flow", "preview", "--graded", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--criterion", "C1: one"]);
+    expect([noFinal.code, noFinal.out]).toEqual([1, expect.stringContaining("not given: --check-final")]);
+    const s = source();
+    const { box: b, r } = startWith(s, ["--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "6", "--time-ms", "3600000"]);
+    expect([r.code, statusJson(b).loop, journal(b)]).toEqual([0, null, []]); // no journal: no loop
+    const refused = cmd(started(s, swapped(GRADED, GRADED.indexOf("--criterion"), 2)), FAKE_ENV, ["22222222", "cccccccc"]);
+    expect([refused.code, refused.err, existsSync(s.agents)]).toEqual([2, expect.stringContaining("at least one criterion"), true]);
   });
 });
 

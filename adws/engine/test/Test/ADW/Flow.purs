@@ -33,7 +33,7 @@ base = "0123456789abcdef0123456789abcdef01234567"
 verifyCheck :: Check
 verifyCheck = { name: "verify", argv: [ "bun", "test", "a.test.ts" ] }
 
-given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String }
+given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, criteria :: Array String }
 given =
   { recipe: "bugfix"
   , request: "the count is one short"
@@ -45,6 +45,8 @@ given =
   , route: "glm-auto"
   , codex: "codex"
   , glm: "claude"
+  , graded: false
+  , criteria: []
   }
 
 -- Whether a refusal says a part of what it should.
@@ -74,7 +76,7 @@ denied seq request = blank { seq = seq, kind = "denied", request = request, rule
 -- Records that cannot stand fail the test.
 states :: Recipe -> Array Line -> Effect (Array { name :: String, state :: String, attempts :: Int, request :: String })
 states r records = case foldLines (opened <> records) of
-  Right t -> pure (map (\s -> { name: s.name, state: s.state, attempts: s.attempts, request: s.request }) (plan r t).steps)
+  Right t -> pure (map (\s -> { name: s.name, state: s.state, attempts: s.attempts, request: s.request }) (plan r t "").steps)
   Left why -> throwException (error ("the records cannot stand: " <> why))
 
 -- The request of the first step that did not end well ("" when every step did).
@@ -168,15 +170,15 @@ cases =
 
           before = [ { step: "research", attempt: 1, answer } ]
 
-          prompt1 = promptText framing fl bugfix research 1 []
+          prompt1 = promptText framing fl bugfix research "attempt 1 of 3" []
 
-          prompt2 = promptText framing fl bugfix fix 2 before
+          prompt2 = promptText framing fl bugfix fix "attempt 2 of 3" before
         expectTrue "the first step is told nothing came before" (has "Nothing: this is the first step." prompt1)
         -- The TEXT of the answer travels in the prompt: a job reads its prompt where it may not
         -- read the folder of the run.
         expectTrue "the answer of the research, as its text" (has ("### The answer of `research`\n\n" <> answer) prompt2)
         expectTrue "a long answer is cut, and the prompt says so"
-          (has "(the answer is cut here: " (promptText framing fl bugfix fix 2 [ { step: "research", attempt: 1, answer: repeated 4010 "xxxxx" } ]))
+          (has "(the answer is cut here: " (promptText framing fl bugfix fix "attempt 2 of 3" [ { step: "research", attempt: 1, answer: repeated 4010 "xxxxx" } ]))
         expectTrue "the work" (has "the count is one short" prompt2)
         expectTrue "the issue" (has "The issue: 402." prompt2)
         expectTrue "the worktree and the branch" (has "checkout `/private/src.adw-aaaaaaaa` (branch `adw/0f0e0d0c-aaaaaaaa`" prompt2)
@@ -186,7 +188,7 @@ cases =
         bugfix <- recipeOf' "bugfix"
         fl <- flowOf' "bugfix"
         review <- stepAt bugfix 3
-        expectTrue "change nothing" (has "Change nothing: not a file, not a commit" (promptText framing fl bugfix review 1 []))
+        expectTrue "change nothing" (has "Change nothing: not a file, not a commit" (promptText framing fl bugfix review "attempt 1 of 3" []))
         expectTrue "a review reads only" (case review.kind of
           Model Review _ -> true
           _ -> false)

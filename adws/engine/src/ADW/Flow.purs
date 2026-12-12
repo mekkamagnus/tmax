@@ -18,6 +18,8 @@ module ADW.Flow
   , Step
   , Recipe
   , Check
+  , Criterion
+  , parseCriterion
   , Flow
   , Framing
   , StepState
@@ -38,17 +40,17 @@ module ADW.Flow
 import Prelude
 
 import Data.Argonaut.Core (toArray, toObject)
-import Data.Array (all, concatMap, elem, filter, find, last, length)
+import Data.Array (all, concatMap, elem, filter, find, last, length, nub)
 import Data.Either (Either(..), note)
 import Data.Foldable (traverse_)
-import Data.Maybe (Maybe(..), fromMaybe)
-import Data.String (contains, drop, length, startsWith, take) as Str
+import Data.Maybe (Maybe(..), fromMaybe, isJust)
+import Data.String (contains, drop, indexOf, length, startsWith, take) as Str
 import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
 import Foreign.Object (lookup)
 
-import ADW.Json (decArrStr, decInt, decObj, decStr, enc, jArr, jInt, jStr, parse, stringify)
+import ADW.Json (compact, decArrStr, decBool, decInt, decObj, decStr, enc, jArr, jBool, jInt, jStr, parse, stringify)
 import ADW.Route (Role(..), routeOf)
 import ADW.Task.Ledger (Task)
 import ADW.Workspace (isHexOf)
@@ -58,6 +60,7 @@ import ADW.Workspace (isHexOf)
 data StepKind
   = Model Role String -- a job of a model: its role (build writes, review reads), and what the step asks
   | Check String -- a controlled command the operator gives for the name (`--check-<name> "<argv>"`)
+  | Loop String -- the bounded loop of build, verify, review and correct (ADW.Flow.Loop), on the check of the name
 
 type Step =
   { name :: String -- the stage of the run the step is an attempt of, and the first part of its request ids
@@ -78,6 +81,30 @@ type Check =
   , argv :: Array String
   }
 
+-- A criterion a build is held to, as the operator gives it (`--criterion "C1: the count is
+-- right"`): the id is what a verdict names, the text is what it is held to.
+type Criterion =
+  { id :: String
+  , text :: String
+  }
+
+parseCriterion :: String -> Either String Criterion
+parseCriterion given = case Str.indexOf (Pattern ":") given of
+  Nothing -> Left ("--criterion is `<id>: <the criterion>`, not `" <> given <> "`")
+  Just at ->
+    let
+      id = Str.take at given
+
+      text = trim (Str.drop (at + 1) given)
+    in
+      if not (okId id) then Left ("--criterion: the id `" <> id <> "` is not 1 to 32 letters, digits, dashes or underscores")
+      else if text == "" then Left ("--criterion " <> id <> " says nothing: the text after the colon is the criterion")
+      else Right { id, text }
+  where
+  okId id = Str.length id >= 1 && Str.length id <= 32 && all (\c -> elem c allowed) (split (Pattern "") id)
+
+  allowed = split (Pattern "") "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+
 type Flow =
   { recipe :: String
   , request :: String -- what the work is
@@ -89,6 +116,8 @@ type Flow =
   , route :: String -- where a job of a model goes (codex-first | glm-auto): a decision of the operator, kept for every try
   , codex :: String -- the executable that is Codex: what the run was started with, so that no try of a job gets another one
   , glm :: String -- the executable that is the Claude CLI for GLM: the same
+  , graded :: Boolean -- whether the run is graded: the bounded loop of build, verify, review and correct (ADW.Flow.Loop)
+  , criteria :: Array Criterion -- what a graded run is held to; empty when it is not graded
   }
 
 -- What a prompt of a step needs to know of where the run works.
@@ -195,15 +224,18 @@ recipeOf name = case find (\r -> r.name == name) recipes of
   Just r -> Right r
   Nothing -> Left ("--recipe is one of " <> joinWith ", " (map (_.name) recipes) <> " (not `" <> name <> "`)")
 
--- The names of the checks a recipe has, in the order of its steps.
+-- The names of the checks a recipe has, in the order of its steps: a check of its own, and
+-- the check a loop runs.
 checkNames :: Recipe -> Array String
 checkNames r = map only (filter (\s -> isCheck s.kind) r.steps)
   where
   isCheck (Check _) = true
+  isCheck (Loop _) = true
   isCheck _ = false
 
   only s = case s.kind of
     Check n -> n
+    Loop n -> n
     _ -> ""
 
 -- -- -- the flow of a run, checked, to and from its file
@@ -222,12 +254,14 @@ isIssue text =
 -- the recipe is known, the request is said, the issues are numbers, a command given
 -- belongs to a check of the recipe (a command nobody asked for is not kept), the base is
 -- the full id of a commit, and the route is one the job knows.
-scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String } -> Either String Flow
+scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, criteria :: Array String } -> Either String Flow
 scopeOf given = do
   _ <- recipeOf given.recipe
   _ <- if trim given.request == "" then Left "no --input <text>: what the work is" else Right unit
   _ <- if isHexOf 40 given.base then Right unit else Left ("the base is not the full id of a commit: `" <> given.base <> "`")
-  _ <- knownChecks given.recipe given.checks
+  _ <- knownChecks given.graded given.recipe given.checks
+  criteria <- traverse parseCriterion given.criteria
+  _ <- if length (nub (map (_.id) criteria)) == length criteria then Right unit else Left "a criterion is given twice under one id"
   _ <- traverse
     (\i ->
       if isIssue i then Right unit
@@ -245,20 +279,23 @@ scopeOf given = do
     , route: given.route
     , codex: given.codex
     , glm: given.glm
+    , graded: given.graded
+    , criteria
     }
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
-knownChecks :: String -> Array Check -> Either String Unit
-knownChecks recipe cs = case recipeOf recipe of
+-- A graded run has one more, the final checks.
+knownChecks :: Boolean -> String -> Array Check -> Either String Unit
+knownChecks graded recipe cs = case recipeOf recipe of
   Left _ -> Right unit -- said by the recipe itself
   Right r -> traverse_ (one r) cs
   where
   one r c =
-    if elem c.name (checkNames r) then Right unit
+    if elem c.name (checkNames r) || (graded && c.name == "final") then Right unit
     else Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
 
 -- The record of a flow a run is started with: its scope, and every check of the recipe
 -- with its command.
-flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String } -> Either String Flow
+flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, criteria :: Array String } -> Either String Flow
 flowOf given = do
   fl <- scopeOf given
   r <- recipeOf fl.recipe
@@ -267,6 +304,13 @@ flowOf given = do
   _ <- absolute "codex" given.codex
   _ <- absolute "glm" given.glm
   _ <- traverse (hasCommand r) (checkNames r)
+  -- A graded run is held to at least one criterion, and its final checks have a command.
+  _ <-
+    if not fl.graded || length fl.criteria > 0 then Right unit
+    else Left "a graded run is held to at least one criterion: --criterion \"<id>: <the criterion>\""
+  _ <-
+    if not fl.graded || isJust (find (\c -> c.name == "final" && length c.argv > 0) given.checks) then Right unit
+    else Left "a graded run has final checks: --check-final \"<command>\" (run once, on the candidate that was accepted)"
   pure fl
   where
   -- A job runs in the worktree of its run: an executable given by a relative path would be
@@ -294,6 +338,8 @@ encodeFlow fl = stringify
       , { k: "route", v: jStr fl.route }
       , { k: "codex", v: jStr fl.codex }
       , { k: "glm", v: jStr fl.glm }
+      , { k: "graded", v: jBool fl.graded }
+      , { k: "criteria", v: jArr (map (\c -> enc [ { k: "id", v: jStr c.id }, { k: "text", v: jStr c.text } ]) fl.criteria) }
       ]
   ) <> "\n"
 
@@ -315,8 +361,17 @@ decodeFlow text = do
   route <- decStr "route" o
   codex <- decStr "codex" o
   glm <- decStr "glm" o
-  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm }
+  graded <- decBool "graded" o
+  criteriaJs <- note "field `criteria`: missing, or not an array" (lookup "criteria" o >>= toArray)
+  criteriaTexts <- traverse criterionText criteriaJs
+  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, criteria: criteriaTexts }
   where
+  criterionText j = do
+    c <- parse (compact j) >>= decObj "a criterion"
+    id <- decStr "id" c
+    t <- decStr "text" c
+    pure (id <> ": " <> t)
+
   oneCheck j = do
     c <- toObject j # note "a check: not an object"
     name <- decStr "name" c
@@ -343,8 +398,10 @@ type Plan =
   , current :: Maybe StepState -- the first step that did not end well: where the run stands
   }
 
-plan :: Recipe -> Task -> Plan
-plan r t = { steps, current: find (\s -> s.state /= "ok") steps }
+-- `loop`: the state of the loop of the recipe as its journal ends ("" when there is no
+-- journal yet): verified, failed, blocked, or in-progress.
+plan :: Recipe -> Task -> String -> Plan
+plan r t loop = { steps, current: find (\s -> s.state /= "ok") steps }
   where
   steps = map one r.steps
 
@@ -354,13 +411,24 @@ plan r t = { steps, current: find (\s -> s.state /= "ok") steps }
 
       lastA = last mine
 
-      state = case lastA of
-        Nothing -> "pending"
-        Just a ->
-          if a.state == "open" then "open"
-          else if a.state == "settled" && a.exitCode == 0 then "ok"
-          else if a.state == "settled" then "failed"
-          else "denied"
+      -- A loop has no request of its own: its state is that of its journal.
+      loopState = case loop of
+        "verified" -> "ok"
+        "failed" -> "failed"
+        "blocked" -> "failed"
+        "" -> "pending"
+        _ -> "open"
+
+      state = case s.kind of
+        Loop _ -> loopState
+        _ ->
+          case lastA of
+            Nothing -> "pending"
+            Just a ->
+              if a.state == "open" then "open"
+              else if a.state == "settled" && a.exitCode == 0 then "ok"
+              else if a.state == "settled" then "failed"
+              else "denied"
     in
       { name: s.name
       , state
@@ -392,13 +460,12 @@ carried text =
     else
       Str.take answerLimit text <> "\n\n(the answer is cut here: " <> show (Str.length text) <> " characters in all; the whole of it is kept with the run)"
 
-promptText :: Framing -> Flow -> Recipe -> Step -> Int -> Array Before -> String
-promptText fr fl r s n before = joinWith "\n"
+promptText :: Framing -> Flow -> Recipe -> Step -> String -> Array Before -> String
+promptText fr fl r s said before = joinWith "\n"
   ( [ "# " <> r.name <> ": " <> s.title
     , ""
     , "You are one step of a workflow in the checkout `" <> fr.worktree <> "` (branch `" <> fr.branch <> "`, started from the commit `"
-        <> fl.base <> "`). Workspace `" <> fr.workspace <> "`, run `" <> fr.run <> "`, step `" <> s.name <> "`, attempt "
-        <> show n <> " of " <> show attemptCap <> "."
+        <> fl.base <> "`). Workspace `" <> fr.workspace <> "`, run `" <> fr.run <> "`, step `" <> s.name <> "`, " <> said <> "."
     , ""
     , "## The work"
     , ""
@@ -435,6 +502,7 @@ promptText fr fl r s n before = joinWith "\n"
              Model Build _ -> "- Change the checkout and commit nothing: your changes stay in the worktree, and the operator commits them (the last line of the message is `ADW-ID: " <> fr.workspace <> "`)."
              Model Review _ -> "- Change nothing: not a file, not a commit. Your final answer is what this step gives."
              Check _ -> "- Give your result as your final answer."
+             Loop _ -> ""
          , "- Read narrowly first: what the request names, then what that calls. Read the whole repository only when you say why."
          , "- Stop when the step is done, or when you cannot do it: say which, and why."
          ]
@@ -443,3 +511,4 @@ promptText fr fl r s n before = joinWith "\n"
   asks = case s.kind of
     Model _ text -> text
     Check _ -> ""
+    Loop _ -> ""
