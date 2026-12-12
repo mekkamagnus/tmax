@@ -28,6 +28,7 @@ import ADW.Task.Run (encodeReceipt) as TaskReceipt
 import ADW.Task.CLI (task) as Task
 import ADW.GLM (run) as Glm
 import ADW.Codex (run) as Codex
+import ADW.Workspace.CLI (runCommand, ws)
 
 import ADW.Gate.Check (Checked, projection)
 import ADW.Gate.Journal (Position)
@@ -55,6 +56,8 @@ data Command
   | TaskOf (Array String)
   | Glm (Array String) -- the builder stage: one bounded job of a model (ADW.GLM)
   | Codex (Array String) -- the stage of a job of Codex (ADW.Codex)
+  | Ws (Array String) -- the `ws` commands: workspaces (ADW.Workspace.CLI)
+  | RunOf (Array String) -- the `run` commands: runs (ADW.Workspace.CLI, ADW.Run)
   | Child
       { receipt :: String
       , logFile :: String
@@ -75,6 +78,8 @@ main = do
     Right (TaskOf words'') -> Task.task words''
     Right (Glm words'') -> Glm.run words''
     Right (Codex words'') -> Codex.run words''
+    Right (Ws words'') -> ws words''
+    Right (RunOf words'') -> runCommand words''
     Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
     Right (Run args) -> do
       r <- run args
@@ -94,6 +99,8 @@ parseCommand words' = case uncons words' of
     "task" -> Right (TaskOf tail)
     "glm" -> Right (Glm tail)
     "codex" -> Right (Codex tail)
+    "ws" -> Right (Ws tail)
+    "run" -> Right (RunOf tail)
     "start" -> parseRun Start tail defaults
     "resume" -> parseRun Resume tail defaults
     "status" -> parseRun Status tail defaults

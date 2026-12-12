@@ -13,6 +13,7 @@ import Test.ADW.Gate (cases) as Gate
 import Test.ADW.Codex (cases) as Codex
 import Test.ADW.Glm (cases) as Glm
 import Test.ADW.Route (cases) as Route
+import Test.ADW.Workspace (cases) as Workspace
 import Test.ADW.Issue452 (cases) as Issue452
 import Test.ADW.Recording (cases) as Recording
 import Test.ADW.Task (cases) as Task
@@ -20,4 +21,4 @@ import Test.ADW.Rules (cases) as Rules
 import Test.Support (run)
 
 main :: Effect Unit
-main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases)
+main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases)

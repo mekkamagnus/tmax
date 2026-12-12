@@ -97,12 +97,14 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Route.purs`, `src/ADW/Route.js` | Where a job goes: the reading of the quota of Codex, the model by the clock, the decision. Pure; the calendar is the runtime's. |
 | `src/ADW/Task/Job.purs` | `task job`: the decision before the reservation, then the dispatch. |
 | `fixtures/quota/` | A stand-in for Codex (one executable and its script): an app server and an `exec`. |
+| `src/ADW/Workspace.purs`, `src/ADW/Workspace/CLI.purs` | The identity of a workspace and of a run, where their files are, and the `ws` commands. |
+| `src/ADW/Run.purs`, `src/ADW/Args.purs` | `run show` from the durable evidence of a run; the arguments of `ws` and `run`. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
 ## The gate stage (RFC-056, phase 2) — opt-in
 
-`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands, the `glm` and `codex` stages (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
+`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands, the `glm` and `codex` stages, and the `ws` and `run` commands (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
 
 ```sh
 B=adws/engine/bundle/adw-gate.js; A=agents   # the folder of the workspaces (default: agents)
@@ -371,6 +373,39 @@ On Codex the sandbox is always passed on the command line (the configuration of 
 - The model a gateway or an account served behind a name is not observable here.
 
 Tests: `sh adws/engine/test.sh` (the reading of the quota in every case that can be told apart, the clock at its boundaries, the command line of Codex, whether a turn stands) and `bun test test/unit/adw-auto-route.test.ts` (16 cases through the dispatch of the task controls with a stand-in for Codex and a stand-in for GLM: no model is called).
+
+## Workspaces and runs (RFC-056, checkpoint 4) — opt-in
+
+`ws` and `run` give a workspace and each of its runs an identity and a place for their files. Nothing under `adws/*.ts` calls them, and the workspaces of the old layout are read as they always were.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents
+bun $B ws new  --agents-dir $A --description "the quota fallback" --repository tmax --issue 412
+# → the workspace 0f0e0d0c is created …; the trailer of its commits: ADW-ID: 0f0e0d0c
+bun $B ws new  --agents-dir $A --description "the spec the RFC drives" --parent 0f0e0d0c
+bun $B ws relate --agents-dir $A --id 0f0e0d0c --artifact docs/specs/SPEC-777-quota.md
+bun $B ws relate --agents-dir $A --id 0f0e0d0c --related 11111111
+bun $B ws issue --agents-dir $A --id 0f0e0d0c --issue 412
+bun $B ws show  --agents-dir $A --id 0f0e0d0c [--json]
+bun $B run new  --agents-dir $A --id 0f0e0d0c --description "the first run"
+bun $B run show --agents-dir $A --id 0f0e0d0c [--run <run>] [--json]
+```
+
+**The id of a workspace and of a run** is eight lowercase hex characters: four cryptographically random bytes, with no slug in it. It is taken by making its folder, an exclusive create: a name that is taken, for any reason (a folder, a file, a workspace of the old layout), is a collision and another is tried, sixteen times at most. Then the command is refused and nothing is made.
+
+| File | What it holds |
+|---|---|
+| `agents/<workspace>/workspace.json` | `id`, `createdAt` (UTC) and `createdAtMs`, `description`, `repository`, `issues`. |
+| `agents/<workspace>/relationships.json` | `parents`, `children`, `related` (other workspaces) and `artifacts` (documents of the repository: `path`, `kind`, `origin`, `registeredAt`). |
+| `agents/<workspace>/runs/<run>/run.json` | `id`, `workspace`, `createdAt` and `createdAtMs`, `sequence`, `description`. |
+| `agents/<workspace>/runs/<run>/p2-task/` | The ledger, the receipts and the usage files of the task controls, for that run. |
+| `agents/<workspace>/runs/<run>/stages/<stage>/attempt-001/` | One attempt of one stage: `attempt.json` (its number, the request it was taken for, when), and the private files of a job of a model. |
+
+- **A run starts fresh.** To resume is to work again in the same run: its ledger, its reservations, its identity and its usage are kept. The next run is a new one.
+- **The latest run is taken by the time recorded in its files**, never by the sort of its id. `--run <run>` names another.
+- **A link is said once, on both sides.** A parent drives a child; a cycle is refused. A related link needs `workspace.json` on both sides (a workspace of the old layout can be a parent, and nothing is written into it).
+- **The workspaces of the old layout keep their files** at the root of their folder (`agents/<id>/p2-task/…`), under any name, as before.
+- **Refused, visibly:** an id with a slash or `..` in it; a folder shaped like a workspace with no `workspace.json` (ambiguous); a `workspace.json` or a `run.json` that names another id than its folder; a file that cannot be read (the reason names the file); a document path that is absolute, has `..` or `.` in it, or is not Markdown; a run that is not of the workspace.
 
 ## Not in phases 1 and 2
 

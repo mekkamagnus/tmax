@@ -13,6 +13,11 @@ module ADW.Host
   , makePrivate
   , runPrivate
   , askServer
+  , randomHex
+  , makeDirs
+  , makeDirExclusive
+  , removeDirWithOnly
+  , realPath
   , listDir
   , pidAlive
   , sleepMs
@@ -50,6 +55,23 @@ foreign import runPrivate :: String -> String -> String -> String -> Array Strin
 -- ids wanted are in (0), when the server ends first (1), at the deadline (2), or when it
 -- cannot start (3). What is asked, and which replies are waited for, is decided by the caller.
 foreign import askServer :: String -> Array String -> String -> String -> Array Int -> Int -> ({ text :: String, code :: Int } -> Effect Unit) -> Effect Unit
+
+-- `n` random bytes as lowercase hex, from the cryptographic source of the runtime.
+foreign import randomHex :: Int -> Effect String
+
+-- Makes a folder and the folders above it that are not there yet.
+foreign import makeDirs :: String -> Effect Unit
+
+-- Makes a folder that is not there: false when its name is taken. The exclusive create of
+-- a workspace, a run or an attempt.
+foreign import makeDirExclusive :: String -> Effect Boolean
+
+-- Removes a folder only when it holds exactly the files named (one this worker made and
+-- did not use). False when anything else is in it.
+foreign import removeDirWithOnly :: String -> Array String -> Effect Boolean
+
+-- The path with every link and `..` resolved.
+foreign import realPath :: String -> Effect String
 foreign import listDir :: String -> Effect (Array String)
 foreign import pidAlive :: Int -> Effect Boolean
 foreign import sleepMs :: Int -> Effect Unit
