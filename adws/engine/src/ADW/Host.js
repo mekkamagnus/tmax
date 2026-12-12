@@ -6,7 +6,7 @@
 // Shape: a function that PureScript types as `a -> b -> Effect c` is written
 // here as (a) => (b) => () => c: the last call is the effect. It is run when
 // the PureScript code runs it, never before.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { dirname } from "node:path";
 import * as fs from "node:fs";
 import { Just, Nothing } from "../Data.Maybe/index.js";
@@ -136,6 +136,66 @@ export const runPrivate = (outPath) => (errPath) => (input) => (command) => (arg
     fs.closeSync(out);
     if (err !== undefined) fs.closeSync(err);
   }
+};
+
+// Asks a server that speaks JSON-RPC on its input and output, and gives what it wrote to
+// `k`. Lean: the output pipe is read line by line as it comes (no file, no loop that waits);
+// `hello` is written at once and `rest` only after the server's first reply (a server that
+// gets the rest before it answered drops it); the input is left OPEN (a server that sees its
+// input closed drops what it has not read); the server is ended when the replies wanted are
+// in, or at the deadline. No decision lives here: what is asked and which ids are waited
+// for are given.
+//   0 every reply wanted is in; 1 the server ended before; 2 the deadline passed;
+//   3 the server could not start. `text` is everything the server wrote.
+export const askServer = (command) => (args) => (hello) => (rest) => (ids) => (deadlineMs) => (k) => () => {
+  let child;
+  try {
+    child = spawn(command, args, { stdio: ["pipe", "pipe", "ignore"] });
+  } catch (e) {
+    k({ text: "", code: 3 })();
+    return;
+  }
+  let text = "";
+  let pending = "";
+  let greeted = false;
+  let ended = false;
+  const wanted = new Set(ids);
+  const finish = (code) => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(timer);
+    child.kill();
+    k({ text, code })();
+  };
+  const timer = setTimeout(() => finish(2), deadlineMs);
+  child.stdin.on("error", () => {});
+  child.stdout.on("data", (chunk) => {
+    const piece = chunk.toString();
+    text += piece;
+    pending += piece;
+    let cut = pending.indexOf("\n");
+    while (cut >= 0) {
+      const line = pending.slice(0, cut);
+      pending = pending.slice(cut + 1);
+      cut = pending.indexOf("\n");
+      let reply;
+      try {
+        reply = JSON.parse(line);
+      } catch (e) {
+        continue;
+      }
+      if (!reply || typeof reply.id !== "number" || "method" in reply) continue;
+      if (!greeted) {
+        greeted = true;
+        child.stdin.write(rest);
+      }
+      wanted.delete(reply.id);
+      if (wanted.size === 0) finish(0);
+    }
+  });
+  child.on("exit", () => finish(1));
+  child.on("error", () => finish(3));
+  child.stdin.write(hello);
 };
 
 // Runs a command to the end with its output in a log file. The exit code, or

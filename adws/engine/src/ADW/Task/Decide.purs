@@ -55,6 +55,7 @@ type Request =
   , role :: String
   , provider :: String
   , model :: String
+  , note :: String -- why the request goes to that provider and that model (a job of `task job`): kept in the note of its reservation
   , findings :: String
   , remaining :: String
   , proposal :: String

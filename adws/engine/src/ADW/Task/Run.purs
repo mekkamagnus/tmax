@@ -355,7 +355,7 @@ built r t decision = case decision of
     blank { seq = t.seqOf + 1, kind = "reserved", request = r.id, rkind = r.kind
         , question = if r.kind == "tool" then r.checked else normalize r.question, role = r.role
         , provider = r.provider, model = r.model, calls = 1, timeMs = time, tokens = tokens
-        , note = if r.kind == "tool" && r.newTool then "new-tool" else "" }
+        , note = if r.kind == "tool" && r.newTool then "new-tool" else r.note }
   Deny rule reason -> blank { seq = t.seqOf + 1, kind = "denied", request = r.id, rkind = r.kind, rule = rule, reason = reason }
   Hold rule reason ->
     blank { seq = t.seqOf + 1, kind = "held", request = r.id, rkind = r.kind, rule = rule, reason = reason

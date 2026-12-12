@@ -93,12 +93,16 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Task/*.purs` | The task controls: ledger, decision, dispatch, commands. |
 | `src/ADW/GLM.purs` | The builder stage: one bounded job of a model, its tools, its verdict, its usage. |
 | `fixtures/glm/` | A stand-in for the provider's CLI (one executable and its script), a prompt, two settings files. |
+| `src/ADW/Codex.purs` | The stage of a job of Codex: its command line, whether a turn stands, its usage. |
+| `src/ADW/Route.purs`, `src/ADW/Route.js` | Where a job goes: the reading of the quota of Codex, the model by the clock, the decision. Pure; the calendar is the runtime's. |
+| `src/ADW/Task/Job.purs` | `task job`: the decision before the reservation, then the dispatch. |
+| `fixtures/quota/` | A stand-in for Codex (one executable and its script): an app server and an `exec`. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
 ## The gate stage (RFC-056, phase 2) — opt-in
 
-`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands and the `glm` stage (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
+`bundle/adw-gate.js` runs one local command as a supervised child of a workspace, and carries the `task` commands, the `glm` and `codex` stages (further down). Decisions are in PureScript; the host side is one file of Bun primitives (`src/ADW/Host.js`). It is opt-in: nothing under `adws/*.ts` calls it, and the default runner is not changed.
 
 ```sh
 B=adws/engine/bundle/adw-gate.js; A=agents   # the folder of the workspaces (default: agents)
@@ -268,6 +272,7 @@ bun $B task status --id t2 --agents-dir $A
 | `--deadline-ms <n>` | A bound on the job (15 minutes by default; 0 for none). |
 | `--max-budget-milli-usd <n>` | The most to spend, as the CLI counts it. |
 | `--provider <file>` | `claude` (the CLI on the path), or one executable file that stands in for it (the tests). Never a command line. |
+| `--review` | The role `review`: the tools `Read`, `Grep`, `Glob`, with `Edit` refused by name. |
 
 **What is pinned, and is not an option.** The CLI runs in print mode and answers with one JSON object; no session is kept; no skill; no server of tools; and four tools: `Read`, `Grep`, `Glob`, `Edit`. There is no shell, no file made, no task or agent tool. A job reads and edits; it does not run, and no tool of it can start another model. There is no argument that adds to what the CLI is asked: the tests refuse `--allow`, `--claude-arg` and a provider given as a command line.
 
@@ -290,6 +295,82 @@ bun $B task status --id t2 --agents-dir $A
 - A job that used a tool this stage does not give (a shell command, a nested model) cannot: but what the CLI's own tools do inside the CLI is not observed here, only their counts.
 
 Tests: `sh adws/engine/test.sh` (the decisions of the stage on answers written in the tests) and `bun test test/unit/adw-glm-builder.test.ts` (14 cases: the example above as it is written, and scenarios through the dispatch of the task controls with a fake provider: no model is called).
+
+## A job of a model, and where it goes (RFC-056, checkpoint 3b) — opt-in
+
+`task job` dispatches a job of a model through the controls above: the reservation, the launch, the receipt and the settlement are those of `task ask`. What it adds is decided **before** the reservation, so that the ledger names the real provider and the model and keeps the reason in the note of the reservation. Two routes:
+
+| Route | Where the job goes |
+|---|---|
+| `codex-first` | Codex while its plan has capacity. When a window of its included quota reads **100 per cent used**, the job goes to GLM. Nothing is spent over the included quota: a purchased balance is not looked at to let a job stay. |
+| `glm-auto` | GLM from the start. No quota is read. |
+
+**The model of GLM in an automatic route** is by the clock of Shanghai (UTC+8), never by the zone of the machine: `glm-5.3-flash` Monday to Friday from **14:00 inclusive to 18:00 exclusive** (the peak hours of the plan), `glm-5.4` otherwise, weekends included. See [the Z.ai plan](https://docs.z.ai/devpack/overview); what this saves on the plan is not known here. It is decided for each new job, at the moment the job is dispatched, after the quota was read. An explicit job (`task ask --provider glm --model …`) is not touched.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents
+bun $B task open --id t3 --agents-dir $A --calls 3 --time-ms 3600000 --tokens 900000 --by coordinator
+# The decision only. A codex-first shadow reads the quota and the configuration (no model is
+# called); nothing is written and nothing is started.
+bun $B task job --id t3 --agents-dir $A --request j1 --route codex-first --role build --shadow \
+     --question "who reads the ledger of a task" --reason "the fix is one file; the tests run outside the model" \
+     --scope "adws/engine/src/ADW/Task" --expect "the one row that fails is changed" --stop "when the row is changed, or the deadline" \
+     --estimate-ms 1200000 --estimate-tokens 300000 --prompt job/prompt.md --out job/j1 --cwd .
+# The job: Codex while its plan has capacity, GLM when a window reads 100 per cent used.
+bun $B task job --id t3 --agents-dir $A --request j1 --route codex-first --role build \
+     --question "who reads the ledger of a task" --reason "the fix is one file; the tests run outside the model" \
+     --scope "adws/engine/src/ADW/Task" --expect "the one row that fails is changed" --stop "when the row is changed, or the deadline" \
+     --estimate-ms 1200000 --estimate-tokens 300000 --prompt job/prompt.md --out job/j1 --cwd . --deadline-ms 1200000
+# A job that goes to GLM from the start: the model by the clock. A review reads only.
+bun $B task job --id t3 --agents-dir $A --request j2 --route glm-auto --role review \
+     --question "what the diff of j1 leaves unsaid" --reason "a review by another reader than the one who wrote it" \
+     --scope "adws/engine/src/ADW/Task" --expect "a list of what is wrong, with the row of each" --stop "when the diff is read" \
+     --estimate-ms 600000 --estimate-tokens 200000 --prompt job/review.md --out job/j2 --cwd . --deadline-ms 600000
+bun $B task status --id t3 --agents-dir $A
+```
+
+Besides the five flags of a delegation and the budget (`task ask`), `task job` takes:
+
+| Flag | What |
+|---|---|
+| `--route <codex-first\|glm-auto>` | Where the job goes. Any other value is refused. |
+| `--role <build\|review>` | The role, and with it what the job may do (below). Any other role is refused: a job supports no other. |
+| `--prompt <file>` | The prompt, given to the model's CLI on its input. Never an argument, never a record. |
+| `--out <folder>` | A folder that is **not there yet**, for the owner alone: the files of the job (`job.json` with counts and verdicts; the raw output; for Codex also `answer.md`). A folder that is there already is refused. |
+| `--cwd <folder>` | Where the model reads and edits. |
+| `--deadline-ms <n>` | A bound on the job (15 minutes by default). |
+| `--quota-deadline-ms <n>` | How long to wait for the Codex app server to answer (20 seconds by default). |
+| `--codex <file>`, `--glm <file>` | The executables that are Codex and the Claude CLI (`codex`, `claude` by default; one file each, never a command line). |
+| `--now-ms <n>` | The moment of the decision, in milliseconds since the epoch. Not given: the clock of the machine, read when the decision is made. |
+| `--shadow` | The decision only: nothing is written and nothing is started. |
+
+**What a job may do.** The permissions of the two providers are the same or tighter when a job switches from Codex to GLM:
+
+| Role | Codex | GLM |
+|---|---|---|
+| `build` | `workspace-write` sandbox: reads, edits in the folder of the job, and shell commands inside the sandbox, with no network and no other writable root | tools `Read`, `Edit`, `Grep`, `Glob`: no shell |
+| `review` | `read-only` sandbox: reads and read-only shell commands; edits nothing | tools `Read`, `Grep`, `Glob`: no shell, and `Edit` refused by name |
+
+On Codex the sandbox is always passed on the command line (the configuration of the user may say `danger-full-access`), no approval is ever asked, and **`~/.codex/config.toml` is not loaded**: no hook, tool server or plugin of it runs in a job. The one thing taken from it is the model, which `task job` reads before the reservation (by `config/read`) and gives to the job by name: no script names a model.
+
+**The quota of Codex** is read from the local app server (`account/rateLimits/read`; `rateLimitsByLimitId.codex` when the server gives it, `rateLimits` otherwise), fresh for each new job:
+
+- It makes a job leave Codex only when a window of the plan reads 100 per cent used **and** its reset time is still ahead. `--shadow` with `codex-first` reads it too.
+- A reading that is stale (its window reset before now), invalid or missing is **refused**: the job goes nowhere, under no provider, and the reason is said. A low balance, a window near its limit, a login problem, an error of the app server or of a model, a reply that does not come in time: none is a confirmed exhaustion. The server saying that ordinary usage is not allowed, without a window at 100 per cent, is refused the same way.
+- After a reset the next new job reads capacity again and goes back to Codex. Nothing is retried by itself: a job that reaches a limit in the middle fails as it is (the work it did stays where it is), and the next job is a new request, by a decision.
+
+**A request the ledger knows is never selected again.** The identity of a job is its request id, and its budget is what it was reserved as: asked again when the quota or the clock has changed, it is reported from the ledger (`is in the ledger already (open|settled, provider/model)`), and nothing is launched. Out of the shadow the controls then wait for it, or hold it for a reconciliation, as for any request. In the shadow it is only reported: nothing settles, nothing is written, nothing is launched. A second job is a second request, with another question (a question assigned before is a duplicate assignment).
+
+**What is kept.** The note of the reservation says where the job went and why: the route, the model, the moment (UTC and Shanghai), and for `codex-first` the quota as read (each window, its reset) or the window that was used up. The ledger holds no credential and no account identifier; the quota and the configuration are read, never written. The usage is settled as for any request: tokens once, with the model the run named; credits unknown for both providers.
+
+**Limits.**
+
+- The events of `codex exec` do not name the model on every version. When they do, another model than the reserved one is not a success (the ledger refuses its usage and the task is held); when they do not, the identity rests on the command line (`-m`), and `job.json` says so.
+- The command line of Codex is checked against the help of the installed CLI (0.163.0-alpha.9) and its feature list; no Codex job was run for this checkpoint, so the shape of its events is taken from the documented one and from a stand-in.
+- A `build` on Codex has shell inside its sandbox; the GLM builder has none. That is the one permission the switch narrows rather than keeps.
+- The model a gateway or an account served behind a name is not observable here.
+
+Tests: `sh adws/engine/test.sh` (the reading of the quota in every case that can be told apart, the clock at its boundaries, the command line of Codex, whether a turn stands) and `bun test test/unit/adw-auto-route.test.ts` (16 cases through the dispatch of the task controls with a stand-in for Codex and a stand-in for GLM: no model is called).
 
 ## Not in phases 1 and 2
 

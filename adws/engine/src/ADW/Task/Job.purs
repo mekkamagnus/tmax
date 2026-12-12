@@ -1,0 +1,140 @@
+-- ADW.Task.Job — a job of a model that actually goes: the opt-in Codex-first command
+-- (RFC-056, checkpoint 3b: when the quota of Codex is used up, the job goes to GLM).
+--
+--   task job --id <id> --request <id> --route codex-first|glm-auto --role build|review
+--            --prompt <file> --out <new folder> --cwd <folder>  (and the five flags of a delegation)
+--
+-- The order never changes:
+--   1. a request the ledger KNOWS is never selected again: its job and its budget are
+--      what they were reserved as, whatever the quota or the clock says now. In the shadow
+--      it is only reported: nothing settles, nothing is written, nothing is launched. Out
+--      of the shadow, dispatch reports it, waits for it, or reconciles it: never a second
+--      launch.
+--   2. a new job: where it goes is decided BEFORE the reservation (ADW.Route), at a
+--      moment sampled AFTER the quota was read, so that the ledger names the real provider
+--      and model and keeps the reason in the note of the reservation.
+--   3. the reservation, the launch, the receipt and the settlement are those of `dispatch`.
+-- A role the job does not support, or a quota that cannot be read, refuses the job under
+-- NO provider: it fails closed. In the shadow of a new job the route is decided (a
+-- codex-first shadow reads the quota), and nothing is written and nothing is started.
+module ADW.Task.Job
+  ( Args
+  , job
+  ) where
+
+import Prelude
+
+import Data.Array ((:))
+import Data.Either (Either(..))
+import Data.Maybe (Maybe(..))
+import Data.String.Common (joinWith)
+import Effect (Effect)
+import Effect.Class.Console (error, log)
+import Node.Process (setExitCode)
+
+import ADW.Host (askServer, nowMs)
+import ADW.Route (Role(..), Route(..), Selection, choose, hello, replyIds, rest, roleOf, routeOf, sandboxOf)
+import ADW.Task.Decide (Request)
+import ADW.Task.Ledger (findAttempt)
+import ADW.Task.Run (Ctx, dispatch, readLedger, refused)
+
+type Args =
+  { route :: String
+  , role :: String
+  , prompt :: String
+  , out :: String
+  , cwd :: String
+  , deadlineMs :: Int
+  , quotaDeadlineMs :: Int
+  , nowMs :: Number -- the moment of the decision, in milliseconds (a number: an Int could not hold it); below 0: the clock of this machine
+  , codex :: String -- the executable that is Codex (`codex`, or one file: the tests)
+  , glm :: String -- the executable that is the Claude CLI for GLM (`claude`, or one file)
+  }
+
+-- The arguments are checked before anything is read or written.
+check :: Args -> Either String { route :: Route, role :: Role }
+check a = do
+  route <- routeOf a.route
+  role <- roleOf a.role
+  if a.prompt == "" || a.out == "" || a.cwd == "" then Left "no --prompt <file>, --out <new folder> and --cwd <folder>" else Right { route, role }
+
+job :: Ctx -> Request -> Args -> Boolean -> Effect Unit
+job ctx request a shadow = case check a of
+  Left why -> do
+    error ("adw-task: " <> why)
+    setExitCode 2
+  Right ok
+    | request.id == "" -> do
+        error "adw-task: no --request <id>"
+        setExitCode 2
+    | otherwise -> do
+        tE <- readLedger ctx
+        case tE of
+          Left why -> finish ((refused 2 why) { said = [ "adw-task: the ledger cannot be read: " <> why ] })
+          Right t -> case findAttempt t request.id of
+            -- The ledger knows this request (and did not merely deny it): no new selection.
+            Just known
+              | known.state /= "denied" ->
+                  let
+                    saidLine =
+                      "the request `" <> request.id <> "` is in the ledger already (" <> known.state <> ", " <> known.provider <> "/"
+                        <> known.model <> "): where a job goes is decided for a NEW job only; nothing is selected again"
+                  in
+                    if shadow then
+                      finish
+                        { code: 0
+                        , launches: 0
+                        , kind: "shadow"
+                        , said: [ saidLine, "nothing was written and nothing was started" ]
+                        }
+                    else do
+                      out <- dispatch ctx request { provider = known.provider, model = known.model } false []
+                      finish out { said = saidLine : out.said }
+            _ -> start ok
+  where
+  finish r = do
+    log (joinWith "\n" r.said)
+    setExitCode r.code
+
+  -- The moment of the decision. Given (`--now-ms`, for the tests), or the clock of this
+  -- machine, read WHEN the decision is made: after the quota, never before it.
+  clock = if a.nowMs >= 0.0 then pure a.nowMs else nowMs
+
+  -- Read the quota when the route needs it (it is given to the continuation), then decide.
+  start ok = case ok.route of
+    GlmAuto -> do
+      now <- clock
+      decided ok (choose GlmAuto now Nothing)
+    CodexFirst ->
+      askServer a.codex [ "app-server" ] hello rest replyIds a.quotaDeadlineMs \probe -> do
+        now <- clock
+        decided ok (choose CodexFirst now (Just probe))
+
+  decided ok selectionE = case selectionE of
+    Left why -> finish ((refused 2 why) { said = [ why, "nothing was written and nothing was launched" ] })
+    Right selection -> do
+      let
+        r =
+          request
+            { kind = "delegate"
+            , role = roleName ok.role
+            , provider = selection.provider
+            , model = selection.model
+            , note = selection.why
+            }
+
+        command = stageCommand ctx a ok.role selection
+
+      out <- dispatch ctx r shadow command
+      finish out { said = selection.why : out.said }
+
+-- The command of the request: the stage of the provider selected, with the model reserved.
+stageCommand :: Ctx -> Args -> Role -> Selection -> Array String
+stageCommand ctx a role selection =
+  [ ctx.exec, ctx.script, selection.provider, "--prompt", a.prompt, "--out", a.out, "--cwd", a.cwd, "--model", selection.model ]
+    <> [ "--deadline-ms", show a.deadlineMs ]
+    <> (if selection.provider == "glm" then [ "--provider", a.glm ] <> (if role == Review then [ "--review" ] else []) else [ "--sandbox", sandboxOf role, "--provider", a.codex ])
+
+roleName :: Role -> String
+roleName Build = "build"
+roleName Review = "review"

@@ -10,6 +10,9 @@
 import { appendFileSync, fstatSync } from "node:fs";
 
 const scenario = process.env.FAKE_CLAUDE_SCENARIO ?? "ok";
+// The model the answer names: `glm-fake`, or the one FAKE_CLAUDE_REPORTS gives (the tests of
+// the route of a job reserve `glm-5.4` or `glm-5.3-flash`).
+const reported = process.env.FAKE_CLAUDE_REPORTS ?? "glm-fake";
 const input = await Bun.stdin.text();
 
 if (process.env.FAKE_CLAUDE_ECHO) {
@@ -45,7 +48,7 @@ const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_i
 
 switch (scenario) {
   case "ok":
-    console.log(answer({ total_cost_usd: 0.0123, usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.0123) } }));
+    console.log(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUse(reported, 0.0123) } }));
     break;
   case "other-model":
     console.log(answer({ total_cost_usd: 0.0123, usage, modelUsage: { "glm-other": modelUse("glm-other", 0.0123) } }));
