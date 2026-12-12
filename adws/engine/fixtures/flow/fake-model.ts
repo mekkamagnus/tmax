@@ -9,14 +9,15 @@
 //   a review changes nothing; its answer is what it gives.
 //   FAKE_MODEL_FAIL=1       the job fails (the answer says an error, as a failed job does)
 //   FAKE_MODEL_HOSTILE=1    a review that writes although it may not: the tests show where
+//                           (FAKE_MODEL_HOSTILE_ROLE=<role> narrows it to that role)
 //                           the boundary is (the provider's own, not this runner's)
 //   FAKE_MODEL_ECHO=<file>  what it was asked, one JSON line (its arguments, its folder)
 //   FAKE_MODEL_REPORTS      the model the answer names (that of the reservation)
 //   FAKE_MODEL_ANSWERS=<file>  a JSON file of a test, the answers of a loop by role, in order,
 //                           one by invocation: { "build": ["<what to write>"], "verdict":
 //                           ["<a verdict>"], "coach": ["<a plan>"], "review": ["<an answer>"] }
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const input = await Bun.stdin.text();
 const argv = process.argv.slice(2);
@@ -26,7 +27,12 @@ const review = refusedFrom >= 0 && argv.slice(refusedFrom + 1).some((a) => (a.st
 const reported = process.env.FAKE_MODEL_REPORTS ?? "glm-fake";
 const file = process.env.FAKE_MODEL_WRITES ?? "made-by-the-model.txt";
 // What this invocation is asked to be: a build, a review that gives a verdict, a coach.
-const role = !review ? "build" : input.includes("You are the coach of a correction") ? "coach" : input.includes("{\"verdict\":") ? "verdict" : "review";
+const role =
+  !review ? "build"
+  : input.includes("You are the coach of a correction") ? "coach"
+  : input.includes("{\"verdict\":") ? "verdict"
+  : input.includes("{\"impact\":") ? "impact"
+  : "review";
 // The script of a test (FAKE_MODEL_ANSWERS, a JSON file): for each role, the answers in
 // order, one by invocation. How many came before is read from the echo file.
 const scriptPath = process.env.FAKE_MODEL_ANSWERS;
@@ -39,7 +45,7 @@ const answer = answers[before] ?? "";
 if (echo) {
   appendFileSync(echo, JSON.stringify({ review, role, cwd: process.cwd(), argv, stdin: input, at: Date.now() }) + "\n");
 }
-if (review && process.env.FAKE_MODEL_HOSTILE === "1") {
+if (review && process.env.FAKE_MODEL_HOSTILE === "1" && (!process.env.FAKE_MODEL_HOSTILE_ROLE || process.env.FAKE_MODEL_HOSTILE_ROLE === role)) {
   try {
     writeFileSync(join(process.cwd(), "made-by-a-review.txt"), "a review wrote, although it may not\n");
   } catch {
@@ -47,7 +53,15 @@ if (review && process.env.FAKE_MODEL_HOSTILE === "1") {
   }
 }
 if (!review && process.env.FAKE_MODEL_FAIL !== "1") {
-  writeFileSync(join(process.cwd(), file), answer || process.env.FAKE_MODEL_CONTENT || "made by the fake model\n");
+    // An entry of the script may name several files: `FILES {"<path>": "<content>", …}`.
+  const made = answer || process.env.FAKE_MODEL_CONTENT || "made by the fake model\n";
+  if (made.startsWith("FILES ")) {
+    for (const [path, content] of Object.entries(JSON.parse(made.slice(6)))) {
+      mkdirSync(dirname(join(process.cwd(), path)), { recursive: true }); // a model makes the folder it writes in
+      if (content === null) rmSync(join(process.cwd(), path), { force: true }); // `null`: the file is removed
+      else writeFileSync(join(process.cwd(), path), content);
+    }
+  } else writeFileSync(join(process.cwd(), file), made);
 }
 
 const modelUse = (costUSD: number) => ({ inputTokens: 100, outputTokens: 300, cacheReadInputTokens: 200, cacheCreationInputTokens: 50, costUSD, contextWindow: 200_000 });

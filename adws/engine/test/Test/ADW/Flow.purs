@@ -33,7 +33,7 @@ base = "0123456789abcdef0123456789abcdef01234567"
 verifyCheck :: Check
 verifyCheck = { name: "verify", argv: [ "bun", "test", "a.test.ts" ] }
 
-given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, criteria :: Array String }
+given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String }
 given =
   { recipe: "bugfix"
   , request: "the count is one short"
@@ -47,6 +47,7 @@ given =
   , glm: "claude"
   , graded: false
   , criteria: []
+  , docs: false
   }
 
 -- Whether a refusal says a part of what it should.
@@ -76,7 +77,7 @@ denied seq request = blank { seq = seq, kind = "denied", request = request, rule
 -- Records that cannot stand fail the test.
 states :: Recipe -> Array Line -> Effect (Array { name :: String, state :: String, attempts :: Int, request :: String })
 states r records = case foldLines (opened <> records) of
-  Right t -> pure (map (\s -> { name: s.name, state: s.state, attempts: s.attempts, request: s.request }) (plan r t "").steps)
+  Right t -> pure (map (\s -> { name: s.name, state: s.state, attempts: s.attempts, request: s.request }) (plan r t { loop: "", docs: "" }).steps)
   Left why -> throwException (error ("the records cannot stand: " <> why))
 
 -- The request of the first step that did not end well ("" when every step did).

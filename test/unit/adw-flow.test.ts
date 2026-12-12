@@ -845,6 +845,170 @@ describe("adw flow, graded: the corrections the pilot of #402 asked for", () => 
   });
 });
 
+// -- -- the documentation of what the run changed, after the acceptance (RFC-056; checkpoint 8)
+
+const ADR = "docs/adrs/ADR-0001-count-starts-at-one.md";
+const MANUAL = "docs/manual/count.md";
+/** An impact of the stand-in: two documents and an ADR proposed, or none. */
+const IMPACT = (documents: { path: string; change: string }[], adr = false): string =>
+  JSON.stringify({ impact: { documents, adr: { proposed: adr, title: adr ? "the count starts at one" : "", because: adr ? "a reader has to know" : "" }, because: documents.length ? "the manual is wrong" : "nothing a reader meets changed" } });
+/** What the writing job of the stand-in makes: the manual, the ADR, and (when `code` is named) a file that is not a document. */
+const WRITES = (extra: Record<string, string> = {}): string => "FILES " + JSON.stringify({ [MANUAL]: "# the count\n\nThe count starts at one.\n", [ADR]: "---\nstatus: proposed\n---\n\n# the count starts at one\n", ...extra });
+const DOCS = GRADED.concat(["--docs", "--check-docs", `test -f ${MANUAL}`]);
+const docsJournal = (b: Box): Record<string, any>[] => lines(join(runDir(b), "docs.jsonl")).map((l) => JSON.parse(l));
+const docsOf = (b: Box): Record<string, any> => statusJson(b).docs;
+/** The candidate the loop verified, as its journal holds it. */
+const verifiedOf = (b: Box): string => need(journal(b).find((e) => e.kind === "final"), "the final event").candidate;
+
+describe("adw flow, docs: the documentation of what the run changed", () => {
+  test("after the verified candidate: an impact, the documentation, and its own validation; the verified tree is kept and only documents differ", 60000, () => {
+    const s = source();
+    script(s, { build: ["version one\n", WRITES()], verdict: [V(9, "")], impact: [IMPACT([{ path: MANUAL, change: "say one" }, { path: ADR, change: "a new ADR" }], true)] });
+    const { box: b, r } = startWith(s, DOCS);
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("the documentation of the run")]);
+    expect(r.all).toContain("is VERIFIED (verified): the documentation was written, changed no code, and passed its validation");
+    const j = docsJournal(b);
+    expect(j.map((e) => e.kind)).toEqual(["begin", "impact", "docs", "checked"]);
+    expect([j[0].candidate, j[1].candidate, j[3].exitCode]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/), 0]);
+    // The verified candidate is the one the loop accepted: the tree the step begins from and reads the impact from.
+    const verified = need(journal(b).find((e) => e.kind === "final"), "the final event").candidate;
+    expect([j[0].candidate, j[1].candidate]).toEqual([verified, verified]);
+    // The tree with its documentation is another, and only the documents named and the new ADR differ.
+    expect(j[2].candidate !== verified).toBe(true);
+    const changed = git(b.wt, ["diff", "--name-status", "--no-renames", verified, j[2].candidate]).split("\n").filter((x) => x !== "").sort();
+    expect(changed.map((l) => l.split("\t")[1]).sort()).toEqual([ADR, MANUAL].sort());
+    expect(changed.map((l) => l.split("\t")[0])).toEqual(["A", "A"]); // both are additions
+    // Every request is one reservation: the three of the step, the check once.
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1", "impact.1", "write.1", "docs.1"]);
+    expect(roles(b)).toEqual(["build", "verdict", "impact", "build"]);
+    expect(String(asked(b)[2]?.stdin)).toContain("## The shape of your answer"); // the impact is asked for a shape
+    expect(String(asked(b)[3]?.stdin)).toContain("- `" + MANUAL + "`: say one"); // the writing job gets the impact
+    // The ADR the job made carries the workspace: a build stamps what it makes.
+    expect(text(join(b.wt, ADR))).toContain(`adw_id: ${b.ws}`);
+    expect(text(join(b.wt, MANUAL))).toContain("starts at one");
+    expect(docsOf(b)).toMatchObject({ state: "verified", next: "nothing: the documentation is over", documents: [MANUAL, ADR], adrProposed: true, candidateBefore: verified, candidateWithDocs: j[2].candidate, rule: "verified" });
+    expect(statusJson(b).steps.map((x: Record<string, any>) => [x.name, x.kind, x.state])).toEqual([["patch", "model", "ok"], ["loop", "loop", "ok"], ["document", "docs", "ok"]]);
+    expect(cmd(["flow", "status", ...withRun(b, [])], FAKE_ENV).out).toContain("the documentation: VERIFIED (verified)");
+    canonical(committed(b));
+    expect(cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b)).code).toBe(0);
+    expect(reserved(b).length).toBe(7); // nothing more, the validation once
+  });
+
+  test("no impact: the step is over after the impact, and says so; nothing is written", 60000, () => {
+    const s = source();
+    script(s, { build: ["version one\n"], verdict: [V(9, "")], impact: [IMPACT([])] });
+    const { box: b, r } = startWith(s, DOCS);
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is NO IMPACT (no-impact): nothing a user or a maintainer reads is touched by the change")]);
+    expect(r.all).toContain("is DONE: 3 of 3 steps");
+    expect(docsJournal(b).map((e) => [e.kind, e.candidate])).toEqual([["begin", verifiedOf(b)], ["impact", verifiedOf(b)]]); // the end is computed from the impact; the reader changed nothing, and was guarded
+    expect(docsOf(b)).toMatchObject({ state: "none", documents: [], adrProposed: false, rule: "no-impact" });
+    expect(roles(b)).toEqual(["build", "verdict", "impact"]);
+  });
+
+  test("a documentation job that changes something that is not a document blocks the step: the verified candidate is kept and nothing is validated", 60000, () => {
+    const s = source();
+    script(s, { build: ["version one\n", "FILES " + JSON.stringify({ [MANUAL]: "one\n", "count.c": "int n = 1;\n" })], verdict: [V(9, "")], impact: [IMPACT([{ path: MANUAL, change: "say one" }])] }); // the manual, and code beside it
+    const { box: b, r } = startWith(s, DOCS);
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("BLOCKED (docs-overreach)")]);
+    expect(r.all).toContain("what changed is not only the documents named and a new ADR: count.c");
+    expect(docsJournal(b).slice(1).map((e) => [e.kind, e.rule, e.why])).toEqual([["impact", "", ""], ["over", "docs-overreach", "what changed is not only the documents named and a new ADR: count.c. The verified candidate is kept"]]); // an end the driver found is written as the event `over`
+    expect(reserved(b)).not.toContain("docs.1"); // the validation did not run
+    expect(docsOf(b)).toMatchObject({ state: "blocked", rule: "docs-overreach" });
+    expect(journal(b).find((e) => e.kind === "final")).toMatchObject({ candidate: docsJournal(b)[0].candidate }); // the verified tree is what it was
+    expect(cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b)).all).toContain("not opened again by `--retry`");
+  });
+
+  test("a validation that fails ends the step as failed, once; an impact that does not stand is refused", 60000, () => {
+    const s = source();
+    script(s, { build: ["version one\n", "FILES " + JSON.stringify({ [MANUAL]: "one\n" })], verdict: [V(9, "")], impact: [IMPACT([{ path: MANUAL, change: "say one" }])] }); // the manual only: no ADR is proposed
+    const { box: b, r } = startWith(s, swapped(DOCS, DOCS.indexOf("--check-docs") + 1, 1, "false"));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (docs-check-failed): the validation of the documentation failed")]);
+    expect(docsJournal(b).map((e) => [e.kind, e.exitCode])).toEqual([["begin", 0], ["impact", 0], ["docs", 0], ["checked", 1]]); // the end is computed from the last
+    expect(docsOf(b)).toMatchObject({ state: "failed", rule: "docs-check-failed" });
+    expect(cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b)).code).toBe(1);
+    expect(reserved(b).filter((x) => x === "docs.1")).toEqual(["docs.1"]); // not run again
+    // An impact that names a path that is not a document: refused, and no documentation is written.
+    const t = source();
+    script(t, { build: ["version one\n"], verdict: [V(9, "")], impact: [IMPACT([{ path: "src/count.ts", change: "code, not a document" }])] });
+    const c = startWith(t, DOCS);
+    expect([c.r.code, c.r.all]).toEqual([1, expect.stringContaining("BLOCKED (impact-invalid)")]);
+    expect(c.r.all).toContain("not a path of documentation in the repository: src/count.ts");
+    expect(roles(c.box)).toEqual(["build", "verdict", "impact"]);
+  });
+
+  test("the guards of the review: what the writing job may change and what it must change", 120000, () => {
+    // Each case: what the job writes (`null` removes a file), what the impact named, whether an ADR was proposed, and how the step ends.
+    type Job = { name: string; writes: Record<string, string | null>; named: { path: string; change: string }[]; adr: boolean; rule: string; why: string; manualExists?: boolean };
+    const jobs: Job[] = [
+      { name: "writes nothing", writes: {}, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-missing", why: "nothing changed: the documents named did not change" },
+      { name: "leaves the ADR it proposed unwritten", writes: { [MANUAL]: "one\n" }, named: [{ path: MANUAL, change: "say one" }, { path: ADR, change: "a new ADR" }], adr: true, rule: "docs-missing", why: "documents the impact named that did not change: " + ADR },
+      { name: "changes a document the impact did not name", writes: { [MANUAL]: "one\n", "docs/README.md": "changed\n" }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: docs/README.md" },
+      { name: "writes an ADR when none was proposed", writes: { [MANUAL]: "one\n", [ADR]: "a\n" }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: " + ADR },
+      { name: "changes code beside the documents", writes: { [MANUAL]: "one\n", "count.c": "int n = 1;\n" }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: count.c" },
+      { name: "moves code into docs (a rename is read as a deletion and an addition)", writes: { [MANUAL]: "int n = 0;\n", "count.c": null }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: count.c" },
+      { name: "deletes the document it named", writes: { [MANUAL]: null }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: " + MANUAL, manualExists: true },
+    ];
+    for (const job of jobs) {
+      const s = source();
+      if (job.manualExists) {
+        // The manual is in the source; the job removes it.
+        mkdirSync(join(s.src, "docs/manual"), { recursive: true });
+        writeFileSync(join(s.src, MANUAL), "old\n");
+        git(s.src, ["add", "-A"]);
+        git(s.src, ["commit", "-q", "-m", "the manual exists"]);
+      }
+      script(s, { build: ["version one\n", "FILES " + JSON.stringify(job.writes)], verdict: [V(9, "")], impact: [IMPACT(job.named, job.adr)] });
+      const { box: b, r } = startWith(s, DOCS);
+      expect([job.name, r.code, r.all]).toEqual([job.name, 1, expect.stringContaining("BLOCKED (" + job.rule + ")")]);
+      expect(r.all).toContain(job.why);
+      expect([job.name, docsJournal(b).at(-1)]).toEqual([job.name, expect.objectContaining({ kind: "over", state: "blocked", rule: job.rule })]);
+      expect([job.name, reserved(b).includes("docs.1")]).toEqual([job.name, false]); // nothing was validated
+    }
+  });
+
+  test("the reader of the impact is read-only, with or without an impact: a tree that changed under it blocks the step", 60000, () => {
+    for (const [name, named] of [["with an impact", [{ path: MANUAL, change: "say one" }]], ["with no impact", []]] as const) {
+      const s = source();
+      script(s, { build: ["version one\n"], verdict: [V(9, "")], impact: [IMPACT([...named], false)] });
+      const { box: b, r } = startWith(s, DOCS, { FAKE_MODEL_HOSTILE: "1", FAKE_MODEL_HOSTILE_ROLE: "impact" });
+      expect([name, r.code, r.all]).toEqual([name, 1, expect.stringContaining("BLOCKED (candidate-changed)")]);
+      expect(r.all).toContain("the worktree changed while the impact was read");
+      expect(docsJournal(b).map((e) => e.kind)).toEqual(["begin", "over"]); // the impact is not recorded: it was read from a tree that did not stay
+      expect(roles(b)).toEqual(["build", "verdict", "impact"]);
+    }
+  });
+
+  test("a validation that settled and a worktree that changed before its result was taken: no stale success; and a tree that changed after the verification is not documented", 60000, () => {
+    const s = source();
+    script(s, { build: ["version one\n", "FILES " + JSON.stringify({ [MANUAL]: "one\n" })], verdict: [V(9, "")], impact: [IMPACT([{ path: MANUAL, change: "say one" }])] });
+    const { box: b, r } = startWith(s, DOCS, { ADW_TEST_STOP_BEFORE: "checked" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK before `checked`");
+    writeFileSync(join(b.wt, "docs/manual/other.md"), "changed after the documentation was written\n");
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed): the worktree changed under the documentation step")]);
+    expect([again.all.includes("is VERIFIED (verified): the documentation"), docsOf(b)]).toEqual([false, { state: "blocked", next: expect.any(String), documents: [MANUAL], adrProposed: false, candidateBefore: expect.any(String), candidateWithDocs: expect.any(String), rule: "candidate-changed" }]);
+    // The documentation begins from the tree that was verified: one that changed before the step is refused before anything is asked.
+    const t = source();
+    script(t, { build: ["version one\n"], verdict: [V(9, "")], impact: [IMPACT([])] });
+    const c = startWith(t, DOCS, { ADW_TEST_STOP_AFTER: "final" });
+    expect(c.r.all).toContain("STOPPED BY THE TEST HOOK after `final`");
+    writeFileSync(join(c.box.wt, "made-by-hand.txt"), "changed after the verification\n");
+    const late = cmd(["flow", "resume", ...withRun(c.box, [])], gradedEnv(c.box));
+    expect([late.code, late.all]).toEqual([1, expect.stringContaining("the worktree is not the candidate that was verified")]);
+    expect(roles(c.box)).toEqual(["build", "verdict"]); // the impact was not even asked
+  });
+
+  test("--docs needs its validation; the preview shows the step and says what it lacks", 60000, () => {
+    const none = cmd(["flow", "preview", "--graded", "--docs", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--check-final", "true", "--criterion", "C1: one"]);
+    expect([none.code, none.out]).toEqual([1, expect.stringContaining("not given: --check-docs")]);
+    expect(none.out).toContain("3. document: the documentation of what the run changed");
+    const s = source();
+    const refused = cmd(started(s, swapped(DOCS, DOCS.indexOf("--check-docs"), 2)), FAKE_ENV, ["0f0e0d0c", "aaaaaaaa"]);
+    expect([refused.code, refused.err]).toEqual([2, expect.stringContaining("a run with --docs validates its documentation")]);
+    expect(existsSync(`${s.src}.adw-aaaaaaaa`)).toBe(false);
+  });
+});
+
 /** The permissions of a file, as `ls` writes them. */
 function statMode(path: string): string {
   return spawnSync("stat", ["-f", "%Lp", path]).stdout.toString().trim().padStart(4, "0");

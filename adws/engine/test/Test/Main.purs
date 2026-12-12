@@ -17,6 +17,7 @@ import Test.ADW.Document (cases) as Document
 import Test.ADW.Ledger (cases) as Ledger
 import Test.ADW.Flow (cases) as Flow
 import Test.ADW.Loop (cases) as Loop
+import Test.ADW.Docs (cases) as Docs
 import Test.ADW.Workspace (cases) as Workspace
 import Test.ADW.Issue452 (cases) as Issue452
 import Test.ADW.Recording (cases) as Recording
@@ -25,4 +26,4 @@ import Test.ADW.Rules (cases) as Rules
 import Test.Support (run)
 
 main :: Effect Unit
-main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases <> Document.cases <> Ledger.cases <> Flow.cases <> Loop.cases)
+main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases <> Document.cases <> Ledger.cases <> Flow.cases <> Loop.cases <> Docs.cases)
