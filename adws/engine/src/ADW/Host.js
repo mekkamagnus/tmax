@@ -1,0 +1,90 @@
+// ADW/Host.js — the host primitives of the gate stage (RFC-056, phase 2).
+// Each function does one thing on the file system, the clock, the process table
+// or Bun's spawn. No decision lives here: what runs, when and why is decided in
+// PureScript (ADW.Gate.Plan, ADW.Gate.Run).
+//
+// Shape: a function that PureScript types as `a -> b -> Effect c` is written
+// here as (a) => (b) => () => c: the last call is the effect. It is run when
+// the PureScript code runs it, never before.
+import { spawnSync } from "node:child_process";
+import { dirname } from "node:path";
+import * as fs from "node:fs";
+
+export const nowMs = () => Date.now();
+export const thisPid = () => process.pid;
+// The absolute path of the script that runs: the controller starts the child wrapper with it.
+export const thisScript = () => Bun.main;
+// The Bun that runs this script: the controller starts the child wrapper with that one,
+// not with whatever `bun` is first on a PATH.
+export const thisExec = () => process.execPath;
+export const thisCwd = () => process.cwd();
+
+// A process that ended and was not waited for by its controller is a zombie:
+// the signal-0 probe succeeds on it, and it is gone all the same. `ps` tells the two apart.
+export const pidAlive = (pid) => () => {
+  try {
+    process.kill(pid, 0);
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+  const state = Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)]);
+  if (state.exitCode !== 0) return false;
+  const stat = state.stdout.toString().trim();
+  return stat !== "" && !stat.startsWith("Z");
+};
+
+export const sleepMs = (ms) => () => Bun.sleepSync(ms);
+
+export const pathExists = (path) => () => fs.existsSync(path);
+export const readText = (path) => () => fs.readFileSync(path, "utf8");
+// The names in a folder, sorted; an empty array when the folder is not there.
+export const listDir = (path) => () => (fs.existsSync(path) ? fs.readdirSync(path).sort() : []);
+
+export const appendLine = (path) => (line) => () => {
+  fs.mkdirSync(dirname(path), { recursive: true });
+  fs.appendFileSync(path, line);
+};
+
+// A file replaced whole: written beside its target, then renamed over it.
+export const writeAtomic = (path) => (text) => () => {
+  fs.mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, path);
+};
+
+// The one call that makes a lease exclusive: the file is created only when no
+// file of that name is there (O_EXCL). False when it is there.
+export const createExclusive = (path) => (text) => () => {
+  fs.mkdirSync(dirname(path), { recursive: true });
+  try {
+    const fd = fs.openSync(path, "wx");
+    fs.writeFileSync(fd, text);
+    fs.closeSync(fd);
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+};
+
+// A child that outlives its controller. It is not waited on: its result is
+// read from the receipt it writes.
+export const spawnDetached = (command) => (args) => (cwd) => () => {
+  const child = Bun.spawn({ cmd: [command, ...args], cwd, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  child.unref();
+  return child.pid;
+};
+
+// Runs a command to the end with its output in a log file. The exit code, or
+// -1 when a signal ended it.
+export const runLogged = (logPath) => (command) => (args) => () => {
+  fs.mkdirSync(dirname(logPath), { recursive: true });
+  const fd = fs.openSync(logPath, "a");
+  try {
+    const result = spawnSync(command, args, { stdio: ["ignore", fd, fd] });
+    return result.status ?? -1;
+  } finally {
+    fs.closeSync(fd);
+  }
+};

@@ -4,6 +4,7 @@ package:
     - argonaut-core
     - console
     - effect
+    - node-child-process
     - node-fs
     - node-process
     - prelude
