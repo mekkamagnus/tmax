@@ -38,7 +38,7 @@ module ADW.Flow
 import Prelude
 
 import Data.Argonaut.Core (toArray, toObject)
-import Data.Array (all, elem, filter, find, last, length)
+import Data.Array (all, concatMap, elem, filter, find, last, length)
 import Data.Either (Either(..), note)
 import Data.Foldable (traverse_)
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -375,8 +375,22 @@ plan r t = { steps, current: find (\s -> s.state /= "ok") steps }
 type Before =
   { step :: String
   , attempt :: Int
-  , answer :: String -- the path of the answer, for the owner of the run alone
+  , answer :: String -- the TEXT of the answer, as it is put into the prompt
   }
+
+-- The most of one answer a prompt carries. A model reads the prompt where it cannot read
+-- the folder of the run (a job of GLM reads inside its worktree), so the answer itself
+-- travels in the prompt; an answer longer than this is cut, and the prompt says so.
+answerLimit :: Int
+answerLimit = 20000
+
+-- What of an answer a prompt carries: the whole of it, or its first part with a line that
+-- says the answer was cut.
+carried :: String -> String
+carried text =
+  if Str.length text <= answerLimit then text
+    else
+      Str.take answerLimit text <> "\n\n(the answer is cut here: " <> show (Str.length text) <> " characters in all; the whole of it is kept with the run)"
 
 promptText :: Framing -> Flow -> Recipe -> Step -> Int -> Array Before -> String
 promptText fr fl r s n before = joinWith "\n"
@@ -400,8 +414,17 @@ promptText fr fl r s n before = joinWith "\n"
       <> (if length before == 0 then [ "", "## What came before", "", "Nothing: this is the first step." ]
           else
             [ "", "## What came before", "" ]
-              <> map (\b -> "- `" <> b.step <> "` (attempt " <> show b.attempt <> ") ended well. Its answer, for you alone: `" <> b.answer <> "`. The checkout holds what it changed.")
-                before)
+              <> concatMap
+                ( \b ->
+                    [ "- `" <> b.step <> "` (attempt " <> show b.attempt <> ") ended well. Its answer is below; the checkout holds what it changed."
+                    , ""
+                    , "### The answer of `" <> b.step <> "`"
+                    , ""
+                    , carried b.answer
+                    ]
+                )
+                before
+          )
       <> [ ""
          , "## Rules"
          , ""

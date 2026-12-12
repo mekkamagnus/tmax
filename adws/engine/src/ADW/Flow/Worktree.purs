@@ -5,9 +5,15 @@
 -- made from a pinned commit of the source checkout, on a branch of its own, at a path
 -- that is decided here and never given: a sibling of the source, `<source>.adw-<run>`.
 -- What is recorded of it (worktree.json of the run) is checked again on every resume:
--- the source is where it was, the worktree is where it was recorded and is not a link
--- that took its place, Git registers it in that source on that branch, and it stands on
--- the base it started from. Anything else refuses the run: nothing is dispatched.
+-- the source is where it was and is the root of a checkout, the worktree is where it was
+-- recorded and is not a link that took its place, it belongs to the same repository as
+-- the source, Git registers it on the branch of the run, and it stands on the base it
+-- started from. Anything else refuses the run: nothing is dispatched.
+--
+-- A source may itself be a worktree (a branch checked out beside its repository): its
+-- objects and references are those of the repository, and so are those of the worktree
+-- made from it. The two are compared by the directory Git names (`--git-common-dir` of
+-- each), never by a path built here.
 --
 -- What a worktree SHARES with its source, said as it is: the object database, the
 -- references, and the configuration, hooks and remotes included. The boundary around a
@@ -21,6 +27,8 @@ module ADW.Flow.Worktree
   , encodeWorktree
   , decodeWorktree
   , resolveBase
+  , commonDir
+  , rootOf
   , make
   , verify
   ) where
@@ -99,14 +107,44 @@ resolveBase source given = do
           if isHexOf 40 sha then Right sha else Left ("`" <> given <> "` does not resolve to one commit")
     )
 
+-- The directory the objects and the references of a checkout live in, as Git names it
+-- (`--git-common-dir`): `<repo>/.git` for a repository, and THAT directory again for a
+-- worktree of it, wherever the worktree is. The path is absolute and real.
+commonDir :: String -> Effect (Either String String)
+commonDir root = do
+  r <- gitIn root [ "rev-parse", "--path-format=absolute", "--git-common-dir" ]
+  if r.code /= 0 then pure (Left ("`" <> root <> "` is not a checkout Git reads"))
+  else do
+    real <- realPath (trim r.out)
+    pure (Right real)
+
+-- The root of the checkout a folder belongs to, as a real path: equal to the folder itself
+-- only when the folder IS the root (never a folder inside it).
+rootOf :: String -> Effect (Either String String)
+rootOf root = do
+  r <- gitIn root [ "rev-parse", "--show-toplevel" ]
+  if r.code /= 0 then pure (Left ("`" <> root <> "` is not a checkout Git reads"))
+  else do
+    real <- realPath (trim r.out)
+    pure (Right real)
+
 -- Makes the worktree of a run: a branch of its own at the base, in a folder that is not
--- there yet. A folder that is there is never used: nothing is overwritten.
+-- there yet. A folder that is there is never used: nothing is overwritten. The source must
+-- be the ROOT of a checkout (a repository, or a worktree of one): from a folder inside one,
+-- the worktree would be registered where the record does not look.
 make :: Worktree -> Effect (Either String Worktree)
 make w = do
   there <- pathExists w.path
+  rootE <- rootOf w.source
   if there then
     pure (Left ("the worktree of this run is there already: " <> w.path <> " (a run works in a worktree of its own; nothing is overwritten)"))
-  else do
+  else case rootE of
+    Left why -> pure (Left ("--repo: " <> why))
+    Right root ->
+      if root /= w.source then pure (Left ("--repo: the source " <> w.source <> " is not the root of a checkout (its root is " <> root <> ")"))
+      else add
+  where
+  add = do
     r <- gitIn w.source [ "worktree", "add", "-q", "-b", w.branch, w.path, w.base ]
     if r.code /= 0 then
       pure
@@ -125,14 +163,18 @@ blocksOf text = map (split (Pattern "\n")) (filter (\b -> b /= "") (split (Patte
 
 -- Reads the worktree of a run again and checks it against what was recorded. The run is
 -- refused when anything differs. The host is read first, once; the checks follow in
--- order, and the first that fails is the one said.
+-- order, and the first that fails is the one said. The branch is the one the run's own
+-- ids name (`adw/<workspace>-<run>`): ADW.Flow.CLI refuses a record that names another
+-- before this is called.
 verify :: String -> Worktree -> Effect (Either String Standing)
 verify run w = do
   sourceThere <- pathExists w.source
   pathThere <- pathExists w.path
   sourceReal <- if sourceThere then realPath w.source else pure ""
   pathReal <- if pathThere then realPath w.path else pure ""
-  common <- gitIn w.path [ "rev-parse", "--path-format=absolute", "--git-common-dir" ]
+  sourceRootE <- rootOf w.source
+  commonE <- if pathThere then commonDir w.path else pure (Left "not there")
+  sourceCommonE <- commonDir w.source
   listed <- gitIn w.source [ "worktree", "list", "--porcelain" ]
   onBranch <- gitIn w.path [ "rev-parse", "--abbrev-ref", "HEAD" ]
   headOf <- gitIn w.path [ "rev-parse", "--verify", "--quiet", "HEAD" ]
@@ -144,21 +186,31 @@ verify run w = do
     registered = case find (\b -> elem ("worktree " <> w.path) b) (blocksOf listed.out) of
       Nothing -> false
       Just b -> elem ("branch refs/heads/" <> w.branch) b
-
-    gitDir = trim common.out
   pure
     do
       _ <- if sourceThere then Right unit else Left ("the source checkout " <> w.source <> " is not there any more")
       _ <- if sourceReal == w.source then Right unit else moved "the source checkout" w.source sourceReal
+      -- The source is the root of a checkout, as it was recorded: never a folder inside one.
+      sourceRoot <- sourceRootE
+      _ <-
+        if sourceRoot == w.source then Right unit
+        else Left ("the source checkout " <> w.source <> " is not the root of a checkout any more (its root is " <> sourceRoot <> ")")
       _ <- if pathThere then Right unit else Left ("the worktree of this run is not there: " <> w.path)
       _ <-
         if w.path == destination w.source run then Right unit
         else Left ("the worktree of this run is not where a run's worktree goes (" <> destination w.source run <> "): " <> w.path)
       _ <- if pathReal == w.path then Right unit else moved "the worktree" w.path pathReal
-      _ <- if common.code == 0 then Right unit else Left ("`" <> w.path <> "` is not a Git worktree any more")
+      -- Both are read from Git: a source that is itself a worktree keeps its objects in
+      -- the repository it belongs to, and so does the worktree made from it.
+      common <- commonE
+      sourceCommon <- sourceCommonE
       _ <-
-        if gitDir == w.source <> "/.git" then Right unit
-        else Left ("`" <> w.path <> "` belongs to another repository (" <> gitDir <> "), not to the source " <> w.source)
+        if common == sourceCommon then Right unit
+        else
+          Left
+            ( "`" <> w.path <> "` does not belong to the source " <> w.source <> ": its objects and references are in " <> common
+                <> ", and those of the source in " <> sourceCommon
+            )
       _ <-
         if registered then Right unit
         else

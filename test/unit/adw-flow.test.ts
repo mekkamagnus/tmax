@@ -6,7 +6,7 @@
 // of its checkout, a review changes nothing. No model is called.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -172,7 +172,9 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
     const disallowed = (x: Record<string, any>) => x.argv.slice(x.argv.indexOf("--disallowedTools") + 1).filter((a: string) => !a.startsWith("--"));
     expect([disallowed(q[0]).includes("Edit"), disallowed(q[1]).includes("Edit"), disallowed(q[0]).includes("Bash"), disallowed(q[1]).includes("Write")]).toEqual([true, false, true, true]);
     expect(q[0].stdin).toContain("Nothing: this is the first step.");
-    expect(q[1].stdin).toContain("`research` (attempt 1) ended well. Its answer, for you alone: `");
+    expect(q[1].stdin).toContain("### The answer of `research`\n\nREVIEW-MARKER: 2 findings, both minor"); // the TEXT of the answer is in the prompt: a job may read nothing outside its worktree
+    expect(q[2].stdin).toContain("### The answer of `fix`\n\nBUILD-MARKER: changed made-by-the-model.txt");
+    expect([q[1].stdin.includes("/agents/"), q[1].stdin.includes("/stages/"), q[1].stdin.includes("answer.md")]).toEqual([false, false, false]); // no file of the run is asked of a job: only its worktree
     expect(q[1].stdin).toContain("Change the checkout and commit nothing");
     expect(q[1].stdin).not.toContain("Commit the work."); // what a build with no shell cannot do is not asked of it
     expect(q[1].stdin).toContain("The issue: 402.");
@@ -279,7 +281,7 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
   test("on resume the worktree is read again: missing, replaced, a link in its place, on another branch, off its base, or its source gone, each refuses the run", 60000, () => {
     const scenarios: [string, (b: Box) => void, string][] = [
       ["removed", (b) => { rmSync(b.wt, { recursive: true, force: true }); git(b.src, ["worktree", "prune"]); }, "the worktree of this run is not there"],
-      ["a plain folder in its place", (b) => { rmSync(b.wt, { recursive: true, force: true }); git(b.src, ["worktree", "prune"]); mkdirSync(b.wt); }, "is not a Git worktree any more"],
+      ["a plain folder in its place", (b) => { rmSync(b.wt, { recursive: true, force: true }); git(b.src, ["worktree", "prune"]); mkdirSync(b.wt); }, "is not a checkout Git reads"],
       ["another worktree on another branch", (b) => { rmSync(b.wt, { recursive: true, force: true }); git(b.src, ["worktree", "prune"]); git(b.src, ["worktree", "add", "-q", "-b", "someone-elses", b.wt, b.base]); }, "not registered in"],
       ["a link in its place", (b) => { renameSync(b.wt, `${b.wt}.moved`); symlinkSync(`${b.wt}.moved`, b.wt); }, "A link took its place, or it was moved."],
       ["detached", (b) => git(b.wt, ["checkout", "-q", "--detach"]), "is not registered in"], // a detached worktree is not listed on the branch of the run
@@ -296,6 +298,33 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
       expect([name, r.code, r.err, asked(b).length, readdirSync(ledgerOf(b)).length]).toEqual([name, 2, expect.stringContaining(said), askedBefore, records]);
       expect(r.err).toContain("the worktree of the run does not stand as it was recorded");
     }
+  });
+
+  test("a source that is itself a worktree (a branch checked out beside its repository): the run's worktree belongs to that repository, and a resume verifies it there", () => {
+    const s = source();
+    // The source of the run is a linked worktree of the repository, as a branch of development is.
+    const linked = join(s.folder, "linked");
+    const before = git(s.src, ["status", "--porcelain"]);
+    git(s.src, ["worktree", "add", "-q", "-b", "topic", linked, s.base]);
+    expect(existsSync(join(linked, ".git")) && !statSync(join(linked, ".git")).isDirectory()).toBe(true); // a file: the objects are not under it
+    const { box: b, r } = startWith({ ...s, src: linked }, ["--recipe", "patch", "--input", "make the change", "--calls", "12", "--time-ms", "3600000", "--check-verify", "false"]);
+    expect(r.code).toBe(1); // blocked at its check: the run stands in the middle, where a resume has work
+    expect(b.wt).toBe(`${linked}.adw-aaaaaaaa`);
+    expect(git(b.wt, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("adw/0f0e0d0c-aaaaaaaa");
+    // Registered in the REPOSITORY (the source and the run's worktree are both its worktrees), on the branch of the run.
+    const listed = git(s.src, ["worktree", "list", "--porcelain"]);
+    expect([listed.split("\n\n").length, listed.includes(`worktree ${b.wt.replace("/var/", "/private/var/")}`), listed.includes("branch refs/heads/adw/0f0e0d0c-aaaaaaaa")]).toEqual([3, true, true]);
+    expect(git(s.src, ["branch", "--list"]).includes("adw/0f0e0d0c-aaaaaaaa")).toBe(true);
+    expect(git(s.src, ["status", "--porcelain"])).toBe(before); // the repository's own checkout: as it was
+    expect(git(s.src, ["rev-parse", "HEAD"])).toBe(s.base);
+    // The resume reads the worktree again and goes on: the check is tried once more, and no word says the worktree failed.
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo });
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("is BLOCKED at step 2 of 3: `verify` failed (exit code 1) (verify.2, attempt 2 of 3)")]);
+    expect(again.all).not.toContain("does not stand as it was recorded");
+    // A folder INSIDE a checkout is not a source: from there the worktree would be registered where the record does not look.
+    mkdirSync(join(s.src, "inside"));
+    const inside = cmd(started(s, ["--repo", join(s.src, "inside"), "--recipe", "patch", "--input", "x", "--calls", "6", "--time-ms", "3600000", "--check-verify", "true"]), FAKE_ENV, ["22222222", "cccccccc"]);
+    expect([inside.code, inside.err, existsSync(join(s.folder, "inside.adw-cccccccc"))]).toEqual([2, expect.stringContaining("is not the root of a checkout"), false]);
   });
 
   test("two runs of two workspaces work at once from one source: two worktrees, two branches, and the source as it was", async () => {
