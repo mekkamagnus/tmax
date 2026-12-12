@@ -18,6 +18,8 @@ module ADW.Host
   , makeDirExclusive
   , removeDirWithOnly
   , realPath
+  , listUntracked
+  , listTracked
   , listDir
   , pidAlive
   , sleepMs
@@ -72,6 +74,13 @@ foreign import removeDirWithOnly :: String -> Array String -> Effect Boolean
 
 -- The path with every link and `..` resolved.
 foreign import realPath :: String -> Effect String
+
+-- The files a git repository does not track yet under one folder of it, one a line; the
+-- exit code is git's own (anything but 0: not a repository git can read).
+foreign import listUntracked :: String -> String -> Effect { code :: Int, out :: String }
+
+-- The files a git repository knows under one folder of it (in its index), one a line.
+foreign import listTracked :: String -> String -> Effect { code :: Int, out :: String }
 foreign import listDir :: String -> Effect (Array String)
 foreign import pidAlive :: Int -> Effect Boolean
 foreign import sleepMs :: Int -> Effect Unit

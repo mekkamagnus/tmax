@@ -192,6 +192,21 @@ export const removeDirWithOnly = (path) => (names) => () => {
   return true;
 };
 
+// The files a git repository does not track yet, under one folder of it (how the
+// documents a job of the workflow made are found): `git ls-files --others`. The exit code
+// is git's own: anything but 0 says the folder is not a repository git can read.
+export const listUntracked = (repo) => (folder) => () => {
+  const r = spawnSync("git", ["-C", repo, "ls-files", "--others", "--exclude-standard", "--", folder], { encoding: "utf8" });
+  return { code: r.status ?? 1, out: r.stdout.toString() };
+};
+
+// The files a git repository knows under one folder of it (in its index: staged or
+// committed): `git ls-files`. The exit code is git's own.
+export const listTracked = (repo) => (folder) => () => {
+  const r = spawnSync("git", ["-C", repo, "ls-files", "--", folder], { encoding: "utf8" });
+  return { code: r.status ?? 1, out: r.stdout.toString() };
+};
+
 // The path with every link and `..` of it resolved.
 export const realPath = (path) => () => fs.realpathSync(path);
 

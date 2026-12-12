@@ -6,9 +6,9 @@
 // through ADW_TEST_IDS (the seam of the host for a deterministic id). Every case uses a
 // folder of its own.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const BUNDLE = join(ROOT, "adws", "engine", "bundle", "adw-gate.js");
@@ -90,7 +90,7 @@ const asked = (request: string, question = `who reads the ledger of a task (${re
   "--expect", "the one row that fails is changed", "--stop", "when the row is changed, or the deadline", "--estimate-ms", "60000", "--estimate-tokens", "5000",
 ];
 
-type JobOptions = { route?: string; role?: string; quota?: string; now?: number; glmReports?: string; shadow?: boolean; more?: string[]; question?: string };
+type JobOptions = { route?: string; role?: string; quota?: string; now?: number; glmReports?: string; shadow?: boolean; more?: string[]; question?: string; makes?: string; work?: string; stages?: boolean };
 
 /** A job of a model, asked of the task controls of a run, with the two stand-ins. */
 function job(box: Box, id: string, run: string | null, request: string, o: JobOptions = {}): Run {
@@ -100,8 +100,10 @@ function job(box: Box, id: string, run: string | null, request: string, o: JobOp
       ...asked(request, o.question), "--prompt", PROMPT_FILE, "--cwd", box.cwd, "--now-ms", String(now), "--quota-deadline-ms", "5000", "--deadline-ms", "5000",
       "--codex", FAKE_CODEX, "--glm", FAKE_CLAUDE, ...(o.shadow ? ["--shadow"] : []), ...(o.more ?? [])],
     {
-      FAKE_CODEX_QUOTA: o.quota ?? "ok", FAKE_CODEX_JOB: "ok", FAKE_CODEX_NOW_MS: String(now), FAKE_CODEX_ECHO: box.echo.codex,
+      FAKE_CODEX_QUOTA: o.quota ?? "ok", FAKE_CODEX_JOB: o.work ?? "ok", FAKE_CODEX_NOW_MS: String(now), FAKE_CODEX_ECHO: box.echo.codex,
       FAKE_CLAUDE_SCENARIO: "ok", FAKE_CLAUDE_ECHO: box.echo.claude, FAKE_CLAUDE_REPORTS: o.glmReports ?? "glm-fake",
+      ...(o.makes ? { FAKE_CODEX_MAKES: o.makes } : {}),
+      ...(o.stages ? { FAKE_CODEX_STAGES: "1" } : {}),
     },
   );
 }
@@ -305,7 +307,8 @@ describe("adw ws and run: the workspace, the run and their files", () => {
     // A job of a model: Codex, while its plan has capacity. No folder was given for its private
     // files: they are under the attempt of its stage.
     const j1 = job(box, id, run, "j1");
-    expect([j1.code, j1.all]).toEqual([0, expect.not.stringContaining("adw-")]);
+    expect(j1.code).toBe(0); // its folder is not a git repository: no document is looked for (said)
+    expect(j1.out).toContain("is not a repository git reads (nothing was stamped)");
     const attempt = join(dir, "stages", "build", "attempt-001");
     expect(names(attempt).sort()).toEqual(["attempt.json", "private"]);
     expect(names(join(attempt, "private")).sort()).toEqual(["answer.md", "job.json", "stderr.log", "stdout.jsonl"]);
@@ -317,7 +320,7 @@ describe("adw ws and run: the workspace, the run and their files", () => {
 
     // The same stage, again, in the same run: the next number. The first attempt is not touched.
     const j2 = job(box, id, run, "j2", { route: "glm-auto", glmReports: "glm-5.4", question: "what the review left (j2)" });
-    expect([j2.code, j2.all]).toEqual([0, expect.not.stringContaining("adw-")]);
+    expect(j2.code).toBe(0);
     expect(names(join(dir, "stages", "build")).sort()).toEqual(["attempt-001", "attempt-002"]);
     expect(readFileSync(join(attempt, "private", "job.json"), "utf8")).toBe(firstJob);
     expect(json(join(dir, "stages", "build", "attempt-002", "attempt.json"))).toMatchObject({ attempt: 2, label: "j2" });
@@ -507,5 +510,211 @@ describe("adw ws and run: the workspace, the run and their files", () => {
     expect([report.code, report.all]).toEqual([1, expect.stringContaining("ledger/00000000)")]); // the file is named
     // The gate stage refuses an id a path cannot be made of.
     expect(cmd(["status", "--id", "../../etc", "--agents-dir", box.agents]).all).toContain("is not a name a workspace can have");
+  });
+});
+
+describe("adw ws stamp: the mark of a workspace on a document", () => {
+  const git = (repo: string, args: string[]) =>
+    Bun.spawnSync(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
+
+  /** A folder of its own that is a git repository: where a job of the workflow works. */
+  function repository(): Box {
+    const box = sandbox();
+    const made = git(box.cwd, ["init", "-q"]);
+    if (made.exitCode !== 0) throw new Error(`git init did not work: ${made.stderr.toString()}`);
+    return box;
+  }
+
+  const put = (box: Box, path: string, text: string) => {
+    mkdirSync(dirname(join(box.cwd, path)), { recursive: true });
+    writeFileSync(join(box.cwd, path), text);
+  };
+  const got = (box: Box, path: string) => readFileSync(join(box.cwd, path), "utf8");
+  const stamp = (box: Box, id: string, path: string, more: string[] = []) => cmd(["ws", "stamp", "--agents-dir", box.agents, "--id", id, "--path", path, "--repo", box.cwd, ...more]);
+  const artifacts = (box: Box, id: string) => json(join(box.agents, id, "relationships.json")).artifacts as Array<Record<string, any>>;
+  /** The first of a list: when there is none, the case fails and says so. */
+  const firstOf = <T>(xs: T[] | undefined, what: string): T => {
+    if (!xs || xs.length === 0) throw new Error(`no ${what} to read`);
+    return xs[0] as T;
+  };
+  const lines = (xs: string[]) => xs.join("\n") + "\n";
+
+  const RFC = "docs/rfcs/RFC-056-purescript-adw.md";
+  const withYaml = lines(["---", "number: 56", "title: \"RFC-056: the PureScript runner\"", "estimate: 1.5", "owner: 'someone'", "---", "# RFC-056", "", "The goal of it."]);
+
+  test("a document made outside the runner: stamped once; its number, its title and its text stay as they are; it is an artifact of the workspace", () => {
+    const box = sandbox();
+    const id = idOf(newWorkspace(box, "the RFC", [], ["1a2b3c4d"]));
+    put(box, RFC, withYaml);
+    const first = stamp(box, id, RFC, ["--issue", "412"]);
+    const originLine = "stamped " + RFC + " (rfc): this workspace is its origin (`adw_id: " + id + "`)";
+    expect([first.code, first.out]).toEqual([0, expect.stringContaining(originLine)]);
+    expect(first.out).toContain("ADW-ID: " + id);
+    expect(got(box, RFC)).toBe(lines(["---", `adw_id: ${id}`, "number: 56", "title: \"RFC-056: the PureScript runner\"", "estimate: 1.5", "owner: 'someone'", "---", "# RFC-056", "", "The goal of it."]));
+    // Again: nothing to add, and the file is the same.
+    const again = stamp(box, id, RFC);
+    expect([again.code, again.out]).toEqual([0, expect.stringContaining(`already marked, nothing to add: ${RFC}`)]);
+    expect(got(box, RFC)).toBe(lines(["---", `adw_id: ${id}`, "number: 56", "title: \"RFC-056: the PureScript runner\"", "estimate: 1.5", "owner: 'someone'", "---", "# RFC-056", "", "The goal of it."]));
+    expect(artifacts(box, id)).toEqual([{ path: RFC, kind: "rfc", origin: true, registeredAt: expect.stringMatching(/Z$/) }]);
+    expect(json(join(box.agents, id, "workspace.json")).issues).toEqual(["412"]); // a known issue, kept with the document
+    expect(cmd(["ws", "show", "--agents-dir", box.agents, "--id", id]).out).toContain(`${RFC} (rfc, made by this workspace)`);
+    // A document with no YAML at its head gets one, and nothing else changes.
+    put(box, "docs/specs/SPEC-777-quota.md", "# Spec\n\nBody\n");
+    expect(stamp(box, id, "docs/specs/SPEC-777-quota.md").code).toBe(0);
+    expect(got(box, "docs/specs/SPEC-777-quota.md")).toBe(`---\nadw_id: ${id}\n---\n# Spec\n\nBody\n`);
+    expect(artifacts(box, id).map((a) => [a.path, a.kind, a.origin])).toEqual([[RFC, "rfc", true], ["docs/specs/SPEC-777-quota.md", "spec", true]]);
+  });
+
+  test("the origin is never reassigned: a document another workspace made keeps it, and this one goes among its related ones; quoted and numeric values stay", () => {
+    const box = sandbox();
+    const one = idOf(newWorkspace(box, "the first", [], ["1a2b3c4d"]));
+    const two = idOf(newWorkspace(box, "the second", [], ["2b3c4d5e"]));
+    put(box, RFC, `---\nadw_id: ${one}\ntitle: T\n---\nBody\n`);
+    const r = stamp(box, two, RFC);
+    expect([r.code, r.out]).toEqual([0, expect.stringContaining("another workspace is its origin: this one is among its `related_adws`")]);
+    expect(got(box, RFC)).toBe(`---\nadw_id: ${one}\nrelated_adws:\n  - ${two}\ntitle: T\n---\nBody\n`);
+    expect(firstOf(artifacts(box, two), "artifact").origin).toBe(false); // a document of the second workspace, which did not make it
+    expect(artifacts(box, one)).toEqual([]); // the first was not told of it: it only made the document
+    // Stamped by its own workspace afterwards: still its own, and both are said.
+    expect(stamp(box, one, RFC).code).toBe(0);
+    expect(got(box, RFC)).toBe(`---\nadw_id: ${one}\nrelated_adws:\n  - ${two}\ntitle: T\n---\nBody\n`);
+    expect(firstOf(artifacts(box, one), "artifact").origin).toBe(true);
+    expect(firstOf(artifacts(box, two), "artifact").origin).toBe(false);
+    // Quoted and numeric origins, and other quoted or numeric values, stay byte for byte.
+    put(box, "docs/adrs/ADR-0001-quoted.md", "---\nadw_id: \"01JZX8DRT2\"\nweight: 07\nratio: 0.5\n---\nB\n");
+    expect(stamp(box, two, "docs/adrs/ADR-0001-quoted.md").code).toBe(0);
+    expect(got(box, "docs/adrs/ADR-0001-quoted.md")).toBe(`---\nadw_id: "01JZX8DRT2"\nrelated_adws:\n  - ${two}\nweight: 07\nratio: 0.5\n---\nB\n`);
+    put(box, "docs/adrs/ADR-0002-numeric.md", "---\nadw_id: 0123456789\n---\nB\n");
+    expect(stamp(box, two, "docs/adrs/ADR-0002-numeric.md").code).toBe(0);
+    expect(got(box, "docs/adrs/ADR-0002-numeric.md")).toBe(`---\nadw_id: 0123456789\nrelated_adws:\n  - ${two}\n---\nB\n`);
+    // A list that is there is only added to.
+    put(box, "docs/adrs/ADR-0003-list.md", `---\nadw_id: ${one}\nrelated_adws: ['33334444']\n---\nB\n`);
+    expect(stamp(box, two, "docs/adrs/ADR-0003-list.md").code).toBe(0);
+    expect(got(box, "docs/adrs/ADR-0003-list.md")).toBe(`---\nadw_id: ${one}\nrelated_adws: ['33334444', ${two}]\n---\nB\n`);
+    // A workspace whose id is all digits is written quoted: YAML would read a bare number.
+    const digits = idOf(newWorkspace(box, "all digits", [], ["12345678"]));
+    put(box, "docs/specs/SPEC-0005-digits.md", "B\n");
+    expect(stamp(box, digits, "docs/specs/SPEC-0005-digits.md").code).toBe(0);
+    expect(got(box, "docs/specs/SPEC-0005-digits.md")).toBe("---\nadw_id: \"12345678\"\n---\nB\n");
+  });
+
+  test("a parent workflow: a spec made in another ADW carries the RFC that drives it among its related workspaces", () => {
+    const box = sandbox();
+    const rfc = idOf(newWorkspace(box, "the RFC", [], ["aaaaaaaa"]));
+    const spec = idOf(newWorkspace(box, "the spec it drives", ["--parent", rfc], ["bbbbbbbb"]));
+    put(box, "docs/specs/SPEC-777-quota.md", "---\ntitle: the spec\n---\nBody\n");
+    const r = stamp(box, spec, "docs/specs/SPEC-777-quota.md");
+    expect([r.code, r.out]).toEqual([0, expect.stringContaining("among its related workspaces: " + rfc)]);
+    expect(got(box, "docs/specs/SPEC-777-quota.md")).toBe(`---\nadw_id: ${spec}\nrelated_adws:\n  - ${rfc}\ntitle: the spec\n---\nBody\n`);
+    expect(json(join(box.agents, spec, "relationships.json"))).toMatchObject({ parents: [rfc], artifacts: [{ path: "docs/specs/SPEC-777-quota.md", origin: true }] });
+    expect(json(join(box.agents, rfc, "relationships.json")).children).toEqual([spec]);
+    // A workflow of the old runner can be the parent: its id goes among the related ones.
+    mkdirSync(join(box.agents, "01JZX8DRT2"));
+    const child = idOf(newWorkspace(box, "the child of an old workflow", ["--parent", "01JZX8DRT2"], ["cccccccc"]));
+    put(box, "docs/bugs/BUG-0009-old-parent.md", "B\n");
+    expect(stamp(box, child, "docs/bugs/BUG-0009-old-parent.md").code).toBe(0);
+    expect(got(box, "docs/bugs/BUG-0009-old-parent.md")).toBe(`---\nadw_id: ${child}\nrelated_adws:\n  - 01JZX8DRT2\n---\nB\n`);
+  });
+
+  test("what is unsafe or cannot be read is refused, and the file is left as it was", () => {
+    const box = sandbox();
+    const id = idOf(newWorkspace(box, "the RFC", [], ["1a2b3c4d"]));
+    const untouched: [string, string][] = [
+      ["docs/rfcs/RFC-0001-open.md", "---\ntitle: never closed\nBody\n"],
+      ["docs/rfcs/RFC-0002-scalar.md", "---\nadw_id: 1a2b3c4d\nrelated_adws: not-a-list\n---\nB\n"],
+      ["docs/rfcs/RFC-0003-origin.md", "---\nadw_id: not-an-id\n---\nB\n"],
+      ["docs/rfcs/RFC-0006-empty-origin.md", "---\nadw_id:\n---\nB\n"],
+      ["docs/rfcs/RFC-0007-twice.md", "---\nadw_id: 1b1b1b1b\nadw_id: 3c3c3c3c\n---\nB\n"],
+      ["docs/rfcs/RFC-0008-related-twice.md", "---\nadw_id: 1b1b1b1b\nrelated_adws: []\nrelated_adws: []\n---\nB\n"],
+      ["docs/rfcs/RFC-0009-related-id.md", "---\nadw_id: 1b1b1b1b\nrelated_adws: [RFC-056]\n---\nB\n"],
+    ];
+    for (const [path, text] of untouched) {
+      put(box, path, text);
+      const r = stamp(box, id, path);
+      expect([path, r.code, r.all]).toEqual([path, 2, expect.stringContaining("nothing is stamped and the file is left as it is")]);
+      expect([path, got(box, path)]).toEqual([path, text]);
+    }
+    // A document with CRLF keeps its ends of lines.
+    const crlf = ["---", "number: 56", "---", "# RFC", "Body", ""].join("\r\n") + "\r\n";
+    put(box, "docs/rfcs/RFC-0010-crlf.md", crlf);
+    expect(stamp(box, id, "docs/rfcs/RFC-0010-crlf.md").code).toBe(0);
+    expect(got(box, "docs/rfcs/RFC-0010-crlf.md")).toBe(["---", `adw_id: ${id}`, "number: 56", "---", "# RFC", "Body", ""].join("\r\n") + "\r\n");
+    expect(stamp(box, id, "docs/rfcs/RFC-0010-crlf.md").out).toContain("already marked, nothing to add");
+    // Paths that are not a document of the repository.
+    put(box, "docs/rfcs/RFC-0004-there.md", "B\n");
+    writeFileSync(join(box.folder, "outside.md"), "B\n"); // beside the repository, not in it
+    symlinkSync(join(box.folder, "outside.md"), join(box.cwd, "docs", "rfcs", "RFC-0005-link.md"));
+    for (const [path, said] of [["../outside.md", "has an empty part, a `.` or a `..` in it"], ["/etc/passwd.md", "is an absolute path"], ["docs/rfcs/RFC-0006-nope.md", "is not a document that is there"], ["docs/rfcs/RFC-0005-link.md", "it leads out of"]] as const) {
+      const r = stamp(box, id, path);
+      expect([path, r.code, r.all]).toEqual([path, 2, expect.stringContaining(said)]);
+    }
+    expect(got(box, "docs/rfcs/RFC-0004-there.md")).toBe("B\n"); // never asked for
+    expect(artifacts(box, id).map((a) => a.path)).toEqual(["docs/rfcs/RFC-0010-crlf.md"]); // the one document stamped in this case, and no other
+    expect(stamp(box, "ffffffff", RFC).code).toBe(1);
+    expect(cmd(["ws", "stamp", "--agents-dir", box.agents, "--id", id]).all).toContain("no --path");
+  });
+
+  test("a build of the workflow stamps only the RFC, ADR, spec, BUG and CHORE documents it made: never one that was there, a review, or a shadow", () => {
+    const box = repository();
+    const { id, run } = workspaceWithRun(box, "the spec of the quota fallback", ["1a2b3c4d"], ["aaaaaaaa"]);
+    opened(box, id, run);
+    // Documents that are there before the job: one the repository knows, one it does not track
+    // yet (unrelated, untracked), and one it does not track that the job itself will change.
+    const oldTracked = "docs/specs/SPEC-001-old.md";
+    const oldUntrackedRfc = "docs/rfcs/RFC-0009-untracked.md";
+    const oldUntrackedSpec = "docs/specs/SPEC-0010-untracked.md";
+    put(box, oldTracked, "---\ntitle: an old spec\n---\nB\n");
+    put(box, oldUntrackedRfc, "---\ntitle: somebody's RFC, not this job's\n---\nB\n");
+    put(box, oldUntrackedSpec, "before\n");
+    git(box.cwd, ["add", oldTracked]);
+    const before = [oldTracked, oldUntrackedRfc].map((path) => [path, got(box, path)] as const);
+    // The job makes two documents and stages one of them, rewrites the untracked spec that was
+    // there, stages it too, and makes files that are not documents of the workflow.
+    const made = "docs/specs/SPEC-9000-quota.md,docs/bugs/BUG-0004-staged.md,docs/notes.md,README.md,docs/specs/draft.md";
+    const j1 = job(box, id, run, "j1", { makes: `${made},${oldUntrackedSpec}`, stages: true });
+    expect([j1.code, j1.all]).toEqual([0, expect.not.stringContaining("NOT stamped")]);
+    expect(j1.out).toContain("stamped docs/specs/SPEC-9000-quota.md (spec)");
+    expect(j1.out).toContain("stamped docs/bugs/BUG-0004-staged.md (bug)"); // staged by the job: found like an untracked one
+    expect(j1.out.split("\n").filter((line) => line.startsWith("stamped "))).toHaveLength(2);
+    for (const [path, text] of before) expect([path, got(box, path)]).toEqual([path, text]); // untouched
+    expect(got(box, oldUntrackedSpec)).not.toContain("adw_id");
+    expect(git(box.cwd, ["ls-files", "--", "docs"]).stdout.toString()).toContain(oldUntrackedSpec); // staged, and still not claimed
+    expect(got(box, "docs/specs/SPEC-9000-quota.md")).toBe(`---\nadw_id: ${id}\n---\n# SPEC-9000-quota.md\n\nThe goal of this document.\n`);
+    expect(got(box, "docs/bugs/BUG-0004-staged.md")).toBe(`---\nadw_id: ${id}\n---\n# BUG-0004-staged.md\n\nThe goal of this document.\n`);
+    for (const notOne of ["docs/notes.md", "README.md", "docs/specs/draft.md"]) expect(got(box, notOne)).not.toContain("adw_id");
+    expect(artifacts(box, id).map((a) => [a.path, a.kind, a.origin])).toEqual([["docs/bugs/BUG-0004-staged.md", "bug", true], ["docs/specs/SPEC-9000-quota.md", "spec", true]]);
+    // A review never stamps: not even a file it should not have made.
+    const review = job(box, id, run, "j2", { role: "review", makes: "docs/adrs/ADR-0001-review.md", question: "a review (j2)" });
+    expect(review.code).toBe(0);
+    expect(existsSync(join(box.cwd, "docs/adrs/ADR-0001-review.md"))).toBe(true); // the file is there…
+    expect(got(box, "docs/adrs/ADR-0001-review.md")).not.toContain("adw_id"); // …and carries no mark
+    expect(review.out).not.toContain("stamped");
+    // A shadow launches nothing: nothing is made and nothing is stamped.
+    const shadow = job(box, id, run, "j3", { shadow: true, makes: "docs/adrs/ADR-0002-shadow.md", question: "a shadow (j3)" });
+    expect(shadow.code).toBe(0);
+    expect(existsSync(join(box.cwd, "docs/adrs/ADR-0002-shadow.md"))).toBe(false);
+    expect(shadow.out).not.toContain("stamped");
+    // A job that made no document says nothing about any.
+    expect(job(box, id, run, "j4", { question: "a job that made nothing (j4)" }).out).not.toContain("stamped");
+    // --no-stamp: nothing is looked at.
+    expect(job(box, id, run, "j5", { question: "no stamping (j5)", makes: "docs/specs/SPEC-0005-no-stamp.md", more: ["--no-stamp"] }).out).not.toContain("stamped");
+    expect(got(box, "docs/specs/SPEC-0005-no-stamp.md")).not.toContain("adw_id");
+    // A job that failed stamps nothing.
+    const failed = job(box, id, run, "j6", { question: "a job that fails (j6)", makes: "docs/specs/SPEC-9001-failed.md", work: "limit" });
+    expect([failed.code, failed.out]).toEqual([1, expect.not.stringContaining("stamped")]);
+    // A job in a task of the old layout never stamps: an id there is not a workspace of the new layout.
+    const legacy = "01JZX8DRT2";
+    mkdirSync(join(box.agents, legacy));
+    expect(opened(box, legacy, null).code).toBe(0);
+    const old = job(box, legacy, null, "j1", { makes: "docs/specs/SPEC-9002-old.md", more: ["--out", join(box.folder, "private-old")] });
+    expect(old.code).toBe(0);
+    expect(got(box, "docs/specs/SPEC-9002-old.md")).not.toContain("adw_id");
+    expect(artifacts(box, id)).toHaveLength(2);
+    // A folder git cannot read: said, and nothing is stamped.
+    const plain = sandbox();
+    const bare = workspaceWithRun(plain, "not a repository", ["3c3c3c3c"], ["dddddddd"]);
+    opened(plain, bare.id, bare.run);
+    const said = job(plain, bare.id, bare.run, "j1", { makes: "docs/specs/SPEC-9003-plain.md" });
+    expect(said.out).toContain("is not a repository git reads (nothing was stamped)");
   });
 });

@@ -133,7 +133,7 @@ valueFlags =
   ]
 
 nameFlags :: Array String
-nameFlags = [ "--new-tool", "--json", "--shadow" ]
+nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp" ]
 
 parse :: Array String -> Either String Parsed
 parse words' = case uncons words' of
@@ -321,6 +321,7 @@ job ctx flags shadow = do
       , nowMs: fromMaybe (-1.0) (Number.fromString (f "now-ms" "" flags))
       , codex: f "codex" "codex" flags
       , glm: f "glm" "claude" flags
+      , stamp: not (on "--no-stamp" flags)
       }
 
     request = (requestOf flags) { kind = "delegate", stage = f "stage" (f "role" "" flags) flags }

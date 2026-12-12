@@ -99,6 +99,7 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `fixtures/quota/` | A stand-in for Codex (one executable and its script): an app server and an `exec`. |
 | `src/ADW/Workspace.purs`, `src/ADW/Workspace/CLI.purs` | The identity of a workspace and of a run, where their files are, and the `ws` commands. |
 | `src/ADW/Run.purs`, `src/ADW/Args.purs` | `run show` from the durable evidence of a run; the arguments of `ws` and `run`. |
+| `src/ADW/Document.purs` | The mark of a workspace on a document: `adw_id`, `related_adws`; what a job made. Pure, but for reading and writing the file. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
@@ -443,6 +444,46 @@ bun $B run show    --id $W --run aaaaaaaa --agents-dir $A [--json]
 `run show` is the human summary and the machine report of one run: the journal, the attempts by stage, the usage, the cost and the private record of each job of a model (counts only). `ws show` is the summary of a workspace.
 
 **Commits.** End the message of a commit made for a workspace with a trailer naming it: `ADW-ID: <workspace id>` (as `ADW-ID: 0f0e0d0c`). The commands print the trailer of the workspace they make.
+
+### Documents of the repository
+
+An RFC, an ADR, a spec (`SPEC`), a `BUG` and a `CHORE` carry, in the YAML at its head, the workflow that made it. The mark is two keys:
+
+```yaml
+---
+adw_id: 0f0e0d0c          # the ORIGIN: the workspace that made the document. Never reassigned.
+related_adws:             # the other workspaces that have to do with it
+  - 01JZX8DRT2            #   (the parents of the one that made it; a workspace that registered it later)
+---
+```
+
+**By a job of the workflow.** Before a **build** of a model in a run starts, every path under `docs/` of its folder that git knows or sees is taken down (`git ls-files`, and the ones it does not track yet). When the build ends well, the RFC, ADR, spec, BUG and CHORE documents under `docs/` that were **not there before** are stamped with the workspace: one the job left untracked, and one it staged alike. Each becomes an artifact of the workspace (`relationships.json`), and the job says so: `stamped docs/specs/SPEC-9000-quota.md (spec)`. A file that was there before is never claimed, changed or not, tracked or not. A **review** never stamps, a **shadow** never launches (so nothing is made), a job that failed stamps nothing, and `--no-stamp` turns it off. The folder of the job has to be a repository git reads; if it is not, the job says so and stamps nothing.
+
+**Outside the runner**, a document is registered by hand:
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents
+bun $B ws stamp --agents-dir $A --id 0f0e0d0c --path docs/specs/SPEC-777-quota.md --repo . [--issue 412]
+bun $B ws show  --agents-dir $A --id 0f0e0d0c        # its documents, with which made them
+```
+
+**What the stamp does, and never does.**
+
+- `adw_id` is written when the document has none. When it has one, that line is never rewritten: a document made by another workspace keeps that origin, and this workspace goes among its `related_adws`. The workspace is still recorded as having to do with the document (an artifact that is not its own).
+- `related_adws` gets the parents of the workspace (an RFC that drives a spec in another ADW: the spec carries the RFC). A list that is there is only added to, in the form it is written (`[a, b]` on one line, or lines of `- a` under the key, in their indentation).
+- To stamp again is to change nothing (the file is not written): what the stamp writes registers again.
+- Nothing else of the document changes: not its number, its filename, any other line of its YAML, its goal or its text, nor the ends of its lines (a document with CRLF keeps them). A quoted value stays quoted; a numeric value stays as written. An id that YAML would read as a number is written quoted (`"12345678"`, `"1234e567"`).
+- **Refused, with the file left as it is:** YAML at the head that is never closed; `adw_id` or `related_adws` said more than once; an `adw_id` with no value, or one that is not the id of a workspace; `related_adws` that is not a list, a list on one line that is never closed, or one naming something that is not the id of a workspace; a path that is absolute, has `..` or `.` in it, is not Markdown, is not there, or is a link leading out of the repository.
+- **Never touched:** a document that was there before the job, tracked or not (a historical one, somebody's untracked draft, or one the job itself edited); anything under `docs/` that is not one of the five kinds; anything outside `docs/` (register it by hand); the files of a task of the old layout (a job there never stamps: its id is not a workspace of the new layout).
+
+**Commits.** End the message of a commit made for a workspace with `ADW-ID: <workspace id>`, the id of its `adw_id`.
+
+**Limits.**
+
+- The YAML at the head is read for what the stamp needs: keys at the first column and lists of scalars. A list under `related_adws` with more than scalars in it is added to only after its last plain item; anything else in the YAML is left as it is, unread.
+- A document made outside `docs/`, or one whose name does not start with one of the five words, is stamped by hand only.
+- A document renamed after it was stamped keeps its `adw_id`; register its new path by hand (`ws stamp` says `already marked` and records the path).
+- `--issue` keeps a known issue on the workspace; a document itself carries no issue list from the stamp.
 
 ## Not in phases 1 and 2
 
