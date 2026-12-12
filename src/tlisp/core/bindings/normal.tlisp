@@ -140,6 +140,9 @@
 (key-bind "h" "(cursor-move-visible -1)" "normal")
 (key-bind "j" "(cursor-move (+ (cursor-line) (vim-count-consume 1)) (cursor-column))" "normal")
 (key-bind "k" "(cursor-move (- (cursor-line) (vim-count-consume 1)) (cursor-column))" "normal")
+;; #453: C-n and C-p are j and k in the normal state, as in Vim.
+(key-bind "C-n" "(cursor-move (+ (cursor-line) (vim-count-consume 1)) (cursor-column))" "normal")
+(key-bind "C-p" "(cursor-move (- (cursor-line) (vim-count-consume 1)) (cursor-column))" "normal")
 (key-bind "l" "(cursor-move-visible 1)" "normal")
 
 (key-bind "Left" "(progn (cursor-move (cursor-line) (cursor-step-column -1)) (cursor-skip-hidden -1))" "normal")

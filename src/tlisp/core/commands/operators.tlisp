@@ -550,7 +550,10 @@ can report \"Unsupported operator\"."
             (vim-operator-begin-find key)
             (if (or (string= key "i") (string= key "a"))
               (vim-operator-begin-text-object key)
-              (vim-operator-apply key))))))))
+              ;; #453: C-n and C-p are the motions j and k, as in Vim.
+              (vim-operator-apply (cond ((string= key "C-n") "j")
+                                        ((string= key "C-p") "k")
+                                        (t key))))))))))
 
 ;; SPEC-044 Phase 2.G — "x register-prefix parser. The next key after " is
 ;; the register letter (a-zA-Z0-9 or " * +); we stash it in
