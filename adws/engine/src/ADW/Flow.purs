@@ -150,7 +150,7 @@ researchStep = read "research" "answer the question from what the repository hol
 
 reviewStep :: Step
 reviewStep = read "review" "review what the run changed"
-  "Review the changes of this run: `git log` and `git diff` from the commit the worktree started at. Read what each changed behaviour depends on: who writes it, who reads it, where it is created and where it ends. Do not change anything. Your final answer is a list of findings, each with the file and line, what is wrong, and why; and a line saying what you did not look at."
+  "Review the changes of this run: `git log` and `git diff` from the commit the worktree started at. Read what each changed behaviour depends on: who writes it, who reads it, where it is created and where it ends. Do not change anything. Your final answer is a list of findings, each with the file and line, what is wrong, and why; and a line saying what you did not look at. Report only what you verified: before you report a finding, read the lines again and make sure they say what you will say they say, and for a behaviour you call broken name the concrete input and the wrong output you observed. Leave out what you did not verify, what is a guess, and matters of taste."
 
 verifyTitle :: String
 verifyTitle = "the checks the operator named"

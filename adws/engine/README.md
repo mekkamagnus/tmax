@@ -592,7 +592,7 @@ bun $B flow resume  --id $W --agents-dir $A --retry
 | `p2-task/ledger/`, `stages/`, `receipts/` | Those of the task controls. **The plan is computed** from the ledger; `flow status` writes nothing. |
 | `agents/ledger/adw-<workspace>-<run>.jsonl` | The committed record (checkpoint 5), written after each step. |
 
-**Exit:** 0 the recipe is done, 1 a step failed (the run is blocked), 2 refused, 3 stopped, 4 a step was denied by the task controls, 6 held. The end of a recipe is what the recipe says and no more: `planning` ends at *planned*, the others at *reviewed*; none is graded and none lands.
+**Exit:** 0 the recipe is done, 1 a step failed (the run is blocked), 2 refused, 3 stopped or paused, 4 a step was denied by the task controls, 6 held. The end of a recipe is what the recipe says and no more: `planning` ends at *planned*, the others at *reviewed*; none is graded and none lands.
 
 **The invocation of the pilot (#402, on the automatic route of GLM).** From the root of a checkout of this branch, with the source as it is committed:
 
@@ -613,7 +613,7 @@ The start prints the workspace, the run and the worktree (`<repo>.adw-<run>`). T
 - Without `--graded` no commit is made by the flow, no candidate is pinned, no verdict is read from a review: the review is a job whose answer is kept, and whether it found something is for the operator to read. With it, the [graded loop](#the-graded-loop--graded-rfc-056-§3-and-§4-checkpoint-7--opt-in) applies.
 - A worktree is never removed by the runner: it stays with its branch when the run is over (`git worktree remove` and the landing are the operator's).
 - The check of a run reserves one token of a token allowance (the control charges every request its estimate; a check reports none).
-- A run works in one workspace on one machine; nothing coordinates two resumes of one run beyond the ledger of the task.
+- A run works in one workspace on one machine. One command at a time works in a run (a lock, released when the command ends: a command that dies leaves it, and the next one takes it over).
 
 ## The graded loop — `--graded` (RFC-056 §3 and §4, checkpoint 7) — opt-in
 
@@ -635,22 +635,24 @@ bun $B flow status  --id $W --agents-dir $A            # says where the loop sta
 
 | In a round | Request | What ends it, and what the rules make of it |
 |---|---|---|
-| The candidate is pinned | — | The tree of the worktree as it stands, committed or not (`write-tree` through a private index: the index of the worktree is not touched). A candidate equal to the one of the round before does not enter the round: the correction changed nothing (`candidate-unchanged`). |
+| The candidate is pinned | — | The tree of the worktree as it stands: what `git add -A` followed by `git write-tree` gives there, read without touching the index of the worktree (a private index starts as a copy of it). A file that is **tracked although ignored stays** in the tree (from an empty index it was left out: the fault of the pilot), and what is staged is part of it. The candidate is read again before the review and **after the final checks, before VERIFIED**: a worktree that changed under either loses the review or the acceptance (`candidate-changed`), and the checks of a settled final that was never taken are not run again. A candidate equal to the one of the round before does not enter the round: the correction changed nothing (`candidate-unchanged`). |
 | The check runs | `verify.<round>` | The exit code of its receipt. Pass: the review. Fail: a correction with what the check printed. **Failed twice in a row**: blocked (`verify-failed-twice`). |
 | The candidate is reviewed | `review.<round>` | A **verdict**, read strictly (below). At 9 or 10: the final checks. Below: the coach. |
 | The coach compares | `coach.<round>` | A **plan** that covers every finding of the verdict, by its id, with its defect class, every location of that class and the smallest correction that covers the class. A plan that does not: blocked (`coach-invalid`). |
 | The checkout is corrected | `correct.<round>` | The next round, on a new candidate. |
-| The final checks run | `final.1` | **Once**, on the candidate that was accepted: the candidate is read again before, and a worktree that changed loses the acceptance (`candidate-changed`). Pass: **verified**. Fail: **failed** (`final-checks-failed`), and they are not run again in this run. |
+| The final checks run | `final.1` | **Once**, on the candidate that was accepted, under the heavy lock (below). The candidate is read again after they ended: one that changed is `candidate-changed`, never VERIFIED. Pass: **verified**. Fail: **failed** (`final-checks-failed`), and they are not run again in this run. Recorded in the round that was accepted. |
 
 **What stops the loop, on record.** The same score three rounds in a row below the bar (`grade-stalled`); ten rounds without acceptance (`rounds-exhausted`); a review or a coach whose answer does not stand (`verdict-invalid`, `coach-invalid`); a job of the loop that failed; a candidate that changed or did not change; the allowances of the task (a **hold**, exit 6: the command ends at once and is not asked again; a recorded extension lets `flow resume` go on from the journal). A loop that is over is **not opened again by `--retry`**: another round is a new run, and that is a decision. The last verdict, the scores and the candidate are in `flow status` and in the journal.
 
 **The verdict** is the final answer of the review, ONE JSON object:
 
 ```json
-{"verdict":{"score":8,"criteria":[{"id":"C1","met":true,"evidence":"count.c:3 starts at one"}],"findings":[{"id":"F1","criterion":"C2","severity":"major","location":"count.c:4","what":"the error message changed"}]}}
+{"verdict":{"score":8,"criteria":[{"id":"C1","met":true,"evidence":"count.c:3: the count starts at one"},{"id":"C2","met":false,"evidence":"count.c:9: the message is new"}],"findings":[{"id":"F1","criterion":"C2","severity":"major","location":"count.c:9","what":"the error message changed","evidence":"count.c:9 reads `bad count`; in the commit the worktree started from it reads `cannot count`"}]}}
 ```
 
-It stands only when: the score is a whole number from 0 to 10; every criterion pinned has its verdict once and no other id is there; every finding is about one of them, with a severity among `blocking`, `major` and `minor`, a location and an id of its own; and **the score agrees with the rest** — 9 or 10 only with every criterion met and no blocking or major finding (a 9 with a blocking finding is not a 9: it is refused, not adjusted), below 9 only with a finding or a criterion not met. Nothing is inferred from a sentence and no grade is fabricated: an answer that is not a verdict ends the loop, and its text stays with the run for the operator to read.
+It stands only when: the score is a whole number from 0 to 10; every criterion pinned has its verdict once and no other id is there; every finding is about one of them, with a severity among `blocking`, `major` and `minor`, a location, an id of its own, and **evidence** (what was read, quoted; or the input and the wrong output observed: a finding without it is refused); and **the score agrees with the rest** — 9 or 10 only with every criterion met and no blocking or major finding (a 9 with a blocking finding is not a 9: it is refused, not adjusted), below 9 only with a finding or a criterion not met. Nothing is inferred from a sentence and no grade is fabricated: an answer that is not a verdict ends the loop, and its text stays with the run for the operator to read.
+
+**The reviewer is told to verify what it reports** (a review of the pilot reported a failure that the lines it cited did not hold): to read the lines again before reporting, to name for a broken behaviour the concrete input and the wrong output observed, and to leave out what it did not verify, what is a guess and matters of taste. That is an instruction, not a check: whether the evidence holds is read by the operator, and the coach and the correction get it word for word. The review of a run that is not graded is told the same.
 
 | File of the run | What it holds |
 |---|---|
@@ -660,11 +662,17 @@ It stands only when: the score is a whole number from 0 to 10; every criterion p
 
 On a resume each phase looks at the ledger: a request that settled is read into its event, one that is open is looked up (never launched again), one the ledger does not know is launched.
 
+**Locks** (the primitive of the committed ledgers, `ADW.Ledger`: an exclusive file with the pid of its holder; a live holder is waited for two seconds and then refused; a holder that died is taken over):
+
+- **One command at a time works in a run** (`agents/<workspace>/flow-<run>.lock`, held from the first look at the run to the end of the command). Two resumes at once: one works, the other is refused (exit 2) or, if the first ended within the wait, finds the run as the first left it. The journal of the loop is never written twice.
+- **One final check at a time** (`agents/heavy-run.lock`; checkouts that share a machine share it with `--heavy-lock <file>`), taken before the reservation of `final.1` and released when the check settled. A run that finds it held is **paused** before its final checks (exit 3, nothing launched); `flow resume` takes the lock when it is free.
+- **One worktree added at a time to a repository** (a lock in the directory Git keeps for the repository). Two runs started at once from one source made the second `git worktree add` fail (once in about seventy pairs, under load); when git fails, the branch the command had begun to make is removed — only that one: a branch that was there before is never touched.
+
 **The trust boundary, said as it is.** The review is a job of a model that reads the checkout, through the same route as the build: a GLM job may review the work of a GLM job. The loop trusts nothing it says beyond the shape of the verdict and its agreement with itself; whether the verdict is true is not checked here. The check, the final checks and the candidate are facts of the machine (exit codes of receipts, a tree id). The commit is still the operator's: the candidate that was verified is the worktree as it stands, not a commit.
 
 **Limits.**
 
-- The final checks are one command of the operator, run once; its failures are its exit code. The comparison of failures against a clean base, a baseline run, and the lock over heavy runs of RFC §3–§4 are not built: the allowances of the task are the only bound.
+- The final checks are one command of the operator, run once; its failures are its exit code. The comparison of failures against a clean base and a baseline run are not built.
 - The allowance of time has to cover the estimate of the final checks (`--final-estimate-ms`, half an hour by default), and the calls those of every round (four by round below the bar): a run opened without room is held where it runs out.
 - The criteria are pinned at the start; a change of scope is a new run. A `landing` record is never written by the flow.
 - One review a round: there is no second reviewer and no adjudication of an inconsistent verdict, the loop stops for the operator.

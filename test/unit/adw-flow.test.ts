@@ -343,7 +343,11 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
       })
     );
     const ended = await Promise.all(going.map((p) => p.exited));
-    expect(ended).toEqual([0, 0]);
+    // What the two said when they did not end well (the lines of a refusal).
+    const said = await Promise.all(
+      going.map(async (p) => ((await new Response(p.stderr).text()) + (await new Response(p.stdout).text())).split("\n").filter((l) => /adw-flow:|adw-ledger:.*(not written|holds)|could not|cannot/.test(l)).join(" | ")),
+    );
+    expect([ended, said]).toEqual([[0, 0], ["", ""]]);
     for (const x of runs) {
       const wt = `${s.src}.adw-${x.run}`;
       expect([git(wt, ["rev-parse", "--abbrev-ref", "HEAD"]), existsSync(join(wt, x.file)), existsSync(join(wt, "count.c"))]).toEqual([`adw/${x.ws}-${x.run}`, true, true]);
@@ -391,7 +395,9 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
 
 /** A verdict of the stand-in: at `score`, about C1 (met or not), with one finding of a severity (none when empty). */
 const V = (score: number, severity: string, met = true): string =>
-  JSON.stringify({ verdict: { score, criteria: [{ id: "C1", met, evidence: "the file says so" }], findings: severity ? [{ id: "F1", criterion: "C1", severity, location: "made-by-the-model.txt:1", what: "what is wrong" }] : [] } });
+  JSON.stringify({ verdict: { score, criteria: [{ id: "C1", met, evidence: "the file says so" }], findings: severity ? [{ id: "F1", criterion: "C1", severity, location: "made-by-the-model.txt:1", what: "what is wrong", evidence: "line 1 reads so" }] : [] } });
+/** A verdict with one finding WITHOUT evidence: a claim, not a finding. */
+const NO_EVIDENCE = JSON.stringify({ verdict: { score: 8, criteria: [{ id: "C1", met: true, evidence: "the file says so" }], findings: [{ id: "F1", criterion: "C1", severity: "major", location: "made-by-the-model.txt:1", what: "what is wrong" }] } });
 /** A plan of the stand-in that covers F1. */
 const PLAN = JSON.stringify({ coach: [{ finding: "F1", class: "old-version", locations: ["made-by-the-model.txt:1"], correction: "write the next version" }] });
 /** What the stand-in answers in a box, by role and in order. */
@@ -428,7 +434,9 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     expect(j.map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect([at(0).candidate, at(5).candidate]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/)]);
     expect(at(0).candidate).not.toBe(at(5).candidate);
-    expect([at(2).score, at(2).major, at(7).score, at(7).minor, at(8).request, at(8).exitCode]).toEqual([8, 1, 9, 1, "final.1", 0]);
+    expect([at(2).score, at(2).major, at(7).score, at(7).minor, at(8).round, at(8).request, at(8).exitCode]).toEqual([8, 1, 9, 1, 2, "final.1", 0]); // the final checks are recorded in their round
+    expect(String(asked(b)[1]?.stdin)).toContain("Report only what you verified"); // the reviewer is told to verify what it reports
+    expect(String(asked(b)[1]?.stdin)).toContain("Leave out what you did not verify, what is a guess");
     // Every request is one reservation in the ledger of the run: the final checks once.
     expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
     expect(roles(b)).toEqual(["build", "verdict", "coach", "build", "verdict"]);
@@ -547,6 +555,7 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, "false"));
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (final-checks-failed)")]);
     expect(loopOf(b)).toMatchObject({ state: "failed", rule: "final-checks-failed", scores: [9] });
+    expect(journal(b).find((e) => e.kind === "final")).toMatchObject({ round: 1, request: "final.1", exitCode: 1 }); // round 1, not 0
     const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
     expect([again.code, reserved(b).filter((x) => x.startsWith("final.")), journal(b).filter((e) => e.kind === "final").length]).toEqual([1, ["final.1"], 1]);
   });
@@ -561,6 +570,226 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     expect([r.code, statusJson(b).loop, journal(b)]).toEqual([0, null, []]); // no journal: no loop
     const refused = cmd(started(s, swapped(GRADED, GRADED.indexOf("--criterion"), 2)), FAKE_ENV, ["22222222", "cccccccc"]);
     expect([refused.code, refused.err, existsSync(s.agents)]).toEqual([2, expect.stringContaining("at least one criterion"), true]);
+  });
+});
+
+// -- -- the corrections the pilot of #402 asked for (2026-12-13)
+
+/** A source with a file that is TRACKED although it is ignored (as a committed local setting can be). */
+function sourceWithIgnored(): Omit<Box, "ws" | "run" | "wt"> {
+  const s = source();
+  writeFileSync(join(s.src, ".gitignore"), "ignored-but-tracked.cfg\n");
+  writeFileSync(join(s.src, "ignored-but-tracked.cfg"), "tracked setting: one\n");
+  git(s.src, ["add", ".gitignore"]);
+  git(s.src, ["add", "-f", "ignored-but-tracked.cfg"]);
+  git(s.src, ["commit", "-q", "-m", "a file tracked although ignored"]);
+  return { ...s, base: git(s.src, ["rev-parse", "HEAD"]) };
+}
+
+/** What git itself gives for the worktree once everything is added: `git add -A`, then `git write-tree`. */
+const realTree = (wt: string): string => {
+  git(wt, ["add", "-A"]);
+  return git(wt, ["write-tree"]);
+};
+
+/** What an EMPTY index gives with `git add -A`: the tree without the files that are tracked although ignored (the fault of the pilot). */
+const treeFromEmptyIndex = (wt: string): string => {
+  const empty = join(wt, "..", "empty-index");
+  const run = (args: string[]) => spawnSync("git", ["-C", wt, ...args], { encoding: "utf8", env: { ...process.env, ...GIT, GIT_INDEX_FILE: empty } });
+  run(["add", "-A"]);
+  return run(["write-tree"]).stdout.trim();
+};
+
+const namesIn = (repo: string, tree: string): string[] => git(repo, ["ls-tree", "-r", "--name-only", tree]).split("\n").sort();
+
+/** A value a test knows is there (it fails saying what is missing when it is not). */
+function need<T>(x: T | undefined, what: string): T {
+  if (x === undefined) throw new Error(`missing ${what}`);
+  return x;
+}
+
+/** A script of a test, executable. */
+function shellScript(folder: string, name: string, body: string): string {
+  const file = join(folder, name);
+  writeFileSync(file, body);
+  return file;
+}
+
+/** Two commands of the bundle at once; their outputs. */
+async function together(commands: string[][], env: Record<string, string>): Promise<Run[]> {
+  const going = commands.map((args) => Bun.spawn(["bun", BUNDLE, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...GIT, ...env } }));
+  return Promise.all(
+    going.map(async (p) => {
+      const code = await p.exited;
+      const out = await new Response(p.stdout).text();
+      const err = await new Response(p.stderr).text();
+      return { code, out, err, all: out + err };
+    }),
+  );
+}
+
+describe("adw flow, graded: the corrections the pilot of #402 asked for", () => {
+  test("the candidate is what git itself gives: a file that is tracked although ignored stays in it, and a change of that file changes the candidate", 60000, () => {
+    const s = sourceWithIgnored();
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "")], coach: [PLAN] });
+    const { box: b, r } = startWith(s, GRADED, { ADW_TEST_STOP_AFTER: "verify" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK after `verify`");
+    const c1 = need(journal(b)[0], "the first event").candidate;
+    // What git gives, and what the empty index gave before: the two differ by the tracked file that is ignored.
+    expect([c1, realTree(b.wt)]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), c1]);
+    const old = treeFromEmptyIndex(b.wt);
+    expect([old === c1, namesIn(b.wt, c1).includes("ignored-but-tracked.cfg"), namesIn(b.wt, old).includes("ignored-but-tracked.cfg"), namesIn(b.wt, c1).includes("made-by-the-model.txt")]).toEqual([false, true, false, true]);
+    // (A change made between the check of a round and its review is refused, as it should be.)
+    const early = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect(early.all).not.toContain("candidate-changed");
+    expect(loopOf(b).state).toBe("verified");
+    // The file that is tracked although ignored changes DURING a correction: the candidate
+    // of the next round changes with it.
+    const c = sourceWithIgnored();
+    script(c, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "")], coach: [PLAN] });
+    const second = startWith(c, GRADED, { ADW_TEST_STOP_AFTER: "coach" });
+    expect(second.r.all).toContain("STOPPED BY THE TEST HOOK after `coach`");
+    const before = need(journal(second.box)[0], "the first event").candidate;
+    writeFileSync(join(second.box.wt, "ignored-but-tracked.cfg"), "tracked setting: two\n");
+    const round2 = cmd(["flow", "resume", ...withRun(second.box, [])], gradedEnv(second.box, { ADW_TEST_HOOKS: "1", ADW_TEST_STOP_AFTER: "round" }));
+    expect(round2.all).toContain("STOPPED BY THE TEST HOOK after `round`");
+    const rounds = journal(second.box).filter((e) => e.kind === "round");
+    expect(rounds.map((e) => e.round)).toEqual([1, 2]);
+    const secondRound = need(rounds[1], "the second round");
+    expect([secondRound.candidate, realTree(second.box.wt)]).toEqual([secondRound.candidate, secondRound.candidate]);
+    expect([secondRound.candidate !== before, secondRound.candidate !== c1]).toEqual([true, true]);
+    expect(cmd(["flow", "resume", ...withRun(second.box, [])], gradedEnv(second.box)).code).toBe(0);
+  });
+
+  test("the final checks that change the worktree are not a verification: the candidate is read again after them, before VERIFIED", 60000, () => {
+    const s = source();
+    // A final check that edits a tracked file, as a suite that formats or generates can.
+    const edits = shellScript(s.folder, "final-edits.sh", '#!/bin/sh\nprintf "/* changed by the final checks */\\n" >> count.c\n');
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+    const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, `sh ${edits}`));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed): the worktree changed under the loop")]);
+    expect([r.all.includes("is VERIFIED"), journal(b).some((e) => e.kind === "final"), loopOf(b)]).toEqual([false, false, { state: "blocked", round: 1, next: expect.any(String), scores: [9], candidate: expect.any(String), rule: "candidate-changed" }]);
+    expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual(["final.1"]); // run once; never again
+    expect(cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b)).all).toContain("The loop is not opened again by `--retry`");
+  });
+
+  test("a final check that settled and a worktree that changed before its result was taken (a crash between the two): the stale success is refused, and the checks are not run again", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+    // Stopped after `final.1` settled and BEFORE its event: as a crash between the two.
+    const { box: b, r } = startWith(s, GRADED, { ADW_TEST_STOP_BEFORE: "final" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK before `final` (the request `final.1` settled; its event is not in the journal)");
+    expect([reserved(b).includes("final.1"), journal(b).some((e) => e.kind === "final")]).toEqual([true, false]);
+    writeFileSync(join(b.wt, "made-by-hand.txt"), "changed while nobody looked\n");
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed)")]);
+    expect([again.all.includes("is VERIFIED"), reserved(b).filter((x) => x.startsWith("final.")), journal(b).some((e) => e.kind === "final")]).toEqual([false, ["final.1"], false]);
+  });
+
+  test("a branch of the run's name that is there already is never touched when git refuses; the lock of the adding is not left behind", 60000, () => {
+    const s = source();
+    git(s.src, ["branch", "adw/0f0e0d0c-aaaaaaaa", s.base]); // somebody's branch, under the name this run would take
+    const { box: b, r } = startWith(s, ["--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "6", "--time-ms", "3600000"]);
+    expect([r.code, r.err]).toEqual([2, expect.stringContaining("git could not add the worktree")]);
+    expect([r.err.includes("a branch of that name is there already"), r.err.includes("was removed")]).toEqual([true, false]);
+    expect([git(s.src, ["rev-parse", "adw/0f0e0d0c-aaaaaaaa"]), s.base, existsSync(b.wt)]).toEqual([s.base, s.base, false]);
+    expect(git(s.src, ["branch", "--list", "adw/*"]).includes("adw/0f0e0d0c-aaaaaaaa")).toBe(true);
+    // A worktree that was added: the lock of the adding lived where Git keeps the repository, and is gone.
+    const t = source();
+    const { box: c, r: ok } = startWith(t, ["--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "6", "--time-ms", "3600000"]);
+    expect([ok.code, existsSync(c.wt), existsSync(join(t.src, ".git", "adw-worktree-add.lock"))]).toEqual([0, true, false]);
+  });
+
+  test("the graded preview says that the run is graded", () => {
+    const graded = cmd(["flow", "preview", "--graded", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--check-final", "true", "--criterion", "C1: one"]);
+    expect([graded.code, graded.out.includes("GRADED"), graded.out.includes("not graded")]).toEqual([0, true, false]);
+    const plain = cmd(["flow", "preview", "--recipe", "patch", "--input", "x", "--check-verify", "true"]);
+    expect([plain.code, plain.out.includes("not graded, and not landed")]).toEqual([0, true]);
+  });
+
+  test("a finding without evidence is a claim and is refused; the reviewer is asked to verify what it reports and to leave out speculation", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1), verdict: [NO_EVIDENCE] });
+    const { box: b, r } = startWith(s, GRADED);
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("BLOCKED (verdict-invalid)")]);
+    expect(r.all).toContain("the finding F1 has no evidence: say what you read, or the input and the wrong output you observed");
+    expect(loopOf(b).scores).toEqual([]); // no grade is recorded for a verdict that does not stand
+    expect(String(asked(b)[1]?.stdin)).toContain("A finding whose evidence does not hold is worse than no finding.");
+  });
+
+  test("two commands in one run at once: one works, the other is refused; the journal of the loop is written once", 60000, async () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "")], coach: [PLAN] });
+    const { box: b, r } = startWith(s, GRADED, { ADW_TEST_STOP_AFTER: "verify" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK after `verify`");
+    const two = await together(
+      [
+        ["flow", "resume", ...withRun(b, [])],
+        ["flow", "resume", ...withRun(b, [])],
+      ],
+      gradedEnv(b),
+    );
+    // Either the second waited and then found the run over, or it was refused: it never worked beside the first.
+    const refused = two.filter((x) => x.code === 2 && x.all.includes("another command is working in this run"));
+    expect(refused.length <= 1).toBe(true);
+    expect(two.every((x) => x.code === 0 || x.code === 1 || x === refused[0])).toBe(true);
+    // A second command that found the lock taken works nothing: after at most one more resume the run is over.
+    // (The run may be over already: the second command got the lock when the first released it.)
+    const end = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([end.code, loopOf(b).state, end.all.includes("round 1:")]).toEqual([0, "verified", false]); // nothing worked again
+    expect(journal(b).map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); // each event once, in order
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
+    expect(asked(b).length).toBe(5);
+    expect(existsSync(join(s.agents, b.ws, `flow-${b.run}.lock`))).toBe(false); // the lock is released when a command ends
+  });
+
+  test("the final checks of two runs do not overlap: the second pauses before them and goes on when the heavy lock is free", 120000, async () => {
+    const a = source();
+    const b = source();
+    const marker = join(a.folder, "heavy.log");
+    // A final check that takes a while and says when it is in and when it is out.
+    const heavy = shellScript(a.folder, "heavy.sh", '#!/bin/sh\nlast=$(/usr/bin/tail -n 1 "$1" 2>/dev/null)\necho "in $last" >> "$1"\nsleep 3\necho out >> "$1"\n');
+    const shared = ["--heavy-lock", join(a.folder, "heavy.lock"), "--check-final", `sh ${heavy} ${marker}`];
+    script(a, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+    script(b, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+    // Two workspaces from the two sources, with the ids the hook hands out, started at once.
+    const spawnFlow = (src: Box, ids: string[]) =>
+      Bun.spawn(["bun", BUNDLE, ...started(src, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, need(shared[3], "the flag of the final checks")).concat(shared.slice(0, 2)))], {
+        cwd: ROOT,
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...process.env, ...GIT, ADW_TEST_HOOKS: "1", ADW_TEST_IDS: ids.join(","), ...gradedEnv(src) },
+      });
+    const first = { ...a, ws: "0f0e0d0c", run: "aaaaaaaa", wt: `${a.src}.adw-aaaaaaaa` };
+    const second = { ...b, ws: "11111111", run: "bbbbbbbb", wt: `${b.src}.adw-bbbbbbbb` };
+    const going = [spawnFlow(first, ["0f0e0d0c", "aaaaaaaa"]), spawnFlow(second, ["11111111", "bbbbbbbb"])];
+    const texts = await Promise.all(
+      going.map(async (p) => {
+        const code = await p.exited;
+        return { code, all: (await new Response(p.stdout).text()) + (await new Response(p.stderr).text()) };
+      }),
+    );
+    // No check began while another was in: the marker reads `in`, `out`, `in`, `out`, and each `in` says
+    // that what came before it was an `out` (or nothing). Overlapping checks would read `in`, `in`.
+    const sofar = lines(marker);
+    expect(sofar.filter((l) => l.startsWith("in ")).every((l) => l.slice(3) === "" || l.slice(3) === "out")).toBe(true);
+    expect(sofar.map((l) => l.split(" ")[0])).toEqual(sofar.length === 4 ? ["in", "out", "in", "out"] : sofar.length === 2 ? ["in", "out"] : ["in"]);
+    // One of them paused before its final checks (the lock was held), or waited the check out.
+    const paused = texts.filter((x) => x.code === 3 && x.all.includes("is PAUSED before its final checks: another heavy check holds the lock"));
+    expect(paused.length <= 1).toBe(true);
+    expect(texts.every((x) => x.all.includes("is VERIFIED") || x === paused[0])).toBe(true);
+    // The paused one goes on when the lock is free, and its checks run once.
+    for (const [box, x] of [
+      [first, texts[0]],
+      [second, texts[1]],
+    ] as const) {
+      if (x?.code === 3) expect(cmd(["flow", "resume", "--id", box.ws, "--run", box.run, "--agents-dir", box.agents], gradedEnv(box)).code).toBe(0);
+      expect(loopOf(box)).toMatchObject({ state: "verified", scores: [9] });
+      expect(reserved(box).filter((q) => q.startsWith("final."))).toEqual(["final.1"]);
+    }
+    // Two checks ran, each once, and never at the same time.
+    expect(lines(marker).map((l) => l.split(" ")[0])).toEqual(["in", "out", "in", "out"]);
+    expect(existsSync(join(a.folder, "heavy.lock"))).toBe(false);
   });
 });
 

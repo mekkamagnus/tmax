@@ -221,6 +221,9 @@ export const writePrivateExclusive = (path) => (text) => () => {
   }
 };
 
+// Copies one file, bytes as they are (an index of Git is not text).
+export const copyFile = (from) => (to) => () => fs.copyFileSync(from, to);
+
 // Removes one file, if it is there (a lock a writer held).
 export const removeFile = (path) => () => {
   fs.rmSync(path, { force: true });

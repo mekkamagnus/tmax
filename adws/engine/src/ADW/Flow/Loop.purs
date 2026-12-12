@@ -41,7 +41,7 @@ import Prelude
 
 import Data.Argonaut.Core (Json, toArray)
 import Data.Array ((:), all, drop, elem, filter, foldl, length, nub, uncons)
-import Data.Either (Either(..), note)
+import Data.Either (Either(..), either, note)
 import Data.Maybe (Maybe(..))
 import Data.String (drop, indexOf, lastIndexOf, take) as Str
 import Data.String.Common (joinWith, trim)
@@ -73,6 +73,7 @@ type Finding =
   , severity :: String
   , location :: String
   , what :: String
+  , evidence :: String -- what was read or observed: the lines quoted, or the input and the wrong output
   }
 
 type Verdict =
@@ -148,7 +149,15 @@ parseVerdict pinned text = do
     _ <- if elem severity severities then Right unit else Left ("the severity `" <> severity <> "` is not one of " <> joinWith ", " severities)
     location <- decStr "location" f
     what <- decStr "what" f
-    pure { id, criterion, severity, location, what }
+    -- A finding without what was read or observed is a claim, not a finding.
+    -- Missing or blank: said the same, by the finding it is about.
+    let
+      evidence = either (const "") identity (decStr "evidence" f)
+
+    _ <-
+      if trim evidence /= "" then Right unit
+      else Left ("the finding " <> id <> " has no evidence: say what you read, or the input and the wrong output you observed")
+    pure { id, criterion, severity, location, what, evidence }
 
 -- The plan of the coach, read strictly: one entry for every finding of the verdict, none
 -- for an id that is not a finding, each naming the defect class, every location of that
@@ -187,11 +196,15 @@ verdictFormat :: Array Criterion -> String
 verdictFormat pinned = joinWith "\n"
   [ "Your final answer is ONE JSON object, and nothing else:"
   , "{\"verdict\":{\"score\":<0 to 10>,\"criteria\":[{\"id\":\"<id>\",\"met\":<true or false>,\"evidence\":\"<what you read that shows it>\"}],"
-      <> "\"findings\":[{\"id\":\"F1\",\"criterion\":\"<id>\",\"severity\":\"blocking|major|minor\",\"location\":\"<file:line>\",\"what\":\"<the defect>\"}]}}"
+      <> "\"findings\":[{\"id\":\"F1\",\"criterion\":\"<id>\",\"severity\":\"blocking|major|minor\",\"location\":\"<file:line>\",\"what\":\"<the defect>\","
+      <> "\"evidence\":\"<the lines you read, quoted; or the input and the wrong output you observed>\"}]}}"
   , "The criteria, each once, by these ids and no others: "
       <> joinWith "; " (map (\c -> c.id <> " (" <> c.text <> ")") pinned)
-  , "A finding is about one of them, has an id of its own, a severity among blocking, major and minor, a location, and what is wrong."
+  , "A finding is about one of them, has an id of its own, a severity among blocking, major and minor, a location, what is wrong, and its evidence."
   , "The score agrees with the rest: 9 or 10 only with every criterion met and no blocking or major finding; below 9 only with a finding or a criterion not met."
+  , "Report only what you verified. Before you report a finding, read the lines again and make sure they say what you will say they say;"
+      <> " for a behaviour you call broken, name the concrete input and the wrong output you observed, or that the code plainly produces. A finding whose evidence does not hold is worse than no finding."
+  , "Leave out what you did not verify, what is a guess, what might be a problem in other circumstances, and matters of taste."
   ]
 
 coachFormat :: Verdict -> String

@@ -34,6 +34,8 @@ import Data.String.Pattern (Pattern(..))
 import Data.Traversable (sequence, traverse)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
+import Effect.Ref (Ref, new, read, write)
+import Effect.Unsafe (unsafePerformEffect)
 import Node.Process (setExitCode)
 
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
@@ -41,10 +43,10 @@ import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkN
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
-import ADW.Host (appendLine, getEnv, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, writePrivateExclusive)
+import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, writePrivateExclusive)
 import ADW.Json (decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
-import ADW.Ledger (syncRun)
+import ADW.Ledger (releaseLock, syncRun, takeLock, withLock)
 import ADW.Route (Role(..))
 import ADW.Task.CLI (opened) as Task
 import ADW.Task.Decide (Request)
@@ -100,6 +102,7 @@ valueFlags =
   , "--glm"
   , "--criterion"
   , "--final-estimate-ms"
+  , "--heavy-lock"
   ]
     <> map (\n -> "--check-" <> n) (nub (concatMap checkNames recipes))
     <> [ "--check-final" ] -- the final checks of a graded run
@@ -144,8 +147,51 @@ wordsOf text = filter (\w -> w /= "") (split (Pattern " ") text)
 -- refusal (2) or a stop (3) on the error output.
 stop :: Int -> Array String -> Effect Unit
 stop code lines = do
+  release
   (if code == 2 || code == 3 then error else log) (joinWith "\n" lines)
   setExitCode code
+
+-- The lock of the run that the command holds, if it holds one. Every end of the driver
+-- goes through `stop`, which releases it: a command that works in a run does not return
+-- when its last job is launched (a job may continue in the answer of a server), so the
+-- release cannot hang on the return of the driver. A command that dies leaves the lock,
+-- with its pid: the next one takes it over.
+held :: Ref (Maybe String)
+held = unsafePerformEffect (new Nothing)
+
+release :: Effect Unit
+release = do
+  pathE <- read held
+  case pathE of
+    Just path -> do
+      releaseLock path
+      write Nothing held
+    Nothing -> pure unit
+
+runLockOf :: Ctx -> String
+runLockOf ctx = ctx.agents <> "/" <> ctx.workspace <> "/flow-" <> ctx.run <> ".lock"
+
+-- One command at a time works in a run: two drivers would write the journal of the loop
+-- twice and ask the same requests. The lock of the run is taken before anything of the run
+-- is looked at, and released when the command ends. A live holder is waited for (two
+-- seconds) and then the command is refused; a holder that died is taken over.
+underRunLock :: Ctx -> Effect Unit -> Effect Unit
+underRunLock ctx act = do
+  taken <- takeLock (runLockOf ctx)
+  case taken of
+    Left _ ->
+      stop 2
+        [ "adw-flow: another command is working in this run (it holds " <> runLockOf ctx <> "): nothing was done here."
+        , "If no command is, the one that held it died: its lock is taken over by the next command."
+        ]
+    Right _ -> do
+      write (Just (runLockOf ctx)) held
+      act
+
+-- Where the heavy lock is: one final check of the machine at a time. Checkouts that
+-- share one machine share it with `--heavy-lock <file>`.
+heavyLockOf :: Ctx -> Flags -> String
+heavyLockOf ctx flags = f "heavy-lock" (ctx.agents <> "/heavy-run.lock") flags
 
 -- What may be refused, and what runs when it is not.
 orStop :: forall a. Either String a -> (a -> Effect Unit) -> Effect Unit
@@ -291,7 +337,12 @@ previewOf flags graded = orStop (previewOfFlags flags graded) \{ recipe: r, flow
         <> (if graded && length (commandGiven "final") == 0 then [ "--check-final (the final checks of a graded run: --check-final \"<command>\")" ] else [])
 
     lines =
-      [ "recipe `" <> r.name <> "`: " <> r.said ]
+      [ "recipe `" <> r.name <> "`: "
+          <> ( if graded then
+                "GRADED: each round checks, reviews and corrects the candidate; a verdict at 9 or 10 accepts it, and the final checks run once on what was accepted. Nothing is landed."
+              else r.said
+            )
+      ]
         <> mapWithIndex (\i s -> lineOf (i + 1) s) r.steps
         <> [ show (length r.steps) <> " steps: each try of a step is one call of the task of the run (a step is tried at most "
               <> show attemptCap <> " times in a run)"
@@ -501,7 +552,7 @@ startRun flags agents source r fl w = do
                         <> show (length r.steps) <> " steps"
                     )
                   log ("its worktree: " <> wt.path <> " (branch " <> wt.branch <> ", from the commit " <> Str.take 12 wt.base <> ")")
-                  drive ctx flags r fl wt false
+                  underRunLock ctx (drive ctx flags r fl wt false)
 
 -- A run that is not opened yet needs its allowances on this command line.
 needAllowances :: Flags -> Either String Unit
@@ -537,7 +588,7 @@ resumeWith flags retry ctx = do
           stop 2 [ "adw-flow: the worktree of the run does not stand as it was recorded: " <> why, "nothing was dispatched" ]
         Right _ -> do
           if retry then log "--retry: a step that failed is tried once more (when it has tries left)" else pure unit
-          drive ctx flags kept.recipe kept.flow kept.worktree retry
+          underRunLock ctx (drive ctx flags kept.recipe kept.flow kept.worktree retry)
 
 -- -- -- the run of the steps
 
@@ -1075,26 +1126,62 @@ emit ctx l fill = do
 -- the command once that event is in the journal, as a crash would. Off unless a test turns
 -- it on.
 testStop :: String -> Effect Boolean
-testStop kind = do
+testStop = testStopIn "ADW_TEST_STOP_AFTER"
+
+-- The same, BEFORE an event is written: its request settled and the journal does not say
+-- so yet, as after a crash between the two.
+testStopBefore :: String -> Effect Boolean
+testStopBefore = testStopIn "ADW_TEST_STOP_BEFORE"
+
+testStopIn :: String -> String -> Effect Boolean
+testStopIn name kind = do
   hooks <- getEnv "ADW_TEST_HOOKS"
-  after <- getEnv "ADW_TEST_STOP_AFTER"
+  after <- getEnv name
   pure (hooks == Just "1" && after == Just kind)
 
 -- The candidate: the tree of the worktree as it stands (what a build left, committed or
--- not), as Git names it.
+-- not), as Git names it. It is what `git add -A` followed by `git write-tree` gives in the
+-- worktree, read without touching the index of the worktree: the private index starts as
+-- a COPY of that index (what is staged is part of the candidate, an addition that is
+-- ignored alike), then everything of the worktree is added to it: the edits, the
+-- deletions, the files not ignored. A file that is TRACKED although it is ignored stays
+-- in the tree: from an empty index, `git add -A` leaves it out, and the candidate would
+-- not be what a commit would hold.
 candidateOf :: String -> String -> Effect (Either String String)
 candidateOf worktree index = do
+  seeded <- seedOf worktree index
   added <- gitWithIndex worktree index [ "add", "-A" ]
   tree <- gitWithIndex worktree index [ "write-tree" ]
   removeFile index
   pure
-    ( if added.code /= 0 || tree.code /= 0 then Left ("the tree of the worktree " <> worktree <> " cannot be read")
-      else
-        let
-          sha = trim tree.out
-        in
-          if isHexOf 40 sha then Right sha else Left ("the tree of the worktree " <> worktree <> " is not named as a tree")
+    ( seeded >>= \_ ->
+        if added.code /= 0 || tree.code /= 0 then Left ("the tree of the worktree " <> worktree <> " cannot be read")
+        else
+          let
+            sha = trim tree.out
+          in
+            if isHexOf 40 sha then Right sha else Left ("the tree of the worktree " <> worktree <> " is not named as a tree")
     )
+
+-- The private index starts as the index of the worktree, copied byte for byte; a
+-- checkout that has no index yet starts from the tree of HEAD.
+seedOf :: String -> String -> Effect (Either String Unit)
+seedOf worktree index = do
+  whereE <- gitIn worktree [ "rev-parse", "--git-path", "index" ]
+  if whereE.code /= 0 then pure (Left ("the index of the worktree " <> worktree <> " cannot be found"))
+  else do
+    let
+      real = resolve (trim whereE.out)
+    there <- pathExists real
+    if there then do
+      copyFile real index
+      pure (Right unit)
+    else do
+      r <- gitWithIndex worktree index [ "read-tree", "HEAD" ]
+      pure (if r.code == 0 then Right unit else Left ("the tree of HEAD cannot be read in the worktree " <> worktree))
+  where
+  -- Git names the index from the folder it runs in: relative to the worktree, or absolute.
+  resolve given = if Str.startsWith (Pattern "/") given then given else worktree <> "/" <> given
 
 -- The last lines of what a check printed: what a correction is given for a failed check.
 tailOf :: String -> Effect String
@@ -1148,7 +1235,7 @@ commandOf :: Flow -> String -> Array String
 commandOf fl name = fromMaybe [] (map (_.argv) (find (\c -> c.name == name) fl.checks))
 
 reviewInstruction :: String
-reviewInstruction = "Review the changes of this run against the criteria this candidate is held to. Read `git status` and `git diff` of the checkout from the commit it started at, and what each changed behaviour depends on. Do not change anything."
+reviewInstruction = "Review the changes of this run against the criteria this candidate is held to. Read `git status` and `git diff` of the checkout from the commit it started at, and what each changed behaviour depends on. Do not change anything. Report only what you verified: a finding whose evidence does not hold is worse than no finding."
 
 coachInstruction :: String
 coachInstruction = "You are the coach of a correction. For every finding of the review, name the defect class, every location of that class in this checkout, and the smallest correction that covers the whole class. Do not change anything."
@@ -1248,7 +1335,14 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           readE <- read a
           case readE of
             Left why -> onBad why
-            Right event -> emitThen l event.kind (\_ -> event) pass
+            Right event -> do
+              stopIt <- testStopBefore event.kind
+              if stopIt then
+                stop 0
+                  [ "STOPPED BY THE TEST HOOK before `" <> event.kind <> "` (the request `" <> L.requestId l
+                      <> "` settled; its event is not in the journal): `flow resume` goes on from the journal"
+                  ]
+              else emitThen l event.kind (\_ -> event) pass
     Nothing -> launch
 
   -- Nothing is reviewed, and nothing runs finally, on a candidate that changed since the
@@ -1282,7 +1376,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     L.FinalChecks ->
       unchanged l \l' ->
         withRequest l' t "final-failed" (launchCheck l' "final" (commandOf fl "final"))
-          (\a -> pure (Right (blankEvent { kind = "final", request = L.requestId l', exitCode = a.exitCode, candidate = l'.candidate })))
+          (\a -> pure (Right (blankEvent { kind = "final", round = l'.round, request = L.requestId l', exitCode = a.exitCode, candidate = l'.candidate })))
           (end l' "blocked" "final-failed")
     L.Over state rule -> report l state rule Nothing
 
@@ -1293,23 +1387,44 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         ( "round " <> show l.round <> ": the check `" <> stage <> "`, `" <> joinWith " " argv <> "`"
             <> (if stage == "final" then " (once, on the candidate that was accepted)" else "")
         )
-      out <- dispatch (ctx { childCwd = wt.path }) (loopRequest flags fl stage (L.requestId l) "check" (if stage == "final" then "the final checks" else "the check of the round") Build) false argv
-      log (joinWith "\n" out.said)
-      -- Only a request that settled (now, or before) goes on. A hold, a denial or a
-      -- refusal ends the command with its code: to ask again would find it again.
-      if out.kind == "settled" || out.kind == "settled-before" then pass l
-        else
-          stop (if out.code == 0 then 3 else out.code)
-            [ ( if out.kind == "held" then "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD: the request `"
-                  else "the loop stops here: the request `"
-              )
-                <> L.requestId l
-                <> "` was not launched ("
-                <> out.kind
-                <> ")."
-            , "what ends it is on record (an extension, an approval); then `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
-                <> "` goes on from the journal of the loop."
+      -- The final checks are a heavy run: one at a time, under the heavy lock. The lock is
+      -- taken BEFORE the reservation and released when the check settled. A live holder
+      -- pauses the loop here (nothing is launched; a resume takes the lock when it is
+      -- free); a holder that died is taken over.
+      outE <-
+        if stage /= "final" then (dispatchCheck l stage argv) >>= \out -> pure (Right out)
+        else withLock (heavyLockOf ctx flags) ((dispatchCheck l stage argv) >>= \out -> pure (Right out))
+      case outE of
+        Left _ ->
+          stop 3
+            [ "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is PAUSED before its final checks: another heavy check holds the lock ("
+                <> heavyLockOf ctx flags
+                <> "). Nothing was launched."
+            , "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> "` takes the lock when it is free, and goes on from the journal of the loop."
             ]
+        Right out -> do
+          log (joinWith "\n" out.said)
+          -- Only a request that settled (now, or before) goes on. A hold, a denial or a
+          -- refusal ends the command with its code: to ask again would find it again.
+          if out.kind == "settled" || out.kind == "settled-before" then pass l
+            else
+              stop (if out.code == 0 then 3 else out.code)
+                [ ( if out.kind == "held" then "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD: the request `"
+                      else "the loop stops here: the request `"
+                  )
+                    <> L.requestId l
+                    <> "` was not launched ("
+                    <> out.kind
+                    <> ")."
+                , "what ends it is on record (an extension, an approval); then `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
+                    <> "` goes on from the journal of the loop."
+                ]
+
+  dispatchCheck l stage argv =
+    dispatch (ctx { childCwd = wt.path })
+      (loopRequest flags fl stage (L.requestId l) "check" (if stage == "final" then "the final checks" else "the check of the round") Build)
+      false
+      argv
 
   -- A job of the loop: its prompt is written, then it goes through `task job`.
   launchJob l stage role title promptE = orStopM promptE \prompt -> do
@@ -1436,5 +1551,5 @@ verdictText :: L.Verdict -> String
 verdictText v = joinWith "\n"
   ( [ "score " <> show v.score ]
       <> map (\c -> (if c.met then "MET " else "NOT MET ") <> c.id <> ": " <> c.evidence) v.criteria
-      <> map (\x -> "finding " <> x.id <> " (" <> x.severity <> ", " <> x.criterion <> ", " <> x.location <> "): " <> x.what) v.findings
+      <> map (\x -> "finding " <> x.id <> " (" <> x.severity <> ", " <> x.criterion <> ", " <> x.location <> "): " <> x.what <> " — evidence: " <> x.evidence) v.findings
   )

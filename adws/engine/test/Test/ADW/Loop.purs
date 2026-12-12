@@ -37,7 +37,7 @@ verdictText score severity =
     <> ",\"criteria\":[{\"id\":\"C1\",\"met\":true,\"evidence\":\"the file says so\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"the diff is one file\"}]"
     <> ",\"findings\":"
     <> ( if severity == "" then "[]"
-        else "[{\"id\":\"F1\",\"criterion\":\"C1\",\"severity\":\"" <> severity <> "\",\"location\":\"made.txt:1\",\"what\":\"what is wrong\"}]"
+        else "[{\"id\":\"F1\",\"criterion\":\"C1\",\"severity\":\"" <> severity <> "\",\"location\":\"made.txt:1\",\"what\":\"what is wrong\",\"evidence\":\"line 1 reads so\"}]"
       )
     <> "}}"
 
@@ -130,8 +130,12 @@ cases =
         expectTrue "a criterion twice"
           (refused (parseVerdict pinned "{\"verdict\":{\"score\":5,\"criteria\":[{\"id\":\"C1\",\"met\":false,\"evidence\":\"x\"},{\"id\":\"C1\",\"met\":true,\"evidence\":\"y\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"z\"}],\"findings\":[]}}") "twice")
         expectTrue "a severity that is not known" (refused (parseVerdict pinned (verdictText 8 "huge")) "is not one of blocking")
+        expectTrue "a finding without evidence is a claim, not a finding"
+          (refused (parseVerdict pinned (Str.replace (Pattern ",\"evidence\":\"line 1 reads so\"") (Replacement "") (verdictText 8 "major"))) "has no evidence")
+        expectTrue "a finding whose evidence is blank"
+          (refused (parseVerdict pinned (Str.replace (Pattern "line 1 reads so") (Replacement "  ") (verdictText 8 "major"))) "has no evidence")
         expectTrue "a finding about no criterion of the verdict"
-          (refused (parseVerdict pinned "{\"verdict\":{\"score\":8,\"criteria\":[{\"id\":\"C1\",\"met\":true,\"evidence\":\"x\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"y\"}],\"findings\":[{\"id\":\"F1\",\"criterion\":\"C9\",\"severity\":\"minor\",\"location\":\"a:1\",\"what\":\"w\"}]}}") "names no criterion")
+          (refused (parseVerdict pinned "{\"verdict\":{\"score\":8,\"criteria\":[{\"id\":\"C1\",\"met\":true,\"evidence\":\"x\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"y\"}],\"findings\":[{\"id\":\"F1\",\"criterion\":\"C9\",\"severity\":\"minor\",\"location\":\"a:1\",\"what\":\"w\",\"evidence\":\"read so\"}]}}") "names no criterion")
     , it "a score that does not agree with the rest is refused: a 9 with a blocking or major finding, a 9 with a criterion not met, a low score with nothing found" do
         expectTrue "a 9 with a blocking finding is not a 9" (refused (parseVerdict pinned (verdictText 9 "blocking")) "inconsistent")
         expectTrue "a 9 with a major finding" (refused (parseVerdict pinned (verdictText 9 "major")) "inconsistent")
