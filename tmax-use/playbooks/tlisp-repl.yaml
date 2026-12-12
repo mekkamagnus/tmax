@@ -41,6 +41,17 @@ steps:
     keys: "unknown-repl-name<Enter>"
     expect:
       buffer_contains: "Error: Undefined symbol: unknown-repl-name"
+  - name: a typing at the prompt is one edit, which u takes back
+    keys: "zz<Escape>u"
+    expect:
+      mode: normal
+      buffer_contains: "Error: Undefined symbol: unknown-repl-name"
+      status_message: "Undid: insert"
+  - name: the transcript cannot be undone, u at the prompt finds nothing
+    keys: "u"
+    expect:
+      buffer_contains: "=> 42"
+      status_message: "Already at oldest change"
   - name: navigate the transcript
     keys: "<Escape>"
     expect:
