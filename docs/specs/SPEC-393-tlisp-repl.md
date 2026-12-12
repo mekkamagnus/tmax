@@ -1,5 +1,14 @@
 # SPEC-393 — The REPL buffer `tlisp-repl` (#393; RFC-051)
 
+**Status:** on the branch `issue-393`, rebased on `main` `55152186` (the undo, #452) on
+2026-12-12. NOT landed and NOT graded as a whole: piece 1a had one grading round
+(`GRADE/393/round-1.grade`: a blocker and three findings, each answered in `c864c274`),
+and its second round had no verdict (the usage limit of the grader). Nothing of the four
+pieces is on `main`. The four pieces are graded together, as the REPL, against the
+criteria below (each has a name, R-n: the verdict of a round gives one line by criterion).
+
+
+
 ## Goal
 
 A REPL **inside the editor**, like the `ielm` buffer of Emacs: a buffer of
@@ -57,17 +66,39 @@ would not change.
 
 ## The pieces
 
-The work is landed in four pieces. Each one means something on its own,
-is graded whole against its own criteria, and lands on its own.
+The work is in four pieces. Each one means something on its own. None has landed:
+they are on one branch, and the branch is graded whole.
 
 | Piece | What it is | Where | Criteria |
 |---|---|---|---|
-| 1a | Fixed lines on a buffer | TypeScript | P1-1, P1-1b |
-| 1b | The two primitives of the reader, and what `editor-eval-tlisp` says about an error | TypeScript | P1-2 to P1-5 |
-| 2 | The mode: the buffer, the prompt, the keys, the evaluation, the printing | T-Lisp | C1 to C9 |
-| 3 | `SPC l l`: the form at the cursor, from any buffer | T-Lisp | C10 |
+| 1a | Fixed lines and a fixed prefix on a buffer | TypeScript | R-1 to R-3 |
+| 1b | The two primitives of the reader, and what `editor-eval-tlisp` says about an error | TypeScript | R-4 to R-7 |
+| 2 | The mode: the buffer, the prompt, the keys, the evaluation, the printing, the undo | T-Lisp | R-8 to R-16, R-18 |
+| 3 | `SPC l l`: the form at the cursor, from any buffer | T-Lisp | R-17 |
+| — | The tests of earlier pieces, the docstrings, the checks | — | R-19 to R-23 |
 
-## Piece 1 — the primitives (landed as 1a and 1b)
+**What changed on 2026-12-12**, after the rebase on the undo (#452) and the review of
+the lead (seven findings, each closed by a commit of the branch):
+
+1. The undo: ONE design, that of #452. The history of its own that the first session
+   gave to a buffer with a prefix is gone (below, "The undo at the prompt").
+2. The prefix goes with the text wherever a buffer is made again from its text. Before,
+   nine places carried the count of fixed lines and none the prefix: after a workspace
+   was applied, Backspace at the start of the prompt ate it.
+3. The mode reads the count of the fixed lines from the buffer, never from a variable
+   of its own. A buffer that comes back by a workspace brings its own count; with the
+   variable, `SPC l l` printed the form at the top of the transcript.
+4. The thirteen names the piece adds have a docstring; the tests of earlier pieces keep
+   their exact counts, raised by the names of this piece; the record of the pages of
+   `main` is that of `main`.
+5. The playbook of the sweep runs (alone, then in the sweep).
+
+The census of every class the piece touches is `GRADE/393/census.md`: where a buffer is
+made again from its text, the writers of the mode, the readers of the span of a form,
+the key `C-j`, the names added to the callables.
+
+
+## Piece 1 — the primitives (the pieces 1a and 1b)
 
 Editor logic stays in T-Lisp. A primitive is added only where T-Lisp
 cannot do the thing itself, and the least one.
@@ -82,9 +113,15 @@ the mode cannot take those keys away.
 
 - A buffer has a number of **fixed lines**, 0 for every buffer that exists
   today.
-- `(buffer-set-fixed-lines N [name])` sets it; `(buffer-fixed-lines [name])`
-  reads it. N is a whole number from 0 to the number of lines of the
-  buffer.
+- `(buffer-set-fixed-lines N [name [COLUMNS]])` sets it; `(buffer-fixed-lines [name])`
+  reads it. N is a whole number from 0 to the number of lines of the buffer.
+- **The fixed prefix.** With COLUMNS, the first COLUMNS characters of the first line
+  that is free are fixed too, with the line break before them: the prompt `TLISP> `
+  of the REPL. A text put in before the end of the prefix is refused, a deletion that
+  begins before it is refused; at its end a text goes in. COLUMNS is at most the length
+  of that line (`withFixedLines` refuses more). There is no primitive that reads it:
+  the prefix is the buffer's, and travels with its text.
+
 - **The fixed lines keep their text and the line breaks between them.** A
   change that would alter either is refused, whichever way round it is
   asked: text put into them, a character of them taken, a line among them
@@ -103,12 +140,18 @@ the mode cannot take those keys away.
 - The rule is enforced in the one place every change of text passes, the
   buffer object itself: its `insert`, `delete` and `replace`. A buffer that
   an allowed edit makes keeps the number.
-- The number goes with the text wherever a buffer is made again from its
-  text (a workspace saved and restored, brought into the editor, copied; a
-  buffer copied to another workspace), and where the editor writes one of
-  its log buffers again from the render of its log. It is at most the
-  number of lines of the new text. A file opened into the buffer is a new
-  buffer: it has no fixed lines.
+- The number AND the prefix go with the text wherever a buffer is made again
+  from its text. Two doors: `TextBufferImpl.again(source, content)` for a buffer
+  written again from the buffer that lives (a workspace brought into the editor or
+  cloned, a buffer copied to another workspace, a log buffer rendered again, the log
+  cleared); `TextBufferImpl.create(content, fixedLines, fixedPrefixColumns)` for a
+  buffer read back from data, which holds the two numbers beside each other
+  (`fixedLines`, `fixedPrefixColumns`: the state of the editor, the file of a
+  workspace, the older list form). Data saved before has no such field: no prefix.
+  Both are bounded by the new text: the number to its lines, the prefix to the first
+  line that is free. Every member is in the census (A1 to A15). A file opened into
+  the buffer, a buffer created, a tab: a new buffer, which has no fixed lines.
+
 - The decision is written in an ADR: the way a half-fixed buffer is made.
 
 ### P1-2. Is this text a complete form?
@@ -148,7 +191,7 @@ The interpreter also supplies diagnostic information (RFC-043, phase 1).
 
 ### Criteria of piece 1
 
-- [ ] P1-1. A change that would alter the text of a fixed line, or the
+- [x] **R-1** (P1-1). A change that would alter the text of a fixed line, or the
       break between two fixed lines, is refused by `insert`, `delete` and
       `replace`, whichever way round it is asked; the buffer is not changed
       by a refused one. A change that alters nothing is allowed. A change at
@@ -171,24 +214,41 @@ The interpreter also supplies diagnostic information (RFC-043, phase 1).
       (the same keys, with nothing fixed, change something) or is declared
       inert with its reason; pairs are two editors that have lived the same
       life.
-- [ ] P1-1b. Through the editor: `(buffer-set-fixed-lines N)` and
+- [x] **R-2** (P1-1b). Through the editor: `(buffer-set-fixed-lines N)` and
       `(buffer-fixed-lines)`; the primitives that change text are refused on
       a fixed line; the number is still there after a workspace is saved
       and read back, brought into the editor, and cloned; the inventory of
       the primitives is refrozen with the two names; the typecheck is clean
       in the four projects.
-- [ ] P1-2. `(tlisp-form-complete-p "(+ 1 2)")` is `t`; `"(+ 1"` is `nil`;
+- [x] **R-3** (the prefix, P1-1c). `(buffer-set-fixed-lines N name COLUMNS)` fixes
+      the first COLUMNS characters of the first line that is free, with the line
+      break before them: an insert or a delete that begins before the end of the
+      prefix is refused, at its end a text goes in. The prefix goes with the text
+      wherever a buffer is made again from its text, by place: the buffer object;
+      saved as data and read back (and the two older forms of the data); saved to
+      disk by the workspace manager and loaded again; a workspace brought into the
+      editor and taken out of it; one cloned in the daemon; the reconcile of a
+      workspace and its log buffer; the log buffer written again by a message and by
+      its clearing; a file buffer moved to another workspace by the RPC on a daemon
+      of the process. The prefix is at most its line, none when every line is fixed
+      or the line is empty. **The real path of the REPL:** the workspace is taken out
+      of the editor and brought into it again (`exportWorkspace`, `applyWorkspace`);
+      `u` says that there is nothing to undo and changes nothing; Backspace at the
+      start of the prompt changes nothing; an insert before the end of the prompt is
+      refused and one at its end goes in.
+
+- [x] **R-4** (P1-2).  `(tlisp-form-complete-p "(+ 1 2)")` is `t`; `"(+ 1"` is `nil`;
       `"(+ 1 \"abc"` is `nil`; `"(+ 1 ; a comment"` is `nil`; `")"` is `t`;
       `""` and `"; only a comment"` are `nil`.
-- [ ] P1-3. A `defun` of several lines: the cursor on its first line, in
+- [x] **R-5** (P1-3).  A `defun` of several lines: the cursor on its first line, in
       its middle, on its last, and after it gives that `defun`, with its
       place. A `(` inside a string or a comment does not open a form. No
       form: `{ok nil}`.
-- [ ] P1-4. An error made by a form of a file: the diagnostic names the
+- [x] **R-6** (P1-4).  An error made by a form of a file: the diagnostic names the
       file, the line and the column. An error of a form typed in the REPL
       has no file: `file`, `line` and `column` are nil, and the message is
       there.
-- [ ] P1-5. The inventory of the primitives is refrozen, and the typecheck
+- [x] **R-7** (P1-5).  The inventory of the primitives is refrozen, and the typecheck
       is clean in the four projects.
 
 ## Piece 2 — the mode
@@ -204,8 +264,31 @@ buffer the user came from.
 - **The prompt** begins on the first line after the fixed transcript.
   The whole draft following `TLISP> ` stays editable across lines. The
   optional column count in `(buffer-set-fixed-lines count name columns)`
-  protects the prompt prefix too. Each prompt has its own undo history.
-  This keeps undo from crossing into a submitted form or the previous file.
+  protects the prompt prefix too. The number of fixed lines is read from
+  the buffer (`(buffer-fixed-lines "*tlisp-repl*")`): the mode keeps no
+  count of its own. The module keeps one value for a buffer that was
+  killed: the text as it was left and the number of its fixed lines, to
+  make the buffer again from.
+- **The undo at the prompt** is the undo of #452, with no history apart:
+  the history is the buffer's, by its name, and what is typed between the
+  entry of the insert mode and its exit is one edit.
+  - A letter typed at the prompt is undone by `u` (`Undid: insert`), and
+    typed again by `C-r`. A form recalled in place of a draft goes with
+    the draft.
+  - **Each print begins the history of the buffer anew.** What is printed
+    is transcript: `u` never takes it back. `tlisp-repl--print` ends with
+    the primitive `(undo-history-forget)`, which forgets the history of
+    the buffer that is current, the edit begun in it and the visit of the
+    insert mode open in it, and those of no other buffer. So `u` at a new
+    prompt says `Already at oldest change`, and `C-r` there `Already at
+    newest change`.
+  - Enter leaves the insert mode before the print and enters it again
+    after: the visit of the typing is closed (and forgotten with the
+    rest), and the next begins at the new prompt.
+  - `SPC l l` from a file begins the history anew in the same way: a draft
+    typed at the prompt before it stays as text, and is no longer undone
+    (Open 2).
+
 - **Terminal input** distinguishes Return (CR) from Ctrl-J (LF). In modes
   without a Ctrl-J binding, LF retains the usual newline behaviour.
 - **The evaluation** goes through `editor-eval-tlisp`: the same interpreter
@@ -220,29 +303,29 @@ buffer the user came from.
 
 ### Criteria of piece 2
 
-- [ ] C1. `tlisp-repl` opens `*tlisp-repl*` in `tlisp-repl-mode` with a
+- [x] **R-8** (C1).  `tlisp-repl` opens `*tlisp-repl*` in `tlisp-repl-mode` with a
       prompt in the buffer. A second call returns to the buffer that
       exists: nothing is added.
-- [ ] C2. A key evaluates the form at the prompt in the running editor:
+- [x] **R-9** (C2).  A key evaluates the form at the prompt in the running editor:
       a command defined there changes the editor at once. The proof: define
       a command, bind it to a key, press the key, see its effect.
-- [ ] C3. The value is printed in the buffer under the form, as text, on
+- [x] **R-10** (C3).  The value is printed in the buffer under the form, as text, on
       a line that begins with `=> `.
-- [ ] C4. The forms stay in the buffer. Both pairs of keys (K3) bring back
+- [x] **R-11** (C4).  The forms stay in the buffer. Both pairs of keys (K3) bring back
       the form before and the form after at the prompt, and Enter evaluates
       it again.
-- [ ] C5. An error is shown in the buffer: its message and, when the error
+- [x] **R-12** (C5).  An error is shown in the buffer: its message and, when the error
       has them, its file, its line and its column (P1-4). No pause, no
       `*Backtrace*` buffer takes the frame.
-- [ ] C6. The state is the live instance: a `defvar` made in the REPL is
+- [x] **R-13** (C6).  The state is the live instance: a `defvar` made in the REPL is
       there in the next form, and in the interpreter that `tmax -e` uses.
-- [ ] C7. The text above the prompt cannot be changed by the keys of the
+- [x] **R-14** (C7).  The text above the prompt cannot be changed by the keys of the
       editor: not by typing, not by an operator of normal mode, not by
       paste, not by a key the user adds. The prompt line can.
-- [ ] C8. A form of more than one line can be typed and evaluated: Enter on
+- [x] **R-15** (C8).  A form of more than one line can be typed and evaluated: Enter on
       an incomplete form makes a newline, on a complete one evaluates
       (P1-2). `C-j` always makes a newline.
-- [ ] C9. Closing the buffer (`q`) loses nothing of the instance. Opened
+- [x] **R-16** (C9).  Closing the buffer (`q`) loses nothing of the instance. Opened
       again in the same session, the forms and the values are there — also
       after the buffer was killed.
 
@@ -255,9 +338,50 @@ The frame stays in the file at the original cursor position. Evaluation
 uses the optional filename argument of `editor-eval-tlisp` and the reader’s
 `source` field, which preserves the original line and column with whitespace.
 
-- [ ] C10. A `defun` in a file buffer, the key, then the command runs with
+- [x] **R-17** (C10). A `defun` in a file buffer, the key, then the command runs with
       the new definition. `*tlisp-repl*` shows the form and its value; the
-      buffer shown is still the file. Nothing else is bound in `SPC l`.
+            buffer shown is still the file. Nothing else is bound in `SPC l`.
+      When the REPL buffer came back by a workspace with its fixed lines,
+      into an editor where the module begins fresh, the form and its value
+      are printed above the draft and every line above the draft stays
+      fixed.
+
+## The rest: the tests of earlier pieces, the docstrings, the checks
+
+- [x] **R-18** (C11). The undo at the prompt, as above: a letter typed is one
+      edit, undone with its message and typed again by `C-r`; `u` and `C-r` at a
+      new prompt say that there is nothing to do and change nothing; after a
+      submitted form, `u` takes back only what was typed at the new prompt; a
+      form recalled in place of a draft goes with the draft; `SPC l l` begins
+      the history anew; `u` in the REPL never restores the text of another
+      buffer, and `u` in a file never touches the REPL. The primitive
+      `undo-history-forget` forgets the history of the current buffer alone, the
+      edit begun in it and the visit open in it, keeps that of another buffer,
+      and refuses an argument.
+- [x] **R-19** (C12). Each of the thirteen names the piece adds to the callables
+      has a docstring: the page of the function never says that there is no
+      documentation, the line of the list of the callables is its first line, and
+      the examples the pages give answer what they say.
+- [x] **R-20** (C13). A test of an earlier piece keeps its exact counts, raised
+      by the names of this piece, and its title says them: S-3 and S-4 of SPEC-429
+      (254 commands, 1608 callables); the two S-8 of SPEC-428 (eleven rows; three
+      rows more for `form`); the counts are asserted. The record of the pages of
+      `main` is the record of `main`. One page of it differs from the page of this
+      code: the page of `key-bind` names the module of the REPL among its
+      references; the two suites that compare that page (SPEC-424 H-3, SPEC-425
+      V-8) read that reference apart, and their titles say so.
+- [x] **R-21** (E1). The typecheck is clean in the four projects (`GRADE/393/typecheck-3.log`).
+- [x] **R-22** (E2). The full unit suite, once, before round 1, behind the gate
+      (`GRADE/393/full-unit-3.log`): 8160 pass, 16 fail, 432 files. The 16
+      failures are exactly the known set (the 16 of #345: each is in the record of
+      the tab of the undo, `GRADE/452/full-suite.log` of `tmax.wt-rfc052`); none
+      is proved on `main` by this tab because none is outside the set.
+- [x] **R-23** (E3). The sweep, once, before round 1, behind the gate
+      (`GRADE/393/sweep-3.log`): 61 passed, 2 failed (321.66s) — 61 PASS lines (the 60 of the record
+      and the playbook of this one), and the two known failures (#343 `eval-27`,
+      #344 `eval-47`). The playbook of the piece passes alone too
+      (`GRADE/393/playbook-alone-3.log`).
+
 
 ## The keys
 
@@ -276,14 +400,141 @@ handler names them (#368).
 | `Escape` | insert mode | normal mode, inside the buffer | K1 |
 | `A`, `o` | normal mode, in the buffer | back to the prompt, in insert mode | K1 |
 | `q` | normal mode, in the buffer | close the buffer: the buffer the user came from is shown | K1 |
-| `Enter` | normal mode, on a form of the buffer | evaluate that form again at a new prompt | proposed |
+
 | `SPC l l` | any buffer | evaluate the top-level form at the cursor; the result in `*tlisp-repl*`; stay in the file | K7 |
+
+A form of the buffer is evaluated again by recalling it (`Up`, `M-p`) and
+pressing `Enter` (R-9). A key for it in the normal mode is a proposal (Open 5).
 
 Proposed also, a look and not a key: an error is printed as `Error: <the
 message>` and, when the error has them, `   at <file>:<line>:<column>` on
 the next line.
 
+## The census (the classes A to D, as `GRADE/393/census.md` holds them)
+
+<!-- CENSUS:BEGIN (written by GRADE/393/census-to-spec.ts from GRADE/393/census.md) -->
+## A. Every place that makes a buffer again from its text (the count of fixed lines and the prefix travel together)
+
+A buffer has two numbers that go with its text: how many lines at its top are fixed, and how many characters at
+the start of the first line that is free. `TextBufferImpl.again(source, content)` is the door for a buffer written
+again from the buffer that lives; `TextBufferImpl.create(content, fixedLines, fixedPrefixColumns)` is the door for
+a buffer read back from data.
+
+| # | Where | What | Closed by |
+|---|---|---|---|
+| A1 | `src/server/server.ts:427` `cloneWorkspace` | a workspace cloned | `again`; 3b "a workspace cloned in the daemon", "brought into the editor and taken out" |
+| A2 | `src/server/rpc/handlers/workspaces.ts:216` `workspace-move-window` | a buffer copied to another workspace | `again`; 3b "a FILE buffer … moved by the RPC" |
+| A3 | `src/editor/runtime/workspace-runtime.ts:70` `reconcileWorkspace` | every buffer of a workspace brought in | `again`; 3b "a workspace brought into the editor"; the real path of finding 1 |
+| A4 | `src/editor/runtime/workspace-runtime.ts:74` | `*Messages*` written again from the render | `again` of the log of the workspace; 3b "the reconcile … its LOG buffer" |
+| A5 | `src/editor/editor.ts:457` (`setBuffer` of the logging) | a log buffer rendered again by a message | `again`; 3b "the log buffer written again by a message" |
+| A6 | `src/editor/tlisp-api.ts:1131` `clear-messages` | the log cleared: one empty line | `again`; 3b "…and by its clearing" |
+| A7 | `src/core/workspace.ts:798` (`workspaceToData`) | a workspace saved as data | `fixedPrefixColumns` beside `fixedLines`; 3b "saved as data and read back" |
+| A8 | `src/core/workspace.ts:598` (the load of a saved workspace) | a workspace read from its file | `create` with the two numbers; 3b "saved to disk … and loaded again" |
+| A9 | `src/core/workspace.ts:349` (the hash of a workspace) | whether a saved workspace changed | the field is in the hash; the same row (a load that finds the workspace changed reads it again) |
+| A10 | `src/server/serialize.ts:516` (`workspaceToData` of the daemon's serializer) | the state of the editor saved | the field; 3b "saved as data and read back" |
+| A11 | `src/server/serialize.ts:589` (`dataToWorkspace`) | the state read back | `create`; the same row |
+| A12 | `src/server/serialize.ts:704` (`deserializeBufferList`) | the older list form | `create`; the same row, four records |
+| A13 | `src/core/workspace.ts:242` (a workspace created with an initial content) | a NEW buffer | none, by the spec (P1-1): a new buffer has no fixed lines |
+| A14 | `src/editor/editor.ts:3175` `createBuffer` (a file opened, a buffer created, a tab) | a NEW buffer (a file attached again is read again) | none, by the spec (P1-1) |
+| A15 | `src/tlisp/core/commands/tlisp-repl.tlisp` — the count of the mode | the mode kept its own count (`tlisp-repl--fixed`) and set it on the buffer at `SPC l l` | the count is read from the buffer; the module keeps text and count together only to make a killed buffer again; "the REPL buffer comes back by a workspace … into an editor where the module begins fresh". Found 2026-12-12 while the spec was read against the code; NOT in the review of the lead |
+
+The two numbers are bounded where a buffer is made again: the count to the lines of the text, the prefix to its
+first line that is free (`create`).
+
+## B. Every writer of the mode this piece adds (the census of SPEC-452 holds every writer of the editor)
+
+| # | Where | What it does with the visit | Closed by |
+|---|---|---|---|
+| B1 | `tlisp-repl.tlisp:38` `tlisp-repl-resume` (`editor-set-mode "insert"`) | opens a visit at the prompt | "a letter typed at the prompt is one edit"; "A brings the user back to the prompt" (the real path of finding 1) |
+| B2 | `tlisp-repl.tlisp:123` `tlisp-repl-enter` (`editor-set-mode "normal"`) | closes the visit of the typing; `tlisp-repl-resume` opens the next at the new prompt | "after a submitted form, u takes back only what was typed at the new prompt"; the mutation without this line is seen by two rows |
+| B3 | `tlisp-repl.tlisp:140` `tlisp-repl-eval-at-point` (`editor-set-mode "normal"` in the file) | the mode of the file after the evaluation | "SPC l l evaluates in the source buffer"; the playbook |
+| B4 | `src/editor/handlers/insert-handler.ts:67-75` | a major mode may own a special key of the insert mode (Enter here): the command runs, the mode is not changed | "REPL handles terminal input, multiline drafts, recall, errors, live definitions and reopening"; "Ctrl-J keeps ordinary insert-mode newline behaviour" |
+| B5 | `undo-history-forget` (`src/editor/api/undo-redo-ops.ts`) | drops the visit open in the buffer and the edit begun in it | the row of the primitive |
+| B6 | `src/editor/editor.ts:3050` (a workspace applied sets the normal mode) | the editor is in the normal mode after a workspace is brought in: the user presses `A` | the real path of finding 1 (the cursor and the mode after `A`) |
+
+## C. Every reader of the span of a form (the parser gives each top-level form its own span)
+
+Before this piece every top-level form had the span of the FIRST token of the text (`findStartToken` answered
+`this.tokens[0]`). Now a form's span begins at its first token and ends at its last.
+
+| # | Reader | What it reads |
+|---|---|---|
+| C1 | `src/editor/api/eval-ops.ts:103` `buffer-top-level-form-at-point` | `form.span` of a top-level form: the only reader of `ParsedForm.span` |
+| C2 | `src/syntax/ast/parsers/tlisp-parser.ts:141-148` | `parseProgram(source, name)`: reads `form.value`, never `form.span` (the span of a node is `getSourceSpan(value)`) |
+| C3 | `src/tlisp/interpreter.ts:312` `parseProgramCached` | the forms are evaluated; the evaluator reads `getSourceSpan(expr)` of the value (`evaluator.ts:772,1527`, `function-calls.ts:151`, `stdlib.ts:384`), never `ParsedForm.span` |
+
+L1 row 7 (#439, parked) fixes the same defect in its own way. It lands after this piece: it takes the fix that is
+on main then, and keeps its own rows. Told to the lead.
+
+## D. Every key the terminal sends under another name now (`C-j`)
+
+| # | Where | What |
+|---|---|---|
+| D1 | `src/frontend/render/input.ts:116` | LF (10) is the key `C-j`; CR (13) stays `\n`, which the key handler names `Enter` (`editor.ts:2795`) |
+| D2 | `src/editor/editor.ts:2844` | where nothing is bound to `C-j` for the mode that is current, the key keeps the behaviour of a newline |
+| D3 | `src/tlisp/core/commands/tlisp-repl.tlisp:147` | the one binding of `C-j`: a newline, in the insert mode of `tlisp-repl-mode` |
+| D4 | `test/unit/alt-chord-399.test.ts` (door 2) | the table of the decoder by hand: the expected value of LF is `C-j` |
+<!-- CENSUS:END -->
+
+## Where each criterion is checked
+
+| Criterion | The rows |
+|---|---|
+| R-1, R-2, R-3 | `test/unit/fixed-lines-393.test.ts` (doors 1 to 4, and 3b for the prefix) |
+| R-4, R-5 | `test/unit/tlisp-repl-393.test.ts` (the reader; the enclosing or the next form) |
+| R-6 | `test/unit/tlisp-repl-393.test.ts` (the failures of a source carry the place in the file) |
+| R-7 | `test/unit/editor-api-registry.test.ts`, `.chore44-baseline/api-names-static.txt` |
+| R-8 to R-10, R-12, R-14 to R-16 | `test/unit/tlisp-repl-393.test.ts`; `tmax-use/playbooks/tlisp-repl.yaml` through a daemon |
+| R-11, R-18 | `test/unit/tlisp-repl-393.test.ts` (the rows of the undo; THE REAL PATH of finding 1); the playbook |
+| R-13 | `test/unit/alt-chord-399.test.ts` (door 2: the table of the decoder); `tlisp-repl-393.test.ts` |
+| R-17 | `test/unit/tlisp-repl-393.test.ts` (three rows); the playbook |
+| R-19 | `test/unit/tlisp-repl-393.test.ts` (the thirteen names); `command-docstrings-429.test.ts` |
+| R-20 | `command-docstrings-429.test.ts`, `special-forms-428.test.ts`, `help-text-424.test.ts` |
+| R-21 to R-23 | `GRADE/393/`: the logs of the typecheck, of the full unit suite and of the sweep |
+
+The evidence of the live half (`GRADE/393/`): the logs of every run named here,
+made behind the guard of the private socket, temp folder and home
+(`GRADE/393/private-run.sh`, `gate.sh`, `chain.sh`); the probes that measured
+before the code was written (`probe-undo-with-own-history.log`,
+`probe-undo-452-alone.log`, `probe-stale-count.log`, `probe-move.log`); the red
+of each row on the code before it (`red-*.log`).
+
+
 ## Out of this issue
 
 An agent typing into the REPL; the pause of the debugger; a changed module
 loaded again (#406); saving the state of the instance.
+
+## Open (proposals, until the user decides; a point here is no finding)
+
+1. **What `u` undoes at a prompt.** Built as above: a typing is one edit; the
+   transcript (a form submitted, its value or its error) is never undone; a new
+   prompt has nothing to undo. The alternative is the undo of any buffer: `u`
+   takes back the last submission, form and value together (then `u` twice takes
+   back the one before). To confirm by the user.
+2. **`SPC l l` and a draft.** A draft typed at the prompt before `SPC l l` stays
+   as text but can no longer be undone: the history of the prompt begins anew
+   with the print. The alternative keeps the history of the prompt over the
+   evaluation, which asks that the states kept by the undo be written again
+   with the lines the evaluation added. To decide by the user.
+3. **`apropos` and a primitive whose docstring is in the table.** `apropos` reads
+   the docstring of the function value alone (SPEC-429, section 5): the rows of
+   the five primitives of this piece say that there is no documentation, while
+   the page of each shows it. Giving every primitive of TypeScript the text of
+   the table on its function value would change the pages of apropos for every
+   name: a decision for the help, not for this piece.
+4. **`workspace-move-window` and a buffer without a file.** Measured
+   (`GRADE/393/probe-move.log`): the RPC answers that it moved the buffer that is
+   current (made by `buffer-create`, in no window), and after the switch that
+   workspace does not hold it. The REPL buffer is such a buffer. Not of #393.
+5. **A key to evaluate again a form of the transcript** in the normal mode.
+   Not built: a form is recalled (`Up`, `M-p`) and submitted.
+6. **A workspace brought in leaves the editor in the normal mode.** In the REPL
+   the user presses `A` to come back to the prompt.
+7. **The limit of #452 at the prompt.** A typing that leaves the text as it was
+   (a letter typed, then erased, in one visit) is recorded when the buffer object
+   changed: `u` then says `Undid: insert` and puts back the same text.
+8. **L1 row 7 (#439) and the span of a form.** Both fix the same defect of the
+   parser (every top-level form had the span of the first token). This piece
+   lands its fix first; #439, which comes after, takes the fix on `main`.
+
