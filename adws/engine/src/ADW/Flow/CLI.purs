@@ -217,7 +217,17 @@ flow words' = case uncons words' of
           setExitCode 2
         Right flags -> case head of
           "recipes" -> listRecipes
-          "preview" -> if isJust (givenOrNothing (f "id" "" flags)) then withRun flags (shadowRun flags) else previewOf flags g.graded
+          "preview" ->
+            -- A preview is of one thing: a recipe as it would run (`--recipe`), or the shadow
+            -- of a run (`--id`). Both together would show the run and say nothing of the
+            -- recipe asked for: refused.
+            if isJust (givenOrNothing (f "id" "" flags)) && isJust (givenOrNothing (f "recipe" "" flags)) then
+              refuseWith "adw-flow"
+                ( "preview takes `--recipe <name>` (a recipe as it would run: nothing is read of a run) or `--id <workspace> [--run <run>]` (the shadow of a run as its record stands), not both. "
+                    <> "To preview another recipe for that workspace, leave `--id` out; to run it there, `flow start --id … --recipe …`."
+                )
+            else if isJust (givenOrNothing (f "id" "" flags)) then withRun flags (shadowRun flags)
+            else previewOf flags g.graded
           "start" -> startOf flags g.shadow g.graded
           "resume" -> withRun flags (resumeWith flags g.retry)
           "status" -> withRun flags (statusOf flags)
@@ -1285,7 +1295,10 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     _ -> orStopM (readLedger ctx) \t ->
       -- A hold of the task controls stops the loop: nothing is launched past it, and
       -- asking again would only find it again.
-      if isJust t.held then
+      if isJust t.held then do
+        -- What settled and the hold itself are in the committed ledger before the command
+        -- returns: a monitor that reads it sees the run as it stands.
+        _ <- mirror ctx flags
         stop 6
           [ "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD ("
               <> fromMaybe "" (map (_.rule) t.held)
@@ -1301,6 +1314,9 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
       else act l t
 
   emitThen l kind fill next = orStopM (emit ctx l fill) \l' -> do
+    -- The committed ledger of agents is written as each transition happens (RFC-056 §5.5:
+    -- append new evidence in order), not when the whole loop is over.
+    _ <- mirror ctx flags
     stopIt <- testStop kind
     if stopIt then
       stop 0
@@ -1407,7 +1423,8 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           -- Only a request that settled (now, or before) goes on. A hold, a denial or a
           -- refusal ends the command with its code: to ask again would find it again.
           if out.kind == "settled" || out.kind == "settled-before" then pass l
-            else
+            else do
+              _ <- mirror ctx flags
               stop (if out.code == 0 then 3 else out.code)
                 [ ( if out.kind == "held" then "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD: the request `"
                       else "the loop stops here: the request `"

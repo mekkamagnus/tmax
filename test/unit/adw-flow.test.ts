@@ -700,6 +700,58 @@ describe("adw flow, graded: the corrections the pilot of #402 asked for", () => 
     expect([ok.code, existsSync(c.wt), existsSync(join(t.src, ".git", "adw-worktree-add.lock"))]).toEqual([0, true, false]);
   });
 
+  test("the committed ledger holds every transition of the loop as it happens: a run held after a correction is complete there before any sync by hand", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "major"), V(9, "")], coach: [PLAN] });
+    // Five calls: the patch, the check, the review, the coach and the correction take them; the check of round 2 is held.
+    const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--calls") + 1, 1, "5"));
+    expect(r.code).toBe(6);
+    // No `ledger sync` was run: what the commands wrote is what the committed ledger holds.
+    const file = committed(b);
+    expect(kinds(file)).toEqual([
+      "run-start", // the task opened
+      "unit-start", "telemetry", // patch.1
+      "unit-start", "telemetry", // verify.1
+      "unit-start", "telemetry", // review.1
+      "unit-start", "telemetry", // coach.1
+      "unit-start", "telemetry", // correct.1
+      "escalation", // the hold of verify.2
+    ]);
+    canonical(file);
+    const last = events(file).at(-1);
+    expect(last).toMatchObject({ event: "escalation", reason: "blocked" });
+    // The hold is the LAST record of the run's ledger (it mirrors it by its number); a sync by hand has nothing to add.
+    const recordsOfRun = readdirSync(ledgerOf(b)).length;
+    expect([String(last?.action), String(last?.adw?.key)]).toEqual([expect.stringContaining("held by the task controls: limit-calls"), `record-${recordsOfRun - 1}`]);
+    expect([recordsOfRun, events(file).length]).toEqual([13, 12]); // one more in the run: its warning at 80 per cent of the calls, which the committed ledger does not mirror
+    expect(cmd(["ledger", "sync", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents]).out).toContain("nothing to append");
+  });
+
+  test("stopped in the middle of a loop, as a crash would: the committed ledger holds what settled before it, and nothing of what did not", 60000, () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+    const { box: b, r } = startWith(s, GRADED, { ADW_TEST_STOP_AFTER: "verdict" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK after `verdict`");
+    const file = committed(b);
+    expect(kinds(file)).toEqual(["run-start", "unit-start", "telemetry", "unit-start", "telemetry", "unit-start", "telemetry"]);
+    expect(events(file).at(-1)?.adw).toMatchObject({ key: "record-6", request: "record-5", role: "review", tokens: 650 }); // the review that settled: its settlement (record 6) speaks of its reservation (record 5)
+    canonical(file);
+    expect(cmd(["ledger", "sync", "--id", b.ws, "--run", b.run, "--agents-dir", b.agents]).out).toContain("nothing to append");
+  });
+
+  test("a preview is of a recipe or of a run: --id with --recipe is refused, and neither alone is", 60000, () => {
+    const s = source();
+    const { box: b } = startWith(s, GRADED, { ADW_TEST_STOP_AFTER: "verify" });
+    const mixed = cmd(["flow", "preview", ...withRun(b, ["--recipe", "research", "--input", "x"]), "--shadow"]);
+    expect([mixed.code, mixed.err, mixed.out]).toEqual([2, expect.stringContaining("preview takes `--recipe <name>`"), ""]);
+    expect(mixed.err).toContain("not both");
+    const ofRun = cmd(["flow", "preview", ...withRun(b, ["--shadow"])]);
+    expect([ofRun.code, ofRun.out]).toEqual([0, expect.stringContaining("Nothing is written and nothing is started")]);
+    const ofRecipe = cmd(["flow", "preview", "--recipe", "research", "--input", "x"]);
+    expect([ofRecipe.code, ofRecipe.out]).toEqual([0, expect.stringContaining("1. research: a job of a model, role review")]);
+    expect(journal(b).length).toBe(2); // the shadow wrote nothing
+  });
+
   test("the graded preview says that the run is graded", () => {
     const graded = cmd(["flow", "preview", "--graded", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--check-final", "true", "--criterion", "C1: one"]);
     expect([graded.code, graded.out.includes("GRADED"), graded.out.includes("not graded")]).toEqual([0, true, false]);
@@ -798,4 +850,5 @@ function statMode(path: string): string {
   return spawnSync("stat", ["-f", "%Lp", path]).stdout.toString().trim().padStart(4, "0");
 }
 
+const events = (path: string): Record<string, any>[] => lines(path).map((l) => JSON.parse(l));
 const kinds = (path: string): string[] => lines(path).map((l) => JSON.parse(l).event);
