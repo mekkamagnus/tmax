@@ -1,0 +1,94 @@
+(defmodule editor/commands/adw-entry
+  (export adw adw-roots adw-roots-named-p adw-follow-p adw-set-project-roots adw-add-project-root adw-set-follow adw--root-accept)
+
+;; adw-entry.tlisp — the way into the ADW view (#407, RFC-049).
+;;
+;; This is the ONLY part of the view that is loaded with the core, so that `M-x adw` is
+;; offered before the view was ever opened, and so that the two settings of the view
+;; exist when an init file sets them. The view itself (src/tlisp/core/adw/) is loaded at
+;; the first opening: no cost while the view is not in use (RFC-049 §5.1).
+;;
+;; A variable belongs to the module that defined it: the other modules of the view reach
+;; these through the functions below, as every function is found by its name.
+
+(defvar adw-project-roots (list)
+  "The folders of the projects whose runs *ADW* lists. Each holds the committed ledgers
+of its runs under agents/ledger/. Explicit: nothing is searched for, and a project is
+listed when its folder is here. Named by adw-set-project-roots, in the init file, or
+one by one by M-x adw-add-project-root.")
+
+(defvar adw-follow t
+  "Whether the buffers of the ADW view read their files again by themselves, once a
+second, while they are open (r in the view turns it on or off).")
+
+(defvar adw-root-history (list)
+  "What was answered to M-x adw-add-project-root.")
+
+;; The project the editor is in, when it is one with ledgers: the folder the client was
+;; started in, else the one the editor runs in. nil when neither holds agents/ledger/.
+(defun adw--current-project ()
+  (let ((found nil))
+    (dolist (folder (list (client-launch-dir) (process-cwd)))
+      (if (and (null found) (stringp folder) (file-exists-p (concat folder "/agents/ledger")))
+        (setq found folder)))
+    found))
+
+(defun adw-roots ()
+  "The folders of the projects whose runs *ADW* lists: those the user named, else the
+current project when it holds agents/ledger/ (so that M-x adw shows the runs of the
+project at hand with nothing set up), else none."
+  ;; An empty list is not nil in this interpreter: the count is the test.
+  (if (> (length adw-project-roots) 0)
+    adw-project-roots
+    (let ((current (adw--current-project)))
+      (if current (list current) (list)))))
+
+(defun adw-roots-named-p ()
+  "Whether the user named the projects the view lists (t or nil)."
+  (if (> (length adw-project-roots) 0) t nil))
+
+(defun adw-follow-p ()
+  "Whether the buffers of the ADW view follow their files (see adw-follow)."
+  adw-follow)
+
+(defun adw-set-project-roots (roots)
+  "Name the PROJECTS whose runs *ADW* lists: ROOTS is a list of folders, each holding
+the committed ledgers of its runs under agents/ledger/. For the init file, each folder
+between quotes: (adw-set-project-roots (list PROJECT PROJECT))."
+  (setq adw-project-roots roots)
+  (length adw-project-roots))
+
+(defun adw--root-accept (root)
+  "The answer of the prompt of adw-add-project-root: an empty answer names nothing."
+  (if (and root (not (string= (string-trim root) "")))
+    (progn
+      (setq adw-project-roots (cons (string-trim root) adw-project-roots))
+      (message "ADW: %s named (%d project(s))" (string-trim root) (length adw-project-roots)))
+    nil))
+
+(defun adw-add-project-root (&optional root)
+  "Name one more project whose runs *ADW* lists: ROOT is its folder, which holds the
+committed ledgers of its runs under agents/ledger/. Without ROOT, prompt for it.
+For this session: the init file names them for good (adw-set-project-roots)."
+  (interactive)
+  (if root
+    (adw--root-accept root)
+    (read-from-minibuffer "Project folder (holding agents/ledger): " "" "adw-root-history" "adw--root-accept")))
+
+(defun adw-set-follow (on)
+  "Say whether the buffers of the ADW view read their files again by themselves while
+they are open: ON is t or nil. r in the view turns it."
+  (setq adw-follow (if on t nil))
+  adw-follow)
+
+(defun adw ()
+  "Open the ADW view: the runs of the agent workflows of the projects named, in *ADW*,
+read only — with nothing set up, those of the current project. The view is loaded now,
+at its first opening (#407, RFC-049)."
+  (interactive)
+  (progn
+    (require-module editor/adw/view)
+    (adw-view)))
+
+(provide "adw-entry")
+)

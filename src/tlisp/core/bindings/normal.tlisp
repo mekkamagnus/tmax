@@ -85,6 +85,9 @@
   (require-module editor/commands/marks)
   (require-module editor/commands/jumplist)
   (require-module editor/commands/dired)
+  ;; #407: the way into the ADW view (M-x adw). Only the way in: the view is loaded at
+  ;; its first opening.
+  (require-module editor/commands/adw-entry)
   (require-module editor/commands/windows)
   (require-module editor/commands/tabs)
   (require-module editor/commands/markdown)

@@ -1,0 +1,217 @@
+(defmodule editor/adw/ledger
+  (export adw-get adw-list adw-num adw-plus adw-lines adw-read-json-file adw-read-ledger adw-tokens-of adw-ledger-fold adw-iso-ms adw-now-ms adw-ledger-row)
+
+;; adw/ledger.tlisp — the readers of the ADW view (#407, RFC-049; RFC-056, checkpoint 10).
+;;
+;; The only code that knows the shape of what the runners write. It READS: nothing here
+;; writes a file, starts a process or calls the daemon, and nothing here decides what a
+;; run is: a row says what its file says (a `run-end` record is "ended"; no such record is
+;; "no end recorded", never "running").
+;;
+;; What is read:
+;;   agents/ledger/<name>.jsonl      the committed ledgers (RFC-036), one JSON record a line.
+;;       adw-<workspace>-<run>.jsonl    one file by run of the PureScript ADW (RFC-056)
+;;       adw-<workspace>.jsonl          the links of a workspace (no run: not a row)
+;;       <tab-label>-<date>.jsonl       one file by run of a tab: events of many names
+;;   agents/<workspace>/runs/<run>/  the private folder of a run, when it is still there:
+;;       flow.json worktree.json        what the run was given
+;;       loop.jsonl docs.jsonl          the journals of the graded loop and of the documentation step
+;;
+;; An object read by json-read-from-string is an alist whose pairs are lists of two.
+;; Every pair made here is made with list: cons refuses an atom as the tail of a list,
+;; and a pair made with cons over a list of values would be that list, flat.
+
+(defun adw-get (key alist)
+  "The value at KEY of an object read by json-read-from-string, or nil."
+  (let ((pair (if alist (assoc key alist) nil)))
+    (if pair (car (cdr pair)) nil)))
+
+;; ITEMS as what dolist takes: nil (what a failed read gives) is the empty list.
+(defun adw-list (items)
+  (if items items (list)))
+
+(defun adw-num (x)
+  "X when it is a number, else 0: a sum never stops on an honest null."
+  (if (numberp x) x 0))
+
+(defun adw-plus (a b)
+  "A + B where each may be nil (not reported): nil when both are."
+  (cond
+    ((and (numberp a) (numberp b)) (+ a b))
+    ((numberp a) a)
+    ((numberp b) b)
+    (t nil)))
+
+(defun adw-lines (text)
+  "The lines of TEXT that hold something."
+  (adw-list (filter (lambda (line) (not (string= (string-trim line) ""))) (string-split text "\n"))))
+
+(defun adw-read-json-file (path)
+  "The ONE JSON value of the file at PATH, or nil when the file is not there or does not read."
+  (condition-case nil
+    (json-read-from-string (read-file-content path))
+    (error () nil)))
+
+(defun adw-read-ledger (path)
+  "The ledger at PATH as the view reads it, or nil when there is no such file:
+  (path . PATH) (events . every record, oldest first) (unreadable . how many lines are not JSON)."
+  (let ((text (condition-case nil (read-file-content path) (error () nil))))
+    (if (or (null text) (not (stringp text)))
+      nil
+      (let ((events (list)) (bad 0))
+        (dolist (line (adw-lines text))
+          (let ((e (condition-case nil (json-read-from-string line) (error () nil))))
+            (if e (setq events (cons e events)) (setq bad (+ bad 1)))))
+        (list (list "path" path) (list "events" (reverse events)) (list "unreadable" bad))))))
+
+;; The tokens one telemetry record reports: the total of the receipt (`adw.tokens`, the
+;; PureScript ADW), else what was read in and out (a tab).
+(defun adw-tokens-of (e)
+  (let ((own (adw-get "tokens" (adw-get "adw" e))))
+    (if (numberp own)
+      own
+      (let ((in (adw-get "in-tokens" e)) (out (adw-get "out-tokens" e)))
+        (if (and (numberp in) (numberp out)) (+ in out) nil)))))
+
+;; What a ledger says, folded once:
+;; (start . the first run-start) (end . the first run-end) (last . the last record)
+;; (records . n) (unreadable . n) (units . n) (telemetry . n) (escalations . n) (landings . n)
+;; (tokens . the sum reported, or nil) (cached . the same) (credits . the same).
+;; A clause of cond holds ONE expression: several stand in a progn.
+(defun adw-ledger-fold (ledger)
+  (let ((start nil) (end nil) (last nil) (n 0) (units 0) (tele 0) (esc 0) (land 0) (tokens nil) (cached nil) (credits nil))
+    (dolist (e (adw-list (adw-get "events" ledger)))
+      (setq n (+ n 1))
+      (setq last e)
+      (let ((kind (adw-get "event" e)) (adw (adw-get "adw" e)))
+        (cond
+          ((string= kind "run-start") (if (null start) (setq start e)))
+          ((string= kind "run-end") (if (null end) (setq end e)))
+          ((string= kind "unit-start") (setq units (+ units 1)))
+          ((string= kind "escalation") (setq esc (+ esc 1)))
+          ((string= kind "landing") (setq land (+ land 1)))
+          ((string= kind "telemetry")
+            (progn
+              (setq tele (+ tele 1))
+              (setq tokens (adw-plus tokens (adw-tokens-of e)))
+              (setq cached (adw-plus cached (adw-get "cached-tokens" adw)))
+              (setq credits (adw-plus credits (adw-get "credits" adw))))))))
+    (list
+      (list "start" start) (list "end" end) (list "last" last) (list "records" n)
+      (list "unreadable" (adw-get "unreadable" ledger))
+      (list "units" units) (list "telemetry" tele) (list "escalations" esc) (list "landings" land)
+      (list "tokens" tokens) (list "cached" cached) (list "credits" credits))))
+
+;; -- the clock of a record -----------------------------------------------------
+
+;; 10 to the N.
+(defun adw--pow10 (n)
+  (let ((p 1))
+    (dotimes (i n) (setq p (* p 10)))
+    p))
+
+;; The milliseconds in the fraction of a second of TEXT: `.5` is 500, `.154` is 154.
+(defun adw--fraction (text)
+  (if (string-match "[.]([0-9]+)" text)
+    (let ((digits (match-string 1 text)))
+      (* (string-to-number digits) (adw--pow10 (- 3 (length digits)))))
+    0))
+
+;; Days from 1970-01-01 to YEAR-MONTH-DAY of the calendar (no zone in this).
+(defun adw--days (year month day)
+  (let ((y (if (<= month 2) (- year 1) year))
+        (m (if (> month 2) (- month 3) (+ month 9))))
+    (let ((era (floor (/ y 400)))
+          (yoe (- y (* (floor (/ y 400)) 400))))
+      (let ((doy (+ (floor (/ (+ (* 153 m) 2) 5)) day -1))
+            (doe (+ (* yoe 365) (floor (/ yoe 4)) (- (floor (/ yoe 100))))))
+        (- (+ (* era 146097) doe doy) 719468)))))
+
+;; The minutes written after a time: the offset of its zone (`+08:00` is 480; `Z` is 0).
+(defun adw--offset (text)
+  (if (string-match "([+-])([0-9][0-9]):([0-9][0-9])$" text)
+    (* (if (string= (match-string 1 text) "-") -1 1)
+       (+ (* 60 (string-to-number (match-string 2 text))) (string-to-number (match-string 3 text))))
+    0))
+
+;; The digits of the Ith group of the last match in TEXT, as a number.
+(defun adw--num (i text)
+  (string-to-number (match-string i text)))
+
+;; A time as the files give it — 2026-12-12T19:41:08.154Z, or 2026-11-21T00:00:00+08:00 —
+;; in milliseconds since the epoch, or nil when it is not one. The offset written in the
+;; time is honoured; the clock of the machine is never read for a zone.
+(defun adw-iso-ms (text)
+  (if (and (stringp text) (string-match "^([0-9][0-9][0-9][0-9])-([0-9][0-9])-([0-9][0-9])[A-Z]([0-9][0-9]):([0-9][0-9]):([0-9][0-9])" text))
+    (let ((days (adw--days (adw--num 1 text) (adw--num 2 text) (adw--num 3 text)))
+          (hour (adw--num 4 text))
+          (minute (adw--num 5 text))
+          (second (adw--num 6 text)))
+      ;; Every group is read before another match is made: a match replaces the groups of the one before it.
+      (let ((fraction (adw--fraction text))
+            (offset (adw--offset text)))
+        (let ((total-minutes (+ (* days 1440) (* hour 60) minute (- 0 offset)))
+              (fraction-of-second (if (numberp fraction) fraction 0)))
+          (let ((whole (+ (* total-minutes 60) second)))
+            (+ (* whole 1000) fraction-of-second)))))
+    nil))
+
+(defun adw-now-ms ()
+  "The clock of the editor, in milliseconds."
+  (editor-time-now))
+
+;; -- a row of the list ----------------------------------------------------------
+
+;; What one ledger is, for a row of *ADW*, or nil when the file is not a run. ROOT is the
+;; folder of the project, PROJECT its name, NAME the name of the file without `.jsonl`.
+(defun adw-ledger-row (root project name ledger)
+  (let* ((fold (adw-ledger-fold ledger))
+         (start (adw-get "start" fold))
+         (end (adw-get "end" fold))
+         (last (adw-get "last" fold))
+         (adw (adw-get "adw" start))
+         (kind (cond
+                 ((null start) nil)
+                 ((string-prefix-p "adw-" name) "run")
+                 (t "tab")))
+         (title (adw-get "goal" start))
+         (run-dir nil)
+         (flow nil))
+    (if (null kind)
+      nil
+      (progn
+        ;; The private folder of a run of the PureScript ADW, when it is still there: the
+        ;; request in words is in its flow.json.
+        (if (and (string= kind "run") (adw-get "workspace" adw) (adw-get "run" adw))
+          (progn
+            (setq run-dir (concat root "/agents/" (adw-get "workspace" adw) "/runs/" (adw-get "run" adw)))
+            (setq flow (adw-read-json-file (concat run-dir "/flow.json")))
+            (if flow (setq title (adw-get "request" flow)))))
+        (list
+          (list "root" root) (list "project" project) (list "name" name) (list "kind" kind)
+          (list "path" (adw-get "path" ledger))
+          (list "label" (if (string= kind "run")
+                          (concat (adw-get "workspace" adw) "/" (adw-get "run" adw))
+                          name))
+          (list "title" (if (stringp title) title ""))
+          (list "issues" (adw-list (or (adw-get "issues" flow) (adw-get "issues" adw))))
+          (list "recipe" (adw-get "recipe" flow))
+          (list "graded" (adw-get "graded" flow))
+          (list "run-dir" (if (and run-dir (file-exists-p run-dir)) run-dir nil))
+          (list "state" (if end "ended" "no end recorded"))
+          (list "ended-by" (adw-get "ended-by" (adw-get "adw" end)))
+          (list "accepted" (adw-get "units-accepted" end))
+          (list "blocked" (adw-get "units-blocked" end))
+          (list "start-ms" (adw-iso-ms (adw-get "ts" start)))
+          (list "last-ms" (adw-iso-ms (adw-get "ts" last)))
+          (list "records" (adw-get "records" fold))
+          (list "unreadable" (adw-get "unreadable" fold))
+          (list "units" (adw-get "units" fold))
+          (list "tokens" (adw-get "tokens" fold))
+          (list "cached" (adw-get "cached" fold))
+          (list "credits" (adw-get "credits" fold))
+          (list "escalations" (adw-get "escalations" fold))
+          (list "landings" (adw-get "landings" fold)))))))
+
+(provide "editor/adw/ledger")
+)

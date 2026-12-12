@@ -46,7 +46,13 @@ const OF_437 = ["reduce"];
  *  `copy-list`, `memq`, `position` and `remove`. None is a command, so the 252 commands are those above.
  *  With #438, the callables are the 1594: the 1588 and these six, in the order of the list. */
 const OF_438 = ["assoc", "count", "copy-list", "memq", "position", "remove"];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source"].sort();
+/** The names of #407 (RFC-049, the ADW view): the two commands of its way in, `adw` and `adw-add-project-root`;
+ *  the six other functions of that module and the two primitives of its timer of follow enter the callables. The
+ *  commands of this source: the 254, the 252 above and these two. With #407, the callables are the 1605: the 1595
+ *  and these ten, in the order of the list. The module of the view itself is loaded at its first opening. */
+const OF_407_COMMANDS = ["adw", "adw-add-project-root"];
+const OF_407 = ["adw", "adw--root-accept", "adw-add-project-root", "adw-follow-p", "adw-roots", "adw-roots-named-p", "adw-set-follow", "adw-set-project-roots", "editor-adw-timer-start", "editor-adw-timer-stop"];
+const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...OF_407_COMMANDS].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
@@ -62,7 +68,7 @@ const OF_448 = ["key-handler-name", "key-press-name-p"];
  *  without `editor-set-mode`. No command of M-x changes (the 252). With #452, the callables are the 1595:
  *  the 1594 and this one, in the order of the list. */
 const OF_452 = ["undo-visit-end"];
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_407].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -147,7 +153,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1595 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438 and the one of #452)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 254 commands (the 250 of the record, the two of #426 and the two of #407) and the 1605 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452 and the ten of #407)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -166,7 +172,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1595 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1605 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
