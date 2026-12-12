@@ -56,7 +56,8 @@ if (!review && process.env.FAKE_MODEL_FAIL !== "1") {
     // An entry of the script may name several files: `FILES {"<path>": "<content>", …}`.
   const made = answer || process.env.FAKE_MODEL_CONTENT || "made by the fake model\n";
   if (made.startsWith("FILES ")) {
-    for (const [path, content] of Object.entries(JSON.parse(made.slice(6)))) {
+    const files: Record<string, string | null> = JSON.parse(made.slice(6)); // `null`: the file is removed
+    for (const [path, content] of Object.entries(files)) {
       mkdirSync(dirname(join(process.cwd(), path)), { recursive: true }); // a model makes the folder it writes in
       if (content === null) rmSync(join(process.cwd(), path), { force: true }); // `null`: the file is removed
       else writeFileSync(join(process.cwd(), path), content);

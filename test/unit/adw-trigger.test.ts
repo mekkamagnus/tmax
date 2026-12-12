@@ -77,8 +77,14 @@ function box(workflow: Record<string, unknown> = {}, triggers: unknown[] = []): 
 const writeConfig = (file: string, repo: string, triggers: unknown[], enabled = true): void =>
   writeFileSync(file, JSON.stringify({ v: 1, enabled, repo, triggers }));
 
-const github = (name: string, workflow: unknown, action = "opened", labels: string[] = ["bug"], event = "issues"): unknown => ({ name, on: "github", event, action, labels, workflow });
-const schedule = (name: string, every: string, at: string, workflow: unknown): unknown => ({ name, on: "schedule", every, at, input: `the request of ${name}`, workflow });
+const github = (name: string, workflow: object, action = "opened", labels: string[] = ["bug"], event = "issues"): Record<string, unknown> => ({ name, on: "github", event, action, labels, workflow });
+const schedule = (name: string, every: string, at: string, workflow: object): Record<string, unknown> => ({ name, on: "schedule", every, at, input: `the request of ${name}`, workflow });
+/** A value of a list that must be there: the type checker cannot know it. */
+function need<T>(x: T | undefined, what: string): T {
+  if (x === undefined) throw new Error(`missing ${what}`);
+  return x;
+}
+
 
 const DELIVERY = { action: "opened", issue: { number: 402, title: "the count is one short", body: "it says zero", labels: [{ name: "bug" }] } };
 
@@ -116,7 +122,7 @@ const records = (b: Box): Record<string, any> => {
 const recordText = (b: Box, record: Record<string, any>): string => readFileSync(join(b.agents, "triggers", (record.key as string).replace(/%/g, "%25").replace(/:/g, "%3A") + ".json"), "utf8");
 
 /** The ids the stand-in was asked, and the text it was given. */
-const asked = (b: Box): { stdin: string }[] =>
+const asked = (b: Box): Record<string, string>[] =>
   existsSync(b.echo) ? readFileSync(b.echo, "utf8").split("\n").filter((l) => l !== "").map((l) => JSON.parse(l)) : [];
 
 const nothingStarted = (b: Box, what: string): void => {
@@ -164,7 +170,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     // What the model was asked first: the number, the title and the body of the issue; asked in the worktree, never elsewhere.
     const q = asked(b);
     const wt = `${b.src}.adw-${record.run}`;
-    expect(q[0].stdin).toContain("#402: the count is one short\n\nit says zero");
+    expect(need(q[0], "the first prompt").stdin).toContain("#402: the count is one short\n\nit says zero");
     for (const x of q) expect(x.cwd).toBe(wt.replace("/var/", "/private/var/"));
     // The worktree: a sibling of the source, on the branch of the run, registered in the source; the source is as it was.
     expect(git(wt, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe(`adw/${record.workspace}-${record.run}`);
@@ -197,7 +203,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
         env: { ...process.env, ...GIT, ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo, TMAX_SOCKET: join(home, "socket"), TMPDIR: home, HOME: home },
       })
     );
-    const outs = await Promise.all(both.map(async (p) => (await p.stdout.text()) + (await p.stderr.text())));
+    const outs: string[] = await Promise.all(both.map(async (p) => (await new Response(p.stdout).text()) + (await new Response(p.stderr).text())));
     const codes = await Promise.all(both.map((p) => p.exited));
     rmSync(home, { recursive: true, force: true });
     expect(codes).toEqual([0, 0]);
@@ -305,7 +311,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(first.all).toContain("(schedule:hourly:" + hour + ")");
     const record = Object.values(records(b))[0] as Record<string, any>;
     expect([record.key, record.trigger, record.state]).toEqual([`schedule:hourly:${hour}`, "hourly", "over"]);
-    expect(asked(b)[0].stdin).toContain("the request of hourly");
+    expect(need(asked(b)[0], "the prompt").stdin).toContain("the request of hourly");
     const askedBefore = asked(b).length;
     const again = trigger(b, ["tick", "--now-ms", String(hour + 59 * 60000)]);
     expect([again.code, again.all, asked(b).length]).toEqual([0, "1 schedule(s) due at " + new Date(hour + 59 * 60000).toISOString() + "\nthe key schedule:hourly:" + hour + " was taken already: nothing was started again. Its record: " + recordText(b, record) + "\n", askedBefore]);
@@ -340,11 +346,11 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     writeEvent(b.event, "d-9", {}, { action: "opened", pull_request: { number: 7, title: "a\r\nb\tc", body: "x".repeat(5000), labels: [] } }, "pull_request");
     const checked = trigger(b, ["check", "--event", b.event]);
     expect(checked.out).toContain("the delivery d-9 of pull_request opened #7: 1 trigger(s) are set off by it");
-    const words = JSON.stringify(checked.out.split("would start: flow start ")[1].split("\n")[0]);
+    const words = JSON.stringify(need(checked.out.split("would start: flow start ")[1], "the command shown").split("\n")[0]);
     expect(words).toContain("#7: a b c");
     expect(words).not.toContain("\\r");
     expect(trigger(b, ["run", "--event", b.event]).code).toBe(0);
-    const stdin = asked(b)[0].stdin;
+    const stdin = need(asked(b)[0], "the prompt").stdin ?? "";
     expect([stdin.includes("x".repeat(4000) + "…"), stdin.includes("x".repeat(4001))]).toEqual([true, false]);
   });
 

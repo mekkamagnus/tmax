@@ -869,13 +869,13 @@ describe("adw flow, docs: the documentation of what the run changed", () => {
     expect(r.all).toContain("is VERIFIED (verified): the documentation was written, changed no code, and passed its validation");
     const j = docsJournal(b);
     expect(j.map((e) => e.kind)).toEqual(["begin", "impact", "docs", "checked"]);
-    expect([j[0].candidate, j[1].candidate, j[3].exitCode]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/), 0]);
+    expect([need(j[0], "the begin event").candidate, need(j[1], "the impact event").candidate, need(j[3], "the checked event").exitCode]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/), 0]);
     // The verified candidate is the one the loop accepted: the tree the step begins from and reads the impact from.
     const verified = need(journal(b).find((e) => e.kind === "final"), "the final event").candidate;
-    expect([j[0].candidate, j[1].candidate]).toEqual([verified, verified]);
+    expect([need(j[0], "the begin event").candidate, need(j[1], "the impact event").candidate]).toEqual([verified, verified]);
     // The tree with its documentation is another, and only the documents named and the new ADR differ.
-    expect(j[2].candidate !== verified).toBe(true);
-    const changed = git(b.wt, ["diff", "--name-status", "--no-renames", verified, j[2].candidate]).split("\n").filter((x) => x !== "").sort();
+    expect(need(j[2], "the docs event").candidate !== verified).toBe(true);
+    const changed = git(b.wt, ["diff", "--name-status", "--no-renames", verified, need(j[2], "the docs event").candidate]).split("\n").filter((x) => x !== "").sort();
     expect(changed.map((l) => l.split("\t")[1]).sort()).toEqual([ADR, MANUAL].sort());
     expect(changed.map((l) => l.split("\t")[0])).toEqual(["A", "A"]); // both are additions
     // Every request is one reservation: the three of the step, the check once.
@@ -886,7 +886,7 @@ describe("adw flow, docs: the documentation of what the run changed", () => {
     // The ADR the job made carries the workspace: a build stamps what it makes.
     expect(text(join(b.wt, ADR))).toContain(`adw_id: ${b.ws}`);
     expect(text(join(b.wt, MANUAL))).toContain("starts at one");
-    expect(docsOf(b)).toMatchObject({ state: "verified", next: "nothing: the documentation is over", documents: [MANUAL, ADR], adrProposed: true, candidateBefore: verified, candidateWithDocs: j[2].candidate, rule: "verified" });
+    expect(docsOf(b)).toMatchObject({ state: "verified", next: "nothing: the documentation is over", documents: [MANUAL, ADR], adrProposed: true, candidateBefore: verified, candidateWithDocs: need(j[2], "the docs event").candidate, rule: "verified" });
     expect(statusJson(b).steps.map((x: Record<string, any>) => [x.name, x.kind, x.state])).toEqual([["patch", "model", "ok"], ["loop", "loop", "ok"], ["document", "docs", "ok"]]);
     expect(cmd(["flow", "status", ...withRun(b, [])], FAKE_ENV).out).toContain("the documentation: VERIFIED (verified)");
     canonical(committed(b));
@@ -914,7 +914,7 @@ describe("adw flow, docs: the documentation of what the run changed", () => {
     expect(docsJournal(b).slice(1).map((e) => [e.kind, e.rule, e.why])).toEqual([["impact", "", ""], ["over", "docs-overreach", "what changed is not only the documents named and a new ADR: count.c. The verified candidate is kept"]]); // an end the driver found is written as the event `over`
     expect(reserved(b)).not.toContain("docs.1"); // the validation did not run
     expect(docsOf(b)).toMatchObject({ state: "blocked", rule: "docs-overreach" });
-    expect(journal(b).find((e) => e.kind === "final")).toMatchObject({ candidate: docsJournal(b)[0].candidate }); // the verified tree is what it was
+    expect(journal(b).find((e) => e.kind === "final")).toMatchObject({ candidate: need(docsJournal(b)[0], "the begin event").candidate }); // the verified tree is what it was
     expect(cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b)).all).toContain("not opened again by `--retry`");
   });
 
