@@ -718,6 +718,62 @@ The impact the review gives is a proposal to write; the written documentation is
 
 **Limits.** An impact is read, not checked for truth: whether a document was missed is for the operator. The judge knows a document by its type, not by its folder: Markdown, Texinfo or a compiled manual by the end of its path (`docs/Makefile` is not a document). Indexes are documents like the others: the impact has to name them, and each named one has to change. One impact, one writing: a writing job that fails ends the step, and `--retry` does not open it again. Nothing is committed by the step.
 
+## The local triggers — `trigger` (RFC-056, checkpoint 9) — opt-in
+
+A **trigger** is an entry of a configuration the operator writes: it names a **workflow** (a recipe, its grading, its criteria, the command of every check, the allowances, the executables of the providers) and what sets it off — a delivery of GitHub (an event, an action, labels) or a schedule. What it starts is `flow start`: a run in a **worktree of its own**, with the isolation, the allowances and the ledger of every run.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents
+bun $B trigger list  --config agents/triggers.json
+bun $B trigger check --config agents/triggers.json --event /path/to/event.json
+bun $B trigger run   --config agents/triggers.json --event /path/to/event.json --agents-dir $A   # starts what the delivery sets off, once
+bun $B trigger tick  --config agents/triggers.json --agents-dir $A                            # starts what is due, once by period
+```
+
+| Command | What it does |
+|---|---|
+| `trigger list` | The switch, the source of the worktrees and one line by trigger. Nothing is written. |
+| `trigger check --event <file>` | Which triggers a delivery sets off, and the `flow start` command each would run, as it could be typed. Nothing is written and nothing is started. |
+| `trigger run --event <file>` | Starts a flow by each trigger the delivery sets off, each **once** by the id of the delivery. |
+| `trigger tick [--now-ms <n>]` | Starts a flow by each schedule whose period began less than an hour ago, each **once** by period. `--now-ms` is for a test. |
+
+**A configuration is trusted; an event is not.** `agents/triggers.json` is the operator's file (local: `agents/*` is ignored by Git). It is read strictly — version, `enabled`, `repo`, and every trigger whole — and a command that starts refuses one that is not `"enabled": true`. The words of the flow that starts are built from the configuration **alone**. An event is a file with `{ "delivery", "event", "payload" }` as GitHub sends a webhook; from it is taken data and nothing else: the number, the title, the body and the names of the labels of the issue or the pull request. A field of another kind refuses the event by its name (`field `payload.issue.number`: missing, or not a number`). The id of the delivery is a word of a file name: it names the record of the start. The title is made one line and cut to 300 characters, the body to 4000. Nothing in an event is run, and no field of it is a flag: the issue is ONE word of the command (`--input`).
+
+```json
+{
+  "v": 1,
+  "enabled": true,
+  "repo": "/Users/me/src/tmax",
+  "triggers": [
+    { "name": "bug", "on": "github", "event": "issues", "action": "opened", "labels": ["bug"],
+      "workflow": { "recipe": "bugfix", "graded": false, "docs": false, "criteria": [], "route": "glm-auto",
+                    "checks": { "verify": "bun test test/unit/count.test.ts" },
+                    "calls": 12, "timeMs": 3600000, "tokens": 900000 } },
+    { "name": "hourly", "on": "schedule", "every": "hour", "input": "say what changed in the last hour and what is at risk",
+      "workflow": { "recipe": "research", "graded": false, "docs": false, "criteria": [], "route": "glm-auto", "checks": {}, "calls": 2, "timeMs": 1800000, "tokens": 200000 } }
+  ]
+}
+```
+
+A workflow names its recipe, `graded`, `docs`, `criteria`, `route`, `calls`, `timeMs` and `tokens`, and gives every check of its recipe its command (`checks`, an object by the name of the check: its words, one space between them — no shell, no quoting), and no other: `verify` for `bugfix`, `verify` and `final` for a graded run, `docs` when `--docs` is on. A graded run gives at least one criterion. `glm`, `codex` (the executables of the providers) and `quotaDeadlineMs` may be absent: `claude`, `codex` and 20000 then. A command of several words is written with its words only; what needs a shell is a script of the operator's, named here. A schedule is `every: "hour"`, or `every: "day"` with `at: "HH:MM"` in the clock of Shanghai (UTC+8), and gives its `input`. The fields of the other kind may be absent.
+
+**Once, before anything starts.** The record of a start is `agents/triggers/<key>.json`, made by an **exclusive create** before the workspace is: a delivery delivered twice, or two commands given one delivery at the same time, start one run. The key is `github:<trigger>:<delivery>` or `schedule:<trigger>:<ms of the period>`. The record says `taken`, then `started` (with the workspace and the run), then `over` (with the exit code of the flow's command). A key is **never released** by a command: after a flow that refused to start (exit 2), to start the delivery again the operator removes its record — a decision left to the operator, and said by the command. A record without `over` is a command that did not end well: its run stands where it stands, and `flow status` says where.
+
+| Exit code of `trigger run` and `trigger tick` | |
+|---|---|
+| 0 | Done, or nothing was set off, or the key was taken already. |
+| 1, 3, 4, 6 | Those of the flows started: a step failed, stopped, denied by the task controls, held. With several flows, the greatest. |
+| 2 | Refused: a configuration that cannot be read or is not enabled, an event that is not a delivery, a workspace that could not be made — or a flow that refused to start. |
+
+**What is not here.** No receiver of webhooks and no scheduler: whatever the operator runs (a small server that writes the event to a file and calls `trigger run`, a cron entry that calls `trigger tick`) is outside this runner, and this checkpoint installs neither. Nothing is sent to GitHub or anywhere else. The text of an issue is a request to a model: which deliveries may start a workflow — by event, action and labels — and what the workflow may spend are what the configuration decides.
+
+| File | What it holds |
+|---|---|
+| `agents/triggers.json` | The configuration: the operator's, local, trusted. |
+| `agents/triggers/<key>.json` | One record by delivery or by period: `{ v, key, trigger, at, state, workspace, run, exit-code }`. |
+
+**Tests.** `test/unit/adw-trigger.test.ts` (12): read-only commands; a delivery starts a run in a worktree of its own with the issue as its request; a delivery delivered again; two commands at the same time start one run; nothing of an event is run; a refused event and a refused configuration write nothing; a schedule by period, a day by the clock of Shanghai; a failing flow and a refused start, with the key not released; two triggers for one delivery. PureScript: the rules of the configuration, the event, the matching, the schedule and the words of the flow.
+
 ## Not in phases 1 and 2
 
 The other stages and the orchestrators, the lock over heavy runs, process isolation, enforcement, any change under `adws/*.ts`. Shadow comparison with the TypeScript path was made by reading the code for the gate stage and not at all for the task controls. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.
