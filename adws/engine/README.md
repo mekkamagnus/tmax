@@ -404,8 +404,8 @@ bun $B run show --agents-dir $A --id 0f0e0d0c [--run <run>] [--json]
 - **A run starts fresh.** To resume is to work again in the same run: its ledger, its reservations, its identity and its usage are kept. The next run is a new one.
 - **The latest run is taken by the time recorded in its files**, never by the sort of its id. `--run <run>` names another.
 - **A link is said once, on both sides.** A parent drives a child; a cycle is refused. A related link needs `workspace.json` on both sides (a workspace of the old layout can be a parent, and nothing is written into it).
-- **The workspaces of the old layout keep their files** at the root of their folder (`agents/<id>/p2-task/…`), under any name, as before.
-- **Refused, visibly:** an id with a slash or `..` in it; a folder shaped like a workspace with no `workspace.json` (ambiguous); a `workspace.json` or a `run.json` that names another id than its folder; a file that cannot be read (the reason names the file); a document path that is absolute, has `..` or `.` in it, or is not Markdown; a run that is not of the workspace.
+- **The workspaces of the old layout keep their files** at the root of their folder (`agents/<id>/p2-task/…`), as before. The id of one is ten characters of Crockford's alphabet, uppercase (`01JZX8DRT2`), as `adws/adws-modules/workspace.ts` knows it; such a workspace can be the parent of a new one, and nothing is written into it.
+- **Refused, visibly:** an id with a slash or `..` in it; an id from the source that is not eight lowercase hex characters (the source is random; a test can replace it only with `ADW_TEST_HOOKS=1`, and what it hands out is checked before any path is made of it); a folder shaped like a workspace with no `workspace.json` (ambiguous); a `workspace.json` or a `run.json` that names another id than its folder; a file that cannot be read (the reason names the file); a document path that is absolute, has `..` or `.` in it, or is not Markdown; a run that is not of the workspace.
 
 ## Not in phases 1 and 2
 

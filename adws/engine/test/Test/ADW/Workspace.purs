@@ -8,7 +8,7 @@ import Prelude
 
 import Data.Either (Either(..))
 
-import ADW.Workspace (checkRepoPath, checkStage, decodeRelationships, decodeRun, decodeWorkspace, emptyRelationships, encodeRelationships, encodeRun, encodeWorkspace, isHexOf, kindOfPath, legacyIdLength, newIdLength, safeName)
+import ADW.Workspace (checkRepoPath, checkStage, decodeRelationships, decodeRun, decodeWorkspace, emptyRelationships, encodeRelationships, encodeRun, encodeWorkspace, isHexOf, isLegacyId, kindOfPath, legacyIdLength, newIdLength, safeName)
 import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
 
 isLeft :: forall a. Either String a -> Boolean
@@ -41,6 +41,17 @@ cases =
         expectTrue "empty is not" (not (isHexOf newIdLength ""))
         expectEq "ten" 10 legacyIdLength
         expectTrue "a ten-character id is not a new one" (not (isHexOf newIdLength "0123456789"))
+    , it "the id of a workspace of the old layout: ten of Crockford's alphabet, uppercase, as adws/adws-modules/workspace.ts knows it" do
+        expectTrue "the shape on this machine" (isLegacyId "01JZX8DRT2")
+        expectTrue "digits only" (isLegacyId "0123456789")
+        expectTrue "no I" (not (isLegacyId "01IZX8DRT2"))
+        expectTrue "no L" (not (isLegacyId "01LZX8DRT2"))
+        expectTrue "no O" (not (isLegacyId "01OZX8DRT2"))
+        expectTrue "no U" (not (isLegacyId "01UZX8DRT2"))
+        expectTrue "not lowercase" (not (isLegacyId "01jzx8drt2"))
+        expectTrue "nine" (not (isLegacyId "01JZX8DRT"))
+        expectTrue "eleven" (not (isLegacyId "01JZX8DRT23"))
+        expectTrue "a dash" (not (isLegacyId "01JZX8DRT-"))
     , it "a name a workspace can have: no slash, no `..`, never empty" do
         expectTrue "a plain name" (safeName "t1")
         expectTrue "a name with a dash" (safeName "issue-412")

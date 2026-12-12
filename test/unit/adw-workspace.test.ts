@@ -39,7 +39,7 @@ function cmd(args: string[], env: Record<string, string> = {}, ids: string[] = [
     cwd: ROOT,
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, ...(ids.length > 0 ? { ADW_TEST_IDS: ids.join(",") } : {}), ...env },
+    env: { ...process.env, ...(ids.length > 0 ? { ADW_TEST_HOOKS: "1", ADW_TEST_IDS: ids.join(",") } : {}), ...env },
   });
   const out = result.stdout.toString();
   const err = result.stderr.toString();
@@ -173,6 +173,50 @@ describe("adw ws and run: the workspace, the run and their files", () => {
     // A run.json that names another workspace is refused, not read.
     writeFileSync(join(box.agents, id, "runs", second, "run.json"), JSON.stringify({ ...ofFirst, id: second, workspace: bare }));
     expect(cmd(["run", "show", "--agents-dir", box.agents, "--id", id]).all).toContain("names another workspace");
+  });
+
+  test("the real shape of a workspace of the old layout (01JZX8DRT2): a parent, never written into; a link of related needs both of the new layout", () => {
+    const box = sandbox();
+    const legacy = "01JZX8DRT2";
+    mkdirSync(join(box.agents, legacy));
+    writeFileSync(join(box.agents, legacy, "adw-state.json"), "{}");
+    // The task controls read it where its files always were.
+    expect(cmd(["task", "open", "--agents-dir", box.agents, "--id", legacy, "--calls", "2", "--time-ms", "60000"]).code).toBe(0);
+    expect(names(join(box.agents, legacy, "p2-task", "ledger")).length).toBe(1);
+    // A parent of a workspace of the new layout.
+    const child = idOf(newWorkspace(box, "driven by a workflow of the old runner", ["--parent", legacy]));
+    expect(json(join(box.agents, child, "relationships.json")).parents).toEqual([legacy]);
+    expect(names(join(box.agents, legacy))).toEqual(["adw-state.json", "p2-task"]); // nothing was written into it
+    // A related link needs workspace.json on both sides.
+    const related = cmd(["ws", "relate", "--agents-dir", box.agents, "--id", child, "--related", legacy]);
+    expect([related.code, related.all]).toEqual([2, expect.stringContaining("is a workspace of the old layout: a link of related workspaces needs workspace.json on both sides")]);
+    // What is not the shape of an id of the old layout is not a workspace.
+    for (const bad of ["01IZX8DRT2", "01LZX8DRT2", "01OZX8DRT2", "01UZX8DRT2", "01jzx8drt2", "01JZX8DRT"]) {
+      const r = newWorkspace(box, "no such parent", ["--parent", bad]);
+      expect([bad, r.code]).toEqual([bad, 2]);
+      expect(r.all).toContain("is not the id of a workspace");
+    }
+  });
+
+  test("an id from the test hook that is not eight lowercase hex characters is refused before any path is made of it", () => {
+    const box = sandbox();
+    // A traversal, a slug, an uppercase id: nothing is made, anywhere.
+    for (const bad of ["../../etc", "ZZZZZZZZ", "0F0E0D0C", "0f0e0d0", "0f0e0d0c/runs/x"]) {
+      const r = newWorkspace(box, "never made", [], [bad]);
+      expect([bad, r.code]).toEqual([bad, 2]);
+      expect(r.all).toContain("not eight lowercase hex characters. Nothing is made.");
+    }
+    expect(names(box.agents)).toEqual([]);
+    expect(names(join(box.folder, "etc"))).toEqual([]);
+    // The same for a run.
+    const id = idOf(newWorkspace(box, "a workspace", [], ["1a2b3c4d"]));
+    const bad = cmd(["run", "new", "--agents-dir", box.agents, "--id", id, "--description", "never made"], {}, ["../" + id]);
+    expect([bad.code, bad.all]).toEqual([2, expect.stringContaining("for a run`: not eight lowercase hex characters. Nothing is made.")]);
+    expect(names(join(box.agents, id))).not.toContain("runs");
+    // Off, the hook is not looked at: the id is random.
+    const r = cmd(["ws", "new", "--agents-dir", box.agents, "--description", "random all the same"], { ADW_TEST_IDS: "feedface" });
+    expect(idOf(r)).toMatch(/^[0-9a-f]{8}$/);
+    expect(idOf(r)).not.toBe("feedface");
   });
 
   test("an id that is unsafe, or a workspace that cannot be read, is refused before anything is touched", () => {

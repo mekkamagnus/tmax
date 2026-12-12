@@ -737,13 +737,15 @@ var runPrivate = (outPath) => (errPath) => (input) => (command) => (args) => (cw
   }
 };
 var randomHex = (n) => () => {
-  const given = process.env.ADW_TEST_IDS;
-  if (given) {
-    const ids = given.split(",");
-    const first = ids.shift();
-    if (first) {
-      process.env.ADW_TEST_IDS = ids.join(",");
-      return first;
+  if (process.env.ADW_TEST_HOOKS === "1") {
+    const given = process.env.ADW_TEST_IDS;
+    if (given) {
+      const ids = given.split(",");
+      const first = ids.shift();
+      if (first) {
+        process.env.ADW_TEST_IDS = ids.join(",");
+        return first;
+      }
     }
   }
   return randomBytes(n).toString("hex");
@@ -10357,6 +10359,12 @@ var kindOfPath = function(path) {
   };
   return fromMaybe("document")(head(mapMaybe(kindOf)(kinds)));
 };
+var isLegacyId = function(text) {
+  var crockford = split("")("0123456789ABCDEFGHJKMNPQRSTVWXYZ");
+  return length3(text) === legacyIdLength && all2(function(c) {
+    return elem11(c)(crockford);
+  })(split("")(text));
+};
 var isHexOf = function(n) {
   return function(text) {
     var hexDigits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
@@ -10528,7 +10536,7 @@ var readWorkspace = function(agents) {
     if (otherwise) {
       return readWorkspace$prime(agents)(id);
     }
-    throw new Error("Failed pattern match at ADW.Workspace (line 324, column 1 - line 324, column 70): " + [agents.constructor.name, id.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Workspace (line 333, column 1 - line 333, column 70): " + [agents.constructor.name, id.constructor.name]);
   };
 };
 var layoutOf = function(agents) {
@@ -10549,7 +10557,7 @@ var layoutOf = function(agents) {
         return new Right(LegacyLayout.value);
       };
     }
-    throw new Error("Failed pattern match at ADW.Workspace (line 377, column 1 - line 377, column 62): " + [agents.constructor.name, id.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Workspace (line 386, column 1 - line 386, column 62): " + [agents.constructor.name, id.constructor.name]);
   };
 };
 var workspaceExists = function(agents) {
@@ -10563,7 +10571,7 @@ var workspaceExists = function(agents) {
         return map25($$const(true))(r);
       };
     }
-    if (isHexOf(legacyIdLength)(id)) {
+    if (isLegacyId(id)) {
       return function __do() {
         var there = pathExists(agents + ("/" + id))();
         if (there) {
@@ -10573,9 +10581,9 @@ var workspaceExists = function(agents) {
       };
     }
     if (otherwise) {
-      return pure14(new Left("`" + (id + "` is not the id of a workspace: eight or ten lowercase hex characters")));
+      return pure14(new Left("`" + (id + ("` is not the id of a workspace: eight lowercase hex characters, or ten of the old layout " + "(Crockford's alphabet, uppercase: 0-9 A-H J K M N P-T V-Z)"))));
     }
-    throw new Error("Failed pattern match at ADW.Workspace (line 393, column 1 - line 393, column 70): " + [agents.constructor.name, id.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Workspace (line 402, column 1 - line 402, column 70): " + [agents.constructor.name, id.constructor.name]);
   };
 };
 var decodeRun = function(text) {
@@ -10650,7 +10658,7 @@ var readRun = function(agents) {
       if (otherwise) {
         return readRun$prime(agents)(id)(run);
       }
-      throw new Error("Failed pattern match at ADW.Workspace (line 352, column 1 - line 352, column 68): " + [agents.constructor.name, id.constructor.name, run.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Workspace (line 361, column 1 - line 361, column 68): " + [agents.constructor.name, id.constructor.name, run.constructor.name]);
     };
   };
 };
@@ -10696,7 +10704,7 @@ var resolveRun = function(agents) {
           });
         };
       }
-      throw new Error("Failed pattern match at ADW.Workspace (line 543, column 30 - line 551, column 107): " + [given.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Workspace (line 583, column 30 - line 591, column 107): " + [given.constructor.name]);
     };
   };
 };
@@ -10806,12 +10814,12 @@ var linkParent = function(agents) {
             if (pE$prime instanceof Left) {
               return new Left(pE$prime.value0);
             }
-            throw new Error("Failed pattern match at ADW.Workspace (line 416, column 11 - line 424, column 43): " + [cE.constructor.name, pE$prime.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Workspace (line 448, column 11 - line 456, column 43): " + [cE.constructor.name, pE$prime.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.Workspace (line 411, column 7 - line 424, column 43): " + [pE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Workspace (line 443, column 7 - line 456, column 43): " + [pE.constructor.name]);
         };
       }
-      throw new Error("Failed pattern match at ADW.Workspace (line 406, column 1 - line 406, column 72): " + [agents.constructor.name, child.constructor.name, parent.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Workspace (line 438, column 1 - line 438, column 72): " + [agents.constructor.name, child.constructor.name, parent.constructor.name]);
     };
   };
 };
@@ -10854,80 +10862,23 @@ var linkRelated = function(agents) {
             if (bE instanceof Left) {
               return new Left(bE.value0);
             }
-            throw new Error("Failed pattern match at ADW.Workspace (line 438, column 11 - line 444, column 43): " + [aE.constructor.name, bE.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Workspace (line 470, column 11 - line 476, column 43): " + [aE.constructor.name, bE.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.Workspace (line 432, column 7 - line 444, column 43): " + [oE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Workspace (line 464, column 7 - line 476, column 43): " + [oE.constructor.name]);
         };
       }
-      throw new Error("Failed pattern match at ADW.Workspace (line 427, column 1 - line 427, column 73): " + [agents.constructor.name, one.constructor.name, other.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Workspace (line 459, column 1 - line 459, column 73): " + [agents.constructor.name, one.constructor.name, other.constructor.name]);
     };
   };
 };
-var createWorkspace = function(agents) {
-  return function(ask) {
-    var takeId = function(tries) {
-      if (tries <= 0) {
-        return pure14(Nothing.value);
-      }
-      if (otherwise) {
-        return function __do() {
-          makeDirs(agents)();
-          var id = randomHex(4)();
-          var made = makeDirExclusive(agents + ("/" + id))();
-          if (made) {
-            return new Just(id);
-          }
-          return takeId(tries - 1 | 0)();
-        };
-      }
-      throw new Error("Failed pattern match at ADW.Workspace (line 482, column 3 - line 488, column 60): " + [tries.constructor.name]);
-    };
-    var make = function __do() {
-      var taken = takeId(16)();
-      if (taken instanceof Nothing) {
-        return new Left("no free id for a workspace was found in 16 tries: nothing was made");
-      }
-      if (taken instanceof Just) {
-        var now = nowMs();
-        var w = {
-          id: taken.value0,
-          createdAt: utcStamp(now),
-          createdAtMs: now,
-          description: ask.description,
-          repository: ask.repository,
-          issues: nub5(ask.issues)
-        };
-        writeAtomic(workspaceFile(agents)(taken.value0))(encodeWorkspace(w))();
-        writeRelationships(agents)(taken.value0)(emptyRelationships)();
-        var linked = function() {
-          if (ask.parent instanceof Just) {
-            return linkParent(agents)(taken.value0)(ask.parent.value0)();
-          }
-          if (ask.parent instanceof Nothing) {
-            return new Right(unit);
-          }
-          throw new Error("Failed pattern match at ADW.Workspace (line 477, column 19 - line 479, column 39): " + [ask.parent.constructor.name]);
-        }();
-        return map25($$const(w))(linked);
-      }
-      throw new Error("Failed pattern match at ADW.Workspace (line 462, column 5 - line 480, column 34): " + [taken.constructor.name]);
-    };
-    if (ask.parent instanceof Just) {
-      return function __do() {
-        var okE = workspaceExists(agents)(ask.parent.value0)();
-        if (okE instanceof Left) {
-          return new Left("--parent: " + okE.value0);
-        }
-        if (okE instanceof Right) {
-          return make();
-        }
-        throw new Error("Failed pattern match at ADW.Workspace (line 455, column 5 - line 457, column 22): " + [okE.constructor.name]);
-      };
+var checkedId = function(what) {
+  return function __do() {
+    var id = randomHex(4)();
+    var $97 = isHexOf(newIdLength)(id);
+    if ($97) {
+      return new Right(id);
     }
-    if (ask.parent instanceof Nothing) {
-      return make;
-    }
-    throw new Error("Failed pattern match at ADW.Workspace (line 452, column 30 - line 458, column 18): " + [ask.parent.constructor.name]);
+    return new Left("the source of ids handed out `" + (id + ("` for a " + (what + "`: not eight lowercase hex characters. Nothing is made."))));
   };
 };
 var createRun = function(agents) {
@@ -10940,27 +10891,33 @@ var createRun = function(agents) {
           }
           if (otherwise) {
             return function __do() {
-              makeDirs(runsDir(agents)(id))();
-              var run = randomHex(4)();
-              var made = makeDirExclusive(runDir(agents)(id)(run))();
-              var $110 = !made;
-              if ($110) {
-                return takeId(tries - 1 | 0)(sequence1)();
+              var checked = checkedId("run")();
+              if (checked instanceof Left) {
+                return new Left(checked.value0);
               }
-              var now = nowMs();
-              var r = {
-                id: run,
-                workspace: id,
-                createdAt: utcStamp(now),
-                createdAtMs: now,
-                sequence: sequence1,
-                description
-              };
-              writeAtomic(runFile(agents)(id)(run))(encodeRun(r))();
-              return new Right(r);
+              if (checked instanceof Right) {
+                makeDirs(runsDir(agents)(id))();
+                var made = makeDirExclusive(runDir(agents)(id)(checked.value0))();
+                var $102 = !made;
+                if ($102) {
+                  return takeId(tries - 1 | 0)(sequence1)();
+                }
+                var now = nowMs();
+                var r = {
+                  id: checked.value0,
+                  workspace: id,
+                  createdAt: utcStamp(now),
+                  createdAtMs: now,
+                  sequence: sequence1,
+                  description
+                };
+                writeAtomic(runFile(agents)(id)(checked.value0))(encodeRun(r))();
+                return new Right(r);
+              }
+              throw new Error("Failed pattern match at ADW.Workspace (line 545, column 9 - line 563, column 29): " + [checked.constructor.name]);
             };
           }
-          throw new Error("Failed pattern match at ADW.Workspace (line 504, column 3 - line 523, column 25): " + [tries.constructor.name, sequence1.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Workspace (line 540, column 3 - line 540, column 53): " + [tries.constructor.name, sequence1.constructor.name]);
         };
       };
       return function __do() {
@@ -10979,30 +10936,106 @@ var createRun = function(agents) {
           if (runsE instanceof Right) {
             return takeId(16)(length(runsE.value0) + 1 | 0)();
           }
-          throw new Error("Failed pattern match at ADW.Workspace (line 500, column 7 - line 502, column 50): " + [runsE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Workspace (line 536, column 7 - line 538, column 50): " + [runsE.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.Workspace (line 495, column 3 - line 502, column 50): " + [lE.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Workspace (line 531, column 3 - line 538, column 50): " + [lE.constructor.name]);
       };
     };
   };
 };
+var createWorkspace = function(agents) {
+  return function(ask) {
+    var takeId = function(tries) {
+      if (tries <= 0) {
+        return pure14(new Right(Nothing.value));
+      }
+      if (otherwise) {
+        return function __do() {
+          var checked = checkedId("workspace")();
+          if (checked instanceof Left) {
+            return new Left(checked.value0);
+          }
+          if (checked instanceof Right) {
+            makeDirs(agents)();
+            var made = makeDirExclusive(agents + ("/" + checked.value0))();
+            if (made) {
+              return new Right(new Just(checked.value0));
+            }
+            return takeId(tries - 1 | 0)();
+          }
+          throw new Error("Failed pattern match at ADW.Workspace (line 519, column 9 - line 524, column 72): " + [checked.constructor.name]);
+        };
+      }
+      throw new Error("Failed pattern match at ADW.Workspace (line 514, column 3 - line 514, column 57): " + [tries.constructor.name]);
+    };
+    var make = function __do() {
+      var taken = takeId(16)();
+      if (taken instanceof Left) {
+        return new Left(taken.value0);
+      }
+      if (taken instanceof Right && taken.value0 instanceof Nothing) {
+        return new Left("no free id for a workspace was found in 16 tries: nothing was made");
+      }
+      if (taken instanceof Right && taken.value0 instanceof Just) {
+        var now = nowMs();
+        var w = {
+          id: taken.value0.value0,
+          createdAt: utcStamp(now),
+          createdAtMs: now,
+          description: ask.description,
+          repository: ask.repository,
+          issues: nub5(ask.issues)
+        };
+        writeAtomic(workspaceFile(agents)(taken.value0.value0))(encodeWorkspace(w))();
+        writeRelationships(agents)(taken.value0.value0)(emptyRelationships)();
+        var linked = function() {
+          if (ask.parent instanceof Just) {
+            return linkParent(agents)(taken.value0.value0)(ask.parent.value0)();
+          }
+          if (ask.parent instanceof Nothing) {
+            return new Right(unit);
+          }
+          throw new Error("Failed pattern match at ADW.Workspace (line 508, column 19 - line 510, column 39): " + [ask.parent.constructor.name]);
+        }();
+        return map25($$const(w))(linked);
+      }
+      throw new Error("Failed pattern match at ADW.Workspace (line 492, column 5 - line 511, column 34): " + [taken.constructor.name]);
+    };
+    if (ask.parent instanceof Just) {
+      return function __do() {
+        var okE = workspaceExists(agents)(ask.parent.value0)();
+        if (okE instanceof Left) {
+          return new Left("--parent: " + okE.value0);
+        }
+        if (okE instanceof Right) {
+          return make();
+        }
+        throw new Error("Failed pattern match at ADW.Workspace (line 485, column 5 - line 487, column 22): " + [okE.constructor.name]);
+      };
+    }
+    if (ask.parent instanceof Nothing) {
+      return make;
+    }
+    throw new Error("Failed pattern match at ADW.Workspace (line 482, column 30 - line 488, column 18): " + [ask.parent.constructor.name]);
+  };
+};
 var checkRepoPath = function(path) {
   var parts = split("/")(path);
-  var $120 = startsWith("/")(path);
-  if ($120) {
+  var $130 = startsWith("/")(path);
+  if ($130) {
     return new Left("`" + (path + "` is an absolute path: give the path of the document in the repository"));
   }
-  var $121 = contains("\\")(path) || (contains(`
+  var $131 = contains("\\")(path) || (contains(`
 `)(path) || contains("\t")(path));
-  if ($121) {
+  if ($131) {
     return new Left("`" + (path + "` has a backslash or a line break in it"));
   }
-  var $122 = elem11("..")(parts) || (elem11(".")(parts) || elem11("")(parts));
-  if ($122) {
+  var $132 = elem11("..")(parts) || (elem11(".")(parts) || elem11("")(parts));
+  if ($132) {
     return new Left("`" + (path + "` has an empty part, a `.` or a `..` in it"));
   }
-  var $123 = !endsWith(".md")(path);
-  if ($123) {
+  var $133 = !endsWith(".md")(path);
+  if ($133) {
     return new Left("`" + (path + "` is not a Markdown file"));
   }
   return new Right(unit);

@@ -26,6 +26,7 @@ module ADW.Workspace
   , newIdLength
   , legacyIdLength
   , isHexOf
+  , isLegacyId
   , safeName
   , checkStage
   , checkRepoPath
@@ -95,6 +96,14 @@ newIdLength = 8
 -- Ten characters: the workspaces of the old layout.
 legacyIdLength :: Int
 legacyIdLength = 10
+
+-- The id of a workspace of the old layout, as adws/adws-modules/workspace.ts knows one:
+-- ten characters of Crockford's base 32, uppercase (`^[0-9A-HJKMNP-TV-Z]{10}$`, as
+-- `01JZX8DRT2`). No I, L, O or U.
+isLegacyId :: String -> Boolean
+isLegacyId text = Str.length text == legacyIdLength && all (\c -> elem c crockford) (split (Pattern "") text)
+  where
+  crockford = split (Pattern "") "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 -- A text of `n` lowercase hex characters. A run id is a workspace id of the new layout.
 isHexOf :: Int -> String -> Boolean
@@ -396,10 +405,33 @@ workspaceExists agents id
   | isHexOf newIdLength id = do
       r <- readWorkspace agents id
       pure (const true <$> r)
-  | isHexOf legacyIdLength id = do
+  | isLegacyId id = do
       there <- pathExists (agents <> "/" <> id)
       pure (if there then Right false else Left ("`" <> id <> "` is not a workspace that is there"))
-  | otherwise = pure (Left ("`" <> id <> "` is not the id of a workspace: eight or ten lowercase hex characters"))
+  | otherwise =
+      pure
+        ( Left
+            ( "`" <> id <> "` is not the id of a workspace: eight lowercase hex characters, or ten of the old layout "
+                <> "(Crockford's alphabet, uppercase: 0-9 A-H J K M N P-T V-Z)"
+            )
+        )
+
+-- An id from the source, checked BEFORE any path is made of it. The source is random; a
+-- test may replace it (ADW_TEST_HOOKS, and only then). Whatever it hands out, only an id
+-- of the new layout is ever used: a path cannot be made of anything else.
+checkedId :: String -> Effect (Either String String)
+checkedId what = do
+  id <- randomHex 4
+  pure
+    ( if isHexOf newIdLength id then Right id
+      else
+        Left
+          ( "the source of ids handed out `" <> id <> "` for a " <> what
+              <> "`: not eight lowercase hex characters. Nothing is made."
+          )
+    )
+
+-- -- -- making
 
 -- `parent` drives `child`: said on both, once (on the parent only when it is of the new
 -- layout: nothing is written into a workspace of the old layout). No cycle is made.
@@ -443,8 +475,6 @@ linkRelated agents one other
             Left why, _ -> pure (Left why)
             _, Left why -> pure (Left why)
 
--- -- -- making
-
 -- A new workspace: its id is taken by making its folder. A name that is taken, for any
 -- reason (a folder, a file, a workspace of the old layout), is a collision: another is
 -- tried, a bounded number of times.
@@ -460,8 +490,9 @@ createWorkspace agents ask = case ask.parent of
   make = do
     taken <- takeId 16
     case taken of
-      Nothing -> pure (Left "no free id for a workspace was found in 16 tries: nothing was made")
-      Just id -> do
+      Left why -> pure (Left why)
+      Right Nothing -> pure (Left "no free id for a workspace was found in 16 tries: nothing was made")
+      Right (Just id) -> do
         now <- nowMs
         let
           w =
@@ -479,13 +510,18 @@ createWorkspace agents ask = case ask.parent of
           Nothing -> pure (Right unit)
         pure (const w <$> linked)
 
+  -- Nothing: every try met a name that was taken. Left: the source is not to be trusted.
+  takeId :: Int -> Effect (Either String (Maybe String))
   takeId tries
-    | tries <= 0 = pure Nothing
+    | tries <= 0 = pure (Right Nothing)
     | otherwise = do
-        makeDirs agents
-        id <- randomHex 4
-        made <- makeDirExclusive (agents <> "/" <> id)
-        if made then pure (Just id) else takeId (tries - 1)
+        checked <- checkedId "workspace"
+        case checked of
+          Left why -> pure (Left why)
+          Right id -> do
+            makeDirs agents
+            made <- makeDirExclusive (agents <> "/" <> id)
+            if made then pure (Right (Just id)) else takeId (tries - 1)
 
 -- A new run of a workspace of the new layout. It starts fresh: nothing of another run is
 -- in it. Its id is taken as a workspace's is.
@@ -501,26 +537,30 @@ createRun agents id description = do
         Left why -> pure (Left why)
         Right runs -> takeId 16 (length runs + 1)
   where
+  takeId :: Int -> Int -> Effect (Either String Run)
   takeId tries sequence
     | tries <= 0 = pure (Left "no free id for a run was found in 16 tries: nothing was made")
     | otherwise = do
-        makeDirs (runsDir agents id)
-        run <- randomHex 4
-        made <- makeDirExclusive (runDir agents id run)
-        if not made then takeId (tries - 1) sequence
-        else do
-          now <- nowMs
-          let
-            r =
-              { id: run
-              , workspace: id
-              , createdAt: utcStamp now
-              , createdAtMs: now
-              , sequence
-              , description
-              }
-          writeAtomic (runFile agents id run) (encodeRun r)
-          pure (Right r)
+        checked <- checkedId "run"
+        case checked of
+          Left why -> pure (Left why)
+          Right run -> do
+            makeDirs (runsDir agents id)
+            made <- makeDirExclusive (runDir agents id run)
+            if not made then takeId (tries - 1) sequence
+            else do
+              now <- nowMs
+              let
+                r =
+                  { id: run
+                  , workspace: id
+                  , createdAt: utcStamp now
+                  , createdAtMs: now
+                  , sequence
+                  , description
+                  }
+              writeAtomic (runFile agents id run) (encodeRun r)
+              pure (Right r)
 
 -- The runs of a workspace, by the time recorded in their files (the oldest first), never
 -- by the sort of their ids. A run that cannot be read refuses the list.
