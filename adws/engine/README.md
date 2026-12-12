@@ -101,6 +101,7 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Run.purs`, `src/ADW/Args.purs` | `run show` from the durable evidence of a run; the arguments of `ws` and `run`. |
 | `src/ADW/Document.purs` | The mark of a workspace on a document: `adw_id`, `related_adws`; what a job made. Pure, but for reading and writing the file. |
 | `src/ADW/Ledger.purs`, `src/ADW/Ledger/CLI.purs` | The committed record of runs in the convention of `agents/ledger/`: the records and their keys, the lock, the sync; `ledger sync|link|end|show|search`. |
+| `src/ADW/Flow.purs`, `src/ADW/Flow/Worktree.purs`, `src/ADW/Flow/CLI.purs` | The workflows of typed steps: the recipes and the plan computed from the ledger; the worktree of a run, made and verified; `flow recipes|preview|start|resume|status`. |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
@@ -541,6 +542,75 @@ bun $B ledger search  --issue 412 --agents-dir $A      # --json alike; --commit 
 - The lock is by workspace, on one machine.
 - `scripts/ledger-report.ts` is for the file of a run. Given the file of a workspace, which has no `run-start`, it says that the window is undefined: that file holds links, not a run. It attributes commits by the `Agent-Run:` trailer of their message, whose value is the stem of the file of the run (`adw-<workspace>-<run>`); `commit-link` is the explicit record of one commit.
 - The commands stage and commit nothing ([how to keep the history in git](../../agents/ledger/README.md)).
+
+## Workflows of typed steps — `flow` (RFC-056, checkpoint 6) — opt-in
+
+A **recipe** is an ordered list of typed steps. A step is a **job of a model** (its role, and what it asks) or a **check**: a command of the operator, run by the task controls with a real receipt. A run takes one recipe and works it step by step, in a **worktree of its own**. Nothing under `adws/*.ts` calls it.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents; W=0f0e0d0c
+bun $B flow recipes
+bun $B flow preview --recipe bugfix --input "the count is one short" --check-verify "bun test test/unit/count.test.ts"
+bun $B flow start   --recipe bugfix --input "the count is one short" --issue 402 --repo . --agents-dir $A \
+                    --route glm-auto --check-verify "bun test test/unit/count.test.ts" \
+                    --calls 12 --time-ms 3600000 --tokens 900000 --by coordinator
+bun $B flow status  --id $W --agents-dir $A
+bun $B flow preview --id $W --agents-dir $A --shadow
+bun $B flow resume  --id $W --agents-dir $A --retry
+```
+
+| Command | What it does |
+|---|---|
+| `flow recipes` | The eight recipes and their steps: `research` (an answer), `rfc` (research, the RFC, a check), `planning` (a specification, a review: it ends at *planned*), `implement` (build on a specification, a check, a review), `bugfix` (research, fix, a check, a review), `patch`, `docs`, `delivery` (research to review). |
+| `flow preview [--recipe <name>] …` | The recipe as it would run, with the command of each check or that it lacks one. Nothing is read of a repository and nothing is written. What a start refuses, it refuses: an unknown recipe, an issue that is not a number, a command for a check the recipe has not, no `--input`. |
+| `flow preview --id <workspace> [--run <run>] --shadow` | On a run: what would be decided for each step that did not end well, through the shadow paths of the task controls. Nothing is written and nothing is started. |
+| `flow start …` | Makes the workspace (unless `--id` is given) and a run (unless `--run` is given), a worktree for the run, opens the task of the run with the allowances given (`--calls`, `--time-ms`, `--tokens`; a run that has them keeps them), and works the steps. Everything is checked before anything is made. |
+| `flow resume --id <workspace> [--run <run>] [--retry]` | Goes on where the run stands. `--retry` lets a step that failed be tried once more. |
+| `flow status --id <workspace> [--run <run>] [--json]` | Read only: the recipe, the base, the worktree as recorded, each step with its state, its tries, its request, its exit code, its usage and whether the outcome of its job was recorded. |
+
+**The worktree of a run.** A run never works in the folder of whoever started it, and two runs never share one. `flow start` reads the base (`--base <rev>`, HEAD by default) from the source checkout (`--repo`, this folder by default: it is **read, never written**), and adds a worktree at a path decided by the runner and never given: a sibling of the source, `<source>.adw-<run>`, on a branch of its own, `adw/<workspace>-<run>`, at the base. The source keeps its commit, its status and its files; what it does not commit is not in the worktree. On every `resume` the worktree is read again and checked against `worktree.json` of the run, and the run is **refused** when: the source or the worktree is not there any more; either is not at the path recorded (a link took its place, or it was moved); the worktree is not registered in that source (removed, pruned, made by hand, or on another branch); it is detached; it is not on the commit it started from (rebased or reset); or its two records disagree.
+
+**What a worktree shares, said as it is.** A worktree is not a clone: it shares the **object database, the references, and the configuration** of its source, hooks and remotes included. The branch of the run is a reference of the source repository (`git branch` there lists it), and nothing prevents a push from the source. The boundary around a job of a model is the one of its **provider**, and this runner adds none: a build of Codex runs in the sandbox Codex is given (`workspace-write`), a review of Codex read-only; a job of GLM is given read, edit and search for a build, read and search for a review, and no shell — which is a restriction the CLI of the provider is asked to keep, not one this runner enforces. A check runs with the permissions of the operator who started the run, in the worktree. Treat the result of a run as work to review, not as work that was kept in.
+
+**A step.** Every step is one request of the ledger of the run (the task controls of checkpoint 4): a job goes through `task job` (the route is decided before the reservation, a build stamps the documents it makes, its private files are under the attempt of the step, outside the worktree), and a check is a controlled command with a receipt. Its id is `<step>.<try>`.
+
+- **Nothing is dispatched twice.** A step that ended well is never run again in the run; a reservation that is open (a crash while the job ran) is looked up on resume, never launched again. The plan is computed from the ledger each time.
+- **A try is one call.** A failed step blocks the run; `flow resume --retry` tries it once more under the next try; after **three tries** in a run the run stays blocked and a new run is a decision.
+- **The allowances are those of the task**: at a limit the run is **held** (exit 6) and nothing is launched; a recorded extension lets it go on.
+- **What came before is passed on.** The prompt of a step carries the request, the specification and the issues, and the path of the answer of each step of a model that ended well. The answer of a job of GLM (the last result its CLI printed) is kept as `answer.md` beside its private files, where a job of Codex keeps its.
+- **No step is asked to commit.** A build of GLM has no shell. The changes of a build stay in the worktree, uncommitted; the commit, with the trailer `ADW-ID: <workspace>`, is the operator's. Whether the result of a job was used is not said by an exit code: `task outcome … --used used|unused` records it.
+- **The executables and the route are the run's.** `--route`, `--codex` and `--glm` are written into `flow.json`; a resume uses them, and a flag on the resume replaces one on purpose. `--codex` and `--glm` are names of the PATH or absolute paths (a job runs in the worktree: a relative path would not be found there).
+
+| File of the run (`agents/<workspace>/runs/<run>/`) | What it holds |
+|---|---|
+| `flow.json` | Written once at the start: the recipe, the request, the specification, the issue numbers, the commands of the checks, the base, the route, the executables, who started it. |
+| `worktree.json` | Written once at the start: the source, the base, the path and the branch of the worktree. |
+| `flow/<step>.<try>.prompt.md` | The prompt of each try of a job. All three are private from their creation (0600). |
+| `p2-task/ledger/`, `stages/`, `receipts/` | Those of the task controls. **The plan is computed** from the ledger; `flow status` writes nothing. |
+| `agents/ledger/adw-<workspace>-<run>.jsonl` | The committed record (checkpoint 5), written after each step. |
+
+**Exit:** 0 the recipe is done, 1 a step failed (the run is blocked), 2 refused, 3 stopped, 4 a step was denied by the task controls, 6 held. The end of a recipe is what the recipe says and no more: `planning` ends at *planned*, the others at *reviewed*; none is graded and none lands.
+
+**The invocation of the pilot (#402, on the automatic route of GLM).** From the root of a checkout of this branch, with the source as it is committed:
+
+```sh
+B=adws/engine/bundle/adw-gate.js
+bun $B flow preview --recipe bugfix --issue 402 --input "<what is wrong in #402, and what right looks like>" --check-verify "bun test <the test files of the fix>"
+bun $B flow start   --recipe bugfix --issue 402 --input "<the same text>" --repo . --route glm-auto \
+                    --check-verify "bun test <the test files of the fix>" \
+                    --calls 12 --time-ms 3600000 --tokens 900000 --by coordinator
+bun $B flow status  --id <workspace printed by the start>            # --json for a reader
+bun $B flow resume  --id <workspace> --run <run> --retry             # after a step failed and its cause was fixed
+```
+
+The start prints the workspace, the run and the worktree (`<repo>.adw-<run>`). The model is the one the route takes at the moment of each job (`glm-5.3-flash` on weekdays from 14:00 to 18:00 in Shanghai, `glm-5.4` otherwise). The checks given are the operator's commands: there is no shell, the words are the command, and the full suite is not one to give here (it is a heavy run, and the gate of the final checks is the next checkpoint).
+
+**Limits.**
+
+- No commit is made by the flow, no candidate is pinned, no verdict is read from a review: the review is a job whose answer is kept, and whether it found something is for the operator to read. The build–verify–review–correct loop, the typed verdicts and the final checks are checkpoint 7.
+- A worktree is never removed by the runner: it stays with its branch when the run is over (`git worktree remove` and the landing are the operator's).
+- The check of a run reserves one token of a token allowance (the control charges every request its estimate; a check reports none).
+- A run works in one workspace on one machine; nothing coordinates two resumes of one run beyond the ledger of the task.
 
 ## Not in phases 1 and 2
 

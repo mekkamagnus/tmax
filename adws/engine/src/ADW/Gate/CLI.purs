@@ -29,6 +29,7 @@ import ADW.Task.CLI (task) as Task
 import ADW.GLM (run) as Glm
 import ADW.Codex (run) as Codex
 import ADW.Ledger.CLI (ledger)
+import ADW.Flow.CLI (flow)
 import ADW.Workspace (safeName)
 import ADW.Workspace.CLI (runCommand, ws)
 
@@ -61,6 +62,7 @@ data Command
   | Ws (Array String) -- the `ws` commands: workspaces (ADW.Workspace.CLI)
   | RunOf (Array String) -- the `run` commands: runs (ADW.Workspace.CLI, ADW.Run)
   | LedgerOf (Array String) -- the `ledger` commands: the committed record of runs (ADW.Ledger.CLI)
+  | FlowOf (Array String) -- the `flow` commands: workflows of typed steps in a run (ADW.Flow.CLI)
   | Child
       { receipt :: String
       , logFile :: String
@@ -84,6 +86,7 @@ main = do
     Right (Ws words'') -> ws words''
     Right (RunOf words'') -> runCommand words''
     Right (LedgerOf words'') -> ledger words''
+    Right (FlowOf words'') -> flow words''
     Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
     Right (Run args)
       -- An id a path is made of is a name a workspace can have: no slash, no `..`.
@@ -111,6 +114,7 @@ parseCommand words' = case uncons words' of
     "ws" -> Right (Ws tail)
     "run" -> Right (RunOf tail)
     "ledger" -> Right (LedgerOf tail)
+    "flow" -> Right (FlowOf tail)
     "start" -> parseRun Start tail defaults
     "resume" -> parseRun Resume tail defaults
     "status" -> parseRun Status tail defaults

@@ -66,6 +66,7 @@ type Ctx =
   , workspace :: String
   , run :: String
   , stages :: String -- the folder of the stages of the run (empty in the old layout)
+  , childCwd :: String -- the folder a controlled command of a request runs in (empty: the folder of this controller)
   }
 
 -- How a dispatch ended.
@@ -121,6 +122,7 @@ ctxOf agentsDir id run = do
       , ledgerDir: p.ledgerDir
       , statePath: p.statePath
       , stages: ""
+      , childCwd: ""
       }
       where
       p = paths agentsDir id
@@ -415,7 +417,11 @@ reserve ctx request command = do
           "reserved" -> do
             -- The warnings are found from the ledger as it stands with this reservation in it.
             warned <- warnAll ctx (warningsAfter task)
-            cwd <- thisCwd
+            -- In the folder of this controller, or in the one the caller named (a check of
+            -- a flow runs in the worktree of its run).
+            cwd <-
+              if ctx.childCwd == "" then thisCwd
+              else pure ctx.childCwd
             pid <- spawnDetached ctx.exec (childCommand ctx request.id command) cwd
             out <- waitAndSettle ctx request.id
             pure out

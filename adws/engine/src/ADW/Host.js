@@ -207,6 +207,20 @@ export const listTracked = (repo) => (folder) => () => {
   return { code: r.status ?? 1, out: r.stdout.toString() };
 };
 
+// Writes a file that is NOT THERE yet, for the owner alone from its creation (0600, an
+// exclusive create: a name that is taken is never overwritten). False when it is taken. A
+// folder this has to make is 0700. For a prompt, a record of a flow: private by rule.
+export const writePrivateExclusive = (path) => (text) => () => {
+  fs.mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  try {
+    fs.writeFileSync(path, text, { mode: 0o600, flag: "wx" });
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+};
+
 // Removes one file, if it is there (a lock a writer held).
 export const removeFile = (path) => () => {
   fs.rmSync(path, { force: true });

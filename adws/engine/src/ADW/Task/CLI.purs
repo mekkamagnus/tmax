@@ -12,7 +12,7 @@
 --   task report    --id <id> --request <id> --input <n> --output <n> [--credits-milli <n>]
 --   task reconcile --id <id> --request <id>
 --   task shadow    the flags of `ask`: what would be decided; nothing is written or started
-module ADW.Task.CLI (task, usage) where
+module ADW.Task.CLI (task, usage, opened) where
 
 import Prelude
 
