@@ -46,11 +46,17 @@ const OF_437 = ["reduce"];
  *  `copy-list`, `memq`, `position` and `remove`. None is a command, so the 252 commands are those above.
  *  With #438, the callables are the 1594: the 1588 and these six, in the order of the list. */
 const OF_438 = ["assoc", "count", "copy-list", "memq", "position", "remove"];
+/** The names of #393 (the REPL buffer): its two commands, `tlisp-repl` (M-x) and `tlisp-repl-eval-at-point`
+ *  (SPC l l); the functions its keys are bound to and the one that sets its mode; and five primitives of
+ *  TypeScript: the fixed lines of a buffer, the two of the reader, and the one that begins the history of
+ *  the undo of a buffer anew. With #393, the commands are the 254 and the callables the 1608: those of
+ *  #452 and these thirteen, in the order of the list. */
 const REPL_COMMANDS = ["tlisp-repl", "tlisp-repl-eval-at-point"];
 const OF_393 = [
   ...REPL_COMMANDS, "tlisp-repl-mode", "tlisp-repl-enter", "tlisp-repl-arrow",
   "tlisp-repl-recall", "tlisp-repl-resume", "tlisp-repl-quit", "buffer-fixed-lines",
   "buffer-set-fixed-lines", "buffer-top-level-form-at-point", "tlisp-form-complete-p",
+  "undo-history-forget",
 ];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
@@ -153,8 +159,9 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 252 commands (the 250 of the record and the two of #426) and the 1595 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436 the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438 and the one of #452)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 254 commands (the 250 of the record, the two of #426 and the two of the REPL, #393) and the 1608 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452 and the thirteen of #393)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
+    expect([COMMANDS.length, ALL.length, new Set(ALL).size]).toEqual([254, 1608, 1608]); // the counts of the title, and no name twice
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
   });
@@ -172,7 +179,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1595 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1608 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

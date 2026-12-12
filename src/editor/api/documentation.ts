@@ -808,6 +808,69 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     ],
     related: ['paste-after', 'paste-before', 'kill-ring-yank'],
     type: 'function'
+  },
+  // ── #393: the REPL buffer — five primitives of TypeScript ─────────────
+  // Made by the factories of the primitives, they carry no docstring of their own: the table speaks for
+  // them (docstringOf), in the list of M-x and on the page of a function.
+  {
+    name: 'buffer-fixed-lines',
+    category: 'buffer',
+    signature: '(buffer-fixed-lines &optional name)',
+    description: 'Give the number of lines at the top of the buffer NAME, of the buffer that is current without it, that are fixed: they keep their text and the line breaks between them, whatever asks for a change. 0 for every buffer but those a mode fixes.',
+    examples: [
+      '(buffer-fixed-lines) ; => 0',
+      '(buffer-fixed-lines "*tlisp-repl*") ; => 2, after one form was submitted in the REPL'
+    ],
+    related: ['buffer-set-fixed-lines', 'tlisp-repl', 'buffer-set-read-only'],
+    type: 'function'
+  },
+  {
+    name: 'buffer-set-fixed-lines',
+    category: 'buffer',
+    signature: '(buffer-set-fixed-lines count &optional name columns)',
+    description: 'Fix the first COUNT lines of the buffer NAME, of the buffer that is current without it: they keep their text and the line breaks between them, and a change that would alter either is refused. With COLUMNS, the first COLUMNS characters of the next line are fixed too, with the line break before them. COUNT is a whole number from 0 to the number of lines of the buffer, and COLUMNS fits on the first line that is free. Answers COUNT.',
+    examples: [
+      '(buffer-set-fixed-lines 2) ; => 2',
+      '(buffer-set-fixed-lines 2 "*tlisp-repl*" 7) ; => 2, the REPL after one form: its prompt has 7 characters'
+    ],
+    related: ['buffer-fixed-lines', 'tlisp-repl', 'buffer-set-read-only'],
+    type: 'function'
+  },
+  {
+    name: 'tlisp-form-complete-p',
+    category: 'eval',
+    signature: '(tlisp-form-complete-p source)',
+    description: 'Answer t when SOURCE is ready to be evaluated: the reader finds at least one whole form in it, or a form that is whole and wrong (a closing parenthesis alone), whose error the evaluator reports. Answer nil when the text ends before a form is whole: a list or a string not closed, a quote or a comment with nothing after it, a blank text.',
+    examples: [
+      '(tlisp-form-complete-p "(+ 1 2)") ; => t',
+      '(tlisp-form-complete-p "(+ 1") ; => nil',
+      '(tlisp-form-complete-p "; nothing to evaluate") ; => nil'
+    ],
+    related: ['buffer-top-level-form-at-point', 'editor-eval-tlisp', 'tlisp-repl'],
+    type: 'function'
+  },
+  {
+    name: 'buffer-top-level-form-at-point',
+    category: 'eval',
+    signature: '(buffer-top-level-form-at-point)',
+    description: 'Read the whole buffer and give the first top-level form that ends after the cursor: the one the cursor is in, else the next one. The hashmap holds its text (text), the line and the column where it begins (start-line, start-column) and where it ends (end-line, end-column), and source: the text preceded by as many line breaks and spaces as keep it at its place in the buffer. When the buffer does not read, or no form ends after the cursor, ok is nil and error says why.',
+    examples: [
+      '(hashmap-get (buffer-top-level-form-at-point) "text")',
+      '(tlisp-repl-eval-at-point)'
+    ],
+    related: ['tlisp-form-complete-p', 'editor-eval-tlisp', 'tlisp-repl-eval-at-point'],
+    type: 'function'
+  },
+  {
+    name: 'undo-history-forget',
+    category: 'editing',
+    signature: '(undo-history-forget)',
+    description: 'Forget the history of the undo of the buffer that is current: its edits, the edit begun in it and the visit of the insert mode open in it. The histories of the other buffers stay. A mode whose text must never be undone calls it where that text is written, as the REPL does after a form and its value are printed. Takes no argument.',
+    examples: [
+      '(undo-history-forget)'
+    ],
+    related: ['undo-history-clear', 'undo-history-count', 'undo', 'redo'],
+    type: 'function'
   }
 ];
 

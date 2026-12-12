@@ -294,6 +294,13 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         let text = withoutSpchA(withAnonymousDescribeLines(helpText(fixture.editor)), true);
         // SPEC-435: the comparison below takes the brackets off that one line; the line itself is read here
         if (name === NAME_INSIDE_A_NAME) expect({ name, signature: text.split("\n")[2] }).toEqual({ name, signature: "[split-window-below] ()" });
+        if (name.startsWith("describe-function key-bind ")) {
+          // #393: the module of the REPL references key-bind, so the line of the references names it, the last.
+          // It is read apart and cut: the rest of the page is the record of main
+          const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
+          expect({ name, lastReference: line?.split(", ").pop() }).toEqual({ name, lastReference: "editor/commands/tlisp-repl" });
+          text = text.replace(/, editor\/commands\/tlisp-repl(\n)/, "$1");
+        }
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           // the docstring of help-follow has two sentences more since SPEC-445: they are cut exactly (help-pages-445.ts)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(name, text.split("\n"))).join("\n");

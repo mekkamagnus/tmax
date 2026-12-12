@@ -587,7 +587,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 apropos-documentation for form includes the documented changes through #393", async () => {
+  test("S-8 the page of apropos-documentation for `form` is the record of main and eleven rows (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, that of help-references-list, which SPEC-445 added, and those of the two functions of the REPL, #393, whose docstring holds the word), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -595,10 +595,13 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // SPEC-435: the docstring of each of its five names holds the word too; the row is the name and its first line
       const docPage = page(ed, `(editor/commands/describe/apropos-documentation-run "form")`).split("\n");
       const mainDocPage = MAIN_PAGE("apropos-documentation-run form").split("\n");
-      // The new last row includes the separator after the formerly last row.
-      expect(docPage.splice(-3)).toEqual([
+      // #393: the two rows of the REPL are the last two: each its name and the first line of its docstring, opened
+      // by the empty line that ends the row before (the record ends with the row before them, without that line)
+      expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
         "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*.",
+        "", "[tlisp-repl-enter]  (function)",
+        "  Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not. Bound to Enter in the REPL.",
       ]);
       const docRows = new Map([
         ["[help-function-text]", "  Return the text of the page of NAME. For a function: its signature, its docstring, its"],
@@ -614,10 +617,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[macroexpand]", "  Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that"],
       ]);
       const rowNames = [...docRows.keys()];
+      expect({ rowsReadOneByOne: rowNames.length, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: rowNames.length + 2 }).toEqual({ rowsReadOneByOne: 9, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: 11 }); // the count of the title
       // SPEC-445: describe-binding-line is gone (the page of the mode writes its rows another way); its row
       // is on the record and not on the page
       expect({ onMain: mainDocPage.some((l) => isRowOf(l, "[describe-binding-line]")), onPage: docPage.some((l) => isRowOf(l, "[describe-binding-line]")) }).toEqual({ onMain: true, onPage: false });
-      // without the nine rows (and that one on the record), the page is the record of main
+      // without the eleven rows (and that one on the record), the page is the record of main
       expect({ same: withoutRows(docPage, rowNames).join("\n") === withoutRows(mainDocPage, [...rowNames, "[describe-binding-line]"]).join("\n") }).toEqual({ same: true });
       for (const [name, doc] of docRows) {
         const at = docPage.findIndex((l) => isRowOf(l, name));
@@ -704,7 +708,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 apropos for form and describe includes the reader primitives and the updated help rows", async () => {
+  test("S-8 the page of apropos for `form` and for `describe`: the record of main, one row more for each word (describe-form-data), then for `form` the two rows of the primitives of the reader of #393, whose row says there is no documentation, and for `describe` the rows of describe-function, describe-to-help and describe-mode with the docstrings #426 and SPEC-445 wrote again, without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -740,9 +744,13 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           "list of the other major modes and hides it again.",
         ]],
       ];
+      // #393: apropos reads the docstring of the function value alone (SPEC-429, section 5). The two primitives
+      // of the reader have their docstring in the table, so the page of each shows it (tlisp-repl-393.test.ts)
+      // and their row here says there is no documentation, as the row of describe-form-data does
       const readers: [string, string[]][] = [
         ["[buffer-top-level-form-at-point]", ["  No documentation available"]],
         ["[tlisp-form-complete-p]", ["  No documentation available"]],
+        ["[describe-form-data]", ["  No documentation available"]],
       ];
       for (const [word, rewritten] of [["form", readers], ["describe", of426]] as [string, [string, string[]][]][]) {
         const lines = page(ed, `(editor/commands/describe/apropos-run "${word}")`).split("\n");
@@ -755,10 +763,12 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const at = lines.findIndex((l) => isRowOf(l, name));
           expect({ word, name, row: lines.slice(at, at! + doc.length + 2) }).toEqual({ word, name, row: [name, ...doc, ""] });
         }
-        // without the rows this change adds and those #426 and SPEC-445 write again, the page is the record of
-        // main without the row of describe-binding-line (the record has it for `describe`)
+        // without the rows this change adds (describe-form-data, with the two of #393 for `form`) and those
+        // #426 and SPEC-445 write again, the page is the record of main without the row of
+        // describe-binding-line (the record has it for `describe`)
         const names = rewritten.map(([name]) => name);
-        expect({ word, same: withoutRows(lines, ["[describe-form-data]", ...names]).join("\n") === withoutRows(main, [...names, "[describe-binding-line]"]).join("\n") }).toEqual({ word, same: true });
+        expect({ word, rowsReadApart: names.length }).toEqual({ word, rowsReadApart: 3 }); // three rows more for `form`, three rows written again for `describe`
+        expect({ word, same: withoutRows(lines, word === "form" ? names : ["[describe-form-data]", ...names]).join("\n") === withoutRows(main, [...names, "[describe-binding-line]"]).join("\n") }).toEqual({ word, same: true });
       }
       expect(MAIN_PAGE("apropos-run describe")).not.toContain("special form");
       // help-form-text, which composes the page, is known inside its module only: apropos does not list it
