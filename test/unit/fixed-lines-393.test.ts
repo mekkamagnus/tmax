@@ -867,6 +867,177 @@ describe("#393 piece 1a — 3. the number goes with the text wherever a buffer i
 });
 
 /**
+ * #393, finding 1 of the review of the lead (2026-12-12): after a workspace was applied, the REPL
+ * buffer was made again from its text with its count of fixed lines and WITHOUT its prefix: the
+ * prompt was not protected, and a key could eat it. The class is the one of door 3 above: every
+ * place that makes a buffer again from its text. The count travels there; the prefix travels with
+ * it. One door for a buffer written again from the buffer that lives (`TextBufferImpl.again`), and
+ * the two numbers in the data a buffer is saved as. A row by place, then the real path of the REPL.
+ */
+describe("#393 — 3b. the prefix goes with the text wherever a buffer is made again from its text", () => {
+  const NAME = "*tlisp-repl*";
+  const TEXT = "TLISP> (+ 1 2)\n=> 3\nTLISP> ";
+  const COUNT = 2; // the two lines above the prompt
+  const COLUMNS = 7; // the prompt, "TLISP> "
+  const LOG_TEXT = "first\nsecond\nfree\n";
+  /** A buffer whose first COUNT lines are fixed, with its first COLUMNS characters of the next line. */
+  const promptText = (text: string, count: number, columns: number): TextBuffer => {
+    const fixed = TextBufferImpl.create(text).withFixedLines(count, columns);
+    if (Either.isLeft(fixed)) throw new Error(fixed.left);
+    return fixed.right;
+  };
+  const workspace = (log?: { text: string; columns: number }): WorkspaceState => {
+    const buffers = new Map<string, TextBuffer>([["*scratch*", TextBufferImpl.create("")], [NAME, promptText(TEXT, COUNT, COLUMNS)]]);
+    if (log) buffers.set("*Messages*", promptText(log.text, COUNT, log.columns));
+    return {
+      metadata: { id: crypto.randomUUID(), name: "repl-prefix", createdAt: new Date().toISOString(), lastAccessed: new Date().toISOString(), formatVersion: 1 },
+      buffers,
+      bufferMetadata: new Map([
+        ["*scratch*", { name: "*scratch*", modified: false, cursorLine: 0, cursorColumn: 0 }],
+        [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl", cursorLine: 2, cursorColumn: 7 }],
+      ]),
+      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl" }]]),
+      windows: [], tabs: [], cursorState: { line: 2, column: 7 }, viewportState: { top: 0 }, currentBufferName: NAME,
+    };
+  };
+  /** The count, the prefix and the text of a buffer, as one value. */
+  const fixedIn = (buffers: Map<string, TextBuffer>, name: string): unknown[] => {
+    const buffer = buffers.get(name);
+    return buffer ? [buffer.getFixedLines(), buffer.fixedPrefix?.columns ?? 0, content(buffer)] : ["no buffer"];
+  };
+  /** What an insert at LINE:COLUMN of the buffer named NAME answers: took, or refused. */
+  const insertAt = (ed: Editor, name: string, line: number, column: number): unknown =>
+    js(executeTlisp(ed, `(progn (buffer-switch "${name}") (condition-case nil (progn (buffer-insert-at-position ${line} ${column} "!") 'took) (error () 'refused)))`));
+  const fixedOf = (ed: Editor, name: string): unknown[] =>
+    js(executeTlisp(ed, `(list (buffer-fixed-lines "${name}"))`)) as unknown[];
+
+  test("red first: the buffer object — a buffer made again from another keeps its fixed lines and its prefix; a prefix longer than its line is cut to the line, none when every line is fixed; a number that is no count is none", () => {
+    const shape = (buffer: TextBuffer): unknown[] => [buffer.getFixedLines(), buffer.fixedPrefix?.columns ?? 0];
+    const source = promptText(TEXT, COUNT, COLUMNS);
+    const again = TextBufferImpl.again(source, TEXT);
+    check([shape(again), content(again)], [[COUNT, COLUMNS], TEXT]);
+    const plainBuffer = TextBufferImpl.again(TextBufferImpl.create("plain"), "x");
+    check([shape(plainBuffer), content(plainBuffer)], [[0, 0], "x"]);
+    const made = (text: string, count: number, columns: number): unknown[] => {
+      const buffer = TextBufferImpl.create(text, count, columns);
+      return [buffer.getFixedLines(), buffer.fixedPrefix?.columns ?? 0, content(buffer)];
+    };
+    check([made(TEXT, 2, 7), made("x\nyz", 1, 99), made("x\ny\nz", 9, 2), made("x\nyz", 1, -3), made("x\nyz", 1, 1.5), made("x\nyz", 1, "7" as unknown as number), made(TEXT, 0, 3)],
+      [[2, 7, TEXT], [1, 2, "x\nyz"], [3, 0, "x\ny\nz"], [1, 0, "x\nyz"], [1, 0, "x\nyz"], [1, 0, "x\nyz"], [0, 3, TEXT]]);
+    // …and the prefix is the rule: an insert before its end is refused, at its end it goes in
+    const lineAfter = (column: number): unknown => {
+      const inserted = again.insert({ line: 2, column }, "!");
+      return Either.isLeft(inserted) ? "refused" : content(inserted.right).split("\n")[2];
+    };
+    check([lineAfter(6), lineAfter(7)], ["refused", "TLISP> !"]);
+  });
+
+  test("red first: saved as data and read back; data saved before has no such field; the older list form", () => {
+    const data = workspaceToData(workspace());
+    check(data.buffers.find((b) => b.name === NAME)?.fixedPrefixColumns, COLUMNS);
+    check(data.buffers.find((b) => b.name === "*scratch*")?.fixedPrefixColumns, 0);
+    check([fixedIn(dataToWorkspace(data).buffers, NAME), fixedIn(dataToWorkspace(data).buffers, "*scratch*")], [[COUNT, COLUMNS, TEXT], [0, 0, ""]]);
+    // Data saved with a count and no prefix: the count, and no prefix.
+    const old = { ...data, buffers: data.buffers.map(({ fixedPrefixColumns: _drop, ...rest }) => rest) };
+    check(fixedIn(dataToWorkspace(old as WorkspaceData).buffers, NAME), [COUNT, 0, TEXT]);
+    const list = deserializeBufferList([
+      { name: NAME, content: TEXT, fixedLines: COUNT, fixedPrefixColumns: COLUMNS },
+      { name: "b", content: "x\nyz", fixedLines: 1, fixedPrefixColumns: 99 },
+      { name: "c", content: "y\nyz", fixedLines: 1, fixedPrefixColumns: "7" },
+      { name: "d", content: "x\ny\nz", fixedLines: 9, fixedPrefixColumns: 2 },
+    ]);
+    check([fixedIn(list, NAME), fixedIn(list, "b"), fixedIn(list, "c"), fixedIn(list, "d")], [[COUNT, COLUMNS, TEXT], [1, 2, "x\nyz"], [1, 0, "y\nyz"], [3, 0, "x\ny\nz"]]);
+  });
+
+  test("red first: saved to disk by the workspace manager and loaded again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "prefix-ws-"));
+    try {
+      const manager = new WorkspaceManager(dir);
+      check((await manager.init().run())._tag, "Right");
+      check((await manager.save(workspace()).run())._tag, "Right");
+      const loaded = await manager.load("repl-prefix").run();
+      expect(loaded._tag).toBe("Right");
+      check(fixedIn((loaded as { right: WorkspaceState }).right.buffers, NAME), [COUNT, COLUMNS, TEXT]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("red first: a workspace brought into the editor keeps the prefix, and the rule holds there; taken out of it, the data holds the prefix", async () => {
+    const ed = await createStartedEditor("");
+    ed.applyWorkspace(workspace());
+    check(fixedOf(ed, NAME), [COUNT]);
+    check([insertAt(ed, NAME, 2, 6), insertAt(ed, NAME, 2, 7)], ["refused", "took"]);
+    const data = workspaceToData(ed.exportWorkspace());
+    check([data.buffers.find((b) => b.name === NAME)?.fixedLines, data.buffers.find((b) => b.name === NAME)?.fixedPrefixColumns], [COUNT, COLUMNS]);
+    check(fixedIn(ed.exportWorkspace().buffers, NAME), [COUNT, COLUMNS, "TLISP> (+ 1 2)\n=> 3\nTLISP> !"]);
+  });
+
+  test("red first: a workspace cloned in the daemon keeps the prefix", () => {
+    const server = new TmaxServer(testSocketPath("prefix-clone"), true) as unknown as { cloneWorkspace: (ws: WorkspaceState) => WorkspaceState };
+    check(fixedIn(server.cloneWorkspace(workspace()).buffers, NAME), [COUNT, COLUMNS, TEXT]);
+  });
+
+  test("red first: the reconcile of a workspace keeps the prefix of the buffer and of its LOG buffer, as far as the render goes; no log buffer, none", () => {
+    const log = { text: LOG_TEXT, columns: 4 }; // "free"
+    const same = new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, LOG_TEXT);
+    check([fixedIn(same.buffers, NAME), fixedIn(same.buffers, "*Messages*")], [[COUNT, COLUMNS, TEXT], [COUNT, 4, LOG_TEXT]]);
+    // a render whose first free line is shorter than the prefix, and one with fewer lines than the count
+    check([fixedIn(new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, "first\nsecond\nfr\n").buffers, "*Messages*"), fixedIn(new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, "only").buffers, "*Messages*")], [[COUNT, 2, "first\nsecond\nfr\n"], [1, 0, "only"]]);
+    check(fixedIn(new WorkspaceRuntime().reconcileWorkspace(workspace(), 0, LOG_TEXT).buffers, "*Messages*"), [0, 0, LOG_TEXT]);
+  });
+
+  test("red first: the log buffer written again by a message, and by its clearing, keeps its prefix as far as the render goes", async () => {
+    const fixture = await createEditorFixture({ initialContent: "" });
+    try {
+      const ed = fixture.editor;
+      ed.logMessage("one line");
+      ed.logMessage("another line");
+      // the log is read-only as a whole (#341): the row lifts that to ask the rule of the prefix
+      check(runOn(ed, '(buffer-set-read-only nil "*Messages*")'), true);
+      check([answered(ed, '(buffer-set-fixed-lines 2 "*Messages*" 4)'), fixedOf(ed, "*Messages*")], [["answer", 2], [2]]);
+      check([insertAt(ed, "*Messages*", 2, 3), insertAt(ed, "*Messages*", 2, 4)], ["refused", "took"]);
+      // A message logged: the buffer is written again from the render; the count and the prefix are still there.
+      ed.logMessage("a third line, logged after");
+      check([fixedOf(ed, "*Messages*"), insertAt(ed, "*Messages*", 2, 3)], [[2], "refused"]);
+      // The log cleared: one empty line is left; the count is at most that, and no prefix fits an empty line.
+      check(runOn(ed, "(clear-messages)"), true);
+      check([fixedOf(ed, "*Messages*"), (ed.getState().buffers as Map<string, TextBuffer>).get("*Messages*")!.fixedPrefix], [[1], undefined]);
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("red first: a FILE buffer with a prefix, moved to another workspace by the RPC workspace-move-window, keeps it there: through a daemon of the process", async () => {
+    process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
+    const files = mkdtempSync(join(tmpdir(), "prefix-files-"));
+    const socket = process.env.TMAX_SOCKET ? join(dirname(process.env.TMAX_SOCKET), "d393b") : join(tmpdir(), `d393b-${process.pid.toString(36)}`);
+    const server = new TmaxServer(socket, true);
+    await server.start();
+    try {
+      const editor = (server as unknown as { editor: Editor }).editor;
+      const file = join(files, "moved.txt");
+      writeFileSync(file, "ab\ncd\n");
+      const remote = new RemoteEditor(socket);
+      await remote.start();
+      const rpc = (remote as unknown as { sendRequest: (method: string, params: Record<string, unknown>) => Promise<unknown> }).sendRequest.bind(remote);
+      const lisp = async (code: string): Promise<string> => String(await rpc("eval", { code }));
+      check(await lisp(`(progn (find-file "${file}") (switch-to-buffer "${file}") (buffer-set-fixed-lines 1 "${file}" 1) (number-to-string (buffer-fixed-lines "${file}")))`), "1");
+      check(typeof ((await rpc("workspace-new", { name: "prefix-moved-to" })) as { id: string }).id, "string");
+      const moved = (await rpc("workspace-move-window", { target: "prefix-moved-to" })) as { success: boolean; moved: string };
+      check([moved.success, moved.moved], [true, file]);
+      await rpc("workspace-switch", { name: "prefix-moved-to" });
+      // in the target: the copy keeps the count and the prefix, and the rule holds (before the prefix, at its end)
+      check(js(executeTlisp(editor, `(progn (switch-to-buffer "${file}") (list (buffer-fixed-lines "${file}") (condition-case nil (progn (buffer-insert-at-position 1 0 "!") 'took) (error () 'refused)) (progn (buffer-insert-at-position 1 1 "?") (buffer-text))))`)),
+        [1, "refused", "ab\nc?d\n"]);
+    } finally {
+      await (server as unknown as { shutdown?: () => Promise<void> }).shutdown?.();
+      rmSync(files, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+/**
  * The live half, by rule A of the lead (2026-11-30): codex cannot open a socket, so the tab
  * runs this door itself behind its guard and gives codex the log and the script
  * (GRADE/393/live-1a.sh). It is the path of `tmax -e` and of a key pressed in the real

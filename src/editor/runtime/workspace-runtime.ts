@@ -66,11 +66,12 @@ export class WorkspaceRuntime {
     for (const [name, buffer] of workspace.buffers.entries()) {
       const contentResult = buffer.getContent();
       const content = Either.isRight(contentResult) ? contentResult.right : "";
-      // #393: the fixed lines go with the text.
-      buffers.set(name, TextBufferImpl.create(content, buffer.getFixedLines()));
+      // #393: the fixed lines and the fixed prefix go with the text.
+      buffers.set(name, TextBufferImpl.again(buffer, content));
     }
-    // #393: written again from its render, not from its text: the count goes with it, as far as the render has lines.
-    buffers.set("*Messages*", TextBufferImpl.create(messagesRender, workspace.buffers.get("*Messages*")?.getFixedLines() ?? 0));
+    // #393: written again from its render, not from its text: the count and the prefix go with it, as far as the render has lines.
+    const log = workspace.buffers.get("*Messages*");
+    buffers.set("*Messages*", log ? TextBufferImpl.again(log, messagesRender) : TextBufferImpl.create(messagesRender));
 
     const bufferMetadata = new Map<string, { filename?: string; modified: boolean; recency: number }>();
     for (const [name, metadata] of workspace.bufferMetadata.entries()) {

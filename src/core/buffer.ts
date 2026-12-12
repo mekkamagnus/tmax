@@ -209,9 +209,12 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
    * @param content - The text of the buffer
    * @param fixedLines - How many lines at its top are fixed: given only when an existing
    *   buffer is made again from its text (#393, piece 1a). A new buffer has 0.
+   * @param fixedPrefixColumns - How many characters at the start of the first line that is
+   *   free are fixed too (#393): given only when an existing buffer is made again, or one
+   *   saved as data is read back.
    * @returns The buffer
    */
-  static create(content = "", fixedLines = 0): TextBufferImpl {
+  static create(content = "", fixedLines = 0, fixedPrefixColumns = 0): TextBufferImpl {
     // #381: half a character never enters the buffer.
     content = withoutLoneHalves(content);
     const gapBuffer = GapBufferEngine.create(content);
@@ -224,7 +227,23 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
     // a positive whole number is none. `withFixedLines` stays strict: it refuses a count
     // past the end of the buffer.
     const kept = Number.isInteger(fixedLines) && fixedLines > 0 ? Math.min(fixedLines, lines.length) : 0;
-    return new TextBufferImpl(gapBuffer, lines, offsets, [], kept);
+    // #393: the prefix is at most the first line that is free (none when every line is fixed).
+    const columns = Number.isInteger(fixedPrefixColumns) && fixedPrefixColumns > 0 ? Math.min(fixedPrefixColumns, lines[kept]?.length ?? 0) : 0;
+    return new TextBufferImpl(gapBuffer, lines, offsets, [], kept, columns > 0 ? { columns } : undefined);
+  }
+
+  /**
+   * #393: a buffer made again from the text of SOURCE keeps what is fixed in it: its fixed
+   * lines and its fixed prefix. The one door for a buffer of the editor that is written again
+   * from the text of the buffer that lives (a workspace brought in or cloned, a buffer moved
+   * to another workspace, a log buffer rendered again). A buffer read back from data comes
+   * through `create`, which takes the same two numbers as the data holds them.
+   * @param source - The buffer whose text is written again
+   * @param content - The text of the new buffer
+   * @returns The buffer
+   */
+  static again(source: TextBuffer, content: string): TextBufferImpl {
+    return TextBufferImpl.create(content, source.getFixedLines(), source.fixedPrefix?.columns ?? 0);
   }
 
   /**

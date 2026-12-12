@@ -347,6 +347,7 @@ export class WorkspaceManager {
         minorModes: buffer.minorModes ?? [],
         lighters: buffer.lighters ?? [],
         fixedLines: buffer.fixedLines ?? 0,
+        fixedPrefixColumns: buffer.fixedPrefixColumns ?? 0,
       }));
       hash.update('\n');
     }
@@ -594,7 +595,7 @@ export class WorkspaceManager {
             }
           }
 
-          const buffer = TextBufferImpl.create(content, bufferData.fixedLines ?? 0);
+          const buffer = TextBufferImpl.create(content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0);
           buffers.set(bufferData.name, buffer);
           bufferMetadata.set(bufferData.name, {
             name: bufferData.name,
@@ -793,8 +794,10 @@ export class WorkspaceManager {
             cursorColumn: meta?.cursorColumn ?? 0,
             minorModes: modeState?.minorModes,
             lighters: modeState?.lighters,
-            // #393: the fixed lines go with the text.
-            fixedLines: buffer.getFixedLines()
+            // #393: the fixed lines and the fixed prefix go with the text.
+            fixedLines: buffer.getFixedLines(),
+            // #393: and the prefix of the line after them.
+            fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0
           });
         }
 

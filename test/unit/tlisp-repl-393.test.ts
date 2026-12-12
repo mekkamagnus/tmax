@@ -303,6 +303,45 @@ test("each of the thirteen names of the REPL has a docstring: the page of the fu
   } finally { dispose(); }
 });
 
+test("THE REAL PATH of finding 1: after the workspace is taken out of the editor and brought into it again, u says there is nothing to undo and changes nothing, the prompt keeps its prefix — Backspace at its start and an insert before it change nothing, a letter goes in — and u after a typing puts back the transcript", async () => {
+  const { ev, keys, text, status, editor, dispose } = await setup("original");
+  try {
+    await keys(" ;tlisp-repl\r");
+    await keys("42\r");
+    const submitted = text();
+    // the workspace goes out of the editor and comes back into it (what a client that reconnects does)
+    editor.applyWorkspace(editor.exportWorkspace());
+    expect([ev("(buffer-current)"), text()]).toEqual(["*tlisp-repl*", submitted]);
+    // nothing of this buffer can be undone: the transcript is not replaced by an older state
+    await keys("u");
+    expect([text(), status()]).toEqual([submitted, "Already at oldest change"]);
+    // A brings the user back to the prompt (a workspace brought in leaves the editor in the normal mode)
+    await keys("A");
+    expect([ev("(editor-mode)"), ev("(cursor-line)"), ev("(cursor-column)")]).toEqual(["insert", 2, 7]);
+    // the keys at the prompt: Backspace with nothing typed does not eat the prompt; a letter goes in
+    await keys("\x7f\x7f");
+    expect(text()).toBe(submitted);
+    await keys("x");
+    expect(text()).toBe(submitted + "x");
+    await keys("\x7f");
+    expect(text()).toBe(submitted);
+    // a text put in before the end of the prompt is refused; at its end it goes in
+    expect([ev('(condition-case nil (progn (buffer-insert-at-position 2 3 "!") (quote took)) (error () (quote refused)))'), ev('(condition-case nil (progn (buffer-insert-at-position 2 7 "!") (quote took)) (error () (quote refused)))')]).toEqual(["refused", "took"]);
+    expect(text()).toBe(submitted + "!");
+    await keys("\x7f");
+    // the typing leaves: u puts back the transcript (what it says is that of #452: an edit that leaves the text as it was is recorded)
+    await keys("\x1b");
+    await keys("u");
+    expect(text()).toBe(submitted);
+    // …and what is typed after that is undone with its message, the transcript staying
+    await keys("A");
+    await keys("zz\x1b");
+    expect(text()).toBe(submitted + "zz");
+    await keys("u");
+    expect([text(), status()]).toEqual([submitted, "Undid: insert"]);
+  } finally { dispose(); }
+});
+
 test("Ctrl-J keeps ordinary insert-mode newline behaviour", async () => {
   const { keys, text, dispose } = await setup();
   try {

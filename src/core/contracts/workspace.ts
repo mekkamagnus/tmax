@@ -119,6 +119,8 @@ export interface WorkspaceData {
     lighters?: string[];
     /** #393: how many lines at the top are fixed (0 when absent). */
     fixedLines?: number;
+    /** #393: how many characters at the start of the first line that is free are fixed too (0 when absent). */
+    fixedPrefixColumns?: number;
   }>;
   windows: Array<{  // Serialized window list
     id: string;

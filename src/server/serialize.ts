@@ -512,8 +512,9 @@ export function workspaceToData(workspace: WorkspaceState): WorkspaceData {
       cursorColumn: meta?.cursorColumn ?? 0,
       minorModes: modeState?.minorModes,
       lighters: modeState?.lighters,
-      // #393: the fixed lines go with the text (TextBufferImpl.withFixedLines).
+      // #393: the fixed lines and the fixed prefix go with the text (TextBufferImpl.withFixedLines).
       fixedLines: buffer.getFixedLines(),
+      fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0,
     });
   }
 
@@ -585,7 +586,7 @@ export function dataToWorkspace(data: WorkspaceData): WorkspaceState {
   const bufferModeStates = new Map<string, BufferModeState>();
 
   for (const bufferData of data.buffers ?? []) {
-    const buffer = TextBufferImpl.create(bufferData.content, bufferData.fixedLines ?? 0);
+    const buffer = TextBufferImpl.create(bufferData.content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0);
     buffers.set(bufferData.name, buffer);
     bufferMetadata.set(bufferData.name, {
       name: bufferData.name,
@@ -700,7 +701,7 @@ export function deserializeBufferList(raw: unknown[]): Map<string, ReturnType<ty
     const record = item as Record<string, unknown>;
 
     if (typeof record.name === "string" && typeof record.content === "string") {
-      buffers.set(record.name, TextBufferImpl.create(record.content, typeof record.fixedLines === "number" ? record.fixedLines : 0));
+      buffers.set(record.name, TextBufferImpl.create(record.content, typeof record.fixedLines === "number" ? record.fixedLines : 0, typeof record.fixedPrefixColumns === "number" ? record.fixedPrefixColumns : 0));
     }
   }
 

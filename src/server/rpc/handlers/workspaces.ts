@@ -212,8 +212,8 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
       const stagedSource = ctx.cloneWorkspace(source);
       const stagedTarget = ctx.cloneWorkspace(target);
       const sourceMeta = stagedSource.bufferMetadata.get(bufferName);
-      // #393: the fixed lines go with the text.
-      const copiedBuffer = TextBufferImpl.create(contentResult.right, stagedSource.buffers.get(bufferName)?.getFixedLines() ?? 0);
+      // #393: the fixed lines and the fixed prefix go with the text.
+      const copiedBuffer = TextBufferImpl.again(buffer, contentResult.right);
 
       stagedTarget.buffers.set(bufferName, copiedBuffer);
       stagedTarget.bufferMetadata.set(bufferName, {
