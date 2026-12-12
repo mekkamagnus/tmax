@@ -161,57 +161,57 @@ again, until the binary is rebuilt.
 Each is checked by a row of `test/unit/reload-module-406.test.ts` whose title begins with the
 criterion, unless said.
 
-- [ ] **R-1.** A module loaded, its file changed on disk: it is loaded again by the three
+- [x] **R-1.** A module loaded, its file changed on disk: it is loaded again by the three
       doors: the call the `eval` request of the daemon makes (`interpreter.execute`), the
       prompt of the REPL, and the key `SPC l r` in the buffer of the file, opened as a user
       opens it.
-- [ ] **R-2.** A function has its new definition at once. The proof of the issue: a command
+- [x] **R-2.** A function has its new definition at once. The proof of the issue: a command
       redefined in its file, the file reloaded, the command called by the KEY it was bound
       to before the reload.
-- [ ] **R-3.** The state is kept: a `defvar` keeps its value and its expression is not
+- [x] **R-3.** The state is kept: a `defvar` keeps its value and its expression is not
       evaluated again (two defvars whose expression counts: the count stays 2), a variable
       changed by a function since the first load keeps its value, the buffers, the major
       mode of a buffer and a key bound by the user before are there.
-- [ ] **R-4.** A form of the body that fails is answered with its place (the file, the line,
+- [x] **R-4.** A form of the body that fails is answered with its place (the file, the line,
       the column), and the module keeps what it had: the definitions (a defun before the
       failing form is not in effect), a write of the body before the failing form, the
       exports, the path, the text, the record (the same object) and the generation. The
       command signals the error with its place. A file that does not read is an answer, and
       the module is as it was. A module whose first load failed can be loaded again, and
       then is loaded. The limit (the keys the body bound) is a row of its own.
-- [ ] **R-5.** The text is found by the rule of step 2: the path given; the path of the
+- [x] **R-5.** The text is found by the rule of step 2: the path given; the path of the
       record when it is a file on the disk; else the search. A module with no file on the
       disk (loaded from an embedded asset or from the core root of a binary) is refused, and
       the message names where it was loaded from and every path that was looked at. With a
       path given, such a module is loaded again from that file, and from then on that file
       is the path of the record. A file that declares another module, or no module, or a
       module that is not loaded: refused, and nothing changes.
-- [ ] **R-6.** `*Messages*` holds ONE line for one reload: under the time of the editor
+- [x] **R-6.** `*Messages*` holds ONE line for one reload: under the time of the editor
       (every line of the buffer carries `YYYY-MM-DD HH:MM:SS`), the module and the path;
       the status line shows the same text. A failure holds the module, the error and its
       place.
-- [ ] **R-7.** A name the new file no longer defines: bound in the module (a function of the
+- [x] **R-7.** A name the new file no longer defines: bound in the module (a function of the
       module calls it still), not exported (a qualified call fails).
-- [ ] **R-8.** The generation of the registry moves; another module that imported this one
+- [x] **R-8.** The generation of the registry moves; another module that imported this one
       calls the new definition by the qualified name and by the bare name; a function value
       held from before the reload calls the new definition of its sibling and reads and
       writes the same variables; a value held from the reload before sees the reload after it.
-- [ ] **R-9.** `require-module` does not change: a second call loads nothing although the file
+- [x] **R-9.** `require-module` does not change: a second call loads nothing although the file
       changed (a pin: it held before this piece); a module never loaded is refused by
       `reload-module`; a reload asked while the module is being loaded is refused, and that
       first load ends well.
-- [ ] **R-10.** The key: `SPC l r` in a buffer whose major mode is `lisp` and whose file
+- [x] **R-10.** The key: `SPC l r` in a buffer whose major mode is `lisp` and whose file
       declares a module (R-1). In a buffer of another major mode, in the REPL, in a buffer
       without a file and in a buffer with changes that are not saved, it does nothing and the
       status line says why (question 2). A change left in another buffer does not refuse the
       buffer of the file. M-x `reload-module` without a name loads the module of the file.
-- [ ] **R-11.** Every name the piece adds to the callables has a docstring: the two commands
+- [x] **R-11.** Every name the piece adds to the callables has a docstring: the two commands
       and the primitive; the inventory of the primitives is refrozen (466 → 467); the
       typecheck is clean in the four projects.
-- [ ] **R-12.** The red first: each row fails on the code before; a mutation of
+- [x] **R-12.** The red first: each row fails on the code before; a mutation of
       each rule (the staging, the kept `defvar`, the fold into one table, the refusal of
       another name, the record kept on a failure, the gate of the key) is seen by a row.
-- [ ] **R-13.** The full unit suite once and the sweep once, at the end, behind the
+- [x] **R-13.** The full unit suite once and the sweep once, at the end, behind the
       gate: the failures are exactly the known set, or are proved on `main`. (Judged at
       the chain of the end, once.)
 
@@ -408,6 +408,27 @@ The row: "R-11: every name the piece adds to the callables has a docstring". The
 A test of an earlier piece keeps its exact counts, raised by the names of this piece (finding 5 of the review of #393).
 <!-- CENSUS:END -->
 
+## The record of the checks on `e8819393` (the build, before round 1)
+
+The criteria are ticked as BUILT, each by its row; none is graded yet.
+
+R-13 — the record of the chain of the end, on `e8819393` (each log names this head):
+- The typecheck is clean in the four projects (`GRADE/406/typecheck-1.log`).
+- The full unit suite, once, behind the gate (`GRADE/406/full-unit-1.log`): 8120 pass, 19 fail, 433 files. The sixteen of #345 are exactly the known set (read from the record of #393). Outside them: "#374 on the current main — grading rounds 1 to 3: where a relative pat" (the row of #374 that takes the date in UTC, which fails every day between local midnight and 08:00, alone too (the record of #393: GRADE/393/issue-374-alone-final.log)); "SPEC-411 piece 1: --size WIDTHxHEIGHT for a capture > (unnamed)" (its file passes alone on this head (58 pass, 0 fail: capture-size-411-alone-1.log)); "Server observability > status returns daemon metadata and no frames be" (its file passes alone on this head (5 pass, 0 fail: server-observability-alone-1.log)) — rows of tests on main, not of this piece.
+- The sweep, once, behind the gate (`GRADE/406/sweep-1.log`): 62 passed, 2 failed (334.11s) — 62 PASS lines; the failures: playbooks/eval-27-eval-last-sexp-buffer.yaml, playbooks/eval-47-tabs-viewport-misc.yaml.
+- The playbook of the piece passes alone (`GRADE/406/playbook-alone-1.log`).
+
+R-12 — the red of the rows on the code before (`GRADE/406/red-1.log`, a worktree of `c57c45ac`: 0 pass,
+14 fail) and the eleven mutations (`GRADE/406/mutations-2.md`): each rule turned off in one place is seen
+by a row (the staging, the copy in the staging, the kept `defvar`, a new table, a staging kept full, the
+refusal of another name, a failure that marks the module, the record not registered again, the gate of the
+key, the name on a failure, the search before the path of the record).
+
 ## The rounds
 
-Not graded yet.
+Not graded yet. Round 1 begins when the lead has answered the six questions, or 12 hours after the post
+(2026-12-13, 15:50). It begins with `bun GRADE/406/make-prompt.ts 1 1` (the prompt from the template and
+the logs of the chain, `GRADE/406/round-1/prompt.template.txt`), then
+`nohup sh GRADE/406/round.sh grade 1 > GRADE/406/round-1/grade.launcher.log 2>&1 &`. The verifier is
+glm-5.4[1m] while codex is at its limit (no script names a model). The coach follows every round below 9
+(`sh GRADE/406/round.sh coach 1`).
