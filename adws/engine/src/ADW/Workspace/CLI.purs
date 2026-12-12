@@ -4,6 +4,9 @@
 --   ws show    --id <workspace> [--json]
 --   ws issue   --id <workspace> --issue <n>
 --   ws relate  --id <workspace> (--artifact <path in the repository> [--kind <kind>] | --parent <id> | --child <id> | --related <id>)
+--   ws stamp   --id <workspace> --path <document in the repository> [--repo <folder>] [--issue <n>]
+--              the mark of the workspace on a document made outside the runner (ADW.Document);
+--              a document a job of the workflow made is stamped when the job ends
 --   run new    --id <workspace> [--description "<text>"]
 --   run show   --id <workspace> [--run <run>] [--json]      the journal, the usage, the summary (ADW.Run)
 -- Opt-in: nothing under adws/*.ts calls these.
@@ -15,20 +18,20 @@ module ADW.Workspace.CLI
 
 import Prelude
 
-import Data.Array (filter, head, length, nub, null, uncons)
+import Data.Array (filter, length, nub, null, uncons)
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..))
 import Data.String.Common (joinWith)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (setExitCode)
 
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
-import ADW.Host (nowMs, writeAtomic)
+import ADW.Document (stampFile)
+import ADW.Host (writeAtomic)
 import ADW.Json (enc, jArr, jStr, stringify)
 import ADW.Run (showRun)
-import ADW.Route (utcStamp)
-import ADW.Workspace (Workspace, checkRepoPath, createRun, createWorkspace, encodeArtifact, encodeWorkspace, kindOfPath, linkParent, linkRelated, readRelationships, readWorkspace, runsOf, workspaceFile, writeRelationships)
+import ADW.Workspace (Workspace, createRun, createWorkspace, encodeArtifact, encodeWorkspace, kindOfPath, linkParent, linkRelated, readRelationships, readWorkspace, recordArtifact, runsOf, workspaceFile)
 
 usage :: String
 usage =
@@ -39,6 +42,7 @@ usage =
     <> "  ws relate --id <workspace> (--artifact <path in the repository> [--kind <kind>] | --parent <id> | --child <id> | --related <id>)\n"
     <> "  run new   --id <workspace> [--description \"<text>\"]\n"
     <> "  run show  --id <workspace> [--run <run>] [--json]\n"
+    <> "  ws stamp  --id <workspace> --path <document in the repository> [--repo <folder>] [--issue <n>]\n"
     <> "  exit: 0 done, 1 the workspace or the run is not there, 2 refused"
 
 -- Reads a workspace for a command of `ws` and `run`: `--id` is given, and it is there.
@@ -61,13 +65,14 @@ workspaceOf tool agents flags
 ws :: Array String -> Effect Unit
 ws words' = case uncons words' of
   Nothing -> refuseWith "adw-ws" "no ws command"
-  Just { head, tail } -> case parse [ "--agents-dir", "--id", "--description", "--repository", "--issue", "--parent", "--child", "--related", "--artifact", "--kind" ] tail of
+  Just { head, tail } -> case parse [ "--agents-dir", "--id", "--description", "--repository", "--issue", "--parent", "--child", "--related", "--artifact", "--kind", "--path", "--repo" ] tail of
     Left why -> refuseWith "adw-ws" why
     Right flags -> case head of
       "new" -> newWorkspace flags
       "show" -> showWorkspace flags
       "issue" -> addIssue flags
       "relate" -> relate flags
+      "stamp" -> stampDocument flags
       other -> refuseWith "adw-ws" ("unknown ws command `" <> other <> "`")
 
 newWorkspace :: Flags -> Effect Unit
@@ -192,26 +197,53 @@ relate flags = do
                   setExitCode 0
 
 -- A document of the repository, kept as an artifact of the workspace: once by its path.
+-- What was said of its origin before is kept (only `ws stamp` and a job can say it).
 registerArtifact :: String -> String -> String -> String -> Effect (Either String Unit)
-registerArtifact agents id path kindGiven = case checkRepoPath path of
-  Left why -> pure (Left why)
-  Right _ -> do
-    rE <- readRelationships agents id
-    case rE of
-      Left why -> pure (Left why)
-      Right r -> do
-        now <- nowMs
-        let
-          kept = filter (\a -> a.path == path) r.artifacts
+registerArtifact agents id path kindGiven = recordArtifact agents id path kindGiven false
 
-          entry =
-            { path
-            , kind: if kindGiven /= "" then kindGiven else kindOfPath path
-            , origin: fromMaybe false (map (_.origin) (head kept))
-            , registeredAt: fromMaybe (utcStamp now) (map (_.registeredAt) (head kept))
-            }
-        writeRelationships agents id r { artifacts = filter (\a -> a.path /= path) r.artifacts <> [ entry ] }
-        pure (Right unit)
+-- -- -- stamp
+
+-- The mark of the workspace on one document made outside the runner: `adw_id` when the
+-- document has no origin (it becomes this workspace's), or this workspace among its
+-- `related_adws` when another made it. The parents of the workspace go among the related
+-- ones. The document is then an artifact of the workspace; a known issue can be kept with it.
+stampDocument :: Flags -> Effect Unit
+stampDocument flags = do
+  let
+    agents = valueOf "--agents-dir" "agents" flags
+  wE <- workspaceOf "adw-ws" agents flags
+  case wE of
+    Left _ -> pure unit
+    Right w -> case givenOrNothing (valueOf "--path" "" flags) of
+      Nothing -> refuseWith "adw-ws" "no --path <document in the repository>"
+      Just path -> do
+        rE <- readRelationships agents w.id
+        case rE of
+          Left why -> refuseWith "adw-ws" why
+          Right r -> do
+            sE <- stampFile { repo: valueOf "--repo" "." flags, path, id: w.id, related: r.parents }
+            case sE of
+              Left why -> refuseWith "adw-ws" why
+              Right s -> do
+                kept <- recordArtifact agents w.id path s.kind s.origin
+                case kept of
+                  Left why -> refuseWith "adw-ws" why
+                  Right _ -> do
+                    case givenOrNothing (valueOf "--issue" "" flags) of
+                      Just issueText -> do
+                        freshE <- readWorkspace agents w.id
+                        _ <- case freshE of
+                          Right fresh -> writeAtomic (workspaceFile agents w.id) (encodeWorkspace fresh { issues = nub (fresh.issues <> [ issueText ]) })
+                          Left _ -> pure unit
+                        pure unit
+                      Nothing -> pure unit
+                    log
+                      ( (if s.changed then "stamped " else "already marked, nothing to add: ") <> path <> " (" <> s.kind <> "): "
+                          <> (if s.origin then "this workspace is its origin (`adw_id: " <> w.id <> "`)" else "another workspace is its origin: this one is among its `related_adws`")
+                          <> (if length r.parents > 0 then "; among its related workspaces: " <> joinWith ", " r.parents else "")
+                      )
+                    log ("it is a document of the workspace " <> w.id <> "; the trailer of its commits: ADW-ID: " <> w.id)
+                    setExitCode 0
 
 -- -- -- run
 

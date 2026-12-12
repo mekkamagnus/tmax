@@ -9,8 +9,9 @@
 // The scenario is FAKE_CODEX_QUOTA (the app server) or FAKE_CODEX_JOB (a job). What it was
 // asked is appended, as one JSON line, to the file FAKE_CODEX_ECHO names. The clock it reads
 // its windows from is FAKE_CODEX_NOW_MS (milliseconds), or the clock of the machine.
-import { appendFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 const scenario = process.env.FAKE_CODEX_QUOTA ?? "ok";
 const now = Number(process.env.FAKE_CODEX_NOW_MS ?? Date.now());
@@ -143,16 +144,27 @@ if (argv[0] === "app-server") {
     event({ type: "turn.started" });
   };
   switch (job) {
-    case "ok":
+    case "ok": {
       started();
       item("command_execution", { command: "ls", exit_code: 0 });
       // A build edits (the sandbox lets it): a file in the folder of the job says so.
       if (sandbox === "workspace-write") writeFileSync(join(cwd, "made-by-codex.txt"), "edited inside the sandbox\n");
+      // The documents a job of the workflow makes (FAKE_CODEX_MAKES: paths of the folder of the
+      // job, comma-separated): written as a model would write one, with no mark of any workflow.
+      // Written whatever the sandbox: a review that writes is what the runner's guard is for.
+      const madeList = (process.env.FAKE_CODEX_MAKES ?? "").split(",").filter((x) => x !== "");
+      for (const made of madeList) {
+        mkdirSync(dirname(join(cwd, made)), { recursive: true });
+        writeFileSync(join(cwd, made), `# ${basename(made)}\n\nThe goal of this document.\n`);
+      }
+      // FAKE_CODEX_STAGES=1: the job stages what it made, as a job that commits would.
+      if (process.env.FAKE_CODEX_STAGES === "1" && madeList.length > 0) spawnSync("git", ["-C", cwd, "add", "--", ...madeList]);
       if (sandbox === "workspace-write") item("file_change", { changes: [] });
       item("agent_message", { text: "The row is fixed. ANSWER-CODEX-MARKER-5b2a" });
       writeFileSync(answer, "The row is fixed.\n");
       event({ type: "turn.completed", usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } });
       break;
+    }
     case "limit":
       // It worked, then the plan said no: the work it did stays where it is.
       started();

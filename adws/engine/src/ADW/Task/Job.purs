@@ -24,20 +24,23 @@ module ADW.Task.Job
 
 import Prelude
 
-import Data.Array ((:))
-import Data.Either (Either(..))
+import Data.Array ((:), concat, elem, filter, nub)
+import Data.Either (Either(..), either)
 import Data.Maybe (Maybe(..))
-import Data.String.Common (joinWith)
+import Data.String.Common (joinWith, split)
+import Data.String.Pattern (Pattern(..))
+import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (setExitCode)
 
-import ADW.Host (askServer, nowMs)
+import ADW.Document (documentsIn, stampFile)
+import ADW.Host (askServer, listTracked, listUntracked, nowMs)
 import ADW.Route (Role(..), Route(..), Selection, choose, hello, replyIds, rest, roleOf, routeOf, sandboxOf)
 import ADW.Task.Decide (Request)
 import ADW.Task.Ledger (findAttempt)
 import ADW.Task.Run (Ctx, dispatch, readLedger, refused, takeAttempt)
-import ADW.Workspace (releaseAttemptIn)
+import ADW.Workspace (readRelationships, recordArtifact, releaseAttemptIn)
 
 type Args =
   { route :: String
@@ -50,6 +53,7 @@ type Args =
   , nowMs :: Number -- the moment of the decision, in milliseconds (a number: an Int could not hold it); below 0: the clock of this machine
   , codex :: String -- the executable that is Codex (`codex`, or one file: the tests)
   , glm :: String -- the executable that is the Claude CLI for GLM (`claude`, or one file)
+  , stamp :: Boolean -- stamp the RFC, ADR, spec, BUG and CHORE documents the job made (not with --no-stamp)
   }
 
 -- The arguments are checked before anything is read or written.
@@ -151,13 +155,22 @@ jobOf ctx request a shadow = case check a of
             if folder == "" then
               finish ((refused 2 needOut) { said = [ needOut, "nothing was written and nothing was launched" ] })
             else do
+              -- What is under `docs/` of the job's folder BEFORE the job runs: only what is
+              -- there after and was not there before is the job's. A build in a run stamps
+              -- what it made; a review never does, and neither does a shadow.
+              beforeE <-
+                if ctx.run /= "" && a.stamp && ok.role == Build then documentsNow a.cwd
+                else pure (Right [])
               out <- dispatch ctx r' false (stageCommand ctx a { out = folder } ok.role selection)
               _ <-
                 if out.launches == 0 then case dir of
                   Just d -> releaseAttemptIn ctx.stages r'.stage d
                   Nothing -> pure false
                 else pure false
-              finish out { said = selection.why : out.said }
+              marked <-
+                if out.launches == 1 && out.code == 0 && ctx.run /= "" && a.stamp && ok.role == Build then stampMade ctx a.cwd beforeE
+                else pure []
+              finish out { said = selection.why : out.said <> marked }
 
 -- The command of the request: the stage of the provider selected, with the model reserved.
 stageCommand :: Ctx -> Args -> Role -> Selection -> Array String
@@ -169,3 +182,53 @@ stageCommand ctx a role selection =
 roleName :: Role -> String
 roleName Build = "build"
 roleName Review = "review"
+
+-- The documents a BUILD of the workflow made: under `docs/` of its folder, an RFC, an ADR,
+-- a spec, a BUG or a CHORE that was not there before the job ran. Not there: neither
+-- tracked nor untracked. A file that was there before is never claimed, changed or not; a
+-- document the job made and staged is found like one it left untracked. Each is stamped
+-- with the workspace and kept as its artifact.
+stampMade :: Ctx -> String -> Either String (Array String) -> Effect (Array String)
+stampMade ctx repo before = do
+  after <- documentsNow repo
+  case before, after of
+    Right was, Right now -> do
+      rE <- readRelationships ctx.agents ctx.workspace
+      case rE of
+        Left why -> pure [ "the documents the job made were not stamped: " <> why ]
+        Right r -> do
+          let
+            paths = documentsIn (filter (\p -> not (elem p was)) now)
+
+          marked <- traverse (one r.parents) paths
+          pure (concat (map (either (\why -> [ why ]) (\said -> [ said ])) marked))
+    _, _ -> pure [ "the documents the job made were not looked for: " <> repo <> " is not a repository git reads (nothing was stamped)" ]
+  where
+  one parents path = do
+    sE <- stampFile { repo, path, id: ctx.workspace, related: parents }
+    case sE of
+      Left why -> pure (Left ("NOT stamped " <> why))
+      Right s -> do
+        kept <- recordArtifact ctx.agents ctx.workspace path s.kind s.origin
+        pure
+          ( case kept of
+              Left why -> Left ("NOT kept as an artifact: " <> why)
+              Right _ ->
+                Right
+                  ( (if s.changed then "stamped " else "already marked, nothing to add: ") <> path <> " (" <> s.kind <> ")"
+                      <> (if s.origin then "" else ": another workspace is its origin, this one is among its related ones")
+                  )
+          )
+
+-- Every path under `docs/` that git knows (in the index, staged or committed) or sees and
+-- does not track yet. A folder git cannot read is refused.
+documentsNow :: String -> Effect (Either String (Array String))
+documentsNow repo = do
+  untracked <- listUntracked repo "docs"
+  tracked <- listTracked repo "docs"
+  pure
+    ( if untracked.code /= 0 || tracked.code /= 0 then Left "not a repository"
+      else Right (nub (paths untracked.out <> paths tracked.out))
+    )
+  where
+  paths out = filter (\l -> l /= "") (split (Pattern "\n") out)

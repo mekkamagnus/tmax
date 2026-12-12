@@ -66,6 +66,7 @@ module ADW.Workspace
   , releaseAttempt
   , releaseAttemptIn
   , attemptsOf
+  , recordArtifact
   ) where
 
 import Prelude
@@ -330,6 +331,37 @@ decodeAttempt text = do
   pure { attempt, label, createdAt }
 
 -- -- -- reading
+
+-- Keeps a document of the repository as an artifact of a workspace: once by its path.
+-- `origin` says whether the document names this workspace as the one that made it; a
+-- registration that does not know keeps what was said before.
+recordArtifact :: String -> String -> String -> String -> Boolean -> Effect (Either String Unit)
+recordArtifact agents id path kind keepOrigin = case checkRepoPath path of
+  Left why -> pure (Left why)
+  Right _ -> do
+    rE <- readRelationships agents id
+    case rE of
+      Left why -> pure (Left why)
+      Right r -> do
+        now <- nowMs
+        let
+          saidBefore = case filter (\a -> a.path == path) r.artifacts of
+            [ a ] -> Just a
+            _ -> Nothing
+
+          entry =
+            { path
+            , kind: if kind /= "" then kind else kindOfPath path
+            , origin: case saidBefore of
+                Just a
+                  | not keepOrigin -> a.origin
+                _ -> keepOrigin
+            , registeredAt: case saidBefore of
+                Just a -> a.registeredAt
+                Nothing -> utcStamp now
+            }
+        writeRelationships agents id r { artifacts = filter (\a -> a.path /= path) r.artifacts <> [ entry ] }
+        pure (Right unit)
 
 readWorkspace :: String -> String -> Effect (Either String Workspace)
 readWorkspace agents id
