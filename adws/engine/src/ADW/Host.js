@@ -140,16 +140,20 @@ export const runPrivate = (outPath) => (errPath) => (input) => (command) => (arg
 };
 
 // `n` random bytes, as lowercase hex: from the cryptographic source of the runtime.
-// A test may give the ids to hand out, in order, in ADW_TEST_IDS (comma-separated): each
-// call takes the first and drops it; a call past the last takes the random source.
+// The only other source is a TEST HOOK, off unless a test turns it on: with
+// ADW_TEST_HOOKS=1 the ids are taken, in order, from ADW_TEST_IDS (comma-separated; each
+// call takes the first and drops it). What a hook hands out is never trusted: ADW.Workspace
+// checks that an id is eight lowercase hex characters before any path is made of it.
 export const randomHex = (n) => () => {
-  const given = process.env.ADW_TEST_IDS;
-  if (given) {
-    const ids = given.split(",");
-    const first = ids.shift();
-    if (first) {
-      process.env.ADW_TEST_IDS = ids.join(",");
-      return first;
+  if (process.env.ADW_TEST_HOOKS === "1") {
+    const given = process.env.ADW_TEST_IDS;
+    if (given) {
+      const ids = given.split(",");
+      const first = ids.shift();
+      if (first) {
+        process.env.ADW_TEST_IDS = ids.join(",");
+        return first;
+      }
     }
   }
   return randomBytes(n).toString("hex");
