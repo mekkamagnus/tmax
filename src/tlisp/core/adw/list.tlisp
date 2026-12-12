@@ -1,0 +1,143 @@
+(defmodule editor/adw/list
+  (export adw-list-draw adw-list-rows adw-list-key adw-projects)
+
+(require-module editor/adw/ledger)
+(require-module editor/adw/text)
+
+;; adw/list.tlisp — *ADW*, the workflow history of the ADW view (#407, RFC-049): one row by
+;; run of every project named (adw-roots, editor/commands/adw-entry.tlisp), newest first.
+;; A row is read from the committed ledger of the run and — when that folder is still
+;; there — from what the run was given. Read only. It is drawn again by g, and by follow.
+
+;; The projects named, each with the folder of its ledgers: (root ledger-folder).
+(defun adw-projects (roots)
+  (mapcar (lambda (root) (list root (concat root "/agents/ledger"))) roots))
+
+(defun adw--dir (project)
+  (car (cdr project)))
+
+;; The rows of PROJECTS: what adw-ledger-row gives for every ledger, newest first.
+(defun adw-list-rows (projects)
+  (let ((sorted (list)))
+    (dolist (p projects)
+      (dolist (entry (adw-list (condition-case nil (read-dir (adw--dir p)) (error () nil))))
+        (let ((name (adw-text (hashmap-get entry "name"))))
+          (if (and (hashmap-get entry "isFile") (string-suffix-p ".jsonl" name))
+            (let ((stem (substring name 0 (- (length name) 6)))
+                  (ledger (condition-case nil (adw-read-ledger (concat (adw--dir p) "/" name)) (error () nil))))
+              (let ((row (if ledger (condition-case nil (adw-ledger-row (car p) (adw--project (car p)) stem ledger) (error () nil)) nil)))
+                (if row (setq sorted (adw--insert row sorted)))))))))
+    sorted))
+
+;; The name of a project: the last folder of its root.
+(defun adw--project (root)
+  (let ((parts (filter (lambda (w) (not (string= w ""))) (string-split root "/"))))
+    (if parts (nth (- (length parts) 1) parts) root)))
+
+;; ROW put among SORTED, the time of its last record first (a row without one goes
+;; last). The walk is by count: an empty list is not nil in this interpreter.
+(defun adw--insert (row sorted)
+  (let ((before (list)) (after sorted))
+    ;; the row walks past every row that is newer than it
+    (while (and (> (length after) 0) (< (or (adw-get "last-ms" row) 0) (or (adw-get "last-ms" (car after)) 0)))
+      (setq before (cons (car after) before))
+      (setq after (cdr after)))
+    (append (reverse before) (list row) after)))
+
+;; What a row says in its columns.
+(defun adw--row-text (row now)
+  (concat
+    (adw-pad (if (string= (adw-get "state" row) "ended") "■ ended" "● no end recorded") 19)
+    (adw-pad (adw-get "project" row) 18)
+    (adw-pad (adw-get "label" row) 19)
+    (adw-pad (adw-get "kind" row) 5)
+    (adw-pad (string-join "," (mapcar (lambda (i) (concat "#" (adw-text i))) (adw-list (adw-get "issues" row)))) 9)
+    (adw-pad (concat (number-to-string (adw-get "units" row))
+                     ;; A hold is an escalation record of the ledger. A unit without an outcome recorded as used is not called held.
+                     (if (and (string= (adw-get "kind" row) "run") (string= (adw-get "state" row) "ended"))
+                       (concat " (" (adw-text (adw-get "accepted" row)) " ok" (if (> (adw-get "escalations" row) 0) (concat " · " (adw-text (adw-get "escalations" row)) " held") "") ")")
+                       "")) 19)
+    (adw-pad (concat (adw-group (adw-get "tokens" row)) " tok") 14)
+    (adw-pad-left (if (numberp (adw-get "credits" row)) (adw-cut (number-to-string (adw-get "credits" row)) 8) "—") 9)
+    (adw-pad-left (concat (adw-age (adw-get "last-ms" row) now) "  ") 13)
+    (adw-one-line (adw-get "title" row))))
+
+;; The key of a row of the list: its project and its name, as no two rows share both.
+(defun adw-list-key (row)
+  (concat (adw-get "project" row) "/" (adw-get "label" row)))
+
+;; How the projects were named: by the user, or the one the view took because none was.
+(defun adw--how-named ()
+  (if (adw-roots-named-p)
+    "named by you"
+    (concat "the current project, as none is named: " (car (adw-roots)))))
+
+;; A double quote as text: the reader takes backslashes out of a string, so it is taken
+;; from what json-encode writes around a string.
+(defun adw--quote ()
+  (substring (json-encode "x") 0 1))
+
+;; A line with its key ("" where Enter does nothing).
+(defun adw--entry (line key)
+  (list line key))
+
+;; The drawing of *ADW*, from its first line to its last: its text, the key of each row,
+;; the files follow watches. What is said is what the ledgers say.
+(defun adw-list-draw ()
+  (let ((projects (adw-projects (adw-roots))))
+    (let ((rows (adw-list-rows projects))
+          (now (adw-now-ms)))
+      (let ((out
+              (append
+                (list (adw--entry "ADW — the workflow history of the agents (RFC-049): read only" ""))
+                (adw--list-summary projects rows)
+                (adw--list-notes projects rows)
+                (if (> (length rows) 0)
+                  (list (adw--entry "" "")
+                        (adw--entry "STATE               PROJECT            RUN                  KIND ISSUES   REQUESTS           TOKENS        COST       LAST     GIVEN / GOAL" ""))
+                  (list))
+                (mapcar (lambda (row) (adw--entry (adw--row-text row now) (adw-list-key row))) rows)
+                (list (adw--entry "" "")
+                      (adw--entry "  Enter open the run · g read the files again · r follow on/off · q leave" "")))))
+        (list (list "text" (string-join "\n" (mapcar (lambda (e) (car e)) out)))
+              (list "keys" (mapcar (lambda (e) (car (cdr e))) out))
+              (list "watched" (adw--watched projects rows)))))))
+
+;; The lines under the title: the count of what is listed and how the projects were
+;; named, or — with no project in sight — how to name one.
+;; An empty list is not nil in this interpreter: the count is the test.
+(defun adw--list-summary (projects rows)
+  (if (> (length projects) 0)
+    (let ((ended (length (filter (lambda (row) (string= (adw-get "state" row) "ended")) rows))))
+      (list (adw--entry (concat "  " (number-to-string (length projects)) " project(s), " (adw--how-named) " · "
+                                (number-to-string (length rows)) " run(s): " (number-to-string ended) " ended, "
+                                (number-to-string (- (length rows) ended)) " with no end recorded · follow " (if (adw-follow-p) "on" "off"))
+                        "")))
+    (list (adw--entry "  No project is named. Name one with M-x adw-add-project-root (this session), or in the init file:" "")
+          (adw--entry (concat "      (adw-set-project-roots (list " (adw--quote) "/path/to/project" (adw--quote) "))   a folder that holds agents/ledger/") ""))))
+
+;; What is to be said of a project that holds no ledger, and of lines nobody could read.
+(defun adw--list-notes (projects rows)
+  (let ((bad 0) (out (list)))
+    (dolist (row rows)
+      (setq bad (+ bad (adw-num (adw-get "unreadable" row)))))
+    (dolist (p projects)
+      (if (not (file-exists-p (adw--dir p)))
+        (setq out (cons (adw--entry (concat "  " (car p) ": no folder agents/ledger — nothing of this project is listed") "") out))))
+    (if (> bad 0)
+      (setq out (cons (adw--entry (concat "  " (number-to-string bad) " line(s) of the ledgers are not JSON: counted, not read") "") out)))
+    (if (null rows)
+      (setq out (cons (adw--entry "  No run is listed." "") out)))
+    (reverse out)))
+
+;; What follow watches for the list: the folder of the ledgers of every project (a file
+;; may come), and the ledger of every run no end is recorded for.
+(defun adw--watched (projects rows)
+  (let ((out (mapcar (lambda (p) (adw--dir p)) projects)))
+    (dolist (row rows)
+      (if (not (string= (adw-get "state" row) "ended"))
+        (setq out (cons (adw-get "path" row) out))))
+    out))
+
+(provide "editor/adw/list")
+)

@@ -1,0 +1,313 @@
+(defmodule editor/adw/view
+  (export adw-view adw-refresh adw-enter adw-quit adw-toggle-follow adw-tick adw-redraw adw-tick-count)
+
+(require-module editor/adw/ledger)
+(require-module editor/adw/text)
+(require-module editor/adw/list)
+(require-module editor/adw/run)
+
+;; adw/view.tlisp — the ADW view (#407, RFC-049): the agent workflows of the projects of
+;; the user, read inside tmax. Opened by M-x adw (editor/commands/adw-entry.tlisp loads
+;; this module then: nothing of the view is loaded before the first open).
+;;
+;; READ ONLY. The view reads files and writes buffers. It writes no file, it starts no
+;; process, it sends nothing to the daemon of a workflow: to go on with a run is the
+;; operator's command, outside the editor.
+;;
+;; How it learns of a change (RFC-049 §6.3, way B, and way A):
+;;   g           reads the files again, now;
+;;   follow (r)  while ON and a buffer of the view is open, one look a second at the
+;;               modification time of the files the buffer watched when it was drawn:
+;;               nothing is read again when none changed. The timer stops when follow is
+;;               turned off, when q closes the last buffer of the view, and by itself when
+;;               it finds no buffer of the view open (a buffer closed another way). With
+;;               no buffer of the view open nothing is looked at.
+;; A buffer is plain text drawn from the files: of a file nothing is kept between two
+;; drawings but the times follow compares.
+;;
+;; The two settings of the view (the projects named, whether it follows) belong to the
+;; way in (editor/commands/adw-entry.tlisp): they exist before the view is loaded, and
+;; are reached here through its functions adw-roots and adw-follow-p.
+
+(defvar adw-return-id nil
+  "The identity (buffer-id) of the buffer shown when the view was opened. q gives it
+again to bury-buffer-and-switch, as man does (#375). nil when the view was opened from
+one of its own buffers.")
+(defvar adw-return-cursor nil
+  "The (line column) the cursor had in adw-return-id when the view was opened.")
+
+(defvar adw-buffer-name "*ADW*")
+(defvar adw-file-buffer-name "*ADW file*")
+
+;; What each buffer of the view was drawn from, its own entry first in the list:
+;;   (name keys times subject)
+;; keys   the key of each line of the buffer as drawn ("" where Enter does nothing);
+;; times  the (path modification-time) pairs follow compares;
+;; subject  nil for the list; ("run" row) for a run;
+;;          ("file" path back-name back-line) for a file: the buffer and the row q returns to.
+;; A buffer reached another way than by Enter still knows its rows.
+(defvar adw--buffers (list))
+
+(defvar adw--ticks 0
+  "How many looks of follow came since the editor started. A test reads it (adw-tick-count):
+what the timer did, not what a variable says of it.")
+
+;; -- the buffers of the view --------------------------------------------------------
+
+;; The entry of the buffer NAME, or nil (also when no such buffer is open).
+(defun adw--of (name)
+  (if (member name (buffer-list))
+    (let ((found nil))
+      (dolist (entry (adw-list adw--buffers))
+        (if (and (null found) (string= (car entry) name)) (setq found entry)))
+      found)
+    nil))
+
+(defun adw--subject ()
+  (let ((own (adw--of (buffer-current))))
+    (if own (car (cdr (cdr (cdr own)))) nil)))
+
+(defun adw--keys-of ()
+  (let ((own (adw--of (buffer-current))))
+    (adw-list (if own (car (cdr own)) nil))))
+
+(defun adw--times-of ()
+  (let ((own (adw--of (buffer-current))))
+    (adw-list (if own (car (cdr (cdr own))) nil))))
+
+(defun adw--list-p ()
+  (string= (buffer-current) adw-buffer-name))
+
+;; A run buffer shows ("run" row); a file buffer shows ("file" path back-name back-line).
+(defun adw--run-p ()
+  (let ((subject (adw--subject)))
+    (if subject (string= (car subject) "run") nil)))
+
+(defun adw--file-p ()
+  (let ((subject (adw--subject)))
+    (if subject (string= (car subject) "file") nil)))
+
+(defun adw--row ()
+  (car (cdr (adw--subject))))
+
+(defun adw--path ()
+  (car (cdr (adw--subject))))
+
+(defun adw--buffer-p ()
+  (if (adw--of (buffer-current)) t nil))
+
+;; Whether a buffer of the view is open, shown or hidden.
+(defun adw--any-p ()
+  (let ((found nil))
+    (dolist (name (adw-list (buffer-list)))
+      (if (or (string= name adw-buffer-name) (string-prefix-p "*ADW " name) (string= name adw-file-buffer-name))
+        (setq found t)))
+    found))
+
+;; -- drawing ----------------------------------------------------------------------
+
+;; Where KEY is in KEYS, or nil.
+(defun adw--index (key keys)
+  (let ((tail (if key (member key keys) nil)))
+    (if tail (- (length keys) (length tail)) nil)))
+
+;; The modification time of a file or folder, as text ("" when it is not there).
+(defun adw--mtime (path)
+  (condition-case nil (file-modtime path) (error () "")))
+
+;; The first line of KEYS that is a row (0 when none is).
+(defun adw--first-row (keys)
+  (let ((i 0) (found nil))
+    (dolist (k keys)
+      (if (and (null found) (not (string= k ""))) (setq found i))
+      (setq i (+ i 1)))
+    (if found found 0)))
+
+;; The entries of the view without the one of NAME: an entry is replaced, never piled on
+;; the one before it (follow draws a buffer again each second it changes).
+(defun adw--without (name entries)
+  (filter (lambda (entry) (not (string= (car entry) name))) entries))
+
+;; Put a DRAWING in the current buffer for SUBJECT: its text, read only. The cursor stays
+;; on the row it was on: the row with the same key, as dired keeps the same entry.
+(defun adw--show (drawing subject)
+  (let ((old (nth (cursor-line) (adw--keys-of)))
+        (keys (adw-list (adw-get "keys" drawing)))
+        (times (mapcar (lambda (path) (list path (adw--mtime path))) (adw-list (adw-get "watched" drawing)))))
+    (setq adw--buffers
+      (cons (list (buffer-current) keys times subject) (adw--without (buffer-current) adw--buffers)))
+    (buffer-set-read-only nil (buffer-current))
+    (let ((lines (buffer-line-count)))
+      (when (> lines 1) (buffer-delete-range 0 0 (- lines 1) 100000)))
+    (buffer-insert-at-position 0 0 (adw-get "text" drawing))
+    (buffer-set-read-only t (buffer-current))
+    (let ((at (adw--index old keys)) (last (- (buffer-line-count) 1)))
+      (if (numberp at)
+        (cursor-move (min at last) 0)
+        (cursor-move (min (cursor-line) last) 0)))))
+
+;; Draw the current buffer again from the files: what is shown decides what is read.
+(defun adw-redraw ()
+  (cond
+    ((adw--list-p) (adw--show (adw-list-draw) nil))
+    ((adw--run-p) (adw--show (adw-run-draw (adw--row)) (adw--subject)))
+    ((adw--file-p) (adw--show (adw-file-draw (adw--path)) (adw--subject)))
+    (t nil)))
+
+;; -- the commands -------------------------------------------------------------------
+
+(defun adw-view ()
+  "Open the ADW view in *ADW*: the runs of the projects named (adw-roots), newest first.
+Enter opens a run (there, the file of a row), g reads the files again, r turns follow on
+or off, q or Escape goes back one step and, from the list, leaves. Read only (#407,
+RFC-049)."
+  (interactive)
+  (unless (adw--buffer-p)
+    (setq adw-return-id (buffer-id))
+    (setq adw-return-cursor (list (cursor-line) (cursor-column))))
+  (unless (member adw-buffer-name (buffer-list)) (buffer-create adw-buffer-name))
+  (buffer-switch adw-buffer-name)
+  (adw-redraw)
+  (major-mode-set "adw")
+  (editor-set-mode "normal")
+  (cursor-move (adw--first-row (adw--keys-of)) 0)
+  (adw-follow-start)
+  nil)
+
+(defun adw-refresh ()
+  "Read the files of the buffer of the ADW view again, now (g). The cursor stays on its row."
+  (interactive)
+  (if (adw--buffer-p)
+    (progn
+      (adw-redraw)
+      (adw-follow-start)
+      (message "ADW: read again"))
+    (message "Not in a buffer of the ADW view")))
+
+(defun adw-enter ()
+  "In *ADW*: open the run of the row. In a run: open the file of a row that has one.
+Elsewhere in the view: nothing."
+  (interactive)
+  (let ((key (nth (cursor-line) (adw--keys-of))))
+    (cond
+      ((and (adw--list-p) key)
+        ;; The list is read once more here: the run opened is the run as its files are now.
+        (let ((row nil))
+          (dolist (r (adw-list-rows (adw-projects (adw-roots))))
+            (if (and (null row) (string= (adw-list-key r) key)) (setq row r)))
+          (if row (adw-run-open row) (message "That run is no longer listed: g reads the list again"))))
+      ((and (adw--run-p) key (string-prefix-p "file " key))
+        (adw-file-open (substring key 5) (buffer-current) (cursor-line)))
+      ((adw--buffer-p) (message "Nothing to open on this line"))
+      (t nil))))
+
+;; Show NAME, made when absent, drawn from DRAWING for SUBJECT, as a buffer of the mode.
+(defun adw--enter-buffer (name subject drawing)
+  (unless (member name (buffer-list)) (buffer-create name))
+  (buffer-switch name)
+  (cursor-move 0 0)
+  (adw--show drawing subject)
+  (major-mode-set "adw")
+  (editor-set-mode "normal")
+  (cursor-move 0 0))
+
+(defun adw-run-open (row)
+  "Show ROW, a run of the list, in the buffer of that run."
+  (adw--enter-buffer (concat "*ADW " (adw-get "label" row) "*") (list "run" row) (adw-run-draw row)))
+
+(defun adw-file-open (path back line)
+  "Show the file at PATH, read only, in the buffer of a file. q returns to the buffer BACK,
+  on its LINEth row."
+  (adw--enter-buffer adw-file-buffer-name (list "file" path back line) (adw-file-draw path)))
+
+(defun adw-quit ()
+  "Go back one step in the ADW view (q or Escape): from a file to its run, from a run to
+*ADW*, from *ADW* out: every buffer of the view is closed, the timer of follow stops,
+and the buffer shown before the view was opened is shown where it was."
+  (interactive)
+  (cond
+    ((adw--file-p)
+      ;; What the file came from is read first: it is kept by the buffer that is closed.
+      (let ((back (cdr (cdr (adw--subject)))))
+        (buffer-kill (buffer-current))
+        ;; The run is drawn again in its own buffer: its rows are its own again.
+        (buffer-switch (car back))
+        (cursor-move 0 0)
+        (adw--show (adw-run-draw (adw--row)) (adw--subject))
+        (cursor-move (min (car (cdr back)) (- (buffer-line-count) 1)) 0)))
+    ((adw--run-p)
+      (let ((key (adw-list-key (adw--row)))
+            (line (cursor-line)))
+        (buffer-kill (buffer-current))
+        (buffer-switch adw-buffer-name)
+        (cursor-move 0 0)
+        ;; The list is drawn again: its rows are its own again, and the cursor finds its run.
+        (adw--show (adw-list-draw) nil)
+        (cursor-move (adw--row-of-key key) 0)))
+    ((adw--list-p) (adw--leave))
+    (t nil)))
+
+;; The line of the current buffer whose key is KEY (the first row when none is).
+(defun adw--row-of-key (key)
+  (let ((at (adw--index key (adw--keys-of))))
+    (if (numberp at) at (adw--first-row (adw--keys-of)))))
+
+;; Leave the view from *ADW*.
+(defun adw--leave ()
+  (let ((names (list)))
+    (dolist (name (adw-list (buffer-list)))
+      (if (or (string= name adw-buffer-name) (string-prefix-p "*ADW " name) (string= name adw-file-buffer-name))
+        (setq names (cons name names))))
+    (funcall "bury-buffer-and-switch" adw-buffer-name adw-return-id adw-return-cursor)
+    (editor-set-mode "normal")
+    (dolist (name names)
+      (if (member name (buffer-list)) (buffer-kill name)))
+    (setq adw--buffers (list))
+    (editor-adw-timer-stop)
+    (message "ADW: closed")))
+
+;; -- follow ------------------------------------------------------------------------
+
+(defun adw-follow-start ()
+  "Start the timer of follow when follow is on (one timer by editor: a second start does nothing)."
+  (if (adw-follow-p) (editor-adw-timer-start) nil))
+
+(defun adw-toggle-follow ()
+  "Turn follow on or off (r). Off stops the timer: nothing is looked at until g."
+  (interactive)
+  (adw-set-follow (not (adw-follow-p)))
+  (if (and (adw-follow-p) (adw--buffer-p)) (editor-adw-timer-start) (editor-adw-timer-stop))
+  (if (adw--buffer-p) (adw-redraw) nil)
+  (message "ADW: follow %s" (if (adw-follow-p) "on" "off")))
+
+;; Whether a file the buffer watched changed since it was drawn.
+(defun adw--changed-p ()
+  (let ((found nil))
+    (dolist (pair (adw--times-of))
+      (if (and (null found) (not (string= (adw--mtime (car pair)) (car (cdr pair))))) (setq found t)))
+    found))
+
+(defun adw-tick-count ()
+  "How many looks of follow came since the editor started."
+  adw--ticks)
+
+;; One look of follow (the body of the timer, each second). With no buffer of the view
+;; open, or follow off, the timer stops itself: a view that is closed looks at nothing.
+(defun adw-tick ()
+  (setq adw--ticks (+ adw--ticks 1))
+  (if (and (adw-follow-p) (adw--any-p))
+    (if (and (adw--buffer-p) (adw--changed-p)) (adw-redraw) nil)
+    (editor-adw-timer-stop)))
+
+;; -- the mode ----------------------------------------------------------------------
+
+(major-mode-register "adw" '() nil)
+(major-mode-doc "adw" "The ADW view — the agent workflows read from their files. Enter opens the run of a row (in a run: the file of a row), g reads the files again, r turns follow on or off, q or Escape goes back one step and leaves. Read only.")
+(key-bind "Enter" "(adw-enter)" "normal" "adw")
+(key-bind "g" "(adw-refresh)" "normal" "adw")
+(key-bind "r" "(adw-toggle-follow)" "normal" "adw")
+(key-bind "q" "(adw-quit)" "normal" "adw")
+(key-bind "Escape" "(adw-quit)" "normal" "adw")
+
+(provide "editor/adw/view")
+)

@@ -4005,6 +4005,8 @@ export class Editor {
     // release it even when callers do not use the richer test fixture handle.
     // deactivate() is idempotent and only clears this editor's timer.
     this.whichKeyHandle.deactivate();
+    // #407: the timer of the follow of the ADW view belongs to this editor as well.
+    this.apiContext?.adwTimerStop?.();
   }
 
   /**

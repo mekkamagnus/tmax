@@ -1,0 +1,282 @@
+(defmodule editor/adw/run
+  (export adw-run-draw adw-file-draw)
+
+(require-module editor/adw/ledger)
+(require-module editor/adw/text)
+
+;; adw/run.tlisp — the buffers of a run and of a file of the ADW view (#407, RFC-049): what
+;; a run's committed ledger says, then — when the private folder of the run is still
+;; there — its journals and the files it may be opened at. Read only: a row with `@file`
+;; opens that file in a buffer of its own; no row starts anything.
+
+(defvar adw-run-max-events 60
+  "How many records of the ledger of a tab the buffer of a run shows at the end of its EVENTS.")
+(defvar adw-run-max-file-lines 3000
+  "How many lines of a file the file buffer shows (from its first line).")
+
+;; A line with its key ("" where Enter does nothing).
+(defun adw--run-row (line key)
+  (list line key))
+
+;; The cells of a row, without the empty ones, two spaces apart.
+(defun adw--cells (cells)
+  (string-join "  " (filter (lambda (c) (not (string= c ""))) cells)))
+
+;; One record of the ledger of a run of the PureScript ADW, as a row (nil for a record
+;; the header of the run tells: its opening, its end).
+(defun adw--record (e)
+  (let ((kind (adw-get "event" e)) (adw (adw-get "adw" e)))
+    (cond
+      ((string= kind "unit-start")
+        (adw--cells (list
+                      (adw-clock-short (adw-get "ts" e))
+                      "reserved"
+                      (adw-pad (adw-text (adw-get "stage" adw)) 12)
+                      (concat "try " (adw-text (adw-get "attempt" adw)))
+                      (adw-pad (adw-text (adw-get "role" adw)) 7)
+                      (adw-pad (concat (adw-text (adw-get "provider" adw)) " " (adw-text (adw-get "model" adw))) 16)
+                      (concat (number-to-string (floor (/ (adw-num (adw-get "time-reserved-ms" adw)) 1000))) " s")
+                      (concat (adw-group (adw-get "tokens-reserved" adw)) " tok reserved"))))
+      ((string= kind "telemetry")
+        (adw--cells (list
+                      (adw-clock-short (adw-get "ts" e))
+                      "settled"
+                      (adw-pad (adw-text (adw-get "stage" adw)) 12)
+                      (concat "try " (adw-text (adw-get "attempt" adw)))
+                      (adw-pad (adw-text (adw-get "role" adw)) 7)
+                      (adw-pad (concat (adw-text (adw-get "provider" adw)) " " (adw-text (adw-get "model" adw))) 16)
+                      (concat "exit " (adw-text (adw-get "exit-code" adw)))
+                      (concat (adw-group (adw-tokens-of e)) " tok")
+                      (if (numberp (adw-get "cached-tokens" adw)) (concat (adw-group (adw-get "cached-tokens" adw)) " cached") "")
+                      (adw-money (adw-get "credits" adw))
+                      (if (numberp (adw-get "wall-minutes" e)) (concat (adw-cut (number-to-string (adw-get "wall-minutes" e)) 6) " min") ""))))
+      ((string= kind "escalation")
+        (adw--cells (list
+                      (adw-clock-short (adw-get "ts" e))
+                      "HELD"
+                      (adw-pad (adw-text (adw-get "stage" adw)) 12)
+                      (concat "try " (adw-text (adw-get "attempt" adw)))
+                      (adw-one-line (concat (adw-text (adw-get "reason" e)) ": " (adw-text (adw-get "action" e)))))))
+      ((string= kind "commit-link")
+        (adw--cells (list
+                      (adw-clock-short (adw-get "ts" e))
+                      "commit"
+                      (adw-one-line (concat (adw-text (adw-get "commit" e)) " " (adw-text (adw-get "sha" e)))))))
+      (t nil))))
+
+;; What a record of a ledger of a tab says, in a few words.
+(defun adw--said (e)
+  (adw-one-line (concat (adw-text (adw-get "action" e)) " " (adw-text (adw-get "note" e)) " "
+                        (adw-text (adw-get "reason" e)) " " (adw-text (adw-get "unit" e)) " " (adw-text (adw-get "label" e)))))
+
+;; A line of a journal (loop.jsonl, docs.jsonl): its kind, its round, its request, and
+;; what it says. A count that is 0 is left out; the score is that of a verdict only.
+(defun adw--journal-row (e)
+  (concat (adw-pad (adw-text (adw-get "kind" e)) 10)
+          (adw-pad (concat "round " (adw-text (adw-get "round" e))) 10)
+          (adw-pad (adw-text (adw-get "request" e)) 13)
+          (adw-pad (concat "exit " (adw-text (adw-get "exitCode" e))) 9)
+          (if (and (string= (adw-text (adw-get "kind" e)) "verdict") (numberp (adw-get "score" e)))
+            (adw-pad (concat (number-to-string (adw-get "score" e)) "/10") 7)
+            (adw-pad "" 7))
+          (if (not (string= (adw-text (adw-get "candidate" e)) "")) (concat "tree " (adw-cut (adw-get "candidate" e) 10) "  ") "")
+          (adw-pad (concat (adw-text (adw-get "state" e)) (if (and (adw-get "state" e) (adw-get "rule" e)) " " "") (adw-text (adw-get "rule" e))) 30)
+          (adw-one-line (concat
+                           (if (> (adw-num (adw-get "blocking" e)) 0) (concat "blocking " (adw-text (adw-get "blocking" e)) " · ") "")
+                           (if (> (adw-num (adw-get "major" e)) 0) (concat "major " (adw-text (adw-get "major" e)) " · ") "")
+                           (if (> (adw-num (adw-get "minor" e)) 0) (concat "minor " (adw-text (adw-get "minor" e)) " · ") "")
+                           (if (> (adw-num (adw-get "unmet" e)) 0) (concat "unmet " (adw-text (adw-get "unmet" e)) " · ") "")
+                           (adw-text (adw-get "why" e))))))
+
+;; The files of a folder, as read-dir gives them: (name size modified), never a `.pid`.
+(defun adw--entries (dir)
+  (let ((out (list)))
+    (dolist (entry (adw-list (condition-case nil (read-dir dir) (error () nil))))
+      (let ((name (adw-text (hashmap-get entry "name"))))
+        (if (and (hashmap-get entry "isFile") (not (string-suffix-p ".pid" name)))
+          (setq out (cons (list name (hashmap-get entry "size") (hashmap-get entry "modified")) out)))))
+    (reverse out)))
+
+;; A field of what file-stat gives for PATH, or nil. Its keys are SYMBOLS written as
+;; `size 97 modified 2026-… isFile t`: the name is compared as text, and the walk is by
+;; index, two elements a step, so it always ends.
+(defun adw--stat-field (path name)
+  (let ((items (condition-case nil (file-stat path) (error () (list))))
+        (found nil)
+        (i 0))
+    (while (and (null found) (< (+ i 1) (length items)))
+      (if (string= (concat "" (nth i items)) name)
+        (setq found (nth (+ i 1) items)))
+      (setq i (+ i 2)))
+    found))
+
+;; The files a row may be opened at, oldest first: (name size modified path).
+(defun adw--files (row)
+  (let ((dir (adw-get "run-dir" row)) (out (list)))
+    (if dir
+      (progn
+        (dolist (name (list "run.json" "flow.json" "worktree.json" "loop.jsonl" "docs.jsonl"))
+          (let ((path (concat dir "/" name)))
+            (if (file-exists-p path)
+              (setq out (cons (list name (adw--stat-field path "size") (adw--stat-field path "modified") path) out)))))
+        (dolist (sub (list "flow" "p2-task/receipts"))
+          (dolist (f (adw--entries (concat dir "/" sub)))
+            (setq out (cons (list (concat sub "/" (car f)) (car (cdr f)) (car (cdr (cdr f))) (concat dir "/" sub "/" (car f))) out)))))
+      ;; A run of a tab has no private folder: its committed ledger is the file to open.
+      (let ((path (adw-get "path" row)))
+        (setq out (list (list (concat (adw-get "name" row) ".jsonl") (adw--stat-field path "size") (adw--stat-field path "modified") path)))))
+    (reverse out)))
+
+;; A section of the buffer: its title, a row by line, then a blank line.
+(defun adw--section (title lines)
+  (append (list (adw--run-row title ""))
+          (mapcar (lambda (line) (adw--run-row line "")) lines)
+          (list (adw--run-row "" ""))))
+
+;; One line of the header: a label and what the files say (nothing when the text is empty).
+(defun adw--head (label text)
+  (if (and (stringp text) (not (string= text "")))
+    (list (adw--run-row (concat "  " (adw-pad label 9) text) ""))
+    (list)))
+
+;; The lines of a journal (loop.jsonl, docs.jsonl) of the run, or what is to be said when
+;; there is none. NONE is said when the file holds no record.
+(defun adw--journal-lines (journal none)
+  ;; An empty list is not nil in this interpreter: the count is the test.
+  (if (> (length (adw-list (adw-get "events" journal))) 0)
+    (mapcar (lambda (e) (concat "  " (adw--journal-row e))) (adw-get "events" journal))
+    (list (concat "  " none))))
+
+;; The header of the run: what the ledger, flow.json and worktree.json say.
+(defun adw--run-header (row fold start end flow wt)
+  (append
+    (list (adw--run-row (concat "ADW run " (adw-get "label" row) "  ·  " (adw-get "project" row) "  ·  " (adw-get "path" row)) "")
+          (adw--run-row (concat "  " (if (string= (adw-get "kind" row) "run") "a run of the PureScript ADW" "a run of a tab (its committed ledger)")) "")
+          (adw--run-row "" ""))
+    (adw--head "opened" (concat (adw-clock (adw-get "ts" start)) "   " (adw-one-line (adw-text (adw-get "goal" start)))))
+    (if flow
+      (adw--head "given" (concat "recipe " (adw-text (adw-get "recipe" flow)) (if (adw-get "graded" flow) ", graded" "")
+                                  (if (adw-get "docs" flow) ", with its documentation" "")
+                                  ", route " (adw-text (adw-get "route" flow)) ", by " (adw-text (adw-get "by" flow))))
+      (list))
+    (if wt
+      (adw--head "worktree" (concat (adw-get "path" wt) "  (" (adw-text (adw-get "branch" wt)) ", from " (adw-cut (adw-text (adw-get "base" wt)) 12) ")"))
+      (list))
+    (adw--head "request" (concat (adw-one-line (adw-get "title" row)) (adw--issues (adw-get "issues" row))))
+    (adw--head "state" (if end
+                         (concat "ended " (adw-clock (adw-get "ts" end)) (adw--ended-by row) (adw--units-of-end row end))
+                         "no end is recorded"))
+    (adw--head "records" (concat (number-to-string (adw-get "records" fold)) " in the committed ledger"
+                                 (if (> (adw-get "unreadable" fold) 0) (concat " (" (number-to-string (adw-get "unreadable" fold)) " are not JSON and were not read)") "")
+                                 ", the last " (adw-clock (adw-get "ts" (adw-get "last" fold)))))
+    (adw--head "usage" (concat (adw-group (adw-get "tokens" fold)) " tokens"
+                               (if (numberp (adw-get "cached" fold)) (concat " (" (adw-group (adw-get "cached" fold)) " cached)") "")
+                               "  ·  cost " (adw-money (adw-get "credits" fold))
+                               "  ·  " (number-to-string (adw-get "units" fold)) " request(s)"))))
+
+;; The issues of a row in brackets, or nothing.
+(defun adw--issues (issues)
+  (if (> (length issues) 0)
+    (concat "   [" (string-join " " (mapcar (lambda (i) (concat "#" (adw-text i))) issues)) "]")
+    ""))
+
+;; ` by coordinator`, when the end record says who ended the run.
+(defun adw--ended-by (row)
+  (if (adw-get "ended-by" row) (concat " by " (adw-get "ended-by" row)) ""))
+
+;; `; 3 unit(s) accepted`, or nothing when the count is 0.
+(defun adw--count-part (n label)
+  (if (> (adw-num n) 0)
+    (concat "; " (adw-text n) " " label)
+    ""))
+
+;; What the end record says of the units, after `ended … by …`. The view calls nothing
+;; blocked that the controls did not hold or deny.
+;; -- A record written since 2026-12-13: `; A unit(s) accepted; B held or denied; U without a
+;;    recorded used outcome` (units-blocked is what the controls held or denied).
+;; -- A record written before: every unit without an outcome recorded as used was counted
+;;    as blocked, a check that ended well included. The view says `without a recorded used
+;;    outcome`, and how many of them were held: the escalations of the ledger.
+(defun adw--units-of-end (row end)
+  (let ((accepted (adw-get "units-accepted" end))
+        (blocked (adw-get "units-blocked" end))
+        (held (adw-get "escalations" row))
+        (unclassified (assoc "units-unclassified" end)))
+    (if unclassified
+      (concat (adw--count-part accepted "unit(s) accepted")
+              (adw--count-part blocked "held or denied")
+              (adw--count-part (car (cdr unclassified)) "without a recorded used outcome"))
+      (concat (adw--count-part accepted "unit(s) accepted")
+              (adw--count-part blocked "without a recorded used outcome")
+              (if (and (> (adw-num blocked) 0) (> (adw-num held) 0)) (concat " (" (adw-text held) " of them held or denied)") "")))))
+
+;; The sections between the header and the files: those of a run of the PureScript ADW
+;; (its requests, its loop, its documentation), or the last records of a run of a tab.
+(defun adw--run-body (row events dir loop docs)
+  (if (string= (adw-get "kind" row) "run")
+    (let ((progress (filter (lambda (line) (if line t nil)) (mapcar adw--record events))))
+      (append
+        (adw--section "PROGRESS — every request of the run, as its records came"
+                      (if (> (length progress) 0) (mapcar (lambda (line) (concat "  " line)) progress) (list "  (no request is recorded)")))
+        (adw--section "REVIEW HISTORY — the graded loop, as its journal says (loop.jsonl)"
+                      (adw--journal-lines loop (if dir "the run has no journal of a loop: it was not graded, or none was written" "the private folder of the run is not there: its journals are not to be read")))
+        (adw--section "DOCUMENTATION — the step after the verified candidate, as its journal says (docs.jsonl)"
+                      (adw--journal-lines docs (if dir "the run has no journal of a documentation step" "the private folder of the run is not there: its journals are not to be read")))))
+    (let ((shown (adw-tail events adw-run-max-events)))
+      (adw--section (concat "EVENTS — the last " (number-to-string (length shown)) " records of the ledger, oldest first")
+                    (mapcar (lambda (e) (concat "  " (adw-clock-short (adw-get "ts" e)) "  " (adw-pad (adw-text (adw-get "event" e)) 26) (adw-cut (adw--said e) 100))) shown)))))
+
+;; The section of the files: its title, a row by file (its key opens the file), a blank.
+(defun adw--files-section (row)
+  (append (list (adw--run-row "FILES — Enter opens the file of a row, read only" ""))
+          (mapcar adw--file-row (adw--files row))
+          (list (adw--run-row "" ""))))
+
+;; A row of a file: its name, its size, its time, and the reference that opens it.
+(defun adw--file-row (f)
+  (let ((path (car (cdr (cdr (cdr f))))))
+    (adw--run-row (concat "  " (adw-pad (car f) 36) (adw-pad (concat (adw-group (car (cdr f))) " B") 15) (adw-clock (car (cdr (cdr f)))) "   @file " path)
+                  (concat "file " path))))
+
+;; The drawing of the buffer of the run ROW, from its first line to its last: its text,
+;; the key of each row, the files watched. The view reads a state, it never draws one:
+;; what stands here is what the ledger and the journals say.
+(defun adw-run-draw (row)
+  (let ((ledger (or (condition-case nil (adw-read-ledger (adw-get "path" row)) (error () nil)) (list (list "events" (list)) (list "unreadable" 0))))
+        (dir (adw-get "run-dir" row)))
+    (let ((fold (adw-ledger-fold ledger))
+          (flow (if dir (adw-read-json-file (concat dir "/flow.json")) nil))
+          (wt (if dir (adw-read-json-file (concat dir "/worktree.json")) nil))
+          (loop (if dir (adw-read-ledger (concat dir "/loop.jsonl")) nil))
+          (docs (if dir (adw-read-ledger (concat dir "/docs.jsonl")) nil)))
+      (let ((rows (append (adw--run-header row fold (adw-get "start" fold) (adw-get "end" fold) flow wt)
+                          (list (adw--run-row "" ""))
+                          (adw--run-body row (adw-list (adw-get "events" ledger)) dir loop docs)
+                          (adw--files-section row)
+                          (list (adw--run-row "  Enter open the file of a row · g read the files again · r follow on/off · q back" "")))))
+        (list (list "text" (string-join "\n" (mapcar (lambda (r) (car r)) rows)))
+              (list "keys" (mapcar (lambda (r) (car (cdr r))) rows))
+              (list "watched" (adw--watched dir (adw-get "path" row))))))))
+
+;; What follow watches for a run: its ledger, and the journals that are there.
+(defun adw--watched (dir ledger)
+  (let ((out (list ledger)))
+    (dolist (j (list "loop.jsonl" "docs.jsonl"))
+      (let ((path (concat dir "/" j)))
+        (if (and dir (file-exists-p path)) (setq out (cons path out)))))
+    out))
+
+;; The drawing of the file buffer for PATH: its first lines, read only.
+(defun adw-file-draw (path)
+  (let* ((text (condition-case nil (read-file-content path) (error () nil)))
+         (all (if (stringp text) (string-split text "\n") (list "")))
+         (shown (adw-head all adw-run-max-file-lines))
+         (lines (if (> (length all) adw-run-max-file-lines)
+                  (cons (concat "@file " path "  —  the first " (number-to-string adw-run-max-file-lines) " lines of " (number-to-string (length all))) shown)
+                  shown)))
+    (list (list "text" (string-join "\n" lines))
+          (list "keys" (mapcar (lambda (l) "") lines))
+          (list "watched" (list path)))))
+
+(provide "editor/adw/run")
+)

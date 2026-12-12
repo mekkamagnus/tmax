@@ -1,0 +1,96 @@
+(defmodule editor/adw/text
+  (export adw-text adw-one-line adw-cut adw-pad adw-pad-left adw-group adw-money adw-age adw-clock adw-clock-short adw-head adw-tail)
+
+;; adw/text.tlisp — how the ADW view writes what it read (#407, RFC-049). Plain text: a
+;; buffer of the mode holds rows, never a widget. A number nobody reported is written
+;; `—`, never as 0 and never as an estimate.
+
+(defun adw-text (x)
+  "X as text: a number as its digits, nil as the empty text."
+  (if x (concat "" x) ""))
+
+;; TEXT on one line: its ends of line and the runs of its spaces are one space.
+(defun adw-one-line (text)
+  (string-join " " (filter (lambda (w) (not (string= w ""))) (string-split (string-join " " (string-split (adw-text text) "\n")) " "))))
+
+;; TEXT no longer than WIDTH characters: the last one is `…` when more was there.
+(defun adw-cut (text width)
+  (if (> (length text) width)
+    (concat (substring text 0 (- width 1)) "…")
+    text))
+
+;; TEXT made WIDTH wide with spaces after it.
+(defun adw-pad (text width)
+  (let ((out (adw-text text)))
+    (while (< (length out) width) (setq out (concat out " ")))
+    (adw-cut out width)))
+
+;; TEXT made WIDTH wide with spaces before it.
+(defun adw-pad-left (text width)
+  (let ((out (adw-text text)))
+    (while (< (length out) width) (setq out (concat " " out)))
+    out))
+
+;; A number written with three digits: 0 is `000`, 5 is `005`.
+(defun adw--three (n)
+  (let ((digits (number-to-string n)))
+    (if (< (length digits) 3)
+      (concat (substring "000" 0 (- 3 (length digits))) digits)
+      digits)))
+
+;; A number with its thousands apart: 848645 is `848,645`. What is not a number is `—`.
+(defun adw-group (n)
+  (if (numberp n)
+    (let ((left (floor (abs n))) (out ""))
+      (while (>= left 1000)
+        (setq out (concat "," (adw--three (mod left 1000)) out))
+        (setq left (floor (/ left 1000))))
+      (concat (if (< n 0) "-" "") (number-to-string left) out))
+    "—"))
+
+;; A cost in credits as the record gives it: `1.25 credits`, or `—` when nobody gave one.
+(defun adw-money (credits)
+  (if (numberp credits)
+    (concat (adw-cut (number-to-string credits) 10) " credits")
+    "—"))
+
+;; How long ago a time in milliseconds was: `just now`, `5 min`, `3 h`, `2 d`.
+(defun adw-age (ms now)
+  (if (numberp ms)
+    (let ((s (floor (/ (- now ms) 1000))))
+      (cond
+        ((< s 60) "just now")
+        ((< s 3600) (concat (number-to-string (floor (/ s 60))) " min"))
+        ((< s 86400) (concat (number-to-string (floor (/ s 3600))) " h"))
+        (t (concat (number-to-string (floor (/ s 86400))) " d"))))
+    "—"))
+
+;; A time as its file gives it, without its seconds: 2026-12-12T19:41:08.154Z is
+;; `2026-12-12 19:41`. Nothing is moved to the zone of the machine.
+(defun adw-clock (text)
+  (if (and (stringp text) (>= (length text) 16))
+    (concat (substring text 0 10) " " (substring text 11 16))
+    "—"))
+
+;; The clock of a time inside its day, as its file gives it: `19:41:08`.
+(defun adw-clock-short (text)
+  (if (and (stringp text) (>= (length text) 19))
+    (substring text 11 19)
+    "—"))
+
+;; The first N elements of a list.
+(defun adw-head (items n)
+  (let ((out (list)) (i 0))
+    (dolist (x items)
+      (if (< i n) (setq out (cons x out)))
+      (setq i (+ i 1)))
+    (reverse out)))
+
+;; The last N elements of a list.
+(defun adw-tail (items n)
+  (if (<= (length items) n)
+    items
+    (reverse (adw-head (reverse items) n))))
+
+(provide "editor/adw/text")
+)

@@ -70,6 +70,11 @@ export interface EditorAPIContext {
    * for terminal-mode state injection. Typed here so the cross-file contract
    * is explicit (verify-gate #201). */
   terminalManager?: import("../../core/terminal-manager.ts").TerminalManager;
+  /** #407: releases the interval of the follow of the ADW view — set by the tmax-runtime
+   * API factory (lazily, with its closure), read by Editor.stop so that a stopped editor
+   * never keeps a timer. Typed here so the cross-file contract is explicit, as
+   * `terminalManager` above. */
+  adwTimerStop?: () => void;
   filesystem: FileSystem;
   /** Optional file/state operations (used by file-ops). */
   operations?: EditorOperations;

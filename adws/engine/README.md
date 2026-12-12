@@ -774,6 +774,29 @@ A workflow names its recipe, `graded`, `docs`, `criteria`, `route`, `calls`, `ti
 
 **Tests.** `test/unit/adw-trigger.test.ts` (12): read-only commands; a delivery starts a run in a worktree of its own with the issue as its request; a delivery delivered again; two commands at the same time start one run; nothing of an event is run; a refused event and a refused configuration write nothing; a schedule by period, a day by the clock of Shanghai; a failing flow and a refused start, with the key not released; two triggers for one delivery. PureScript: the rules of the configuration, the event, the matching, the schedule and the words of the flow.
 
+## The ADW view inside tmax (RFC-056, checkpoint 10) — read only
+
+`M-x adw` in tmax shows what the workflows wrote, in buffers of a mode of their own (the user manual: *The ADW View*, #407, RFC-049). The view is T-Lisp over the primitives that exist (`src/tlisp/core/adw/`, loaded at the first opening), plus one timer of one second for its follow. It reads and writes nothing else.
+
+```sh
+# in tmax
+M-x adw
+```
+
+| Buffer | What it shows | Keys |
+|---|---|---|
+| `*ADW*` | One row by run of every project named (`adw-set-project-roots`, `M-x adw-add-project-root`), or of the current project when nothing is named and it holds `agents/ledger/`. Newest first: `ended` or `no end recorded` **as the ledger says**, the issues, the requests, the tokens the receipts reported, the cost when one was given, the request in words. | `Enter` open the run · `g` read again · `r` follow on/off · `q` leave |
+| `*ADW <run>*` | The header (what the run was given, its worktree, its state by its end record, its usage and cost); `PROGRESS`, a row by request of the committed ledger; `REVIEW HISTORY`, the journal of the graded loop; `DOCUMENTATION`, the journal of the step; `FILES`. | `Enter` open a file · `g` · `r` · `q` back |
+| `*ADW file*` | A file of the run, read only. | `g` · `q` back |
+
+**What it reads.** The committed ledger of a run (`agents/ledger/adw-<workspace>-<run>.jsonl`, and the ledger of a tab), and — when the folder of the run is still there — `flow.json`, `worktree.json`, `loop.jsonl` and `docs.jsonl`. A line that is not JSON is counted, not read. It does not read `adw-state.json` of the TypeScript runner, and it fetches nothing from the board.
+
+**What it calls a hold.** A hold is an escalation record of the ledger (`reason: blocked`), never a count: the record of the end written before 2026-12-13 counted every unit without an outcome recorded as used as `units-blocked`, a check that ended well included (the pilot `e2aea41e` says 2 where its ledger holds no escalation). The view says `without a recorded used outcome` for those and names the holds by their records; a record written since says `units-blocked` (held or denied) and `units-unclassified` apart, and the view shows both.
+
+**What it never does.** It starts, resumes, stops and grades no run; it records no outcome; it writes no file and sends nothing to any daemon. A buffer reached another way than by `Enter` still knows its rows. While follow is on and a buffer of the view is open, one modification time is compared a second for each file the buffer read; nothing is read again when none changed; the timer stops when the view is left, when follow is turned off, by itself when the last buffer is closed another way, and when the editor stops.
+
+**Tests.** `test/unit/adw-view.test.ts` (8): the real mode and its commands in editors of the test process with private folders — the opening with nothing set up (the committed ledgers of this checkout, compared byte by byte before and after), the list, a run and a file, `g`, follow on, off and closed, the prompt of `adw-add-project-root` with no argument, and leaving.
+
 ## Not in phases 1 and 2
 
 The other stages and the orchestrators, the lock over heavy runs, process isolation, enforcement, any change under `adws/*.ts`. Shadow comparison with the TypeScript path was made by reading the code for the gate stage and not at all for the task controls. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.

@@ -201,6 +201,31 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           }
           return Either.right(createNil());
         });
+        // #407 (RFC-049 §6.3, way B): the timer of the follow of the ADW view. The
+        // same raw timing primitive as the transient timer, with a cadence of its own:
+        // the interval lives in this closure, and the tick body is T-Lisp's adw-tick
+        // (the logic lives in T-Lisp, the timing in TS). One second. What the tick
+        // looks at is decided in T-Lisp: one modification time by watched file.
+        // The editor releases the interval when it stops (Editor.stop), as it does its
+        // which-key timer; T-Lisp stops it when the view closes or follow is turned off.
+        let adwTimer: ReturnType<typeof setInterval> | undefined;
+        const stopAdwTimer = (): void => {
+          if (adwTimer) {
+            clearInterval(adwTimer);
+            adwTimer = undefined;
+          }
+        };
+        ctx.adwTimerStop = stopAdwTimer;
+        ops.set("editor-adw-timer-start", (): Either<AppError, TLispValue> => {
+          const tickExpr = "(condition-case nil (progn (require-module editor/adw/view) (adw-tick)) (error () nil))";
+          if (adwTimer) return Either.right(createNil()); // already running
+          adwTimer = setInterval(() => { reportCallbackResult(ctx.reportCallbackError, ctx.evalTlisp?.(tickExpr)); }, 1000);
+          return Either.right(createNil());
+        });
+        ops.set("editor-adw-timer-stop", (): Either<AppError, TLispValue> => {
+          stopAdwTimer();
+          return Either.right(createNil());
+        });
         ops.set("client-launch-dir", (): Either<AppError, TLispValue> => {
           const dir = ctx.getClientLaunchDir?.();
           return Either.right(dir ? createString(dir) : createNil());
