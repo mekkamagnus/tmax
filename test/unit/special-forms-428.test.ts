@@ -587,7 +587,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos-documentation for `form` is the record of main and eleven rows (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, that of help-references-list, which SPEC-445 added, and those of the two functions of the REPL, #393, whose docstring holds the word), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
+  test("S-8 the page of apropos-documentation for `form` is the record of main and twelve rows (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, that of help-references-list, which SPEC-445 added, those of the two functions of the REPL, #393, whose docstring holds the word, and that of reload-module, #406, whose docstring holds the word), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -597,6 +597,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       const mainDocPage = MAIN_PAGE("apropos-documentation-run form").split("\n");
       // #393: the two rows of the REPL are the last two: each its name and the first line of its docstring, opened
       // by the empty line that ends the row before (the record ends with the row before them, without that line)
+      // #406: the row of reload-module is the last, after the two of the REPL (its docstring holds the word too)
+      expect(docPage.splice(-3)).toEqual([
+        "", "[reload-module]  (function)",
+        "  Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r.",
+      ]);
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
         "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*. Bound to SPC l l, in a buffer whose major mode is lisp and not in the REPL.",

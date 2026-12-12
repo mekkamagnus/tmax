@@ -5,7 +5,7 @@
 
 import type { EvalContext, TLispValue, TLispEnvironment, TLispFunction, TLispList, TLispMacro, ModuleImport, TailCall } from "./types.ts";
 import { TLispEnvironmentImpl } from "./environment.ts";
-import type { ModuleRegistry, ModuleRecord } from "./module-registry.ts";
+import type { ModuleRegistry, ModuleRecord, ModuleReloadStage } from "./module-registry.ts";
 import {
   createNil,
   createBoolean,
@@ -1039,6 +1039,21 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
 
   /** External module loader hook — set by the editor to resolve file paths. */
   private _moduleLoader: ((name: string) => Either<EvalError, TLispValue> | null) | null = null;
+
+  /**
+   * #406: the reload of a module that is staged, while the `defmodule` form of that module is
+   * evaluated; null otherwise. Set by the interpreter for the time of one reload
+   * (`TLispInterpreterImpl.stageModuleReload`).
+   */
+  private _moduleReload: ModuleReloadStage | null = null;
+
+  get moduleReload(): ModuleReloadStage | null {
+    return this._moduleReload;
+  }
+
+  stageModuleReload(stage: ModuleReloadStage | null): void {
+    this._moduleReload = stage;
+  }
 
   setModuleLoader(loader: (name: string) => Either<EvalError, TLispValue> | null): void {
     this._moduleLoader = loader;
@@ -2332,17 +2347,25 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
 
     const varName = nameArg.value as string;
 
-    // Evaluate the value expression
-    const valueResult = this.eval(valueArg, env);
-    if (Either.isLeft(valueResult)) {
-      return valueResult;
-    }
+    // #406: in the staging of a reload of a module, a name the module bound already KEEPS its
+    // value: the value expression is not evaluated again (the rule of `defvar` in Emacs). The
+    // staging begins with a copy of every binding of the module, so its own table tells the names
+    // of the module; a name bound only above it (a builtin) is defined here as at a first load.
+    const kept = this._moduleReload?.env === env ? env.bindings.get(varName) : undefined;
 
-    // Define the variable in the global environment
-    // We need to find the root environment (the top-level global env)
-    // For now, define in the current environment
-    // TODO: Find the actual global environment
-    env.define(varName, valueResult.right);
+    let defined: TLispValue;
+    if (kept !== undefined) {
+      defined = kept;
+    } else {
+      // Evaluate the value expression
+      const valueResult = this.eval(valueArg, env);
+      if (Either.isLeft(valueResult)) {
+        return valueResult;
+      }
+      // Define the variable in the current environment
+      env.define(varName, valueResult.right);
+      defined = valueResult.right;
+    }
 
     // The docstring lives in the environment that defines the name — the global one, or the
     // environment of a module when the defvar is one of its forms. A defvar written again WITH
@@ -2351,7 +2374,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
       (env.variableDocstrings ??= new Map()).set(varName, docstringLiteral(docArg).value as string); // read once (#448)
     }
 
-    return Either.right(valueResult.right);
+    return Either.right(defined);
   }
 
   /**

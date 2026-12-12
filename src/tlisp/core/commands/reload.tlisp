@@ -1,0 +1,65 @@
+(defmodule editor/commands/reload
+  (export reload-module reload-module-of-file)
+
+(defvar reload--not-lisp "SPC l r loads the module of a T-Lisp file again into the running editor: the major mode of this buffer is not lisp")
+(defvar reload--no-file "This buffer has no file: there is nothing to load again")
+(defvar reload--unsaved "This buffer has changes that are not saved: save it first, then load its module again")
+
+;; The path of the file of this buffer; nil when the buffer has none.
+(defun reload--file ()
+  (let ((path (buffer-filename)))
+    (if (and path (not (string= path ""))) path nil)))
+
+;; t when the buffer that is current has changes that are not saved: the flag of THAT buffer, read
+;; from the list of the buffers. `buffer-modified-p` is not asked: it answers one flag of the editor,
+;; which stays t in a buffer that was not changed after a change in another buffer (#406, measured).
+;; The text of the buffer is not compared with its file either: a file changed by another program
+;; is what the key is for.
+(defun reload--modified-p ()
+  (let ((current (filter (lambda (buffer) (hashmap-get buffer "current")) (buffer-list-details))))
+    (if (> (length current) 0) (hashmap-get (nth 0 current) "modified") nil)))
+
+;; What *Messages* and the status line say of one reload: the module and the file, or the
+;; module, the error and its place. The line of *Messages* carries the time of the editor.
+(defun reload--name (result)
+  (let ((name (hashmap-get result "name")))
+    (if name name "the file")))
+
+(defun reload--line (result)
+  (if (hashmap-get result "ok")
+      (concat "Reloaded module " (reload--name result) " from " (hashmap-get result "path"))
+    (let ((diag (hashmap-get result "diagnostic")))
+      (concat "Reload of module " (reload--name result) " failed: " (hashmap-get result "error")
+              (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
+                  (concat " at " (hashmap-get diag "file") ":"
+                          (number-to-string (hashmap-get diag "line")) ":"
+                          (number-to-string (hashmap-get diag "column")))
+                "")))))
+
+;; One line in *Messages* (which puts the time of the editor on it) and on the status line.
+;; Answers whether the module was loaded again.
+(defun reload--log (result)
+  (log-message (if (hashmap-get result "ok") :info :error) (reload--line result))
+  (hashmap-get result "ok"))
+
+(defun reload-module (name &optional path)
+  "Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r."
+  (interactive)
+  (if name
+      (let ((result (module-reload name path)))
+        (if (hashmap-get result "ok")
+            (reload--log result)
+          (error "%s" (reload--line result))))
+    (reload-module-of-file)))
+
+(defun reload-module-of-file ()
+  "Load the module of the file of this buffer again into the running editor, from the file as it is saved. Bound to SPC l r, in a buffer whose major mode is lisp. A buffer of another mode, a buffer without a file and a buffer with changes that are not saved are refused, and the status line says why. A failure of the file is written to *Messages* with its place."
+  (interactive)
+  (cond ((not (string= (major-mode-get) "lisp")) (editor-set-status reload--not-lisp))
+        ((not (reload--file)) (editor-set-status reload--no-file))
+        ((reload--modified-p) (editor-set-status reload--unsaved))
+        (t (reload--log (module-reload nil (reload--file))))))
+
+(key-bind "SPC l r" "(reload-module-of-file)" "normal")
+(provide "reload")
+)

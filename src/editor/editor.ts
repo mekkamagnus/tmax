@@ -110,7 +110,8 @@ import {
 } from "./mode-state.ts";
 import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
-import { createModuleLoader } from "../tlisp/module-loader.ts";
+import { createModuleLoader, createModuleReloader } from "../tlisp/module-loader.ts";
+import type { ModuleReloaded } from "../tlisp/module-reload.ts";
 import { createSourceRevision, type SourceRevision } from "../tlisp/source-identity.ts";
 import type { ModuleExportRecord } from "../tlisp/module-registry.ts";
 import { createWhichKeyState, DEFAULT_WHICH_KEY_TIMEOUT, type WhichKeyHandle } from "./utils/which-key-state.ts";
@@ -245,6 +246,8 @@ export class Editor {
   private caches: EditorRuntimeCaches = createEditorRuntimeCaches();
   private buffers: Map<string, TextBufferImpl> = new Map();
   private interpreter: TLispInterpreterImpl;
+  /** #406: loads a module of the registry again from a file (the primitive `module-reload`). */
+  private moduleReloader: (moduleName: string | undefined, path?: string) => Either<EvalError, ModuleReloaded>;
   /** Reports an error that T-Lisp did not handle (RFC-043, Phase 1, item 9). */
   private readonly errorReporter = new ErrorReporter({
     getDebugState: () => this.interpreter.getDebugState(),
@@ -416,6 +419,11 @@ export class Editor {
     this.interpreter.setModuleLoader(createModuleLoader(this.interpreter, {
       coreRoot: TLISP_CORE_DIR,
     }));
+    // #406: a module that is loaded can be loaded again from a file; the reload looks for the
+    // file with the options of the loader
+    this.moduleReloader = createModuleReloader(this.interpreter, {
+      coreRoot: TLISP_CORE_DIR,
+    });
 
     this.keyMappings = new Map();
     this.lspClient = new LSPClient(this.terminal, this.filesystem);
@@ -663,6 +671,7 @@ export class Editor {
       getGlobalizedMinorModes: () => editor.getGlobalizedMinorModes(),
       getLoadPaths: () => editor.getLoadPaths(),
       getModuleRegistry: () => editor.interpreter.moduleRegistry,
+      reloadModule: (moduleName, path) => editor.moduleReloader(moduleName, path),
       getCurrentModuleName: () => editor.getCurrentModuleName(),
       getBufferModified: () => editor.getCurrentBufferModified(),
       setBufferModified: (modified: boolean) => editor.setCurrentBufferModified(modified),

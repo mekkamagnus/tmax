@@ -27,6 +27,21 @@ export interface ModuleRecord {
   revision?: import("./source-identity.ts").SourceRevision;
 }
 
+/**
+ * The reload of a module that is staged (#406, `src/tlisp/module-reload.ts`): what the `defmodule`
+ * form of that module fills while the reload lasts. The reload folds ENV into the module when the
+ * whole text is read.
+ */
+export interface ModuleReloadStage {
+  moduleName: string;
+  /** A child of the environment of the module, begun with a copy of its bindings: where the body is evaluated. */
+  env: TLispEnvironment;
+  /** The names the `export` forms of the new file list. */
+  exports: Set<string>;
+  /** True once the `defmodule` form of the module was evaluated to its end. */
+  done: boolean;
+}
+
 export interface ModuleExportRecord {
   publicName: string;
   exportName: string;

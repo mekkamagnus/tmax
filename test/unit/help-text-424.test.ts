@@ -253,7 +253,7 @@ describe("SPEC-424 H-2: a call changes no buffer, no mode and no cursor", () => 
 });
 
 describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
-  test("H-3 for thirteen calls the text of the *Help* buffer is the text recorded on the source of main (the page of key-bind since #393 without the reference of the module of the REPL, which is read apart); the record holds two pages of the mode more, which no page of this code is (SPEC-445)", async () => {
+  test("H-3 for thirteen calls the text of the *Help* buffer is the text recorded on the source of main (the page of key-bind since #393 and #406 without the references of the modules of the REPL and of the reload, which are read apart); the record holds two pages of the mode more, which no page of this code is (SPEC-445)", async () => {
     const fixture = await open();
     try {
       executeTlisp(fixture.editor, '(defvar help-pages-probe-var 42 "The docstring of a variable made for the record.")');
@@ -295,11 +295,12 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         // SPEC-435: the comparison below takes the brackets off that one line; the line itself is read here
         if (name === NAME_INSIDE_A_NAME) expect({ name, signature: text.split("\n")[2] }).toEqual({ name, signature: "[split-window-below] ()" });
         if (name.startsWith("describe-function key-bind ")) {
-          // #393: the module of the REPL references key-bind, so the line of the references names it, the last.
-          // It is read apart and cut: the rest of the page is the record of main
+          // #393: the module of the REPL references key-bind, so the line of the references names it; #406: the
+          // module of the reload references it too, and is named after it, the last.
+          // Both are read apart and cut: the rest of the page is the record of main
           const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
-          expect({ name, lastReference: line?.split(", ").pop() }).toEqual({ name, lastReference: "editor/commands/tlisp-repl" });
-          text = text.replace(/, editor\/commands\/tlisp-repl(\n)/, "$1");
+          expect({ name, lastReference: line?.split(", ").pop() }).toEqual({ name, lastReference: "editor/commands/reload" });
+          text = text.replace(/, editor\/commands\/tlisp-repl, editor\/commands\/reload(\n)/, "$1");
         }
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           // the docstring of help-follow has two sentences more since SPEC-445: they are cut exactly (help-pages-445.ts)

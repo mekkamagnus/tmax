@@ -871,6 +871,21 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     ],
     related: ['undo-history-clear', 'undo-history-count', 'undo', 'redo'],
     type: 'function'
+  },
+  // ── #406: a changed module loaded again — one primitive of TypeScript ──
+  // Made by the factory of the primitives, it carries no docstring of its own: the table speaks for it.
+  {
+    name: 'module-reload',
+    category: 'eval',
+    signature: '(module-reload name [path])',
+    description: 'Load a module that is in the registry again from a file, into the running editor. NAME given: that module, and the file must declare it; NAME nil: the module the file at PATH declares. PATH is the file to read. Without PATH, the file the module was loaded from when that is a file on the disk; else (a binary, an embedded module) the first file of the module that the loader finds there: the working folder, TLISP_PATH, the roots of packages and of the user. The new definitions take effect at once. A defvar keeps its value. A name the file no longer defines stays bound in the module and is no longer exported. When a form of the file fails, or the file does not read, or declares another module, ok is nil: error says what failed, diagnostic holds the file, the line and the column of a form that failed, and the module is as it was. A module never loaded is refused: require-module loads it the first time.',
+    examples: [
+      '(module-reload "editor/commands/shell")',
+      '(hashmap-get (module-reload "editor/commands/shell" "/path/to/shell.tlisp") "path")',
+      '(hashmap-get (module-reload nil (buffer-filename)) "ok")'
+    ],
+    related: ['reload-module', 'reload-module-of-file', 'require-module', 'module-loaded?'],
+    type: 'function'
   }
 ];
 

@@ -184,11 +184,11 @@ test("an error made inside a function defined in a FILE and called at the prompt
   } finally { dispose(); }
 });
 
-test("SPC l l is the one key under SPC l, bound in the normal mode", async () => {
+test("SPC l l and SPC l r are the two keys under SPC l, bound in the normal mode (#406 added the second)", async () => {
   const { ev, dispose } = await setup();
   try {
     const under = (plain(ev("(key-bindings)")) as string[][]).filter(([key]) => key!.startsWith("SPC l"));
-    expect(under).toEqual([["SPC l l", "(tlisp-repl-eval-at-point)", "normal"]]);
+    expect(under).toEqual([["SPC l l", "(tlisp-repl-eval-at-point)", "normal"], ["SPC l r", "(reload-module-of-file)", "normal"]]);
     expect(plain(ev('(key-binding "SPC l x")'))).toBe(null);
   } finally { dispose(); }
 });
@@ -426,7 +426,7 @@ test("each of the thirteen names of the REPL has a docstring: the page of the fu
     await keys(" ;tlisp-repl\r");
     await keys("42\r");
     expect([ev('(buffer-fixed-lines "*tlisp-repl*")'), ev('(buffer-set-fixed-lines 2 "*tlisp-repl*" 7)')]).toEqual([2, 2]);
-    expect(listed).toBe("1608"); // the thirteen are among the callables
+    expect(listed).toBe("1611"); // the thirteen are among the callables, with the three names of #406
   } finally { dispose(); }
 });
 

@@ -1,3 +1,4 @@
+# #406: 466 -> 467 — module-reload (a module that is loaded can be loaded again from a file).
 # #393: 463 -> 466 — form completeness, top-level form at point, and undo-history-forget (the
 # history of the undo of one buffer begins anew: fixed lines (ADR-0334) are the 461 -> 463 above).
 # #375 (grading round 3): 448 -> 450 — buffer-id + buffer-id-name (the identity of a
@@ -328,6 +329,7 @@ module-exports
 module-list
 module-loaded?
 module-lookup
+module-reload
 observability-buffer
 occur-buffer-name
 occur-set-source

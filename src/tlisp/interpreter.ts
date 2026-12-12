@@ -10,7 +10,7 @@ import { TLispParser, type ParsedForm, type ParseError } from "./parser.ts";
 import { TLispEvaluator, createEvaluatorWithBuiltins, FunctionReturn } from "./evaluator.ts";
 import { createFunction, createNil } from "./values.ts";
 import { Either } from "../utils/task-either.ts";
-import { ModuleRegistry } from "./module-registry.ts";
+import { ModuleRegistry, type ModuleReloadStage } from "./module-registry.ts";
 import { tryMacroExpansion, type MacroExpansionResult } from "./evaluator/function-calls.ts";
 import { registerEvalPrimitives } from "./eval-ops.ts";
 import { registerSymbolPrimitives } from "./symbol-ops.ts";
@@ -486,6 +486,21 @@ export class TLispInterpreterImpl implements TLispInterpreter {
    */
   setModuleLoader(loader: (name: string) => Either<EvalErrorType, TLispValue> | null): void {
     (this.evaluator as any).setModuleLoader(loader);
+  }
+
+  /**
+   * #406: the reload of a module that is staged, while the text of the module is evaluated; null
+   * otherwise. `reloadModuleSource` (src/tlisp/module-reload.ts) sets it for the time of one
+   * reload: the `defmodule` form of that module evaluates its body in the staging, and a `defvar`
+   * there keeps the value a name already has.
+   */
+  get moduleReload(): ModuleReloadStage | null {
+    return this.evaluator.moduleReload;
+  }
+
+  /** Stage the reload of a module (see {@link moduleReload}); null ends the staging. */
+  stageModuleReload(stage: ModuleReloadStage | null): void {
+    this.evaluator.stageModuleReload(stage);
   }
 
   /**

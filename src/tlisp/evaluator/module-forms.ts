@@ -16,7 +16,7 @@
  */
 
 import type { TLispValue, TLispEnvironment } from "../types.ts";
-import type { ModuleRegistry } from "../module-registry.ts";
+import type { ModuleRegistry, ModuleReloadStage } from "../module-registry.ts";
 import type { EvalError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
 import { TLispEnvironmentImpl } from "../environment.ts";
@@ -34,6 +34,12 @@ export interface ModuleFormsContext {
   readonly builtinsEnv: TLispEnvironment | null;
   /** External module loader hook (set by the editor to resolve file paths). */
   readonly moduleLoader: ((name: string) => Either<EvalError, TLispValue> | null) | null;
+
+  /**
+   * #406: the reload of a module that is staged while its `defmodule` form is evaluated; null
+   * otherwise. `defmodule` evaluates its body in the staging and registers nothing then.
+   */
+  readonly moduleReload: ModuleReloadStage | null;
 
   /**
    * Evaluate a single T-Lisp form in the given environment (sync). Used by
@@ -203,17 +209,22 @@ export function evalDefmoduleForm(
     currentEnv = currentEnv.parent;
   }
 
+  // #406: the `defmodule` form of a module whose reload is staged evaluates its body in the staging
+  // (a child of the environment of the module) and registers nothing: the reload folds the staging
+  // into the module when the whole text is read (src/tlisp/module-reload.ts).
+  const reload: ModuleReloadStage | null = ctx.moduleReload?.moduleName === moduleName ? ctx.moduleReload : null;
+
   // Check if already registered
-  if (ctx.moduleRegistry.resolve(moduleName)) {
+  if (!reload && ctx.moduleRegistry.resolve(moduleName)) {
     return Either.right(createSymbol(moduleName));
   }
 
   // Create module environment as child of builtinsEnv (not globalEnv)
-  const moduleEnv = new TLispEnvironmentImpl(ctx.builtinsEnv);
+  const moduleEnv = reload ? reload.env : new TLispEnvironmentImpl(ctx.builtinsEnv);
   moduleEnv.moduleImports = new Map();
 
   // Mark as loading for cycle detection
-  ctx.moduleRegistry.setLoading(moduleName, moduleEnv, "");
+  if (!reload) ctx.moduleRegistry.setLoading(moduleName, moduleEnv, "");
 
   // Parse body elements: collect exports and evaluate the rest
   const exports = new Set<string>();
@@ -264,7 +275,7 @@ export function evalDefmoduleForm(
   for (const form of bodyForms) {
     const result = ctx.evalForm(form, moduleEnv);
     if (Either.isLeft(result)) {
-      ctx.moduleRegistry.setFailed(moduleName);
+      if (!reload) ctx.moduleRegistry.setFailed(moduleName);
       return result;
     }
     lastResult = result.right;
@@ -290,8 +301,14 @@ export function evalDefmoduleForm(
     }
   }
 
-  // Register module with exports
-  ctx.moduleRegistry.register(moduleName, moduleEnv, exports, "");
+  if (reload) {
+    // The reload registers the module with these exports, from its own path
+    reload.exports = exports;
+    reload.done = true;
+  } else {
+    // Register module with exports
+    ctx.moduleRegistry.register(moduleName, moduleEnv, exports, "");
+  }
 
   return Either.right(createSymbol(moduleName));
 }

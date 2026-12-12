@@ -58,7 +58,12 @@ const OF_393 = [
   "buffer-set-fixed-lines", "buffer-top-level-form-at-point", "tlisp-form-complete-p",
   "undo-history-forget",
 ];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS].sort();
+/** The names of #406 (a changed module loaded again): its two commands, `reload-module` (M-x) and
+ *  `reload-module-of-file` (SPC l r), and the primitive `module-reload`, whose docstring is in the table. With
+ *  #406, the commands are the 256 and the callables the 1611: those of #393 and these three, in the order of the list. */
+const RELOAD_COMMANDS = ["reload-module", "reload-module-of-file"];
+const OF_406 = [...RELOAD_COMMANDS, "module-reload"];
+const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
@@ -74,7 +79,7 @@ const OF_448 = ["key-handler-name", "key-press-name-p"];
  *  without `editor-set-mode`. No command of M-x changes (the 252). With #452, the callables are the 1595:
  *  the 1594 and this one, in the order of the list. */
 const OF_452 = ["undo-visit-end"];
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -159,9 +164,9 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 254 commands (the 250 of the record, the two of #426 and the two of the REPL, #393) and the 1608 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452 and the thirteen of #393)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 256 commands (the 250 of the record, the two of #426, the two of the REPL (#393) and the two of #406) and the 1611 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393 and the three of #406)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
-    expect([COMMANDS.length, ALL.length, new Set(ALL).size]).toEqual([254, 1608, 1608]); // the counts of the title, and no name twice
+    expect([COMMANDS.length, ALL.length, new Set(ALL).size]).toEqual([256, 1611, 1611]); // the counts of the title, and no name twice
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
   });
@@ -179,7 +184,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1608 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1611 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

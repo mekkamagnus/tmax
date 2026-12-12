@@ -1,0 +1,153 @@
+name: reload-module
+description: |
+  #406 e2e: a changed module loaded again into the running editor, through a real
+  daemon. The module is loaded the first time by require-module; its file changes on
+  disk (a second file is copied over it); a second require-module loads nothing; SPC l r
+  in the buffer of the file loads it again; a command redefined in the file is called by
+  the key it was bound to before the reload; the state is kept; a file whose body fails
+  leaves the module as it was; *Messages* names the module; the eval request of the
+  daemon and the prompt of the REPL load it again too; the key is refused in a buffer with
+  changes that are not saved.
+
+setup:
+  # The module as it is loaded the first time.
+  - action: setup_file
+    var: MODFILE
+    name: reload-406-mod.tlisp
+    content: |
+      (defmodule reload-406-mod
+        (export reload-406-cmd reload-406-state reload-406-sibling reload-406-load-count)
+        (defvar reload-406-n 0)
+        (defvar reload-406-loads 0)
+        (defun reload-406-count-up () (progn (setq reload-406-loads (+ reload-406-loads 1)) reload-406-loads))
+        (defvar reload-406-computed (reload-406-count-up))
+        (defun reload-406-state () (progn (setq reload-406-n (+ reload-406-n 1)) reload-406-n))
+        (defun reload-406-load-count () reload-406-loads)
+        (defun reload-406-sibling () :one)
+        (defun reload-406-cmd () (buffer-insert "one"))
+        (major-mode-register "reload-406-mode" '() nil)
+        (key-bind "Q" "(reload-406-cmd)" "normal" "reload-406-mode")
+        (provide "reload-406-mod"))
+  # The module changed: its command and its sibling answer otherwise.
+  - action: setup_file
+    var: NEWFILE
+    name: reload-406-new.tlisp
+    content: |
+      (defmodule reload-406-mod
+        (export reload-406-cmd reload-406-state reload-406-sibling reload-406-load-count)
+        (defvar reload-406-n 0)
+        (defvar reload-406-loads 0)
+        (defun reload-406-count-up () (progn (setq reload-406-loads (+ reload-406-loads 1)) reload-406-loads))
+        (defvar reload-406-computed (reload-406-count-up))
+        (defun reload-406-state () (progn (setq reload-406-n (+ reload-406-n 1)) reload-406-n))
+        (defun reload-406-load-count () reload-406-loads)
+        (defun reload-406-sibling () :two)
+        (defun reload-406-cmd () (buffer-insert "two"))
+        (major-mode-register "reload-406-mode" '() nil)
+        (key-bind "Q" "(reload-406-cmd)" "normal" "reload-406-mode")
+        (provide "reload-406-mod"))
+  # The module broken: a form of the body fails after the command was defined again.
+  - action: setup_file
+    var: BROKENFILE
+    name: reload-406-broken.tlisp
+    content: |
+      (defmodule reload-406-mod
+        (export reload-406-cmd reload-406-state reload-406-sibling reload-406-load-count)
+        (defvar reload-406-n 0)
+        (defvar reload-406-loads 0)
+        (defun reload-406-count-up () (progn (setq reload-406-loads (+ reload-406-loads 1)) reload-406-loads))
+        (defvar reload-406-computed (reload-406-count-up))
+        (defun reload-406-state () (progn (setq reload-406-n (+ reload-406-n 1)) reload-406-n))
+        (defun reload-406-load-count () reload-406-loads)
+        (defun reload-406-sibling () :three)
+        (defun reload-406-cmd () (buffer-insert "three"))
+        (defvar reload-406-boom (reload-406-nothing))
+        (major-mode-register "reload-406-mode" '() nil)
+        (key-bind "Q" "(reload-406-cmd)" "normal" "reload-406-mode")
+        (provide "reload-406-mod"))
+
+steps:
+  - name: load the module the first time, as any module is
+    eval: '(require-module "reload-406-mod")'
+  - name: the definitions of the first file — the sibling, and the state (s) and the load count (l) of the module
+    eval: '(concat (reload-406-mod/reload-406-sibling) " s" (number-to-string (reload-406-mod/reload-406-state)) (number-to-string (reload-406-mod/reload-406-state)) " l" (number-to-string (reload-406-mod/reload-406-load-count)))'
+    expect:
+      result_contains: ":one s12 l1"
+  - name: open the buffer of the file, in the normal mode
+    eval: '(find-file "${MODFILE}")'
+    expect:
+      buffer_contains: "defun reload-406-sibling () :one"
+      mode: normal
+  - name: the file changes on disk
+    eval: '(progn (file-remove "${MODFILE}") (file-copy "${NEWFILE}" "${MODFILE}"))'
+  - name: require-module again loads nothing
+    eval: '(progn (require-module "reload-406-mod") (reload-406-mod/reload-406-sibling))'
+    expect:
+      result_contains: ":one"
+  - name: SPC l r loads the file again, and the status line names the module
+    keys: "<SPC>lr"
+    expect:
+      status_message: "Reloaded module reload-406-mod from"
+      mode: normal
+  - name: the new definition is in effect
+    eval: '(reload-406-mod/reload-406-sibling)'
+    expect:
+      result_contains: ":two"
+  - name: the state is kept — the variable changed by a function has its value, the defvars were not evaluated again
+    eval: '(concat "s" (number-to-string (reload-406-mod/reload-406-state)) " l" (number-to-string (reload-406-mod/reload-406-load-count)))'
+    expect:
+      result_contains: "s3 l1"
+  - name: a buffer of the major mode the module registers
+    eval: '(progn (buffer-create "*reload-406-play*") (buffer-switch "*reload-406-play*") (major-mode-set "reload-406-mode"))'
+    expect:
+      mode: normal
+  - name: the proof of the issue — the command redefined in its file, called by the key it was bound to before the reload
+    keys: "Q"
+    expect:
+      line_text: "two"
+  - name: back in the buffer of the file
+    eval: '(find-file "${MODFILE}")'
+    expect:
+      buffer_contains: "defmodule reload-406-mod"
+  - name: the file breaks
+    eval: '(progn (file-remove "${MODFILE}") (file-copy "${BROKENFILE}" "${MODFILE}"))'
+  - name: SPC l r on a file that fails — the status line names the module, the error and its place
+    keys: "<SPC>lr"
+    expect:
+      status_message: "Reload of module reload-406-mod failed: Undefined symbol: reload-406-nothing at"
+  - name: the module keeps the definition of before
+    eval: '(reload-406-mod/reload-406-sibling)'
+    expect:
+      result_contains: ":two"
+  - name: "*Messages* holds the line of the reload and that of the failure, under the time of the editor"
+    eval: '(progn (buffer-switch "*Messages*") (buffer-text))'
+    expect:
+      result_contains: "[info] Reloaded module reload-406-mod from"
+  - name: and the line of the failure
+    eval: '(buffer-text)'
+    expect:
+      result_contains: "[error] Reload of module reload-406-mod failed: Undefined symbol: reload-406-nothing at"
+  - name: the eval request of the daemon (tmax -e) loads the module again, from a path given
+    eval: '(reload-module "reload-406-mod" "${NEWFILE}")'
+    expect:
+      result_contains: "t"
+  - name: back in the buffer of a file, for M-x
+    eval: '(find-file "${NEWFILE}")'
+  - name: open the prompt of the REPL
+    keys: "<SPC>;tlisp-repl<Enter>"
+    expect:
+      mode: insert
+  - name: a form typed at the prompt loads the module again
+    keys: '(reload-module "reload-406-mod" "${NEWFILE}")<Enter>'
+    expect:
+      buffer_contains: "=> t"
+  - name: the buffer of a file, in which a change is typed and not saved
+    eval: '(find-file "${NEWFILE}")'
+  - name: a change typed in it
+    keys: "ix<Escape>"
+    expect:
+      mode: normal
+  - name: SPC l r is refused there, and the status line says to save first
+    keys: "<SPC>lr"
+    expect:
+      status_message: "This buffer has changes that are not saved"

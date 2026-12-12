@@ -31,6 +31,7 @@ import type { EvalError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
 import type { TLispValue } from "../../tlisp/types.ts";
 import type { ModuleRegistry } from "../../tlisp/module-registry.ts";
+import type { ModuleReloaded } from "../../tlisp/module-reload.ts";
 import type { EditorModelAccess } from "../api/state-context.ts";
 import type { EditorModel } from "../functional/model.ts";
 import type { Msg } from "../functional/messages.ts";
@@ -138,6 +139,13 @@ export interface EditorAPIContext {
   getCurrentBufferKey?: () => string;
   getGlobalizedMinorModes?: () => Set<string>;
   getModuleRegistry?: () => ModuleRegistry;
+  /**
+   * #406: load a module of the registry again from a file. NAME given: that module, and the file
+   * must declare it; without NAME: the module the file at PATH declares. Answers the path that was
+   * loaded (the module and its path), or the error (a file that does not read, a form of the body
+   * that fails).
+   */
+  reloadModule?: (moduleName: string | undefined, path?: string) => Either<EvalError, ModuleReloaded>;
   getLoadPaths?: () => string[];
   getCurrentModuleName?: () => string | undefined;
   getBufferModified?: () => boolean;

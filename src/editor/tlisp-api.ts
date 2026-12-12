@@ -834,6 +834,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
             const fn = ctx.getModuleRegistry;
             return fn ? fn() : new ModuleRegistry();
           },
+          ctx.reloadModule,
         );
       },
     },

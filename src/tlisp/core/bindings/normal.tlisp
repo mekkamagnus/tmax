@@ -127,6 +127,8 @@
   ;; RFC-043, Phase 1: the error report buffer and its mode (items 11 and 12).
   (require-module editor/commands/debugger)
   (require-module editor/commands/tlisp-repl)
+  ;; #406: a changed module loaded again into the running editor (SPC l r).
+  (require-module editor/commands/reload)
 
 ;; normal.tlisp
 ;; Default key bindings for normal mode — single source of truth.

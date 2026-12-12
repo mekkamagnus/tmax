@@ -12,6 +12,7 @@ export class TLispEnvironmentImpl implements TLispEnvironment {
   public parent?: TLispEnvironment;
   public bindings: Map<string, TLispValue>;
   public moduleImports?: Map<string, ModuleImport>;
+  public variableDocstrings?: Map<string, string>;
 
   /**
    * Create a new T-Lisp environment

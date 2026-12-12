@@ -43,6 +43,29 @@ import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, type EvalError, AppError } from "../../error/types.ts";
 
 /**
+ * The diagnostic an error of the evaluation carries, as the fields a T-Lisp caller reads: `code`,
+ * `message`, and the place of the failure `file`, `line` and `column` (the first character is 1).
+ * The file is that of the span when the error has one, else FALLBACKLOCATION; without a file
+ * there is no line and no column. Nil when the error carries no diagnostic.
+ * @param error - The error of the evaluation
+ * @param fallbackLocation - The file the form was evaluated under
+ * @returns The diagnostic as a hashmap, or nil
+ */
+export function diagnosticOf(error: EvalError, fallbackLocation?: string): TLispValue {
+  const diagnostic = error.diagnostic;
+  if (!diagnostic) return createNil();
+  const span = diagnostic.primarySpan;
+  const location = span?.source?.identity.location ?? fallbackLocation;
+  const file = location && location !== UNNAMED_STRING ? location : undefined;
+  return createHashmap([
+    ["code", createString(diagnostic.code)], ["message", createString(diagnostic.message)],
+    ["file", file ? createString(file) : createNil()],
+    ["line", file && span ? createNumber(span.start.line + 1) : createNil()],
+    ["column", file && span ? createNumber(span.start.column + 1) : createNil()],
+  ]);
+}
+
+/**
  * Dependencies the eval primitives need from the editor.
  *
  * Mirrors the `load-ops.ts` shape: `access` for deterministic model reads
@@ -174,22 +197,12 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
       const message = (err && typeof err.message === "string" && err.message.length > 0)
         ? err.message
         : "T-Lisp evaluation error";
-      const diagnostic = err.diagnostic;
-      const span = diagnostic?.primarySpan;
-      const location = span?.source?.identity.location ?? filename;
-      const file = location && location !== UNNAMED_STRING ? location : undefined;
-      const detail = diagnostic ? createHashmap([
-        ["code", createString(diagnostic.code)], ["message", createString(diagnostic.message)],
-        ["file", file ? createString(file) : createNil()],
-        ["line", file && span ? createNumber(span.start.line + 1) : createNil()],
-        ["column", file && span ? createNumber(span.start.column + 1) : createNil()],
-      ]) : createNil();
       return Either.right(
         createHashmap([
           ["ok", createBoolean(false)],
           ["value", createNil()],
           ["error", createString(message)],
-          ["diagnostic", detail],
+          ["diagnostic", diagnosticOf(err, filename)],
         ]),
       );
     }
