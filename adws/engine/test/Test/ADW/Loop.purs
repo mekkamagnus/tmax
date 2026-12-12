@@ -1,0 +1,215 @@
+-- Test.ADW.Loop — the rules of the bounded loop of build, verify, review and correct
+-- (RFC-056 §3 and §4, checkpoint 7), on answers and journals written here: what a verdict
+-- must be to stand, what the plan of the coach must cover, what each event of the journal
+-- makes of the next, and the recipe with its loop. The commands, with the stand-in of a
+-- provider, are test/unit/adw-flow.test.ts.
+module Test.ADW.Loop (cases) where
+
+import Prelude
+
+import Data.Array ((!!))
+import Data.Either (Either(..))
+import Data.Int (even)
+import Data.Maybe (Maybe(..))
+import Effect (Effect)
+import Effect.Exception (throwException, error)
+import Data.String (contains, replace) as Str
+import Data.String.Pattern (Pattern(..), Replacement(..))
+
+import ADW.Flow (Criterion, Recipe, StepKind(..), parseCriterion, recipeOf)
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, blankEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, withLoop)
+import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
+
+c1 :: Criterion
+c1 = { id: "C1", text: "the file says version two" }
+
+c2 :: Criterion
+c2 = { id: "C2", text: "nothing else changed" }
+
+pinned :: Array Criterion
+pinned = [ c1, c2 ]
+
+-- A verdict as a review may write it: at a score, about both criteria met, with one finding
+-- of a severity (none when the severity is empty).
+verdictText :: Int -> String -> String
+verdictText score severity =
+  "{\"verdict\":{\"score\":" <> show score
+    <> ",\"criteria\":[{\"id\":\"C1\",\"met\":true,\"evidence\":\"the file says so\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"the diff is one file\"}]"
+    <> ",\"findings\":"
+    <> ( if severity == "" then "[]"
+        else "[{\"id\":\"F1\",\"criterion\":\"C1\",\"severity\":\"" <> severity <> "\",\"location\":\"made.txt:1\",\"what\":\"what is wrong\"}]"
+      )
+    <> "}}"
+
+-- A plan of the coach with the entries given.
+coachText :: String -> String
+coachText entries = "{\"coach\":[" <> entries <> "]}"
+
+oneCoach :: String
+oneCoach = "{\"finding\":\"F1\",\"class\":\"old-version\",\"locations\":[\"made.txt:1\"],\"correction\":\"write the next version\"}"
+
+-- Whether a reading was refused, saying a part of why.
+refused :: forall a. Either String a -> String -> Boolean
+refused (Left why) part = Str.contains (Pattern part) why
+refused (Right _) _ = false
+
+-- The event of number `n`, of a kind, with what else it carries.
+at :: Int -> String -> (Event -> Event) -> Event
+at n kind fill = (fill blankEvent) { seq = n, kind = kind }
+
+-- One round that ends below the bar: the candidate pinned, the check passed, the review at
+-- `score` with a finding, the coach, the correction. `from` is the number of its first event.
+roundBelow :: Int -> Int -> Int -> String -> Array Event
+roundBelow from round score cand =
+  [ at from "round" (_ { round = round, candidate = cand })
+  , at (from + 1) "verify" (_ { round = round, request = "verify." <> show round })
+  , at (from + 2) "verdict" (_ { round = round, request = "review." <> show round, score = score, major = 1 })
+  , at (from + 3) "coach" (_ { round = round, request = "coach." <> show round })
+  , at (from + 4) "corrected" (_ { round = round, request = "correct." <> show round })
+  ]
+
+-- A round that is accepted: pinned, checked, reviewed at 9 with a minor finding.
+roundAccepted :: Int -> Int -> String -> Array Event
+roundAccepted from round cand =
+  [ at from "round" (_ { round = round, candidate = cand })
+  , at (from + 1) "verify" (_ { round = round, request = "verify." <> show round })
+  , at (from + 2) "verdict" (_ { round = round, request = "review." <> show round, score = 9, minor = 1 })
+  ]
+
+-- The phase a journal folds to.
+phaseOf :: Array Event -> Effect Phase
+phaseOf events = case foldEvents events of
+  Right l -> pure l.phase
+  Left why -> throwException (error ("the journal cannot stand: " <> why))
+
+-- Whether a journal is refused, saying a part of why.
+refusedJournal :: Array Event -> String -> Boolean
+refusedJournal events part = case foldEvents events of
+  Left why -> Str.contains (Pattern part) why
+  Right _ -> false
+
+-- The loop a journal folds to, or the test fails.
+folded :: Array Event -> Effect Loop
+folded events = case foldEvents events of
+  Right l -> pure l
+  Left why -> throwException (error ("the journal cannot stand: " <> why))
+
+-- The verdict of a text that stands, or the test fails.
+verdictOf :: String -> Effect Verdict
+verdictOf text = case parseVerdict pinned text of
+  Right v -> pure v
+  Left why -> throwException (error ("refused: " <> why))
+
+-- A recipe by name, or the test fails.
+recipe :: String -> Effect Recipe
+recipe name = case recipeOf name of
+  Right r -> pure r
+  Left why -> throwException (error why)
+
+cases :: Array Case
+cases =
+  describe "the loop: a verdict that stands"
+    [ it "a criterion is `<id>: <text>`: the text may hold colons; an id that is not one, or an empty text, is refused" do
+        case parseCriterion "C1: the count is right: one, not zero" of
+          Right c -> do
+            expectEq "the id" "C1" c.id
+            expectEq "the text" "the count is right: one, not zero" c.text
+          Left why -> failWith ("refused: " <> why)
+        expectTrue "no colon" (refused (parseCriterion "C1 the count") "--criterion is")
+        expectTrue "an empty text" (refused (parseCriterion "C1:   ") "says nothing")
+        expectTrue "an id that is not one" (refused (parseCriterion "C 1: the count") "is not 1 to 32")
+    , it "read strictly: the criteria pinned, each once; a finding about one of them, with a severity that is known" do
+        expectTrue "a verdict that stands" (not (refused (parseVerdict pinned (verdictText 8 "major")) ""))
+        expectTrue "prose around the JSON is allowed" (not (refused (parseVerdict pinned ("Here is my verdict:\n" <> verdictText 8 "minor" <> "\nDone.")) ""))
+        expectTrue "no JSON" (refused (parseVerdict pinned "the change is fine") "no JSON object")
+        expectTrue "a score out of scale" (refused (parseVerdict pinned (verdictText 11 "minor")) "not between 0 and 10")
+        expectTrue "a criterion missing"
+          (refused (parseVerdict pinned "{\"verdict\":{\"score\":5,\"criteria\":[{\"id\":\"C1\",\"met\":false,\"evidence\":\"x\"}],\"findings\":[]}}") "not about the criteria pinned")
+        expectTrue "a criterion that is not pinned"
+          (refused (parseVerdict pinned "{\"verdict\":{\"score\":5,\"criteria\":[{\"id\":\"C1\",\"met\":false,\"evidence\":\"x\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"y\"},{\"id\":\"C9\",\"met\":true,\"evidence\":\"z\"}],\"findings\":[]}}") "not about the criteria pinned")
+        expectTrue "a criterion twice"
+          (refused (parseVerdict pinned "{\"verdict\":{\"score\":5,\"criteria\":[{\"id\":\"C1\",\"met\":false,\"evidence\":\"x\"},{\"id\":\"C1\",\"met\":true,\"evidence\":\"y\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"z\"}],\"findings\":[]}}") "twice")
+        expectTrue "a severity that is not known" (refused (parseVerdict pinned (verdictText 8 "huge")) "is not one of blocking")
+        expectTrue "a finding about no criterion of the verdict"
+          (refused (parseVerdict pinned "{\"verdict\":{\"score\":8,\"criteria\":[{\"id\":\"C1\",\"met\":true,\"evidence\":\"x\"},{\"id\":\"C2\",\"met\":true,\"evidence\":\"y\"}],\"findings\":[{\"id\":\"F1\",\"criterion\":\"C9\",\"severity\":\"minor\",\"location\":\"a:1\",\"what\":\"w\"}]}}") "names no criterion")
+    , it "a score that does not agree with the rest is refused: a 9 with a blocking or major finding, a 9 with a criterion not met, a low score with nothing found" do
+        expectTrue "a 9 with a blocking finding is not a 9" (refused (parseVerdict pinned (verdictText 9 "blocking")) "inconsistent")
+        expectTrue "a 9 with a major finding" (refused (parseVerdict pinned (verdictText 9 "major")) "inconsistent")
+        expectTrue "a 9 with a minor finding stands" (not (refused (parseVerdict pinned (verdictText 9 "minor")) "inconsistent"))
+        expectTrue "a 10 with nothing found stands" (not (refused (parseVerdict pinned (verdictText 10 "")) ""))
+        expectTrue "a 5 with everything met and nothing found" (refused (parseVerdict pinned (verdictText 5 "")) "inconsistent")
+        expectTrue "an 8 with a major finding stands" (not (refused (parseVerdict pinned (verdictText 8 "major")) "inconsistent"))
+    , it "the plan of the coach covers every finding once, each with a class, a location and a correction" do
+        v <- verdictOf (verdictText 8 "major")
+        expectTrue "a plan that covers the finding" (not (refused (parseCoach v (coachText oneCoach)) ""))
+        expectTrue "no entry" (refused (parseCoach v (coachText "")) "does not cover")
+        expectTrue "an id that is not a finding"
+          (refused (parseCoach v (coachText (Str.replace (Pattern "\"finding\":\"F1\"") (Replacement "\"finding\":\"F9\"") oneCoach))) "does not cover")
+        expectTrue "the finding twice" (refused (parseCoach v (coachText (oneCoach <> "," <> oneCoach))) "twice")
+        expectTrue "no location"
+          (refused (parseCoach v (coachText "{\"finding\":\"F1\",\"class\":\"old-version\",\"locations\":[],\"correction\":\"x\"}")) "names no location")
+        expectTrue "no class"
+          (refused (parseCoach v (coachText "{\"finding\":\"F1\",\"class\":\" \",\"locations\":[\"a:1\"],\"correction\":\"x\"}")) "`class` is empty")
+    ]
+  <> describe "the loop: the journal"
+    [ it "nothing begun: the opening of round 1" do
+        expectEq "empty" (OpenRound 1) emptyLoop.phase
+    , it "a journal folds from the opening through two corrected rounds to the verified end, with the scores in order" do
+        l <- folded (roundBelow 0 1 8 "aaaa" <> roundBelow 5 2 8 "bbbb" <> roundAccepted 10 3 "cccc" <> [ at 13 "final" (_ { request = "final.1" }) ])
+        expectEq "the end" (Over "verified" "verified") l.phase
+        expectEq "the scores" [ 8, 8, 9 ] l.scores
+        expectEq "the rounds" 3 l.round
+        expectEq "the candidate last pinned" "cccc" l.candidate
+    , it "the loop takes one step at a time: the check runs once the round is pinned; a verdict at 9 leads to the final checks" do
+        l0 <- folded [ at 0 "round" (_ { round = 1, candidate = "a" }) ]
+        expectEq "the check of the round" VerifyRound l0.phase
+        l1 <- folded (roundAccepted 0 1 "a")
+        expectEq "the final checks" FinalChecks l1.phase
+    , it "a check that fails twice in a row blocks the loop: a correction did not make it pass" do
+        p <- phaseOf [ at 0 "round" (_ { round = 1, candidate = "aaaa" }), at 1 "verify" (_ { round = 1, exitCode = 1 }), at 2 "corrected" (_ { round = 1 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }), at 4 "verify" (_ { round = 2, exitCode = 1 }) ]
+        expectEq "blocked" (Over "blocked" "verify-failed-twice") p
+        -- One failure, then a pass: the run goes on to the review.
+        p2 <- phaseOf [ at 0 "round" (_ { round = 1, candidate = "aaaa" }), at 1 "verify" (_ { round = 1, exitCode = 1 }), at 2 "corrected" (_ { round = 1 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }), at 4 "verify" (_ { round = 2 }) ]
+        expectEq "at the review" ReviewRound p2
+    , it "the same score three rounds in a row, below the bar, stalls the grade" do
+        p <- phaseOf (roundBelow 0 1 8 "a" <> roundBelow 5 2 8 "b" <> [ at 10 "round" (_ { round = 3, candidate = "c" }), at 11 "verify" (_ { round = 3 }), at 12 "verdict" (_ { round = 3, score = 8, major = 1 }) ])
+        expectEq "stalled" (Over "blocked" "grade-stalled") p
+        -- 8, 7, 8 is not three in a row: the coach is asked.
+        p7 <- phaseOf (roundBelow 0 1 8 "a" <> [ at 5 "round" (_ { round = 2, candidate = "b" }), at 6 "verify" (_ { round = 2 }), at 7 "verdict" (_ { round = 2, score = 7, major = 1 }) ])
+        expectEq "the plan of the coach" CoachRound p7
+    , it "ten rounds without acceptance end the loop" do
+        let
+          nine = join (map (\k -> roundBelow (k * 5) (k + 1) (if even k then 8 else 7) (show k)) (range 0 8))
+
+          tenth = [ at 45 "round" (_ { round = 10, candidate = "t" }), at 46 "verify" (_ { round = 10 }), at 47 "verdict" (_ { round = 10, score = 8, minor = 1 }) ]
+        expectEq "the tenth round" (Over "blocked" "rounds-exhausted") =<< phaseOf (nine <> tenth)
+    , it "a correction that changed nothing does not enter another round" do
+        p <- phaseOf (roundBelow 0 1 8 "same" <> [ at 5 "round" (_ { round = 2, candidate = "same" }) ])
+        expectEq "blocked" (Over "blocked" "candidate-unchanged") p
+    , it "the final checks that fail end the loop as failed" do
+        p <- phaseOf (roundAccepted 0 1 "a" <> [ at 3 "final" (_ { exitCode = 1 }) ])
+        expectEq "failed" (Over "failed" "final-checks-failed") p
+    , it "an event that the phase does not wait for refuses the journal: the numbers follow each other, and nothing is guessed" do
+        expectTrue "a verdict before a check" (refusedJournal ([ at 0 "round" (_ { round = 1, candidate = "a" }), at 1 "verdict" (_ { round = 1, score = 9 }) ]) "waited for")
+        expectTrue "a number skipped" (refusedJournal ([ at 0 "round" (_ { round = 1, candidate = "a" }), at 2 "verify" (_ { round = 1 }) ]) "does not follow")
+        expectTrue "a round without a candidate" (refusedJournal ([ at 0 "round" (_ { round = 1 }) ]) "pins a candidate")
+        expectTrue "the end, twice" (refusedJournal ([ at 0 "over" (_ { state = "blocked", rule = "x" }), at 1 "over" (_ { state = "blocked", rule = "y" }) ]) "over already")
+        expectTrue "an end without its rule" (refusedJournal ([ at 0 "over" (_ { state = "blocked" }) ]) "names its state and its rule")
+        expectTrue "what the driver found ends the loop" (not (refusedJournal ([ at 0 "round" (_ { round = 1, candidate = "a" }), at 1 "over" (_ { state = "blocked", rule = "verdict-invalid", why = "not a verdict" }) ]) ""))
+    ]
+  <> describe "the loop: the recipe"
+    [ it "where a check is followed by a review, the two are one step, the loop; the rest of the recipe stands" do
+        patch <- recipe "patch"
+        expectEq "the names" [ "patch", "loop" ] (map (_.name) (withLoop patch).steps)
+        case (withLoop patch).steps !! 1 of
+          Just s -> expectEq "the kind of the loop" (Right unit) (case s.kind of
+            Loop "verify" -> Right unit
+            _ -> Left "not a loop on `verify`")
+          Nothing -> failWith "no second step"
+        bugfix <- recipe "bugfix"
+        expectEq "a recipe with the pair at its end" [ "research", "fix", "loop" ] (map (_.name) (withLoop bugfix).steps)
+        research <- recipe "research"
+        expectEq "a recipe without the pair keeps its steps" (map (_.name) research.steps) (map (_.name) (withLoop research).steps)
+    ]
+  where
+  range from upto = if from > upto then [] else [ from ] <> range (from + 1) upto

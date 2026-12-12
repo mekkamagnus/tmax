@@ -236,6 +236,14 @@ export const gitIn = (repo) => (args) => () => {
   return { code: r.status ?? 1, out: r.stdout.toString() };
 };
 
+// One command of git in a repository with ANOTHER index: the file the caller names (a
+// private, temporary one), so that the tree of a checkout can be read without touching
+// its own index. The path is decided by the caller; nothing is kept here.
+export const gitWithIndex = (repo) => (index) => (args) => () => {
+  const r = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", env: { ...process.env, GIT_INDEX_FILE: index } });
+  return { code: r.status ?? 1, out: r.stdout.toString() };
+};
+
 // The path with every link and `..` of it resolved.
 export const realPath = (path) => () => fs.realpathSync(path);
 

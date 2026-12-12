@@ -21,6 +21,7 @@ module ADW.Host
   , exitCodeIs
   , removeFile
   , gitIn
+  , gitWithIndex
   , listUntracked
   , listTracked
   , listDir
@@ -92,6 +93,10 @@ foreign import exitCodeIs :: Effect Int
 -- One command of git in a repository, with the arguments the caller gives; the output and
 -- git's own exit code.
 foreign import gitIn :: String -> Array String -> Effect { code :: Int, out :: String }
+
+-- One command of git with the index the caller names (a private, temporary file): the tree
+-- of a checkout is read through it, and the index of the checkout is not touched.
+foreign import gitWithIndex :: String -> String -> Array String -> Effect { code :: Int, out :: String }
 
 -- The files a git repository knows under one folder of it (in its index), one a line.
 foreign import listTracked :: String -> String -> Effect { code :: Int, out :: String }

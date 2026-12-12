@@ -1,0 +1,436 @@
+-- ADW.Flow.Loop — the bounded loop of build, verify, review and correct (RFC-056 §3 and
+-- §4, checkpoint 7). Pure.
+--
+-- The loop is driven by typed outcomes and actual receipts, never by a sentence: a check
+-- ends with the exit code of its receipt; a review ends with a VERDICT that is read
+-- strictly and refused when it is malformed or inconsistent; a coach ends with a plan
+-- that covers every finding. Each round pins the candidate (the tree of the worktree), and
+-- nothing is reviewed or checked finally on a candidate that changed under it.
+--
+-- What is stored, and what is computed:
+--   agents/<workspace>/runs/<run>/loop.jsonl   append-only: one event a line, in order
+--   the ledger of the run                        every reservation and settlement
+--   where the loop stands (the phase) is COMPUTED by folding the journal
+module ADW.Flow.Loop
+  ( Finding
+  , Verdict
+  , Coach
+  , Phase(..)
+  , Event
+  , Loop
+  , bar
+  , maxRounds
+  , severities
+  , blankEvent
+  , emptyLoop
+  , parseVerdict
+  , parseCoach
+  , withLoop
+  , requestId
+  , phaseName
+  , ruleSaid
+  , encodeEvent
+  , decodeEvent
+  , foldEvents
+  , step
+  , verdictFormat
+  , coachFormat
+  ) where
+
+import Prelude
+
+import Data.Argonaut.Core (Json, toArray)
+import Data.Array ((:), all, drop, elem, filter, foldl, length, nub, uncons)
+import Data.Either (Either(..), note)
+import Data.Maybe (Maybe(..))
+import Data.String (drop, indexOf, lastIndexOf, take) as Str
+import Data.String.Common (joinWith, trim)
+import Data.String.Pattern (Pattern(..))
+import Data.Traversable (traverse)
+import Foreign.Object (Object, lookup)
+
+import ADW.Flow (Criterion, Recipe, StepKind(..))
+import ADW.Route (Role(..))
+import ADW.Json (compact, decArrStr, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNum, jStr, parse)
+
+-- -- -- what the operator pins
+
+-- The score a candidate is accepted at (out of 10), and the rounds a loop may run.
+bar :: Int
+bar = 9
+
+maxRounds :: Int
+maxRounds = 10
+
+severities :: Array String
+severities = [ "blocking", "major", "minor" ]
+
+-- -- -- the verdict and the plan of the coach
+
+type Finding =
+  { id :: String
+  , criterion :: String -- the criterion the finding is about
+  , severity :: String
+  , location :: String
+  , what :: String
+  }
+
+type Verdict =
+  { score :: Int
+  , criteria :: Array { id :: String, met :: Boolean, evidence :: String }
+  , findings :: Array Finding
+  }
+
+type Coach =
+  { finding :: String
+  , classOf :: String -- the defect class: the kind of defect, named so that every place of that class is found
+  , locations :: Array String
+  , correction :: String
+  }
+
+-- The first JSON object of a text (an answer may surround it with prose or a fence): from
+-- its first brace to its last.
+objectIn :: String -> Either String (Object Json)
+objectIn text = case Str.indexOf (Pattern "{") text, Str.lastIndexOf (Pattern "}") text of
+  Just from, Just upto
+    | upto > from -> parse (Str.take (upto - from + 1) (Str.drop from text)) >>= decObj "not a JSON object"
+  _, _ -> Left "no JSON object in the answer"
+
+-- The verdict of a review, read strictly. The answer must hold one JSON object under
+-- `verdict`. Every criterion the operator pinned has its verdict, once, and no other id is
+-- there; a finding names a criterion, with a severity that is known and an id of its own.
+-- A score at or over the bar with a blocking or major finding, or with a criterion not
+-- met, is inconsistent: a 9 with a blocking finding is not a 9. Below the bar, a verdict
+-- with nothing found and everything met says nothing: inconsistent too.
+parseVerdict :: Array Criterion -> String -> Either String Verdict
+parseVerdict pinned text = do
+  o <- objectIn text
+  v <-
+    note "no `verdict` in the answer" (lookup "verdict" o)
+      >>= \j -> parse (compact j) >>= decObj "`verdict` is not an object"
+  score <- decInt "score" v
+  _ <- if score >= 0 && score <= 10 then Right unit else Left ("the score " <> show score <> " is not between 0 and 10")
+  cs <- note "field `criteria`: missing, or not an array" (lookup "criteria" v >>= toArray) >>= traverse oneCriterion
+  fs <- note "field `findings`: missing, or not an array" (lookup "findings" v >>= toArray) >>= traverse oneFinding
+  let
+    ids = map (_.id) cs
+
+    wanted = map (_.id) pinned
+
+    findingIds = map (_.id) fs
+
+    heavy = length (filter (\f -> f.severity == "blocking" || f.severity == "major") fs) > 0
+
+    unmet = length (filter (not <<< _.met) cs) > 0
+  _ <- if length ids == length (nub ids) then Right unit else Left "a criterion has a verdict twice"
+  _ <-
+    if all (\i -> elem i wanted) ids && all (\i -> elem i ids) wanted then Right unit
+    else Left ("the verdict is not about the criteria pinned (" <> joinWith ", " wanted <> "): it names " <> joinWith ", " ids)
+  _ <- if length findingIds == length (nub findingIds) then Right unit else Left "a finding has an id twice"
+  _ <- if all (\f -> elem f.criterion ids && f.id /= "") fs then Right unit else Left "a finding names no criterion of the verdict, or has no id"
+  if score >= bar && heavy then Left ("inconsistent: the score " <> show score <> " with a blocking or major finding")
+  else if score >= bar && unmet then Left ("inconsistent: the score " <> show score <> " with a criterion not met")
+  else if score < bar && length fs == 0 && not unmet then Left ("inconsistent: the score " <> show score <> " with nothing found and every criterion met")
+  else Right { score, criteria: cs, findings: fs }
+  where
+  oneCriterion j = do
+    c <- parse (compact j) >>= decObj "a criterion"
+    id <- decStr "id" c
+    met <- decBool "met" c
+    evidence <- decStr "evidence" c
+    pure { id, met, evidence }
+
+  oneFinding j = do
+    f <- parse (compact j) >>= decObj "a finding"
+    id <- decStr "id" f
+    criterion <- decStr "criterion" f
+    severity <- decStr "severity" f
+    _ <- if elem severity severities then Right unit else Left ("the severity `" <> severity <> "` is not one of " <> joinWith ", " severities)
+    location <- decStr "location" f
+    what <- decStr "what" f
+    pure { id, criterion, severity, location, what }
+
+-- The plan of the coach, read strictly: one entry for every finding of the verdict, none
+-- for an id that is not a finding, each naming the defect class, every location of that
+-- class and the smallest correction that covers the class.
+parseCoach :: Verdict -> String -> Either String (Array Coach)
+parseCoach v text = do
+  o <- objectIn text
+  js <- note "no `coach` list in the answer" (lookup "coach" o >>= toArray)
+  plan <- traverse one js
+  let
+    ids = map (_.finding) plan
+
+    wanted = map (_.id) v.findings
+  _ <- if length ids == length (nub ids) then Right unit else Left "a finding is in the plan twice"
+  _ <-
+    if all (\i -> elem i wanted) ids && all (\i -> elem i ids) wanted then Right unit
+    else Left "the plan does not cover every finding of the verdict, or names one that is not a finding"
+  pure plan
+  where
+  one j = do
+    c <- parse (compact j) >>= decObj "an entry of the plan"
+    finding <- decStr "finding" c
+    classOf <- nonEmpty "class" c
+    locations <- decArrStr "locations" c
+    _ <- if length locations > 0 then Right unit else Left ("the plan names no location for the finding " <> finding)
+    correction <- nonEmpty "correction" c
+    pure { finding, classOf, locations, correction }
+
+  nonEmpty k o = do
+    s <- decStr k o
+    _ <- if trim s /= "" then Right unit else Left ("field `" <> k <> "` is empty")
+    pure s
+
+-- What a review is asked to give, and what a coach is: the shape, so that nothing is guessed.
+verdictFormat :: Array Criterion -> String
+verdictFormat pinned = joinWith "\n"
+  [ "Your final answer is ONE JSON object, and nothing else:"
+  , "{\"verdict\":{\"score\":<0 to 10>,\"criteria\":[{\"id\":\"<id>\",\"met\":<true or false>,\"evidence\":\"<what you read that shows it>\"}],"
+      <> "\"findings\":[{\"id\":\"F1\",\"criterion\":\"<id>\",\"severity\":\"blocking|major|minor\",\"location\":\"<file:line>\",\"what\":\"<the defect>\"}]}}"
+  , "The criteria, each once, by these ids and no others: "
+      <> joinWith "; " (map (\c -> c.id <> " (" <> c.text <> ")") pinned)
+  , "A finding is about one of them, has an id of its own, a severity among blocking, major and minor, a location, and what is wrong."
+  , "The score agrees with the rest: 9 or 10 only with every criterion met and no blocking or major finding; below 9 only with a finding or a criterion not met."
+  ]
+
+coachFormat :: Verdict -> String
+coachFormat v = joinWith "\n"
+  [ "Your final answer is ONE JSON object, and nothing else:"
+  , "{\"coach\":[{\"finding\":\"<id of a finding>\",\"class\":\"<the defect class>\",\"locations\":[\"<file:line>\",\"<every other place of that class>\"],"
+      <> "\"correction\":\"<the smallest correction that covers the whole class>\"}]}"
+  , "One entry for every finding, by its id: "
+      <> joinWith ", " (map (\f -> f.id <> " (" <> f.severity <> ", " <> f.criterion <> ", " <> f.location <> ": " <> f.what <> ")") v.findings)
+  ]
+
+-- -- -- the recipe with the loop in it
+
+-- The recipe with its loop: where a check is followed by a review, the two are one step,
+-- the loop, named for the check. A recipe without that pair keeps its steps.
+withLoop :: Recipe -> Recipe
+withLoop r = r { steps = go r.steps }
+  where
+  go steps = case uncons steps of
+    Nothing -> []
+    Just { head: first, tail: rest } -> case uncons rest of
+      Just { head: second, tail: more }
+        | isCheck first.kind && isReview second.kind -> loop (checkNameOf first.kind) : go more
+      _ -> first : go rest
+
+  isCheck (Check _) = true
+  isCheck _ = false
+
+  isReview (Model Review _) = true
+  isReview _ = false
+
+  checkNameOf (Check n) = n
+  checkNameOf _ = ""
+
+  loop name = { name: "loop", title: "the bounded loop of build, verify, review and correct", kind: Loop name }
+
+-- -- -- the journal of the loop
+
+-- Where the loop stands.
+data Phase
+  = OpenRound Int -- the round is to be opened: the candidate is pinned, then the check runs
+  | VerifyRound -- the check of the round runs, once
+  | ReviewRound -- the candidate of the round is reviewed
+  | CoachRound -- below the bar: the coach compares every place of each class
+  | CorrectRound String -- a correction is made: the text is what it answers
+  | FinalChecks -- accepted: the final checks run once, on the candidate that was accepted
+  | Over String String -- the loop is over: verified | failed | blocked, and by which rule
+
+derive instance eqPhase :: Eq Phase
+
+-- The name of a phase, as a test shows it.
+instance showPhase :: Show Phase where
+  show (OpenRound r) = "(OpenRound " <> show r <> ")"
+  show VerifyRound = "VerifyRound"
+  show ReviewRound = "ReviewRound"
+  show CoachRound = "CoachRound"
+  show (CorrectRound why) = "(CorrectRound " <> show why <> ")"
+  show FinalChecks = "FinalChecks"
+  show (Over state rule) = "(Over " <> show state <> " " <> show rule <> ")"
+
+phaseName :: Phase -> String
+phaseName (OpenRound r) = "the opening of round " <> show r
+phaseName VerifyRound = "the check of the round"
+phaseName ReviewRound = "the verdict of the round"
+phaseName CoachRound = "the plan of the coach"
+phaseName (CorrectRound why) = "the correction (" <> why <> ")"
+phaseName FinalChecks = "the final checks"
+phaseName (Over _ _) = "nothing: the loop is over"
+
+type Event =
+  { seq :: Int
+  , at :: Number
+  , kind :: String -- round | verify | verdict | coach | corrected | final | over
+  , round :: Int
+  , request :: String
+  , exitCode :: Int
+  , candidate :: String -- the tree of the worktree, as Git names it
+  , score :: Int
+  , blocking :: Int
+  , major :: Int
+  , minor :: Int
+  , unmet :: Int
+  , findings :: Array String
+  , state :: String
+  , rule :: String
+  , why :: String
+  }
+
+type Loop =
+  { round :: Int
+  , phase :: Phase
+  , scores :: Array Int -- the score of every round that was reviewed, in order
+  , verifyFails :: Int -- the checks that failed in a row
+  , candidate :: String -- the candidate the round pinned
+  , seqOf :: Int
+  }
+
+emptyLoop :: Loop
+emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, candidate: "", seqOf: -1 }
+
+blankEvent :: Event
+blankEvent =
+  { seq: 0
+  , at: 0.0
+  , kind: ""
+  , round: 0
+  , request: ""
+  , exitCode: 0
+  , candidate: ""
+  , score: 0
+  , blocking: 0
+  , major: 0
+  , minor: 0
+  , unmet: 0
+  , findings: []
+  , state: ""
+  , rule: ""
+  , why: ""
+  }
+
+-- The id of the request the phase waits for, as the ledger of the run knows it ("" when
+-- the phase waits for none: an opening, or the end).
+requestId :: Loop -> String
+requestId l = case l.phase of
+  VerifyRound -> "verify." <> show l.round
+  ReviewRound -> "review." <> show l.round
+  CoachRound -> "coach." <> show l.round
+  CorrectRound _ -> "correct." <> show l.round
+  FinalChecks -> "final.1"
+  _ -> ""
+
+encodeEvent :: Event -> String
+encodeEvent e = compact
+  ( enc
+      [ { k: "v", v: jInt 1 }
+      , { k: "seq", v: jInt e.seq }
+      , { k: "at", v: jNum e.at }
+      , { k: "kind", v: jStr e.kind }
+      , { k: "round", v: jInt e.round }
+      , { k: "request", v: jStr e.request }
+      , { k: "exitCode", v: jInt e.exitCode }
+      , { k: "candidate", v: jStr e.candidate }
+      , { k: "score", v: jInt e.score }
+      , { k: "blocking", v: jInt e.blocking }
+      , { k: "major", v: jInt e.major }
+      , { k: "minor", v: jInt e.minor }
+      , { k: "unmet", v: jInt e.unmet }
+      , { k: "findings", v: jArr (map jStr e.findings) }
+      , { k: "state", v: jStr e.state }
+      , { k: "rule", v: jStr e.rule }
+      , { k: "why", v: jStr e.why }
+      ]
+  ) <> "\n"
+
+decodeEvent :: String -> Either String Event
+decodeEvent text = do
+  o <- parse text >>= decObj "not an event of the loop"
+  v <- decInt "v" o
+  _ <- if v == 1 then Right unit else Left ("an event of the loop of version " <> show v <> ": this runner reads version 1")
+  seq <- decInt "seq" o
+  at <- decNum "at" o
+  kind <- decStr "kind" o
+  _ <- if elem kind [ "round", "verify", "verdict", "coach", "corrected", "final", "over" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
+  round <- decInt "round" o
+  request <- decStr "request" o
+  exitCode <- decInt "exitCode" o
+  candidate <- decStr "candidate" o
+  score <- decInt "score" o
+  blocking <- decInt "blocking" o
+  major <- decInt "major" o
+  minor <- decInt "minor" o
+  unmet <- decInt "unmet" o
+  findings <- decArrStr "findings" o
+  state <- decStr "state" o
+  rule <- decStr "rule" o
+  why <- decStr "why" o
+  pure { seq, at, kind, round, request, exitCode, candidate, score, blocking, major, minor, unmet, findings, state, rule, why }
+
+-- One event more. The numbers follow each other, and an event that the phase does not
+-- wait for refuses the journal: a loop is never guessed on.
+step :: Loop -> Event -> Either String Loop
+step l e = do
+  _ <- if e.seq == l.seqOf + 1 then Right unit else Left ("event " <> show e.seq <> " does not follow " <> show l.seqOf)
+  next (l { seqOf = e.seq })
+  where
+  unexpected wanted = Left ("event " <> show e.seq <> " (" <> e.kind <> ") where the loop waited for " <> wanted)
+
+  next l' = case l'.phase, e.kind of
+    OpenRound r, "round" ->
+      if e.round /= r then unexpected (phaseName l'.phase)
+      else if e.candidate == "" then Left ("event " <> show e.seq <> ": a round pins a candidate")
+      -- An unchanged candidate does not enter another round: nothing was corrected.
+      else if l'.round > 0 && e.candidate == l'.candidate then Right l' { round = r, candidate = e.candidate, phase = Over "blocked" "candidate-unchanged" }
+      else Right l' { round = r, candidate = e.candidate, phase = VerifyRound }
+    VerifyRound, "verify" ->
+      if e.exitCode == 0 then Right l' { phase = ReviewRound, verifyFails = 0 }
+      else if l'.verifyFails + 1 >= 2 then Right l' { phase = Over "blocked" "verify-failed-twice", verifyFails = l'.verifyFails + 1 }
+      else Right l' { phase = CorrectRound "verify-failed", verifyFails = l'.verifyFails + 1 }
+    ReviewRound, "verdict" -> do
+      _ <- if e.score >= 0 && e.score <= 10 then Right unit else Left ("event " <> show e.seq <> ": a score out of scale")
+      let
+        scores = l'.scores <> [ e.score ]
+
+        -- The same score three rounds in a row, below the bar: the grade is stalled.
+        stalled = length scores >= 3 && all (\s -> s == e.score) (drop (length scores - 3) scores)
+      if e.score >= bar then Right l' { phase = FinalChecks, scores = scores }
+      else if stalled then Right l' { phase = Over "blocked" "grade-stalled", scores = scores }
+      else if l'.round >= maxRounds then Right l' { phase = Over "blocked" "rounds-exhausted", scores = scores }
+      else Right l' { phase = CoachRound, scores = scores }
+    CoachRound, "coach" -> Right l' { phase = CorrectRound "below-the-bar" }
+    CorrectRound _, "corrected" -> Right l' { phase = OpenRound (l'.round + 1) }
+    FinalChecks, "final" ->
+      if e.exitCode == 0 then Right l' { phase = Over "verified" "verified" }
+      else Right l' { phase = Over "failed" "final-checks-failed" }
+    _, "over" ->
+      -- What the driver found and could not write as any other event: an answer that is
+      -- not a verdict, a candidate that changed, a job that failed.
+      if isOver l'.phase then Left ("event " <> show e.seq <> ": the loop is over already")
+      else if elem e.state [ "verified", "failed", "blocked" ] && e.rule /= "" then Right l' { phase = Over e.state e.rule }
+      else Left ("event " <> show e.seq <> ": an end names its state and its rule")
+    _, k -> unexpected (phaseName l'.phase <> " (got " <> k <> ")")
+
+  isOver (Over _ _) = true
+  isOver _ = false
+
+-- The journal, folded.
+foldEvents :: Array Event -> Either String Loop
+foldEvents events = foldl (\acc e -> acc >>= \l -> step l e) (Right emptyLoop) events
+
+-- What a rule that ended the loop says, for a reader.
+ruleSaid :: String -> String
+ruleSaid rule = case rule of
+  "verified" -> "the candidate was accepted and the final checks passed on it"
+  "final-checks-failed" -> "the final checks failed on the candidate that was accepted"
+  "verify-failed-twice" -> "the check failed twice in a row: a correction did not make it pass"
+  "grade-stalled" -> "the same score three rounds in a row, below the bar"
+  "rounds-exhausted" -> "ten rounds without acceptance"
+  "verdict-invalid" -> "the answer of the review is not a verdict that stands"
+  "coach-invalid" -> "the answer of the coach is not a plan that covers the findings"
+  "candidate-unchanged" -> "the correction changed nothing: the candidate of this round is the candidate of the round before"
+  "candidate-changed" -> "the worktree changed under the loop: what was verified or accepted is not what is there"
+  _ -> "a request of the loop did not end well"
