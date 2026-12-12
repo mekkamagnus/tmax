@@ -1,0 +1,194 @@
+-- Test.ADW.Flow — the rules of the workflows (RFC-056, checkpoint 6), on records written
+-- here: the recipes, what the scope of a flow refuses, the record of a flow to and from
+-- its text, where a run stands in its recipe, and what the prompt of a step passes on and
+-- never asks. The commands, with a worktree and the stand-in of a provider, are
+-- test/unit/adw-flow.test.ts.
+module Test.ADW.Flow (cases) where
+
+import Prelude
+
+import Data.Array ((!!), all, filter, length, nub, take, uncons)
+import Data.Either (Either(..))
+import Data.Maybe (Maybe(..))
+import Data.String (contains, replace) as Str
+import Data.String.Pattern (Pattern(..), Replacement(..))
+import Effect (Effect)
+import Effect.Exception (throwException, error)
+
+import ADW.Flow (Check, Flow, Recipe, StepKind(..), attemptCap, checkNames, decodeFlow, encodeFlow, flowOf, plan, promptText, recipes, recipeOf)
+import ADW.Route (Role(..))
+import ADW.Task.Ledger (Line, blank, foldLines, unknownCredits, unknownTokens)
+import ADW.Workspace (checkStage)
+import Test.Support (Case, describe, expectEq, expectTrue, it)
+
+base :: String
+base = "0123456789abcdef0123456789abcdef01234567"
+
+verifyCheck :: Check
+verifyCheck = { name: "verify", argv: [ "bun", "test", "a.test.ts" ] }
+
+given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String }
+given =
+  { recipe: "bugfix"
+  , request: "the count is one short"
+  , spec: ""
+  , issues: [ "402" ]
+  , checks: [ verifyCheck ]
+  , base
+  , by: "coordinator"
+  , route: "glm-auto"
+  , codex: "codex"
+  , glm: "claude"
+  }
+
+-- Whether a refusal says a part of what it should.
+refused :: Either String Flow -> String -> Boolean
+refused (Left why) part = Str.contains (Pattern part) why
+refused (Right _) _ = false
+
+has :: String -> String -> Boolean
+has part text = Str.contains (Pattern part) text
+
+-- The task is opened with no token allowance.
+opened :: Array Line
+opened = [ blank { seq = 0, kind = "task-opened", calls = 12, timeMs = 100000, tokens = unknownTokens } ]
+
+-- A reservation of one call, a delegation.
+reserved :: Int -> String -> Line
+reserved seq request = blank { seq = seq, kind = "reserved", request = request, rkind = "delegate", calls = 1, timeMs = 100, tokens = unknownTokens }
+
+settled :: Int -> String -> Int -> Line
+settled seq request exit = blank { seq = seq, kind = "settled", request = request, exitCode = exit, timeMs = 50, tokens = unknownTokens, credits = unknownCredits }
+
+-- A refusal of a request.
+denied :: Int -> String -> Line
+denied seq request = blank { seq = seq, kind = "denied", request = request, rule = "duplicate-assignment", reason = "x" }
+
+-- The steps of a recipe as the plan sees them, for the task folded from the records.
+-- Records that cannot stand fail the test.
+states :: Recipe -> Array Line -> Effect (Array { name :: String, state :: String, attempts :: Int, request :: String })
+states r records = case foldLines (opened <> records) of
+  Right t -> pure (map (\s -> { name: s.name, state: s.state, attempts: s.attempts, request: s.request }) (plan r t).steps)
+  Left why -> throwException (error ("the records cannot stand: " <> why))
+
+-- The request of the first step that did not end well ("" when every step did).
+currentRequest :: Array { name :: String, state :: String, attempts :: Int, request :: String } -> String
+currentRequest seen = case uncons (filter (\s -> s.state /= "ok") seen) of
+  Just { head } -> head.request
+  Nothing -> ""
+
+framing :: { workspace :: String, run :: String, worktree :: String, branch :: String }
+framing = { workspace: "0f0e0d0c", run: "aaaaaaaa", worktree: "/private/src.adw-aaaaaaaa", branch: "adw/0f0e0d0c-aaaaaaaa" }
+
+cases :: Array Case
+cases =
+  describe "the workflows: the recipes"
+    [ it "eight recipes, each named once; every step is a stage of a run, named once in its recipe; every check is named once" do
+        expectEq "eight" 8 (length recipes)
+        expectTrue "named once" (length (nub (map (_.name) recipes)) == length recipes)
+        expectTrue "every step is a stage, named once in its recipe"
+          ( all
+              (\r -> length (nub (map (_.name) r.steps)) == length r.steps && all (\s -> checkStage s.name == Right unit) r.steps)
+              recipes
+          )
+        expectTrue "every check is one of the recipe, once" (all (\r -> length (nub (checkNames r)) == length (checkNames r)) recipes)
+    , it "a recipe nobody knows is refused, and the eight are named in the refusal" do
+        expectTrue "refused" (case recipeOf "nope" of
+          Left why -> has "research, rfc, planning, implement, bugfix, patch, docs, delivery" why
+          Right _ -> false)
+    ]
+  <> describe "the workflows: the scope of a flow"
+    [ it "what a start is held to: every check has its command, the route is one the job knows, the executables are named" do
+        expectTrue "the scope stands" (not (refused (flowOf given) ""))
+        expectTrue "a check without its command" (refused (flowOf given { checks = [] }) "the check `verify`")
+        expectTrue "a command for a check the recipe has not" (refused (flowOf given { checks = [ verifyCheck, { name: "docs", argv: [ "true" ] } ] }) "has no such check")
+        expectTrue "a route the job does not know" (refused (flowOf given { route = "cheapest" }) "codex-first, glm-auto")
+        expectTrue "an issue that is not a number" (refused (flowOf given { issues = [ "four" ] }) "--issue is a number")
+        expectTrue "no request" (refused (flowOf given { request = "  " }) "no --input")
+        expectTrue "a base that is not a commit" (refused (flowOf given { base = "HEAD" }) "not the full id")
+    , it "an executable given by a relative path is refused: a job runs in the worktree, where it would not be found" do
+        expectTrue "relative" (refused (flowOf given { glm = "fixtures/flow/fake-model" }) "an absolute path")
+        expectTrue "a name of the PATH" (not (refused (flowOf given { glm = "claude" }) ""))
+        expectTrue "an absolute path" (not (refused (flowOf given { glm = "/usr/local/bin/claude" }) ""))
+    , it "the record of a flow, to and from its text; a record that cannot be read refuses the flow" do
+        case flowOf given of
+          Left why -> throwException (error ("refused: " <> why))
+          Right fl -> do
+            case decodeFlow (encodeFlow fl) of
+              Right back -> expectEq "the same flow" fl back
+              Left why -> throwException (error ("not read back: " <> why))
+            expectTrue "not a record" (refused (decodeFlow "not json") "")
+            expectTrue "another version"
+              (refused (decodeFlow (Str.replace (Pattern "\"v\": 1") (Replacement "\"v\": 2") (encodeFlow fl))) "version 2")
+            expectTrue "a record whose route is not one the job knows"
+              (refused (decodeFlow (Str.replace (Pattern "\"route\": \"glm-auto\"") (Replacement "\"route\": \"\"") (encodeFlow fl))) "--route is one of")
+            expectTrue "a record without its executables"
+              (refused (decodeFlow (Str.replace (Pattern "\"glm\": \"claude\"") (Replacement "\"glm\": \"\"") (encodeFlow fl))) "no executable")
+    ]
+  <> describe "the workflows: where a run stands"
+    [ it "nothing done: every step is pending, and the first is the current one" do
+        bugfix <- recipeOf' "bugfix"
+        seen <- states bugfix []
+        expectEq "pending" [ "pending", "pending", "pending", "pending" ] (map (_.state) seen)
+        expectEq "no request yet" [ "", "", "", "" ] (map (_.request) seen)
+    , it "what ended well is behind the run; the first step that did not is where it stands, and the rest is not begun" do
+        bugfix <- recipeOf' "bugfix"
+        let
+          records = [ reserved 1 "research.1", settled 2 "research.1" 0, reserved 3 "fix.1", settled 4 "fix.1" 0, reserved 5 "verify.1", settled 6 "verify.1" 1 ]
+        seen <- states bugfix records
+        expectEq "ok, ok, failed, pending" [ "ok", "ok", "failed", "pending" ] (map (_.state) seen)
+        expectEq "the tries and the requests" [ "1 research.1", "1 fix.1", "1 verify.1", "0 " ] (map (\s -> show s.attempts <> " " <> s.request) seen)
+        expectEq "the run stands at the check, by the request that failed" "verify.1" (currentRequest seen)
+    , it "an open reservation is open (it is looked up, never launched again); a refusal is denied; the tries are counted and the last one said" do
+        patch <- recipeOf' "patch"
+        isOpen <- states patch [ reserved 1 "patch.1" ]
+        expectEq "open, and the two steps after it not begun" [ "open", "pending", "pending" ] (map (_.state) isOpen)
+        isDenied <- states patch [ denied 1 "patch.1" ]
+        expectEq "denied, and the two steps after it not begun" [ "denied", "pending", "pending" ] (map (_.state) isDenied)
+        twice <- states patch [ reserved 1 "patch.1", settled 2 "patch.1" 1, reserved 3 "patch.2", settled 4 "patch.2" 2 ]
+        expectEq "two tries, the last one said, failed" [ "2 patch.2 failed" ]
+          (map (\s -> show s.attempts <> " " <> s.request <> " " <> s.state) (take 1 twice))
+        expectEq "the run stands at the step tried twice" "patch.2" (currentRequest twice)
+        expectEq "a step is tried at most three times in a run" 3 attemptCap
+    ]
+  <> describe "the workflows: the prompt of a step"
+    [ it "what came before is passed on by the path of its answer; the request and the issue are in it; a build is asked to commit nothing" do
+        bugfix <- recipeOf' "bugfix"
+        fl <- flowOf' "bugfix"
+        research <- stepAt bugfix 0
+        fix <- stepAt bugfix 1
+        let
+          before = [ { step: "research", attempt: 1, answer: "/private/run/stages/research/attempt-001/private/answer.md" } ]
+
+          prompt1 = promptText framing fl bugfix research 1 []
+
+          prompt2 = promptText framing fl bugfix fix 2 before
+        expectTrue "the first step is told nothing came before" (has "Nothing: this is the first step." prompt1)
+        expectTrue "the answer of the research, by its path"
+          (has "`research` (attempt 1) ended well. Its answer, for you alone: `/private/run/stages/research/attempt-001/private/answer.md`" prompt2)
+        expectTrue "the work" (has "the count is one short" prompt2)
+        expectTrue "the issue" (has "The issue: 402." prompt2)
+        expectTrue "the worktree and the branch" (has "checkout `/private/src.adw-aaaaaaaa` (branch `adw/0f0e0d0c-aaaaaaaa`" prompt2)
+        expectTrue "a build commits nothing, and no instruction asks it to" (has "Change the checkout and commit nothing" prompt2 && not (has "Commit the work" prompt2) && not (has "Commit it" prompt2))
+        expectTrue "the attempt is in the prompt, so no two tries ask the same thing" (has "attempt 2 of 3" prompt2 && not (has "attempt 2 of 3" prompt1))
+    , it "a review is asked to change nothing" do
+        bugfix <- recipeOf' "bugfix"
+        fl <- flowOf' "bugfix"
+        review <- stepAt bugfix 3
+        expectTrue "change nothing" (has "Change nothing: not a file, not a commit" (promptText framing fl bugfix review 1 []))
+        expectTrue "a review reads only" (case review.kind of
+          Model Review _ -> true
+          _ -> false)
+    ]
+  where
+  recipeOf' name = case recipeOf name of
+    Right r -> pure r
+    Left why -> throwException (error why)
+
+  flowOf' name = case flowOf given { recipe = name } of
+    Right fl -> pure fl
+    Left why -> throwException (error ("refused: " <> why))
+
+  stepAt r i = case r.steps !! i of
+    Just s -> pure s
+    Nothing -> throwException (error ("no step " <> show i))

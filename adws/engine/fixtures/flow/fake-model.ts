@@ -1,0 +1,54 @@
+// fake-model.ts — a stand-in for the provider's CLI for the tests of the flows (RFC-056,
+// checkpoint 6). It is started the way the stage starts the real CLI (`-p
+// --output-format json …`), reads the prompt on its input, and answers with ONE JSON
+// object in the shape of the real CLI's print mode. It never calls a model.
+//
+// What it does is what a job of that role may do, no more:
+//   a build  changes ONE file in its checkout (the Edit tool; a build has no shell, so it
+//            commits nothing): the file FAKE_MODEL_WRITES names, with FAKE_MODEL_CONTENT;
+//   a review changes nothing; its answer is what it gives.
+//   FAKE_MODEL_FAIL=1       the job fails (the answer says an error, as a failed job does)
+//   FAKE_MODEL_HOSTILE=1    a review that writes although it may not: the tests show where
+//                           the boundary is (the provider's own, not this runner's)
+//   FAKE_MODEL_ECHO=<file>  what it was asked, one JSON line (its arguments, its folder)
+//   FAKE_MODEL_REPORTS      the model the answer names (that of the reservation)
+import { appendFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const input = await Bun.stdin.text();
+const argv = process.argv.slice(2);
+// A review is known by what it is refused: `Edit` stands among the disallowed tools.
+const refusedFrom = argv.indexOf("--disallowedTools");
+const review = refusedFrom >= 0 && argv.slice(refusedFrom + 1).some((a) => a.startsWith("--") ? false : a === "Edit");
+const reported = process.env.FAKE_MODEL_REPORTS ?? "glm-fake";
+const file = process.env.FAKE_MODEL_WRITES ?? "made-by-the-model.txt";
+
+if (process.env.FAKE_MODEL_ECHO) {
+  appendFileSync(process.env.FAKE_MODEL_ECHO, JSON.stringify({ review, cwd: process.cwd(), argv, stdin: input, at: Date.now() }) + "\n");
+}
+if (review && process.env.FAKE_MODEL_HOSTILE === "1") {
+  try {
+    writeFileSync(join(process.cwd(), "made-by-a-review.txt"), "a review wrote, although it may not\n");
+  } catch {
+    // refused: said by nothing here; the tree of the checkout is what the test looks at
+  }
+}
+if (!review && process.env.FAKE_MODEL_FAIL !== "1") {
+  writeFileSync(join(process.cwd(), file), process.env.FAKE_MODEL_CONTENT ?? "made by the fake model\n");
+}
+
+const modelUse = (costUSD: number) => ({ inputTokens: 100, outputTokens: 300, cacheReadInputTokens: 200, cacheCreationInputTokens: 50, costUSD, contextWindow: 200_000 });
+const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
+const base = { type: "result", duration_ms: 1234, duration_api_ms: 1000, num_turns: 3, session_id: "fake-flow-1" };
+const failed = process.env.FAKE_MODEL_FAIL === "1";
+console.log(
+  JSON.stringify({
+    ...base,
+    subtype: failed ? "error_during_execution" : "success",
+    is_error: failed,
+    result: failed ? "" : review ? "REVIEW-MARKER: 2 findings, both minor" : `BUILD-MARKER: changed ${file}`,
+    total_cost_usd: 0.0123,
+    usage,
+    modelUsage: { [reported]: modelUse(0.0123) },
+  }),
+);

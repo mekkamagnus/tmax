@@ -1,0 +1,4 @@
+#!/bin/sh
+# fake-model — the executable the tests of the flows give as their provider (`--glm
+# <this file>`): one file, no argument, that stands in for the CLI. It calls no model.
+exec bun "$(dirname "$0")/fake-model.ts" "$@"

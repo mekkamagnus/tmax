@@ -1,0 +1,422 @@
+-- ADW.Flow — the recipes a run is made of, and where a run stands in its recipe
+-- (RFC-056, checkpoint 6). Pure.
+--
+-- A recipe is an ordered list of typed steps. A step is a job of a model (its role, and
+-- what it asks) or a check: a controlled command the operator gives, run by the task
+-- controls with a real receipt. Every step is one request of the ledger of the run, named
+-- `<step>.<attempt>`: nothing is dispatched twice in a run (the ledger knows a request it
+-- reserved), and a retry is the next attempt of the step, never a second launch.
+--
+-- What is stored, and what is computed:
+--   agents/<workspace>/runs/<run>/flow.json      the recipe, the scope (the request, the
+--                                                spec, the issue numbers), the commands of
+--                                                the checks, the base commit: written once
+--   the ledger of the run                          every reservation and settlement
+--   the plan (which step is current, how it ended) is COMPUTED from the ledger, always
+module ADW.Flow
+  ( StepKind(..)
+  , Step
+  , Recipe
+  , Check
+  , Flow
+  , Framing
+  , StepState
+  , Plan
+  , attemptCap
+  , recipes
+  , recipeOf
+  , checkNames
+  , scopeOf
+  , flowOf
+  , knownChecks
+  , encodeFlow
+  , decodeFlow
+  , plan
+  , promptText
+  ) where
+
+import Prelude
+
+import Data.Argonaut.Core (toArray, toObject)
+import Data.Array (all, elem, filter, find, last, length)
+import Data.Either (Either(..), note)
+import Data.Foldable (traverse_)
+import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String (contains, drop, length, startsWith, take) as Str
+import Data.String.Common (joinWith, split, trim)
+import Data.String.Pattern (Pattern(..))
+import Data.Traversable (traverse)
+import Foreign.Object (lookup)
+
+import ADW.Json (decArrStr, decInt, decObj, decStr, enc, jArr, jInt, jStr, parse, stringify)
+import ADW.Route (Role(..), routeOf)
+import ADW.Task.Ledger (Task)
+import ADW.Workspace (isHexOf)
+
+-- -- -- the steps of a recipe
+
+data StepKind
+  = Model Role String -- a job of a model: its role (build writes, review reads), and what the step asks
+  | Check String -- a controlled command the operator gives for the name (`--check-<name> "<argv>"`)
+
+type Step =
+  { name :: String -- the stage of the run the step is an attempt of, and the first part of its request ids
+  , title :: String
+  , kind :: StepKind
+  }
+
+type Recipe =
+  { name :: String
+  , said :: String -- what the end of the recipe is, and what it is not
+  , steps :: Array Step
+  }
+
+-- A check the operator gives: its name (the step it belongs to) and its words. There is
+-- no shell: the words are the command.
+type Check =
+  { name :: String
+  , argv :: Array String
+  }
+
+type Flow =
+  { recipe :: String
+  , request :: String -- what the work is
+  , spec :: String -- the path of the specification in the repository ("" when none)
+  , issues :: Array String
+  , checks :: Array Check
+  , base :: String -- the full id of the commit the worktree of the run starts from
+  , by :: String
+  , route :: String -- where a job of a model goes (codex-first | glm-auto): a decision of the operator, kept for every try
+  , codex :: String -- the executable that is Codex: what the run was started with, so that no try of a job gets another one
+  , glm :: String -- the executable that is the Claude CLI for GLM: the same
+  }
+
+-- What a prompt of a step needs to know of where the run works.
+type Framing =
+  { workspace :: String
+  , run :: String
+  , worktree :: String
+  , branch :: String
+  }
+
+-- -- -- the recipes
+
+-- A step of a model that writes (its documents are stamped by the job, as every build).
+-- No instruction asks a step to commit, or to run what needs a shell: a build of GLM has
+-- none (its tools are read, edit, search), and the commit is the operator's.
+build :: String -> String -> String -> Step
+build name title asks = { name, title, kind: Model Build asks }
+
+-- A step of a model that reads only: its answer is what it gives.
+read :: String -> String -> String -> Step
+read name title asks = { name, title, kind: Model Review asks }
+
+-- A controlled command of the operator.
+check :: String -> String -> Step
+check name title = { name, title, kind: Check name }
+
+researchStep :: Step
+researchStep = read "research" "answer the question from what the repository holds"
+  "Answer the request from the code, the tests and the documents of this checkout. Read narrowly: the files, the symbols and the tests that the request names, then what they call. Do not change anything. Your final answer states what is there, what is missing, and the files a change would touch, each with its path."
+
+reviewStep :: Step
+reviewStep = read "review" "review what the run changed"
+  "Review the changes of this run: `git log` and `git diff` from the commit the worktree started at. Read what each changed behaviour depends on: who writes it, who reads it, where it is created and where it ends. Do not change anything. Your final answer is a list of findings, each with the file and line, what is wrong, and why; and a line saying what you did not look at."
+
+verifyTitle :: String
+verifyTitle = "the checks the operator named"
+
+recipes :: Array Recipe
+recipes =
+  [ { name: "research", said: "researched: an answer, and no change", steps: [ researchStep ] }
+  , { name: "rfc"
+    , said: "drafted: an RFC in the worktree, and nothing approved"
+    , steps:
+        [ researchStep
+        , build "rfc" "write the RFC" "Write the RFC of the request under `docs/rfcs/`, in the form of the RFCs that are there, with the next free number. Add its row to `docs/rfcs/index.md`."
+        , check "rfc-check" "the checks of the RFC the operator named"
+        ]
+    }
+  , { name: "planning"
+    , said: "planned: a specification, and nothing built or verified"
+    , steps:
+        [ build "spec" "write the specification" "Write the specification the request asks for under `docs/specs/`, in the form of the specifications that are there, with the next free number: the goal, the criteria a build is held to, and what is out of scope."
+        , reviewStep
+        ]
+    }
+  , { name: "implement"
+    , said: "built, checked and reviewed: not graded, and not landed"
+    , steps:
+        [ build "build" "implement the specification" "Implement the specification in the worktree, in the style of the code around it. Add the tests the specification asks for, and run them if your tools let you."
+        , check "verify" verifyTitle
+        , reviewStep
+        ]
+    }
+  , { name: "bugfix"
+    , said: "fixed, checked and reviewed: not graded, and not landed"
+    , steps:
+        [ researchStep
+        , build "fix" "fix what the research found" "Fix the cause the research found, in the smallest change that holds. Add a test that fails without the fix, and run it if your tools let you."
+        , check "verify" verifyTitle
+        , reviewStep
+        ]
+    }
+  , { name: "patch"
+    , said: "patched, checked and reviewed: not graded, and not landed"
+    , steps:
+        [ build "patch" "make the change the request names" "Make the change the request names, in the smallest way that holds, in the style of the code around it. Add or change the tests it needs, and run them if your tools let you."
+        , check "verify" verifyTitle
+        , reviewStep
+        ]
+    }
+  , { name: "docs"
+    , said: "documented and checked: not reviewed for what it says"
+    , steps:
+        [ build "docs" "write the documentation" "Write or change the documents the request names, in the form of the documents that are there, and the indexes that list them. Change nothing outside them."
+        , check "docs-check" "the checks of the documentation the operator named"
+        ]
+    }
+  , { name: "delivery"
+    , said: "taken from the research to the review: not graded, and not landed"
+    , steps:
+        [ researchStep
+        , build "rfc" "write the RFC" "Write the RFC of the request under `docs/rfcs/`, in the form of the RFCs that are there, with the next free number. Add its row to `docs/rfcs/index.md`."
+        , check "rfc-check" "the checks of the RFC the operator named"
+        , build "spec" "write the specification" "Write the specification of the RFC under `docs/specs/`, in the form of the specifications that are there, with the next free number."
+        , build "build" "implement the specification" "Implement the specification in the worktree, in the style of the code around it. Add the tests the specification asks for, and run them if your tools let you."
+        , check "verify" verifyTitle
+        , reviewStep
+        ]
+    }
+]
+
+recipeOf :: String -> Either String Recipe
+recipeOf name = case find (\r -> r.name == name) recipes of
+  Just r -> Right r
+  Nothing -> Left ("--recipe is one of " <> joinWith ", " (map (_.name) recipes) <> " (not `" <> name <> "`)")
+
+-- The names of the checks a recipe has, in the order of its steps.
+checkNames :: Recipe -> Array String
+checkNames r = map only (filter (\s -> isCheck s.kind) r.steps)
+  where
+  isCheck (Check _) = true
+  isCheck _ = false
+
+  only s = case s.kind of
+    Check n -> n
+    _ -> ""
+
+-- -- -- the flow of a run, checked, to and from its file
+
+-- An issue number: digits, with or without a leading `#`.
+isIssue :: String -> Boolean
+isIssue text =
+  let
+    body = if Str.take 1 text == "#" then Str.drop 1 text else text
+  in
+    Str.length body > 0 && all (\c -> elem c allowed) (split (Pattern "") body)
+  where
+  allowed = split (Pattern "") "0123456789"
+
+-- The scope of a flow from what was given on the command line, as a preview checks it:
+-- the recipe is known, the request is said, the issues are numbers, a command given
+-- belongs to a check of the recipe (a command nobody asked for is not kept), the base is
+-- the full id of a commit, and the route is one the job knows.
+scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String } -> Either String Flow
+scopeOf given = do
+  _ <- recipeOf given.recipe
+  _ <- if trim given.request == "" then Left "no --input <text>: what the work is" else Right unit
+  _ <- if isHexOf 40 given.base then Right unit else Left ("the base is not the full id of a commit: `" <> given.base <> "`")
+  _ <- knownChecks given.recipe given.checks
+  _ <- traverse
+    (\i ->
+      if isIssue i then Right unit
+      else Left ("--issue is a number, with or without `#` (not `" <> i <> "`)")
+    )
+    given.issues
+  pure
+    { recipe: given.recipe
+    , request: trim given.request
+    , spec: given.spec
+    , issues: given.issues
+    , checks: given.checks
+    , base: given.base
+    , by: given.by
+    , route: given.route
+    , codex: given.codex
+    , glm: given.glm
+    }
+-- A command given belongs to a check of the recipe: a command nobody asked for is refused.
+knownChecks :: String -> Array Check -> Either String Unit
+knownChecks recipe cs = case recipeOf recipe of
+  Left _ -> Right unit -- said by the recipe itself
+  Right r -> traverse_ (one r) cs
+  where
+  one r c =
+    if elem c.name (checkNames r) then Right unit
+    else Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
+
+-- The record of a flow a run is started with: its scope, and every check of the recipe
+-- with its command.
+flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String } -> Either String Flow
+flowOf given = do
+  fl <- scopeOf given
+  r <- recipeOf fl.recipe
+  _ <- routeOf given.route
+  _ <- if given.codex /= "" && given.glm /= "" then Right unit else Left "no executable was named for a job of a model"
+  _ <- absolute "codex" given.codex
+  _ <- absolute "glm" given.glm
+  _ <- traverse (hasCommand r) (checkNames r)
+  pure fl
+  where
+  -- A job runs in the worktree of its run: an executable given by a relative path would be
+  -- looked for there. It is a name of the PATH, or an absolute path.
+  absolute name exe =
+    if Str.contains (Pattern "/") exe && not (Str.startsWith (Pattern "/") exe) then
+      Left ("--" <> name <> " is a name of the PATH, or an absolute path (not `" <> exe <> "`): a job runs in the worktree of its run")
+    else Right unit
+
+  hasCommand r name = case find (\c -> c.name == name && length c.argv > 0) given.checks of
+    Just _ -> Right unit
+    Nothing -> Left ("the recipe `" <> r.name <> "` has the check `" <> name <> "`: give its command (--check-" <> name <> " \"<command>\")")
+
+encodeFlow :: Flow -> String
+encodeFlow fl = stringify
+  ( enc
+      [ { k: "v", v: jInt 1 }
+      , { k: "recipe", v: jStr fl.recipe }
+      , { k: "request", v: jStr fl.request }
+      , { k: "spec", v: jStr fl.spec }
+      , { k: "issues", v: jArr (map jStr fl.issues) }
+      , { k: "checks", v: jArr (map (\c -> enc [ { k: "name", v: jStr c.name }, { k: "argv", v: jArr (map jStr c.argv) } ]) fl.checks) }
+      , { k: "base", v: jStr fl.base }
+      , { k: "by", v: jStr fl.by }
+      , { k: "route", v: jStr fl.route }
+      , { k: "codex", v: jStr fl.codex }
+      , { k: "glm", v: jStr fl.glm }
+      ]
+  ) <> "\n"
+
+-- A record that cannot be read refuses the flow whole: nothing of a run is guessed.
+decodeFlow :: String -> Either String Flow
+decodeFlow text = do
+  o <- parse text >>= decObj "the flow of the run"
+  v <- decInt "v" o
+  _ <- if v == 1 then Right unit else Left ("the flow of the run is of version " <> show v <> ": this runner reads version 1")
+  recipe <- decStr "recipe" o
+  request <- decStr "request" o
+  spec <- decStr "spec" o
+  issues <- decArrStr "issues" o
+  checks <- do
+    js <- note "field `checks`: missing, or not an array" (lookup "checks" o >>= toArray)
+    traverse oneCheck js
+  base <- decStr "base" o
+  by <- decStr "by" o
+  route <- decStr "route" o
+  codex <- decStr "codex" o
+  glm <- decStr "glm" o
+  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm }
+  where
+  oneCheck j = do
+    c <- toObject j # note "a check: not an object"
+    name <- decStr "name" c
+    argv <- decArrStr "argv" c
+    pure { name, argv }
+
+-- -- -- where a run stands in its recipe
+
+-- A step is tried at most this many times in one run. Then the run is blocked: the next
+-- try is a new run, which someone decides on.
+attemptCap :: Int
+attemptCap = 3
+
+type StepState =
+  { name :: String
+  , state :: String -- pending | open | ok | failed | denied
+  , attempts :: Int
+  , exitCode :: Int -- of the last attempt
+  , request :: String -- the id of the last attempt
+  }
+
+type Plan =
+  { steps :: Array StepState
+  , current :: Maybe StepState -- the first step that did not end well: where the run stands
+  }
+
+plan :: Recipe -> Task -> Plan
+plan r t = { steps, current: find (\s -> s.state /= "ok") steps }
+  where
+  steps = map one r.steps
+
+  one s =
+    let
+      mine = filter (\a -> Str.take (Str.length s.name + 1) a.request == s.name <> ".") t.attempts
+
+      lastA = last mine
+
+      state = case lastA of
+        Nothing -> "pending"
+        Just a ->
+          if a.state == "open" then "open"
+          else if a.state == "settled" && a.exitCode == 0 then "ok"
+          else if a.state == "settled" then "failed"
+          else "denied"
+    in
+      { name: s.name
+      , state
+      , attempts: length mine
+      , exitCode: fromMaybe 0 (map (_.exitCode) lastA)
+      , request: fromMaybe "" (map (_.request) lastA)
+      }
+
+-- -- -- the prompt of a step
+
+-- What came before a step: the answers of the steps of a model that ended well.
+type Before =
+  { step :: String
+  , attempt :: Int
+  , answer :: String -- the path of the answer, for the owner of the run alone
+  }
+
+promptText :: Framing -> Flow -> Recipe -> Step -> Int -> Array Before -> String
+promptText fr fl r s n before = joinWith "\n"
+  ( [ "# " <> r.name <> ": " <> s.title
+    , ""
+    , "You are one step of a workflow in the checkout `" <> fr.worktree <> "` (branch `" <> fr.branch <> "`, started from the commit `"
+        <> fl.base <> "`). Workspace `" <> fr.workspace <> "`, run `" <> fr.run <> "`, step `" <> s.name <> "`, attempt "
+        <> show n <> " of " <> show attemptCap <> "."
+    , ""
+    , "## The work"
+    , ""
+    , fl.request
+    ]
+      <> (if fl.spec == "" then [] else [ "", "The specification, in this checkout: `" <> fl.spec <> "`." ])
+      <> (if length fl.issues == 0 then [] else [ "", "The issue" <> (if length fl.issues == 1 then "" else "s") <> ": " <> joinWith ", " fl.issues <> "." ])
+      <> [ ""
+         , "## What this step asks"
+         , ""
+         , asks
+         ]
+      <> (if length before == 0 then [ "", "## What came before", "", "Nothing: this is the first step." ]
+          else
+            [ "", "## What came before", "" ]
+              <> map (\b -> "- `" <> b.step <> "` (attempt " <> show b.attempt <> ") ended well. Its answer, for you alone: `" <> b.answer <> "`. The checkout holds what it changed.")
+                before)
+      <> [ ""
+         , "## Rules"
+         , ""
+         , "- Work inside that checkout only. Touch no other folder, and push nothing."
+         , case s.kind of
+             -- A build has no shell: it changes the checkout and commits nothing. The commit
+             -- is the operator's, with the trailer of the workspace.
+             Model Build _ -> "- Change the checkout and commit nothing: your changes stay in the worktree, and the operator commits them (the last line of the message is `ADW-ID: " <> fr.workspace <> "`)."
+             Model Review _ -> "- Change nothing: not a file, not a commit. Your final answer is what this step gives."
+             Check _ -> "- Give your result as your final answer."
+         , "- Read narrowly first: what the request names, then what that calls. Read the whole repository only when you say why."
+         , "- Stop when the step is done, or when you cannot do it: say which, and why."
+         ]
+  )
+  where
+  asks = case s.kind of
+    Model _ text -> text
+    Check _ -> ""

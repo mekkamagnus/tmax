@@ -31,6 +31,7 @@ module ADW.Host
   , appendLine
   , writeAtomic
   , createExclusive
+  , writePrivateExclusive
   , spawnDetached
   , runLogged
   ) where
@@ -102,5 +103,9 @@ foreign import readText :: String -> Effect String
 foreign import appendLine :: String -> String -> Effect Unit
 foreign import writeAtomic :: String -> String -> Effect Unit
 foreign import createExclusive :: String -> String -> Effect Boolean
+
+-- Writes a file that is not there yet, for the owner alone from its creation (0600).
+-- False when the name is taken.
+foreign import writePrivateExclusive :: String -> String -> Effect Boolean
 foreign import spawnDetached :: String -> Array String -> String -> Effect Int
 foreign import runLogged :: String -> String -> Array String -> Effect Int
