@@ -44,6 +44,7 @@ import Data.String.Pattern (Pattern(..))
 import Effect (Effect)
 
 import ADW.Host (gitIn, pathExists, realPath)
+import ADW.Ledger (withLock)
 import ADW.Json (decInt, decObj, decStr, enc, jInt, jStr, parse, stringify)
 import ADW.Workspace (isHexOf)
 
@@ -132,6 +133,13 @@ rootOf root = do
 -- there yet. A folder that is there is never used: nothing is overwritten. The source must
 -- be the ROOT of a checkout (a repository, or a worktree of one): from a folder inside one,
 -- the worktree would be registered where the record does not look.
+--
+-- Two worktrees are not added to one repository at the same time. Under the load of two
+-- runs started at once from one source, the second `git worktree add` was seen to fail
+-- with exit code 128 (once in about seventy pairs), and it left behind the branch it had
+-- begun to make. The adding is done under a lock of the repository (the primitive of the
+-- ledgers, ADW.Ledger.withLock: a live holder is waited for, a dead one is taken over),
+-- and when git fails and the branch was not there before, that branch alone is removed.
 make :: Worktree -> Effect (Either String Worktree)
 make w = do
   there <- pathExists w.path
@@ -145,17 +153,44 @@ make w = do
       else add
   where
   add = do
-    r <- gitIn w.source [ "worktree", "add", "-q", "-b", w.branch, w.path, w.base ]
-    if r.code /= 0 then
-      pure
-        ( Left
-            ( "git could not add the worktree " <> w.path <> " on the branch " <> w.branch <> " at " <> w.base
-                <> " (exit code " <> show r.code <> "; the branch may be taken already)"
-            )
-        )
-    else do
-      real <- realPath w.path
-      pure (Right w { path = real })
+    beforeE <- gitIn w.source [ "rev-parse", "--verify", "--quiet", "refs/heads/" <> w.branch ]
+    commonE <- commonDir w.source
+    -- The lock lives in the directory Git keeps for the repository: it is written while
+    -- the worktree is added and removed after, like the other files Git writes there.
+    rE <- case commonE of
+      Right common ->
+        withLock (common <> "/adw-worktree-add.lock")
+          ((gitIn w.source [ "worktree", "add", "-q", "-b", w.branch, w.path, w.base ]) >>= \r -> pure (Right r))
+      Left _ -> (gitIn w.source [ "worktree", "add", "-q", "-b", w.branch, w.path, w.base ]) >>= \r -> pure (Right r)
+    case rE of
+      Left _ ->
+        pure
+          ( Left
+              ( "another command is adding a worktree to the repository of " <> w.source
+                  <> ": nothing was made. Start again in a moment."
+              )
+          )
+      Right r
+        | r.code /= 0 -> do
+            -- Git failed after it may have made the branch. The branch is this command's
+            -- own only if it was not there before: one that was there is never touched.
+            afterE <- gitIn w.source [ "rev-parse", "--verify", "--quiet", "refs/heads/" <> w.branch ]
+            let
+              begun = beforeE.code /= 0 && afterE.code == 0 && trim afterE.out == w.base
+            _ <-
+              if begun then gitIn w.source [ "update-ref", "-d", "refs/heads/" <> w.branch ]
+              else pure { code: 0, out: "" }
+            pure
+              ( Left
+                  ( "git could not add the worktree " <> w.path <> " on the branch " <> w.branch <> " at " <> w.base
+                      <> " (exit code " <> show r.code <> (if beforeE.code == 0 then "; a branch of that name is there already" else "")
+                      <> ")"
+                      <> (if begun then ". The branch it had begun to make was removed: nothing is left in the repository" else "")
+                  )
+              )
+        | otherwise -> do
+            real <- realPath w.path
+            pure (Right w { path = real })
 
 -- The blocks of `git worktree list --porcelain`, each as its lines.
 blocksOf :: String -> Array (Array String)

@@ -20,6 +20,7 @@ module ADW.Host
   , realPath
   , exitCodeIs
   , removeFile
+  , copyFile
   , gitIn
   , gitWithIndex
   , listUntracked
@@ -86,6 +87,9 @@ foreign import listUntracked :: String -> String -> Effect { code :: Int, out ::
 
 -- Removes one file, if it is there (a lock a writer held).
 foreign import removeFile :: String -> Effect Unit
+
+-- Copies one file, bytes as they are.
+foreign import copyFile :: String -> String -> Effect Unit
 
 -- The exit code the process will end with: what a command set, or 0.
 foreign import exitCodeIs :: Effect Int

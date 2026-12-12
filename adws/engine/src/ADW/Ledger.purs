@@ -47,6 +47,8 @@ module ADW.Ledger
   , runFileOf
   , syncRun
   , withLock
+  , takeLock
+  , releaseLock
   , workspaceFileOf
   ) where
 
@@ -549,19 +551,27 @@ appendIn file entry = do
 -- left its pid, and that lock is taken over: nothing has to be removed by hand.
 withLock :: forall a. String -> Effect (Either String a) -> Effect (Either String a)
 withLock lockPath act = do
-  taken <- take 40
+  taken <- takeLock lockPath
   case taken of
-    false ->
+    Left _ ->
       pure
         ( Left
             ( "another writer holds the lock of these ledgers (" <> lockPath <> "): nothing was written. "
                 <> "If no sync is running, a writer died holding it: remove that one file by its exact name."
             )
         )
-    true -> do
+    Right _ -> do
       out <- act
-      removeFile lockPath
+      releaseLock lockPath
       pure out
+
+-- Takes a lock for a caller that releases it itself (a command that works in a run
+-- releases it when the command ends). A live holder is waited for (a bounded time) and
+-- then refused; a holder that died is taken over.
+takeLock :: String -> Effect (Either String Unit)
+takeLock lockPath = do
+  taken <- take 40
+  pure (if taken then Right unit else Left ("another writer holds the lock (" <> lockPath <> ")"))
   where
   take tries
     | tries <= 0 = pure false
@@ -611,6 +621,10 @@ withLock lockPath act = do
         alive <- pidAlive (readPidOf holder)
         if alive then pure unit else removeFile path
       _ -> pure unit
+
+-- Releases a lock (whatever holds it is removed: only the holder calls this).
+releaseLock :: String -> Effect Unit
+releaseLock = removeFile
 
 -- The text of a lock that is there (the pid of its writer).
 readTheLock :: String -> Effect (Either String (Array String))
