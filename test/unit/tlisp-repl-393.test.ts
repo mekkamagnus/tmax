@@ -2,6 +2,9 @@ import { expect, test } from "bun:test";
 import { createEditorFixture } from "../helpers/editor-fixture.ts";
 import { tokenizeTerminalInput } from "../../src/frontend/render/input.ts";
 import { Either } from "../../src/utils/task-either.ts";
+import { TextBufferImpl } from "../../src/core/buffer.ts";
+import type { TextBuffer } from "../../src/core/contracts/buffer.ts";
+import { createStartedEditor } from "../helpers/editor-fixture.ts";
 
 async function setup(initialContent = "") {
   const fixture = await createEditorFixture({ initialContent });
@@ -340,6 +343,33 @@ test("THE REAL PATH of finding 1: after the workspace is taken out of the editor
     await keys("u");
     expect([text(), status()]).toEqual([submitted, "Undid: insert"]);
   } finally { dispose(); }
+});
+
+test("THE REAL PATH: the REPL buffer comes back by a workspace with its fixed lines, into an editor where the module of the REPL begins fresh; SPC l l from a file prints the form and its value above the draft, and every line above the draft stays fixed", async () => {
+  const ed = await createStartedEditor("(+ 1 2)");
+  try {
+    const ev = (expr: string): unknown => (ed.getInterpreter().execute(expr) as unknown as { right?: { value?: unknown } }).right?.value;
+    const transcript = "TLISP> 42\n=> 42\nTLISP> draft";
+    const fixed = TextBufferImpl.create(transcript).withFixedLines(2, 7);
+    if (Either.isLeft(fixed)) throw new Error(fixed.left);
+    ed.applyWorkspace({
+      metadata: { id: "repl-came-back", name: "repl-came-back", createdAt: "", lastAccessed: "", formatVersion: 1 },
+      buffers: new Map<string, TextBuffer>([["*tlisp-repl*", fixed.right], ["test", TextBufferImpl.create("(+ 1 2)")]]),
+      bufferMetadata: new Map([
+        ["*tlisp-repl*", { name: "*tlisp-repl*", modified: false, majorMode: "tlisp-repl", cursorLine: 2, cursorColumn: 12 }],
+        ["test", { name: "test", modified: false, majorMode: "fundamental", cursorLine: 0, cursorColumn: 0 }],
+      ]),
+      bufferModeStates: new Map([["*tlisp-repl*", { majorMode: "tlisp-repl" }]]),
+      windows: [], tabs: [], cursorState: { line: 0, column: 0 }, viewportState: { top: 0 }, currentBufferName: "test",
+    });
+    expect([ev('(buffer-fixed-lines "*tlisp-repl*")'), ev("(buffer-current)")]).toEqual([2, "test"]);
+    for (const key of [" ", "l", "l"]) await ed.handleKey(key);
+    expect([ev("(buffer-current)"), ev("(buffer-text)")]).toEqual(["test", "(+ 1 2)"]);
+    expect([ev('(progn (buffer-switch "*tlisp-repl*") (buffer-fixed-lines))'), ev("(buffer-text)")]).toEqual([4, "TLISP> 42\n=> 42\nTLISP> (+ 1 2)\n=> 3\nTLISP> draft"]);
+    // the four lines above the draft are fixed: the earlier form and its value too; the draft line can change
+    const tried = (line: number, column: number): unknown => ev(`(condition-case nil (progn (buffer-insert-at-position ${line} ${column} "!") (quote took)) (error () (quote refused)))`);
+    expect([tried(0, 0), tried(1, 0), tried(2, 0), tried(3, 0), tried(4, 3), tried(4, 7)]).toEqual(["refused", "refused", "refused", "refused", "refused", "took"]);
+  } finally { ed.stop(); }
 });
 
 test("Ctrl-J keeps ordinary insert-mode newline behaviour", async () => {

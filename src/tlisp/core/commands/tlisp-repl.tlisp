@@ -6,8 +6,11 @@
 (defvar tlisp-repl--prompt "TLISP> ")
 (defvar tlisp-repl--return nil)
 (defvar tlisp-repl--position nil)
-(defvar tlisp-repl--saved "TLISP> ")
-(defvar tlisp-repl--fixed 0)
+;; The text of the buffer as it was left, and the number of its fixed lines: what the
+;; buffer is made again from when it was killed. While the buffer lives, the number of
+;; its fixed lines is read from the buffer itself, never kept here: a buffer that comes
+;; back by a workspace brings its own.
+(defvar tlisp-repl--saved (list "TLISP> " 0))
 (defvar tlisp-repl--history '())
 (defvar tlisp-repl--index -1)
 (defvar tlisp-repl--draft "")
@@ -20,8 +23,8 @@
   (unless (member tlisp-repl--name (buffer-list))
     (buffer-create tlisp-repl--name)
     (buffer-switch tlisp-repl--name)
-    (buffer-insert-at-position 0 0 tlisp-repl--saved)
-    (buffer-set-fixed-lines tlisp-repl--fixed tlisp-repl--name (length tlisp-repl--prompt))
+    (buffer-insert-at-position 0 0 (car tlisp-repl--saved))
+    (buffer-set-fixed-lines (car (cdr tlisp-repl--saved)) tlisp-repl--name (length tlisp-repl--prompt))
     (set-buffer-modified-p nil))
   (unless (string= (buffer-current) tlisp-repl--name)
     (buffer-switch tlisp-repl--name))
@@ -46,7 +49,7 @@
 
 (defun tlisp-repl-quit ()
   "Leave the REPL for the buffer tlisp-repl was called from, the cursor where it was there. Bound to q in the REPL."
-  (setq tlisp-repl--saved (buffer-text))
+  (setq tlisp-repl--saved (list (buffer-text) (buffer-fixed-lines)))
   (funcall "bury-buffer-and-switch" tlisp-repl--name tlisp-repl--return tlisp-repl--position))
 
 ;; The first editable line starts the whole draft, even when the cursor
@@ -93,19 +96,19 @@
   (tlisp-repl--select)
   (let ((output (tlisp-repl--format result)))
     (if from-file
-        (let ((before (buffer-line-count)))
-          (buffer-set-fixed-lines tlisp-repl--fixed)
+        (let ((fixed (buffer-fixed-lines)) (before (buffer-line-count)))
+          ;; The prefix of the prompt is lifted for the print; the count stays that of the buffer
+          (buffer-set-fixed-lines fixed)
           (buffer-insert-at-position (buffer-fixed-lines) 0
             (concat tlisp-repl--prompt form "\n" output "\n"))
-          (setq tlisp-repl--fixed (+ (buffer-fixed-lines) (- (buffer-line-count) before))))
+          (buffer-set-fixed-lines (+ fixed (- (buffer-line-count) before)) tlisp-repl--name (length tlisp-repl--prompt)))
       (progn
         (buffer-insert-at-position (tlisp-repl--last) (tlisp-repl--end)
           (concat "\n" output "\n" tlisp-repl--prompt))
-        (setq tlisp-repl--fixed (tlisp-repl--last))
+        (buffer-set-fixed-lines (tlisp-repl--last) tlisp-repl--name (length tlisp-repl--prompt))
         (setq tlisp-repl--history (cons form tlisp-repl--history))
         (setq tlisp-repl--index -1)))
-    (buffer-set-fixed-lines tlisp-repl--fixed tlisp-repl--name (length tlisp-repl--prompt))
-    (setq tlisp-repl--saved (buffer-text))
+    (setq tlisp-repl--saved (list (buffer-text) (buffer-fixed-lines)))
     (set-buffer-modified-p nil)
     (undo-history-forget)))
 
