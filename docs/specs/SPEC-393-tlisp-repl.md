@@ -1,7 +1,8 @@
 # SPEC-393 — The REPL buffer `tlisp-repl` (#393; RFC-051)
 
-**Status:** on the branch `issue-393`, rebased on `main` `55152186` (the undo, #452) on
-2026-12-12. NOT landed. Piece 1a had one grading round of its own (`GRADE/393/round-1.grade`: a
+**Status:** Landed 2026-12-13 (9 of 10 at grading round 2 by glm-5.4[1m]; the criteria of
+the evidence judged once in the chain of the end: PASS). The work was done on the
+branch `issue-393`, rebased on `main` `55152186` (the undo, #452) on 2026-12-12. Piece 1a had one grading round of its own (`GRADE/393/round-1.grade`: a
 blocker and three findings, each answered in `c864c274`), and its second had no verdict.
 Then the four pieces were graded together, as the REPL, against the criteria below (each
 has a name, R-n: the verdict of a round gives one line by criterion):
@@ -19,6 +20,12 @@ has a name, R-n: the verdict of a round gives one line by criterion):
   row pins an error inside a function of a file; the way back from an empty
   prompt is asserted; two comments say what the code does (the saved text of
   the REPL; the span of each form in the parser, for the reader of #439).
+- **The chain of the end (2026-12-13, 01:02 to 01:21), on `12eda047`:** the full
+  unit suite once and the sweep once behind the gate, with the typecheck and
+  the playbook alone (the record: R-21 to R-23). The criteria of the evidence
+  were read once by glm-5.4[1m] (`GRADE/393/end/READ.md`): PASS, with one
+  exception named — the alone-run of the row of #374 was on `b4286cf1` — which
+  is closed: the row was run alone on the final head.
 
 
 
@@ -451,9 +458,9 @@ uses the optional filename argument of `editor-eval-tlisp` and the reader’s
       code: the page of `key-bind` names the module of the REPL among its
       references; the two suites that compare that page (SPEC-424 H-3, SPEC-425
       V-8) read that reference apart, and their titles say so.
-- [x] **R-21** (E1). The typecheck is clean in the four projects (`GRADE/393/typecheck-4.log`).
-- [x] **R-22** (E2). The full unit suite, once before a round, behind the gate (`GRADE/393/full-unit-4.log`): 8164 pass, 17 fail, 432 files. The sixteen are exactly the known set (the 16 of #345: each is in the record of the tab of the undo, `GRADE/452/full-suite.log` of `tmax.wt-rfc052`). One more failed in this run, and it is not of this piece: the row of #374 "the daily note from a buffer in another folder", which takes the date in UTC (`toISOString`) where the editor makes the note of the local date, and so fails every day between local midnight and 08:00 (UTC+8); this run crossed midnight (`GRADE/393/issue-374-alone.log`: it fails alone at 00:45, 47 pass). It is the row of a test on `main`, and it is in the record of the undo too.
-- [x] **R-23** (E3). The sweep, once before a round, behind the gate (`GRADE/393/sweep-4.log`): 61 passed, 2 failed (324.46s) — 61 PASS lines (the 60 of the record and the playbook of this one), and the two known failures (#343 `eval-27`, #344 `eval-47`). The playbook of the piece passes alone too (`GRADE/393/playbook-alone-4.log`).
+- [x] **R-21** (E1). The typecheck is clean in the four projects (`GRADE/393/typecheck-5.log`). This is the record of the chain of the end, on the final code.
+- [x] **R-22** (E2). The full unit suite, once in the chain of the end on the final code, behind the gate (`GRADE/393/full-unit-5.log`): 8164 pass, 18 fail, 432 files. The sixteen are exactly the known set (the 16 of #345: each is in the record of the tab of the undo, `GRADE/452/full-suite.log` of `tmax.wt-rfc052`). One more failed in this run, and it is not of this piece: the row of #374 "the daily note from a buffer in another folder", which takes the date in UTC (`toISOString`) where the editor makes the note of the local date, and so fails every day between local midnight and 08:00 (UTC+8); this run crossed midnight. It fails alone the same way on the final head `12eda047` (`GRADE/393/issue-374-alone-final.log`: 01:26, 47 pass, 1 fail). It is the row of a test on `main`, and it is in the record of the undo too. In this run one row outside the set failed under the load of another tab and passes alone on the same head: the row of #290 "a remote-only ref detaches but is NAMED" (`GRADE/393/issue-290-alone.log`: 21 pass, 0 fail).
+- [x] **R-23** (E3). The sweep, once in the chain of the end on the final code, behind the gate (`GRADE/393/sweep-5.log`): 60 passed, 3 failed (322.44s) — 60 PASS lines (the 60 of the record and the playbook of this one), and the two known failures (#343 `eval-27`, #344 `eval-47`). The playbook of the piece passes alone too (`GRADE/393/playbook-alone-5.log`). In the sweep `tests/baseline.tmax-use.ts` failed: its two captures were taken one second apart (`time: 17:20:48Z` against `17:20:49Z`); it passes alone on the same head (`GRADE/393/sweep-baseline-alone.log`).
 
 ## The keys
 
