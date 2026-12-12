@@ -1,0 +1,96 @@
+{
+  "basis": "observed",
+  "run": "issue-452",
+  "note": "U1 of RFC-054, the undo (#452), 2026-12-11 20:18 to 2026-12-12 13:28: six grading rounds, five requests for the unit suite, six for the sweep, one for a baseline. The sources are under GRADE/452 of the worktree tmax.wt-rfc052. A head is the short id of a commit of the repository. A line of a verdict that begins with MET is read as MET, whatever qualifies it.",
+  "unknowns": [
+    "Token cost: no log of the record holds it.",
+    "The moment a full check was asked for is not in the record: `at` of a request is the first time its log shows (the gate opened, or the refusal).",
+    "The cause of the sweep that reached its limit: the logs hold only the loads at its start (9.90, 19.22, 15.12).",
+    "Whether an early launch would have been needed at the final gate: the replay counts launches and says nothing about that.",
+    "The hour of the policy change (the five changes of the loop): the order gives the day, 2026-12-12.",
+    "The seconds of a sweep: its log prints none; they are the difference of the two times of day in the log.",
+    "The start of the sweep that waited: its log holds only its end (08:38:04); the start is the end less 100 minutes.",
+    "The date of a time of day: the logs print no date; the dates are those of the modification times of the logs.",
+    "The time of the run's first commit and of each candidate: not in the record; `at` is empty there."
+  ],
+  "entries": [
+    { "source": "GRADE/452/round-1/grade.log", "at": "", "kind": "run-started", "run": "issue-452", "variant": "full-graded" },
+    { "source": "RFC054-ORDER.md:111 (the word of the user of 2026-12-10)", "at": "2026-12-10", "kind": "decision-recorded", "id": "word-2026-12-10-grader", "by": "user", "subject": "grader-fallback", "about": "glm-5.4[1m]", "text": "If the codex usage limit has been met then it should use glm-5.4[1m]" },
+    { "source": "GRADE/452/round-1/grade.log (HEAD)", "at": "", "kind": "candidate-recorded", "sha": "907bc219", "change": "first-candidate" },
+    { "source": "GRADE/452/round-1/grade.md", "at": "2026-12-11T20:18:57", "kind": "grade-recorded", "round": 1, "sha": "907bc219", "grader": "codex", "score": 8.0, "high": 2, "medium": 0, "low": 1,
+      "criteria": [ {"id":1,"verdict":"MET"},{"id":2,"verdict":"MET"},{"id":3,"verdict":"MET"},{"id":4,"verdict":"MET"},{"id":5,"verdict":"MET"},{"id":6,"verdict":"MET"},{"id":7,"verdict":"MET"},{"id":8,"verdict":"MET"},{"id":9,"verdict":"MET"},{"id":10,"verdict":"MET"},{"id":11,"verdict":"MET"},{"id":12,"verdict":"MET"},{"id":13,"verdict":"MET"},{"id":14,"verdict":"NOT MET"},{"id":15,"verdict":"NOT MET"},{"id":16,"verdict":"NOT CHECKED"},{"id":17,"verdict":"MET"},{"id":18,"verdict":"MET"}] },
+    { "source": "GRADE/452/round-1/coach.log", "at": "2026-12-11T20:24:08", "kind": "coach-recorded", "round": 1, "reader": "codex" },
+    { "source": "GRADE/452/round-2/grade.log (HEAD); git diff 907bc219..9bba4f1c", "at": "", "kind": "candidate-recorded", "sha": "9bba4f1c", "change": "source-changed" },
+    { "source": "GRADE/452/round-2/grade.md", "at": "2026-12-11T20:56:57", "kind": "grade-recorded", "round": 2, "sha": "9bba4f1c", "grader": "codex", "score": 8.5, "high": 1, "medium": 1, "low": 1,
+      "criteria": [ {"id":1,"verdict":"MET"},{"id":2,"verdict":"MET"},{"id":3,"verdict":"MET"},{"id":4,"verdict":"MET"},{"id":5,"verdict":"MET"},{"id":6,"verdict":"MET"},{"id":7,"verdict":"MET"},{"id":8,"verdict":"MET"},{"id":9,"verdict":"MET"},{"id":10,"verdict":"MET"},{"id":11,"verdict":"NOT MET"},{"id":12,"verdict":"MET"},{"id":13,"verdict":"MET"},{"id":14,"verdict":"MET"},{"id":15,"verdict":"NOT MET"},{"id":16,"verdict":"NOT CHECKED"},{"id":17,"verdict":"MET"},{"id":18,"verdict":"MET"}] },
+    { "source": "GRADE/452/round-2/coach.log", "at": "2026-12-11T21:05:02", "kind": "coach-recorded", "round": 2, "reader": "codex" },
+    { "source": "GRADE/452/round-3/grade.log (HEAD); git diff 9bba4f1c..f7c5501a", "at": "", "kind": "candidate-recorded", "sha": "f7c5501a", "change": "source-changed" },
+    { "source": "GRADE/452/round-3/grade.md", "at": "2026-12-11T22:35:22", "kind": "grade-recorded", "round": 3, "sha": "f7c5501a", "grader": "glm-5.4[1m]", "score": 8.0, "high": 1, "medium": 4, "low": 4,
+      "criteria": [ {"id":1,"verdict":"MET"},{"id":2,"verdict":"MET"},{"id":3,"verdict":"MET"},{"id":4,"verdict":"MET"},{"id":5,"verdict":"MET"},{"id":6,"verdict":"MET"},{"id":7,"verdict":"MET"},{"id":8,"verdict":"MET"},{"id":9,"verdict":"MET"},{"id":10,"verdict":"MET"},{"id":11,"verdict":"MET"},{"id":12,"verdict":"MET"},{"id":13,"verdict":"MET"},{"id":14,"verdict":"NOT MET"},{"id":15,"verdict":"MET"},{"id":16,"verdict":"NOT MET"},{"id":17,"verdict":"MET"},{"id":18,"verdict":"MET"}] },
+    { "source": "GRADE/452/round-3/coach.log", "at": "2026-12-11T23:01:12", "kind": "coach-recorded", "round": 3, "reader": "glm-5.4[1m]" },
+    { "source": "RFC054-ORDER.md:11", "at": "2026-12-11T23:10:00", "kind": "decision-recorded", "id": "word-2026-12-11-scope", "by": "user", "subject": "scope", "about": "revision-2", "text": "Add it to U1 now (Recommended): typing in one visit of the insert mode, the delete of the visual state and S record an edit (about 23:10)" },
+    { "source": "docs/specs/SPEC-452-undo-per-buffer.md:170; RFC054-ORDER.md:11", "at": "", "kind": "scope-changed", "revision": 2, "added": [19], "decision": "word-2026-12-11-scope" },
+    { "source": "RFC054-ORDER.md:95 (THE FIVE CHANGES OF THE GRADING LOOP); GRADE/452/closing-comment.md", "at": "", "kind": "policy-changed", "text": "the word of the user, 2026-12-12: the criteria of the evidence (15, 16, 17) are judged once at the chain of the end and a point under Open is not a finding; from round 4 on" },
+    { "source": "GRADE/452/round-4/grade.log (HEAD); git diff f7c5501a..30b58552", "at": "", "kind": "candidate-recorded", "sha": "30b58552", "change": "source-changed" },
+
+    { "source": "GRADE/452/full-suite-ae94cf77.log", "at": "2026-12-12T01:19:42", "kind": "check-requested", "request": "unit-1", "check": "unit-suite", "sha": "ae94cf77" },
+    { "source": "GRADE/452/full-suite-ae94cf77.log", "at": "2026-12-12T01:19:42", "kind": "check-started", "request": "unit-1", "loads": [5.87, 5.90, 6.26] },
+    { "source": "GRADE/452/full-suite-ae94cf77.log", "at": "2026-12-12T01:31:07", "kind": "check-finished", "request": "unit-1", "outcome": "failed", "seconds": 684.33, "passed": 8095, "failed": 18 },
+    { "source": "GRADE/452/sweep-ae94cf77.log", "at": "2026-12-12T01:32:54", "kind": "check-requested", "request": "sweep-1", "check": "e2e-sweep", "sha": "ae94cf77" },
+    { "source": "GRADE/452/sweep-ae94cf77.log", "at": "2026-12-12T01:32:54", "kind": "check-started", "request": "sweep-1", "loads": [6.96, 16.14, 14.92] },
+    { "source": "GRADE/452/sweep-ae94cf77.log (two times of day; PASS and FAIL lines)", "at": "2026-12-12T01:38:15", "kind": "check-finished", "request": "sweep-1", "outcome": "failed", "seconds": 321.0, "passed": 58, "failed": 4 },
+
+    { "source": "GRADE/452/round-4/grade.md", "at": "2026-12-12T01:47:52", "kind": "grade-recorded", "round": 4, "sha": "30b58552", "grader": "codex", "score": 7.0, "high": 3, "medium": 2, "low": 1,
+      "criteria": [ {"id":1,"verdict":"MET"},{"id":2,"verdict":"MET"},{"id":3,"verdict":"MET"},{"id":4,"verdict":"MET"},{"id":5,"verdict":"MET"},{"id":6,"verdict":"MET"},{"id":7,"verdict":"MET"},{"id":8,"verdict":"MET"},{"id":9,"verdict":"NOT MET"},{"id":10,"verdict":"MET"},{"id":11,"verdict":"MET"},{"id":12,"verdict":"MET"},{"id":13,"verdict":"MET"},{"id":14,"verdict":"NOT MET"},{"id":15,"verdict":"not judged"},{"id":16,"verdict":"not judged"},{"id":17,"verdict":"not judged"},{"id":18,"verdict":"MET"},{"id":19,"verdict":"NOT MET"}] },
+    { "source": "GRADE/452/round-4/coach.log", "at": "2026-12-12T01:54:13", "kind": "coach-recorded", "round": 4, "reader": "codex" },
+
+    { "source": "GRADE/452/full-suite-2.launcher.log (its modification time)", "at": "2026-12-12T03:30:15", "kind": "check-requested", "request": "unit-2", "check": "unit-suite", "sha": "7bcedbf4" },
+    { "source": "GRADE/452/full-suite-2.launcher.log", "at": "2026-12-12T03:30:15", "kind": "check-refused", "request": "unit-2", "by": "full-suite.sh: the log exists (it is run once: give it a new name if it must run again)" },
+    { "source": "GRADE/452/full-suite-7bcedbf4.log", "at": "2026-12-12T03:30:31", "kind": "check-requested", "request": "unit-3", "check": "unit-suite", "sha": "7bcedbf4" },
+    { "source": "GRADE/452/full-suite-7bcedbf4.log", "at": "2026-12-12T03:30:31", "kind": "check-started", "request": "unit-3", "loads": [5.96, 6.53, 6.49] },
+    { "source": "GRADE/452/full-suite-7bcedbf4.log", "at": "2026-12-12T03:41:34", "kind": "check-finished", "request": "unit-3", "outcome": "failed", "seconds": 662.53, "passed": 8098, "failed": 18 },
+    { "source": "GRADE/452/sweep-7bcedbf4.log", "at": "2026-12-12T03:42:43", "kind": "check-requested", "request": "sweep-2", "check": "e2e-sweep", "sha": "7bcedbf4" },
+    { "source": "GRADE/452/sweep-7bcedbf4.log", "at": "2026-12-12T03:42:43", "kind": "check-started", "request": "sweep-2", "loads": [7.33, 15.57, 14.11] },
+    { "source": "GRADE/452/sweep-7bcedbf4.log (two times of day; PASS and FAIL lines)", "at": "2026-12-12T03:48:02", "kind": "check-finished", "request": "sweep-2", "outcome": "failed", "seconds": 319.0, "passed": 60, "failed": 2 },
+
+    { "source": "GRADE/452/round-5/grade.log (HEAD); git diff 30b58552..73a3bc1f", "at": "", "kind": "candidate-recorded", "sha": "73a3bc1f", "change": "source-changed" },
+    { "source": "GRADE/452/round-5/grade.md", "at": "2026-12-12T03:49:31", "kind": "grade-recorded", "round": 5, "sha": "73a3bc1f", "grader": "codex", "score": 7.5, "high": 3, "medium": 0, "low": 0,
+      "criteria": [ {"id":1,"verdict":"MET"},{"id":2,"verdict":"MET"},{"id":3,"verdict":"MET"},{"id":4,"verdict":"MET"},{"id":5,"verdict":"MET"},{"id":6,"verdict":"MET"},{"id":7,"verdict":"MET"},{"id":8,"verdict":"MET"},{"id":9,"verdict":"NOT MET"},{"id":10,"verdict":"MET"},{"id":11,"verdict":"MET"},{"id":12,"verdict":"MET"},{"id":13,"verdict":"MET"},{"id":14,"verdict":"NOT MET"},{"id":15,"verdict":"not judged"},{"id":16,"verdict":"not judged"},{"id":17,"verdict":"not judged"},{"id":18,"verdict":"MET"},{"id":19,"verdict":"NOT MET"}] },
+    { "source": "GRADE/452/round-5/coach.log", "at": "2026-12-12T03:56:32", "kind": "coach-recorded", "round": 5, "reader": "codex" },
+
+    { "source": "GRADE/452/full-suite-90e9eb21.log", "at": "2026-12-12T04:48:27", "kind": "check-requested", "request": "unit-4", "check": "unit-suite", "sha": "90e9eb21" },
+    { "source": "GRADE/452/full-suite-90e9eb21.log", "at": "2026-12-12T04:48:27", "kind": "check-started", "request": "unit-4", "loads": [4.37, 5.23, 5.44] },
+    { "source": "GRADE/452/full-suite-90e9eb21.log", "at": "2026-12-12T04:59:23", "kind": "check-finished", "request": "unit-4", "outcome": "failed", "seconds": 656.02, "passed": 8100, "failed": 18 },
+    { "source": "GRADE/452/sweep-90e9eb21.log", "at": "2026-12-12T05:00:27", "kind": "check-requested", "request": "sweep-3", "check": "e2e-sweep", "sha": "90e9eb21" },
+    { "source": "GRADE/452/sweep-90e9eb21.log", "at": "2026-12-12T05:00:27", "kind": "check-started", "request": "sweep-3", "loads": [7.03, 14.78, 12.61] },
+    { "source": "GRADE/452/sweep-90e9eb21.log (two times of day; PASS and FAIL lines)", "at": "2026-12-12T05:05:52", "kind": "check-finished", "request": "sweep-3", "outcome": "failed", "seconds": 325.0, "passed": 60, "failed": 2 },
+
+    { "source": "GRADE/452/round-5/grade.log (HEAD); git diff 73a3bc1f..d2932a41", "at": "", "kind": "candidate-recorded", "sha": "d2932a41", "change": "source-changed" },
+    { "source": "GRADE/452/round-6/grade.md", "at": "2026-12-12T05:07:42", "kind": "grade-recorded", "round": 6, "sha": "d2932a41", "grader": "codex", "score": 9.0, "high": 0, "medium": 2, "low": 0,
+      "criteria": [ {"id":1,"verdict":"MET"},{"id":2,"verdict":"MET"},{"id":3,"verdict":"MET"},{"id":4,"verdict":"MET"},{"id":5,"verdict":"MET"},{"id":6,"verdict":"MET"},{"id":7,"verdict":"MET"},{"id":8,"verdict":"MET"},{"id":9,"verdict":"MET"},{"id":10,"verdict":"MET"},{"id":11,"verdict":"MET"},{"id":12,"verdict":"MET"},{"id":13,"verdict":"MET"},{"id":14,"verdict":"MET"},{"id":15,"verdict":"not judged"},{"id":16,"verdict":"not judged"},{"id":17,"verdict":"not judged"},{"id":18,"verdict":"MET"},{"id":19,"verdict":"MET"}] },
+
+    { "source": "git log d2932a41..535bfeaf (05:14; git diff --name-only: test/unit/undo-per-buffer-452.test.ts, docs/specs/SPEC-452-undo-per-buffer.md)", "at": "2026-12-12T05:14:00", "kind": "candidate-recorded", "sha": "535bfeaf", "change": "tests-changed" },
+
+    { "source": "GRADE/452/full-suite.log", "at": "2026-12-12T05:58:41", "kind": "check-requested", "request": "unit-5", "check": "unit-suite", "sha": "535bfeaf" },
+    { "source": "GRADE/452/full-suite.log", "at": "2026-12-12T05:58:41", "kind": "check-started", "request": "unit-5", "loads": [5.90, 5.67, 5.85] },
+    { "source": "GRADE/452/full-suite.log", "at": "2026-12-12T06:10:00", "kind": "check-finished", "request": "unit-5", "outcome": "failed", "seconds": 678.54, "passed": 8100, "failed": 18 },
+    { "source": "GRADE/452/sweep-535bfeaf-hang-1.log", "at": "2026-12-12T06:10:20", "kind": "check-requested", "request": "sweep-4", "check": "e2e-sweep", "sha": "535bfeaf" },
+    { "source": "GRADE/452/sweep-535bfeaf-hang-1.log", "at": "2026-12-12T06:10:20", "kind": "check-started", "request": "sweep-4", "loads": [9.90, 19.22, 15.12] },
+    { "source": "GRADE/452/sweep-535bfeaf-hang-1.log (exit=142: its limit of 2700 s); GRADE/452/known.md", "at": "2026-12-12T06:55:20", "kind": "check-finished", "request": "sweep-4", "outcome": "unknown", "outcomeNote": "reached its limit of 45 minutes with no verdict", "seconds": 2700.0, "passed": 0, "failed": 0 },
+
+    { "source": "GRADE/452/sweep-5.launcher.log (its end is its modification time; 600 polls of 10 s)", "at": "2026-12-12T06:58:04", "kind": "check-requested", "request": "sweep-5", "check": "e2e-sweep", "sha": "535bfeaf" },
+    { "source": "GRADE/452/sweep-5.launcher.log", "at": "2026-12-12T08:38:04", "kind": "check-waited", "request": "sweep-5", "seconds": 6000.0, "result": "the gate did not open in 100 minutes" },
+    { "source": "GRADE/452/sweep-5.launcher.log (the launcher ended there: no launch is on record)", "at": "2026-12-12T08:38:04", "kind": "check-abandoned", "request": "sweep-5", "by": "the launcher: the gate did not open in 100 minutes" },
+
+    { "source": "GRADE/452/sweep.log", "at": "2026-12-12T12:51:02", "kind": "check-requested", "request": "sweep-6", "check": "e2e-sweep", "sha": "535bfeaf" },
+    { "source": "GRADE/452/sweep.log", "at": "2026-12-12T12:51:02", "kind": "check-started", "request": "sweep-6", "loads": [5.22, 5.81, 4.79] },
+    { "source": "GRADE/452/sweep.log (60 passed, 2 failed in 325.62 s)", "at": "2026-12-12T12:56:28", "kind": "check-finished", "request": "sweep-6", "outcome": "failed", "seconds": 325.62, "passed": 60, "failed": 2 },
+
+    { "source": "GRADE/452/round-end/grade-1.md", "at": "2026-12-12T13:06:00", "kind": "evidence-reviewed", "verdict": "GAPS", "reader": "glm-5.4[1m]" },
+    { "source": "GRADE/452/full-suite-export-9f3a1ce6.log", "at": "2026-12-12T13:17:06", "kind": "check-requested", "request": "baseline-1", "check": "baseline-suite", "sha": "9f3a1ce6" },
+    { "source": "GRADE/452/full-suite-export-9f3a1ce6.log", "at": "2026-12-12T13:17:06", "kind": "check-started", "request": "baseline-1", "loads": [4.51, 4.28, 4.24] },
+    { "source": "GRADE/452/full-suite-export-9f3a1ce6.log", "at": "2026-12-12T13:27:58", "kind": "check-finished", "request": "baseline-1", "outcome": "failed", "seconds": 652.25, "passed": 8040, "failed": 20 },
+    { "source": "GRADE/452/round-end/grade-2.md", "at": "2026-12-12T13:15:55", "kind": "evidence-reviewed", "verdict": "GAPS", "reader": "glm-5.4[1m]" },
+    { "source": "GRADE/452/round-end/grade.md", "at": "2026-12-12T13:39:39", "kind": "evidence-reviewed", "verdict": "PASS", "reader": "glm-5.4[1m]" }
+  ]
+}
