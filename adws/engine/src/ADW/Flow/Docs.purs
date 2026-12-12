@@ -28,6 +28,7 @@ module ADW.Flow.Docs
   , emptyDocs
   , parseImpact
   , isDocPath
+  , isAdrPath
   , isImpact
   , impactFormat
   , changedOffend
@@ -45,11 +46,11 @@ module ADW.Flow.Docs
 import Prelude
 
 import Data.Argonaut.Core (Json, toArray)
-import Data.Array (all, elem, filter, foldl, length, mapMaybe, nub)
+import Data.Array (all, drop, elem, filter, foldl, length, mapMaybe, nub, uncons)
 import Data.Either (Either(..), note)
 import Data.Maybe (Maybe(..))
-import Data.String (contains, drop, endsWith, indexOf, startsWith, take) as Str
-import Data.String.Common (joinWith, trim)
+import Data.String (contains, drop, endsWith, indexOf, length, startsWith, take) as Str
+import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
 import Foreign.Object (Object, lookup)
@@ -75,8 +76,9 @@ type Impact =
   , because :: String -- why: what of the change a reader meets, or why nothing is touched
   }
 
--- A path a documentation step may touch: in the repository, and a document (`docs/`,
--- or Markdown, Texinfo or a compiled manual by its end).
+-- A path a documentation step may touch: in the repository, and of a type this runner
+-- knows to be a document — Markdown, Texinfo, or a compiled manual — by its end.
+-- `docs/Makefile` is not a document, whatever folder it is in.
 isDocPath :: String -> Boolean
 isDocPath path =
   path
@@ -85,11 +87,32 @@ isDocPath path =
     && not (Str.contains (Pattern "..") path)
     && not (Str.contains (Pattern "\\") path)
     && not (Str.contains (Pattern "\x0000") path)
-    && ( Str.startsWith (Pattern "docs/") path
-          || Str.endsWith (Pattern ".md") path
+    && ( Str.endsWith (Pattern ".md") path
           || Str.endsWith (Pattern ".texi") path
           || Str.endsWith (Pattern ".info") path
       )
+
+-- An ADR of this repository, by its name: `docs/adrs/ADR-<number>-<name>.md`.
+isAdrPath :: String -> Boolean
+isAdrPath path =
+  let
+    rest = Str.drop (Str.length "docs/adrs/ADR-") path
+
+    digits = leadingDigits rest
+  in
+    Str.startsWith (Pattern "docs/adrs/ADR-") path
+      && Str.endsWith (Pattern ".md") path
+      && Str.length digits > 0
+      && Str.take 1 (Str.drop (Str.length digits) rest) == "-"
+
+-- The digits a text begins with.
+leadingDigits :: String -> String
+leadingDigits = go <<< split (Pattern "")
+  where
+  go chars = case uncons chars of
+    Just { head: c, tail: more }
+      | elem c [ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" ] -> c <> go more
+    _ -> ""
 
 -- An impact that touches nothing and asks for no ADR.
 isImpact :: Impact -> Boolean
@@ -175,21 +198,28 @@ changesOf = mapMaybe one
     _ -> Nothing
 
 -- What the documentation job was allowed to change, against what it did. A named
--- document may be added or modified; when an ADR was proposed, a new file under
--- `docs/adrs/` is an addition. Anything else is overreach: a path not named, a
--- document deleted, code, a test, a configuration. A named document that did not
--- change is missing.
+-- document may be added or modified. When an ADR was proposed, there has to be exactly
+-- ONE new ADR, `docs/adrs/ADR-<number>-<name>.md`: none is missing, and a second one, or
+-- any other file added under `docs/adrs/`, is overreach. Anything else is overreach too: a
+-- path not named, a document deleted, code, a test, a configuration. A named document that
+-- did not change is missing.
 judge :: Array String -> Boolean -> Array Change -> { missing :: Array String, overreach :: Array String }
 judge named adr changes =
   let
-    allowed c =
-      (elem c.path named && c.status /= "D")
-        || (adr && c.status == "A" && Str.startsWith (Pattern "docs/adrs/") c.path)
+    added = filter (\c -> c.status == "A") changes
+
+    newAdrs = filter (\c -> isAdrPath c.path) added
+
+    allowed c = (elem c.path named && c.status /= "D") || (adr && c.status == "A" && isAdrPath c.path)
 
     changed = map (_.path) changes
   in
-    { missing: filter (\x -> not (elem x changed)) named
-    , overreach: map (_.path) (filter (\c -> not (allowed c)) changes)
+    { missing:
+        filter (\x -> not (elem x changed)) named
+          <> (if adr && length newAdrs == 0 then [ "a new ADR under docs/adrs/ (ADR-<number>-<name>.md)" ] else [])
+    , overreach:
+        map (_.path) (drop 1 newAdrs) -- a second new ADR
+          <> map (_.path) (filter (\c -> not (allowed c)) changes)
     }
 
 -- -- -- the journal

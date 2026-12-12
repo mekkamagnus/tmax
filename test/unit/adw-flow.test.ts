@@ -947,6 +947,10 @@ describe("adw flow, docs: the documentation of what the run changed", () => {
       { name: "changes code beside the documents", writes: { [MANUAL]: "one\n", "count.c": "int n = 1;\n" }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: count.c" },
       { name: "moves code into docs (a rename is read as a deletion and an addition)", writes: { [MANUAL]: "int n = 0;\n", "count.c": null }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: count.c" },
       { name: "deletes the document it named", writes: { [MANUAL]: null }, named: [{ path: MANUAL, change: "say one" }], adr: false, rule: "docs-overreach", why: "not only the documents named and a new ADR: " + MANUAL, manualExists: true },
+      { name: "changes a build file in docs, which is not a document", writes: { [MANUAL]: "one\n", "docs/Makefile": "all:\\n" }, named: [{ path: MANUAL, change: "say one" }, { path: "docs/Makefile", change: "no" }], adr: false, rule: "impact-invalid", why: "" },
+      { name: "adds another file under docs/adrs/ beside the new ADR", writes: { [MANUAL]: "one\n", [ADR]: "a\n", "docs/adrs/notes.md": "n\n" }, named: [{ path: MANUAL, change: "say one" }], adr: true, rule: "docs-overreach", why: "not only the documents named and a new ADR: docs/adrs/notes.md" },
+      { name: "writes two ADRs with one proposed", writes: { [MANUAL]: "one\n", [ADR]: "a\n", "docs/adrs/ADR-0002-b.md": "b\n" }, named: [{ path: MANUAL, change: "say one" }], adr: true, rule: "docs-overreach", why: "not only the documents named and a new ADR: docs/adrs/ADR-0002-b.md" },
+      { name: "writes its ADR under a name that is not an ADR's", writes: { [MANUAL]: "one\n", "docs/adrs/decision.md": "d\n" }, named: [{ path: MANUAL, change: "say one" }], adr: true, rule: "docs-overreach", why: "not only the documents named and a new ADR: docs/adrs/decision.md" },
     ];
     for (const job of jobs) {
       const s = source();
@@ -959,9 +963,10 @@ describe("adw flow, docs: the documentation of what the run changed", () => {
       }
       script(s, { build: ["version one\n", "FILES " + JSON.stringify(job.writes)], verdict: [V(9, "")], impact: [IMPACT(job.named, job.adr)] });
       const { box: b, r } = startWith(s, DOCS);
-      expect([job.name, r.code, r.all]).toEqual([job.name, 1, expect.stringContaining("BLOCKED (" + job.rule + ")")]);
-      expect(r.all).toContain(job.why);
-      expect([job.name, docsJournal(b).at(-1)]).toEqual([job.name, expect.objectContaining({ kind: "over", state: "blocked", rule: job.rule })]);
+      expect([job.name, r.code, r.all]).toEqual([job.name, 1, expect.stringContaining(job.rule == "impact-invalid" ? "BLOCKED (" + job.rule + ")" : "BLOCKED (" + job.rule + ")")]);
+      if (job.why) expect(r.all).toContain(job.why);
+      if (job.rule == "impact-invalid") expect(r.all).toContain("not a path of documentation in the repository: docs/Makefile");
+      else expect([job.name, docsJournal(b).at(-1)]).toEqual([job.name, expect.objectContaining({ kind: "over", state: "blocked", rule: job.rule })]);
       expect([job.name, reserved(b).includes("docs.1")]).toEqual([job.name, false]); // nothing was validated
     }
   });

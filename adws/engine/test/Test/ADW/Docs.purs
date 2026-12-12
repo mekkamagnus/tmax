@@ -14,7 +14,7 @@ import Data.String (contains) as Str
 import Data.String.Common (joinWith)
 import Data.String.Pattern (Pattern(..))
 
-import ADW.Flow.Docs (Event, Phase(..), blankEvent, changedOffend, changesOf, emptyDocs, foldEvents, isDocPath, isImpact, judge, parseImpact)
+import ADW.Flow.Docs (Event, Phase(..), blankEvent, changedOffend, changesOf, emptyDocs, foldEvents, isAdrPath, isDocPath, isImpact, judge, parseImpact)
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 -- An impact as a review may write it.
@@ -45,6 +45,8 @@ cases =
         expectTrue "a manual" (isDocPath "docs/tmax.texi" && isDocPath "docs/tmax.info")
         expectTrue "Markdown at the root" (isDocPath "README.md")
         expectTrue "not code" (not (isDocPath "src/count.ts"))
+        expectTrue "not a build file in docs, not a picture" (not (isDocPath "docs/Makefile") && not (isDocPath "docs/image.png"))
+        expectTrue "an ADR by its name, and nothing else" (isAdrPath "docs/adrs/ADR-0001-count.md" && not (isAdrPath "docs/adrs/notes.md") && not (isAdrPath "docs/adrs/ADR-x.md"))
         expectTrue "not outside" (not (isDocPath "../other/README.md") && not (isDocPath "/etc/passwd"))
         expectTrue "not empty" (not (isDocPath ""))
     , it "read strictly: documents named once with what changes, an ADR with a title and why or none, and the why of it all" do
@@ -80,6 +82,13 @@ cases =
               , { status: "D", path: "docs/a.md" }, { status: "D", path: "count.c" }, { status: "A", path: "docs/count.c" }
               ]
           )
+        expectEq "an ADR proposed and none written: the ADR is missing; a second new ADR, or another file under docs/adrs/: overreach"
+          ({ missing: [ "a new ADR under docs/adrs/ (ADR-<number>-<name>.md)" ], overreach: [ "docs/adrs/notes.md" ] })
+          (judge [ "docs/a.md" ] true [ { status: "M", path: "docs/a.md" }, { status: "A", path: "docs/adrs/notes.md" } ])
+        expectEq "two new ADRs with one proposed" ({ missing: [], overreach: [ "docs/adrs/ADR-0002-b.md" ] })
+          (judge [] true [ { status: "A", path: "docs/adrs/ADR-0001-a.md" }, { status: "A", path: "docs/adrs/ADR-0002-b.md" } ])
+        expectEq "a build file in docs is not a document" ({ missing: [], overreach: [ "docs/Makefile" ] })
+          (judge [] false [ { status: "M", path: "docs/Makefile" } ])
         expectEq "a new page under docs/ that is named: an addition is a change" ({ missing: [], overreach: [] })
           (judge [ "docs/new.md" ] false [ { status: "A", path: "docs/new.md" } ])
     ]
