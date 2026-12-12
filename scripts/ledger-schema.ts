@@ -126,6 +126,16 @@ const checkTotals: Check = (v) => {
   return null;
 };
 
+/** Per-event-kind OPTIONAL fields: checked when they are there. A record written before the
+ * field existed stands as it is. */
+// 2026-12-13 (RFC-056): `units-unclassified` of a run-end counts the reservations that are
+// neither accepted nor blocked (held or denied by the task controls): a check that ended
+// well, a job whose outcome nobody recorded. Before that date `units-blocked` counted every
+// reservation without an outcome recorded as used, those included; those records stand.
+const OPTIONAL_FIELDS: Partial<Record<LedgerEventKind, Record<string, Check>>> = {
+  'run-end': { 'units-unclassified': isNonNegInt },
+};
+
 /** Per-event-kind required fields beyond the common {event, ts} (RFC-036 §3.1). */
 const KIND_FIELDS: Record<LedgerEventKind, Record<string, Check>> = {
   'run-start': {
@@ -213,6 +223,11 @@ export const validateLedgerEvent = (raw: unknown): Validation => {
   };
   requireField('ts', isIsoTs);
   for (const [name, check] of Object.entries(KIND_FIELDS[kind])) requireField(name, check);
+  for (const [name, check] of Object.entries(OPTIONAL_FIELDS[kind] ?? {})) {
+    if (!(name in raw)) continue;
+    const e = check(raw[name]);
+    if (e) errors.push(`${kind}: field '${name}' ${e}`);
+  }
   return errors.length > 0 ? err(errors) : { ok: true };
 };
 
