@@ -1,11 +1,16 @@
 # SPEC-393 — The REPL buffer `tlisp-repl` (#393; RFC-051)
 
 **Status:** on the branch `issue-393`, rebased on `main` `55152186` (the undo, #452) on
-2026-12-12. NOT landed and NOT graded as a whole: piece 1a had one grading round
-(`GRADE/393/round-1.grade`: a blocker and three findings, each answered in `c864c274`),
-and its second round had no verdict (the usage limit of the grader). Nothing of the four
-pieces is on `main`. The four pieces are graded together, as the REPL, against the
-criteria below (each has a name, R-n: the verdict of a round gives one line by criterion).
+2026-12-12. NOT landed. Piece 1a had one grading round of its own (`GRADE/393/round-1.grade`: a
+blocker and three findings, each answered in `c864c274`), and its second had no verdict.
+Then the four pieces were graded together, as the REPL, against the criteria below (each
+has a name, R-n: the verdict of a round gives one line by criterion):
+
+- **Round 1 (2026-12-12, 16:56 to 17:03): 8 of 10 by glm-5.4[1m]** (codex answered
+  with its usage limit). R-5 not met; six findings (two major, four minor), each read
+  against the code, found true, and answered in `b4286cf1` after the coach
+  (`GRADE/393/round-1/`). The new rows found a defect round 1 had not: at an empty
+  prompt the keys of the history did nothing.
 
 
 
@@ -50,7 +55,8 @@ counts when it is in a file (decision 5).
 - **K7.** From any buffer, `SPC l l` evaluates the top-level form at the
   cursor in the running editor and shows the result in `*tlisp-repl*`,
   without leaving the file. A new family `SPC l` (Lisp); nothing else is
-  bound in it.
+  bound in it. Narrowed by decisions 15 and 16: not in the REPL, and only in
+  a buffer whose major mode is `lisp`.
 - **Decision 4, one REPL.** When the debugger pauses, that same buffer is
   where the user looks at variables, redefines a function and continues.
   The pause is not built here.
@@ -73,6 +79,18 @@ options; the label is the one the user chose):**
   recalled (`Up`, `M-p`) and submitted with `Enter`. As built.
 - **14. A workspace brought into the editor: "Normal mode, press A".** The user
   presses `A` or `o` in the REPL to come back to the prompt. As built.
+
+**Two decisions more (2026-12-12, about 17:10, through the same dialog, put after
+the coach of round 1):**
+
+- **15. `SPC l l` inside the REPL: "Refuse in the REPL".** The key does nothing
+  there and the status line says to recall a form with `Up` or `M-p` and press
+  `Enter`. K7 said any buffer: this one buffer is taken out.
+- **16. `SPC l l` in a buffer that is not T-Lisp: "Only in T-Lisp buffers".** In
+  a buffer whose major mode is not `lisp` the key does nothing and the status
+  line says so. Before, the next token of any buffer was evaluated as T-Lisp: a
+  plain word that named a function ran it. K7 said any buffer: it is now the
+  buffers whose major mode is `lisp`.
 
 ## Where a pause would sit (decision 4)
 
@@ -115,6 +133,12 @@ the lead (seven findings, each closed by a commit of the branch):
 The census of every class the piece touches is `GRADE/393/census.md`: where a buffer is
 made again from its text, the writers of the mode, the readers of the span of a form,
 the key `C-j`, the names added to the callables.
+
+**After round 1** (2026-12-12, in `b4286cf1`): the census said wrongly that the parser
+of the AST never reads the span of a form (it reads it for the root of the tree: P1-3
+below); the place of a form has its row; `SPC l l` acts where its rule holds (decisions
+15 and 16); the fixtures of the workspaces name the major mode the mode registers; a
+typing recalled at an empty prompt works.
 
 
 ## Piece 1 — the primitives (the pieces 1a and 1b)
@@ -190,11 +214,24 @@ Use the same reader as the live interpreter. An unfinished form needs more input
 several lines.
 
 - `(buffer-top-level-form-at-point)` returns `{ok t, start-line,
-  start-column, end-line, end-column, text}`: the top-level form that
-  contains the cursor, reading strings and comments as the reader does.
-  When the cursor is outside every form, it is the next top-level form that
-  begins after the cursor. When there is none: `{ok nil, error
-  "no-top-level-form-at-point"}`.
+  start-column, end-line, end-column, text, source}`: the FIRST top-level
+  form that ENDS after the cursor, reading strings and comments as the reader
+  does. That is the form the cursor is in (from its first character to the
+  character before its last); the cursor before a form, or in the gap between
+  two, gives the next one. The column after the last character of a form is
+  outside it. When no form ends after the cursor: `{ok nil, error
+  "no-top-level-form-at-point"}`. The end column is the one after the last
+  character. `source` is the text preceded by as many line breaks and spaces
+  as keep it at its place, so that an error names the line and the column of
+  the file.
+- **The parser.** Before this piece every top-level form had the span of the
+  FIRST token of the text. Now each has its own: from its first token to its
+  last. One reader outside this piece changes with it, and the code is right:
+  the root of the tree of a T-Lisp file (`tlispParser.parse`) ends where its
+  last form ends, where it ended at the first token. So `getNodeAtPosition`
+  and the primitives of the syntax tree find a node in every form of a
+  `.tlisp` buffer, where they found none past the first token; after the last
+  form they find the root, and after its end nothing. The row pins it.
 - A quote, a quasiquote or a comma that touches the opening parenthesis is
   part of the form.
 
@@ -259,14 +296,22 @@ The interpreter also supplies diagnostic information (RFC-043, phase 1).
 - [x] **R-4** (P1-2).  `(tlisp-form-complete-p "(+ 1 2)")` is `t`; `"(+ 1"` is `nil`;
       `"(+ 1 \"abc"` is `nil`; `"(+ 1 ; a comment"` is `nil`; `")"` is `t`;
       `""` and `"; only a comment"` are `nil`.
-- [x] **R-5** (P1-3).  A `defun` of several lines: the cursor on its first line, in
-      its middle, on its last, and after it gives that `defun`, with its
-      place. A `(` inside a string or a comment does not open a form. No
-      form: `{ok nil}`.
-- [x] **R-6** (P1-4).  An error made by a form of a file: the diagnostic names the
-      file, the line and the column. An error of a form typed in the REPL
-      has no file: `file`, `line` and `column` are nil, and the message is
-      there.
+- [x] **R-5** (P1-3). A `defun` of several lines: with the cursor before it, on
+      its first line, in its middle and on its last line up to the character
+      before its end, the form is that `defun` with its place (`start-line`,
+      `start-column`, `end-line`, `end-column`: the column after its last
+      character) and its `source`. From the column after its end the form is
+      the next top-level form, from a line between the two also; after the end
+      of the last form of the buffer there is none (`{ok nil, error}`). A `(`
+      inside a string and a `( )` inside a comment open and close nothing. And
+      the span of each top-level form is its own: the root of the tree of a
+      T-Lisp file ends where its last form ends, and the node at a position is
+      found in the last form and not after the last.
+- [x] **R-6** (P1-4). An error made by a form of a file: the diagnostic names the
+      file, the line and the column, and the REPL prints `at <file>:<line>:<column>`
+      under the message. An error of a form typed in the REPL: the message is
+      there, no line `at` follows it, and `file`, `line` and `column` of its
+      diagnostic are nil.
 - [x] **R-7** (P1-5).  The inventory of the primitives is refrozen, and the typecheck
       is clean in the four projects.
 
@@ -331,8 +376,9 @@ buffer the user came from.
 - [x] **R-10** (C3).  The value is printed in the buffer under the form, as text, on
       a line that begins with `=> `.
 - [x] **R-11** (C4).  The forms stay in the buffer. Both pairs of keys (K3) bring back
-      the form before and the form after at the prompt, and Enter evaluates
-      it again.
+      the form before and the form after at the prompt, and Enter evaluates it again — at a prompt
+      where a draft was typed and at an empty prompt too (a recall with no draft puts
+      the form at the prompt).
 - [x] **R-12** (C5).  An error is shown in the buffer: its message and, when the error
       has them, its file, its line and its column (P1-4). No pause, no
       `*Backtrace*` buffer takes the frame.
@@ -350,7 +396,8 @@ buffer the user came from.
 
 ## Piece 3 — the form of a file buffer
 
-`SPC l l` (K7) in any buffer: the top-level form at the cursor (P1-3) is
+`SPC l l` (K7), in a buffer whose major mode is `lisp` and not in the REPL
+(decisions 15 and 16; elsewhere it does nothing and says why): the top-level form at the cursor (P1-3) is
 evaluated through `editor-eval-tlisp`; the form, its value or its error is
 printed above the current draft in `*tlisp-repl*` (created on demand).
 The frame stays in the file at the original cursor position. Evaluation
@@ -359,7 +406,11 @@ uses the optional filename argument of `editor-eval-tlisp` and the reader’s
 
 - [x] **R-17** (C10). A `defun` in a file buffer, the key, then the command runs with
       the new definition. `*tlisp-repl*` shows the form and its value; the
-            buffer shown is still the file. Nothing else is bound in `SPC l`.
+                  buffer shown is still the file. `SPC l l` is the one key under `SPC l`
+      (by a row on `key-bindings`). In the REPL the key does nothing and the
+      status line says why (decision 15); in a buffer whose major mode is not
+      `lisp` it does nothing and the status line says why, and no REPL buffer
+      is made (decision 16).
       When the REPL buffer came back by a workspace with its fixed lines,
       into an editor where the module begins fresh, the form and its value
       are printed above the draft and every line above the draft stays
@@ -389,18 +440,9 @@ uses the optional filename argument of `editor-eval-tlisp` and the reader’s
       code: the page of `key-bind` names the module of the REPL among its
       references; the two suites that compare that page (SPEC-424 H-3, SPEC-425
       V-8) read that reference apart, and their titles say so.
-- [x] **R-21** (E1). The typecheck is clean in the four projects (`GRADE/393/typecheck-3.log`).
-- [x] **R-22** (E2). The full unit suite, once, before round 1, behind the gate
-      (`GRADE/393/full-unit-3.log`): 8160 pass, 16 fail, 432 files. The 16
-      failures are exactly the known set (the 16 of #345: each is in the record of
-      the tab of the undo, `GRADE/452/full-suite.log` of `tmax.wt-rfc052`); none
-      is proved on `main` by this tab because none is outside the set.
-- [x] **R-23** (E3). The sweep, once, before round 1, behind the gate
-      (`GRADE/393/sweep-3.log`): 61 passed, 2 failed (321.66s) — 61 PASS lines (the 60 of the record
-      and the playbook of this one), and the two known failures (#343 `eval-27`,
-      #344 `eval-47`). The playbook of the piece passes alone too
-      (`GRADE/393/playbook-alone-3.log`).
-
+- [x] **R-21** (E1). The typecheck is clean in the four projects (`GRADE/393/typecheck-4.log`).
+- [x] **R-22** (E2). The full unit suite, once before a round, behind the gate (`GRADE/393/full-unit-4.log`): 8164 pass, 17 fail, 432 files. The sixteen are exactly the known set (the 16 of #345: each is in the record of the tab of the undo, `GRADE/452/full-suite.log` of `tmax.wt-rfc052`). One more failed in this run, and it is not of this piece: the row of #374 "the daily note from a buffer in another folder", which takes the date in UTC (`toISOString`) where the editor makes the note of the local date, and so fails every day between local midnight and 08:00 (UTC+8); this run crossed midnight (`GRADE/393/issue-374-alone.log`: it fails alone at 00:45, 47 pass). It is the row of a test on `main`, and it is in the record of the undo too.
+- [x] **R-23** (E3). The sweep, once before a round, behind the gate (`GRADE/393/sweep-4.log`): 61 passed, 2 failed (324.46s) — 61 PASS lines (the 60 of the record and the playbook of this one), and the two known failures (#343 `eval-27`, #344 `eval-47`). The playbook of the piece passes alone too (`GRADE/393/playbook-alone-4.log`).
 
 ## The keys
 
@@ -420,7 +462,7 @@ handler names them (#368).
 | `A`, `o` | normal mode, in the buffer | back to the prompt, in insert mode | K1 |
 | `q` | normal mode, in the buffer | close the buffer: the buffer the user came from is shown | K1 |
 
-| `SPC l l` | any buffer | evaluate the top-level form at the cursor; the result in `*tlisp-repl*`; stay in the file | K7 |
+| `SPC l l` | the normal mode, in a buffer whose major mode is `lisp` | evaluate the top-level form at the cursor; the result in `*tlisp-repl*`; stay in the file. In the REPL and in a buffer of another mode: nothing, and the status line says why | K7, 15, 16 |
 
 A form of the buffer is evaluated again by recalling it (`Up`, `M-p`) and
 pressing `Enter` (R-9). There is no key for it in the normal mode (decision 13).
@@ -476,11 +518,11 @@ first line that is free (`create`).
 Before this piece every top-level form had the span of the FIRST token of the text (`findStartToken` answered
 `this.tokens[0]`). Now a form's span begins at its first token and ends at its last.
 
-| # | Reader | What it reads |
-|---|---|---|
-| C1 | `src/editor/api/eval-ops.ts:103` `buffer-top-level-form-at-point` | `form.span` of a top-level form: the only reader of `ParsedForm.span` |
-| C2 | `src/syntax/ast/parsers/tlisp-parser.ts:141-148` | `parseProgram(source, name)`: reads `form.value`, never `form.span` (the span of a node is `getSourceSpan(value)`) |
-| C3 | `src/tlisp/interpreter.ts:312` `parseProgramCached` | the forms are evaluated; the evaluator reads `getSourceSpan(expr)` of the value (`evaluator.ts:772,1527`, `function-calls.ts:151`, `stdlib.ts:384`), never `ParsedForm.span` |
+| # | Reader | What it reads | Closed by |
+|---|---|---|---|
+| C1 | `src/editor/api/eval-ops.ts:103` `buffer-top-level-form-at-point` | `form.span` of a top-level form: its text, its place, its source | "the form at the cursor by the position of the cursor, with its place" |
+| C2 | `src/syntax/ast/parsers/tlisp-parser.ts:152-153` `tlispParser.parse` | `forms[0].span.start` and `forms[last].span.end`: the span of the ROOT of the tree (its nodes come from `form.value`). Since this piece that span ends where the last form ends; before, it ended at the first token of the text. So `getNodeAtPosition` (`tree-ops.ts:13`) and the primitives of the syntax tree that use it (`ast-ops.ts`, `navigation-ops.ts`, `navigation.ts`) find a node in every form of a `.tlisp` buffer, where they found none past the first token. | "the span of each top-level form is its own: the root of the tree …" (round 1, finding 1: this row said "never") |
+| C3 | `src/tlisp/interpreter.ts:312` `parseProgramCached` | the forms are evaluated; the evaluator reads `getSourceSpan(expr)` of the value (`evaluator.ts:772,1527`, `function-calls.ts:151`, `stdlib.ts:384`), never `ParsedForm.span`. The `.span` at `interpreter.ts:219,236,335` is the span of an error or of a token | no row needed: nothing changed there |
 
 L1 row 7 (#439, parked) fixes the same defect in its own way. It lands after this piece: it takes the fix that is
 on main then, and keeps its own rows. Told to the lead.
@@ -513,10 +555,16 @@ on main then, and keeps its own rows. Told to the lead.
 
 The evidence of the live half (`GRADE/393/`): the logs of every run named here,
 made behind the guard of the private socket, temp folder and home
-(`GRADE/393/private-run.sh`, `gate.sh`, `chain.sh`); the probes that measured
-before the code was written (`probe-undo-with-own-history.log`,
-`probe-undo-452-alone.log`, `probe-stale-count.log`, `probe-move.log`); the red
-of each row on the code before it (`red-*.log`).
+(`GRADE/393/private-run.sh`, `gate.sh`, `chain.sh`). Each log names in its first
+line the head it ran on. The runs before the fix of a defect are on the head that
+had the defect, by design (`red-*.log`, `probe-*.log`). Four of them name
+`9baa1de3`: the work-in-progress commit before its trailer was repaired, the tree
+of `54d96e2c` under another message (`git diff 9baa1de3 54d96e2c` is empty), before
+the mode was changed by `19878d74`; the same mutation was run again on the code of
+round 1 (`mutation-no-set-mode-2.log`, with `no-repl-guard`, `no-lisp-guard`,
+`recall-by-replace`), and each is seen by its row. The probes that measured before
+the code: `probe-undo-with-own-history.log`, `probe-undo-452-alone.log`,
+`probe-stale-count.log`, `probe-move.log`, `probe-round1.log`.
 
 
 ## Out of this issue
