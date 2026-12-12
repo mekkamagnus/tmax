@@ -689,7 +689,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("V-8 the ten pages this phase does not touch are those recorded on the source of main; apropos for a word of the new primitive has its one row; the page of a help buffer has one row for the key v, that of help mode (SPEC-445)", async () => {
+  test("V-8 the ten pages this phase does not touch are those recorded on the source of main (the page of key-bind since #393 without the reference of the module of the REPL, which is read apart); apropos for a word of the new primitive has its one row; the page of a help buffer has one row for the key v, that of help mode (SPEC-445)", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -717,8 +717,16 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         // the page and in the record of main
         if (label === NAME_INSIDE_A_NAME) expect({ label, live: page(ed, call).split("\n")[2], record: MAIN_PAGE(label).split("\n")[2] }).toEqual({ label, live: "[split-window-below] ()", record: "[split-window]-below ()" });
         if (label.startsWith("describe-function ")) {
+          // #393: the module of the REPL references key-bind, so the line of the references names it, the last.
+          // It is read apart and cut (as test/unit/help-text-424.test.ts does): the rest of the page is the record
+          let text = page(ed, call);
+          if (label === "describe-function key-bind (a function of TypeScript with an entry in the table)") {
+            const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
+            expect({ label, lastReference: line?.split(", ").pop() }).toEqual({ label, lastReference: "editor/commands/tlisp-repl" });
+            text = text.replace(/, editor\/commands\/tlisp-repl(\n)/, "$1");
+          }
           // the docstring of help-follow has two sentences more since SPEC-445 (help-pages-445.ts cuts them exactly)
-          const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, page(ed, call)));
+          const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, text));
           expect({ label, same: (label === "describe-function help-follow" ? withoutFollowDocstringOf445(mine) : mine) === withoutSourceSection(withoutBracketsOfTheSignature(label, MAIN_PAGE(label))) }).toEqual({ label, same: true });
           continue;
         }

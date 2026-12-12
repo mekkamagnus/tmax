@@ -253,7 +253,7 @@ describe("SPEC-424 H-2: a call changes no buffer, no mode and no cursor", () => 
 });
 
 describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
-  test("H-3 for thirteen calls the text of the *Help* buffer is the text recorded on the source of main; the record holds two pages of the mode more, which no page of this code is (SPEC-445)", async () => {
+  test("H-3 for thirteen calls the text of the *Help* buffer is the text recorded on the source of main (the page of key-bind since #393 without the reference of the module of the REPL, which is read apart); the record holds two pages of the mode more, which no page of this code is (SPEC-445)", async () => {
     const fixture = await open();
     try {
       executeTlisp(fixture.editor, '(defvar help-pages-probe-var 42 "The docstring of a variable made for the record.")');
