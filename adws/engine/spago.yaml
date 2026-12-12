@@ -1,0 +1,17 @@
+package:
+  name: adw-engine
+  dependencies:
+    - argonaut-core
+    - console
+    - effect
+    - node-fs
+    - node-process
+    - prelude
+    - typelevel-prelude
+  test:
+    main: Test.Main
+    dependencies: []
+workspace:
+  packageSet:
+    registry: 82.0.1
+  extraPackages: {}

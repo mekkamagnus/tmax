@@ -1,0 +1,17 @@
+-- Test.Main — the functional tests of the read-only replay (RFC-056 phase 1).
+--   sh adws/engine/test.sh      (= `spago build` and `spago test`)
+-- Every recording here is synthetic or read from the file fixtures/issue-452.json.
+-- Nothing is started, written or sent.
+module Test.Main (main) where
+
+import Prelude
+
+import Effect (Effect)
+
+import Test.ADW.Issue452 (cases) as Issue452
+import Test.ADW.Recording (cases) as Recording
+import Test.ADW.Rules (cases) as Rules
+import Test.Support (run)
+
+main :: Effect Unit
+main = run (Rules.cases <> Issue452.cases <> Recording.cases)
