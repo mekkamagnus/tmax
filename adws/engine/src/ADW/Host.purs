@@ -12,6 +12,7 @@ module ADW.Host
   , getEnv
   , makePrivate
   , runPrivate
+  , askServer
   , listDir
   , pidAlive
   , sleepMs
@@ -43,6 +44,12 @@ foreign import makePrivate :: String -> Effect Unit
 -- changed: the stage refuses that before calling this), so nothing of the raw
 -- output is readable by another user while the command runs or after it ends.
 foreign import runPrivate :: String -> String -> String -> String -> Array String -> String -> Int -> Effect Int
+
+-- Asks a server of JSON-RPC on its input and output: `hello` at once, `rest` after the
+-- first reply; what the server wrote is given to the continuation when the replies of the
+-- ids wanted are in (0), when the server ends first (1), at the deadline (2), or when it
+-- cannot start (3). What is asked, and which replies are waited for, is decided by the caller.
+foreign import askServer :: String -> Array String -> String -> String -> Array Int -> Int -> ({ text :: String, code :: Int } -> Effect Unit) -> Effect Unit
 foreign import listDir :: String -> Effect (Array String)
 foreign import pidAlive :: Int -> Effect Boolean
 foreign import sleepMs :: Int -> Effect Unit

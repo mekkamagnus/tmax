@@ -2,6 +2,9 @@
 -- exploration and the tracking of usage of one task (RFC-056 §4.1 and §5), opt-in.
 --   task open      --id <id> --calls <n> --time-ms <n> [--tokens <n>] [--by <who>]
 --   task ask       --id <id> --request <id> --kind <search|read|delegate|tool|check> … -- <command…>
+--   task job       --id <id> --request <id> --route <codex-first|glm-auto> --role <build|review> --prompt <file>
+--                  --out <new folder> --cwd <folder> (and the five flags of a delegation) [--shadow]
+--                  a job of a model: where it goes is decided before its reservation (ADW.Task.Job)
 --   task status    --id <id> [--json]
 --   task extend    --id <id> --by <who> --calls <n> --time-ms <n> --reason <why>
 --   task approve   --id <id> --request <id> --by <who>
@@ -18,6 +21,7 @@ import Data.Array (concatMap, elem, filter, length, nub, reverse, uncons)
 import Data.Either (Either(..))
 import Data.Int (fromString, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
+import Data.Number (fromString) as Number
 import Data.String.Common (joinWith)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
@@ -27,6 +31,7 @@ import ADW.Json (enc, jArr, jInt, jNull, jNum, jStr, stringify)
 import ADW.Task.Decide (Group, Request, usageOf, used)
 import ADW.Task.Ledger (Line, Task, blank, requestKinds, unknownCredits, unknownTokens)
 import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, settleAbandoned)
+import ADW.Task.Job (job) as Job
 
 type Flags = Array { k :: String, v :: String }
 
@@ -70,6 +75,7 @@ task words' = case parse words' of
       ctx <- ctxOf (f "agents-dir" "agents" flags) (f "id" "" flags)
       case sub of
         "open" -> opened ctx flags
+        "job" -> job ctx flags (on "--shadow" flags)
         "ask" -> ask ctx flags command false
         "shadow" -> ask ctx flags command true
         "status" -> status ctx flags
@@ -108,11 +114,12 @@ valueFlags =
   [ "--id", "--agents-dir", "--request", "--kind", "--question", "--target", "--why-broad", "--reason", "--scope"
   , "--expect", "--stop", "--checked", "--after", "--gap", "--estimate-ms", "--estimate-tokens", "--role", "--provider", "--model"
   , "--findings", "--remaining", "--proposal", "--calls", "--time-ms", "--tokens", "--by", "--used", "--note"
+  , "--route", "--prompt", "--out", "--cwd", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm"
   , "--input", "--output", "--cached", "--credits-milli"
   ]
 
 nameFlags :: Array String
-nameFlags = [ "--new-tool", "--json" ]
+nameFlags = [ "--new-tool", "--json", "--shadow" ]
 
 parse :: Array String -> Either String Parsed
 parse words' = case uncons words' of
@@ -261,6 +268,37 @@ status ctx flags = do
 
 -- -- -- a request
 
+-- A job of a model: where it goes is decided before its reservation (ADW.Task.Job).
+job :: Ctx -> Flags -> Boolean -> Effect Unit
+job ctx flags shadow = do
+  let
+    a =
+      { route: f "route" "" flags
+      , role: f "role" "" flags
+      , prompt: f "prompt" "" flags
+      , out: f "out" "" flags
+      , cwd: f "cwd" "" flags
+      , deadlineMs: fi "deadline-ms" 900000 flags
+      , quotaDeadlineMs: fi "quota-deadline-ms" 20000 flags
+      , nowMs: fromMaybe (-1.0) (Number.fromString (f "now-ms" "" flags))
+      , codex: f "codex" "codex" flags
+      , glm: f "glm" "claude" flags
+      }
+
+    request = (requestOf flags) { kind = "delegate" }
+  if f "request" "" flags == "" then do
+    error "adw-task: no --request <id>"
+    setExitCode 2
+  else case wholeFlags flags [ "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms" ] of
+    Left why -> do
+      error ("adw-task: " <> why)
+      setExitCode 2
+    Right _ ->
+      if f "now-ms" "" flags /= "" && a.nowMs < 0.0 then do
+        error ("adw-task: --now-ms needs a number of 0 or more (milliseconds since the epoch), not `" <> f "now-ms" "" flags <> "`")
+        setExitCode 2
+      else Job.job ctx request a shadow
+
 ask :: Ctx -> Flags -> Array String -> Boolean -> Effect Unit
 ask ctx flags command shadow = do
   let
@@ -298,6 +336,7 @@ requestOf flags =
   , estimateTokens: fi "estimate-tokens" unknownTokens flags
   , role: f "role" "explore" flags
   , provider: f "provider" "unknown" flags
+  , note: ""
   , model: f "model" "unknown" flags
   , findings: f "findings" "" flags
   , remaining: f "remaining" "" flags

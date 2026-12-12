@@ -29,6 +29,8 @@ module ADW.GLM
   , parseJob
   , providerCommand
   , cliArgs
+  , cliArgsFor
+  , toolsOf
   , modelOf
   , readReport
   , judge
@@ -66,6 +68,7 @@ type Job =
   , model :: Maybe String -- given, or read from the settings
   , deadlineMs :: Int -- 0: no deadline
   , budget :: Maybe Int -- the most to spend, in thousandths of a dollar
+  , review :: Boolean -- the role `review`: read only, no Edit
   }
 
 defaults :: Job
@@ -78,6 +81,7 @@ defaults =
   , model: Nothing
   , deadlineMs: 900000
   , budget: Nothing
+  , review: false
   }
 
 parseJob :: Array String -> Either String Job
@@ -85,18 +89,20 @@ parseJob = go defaults
   where
   go job rest = case uncons rest of
     Nothing -> Right job
-    Just { head, tail } -> case uncons tail of
-      Nothing -> Left (head <> " needs a value")
-      Just { head: v, tail: more } -> case head of
-        "--settings" -> go job { settings = v } more
-        "--provider" -> go job { provider = v } more
-        "--cwd" -> go job { cwd = Just v } more
-        "--prompt" -> go job { promptFile = v } more
-        "--out" -> go job { out = v } more
-        "--model" -> go job { model = Just v } more
-        "--deadline-ms" -> go job { deadlineMs = whole v job.deadlineMs } more
-        "--max-budget-milli-usd" -> go job { budget = Just (whole v 0) } more
-        other -> Left ("unknown argument `" <> other <> "`")
+    Just { head, tail } -> case head of
+      "--review" -> go job { review = true } tail
+      _ -> case uncons tail of
+        Nothing -> Left (head <> " needs a value")
+        Just { head: v, tail: more } -> case head of
+          "--settings" -> go job { settings = v } more
+          "--provider" -> go job { provider = v } more
+          "--cwd" -> go job { cwd = Just v } more
+          "--prompt" -> go job { promptFile = v } more
+          "--out" -> go job { out = v } more
+          "--model" -> go job { model = Just v } more
+          "--deadline-ms" -> go job { deadlineMs = whole v job.deadlineMs } more
+          "--max-budget-milli-usd" -> go job { budget = Just (whole v 0) } more
+          other -> Left ("unknown argument `" <> other <> "`")
 
   whole text fallback = case fromString text of
     Just n -> n
@@ -132,19 +138,34 @@ modelOf job = case job.model of
             Right m -> Right m
         )
 
+-- The tools of a job. A build reads and edits; a review reads only (the role `review` of
+-- `task job`: no shell and no edit, as a review in the read-only sandbox of Codex edits
+-- nothing). No shell, no file made, no task or agent tool: never.
+toolsOf :: Boolean -> { all :: String, allowed :: Array String }
+toolsOf review =
+  if review then { all: "Read,Grep,Glob", allowed: [ "Read", "Grep", "Glob" ] }
+  else { all: "Read,Edit,Grep,Glob", allowed: [ "Read", "Grep", "Glob", "Edit" ] }
+
 -- The command line of the CLI: in print mode, one JSON object as its answer; the
 -- model named; no session kept; no skill; no server of tools; and the four tools.
 cliArgs :: String -> Maybe Int -> Array String
-cliArgs model budget =
+cliArgs = cliArgsFor false
+
+cliArgsFor :: Boolean -> String -> Maybe Int -> Array String
+cliArgsFor review model budget =
   [ "-p", "--output-format", "json", "--model", model
   , "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"
-  , "--tools", "Read,Edit,Grep,Glob"
-  , "--allowedTools", "Read", "Grep", "Glob", "Edit"
-  , "--disallowedTools", "Write", "Bash", "Task", "Agent", "Skill", "WebFetch", "WebSearch"
+  , "--tools", t.all
+  , "--allowedTools"
   ]
+    <> t.allowed
+    <> [ "--disallowedTools", "Write", "Bash", "Task", "Agent", "Skill", "WebFetch", "WebSearch" ]
+    <> (if review then [ "Edit" ] else []) -- a review edits nothing: refused by name, as it is left out
     <> (case budget of
         Just milli -> [ "--max-budget-usd", show (toNumber milli / 1000.0) ]
         Nothing -> [])
+  where
+  t = toolsOf review
 
 -- -- -- what the command answered
 
@@ -405,7 +426,7 @@ launch job = case providerCommand job of
             Just c -> pure c
             Nothing -> thisCwd
           started <- nowMs
-          code <- runPrivate (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgs model job.budget) cwd job.deadlineMs
+          code <- runPrivate (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgsFor job.review model job.budget) cwd job.deadlineMs
           ended <- nowMs
           outText <- readIfExists (job.out <> "/stdout.json")
           let
@@ -436,7 +457,7 @@ jobJson job model prompt outcome = stringify (enc
   , { k: "reportedModels", v: jArr (map jStr outcome.models) }
   , { k: "identity", v: jStr outcome.identity }
   , { k: "subtype", v: jStr outcome.subtype }
-  , { k: "tools", v: jStr "Read,Edit,Grep,Glob" }
+  , { k: "tools", v: jStr (toolsOf job.review).all }
   , { k: "turns", v: maybeJson jInt outcome.turns }
   , { k: "providerDurationMs", v: maybeJson jNum outcome.providerMs }
   , { k: "elapsedMs", v: jNum outcome.elapsedMs }

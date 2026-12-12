@@ -27,6 +27,7 @@ import ADW.Task.Ledger (unknownCredits, unknownTokens)
 import ADW.Task.Run (encodeReceipt) as TaskReceipt
 import ADW.Task.CLI (task) as Task
 import ADW.GLM (run) as Glm
+import ADW.Codex (run) as Codex
 
 import ADW.Gate.Check (Checked, projection)
 import ADW.Gate.Journal (Position)
@@ -53,6 +54,7 @@ data Command
   = Run Args
   | TaskOf (Array String)
   | Glm (Array String) -- the builder stage: one bounded job of a model (ADW.GLM)
+  | Codex (Array String) -- the stage of a job of Codex (ADW.Codex)
   | Child
       { receipt :: String
       , logFile :: String
@@ -72,6 +74,7 @@ main = do
       setExitCode 2
     Right (TaskOf words'') -> Task.task words''
     Right (Glm words'') -> Glm.run words''
+    Right (Codex words'') -> Codex.run words''
     Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
     Right (Run args) -> do
       r <- run args
@@ -90,6 +93,7 @@ parseCommand words' = case uncons words' of
     "child" -> parseChild tail Nothing Nothing Nothing Nothing []
     "task" -> Right (TaskOf tail)
     "glm" -> Right (Glm tail)
+    "codex" -> Right (Codex tail)
     "start" -> parseRun Start tail defaults
     "resume" -> parseRun Resume tail defaults
     "status" -> parseRun Status tail defaults

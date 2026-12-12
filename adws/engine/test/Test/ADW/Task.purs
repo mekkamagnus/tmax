@@ -90,6 +90,7 @@ base =
   , role: "explore"
   , provider: "unknown"
   , model: "unknown"
+  , note: ""
   , findings: ""
   , remaining: ""
   , proposal: ""
