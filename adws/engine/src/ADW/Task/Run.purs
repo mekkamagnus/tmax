@@ -175,17 +175,21 @@ usagePath ctx request = ctx.dir <> "/receipts/" <> request <> ".usage.json"
 pidPath :: Ctx -> String -> String
 pidPath ctx request = ctx.dir <> "/receipts/" <> request <> ".pid"
 
+-- What was not reported is not written: a receipt carries only the counts the
+-- command reported (zero or more). So "unknown" is the absence of a field, and
+-- a count below zero in a receipt can only be a receipt that is malformed.
 encodeReceipt :: Receipt -> String
 encodeReceipt r = compact
   ( enc
-      [ { k: "pid", v: jInt r.pid }
-      , { k: "exitCode", v: jInt r.exitCode }
-      , { k: "startedAt", v: jNum r.startedAt }
-      , { k: "endedAt", v: jNum r.endedAt }
-      , { k: "tokens", v: jInt r.tokens }
-      , { k: "cached", v: jInt r.cached }
-      , { k: "credits", v: jNum r.credits }
-      ]
+      ( [ { k: "pid", v: jInt r.pid }
+        , { k: "exitCode", v: jInt r.exitCode }
+        , { k: "startedAt", v: jNum r.startedAt }
+        , { k: "endedAt", v: jNum r.endedAt }
+        ]
+          <> (if r.tokens >= 0 then [ { k: "tokens", v: jInt r.tokens } ] else [])
+          <> (if r.cached >= 0 then [ { k: "cached", v: jInt r.cached } ] else [])
+          <> (if r.credits >= 0.0 then [ { k: "credits", v: jNum r.credits } ] else [])
+      )
   ) <> "\n"
 
 -- A receipt without usage fields is a receipt of unknown usage.
@@ -197,20 +201,25 @@ readReceipt text = do
   startedAt <- decNum "startedAt" o
   endedAt <- decNum "endedAt" o
   _ <- if pid > 0 then Right unit else Left "field `pid`: not a pid"
-  pure
-    { pid, exitCode, startedAt, endedAt
-    , tokens: orUnknown unknownTokens (decInt "tokens" o)
-    , cached: orUnknown unknownTokens (decInt "cached" o)
-    , credits: orUnknownNum (decNum "credits" o)
-    }
+  _ <- if endedAt >= startedAt then Right unit else Left "the receipt ends before it starts"
+  tokens <- count "tokens" o
+  cached <- count "cached" o
+  credits <- creditsOf o
+  pure { pid, exitCode, startedAt, endedAt, tokens, cached, credits }
   where
-  orUnknown fallback result = case result of
-    Left _ -> fallback
-    Right a -> a
+  -- A count the receipt does not carry is unknown. A count below zero is a receipt
+  -- that cannot be read: it settles nothing, and the reservation stays open.
+  count key o = case decInt key o of
+    Left _ -> Right unknownTokens
+    Right n ->
+      if n >= 0 then Right n
+      else Left ("field `" <> key <> "`: " <> show n <> " is below zero: the receipt is malformed")
 
-  orUnknownNum result = case result of
-    Left _ -> unknownCredits
-    Right a -> a
+  creditsOf o = case decNum "credits" o of
+    Left _ -> Right unknownCredits
+    Right n ->
+      if n >= 0.0 then Right n
+      else Left ("field `credits`: " <> show n <> " is below zero: the receipt is malformed")
 
 -- The pid a child wrote as it started; 0 when the file is not a pid.
 readPid :: String -> Int
@@ -342,6 +351,8 @@ built r t decision = case decision of
   Deny rule reason -> blank { seq = t.seqOf + 1, kind = "denied", request = r.id, rkind = r.kind, rule = rule, reason = reason }
   Hold rule reason ->
     blank { seq = t.seqOf + 1, kind = "held", request = r.id, rkind = r.kind, rule = rule, reason = reason
+        -- A tool keeps its gap where a question goes: only the approval of that gap ends this hold.
+        , question = if r.kind == "tool" then r.checked else normalize r.question
         , note = "findings: " <> said r.findings <> "; remaining question: " <> said r.remaining <> "; proposed extension: " <> said r.proposal }
   where
   said text =
@@ -474,4 +485,3 @@ refused code text = { code, launches: 0, kind: "refused", said: [ text ] }
 
 internal :: String -> Result
 internal text = { code: 3, launches: 0, kind: "internal", said: [ "the controller stopped on a state it cannot handle: " <> text ] }
-

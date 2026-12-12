@@ -25,7 +25,7 @@ import Node.Process (setExitCode)
 
 import ADW.Json (enc, jArr, jInt, jNull, jNum, jStr, stringify)
 import ADW.Task.Decide (Group, Request, usageOf, used)
-import ADW.Task.Ledger (Line, Task, blank, requestKinds, unknownTokens)
+import ADW.Task.Ledger (Line, Task, blank, requestKinds, unknownCredits, unknownTokens)
 import ADW.Task.Run (Ctx, Result, ctxOf, dispatch, readLedger, record, settleAbandoned)
 
 type Flags = Array { k :: String, v :: String }
@@ -39,10 +39,11 @@ usage =
     <> "    ask       --request <id> --kind <kind> [the fields of the kind] [--estimate-ms <n> --estimate-tokens <n>]\n"
     <> "              [--role <role> --provider <p> --model <m>] -- <command…>\n"
     <> "    status    [--json]\n"
-    <> "    extend    --by <who> --calls <n> --time-ms <n> --reason <why>      at most twice the opening allowance\n"
+    <> "    extend    --by <who> [--calls <n>] [--time-ms <n>] [--tokens <n>] --reason <why>   at most twice the opening allowance\n"
     <> "    approve   --request <id> --gap <the gap as the request names it> --by <who>   a new tool, before its launch\n"
     <> "    outcome   --request <id> --used <used|unused|unknown>              whether a delegation's result was used\n"
-    <> "    report    --request <id> --input <n> --output <n> [--credits-milli <n>]  usage the receipt did not carry; never counted twice\n"
+    <> "    report    --request <id> --input <n> --output <n> [--cached <n>] [--credits-milli <n>]   usage the receipt did not\n"
+    <> "              carry; counted once. The tokens must be given (an explicit 0 reports zero)\n"
     <> "    reconcile --request <id>                                            an open reservation nobody can settle: charged as abandoned\n"
     <> "    shadow    the flags of `ask`: the decision only; nothing is written or started\n"
     <> "  Kinds of request: search (--question --target); read (besides: --why-broad, and --after <a search of\n"
@@ -72,12 +73,24 @@ task words' = case parse words' of
         "ask" -> ask ctx flags command false
         "shadow" -> ask ctx flags command true
         "status" -> status ctx flags
-        "extend" -> plain ctx "extended" (\b -> b { by = f "by" "" flags, calls = fi "calls" 0 flags, timeMs = fi "time-ms" 0 flags, reason = f "reason" "" flags })
+        "extend" -> case wholeFlags flags [ "--calls", "--time-ms", "--tokens" ] of
+          Left why -> do
+            error ("adw-task: " <> why)
+            setExitCode 2
+          Right _ ->
+            plain ctx "extended"
+              (\b -> b { by = f "by" "" flags, calls = fi "calls" 0 flags, timeMs = fi "time-ms" 0 flags, tokens = fi "tokens" 0 flags, reason = f "reason" "" flags })
         "approve" -> plain ctx "approved" (\b -> b { request = f "request" "" flags, note = f "gap" "" flags, by = f "by" "" flags })
         "outcome" -> plain ctx "delegation" (\b -> b { request = f "request" "" flags, used = f "used" "" flags, note = f "note" "" flags })
-        "report" -> plain ctx "reported"
-          (\b -> b { request = f "request" "" flags, tokens = fi "input" 0 flags + fi "output" 0 flags, cached = fi "cached" unknownTokens flags
-              , credits = toNumber (fi "credits-milli" (-1000) flags) / 1000.0, counted = true, how = "reported" })
+        "report" -> case reportOf flags of
+          Left why -> do
+            error ("adw-task: " <> why)
+            setExitCode 2
+          Right fill ->
+            if f "request" "" flags == "" then do
+              error "adw-task: no --request <id>"
+              setExitCode 2
+            else plain ctx "reported" fill
         "reconcile" -> do
           r <- settleAbandoned ctx (f "request" "" flags)
           say r
@@ -116,6 +129,10 @@ parse words' = case uncons words' of
       else if elem head nameFlags then go tail p { flags = p.flags <> [ { k: head, v: "" } ] }
       else Left ("unknown argument `" <> head <> "`")
 
+-- The value a flag was given with, by its name as written (`--calls`); nothing when it was not given.
+givenOf :: String -> Flags -> Maybe String
+givenOf key flags = map (_.v) (first (\x -> x.k == key) flags)
+
 -- The value of a flag, or its default. A flag given twice keeps its last value.
 f :: String -> String -> Flags -> String
 f key fallback flags = fromMaybe fallback (map (_.v) (first (\x -> x.k == "--" <> key) (reverse flags)))
@@ -123,6 +140,60 @@ f key fallback flags = fromMaybe fallback (map (_.v) (first (\x -> x.k == "--" <
 -- A whole number, or its default (also when the flag is there and is not one).
 fi :: String -> Int -> Flags -> Int
 fi key fallback flags = fromMaybe fallback (fromString (f key "" flags))
+
+-- An allowance given on the command line is a whole number of 0 or more, or the command
+-- is refused: a number that cannot be read never becomes a silent zero.
+wholeFlags :: Flags -> Array String -> Either String Unit
+wholeFlags flags keys = go keys
+  where
+  go rest = case uncons rest of
+    Nothing -> Right unit
+    Just { head, tail } -> case givenOf head flags of
+      Nothing -> go tail
+      Just given -> case amountOf given of
+        Just _ -> go tail
+        Nothing -> Left (head <> " needs a whole number from 0 to " <> show amountLimit <> ", not `" <> given <> "`")
+
+-- The largest amount the commands take: every allowance, estimate and report is
+-- at most this, so that twice an allowance (the bound of an extension) is still a
+-- whole number: a whole number is 32 bits here, and 2^31 would wrap around.
+amountLimit :: Int
+amountLimit = 1073741823
+
+amountOf :: String -> Maybe Int
+amountOf given = case fromString given of
+  Just n | n >= 0 && n <= amountLimit -> Just n
+  _ -> Nothing
+
+-- A manual report of usage. Its tokens must be GIVEN (--input and --output): a
+-- report without them is refused, and an explicit 0 is a report of zero. The
+-- cached tokens and the credits are optional; given, they must be whole.
+reportOf :: Flags -> Either String (Line -> Line)
+reportOf flags = do
+  input <- amount "--input" true flags
+  output <- amount "--output" true flags
+  cached <- amount "--cached" false flags
+  milli <- milliCredits flags
+  let
+    total = input + output
+  Right (\b -> b { request = f "request" "" flags, tokens = total, cached = cached, credits = milli, counted = true
+      , how = "reported", by = f "by" "" flags, note = "input " <> show input <> " + output " <> show output })
+
+amount :: String -> Boolean -> Flags -> Either String Int
+amount key required flags = case givenOf key flags of
+  Nothing ->
+    if required then Left (key <> " is missing: a report names its tokens (--input <n> --output <n>); an explicit 0 is a report of zero")
+    else Right unknownTokens
+  Just given -> case amountOf given of
+    Just n -> Right n
+    Nothing -> Left (key <> " needs a whole number from 0 to " <> show amountLimit <> ", not `" <> given <> "`")
+
+milliCredits :: Flags -> Either String Number
+milliCredits flags = case givenOf "--credits-milli" flags of
+  Nothing -> Right unknownCredits
+  Just given -> case amountOf given of
+    Just m -> Right (toNumber m / 1000.0)
+    Nothing -> Left ("--credits-milli needs a whole number from 0 to " <> show amountLimit <> ", not `" <> given <> "`")
 
 on :: String -> Flags -> Boolean
 on key flags = f key "" flags /= "" || given
@@ -139,7 +210,14 @@ first p xs = case uncons xs of
 -- -- -- opening and the plain records
 
 opened :: Ctx -> Flags -> Effect Unit
-opened ctx flags = do
+opened ctx flags = case wholeFlags flags [ "--calls", "--time-ms", "--tokens" ] of
+  Left why -> do
+    error ("adw-task: " <> why)
+    setExitCode 2
+  Right _ -> openedWith ctx flags
+
+openedWith :: Ctx -> Flags -> Effect Unit
+openedWith ctx flags = do
   let
     tokens = fi "tokens" unknownTokens flags
   rE <- record ctx 1
@@ -172,10 +250,14 @@ status ctx flags = do
     Left why -> do
       error ("adw-task: the ledger cannot be read: " <> why)
       setExitCode 2
-    Right t -> do
-      if on "--json" flags then log (stringify (jsonOf t))
-      else log (joinWith "\n" (linesOf t))
-      setExitCode 0
+    Right t
+      | not t.opened -> do
+          error "adw-task: the ledger cannot be read: the task is not opened (task open --calls <n> --time-ms <n>)"
+          setExitCode 2
+      | otherwise -> do
+          if on "--json" flags then log (stringify (jsonOf t))
+          else log (joinWith "\n" (linesOf t))
+          setExitCode 0
 
 -- -- -- a request
 
@@ -189,10 +271,14 @@ ask ctx flags command shadow = do
   else if not (elem request.kind requestKinds) then do
     error ("adw-task: --kind is one of " <> joinWith ", " requestKinds)
     setExitCode 2
-  else do
-    r <- dispatch ctx request shadow command
-    say r
-    setExitCode r.code
+  else case wholeFlags flags [ "--estimate-ms", "--estimate-tokens", "--cached" ] of
+    Left why -> do
+      error ("adw-task: " <> why)
+      setExitCode 2
+    Right _ -> do
+      r <- dispatch ctx request shadow command
+      say r
+      setExitCode r.code
 
 requestOf :: Flags -> Request
 requestOf flags =
@@ -305,7 +391,11 @@ jsonOf t = enc
   , { k: "warned", v: jArr (map jStr t.warned) }
   , { k: "held", v: case t.held of
       Nothing -> jNull
-      Just h -> enc [ { k: "request", v: jStr h.request }, { k: "reason", v: jStr h.reason } ] }
+      Just h ->
+        enc
+          ( [ { k: "request", v: jStr h.request }, { k: "rule", v: jStr h.rule }, { k: "reason", v: jStr h.reason } ]
+              <> (if h.gap == "" then [] else [ { k: "gap", v: jStr h.gap } ])
+          ) }
   , { k: "holds", v: jInt t.holds }
   , { k: "extensions", v: jInt t.extensions }
   , { k: "denials", v: jArr (map (\d -> enc [ { k: "rule", v: jStr d.rule }, { k: "reason", v: jStr d.reason } ]) t.denials) }

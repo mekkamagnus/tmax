@@ -352,4 +352,3 @@ jsonOf args elapsed out position = enc
       Nothing -> jNull
       Just p -> enc (projection p) }
   ]
-

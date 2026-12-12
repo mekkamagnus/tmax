@@ -148,7 +148,7 @@ type Task =
   , extensions :: Int
   , holds :: Int -- the hold records, extensions ended some of them
   , attempts :: Array Attempt
-  , held :: Maybe { request :: String, rule :: String, reason :: String }
+  , held :: Maybe { request :: String, rule :: String, gap :: String, reason :: String }
   , warned :: Array String
   , denials :: Array { rule :: String, reason :: String }
   , approved :: Array { request :: String, gap :: String } -- a new tool, for the gap named
@@ -319,6 +319,9 @@ foldFrom = go
         Just a ->
           if a.state /= "open" then bad "that request is not open"
           else if l.timeMs < 0 then bad "the time settled is negative"
+          -- A receipt that says less than "unknown" is malformed: the reservation stays open.
+          else if l.tokens < unknownTokens || l.credits < unknownCredits then
+            bad "the tokens or the credits settled are below unknown: the receipt is malformed"
           -- A settlement as abandoned ends a hold that waited for it.
           else if l.how == "abandoned" && (case t.held of
             Just h -> h.request == l.request
@@ -348,14 +351,39 @@ foldFrom = go
       else if l.kind == "held" then
         if l.rule == "" || l.reason == "" then bad "a hold names its rule and its reason"
         else if isJust t.held then bad "the task is held already"
-        else Right (next t { held = Just { request: l.request, rule: l.rule, reason: l.reason }, holds = t.holds + 1 })
+        else Right (next t { held = Just { request: l.request, rule: l.rule, gap: l.question, reason: l.reason }, holds = t.holds + 1 })
       else if l.kind == "extended" then
         if l.by == "" || l.reason == "" then bad "an extension names who gave it and why"
-        else if l.calls < 0 || l.timeMs < 0 || (l.calls == 0 && l.timeMs == 0) then bad "an extension adds calls or time"
-        else if t.calls + l.calls > 2 * t.baseCalls || t.timeMs + l.timeMs > 2 * t.baseTimeMs then
-          bad ("the extension goes past twice the allowance at the opening ("
-            <> show (2 * t.baseCalls) <> " calls, " <> show (2 * t.baseTimeMs) <> " ms)")
-        else Right (next t { calls = t.calls + l.calls, timeMs = t.timeMs + l.timeMs, extensions = t.extensions + 1, held = Nothing })
+        else if l.calls < 0 || l.timeMs < 0 || l.tokens < 0 then bad "an extension adds calls, time or tokens"
+        else if l.calls == 0 && l.timeMs == 0 && l.tokens == 0 then bad "an extension adds calls, time or tokens"
+        else if l.tokens > 0 && t.tokens == unknownTokens then bad "the task has no token allowance: tokens cannot be extended"
+        -- Overflow-safe: a whole number is 32 bits here. The room that is left is the
+        -- opening allowance less what was added since (never negative, never added
+        -- past the bound), so neither `2 * base` nor a sum wraps around.
+        else if l.calls > room t.baseCalls t.calls then
+          bad ("the extension goes past twice the calls at the opening (room left: " <> show (room t.baseCalls t.calls) <> ")")
+        else if l.timeMs > room t.baseTimeMs t.timeMs then
+          bad ("the extension goes past twice the time at the opening (room left: " <> show (room t.baseTimeMs t.timeMs) <> " ms)")
+        else if l.tokens > 0 && l.tokens > room t.baseTokens t.tokens then
+          bad ("the extension goes past twice the tokens at the opening (room left: " <> show (room t.baseTokens t.tokens) <> ")")
+        -- A hold ends only by an extension of the allowance it ran out of. A hold for an
+        -- outcome nobody knows, or for an approval, is not an extension's to end; and an
+        -- extension takes no approval away.
+        else Right (next t
+          { calls = t.calls + l.calls
+          , timeMs = t.timeMs + l.timeMs
+          , tokens =
+              if t.tokens == unknownTokens then t.tokens
+              else t.tokens + l.tokens
+          , extensions = t.extensions + 1
+          , held = case t.held of
+              Just h
+                | h.rule == "limit-calls" && l.calls > 0 -> Nothing
+                | h.rule == "limit-time" && l.timeMs > 0 -> Nothing
+                | h.rule == "limit-tokens" && l.tokens > 0 -> Nothing
+                | otherwise -> Just h
+              nothingElse -> nothingElse
+          })
       else if l.kind == "delegation" then case findAttempt t l.request of
         Just a ->
           if a.rkind /= "delegate" then bad "that request is not a delegation"
@@ -366,17 +394,19 @@ foldFrom = go
       else if l.kind == "approved" then
         if l.request == "" || l.by == "" || l.note == "" then bad "an approval names the request, the gap it approves and who gave it"
         else if elem { request: l.request, gap: l.note } t.approved then bad "that gap of that request is approved already"
-        -- The approval ends a hold that waited for it.
+        -- The approval ends a hold that waited for it, and only when it approves the gap
+        -- the hold is about: an approval of another gap ends nothing.
         else Right (next t
           { approved = t.approved <> [ { request: l.request, gap: l.note } ]
           , held = case t.held of
-              Just h | h.request == l.request -> Nothing
+              Just h | h.request == l.request && h.rule == "tooling-approval" && h.gap == l.note -> Nothing
               _ -> t.held
           })
       else if l.kind == "reported" then case findAttempt t l.request of
         Just a ->
           if a.state /= "settled" then bad "that request is not settled"
           -- Counted only when nothing counted that usage before.
+          else if l.counted && l.tokens < 0 then bad "a report that is counted names its tokens (0 or more): none were given"
           else if l.counted && (a.reported || l.tokens == unknownTokens) then
             Right (next t { reportsNotCounted = t.reportsNotCounted + 1 })
           else if l.counted then Right (next (unheldOnTokens (withAttempt t l.request
@@ -421,3 +451,9 @@ unheldOnTokens :: Task -> Task
 unheldOnTokens t = case t.held of
   Just h | h.rule == "limit-tokens" -> t { held = Nothing }
   _ -> t
+
+-- The room an extension has: the opening allowance less what extensions added
+-- since. It is never negative (an allowance never passed twice its opening) and
+-- it is never computed as a sum, so it cannot wrap around.
+room :: Int -> Int -> Int
+room base current = base - (current - base)

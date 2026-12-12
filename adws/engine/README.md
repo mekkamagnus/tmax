@@ -158,31 +158,40 @@ The scenarios print their time. They use `fixtures/gate/*.sh` (a stand-in that p
 
 ```sh
 B=adws/engine/bundle/adw-gate.js; A=agents
+# The allowances of the task. Every request of a task with a token allowance estimates its tokens.
 bun $B task open   --id t1 --agents-dir $A --calls 8 --time-ms 1800000 --tokens 200000 --by user
 # A targeted search: the first action.
-bun $B task ask    --id t1 --agents-dir $A --request s1 --kind search --question "where is the lease taken" \
-     --target adws/engine/src/ADW/Gate/Run.purs --estimate-ms 60000 -- sh -c 'rg -n acquire adws/engine/src/ADW/Gate'
+bun $B task ask    --id t1 --agents-dir $A --request s1 --kind search --question "where is the ledger read" \
+     --target adws/engine/src/ADW/Task/Run.purs --estimate-ms 60000 --estimate-tokens 20000 \
+     -- grep -n readLedger adws/engine/src/ADW/Task/Run.purs
 # A broad read: only after a search of this task that ended, and with the reason.
-bun $B task ask    --id t1 --agents-dir $A --request r1 --kind read --question "who takes the lease" --target adws/engine/src \
-     --after s1 --why-broad "the search found the file; its callers are in 40 files" --estimate-ms 120000 -- sh -c 'cat adws/engine/src/ADW/Gate/*.purs'
+bun $B task ask    --id t1 --agents-dir $A --request r1 --kind read --question "who takes a number of the ledger" \
+     --target adws/engine/src/ADW/Task --after s1 --why-broad "the search found the file; its callers are in the folder" \
+     --estimate-ms 120000 --estimate-tokens 40000 -- cat adws/engine/src/ADW/Task/Run.purs
 # A delegation: five things, or it is refused; the same assignment twice is refused.
-bun $B task ask    --id t1 --agents-dir $A --request d1 --kind delegate --question "who retires a stale lease" \
-     --reason "the callers are spread over 40 files" --scope adws/engine/src --expect "a list of callers" \
-     --stop "after the list, or five minutes" --estimate-ms 300000 -- sh tools/investigate.sh
+bun $B task ask    --id t1 --agents-dir $A --request d1 --kind delegate --question "who reads the ledger" \
+     --reason "the readers are spread over the folder" --scope adws/engine/src --expect "a list of readers" \
+     --stop "after the list, or five minutes" --estimate-ms 300000 --estimate-tokens 60000 \
+     --role explore --provider local --model none -- grep -rn readLedger adws/engine/src
 bun $B task outcome --id t1 --agents-dir $A --request d1 --used used
 # New tooling: the existing option is named; a new tool waits for the coordinator's approval of that gap.
 bun $B task ask    --id t1 --agents-dir $A --request x1 --kind tool --checked "bun build --target=bun on the entry: works for one entry only" \
-     --new-tool --estimate-ms 60000 -- sh tools/new-bundler.sh            # held, nothing launched
+     --new-tool --estimate-ms 60000 --estimate-tokens 1000 --role build -- bun --version     # held: nothing is launched
 bun $B task approve --id t1 --agents-dir $A --request x1 --gap "bun build --target=bun on the entry: works for one entry only" --by coordinator
 bun $B task ask    --id t1 --agents-dir $A --request x1 --kind tool --checked "bun build --target=bun on the entry: works for one entry only" \
-     --new-tool --estimate-ms 60000 -- sh tools/new-bundler.sh            # allowed
-bun $B task status --id t1 --agents-dir $A [--json]
-bun $B task shadow --id t1 --agents-dir $A --request s9 --kind search …   # the decision only: no record, no launch
-# At the limit: the hold is a checkpoint; only a recorded, bounded extension resumes.
-bun $B task extend --id t1 --agents-dir $A --by user --calls 4 --time-ms 900000 --reason "four callers remain"
+     --new-tool --estimate-ms 60000 --estimate-tokens 1000 --role build -- bun --version     # allowed
+# Usage a receipt did not carry: the tokens are given (an explicit 0 reports zero); counted once.
+bun $B task report --id t1 --agents-dir $A --request s1 --input 1200 --output 300 --cached 200 --credits-milli 15
+# The decision only: no record, no launch.
+bun $B task shadow --id t1 --agents-dir $A --request s9 --kind search --question "who reads the ledger" \
+     --target adws/engine/src/ADW/Task --estimate-ms 60000 --estimate-tokens 20000 -- grep -rn readLedger adws/engine/src
+bun $B task status --id t1 --agents-dir $A
+bun $B task status --id t1 --agents-dir $A --json
+# At the limit: the hold is a checkpoint; only a recorded, bounded extension resumes it. Tokens too.
+bun $B task extend --id t1 --agents-dir $A --by user --calls 4 --time-ms 900000 --tokens 100000 --reason "four readers remain"
 ```
 
-Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usage, a ledger that cannot stand), `4` denied, `6` held.
+Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usage, an amount that is not a whole number, a ledger that cannot stand), `4` denied, `6` held. `test/unit/adw-task-controls.test.ts` runs the block above as it is written.
 
 | Rule | What it asks |
 |---|---|
@@ -190,7 +199,8 @@ Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usa
 | `broad-read-follows-a-search`, `broad-read-needs-a-reason` | A broad read names a search of this task that settled, and says why it is broad. It is never a first action. |
 | `delegation-needs-a-justification`, `duplicate-assignment` | A delegation names a question, why the worker cannot answer it, a bounded scope, an expected result and a stop condition. A question assigned before is refused; `task outcome` records whether the result was used, unused or unknown. |
 | `tooling-needs-a-check`, `tooling-approval` | A tool names the existing option tried. A new tool is held until the coordinator approves that gap; an approval of another gap approves nothing, and the ledger refuses the reservation itself. |
-| `limit-calls`, `limit-time`, `limit-tokens` | Each request reserves one call, an estimate of time and, where the task has a token allowance, an estimate of tokens. At the limit the request is not launched and the hold is written with the spend, the findings, the remaining question and the smallest proposed extension. |
+| `estimate-tokens-needed`, `limit-calls`, `limit-time`, `limit-tokens` | Each request reserves one call, an estimate of time and, where the task has a token allowance, an estimate of tokens (more than 0: a request without an estimate is denied, not let through without a charge). At the limit the request is not launched and the hold is written with the spend, the findings, the remaining question and the smallest proposed extension. |
+| `extended` | An extension adds calls, time or tokens, names who gave it and why, and stays inside twice the opening allowance. It ends a hold only on an allowance it adds: a hold for an outcome nobody knows, or for an approval, is not an extension's to end, and an extension takes no approval away. |
 | `warned` | At 80 per cent of an allowance, once for calls, time and tokens each. |
 
 **How the reservation is atomic.** The ledger is `agents/<id>/p2-task/ledger/`: one record a file, named by its number and made by an exclusive create (the file appears complete or not at all). Eight workers may read the same ledger and all find room: one takes the number, each other reads again and decides again from what is on disk now. So the first reading never reserves.
@@ -198,6 +208,8 @@ Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usa
 **How usage is settled.** The child writes a receipt when it ends: the time it took, its exit code, and the tokens it reported in the file `ADW_TASK_USAGE` names. Time is settled at what the command took.
 
 - Tokens the provider does not report are **unknown**, never zero: with a token allowance the reserved tokens stay charged until `task report` replaces them, and the status shows the attempt as not reported.
+- A manual report gives its tokens (`--input`, `--output`); a report without them is refused, and an explicit `0` is a report of zero. Every amount is a whole number from 0 to 1073741823: given and invalid, it is refused, never read as zero or as "no allowance". Twice that is still a whole number, so the bound of an extension cannot wrap around.
+- A receipt that cannot be read (a count below zero, an end before the start) settles nothing: the reservation stays open and the task is held for a reconciliation.
 - A report is counted once, over a usage nothing counted before. A report over a usage a receipt carried is not counted again (`reportsNotCounted`), and a parent reporting a child's mediated usage changes nothing: the attempt is already counted once.
 - Credits are what was supplied (`--credits-milli`), else null; nothing is estimated.
 - `status` gives usage by role, provider and model: attempts, calls, time, tokens charged and reported, credits.
@@ -212,16 +224,16 @@ Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usa
 - A question is compared as its words; two assignments are the same when the words are the same, in the same order. Case is kept.
 - The time of an attempt is measured by the child around its command. It includes nothing of the queue before the launch.
 - Tokens are what the command reports. A provider that reports nothing is unknown, and no price is inferred.
-- The hold at the limit ends by a recorded extension (calls and time; at most twice the opening allowance) or, for tokens, by a report that lowers what is charged.
+- The hold at the limit ends by a recorded extension of the allowance that ran out (calls, time or tokens; at most twice the opening allowance) or, for tokens, by a report that lowers what is charged. A hold for an unknown outcome ends by `task reconcile`; a hold for an approval by the approval.
 - These controls run where the worker uses them. Nothing stops a worker from running a command outside `task ask`.
 
 ### Tests of the task controls
 
 ```sh
-bun test test/unit/adw-task-controls.test.ts   # 13 scenarios with harmless real processes
+bun test test/unit/adw-task-controls.test.ts   # 18 scenarios with harmless real processes
 ```
 
-Denial with zero launches, a broad read after its search, an approval bound to its gap, eight workers asking at once for three calls, a retry of a settled request, two kinds of recovery, the limit and a bounded extension, the warning at 80 per cent, shadow with no record and no launch, unknown and reported usage, a ledger that cannot stand.
+Denial with zero launches, a broad read after its search, an approval bound to its gap, eight workers asking at once for three calls, a retry of a settled request, two kinds of recovery, the limit and a bounded extension (tokens too, and the holds an extension does not end), the warning at 80 per cent, shadow with no record and no launch, unknown and reported usage, amounts that are refused, an estimate of zero tokens, a malformed receipt, a ledger that cannot stand, and the block above run as it is written.
 
 ## Not in phases 1 and 2
 
