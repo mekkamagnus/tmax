@@ -11,6 +11,14 @@ has a name, R-n: the verdict of a round gives one line by criterion):
   against the code, found true, and answered in `b4286cf1` after the coach
   (`GRADE/393/round-1/`). The new rows found a defect round 1 had not: at an empty
   prompt the keys of the history did nothing.
+- **Round 2 (2026-12-13, 00:53 to about 01:00): 9 of 10 by glm-5.4[1m]** (codex at
+  its limit again). Every criterion met; the six findings of round 1 closed; five
+  minor findings, none needing a change of the design. The loop stops at the
+  first 9. The five were closed after it, each recorded, without a new round:
+  the evidence says on which head the mutations ran; R-6 says its limit and a
+  row pins an error inside a function of a file; the way back from an empty
+  prompt is asserted; two comments say what the code does (the saved text of
+  the REPL; the span of each form in the parser, for the reader of #439).
 
 
 
@@ -309,9 +317,12 @@ The interpreter also supplies diagnostic information (RFC-043, phase 1).
       found in the last form and not after the last.
 - [x] **R-6** (P1-4). An error made by a form of a file: the diagnostic names the
       file, the line and the column, and the REPL prints `at <file>:<line>:<column>`
-      under the message. An error of a form typed in the REPL: the message is
-      there, no line `at` follows it, and `file`, `line` and `column` of its
-      diagnostic are nil.
+      under the message. The place is that of the error, wherever the form was
+      typed: an error made inside a function defined in a file and called at
+      the prompt of the REPL names the file, the line and the column. An error
+      of a form typed at the prompt, or made inside a function defined there:
+      the message is there, no line `at` follows it, and `file`, `line` and
+      `column` of its diagnostic are nil.
 - [x] **R-7** (P1-5).  The inventory of the primitives is refrozen, and the typecheck
       is clean in the four projects.
 
@@ -560,9 +571,11 @@ line the head it ran on. The runs before the fix of a defect are on the head tha
 had the defect, by design (`red-*.log`, `probe-*.log`). Four of them name
 `9baa1de3`: the work-in-progress commit before its trailer was repaired, the tree
 of `54d96e2c` under another message (`git diff 9baa1de3 54d96e2c` is empty), before
-the mode was changed by `19878d74`; the same mutation was run again on the code of
-round 1 (`mutation-no-set-mode-2.log`, with `no-repl-guard`, `no-lisp-guard`,
-`recall-by-replace`), and each is seen by its row. The probes that measured before
+the mode was changed by `19878d74`. The four mutations of the fix of round 1
+(`mutation-no-set-mode-2.log`, `no-repl-guard`, `no-lisp-guard`,
+`recall-by-replace`) name `9b461dcd`, the head before that fix, and ran on the
+working tree with the fix in it and not yet committed (`b4286cf1`): two of them
+remove guards that do not exist at `9b461dcd`. Each is seen by its row. The probes that measured before
 the code: `probe-undo-with-own-history.log`, `probe-undo-452-alone.log`,
 `probe-stale-count.log`, `probe-move.log`, `probe-round1.log`.
 

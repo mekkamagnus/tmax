@@ -152,6 +152,11 @@ test("a form recalled at the prompt is evaluated again by Enter: its value is pr
     expect(text()).toBe(two);
     await keys("\x1b[A");
     expect(text()).toEndWith("TLISP> 43");
+    // the way back from an empty prompt: Down brings the empty draft again, Up the form once more
+    await keys("\x1b[B");
+    expect(text()).toBe(two);
+    await keys("\x1b[A");
+    expect(text()).toEndWith("TLISP> 43");
     await keys("\r");
     // the form submitted again is in the history again, the first: M-p recalls it a second time
     expect(text()).toBe(two + "43\n=> 43\nTLISP> ");
@@ -159,6 +164,23 @@ test("a form recalled at the prompt is evaluated again by Enter: its value is pr
     expect(text()).toEndWith("TLISP> 43");
     await keys("\r");
     expect(text()).toBe(two + "43\n=> 43\nTLISP> 43\n=> 43\nTLISP> ");
+  } finally { dispose(); }
+});
+
+test("an error made inside a function defined in a FILE and called at the prompt prints the file, the line and the column; an error of a function defined at the prompt, or of the form typed there, prints none", async () => {
+  const { ev, keys, text, dispose } = await setup("(defun repl-inside-393 (n)\n  (+ n missing-inside-393))\n");
+  try {
+    ev('(set-buffer-filename "/tmp/repl-inside-393.tlisp")');
+    ev('(major-mode-set "lisp")');
+    await keys(" ll");
+    await keys(" ;tlisp-repl\r");
+    await keys("(repl-inside-393 1)\r");
+    expect(text()).toEndWith("TLISP> (repl-inside-393 1)\nError: Undefined symbol: missing-inside-393\n   at /tmp/repl-inside-393.tlisp:2:8\nTLISP> ");
+    // a function defined at the prompt: its error has no place, as the error of the form typed there
+    await keys("(defun repl-here-393 () (car missing-here-393))\r(repl-here-393)\rmissing-top-393\r");
+    expect(text()).toEndWith("TLISP> (repl-here-393)\nError: Undefined symbol: missing-here-393\nTLISP> missing-top-393\nError: Undefined symbol: missing-top-393\nTLISP> ");
+    // the one line `at` of the transcript is that of the function of the file
+    expect(String(text()).split("   at ").length - 1).toBe(1);
   } finally { dispose(); }
 });
 

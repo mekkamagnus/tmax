@@ -160,6 +160,11 @@ export class TLispParser implements TLispParserInterface {
       const exprResult = this.parseExpression();
       if (Either.isLeft(exprResult)) return exprResult;
       const last = this.tokens[this.pos - 1]!;
+      // #393: the span of each top-level form is its OWN, from its first token to its last. Before, every
+      // form had the span of the first token of the text. Two readers: `buffer-top-level-form-at-point`
+      // (the form at the cursor, with its place) and the root of the syntax tree (`tlispParser.parse`),
+      // which ends where the last form ends, where it ended at the first token. #439 fixes the same defect
+      // in its own way and takes this fix from main (SPEC-393, the census C).
       forms.push({
         value: exprResult.right,
         span: { ...first.span, end: last.span.end },

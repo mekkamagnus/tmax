@@ -6,8 +6,9 @@
 (defvar tlisp-repl--prompt "TLISP> ")
 (defvar tlisp-repl--return nil)
 (defvar tlisp-repl--position nil)
-;; The text of the buffer as it was left, and the number of its fixed lines: what the
-;; buffer is made again from when it was killed. While the buffer lives, the number of
+;; The text of the buffer as it was after its last print or when q left it, and the
+;; number of its fixed lines then: what the buffer is made again from when it was
+;; killed (a draft typed after that and not left with q is not kept). While the buffer lives, the number of
 ;; its fixed lines is read from the buffer itself, never kept here: a buffer that comes
 ;; back by a workspace brings its own.
 (defvar tlisp-repl--saved (list "TLISP> " 0))
