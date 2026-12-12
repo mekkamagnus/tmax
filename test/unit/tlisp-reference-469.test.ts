@@ -102,17 +102,24 @@ const unescape = (text: string): string => text.replace(/\\n/g, "\n").replace(/\
  * Run the examples of one entry in a fresh interpreter. Answers the lines that do not give what the
  * entry says, and whether a checked line called the name of the entry.
  */
-function runExamples(entry: Entry): { failures: string[]; checked: number; callsItsName: boolean } {
+async function runExamples(entry: Entry): Promise<{ failures: string[]; checked: number; callsItsName: boolean }> {
   const interpreter = createStandaloneInterpreter({ allowShell: false });
   const failures: string[] = [];
   let checked = 0;
   let callsItsName = false;
   const callsName = (form: string): boolean => new RegExp(`\\(${entry.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[\\s()]|$)`).test(form);
+  // the forms are the lines between `@example` and `@end example`
+  let inExample = false;
   for (const line of entry.block.split("\n")) {
-    if (!line.trimStart().startsWith("(")) continue;
-    const checked_ = line.match(/^(\(.*\))\s*; => (.*)$/);
+    if (line.trimStart().startsWith("@example")) inExample = true;
+    if (line.trimStart().startsWith("@end example")) inExample = false;
+    if (!inExample || !line.trimStart().startsWith("(")) continue;
+    // texinfo writes a brace of an example as `@{` and `@}`: the interpreter reads the brace
+    const line_ = line.replace(/@\{/g, "{").replace(/@\}/g, "}");
+    const checked_ = line_.match(/^(\(.*\))\s*; => (.*)$/);
     const form = checked_ ? checked_[1]! : line.trim();
-    const result = interpreter.execute(form);
+    // a form under `async-let` needs the evaluator that awaits; every other form runs as the REPL runs it
+    const result = form.startsWith("(async-let ") ? await interpreter.executeAsync(form) : interpreter.execute(form);
     if (!checked_) {
       if (Either.isLeft(result)) failures.push(`${form}  ; a form of the example fails: ${result.left.message}`);
       continue;
@@ -164,7 +171,9 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
       expect(standaloneOnly.filter((name) => editor.globalEnv.lookup(name) !== undefined), "a name the entry calls standalone only is bound in the editor").toEqual([]);
       for (const name of standaloneOnly) expect(entryNamed(name)[0]?.block ?? "", `${name}: the entry does not say "standalone only"`).toContain("standalone only");
       for (const name of another) {
-        expect(implementation(editor, name), `${name}: the editor does not bind it`).toBeDefined();
+        // measured: the editor's `apropos` is a command; its call opens the prompt of the minibuffer
+        const called = await editor.executeAsync(`(${name})`);
+        expect(Either.isRight(called) ? valueToString(called.right) : called.left.message, `${name}: what the editor gives for a call without argument`).toContain('"prompt" "Apropos (regex): "');
         expect(implementation(editor, name) === implementation(standalone, name), `${name}: the editor binds the same function as the standalone`).toBe(false);
       }
       const both = PIECE_1.filter((name) => !standaloneOnly.includes(name) && !another.includes(name));
@@ -191,12 +200,12 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     expect(carried).toContain("format--aesthetic");
   });
 
-  test("every example of an entry gives what the entry says", () => {
+  test("every example of an entry gives what the entry says", async () => {
     const failures: string[] = [];
     for (const name of PIECE_1) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
-      const run = runExamples(entry);
+      const run = await runExamples(entry);
       if (run.checked === 0 || !run.callsItsName) failures.push(`${name}: no checked line calls the name (${run.checked} checked lines)`);
       failures.push(...run.failures.map((failure) => `${name}: ${failure}`));
     }
@@ -204,7 +213,9 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
   });
 
   test("tlisp.info names each function of the piece once", () => {
-    const counts = PIECE_1.map((name) => [name, INFO.split(`-- Function: ${name}\n`).length - 1] as const);
+    // an entry begins a line of the .info: ` -- Function: NAME`, then its arguments
+    const lineOf = (name: string): RegExp => new RegExp(`^ -- Function: ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`, "m");
+    const counts = PIECE_1.map((name) => [name, INFO.split("\n").filter((line) => lineOf(name).test(line)).length] as const);
     expect(counts.filter(([, count]) => count !== 1)).toEqual([]);
   });
 });

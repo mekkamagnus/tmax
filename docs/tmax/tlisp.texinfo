@@ -483,8 +483,60 @@ Greater than.
 @end example
 @end deffn
 
+@deffn Function <= a b
+Give @code{t} when @var{a} is less than or equal to @var{b}, else
+@code{nil}.  Both arguments must be numbers: any other count of arguments,
+or an argument that is not a number, is the error @samp{<= requires exactly
+2 numeric arguments}.
+@example
+(<= 3 3)    ; => t
+(<= 2 3)    ; => t
+(<= 4 3)    ; => nil
+(<= 1)      ; => error "<= requires exactly 2 numeric arguments"
+(<= "a" 1)  ; => error "<= requires exactly 2 numeric arguments"
+@end example
+@end deffn
+
+@deffn Function >= a b
+Give @code{t} when @var{a} is greater than or equal to @var{b}, else
+@code{nil}.  Both arguments must be numbers: any other count of arguments,
+or an argument that is not a number, is the error @samp{>= requires exactly
+2 numeric arguments}.
+@example
+(>= 3 3)    ; => t
+(>= 2 3)    ; => nil
+(>= 4 3)    ; => t
+(>= 1 2 3)  ; => error ">= requires exactly 2 numeric arguments"
+@end example
+@end deffn
+
 @deffn Function eq a b
 Object identity comparison.
+@end deffn
+
+@deffn Function equal a b
+Give @code{t} when the texts written for @var{a} and @var{b} are the same,
+else @code{nil}.  A value that is neither a list nor a hashmap is written as
+its type, a colon and its value: @code{1} is equal to @code{1.0}, a string
+is not equal to the symbol of the same name, and @code{nil} is not equal to
+the empty list.  A list is written element by element in the same way; two
+lists are equal when a string of one is written like two elements of the
+other.  Two hashmaps are equal when they hold the same entries in the same
+order.  Any two functions written in T-Lisp are equal, whatever their text;
+a function of TypeScript is equal to itself alone.  Any other count of
+arguments is the error @samp{equal requires exactly 2 arguments}.
+@example
+(equal "a" "a")                            ; => t
+(equal 1 1.0)                              ; => t
+(equal 1 "1")                              ; => nil
+(equal '(1 2) '(1 2))                      ; => t
+(equal nil (list))                         ; => nil
+(equal (list "a string:b") (list "a" "b")) ; => t
+(equal (hashmap "a" 1) (hashmap "a" 2))    ; => nil
+(equal (lambda (x) x) (lambda (a b) (+ a b))) ; => t
+(equal car cdr)                            ; => nil
+(equal 1)                                  ; => error "equal requires exactly 2 arguments"
+@end example
 @end deffn
 
 @section List Operations
@@ -577,6 +629,19 @@ values and should return true when the first should sort before the
 second.  Unlike Emacs's destructive @code{sort}, T-Lisp lists are
 values: the original list is unchanged.  @code{stable-sort} is an
 alias (the original name).
+@end deffn
+
+@deffn Function stable-sort predicate list
+The first name of @code{sort}, kept beside it: the same function.  Give a
+new list with the elements of @var{list} in the order @var{predicate} puts
+them; @var{list} itself is unchanged.  Any other count of arguments, or a
+second argument that is not a list, is the error @samp{sort requires a
+predicate and list}.
+@example
+(stable-sort '< '(3 1 2))                   ; => (1 2 3)
+(let ((l (list 3 1 2))) (stable-sort '< l) l) ; => (3 1 2)
+(stable-sort '< "x")                        ; => error "sort requires a predicate and list"
+@end example
 @end deffn
 
 @section The List Library
@@ -744,6 +809,21 @@ Concatenate strings.
 @end example
 @end deffn
 
+@deffn Function concat args...
+Give one string: the text of each argument that is not @code{nil}, in
+order.  A string gives its text, a number its digits, a symbol its name and
+@code{t} the text @code{true}: what JavaScript writes for the value.  A
+list, a hashmap or a function is written the same way, and that text is not
+readable: @code{(concat '(1 2))} gives @code{"[object Object],[object Object]"}.
+Unlike @code{string-append}, @code{concat} refuses no argument.  With no
+argument it gives the empty string.
+@example
+(concat "a" 1 'b)     ; => "a1b"
+(concat "a" nil "b")  ; => "ab"
+(concat)              ; => ""
+@end example
+@end deffn
+
 @deffn Function string= a b
 String equality.
 @end deffn
@@ -787,6 +867,128 @@ Convert @var{number} to a string.
 
 @deffn Function string-to-number str
 Parse @var{str} as a number.
+@end deffn
+
+@deffn Function string-repeat str n
+Give @var{str} repeated @var{n} times.  A negative @var{n} gives the empty
+string; @var{n} is cut to its integer part.  Arguments that are not a string
+and a number are the error @samp{string-repeat requires a string and a
+number}.
+@example
+(string-repeat "ab" 3)   ; => "ababab"
+(string-repeat "ab" 0)   ; => ""
+(string-repeat "ab" -1)  ; => ""
+(string-repeat "ab")     ; => error "string-repeat requires a string and a number"
+@end example
+@end deffn
+
+@deffn Function string-char-at str index
+Give the character of @var{str} at @var{index}, counted from 0 by character,
+as a string.  The empty string when there is no character there: an index
+past the end, a negative index or one that is not an integer.  Arguments
+that are not a string and a number, or another count of arguments, are the
+error @samp{string-char-at requires string and index}.
+@example
+(string-char-at "hello" 1)   ; => "e"
+(string-char-at "héllo" 1)   ; => "é"
+(string-char-at "abc" 5)     ; => ""
+(string-char-at "abc" -1)    ; => ""
+(string-char-at "abc" 1 2)   ; => error "string-char-at requires string and index"
+@end example
+@end deffn
+
+@deffn Function string-display-width str
+Give the width @var{str} takes in a terminal, in cells, as the renderer of
+the editor counts it: a character of a wide script and an emoji count 2.
+An argument that is not exactly one string is the error
+@samp{string-display-width requires a string}.
+@example
+(string-display-width "ab")     ; => 2
+(string-display-width "日本")  ; => 4
+(string-display-width "😀")    ; => 2
+(string-display-width 1)        ; => error "string-display-width requires a string"
+@end example
+@end deffn
+
+@deffn Function string-printable-p str
+Give @code{t} when @var{str} is one character that prints: a character from
+the space on, and not the delete character.  The empty string, a string of
+more than one character and a control character give @code{nil}.  An
+argument that is not exactly one string is the error
+@samp{string-printable-p requires a string}.
+@example
+(string-printable-p "a")    ; => t
+(string-printable-p " ")    ; => t
+(string-printable-p "ab")   ; => nil
+(string-printable-p "")     ; => nil
+(string-printable-p "\n")  ; => nil
+@end example
+@end deffn
+
+@deffn Function string-toggle-case str
+Give @var{str} with the case of every character turned: a lower-case letter
+becomes upper-case and an upper-case letter lower-case, as JavaScript writes
+it.  Any other character stays as it is.  An argument that is not exactly
+one string is the error @samp{string-toggle-case requires a string}.
+@example
+(string-toggle-case "aBc")  ; => "AbC"
+(string-toggle-case "")     ; => ""
+(string-toggle-case 1)      ; => error "string-toggle-case requires a string"
+@end example
+@end deffn
+
+@deffn Function char-toggle-case ch
+Give the first character of @var{ch} with its case turned, as
+@code{string-toggle-case} turns a character.  The characters after the
+first are left out, and the empty string gives the empty string.  An
+argument that is not exactly one string is the error
+@samp{char-toggle-case requires a single-character string}.
+@example
+(char-toggle-case "a")   ; => "A"
+(char-toggle-case "aB")  ; => "A"
+(char-toggle-case 1)     ; => error "char-toggle-case requires a single-character string"
+@end example
+@end deffn
+
+@deffn Function char-code str
+Give the code point of the character of @var{str}, a number.  @var{str} must
+be a string of length 1: a longer string, the empty string and a character
+written outside the basic plane (two units long) are refused.  With no
+argument the error is @samp{char-code requires exactly 1 argument: a
+1-character string}; with an argument that is not such a string,
+@samp{char-code requires a 1-character string}.
+@example
+(char-code "A")   ; => 65
+(char-code "AB")  ; => error "char-code requires a 1-character string"
+(char-code)       ; => error "char-code requires exactly 1 argument: a 1-character string"
+@end example
+@end deffn
+
+@deffn Function hex-encode str
+Give @var{str} as hexadecimal digits in lower case, two by a byte of its
+UTF-8 text.  An argument that is not exactly one string is the error
+@samp{hex-encode requires a string}.
+@example
+(hex-encode "aé")  ; => "61c3a9"
+(hex-encode "")       ; => ""
+(hex-encode 65)       ; => error "hex-encode requires a string"
+@end example
+@end deffn
+
+@deffn Function hex-decode hex
+Give the string whose UTF-8 bytes the hexadecimal digits of @var{hex} give:
+the text @code{hex-encode} wrote comes back.  Only the digits @code{0} to
+@code{9} and @code{a} to @code{f} are read, and their count must be even:
+an upper-case letter, another character or an odd count is the error
+@samp{hex-decode: invalid hex string}.  An argument that is not exactly one
+string is the error @samp{hex-decode requires a hex string}.
+@example
+(hex-decode "61c3a9")  ; => "aé"
+(hex-decode "")        ; => ""
+(hex-decode "ABC")     ; => error "hex-decode: invalid hex string"
+(hex-decode "6")       ; => error "hex-decode: invalid hex string"
+(hex-decode 61)        ; => error "hex-decode requires a hex string"
+@end example
 @end deffn
 
 @deffn Function string-prefix-p prefix str
@@ -887,6 +1089,34 @@ Test if @var{number} is odd.
 
 @deffn Function not expr
 Logical negation. Returns @code{#t} if @var{expr} is falsy.
+@end deffn
+
+@section Errors
+
+@cindex error
+@cindex signaling an error
+
+@deffn Function error args...
+Signal an error: the evaluation of the form stops, and a
+@code{condition-case} around it can catch the error by its message.  The
+call gives no value.
+
+When the first argument is a string that holds @code{%s}, @code{%d} or
+@code{%%} and at least one argument follows, the message is that string
+with @code{%s} replaced by the next argument (a string as it is, a number,
+the name of a symbol), @code{%d} by the next argument rounded down (an
+argument that is not a number gives @code{0}) and @code{%%} by a percent
+sign; a directive with no argument left gives nothing.  Otherwise the
+message is every argument written as the REPL writes it, a string between
+quotes, joined by one space.  With no argument the message is
+@samp{error}.
+@example
+(condition-case e (error "boom %s" 1) (error (m) m))  ; => "boom 1"
+(condition-case e (error "n=%d" 3.7) (error (m) m))   ; => "n=3"
+(condition-case e (error "a" 1 'b) (error (m) m))     ; => "\"a\" 1 b"
+(error "boom")                                       ; => error "\"boom\""
+(error)                                              ; => error "error"
+@end example
 @end deffn
 
 @section I/O
@@ -996,6 +1226,27 @@ Bind @var{key} to @var{command} in @var{keymap}.
 
 @deffn Function keymap-lookup keymap key
 Look up binding for @var{key} in @var{keymap}.
+@end deffn
+
+@deffn Function keymap-mutable-set! hashmap key value
+Put @var{value} in the hashmap @var{hashmap} under the key @var{key}, in
+that hashmap itself, and give that same hashmap: every name that holds the
+hashmap sees the new entry.  @code{hashmap-set} gives a new hashmap and
+leaves the one it was given as it was.  The name comes from its use for the
+bindings of a keymap; the hashmap may hold anything.
+
+Any other count of arguments is the error
+@samp{keymap-mutable-set! requires exactly 3 arguments: hashmap, key, value};
+a first argument that is not a hashmap and a second that is not a string
+are errors too.
+@example
+(let ((m (hashmap "a" 1))) (keymap-mutable-set! m "b" 2))         ; => @{"a" 1 "b" 2@}
+(let ((m (hashmap "a" 1))) (keymap-mutable-set! m "b" 2) (hashmap-get m "b")) ; => 2
+(let ((m (hashmap "a" 1))) (hashmap-set m "b" 2) (hashmap-get m "b"))        ; => nil
+(keymap-mutable-set! (hashmap) "k")                          ; => error "keymap-mutable-set! requires exactly 3 arguments: hashmap, key, value"
+(keymap-mutable-set! 1 "k" 2)                                ; => error "keymap-mutable-set! first argument must be a hashmap"
+(keymap-mutable-set! (hashmap) 1 2)                          ; => error "keymap-mutable-set! second argument must be a string key"
+@end example
 @end deffn
 
 @section Variables
@@ -1388,6 +1639,162 @@ that is not uninterned, the quotes in the messages of the errors, and the
 functions an expansion calls by name.  The complete list is section 5 of
 SPEC-437, with what Common Lisp does on each point.
 
+@section Completion of the Minibuffer
+
+@cindex completion
+@cindex minibuffer
+@cindex candidates
+
+When a command asks for a name in the minibuffer (a command with @kbd{M-x},
+a file, a buffer), the candidates are filtered as the reader types and each
+row is drawn with the matched parts in another face.  Four names do that
+work in one call each.  They are built for the editor and stand in its
+library, which the standalone shares: both bind them.  A candidate is a
+hashmap whose entry @code{value} is the name the command receives; it can
+hold @code{display}, the text shown in place of the value, and
+@code{annotation}, a text drawn after it.
+
+@deffn Function marginalia-annotate-builtin-candidates category candidates level
+Give a list with one hashmap for each candidate of @var{candidates}.  A
+candidate that is a hashmap keeps its entries, except @code{annotation},
+and receives a new @code{annotation}: what the annotator built into the
+editor gives for @var{category} at @var{level}.  A candidate that is not a
+hashmap gives a hashmap with the entry @code{annotation} alone.  The
+categories are @code{buffer}, @code{command} and @code{file}, with the
+levels 0, 1 and 2; for any other category the value is @code{nil}.
+Arguments that are not a string, a list and a number are the error
+@samp{marginalia-annotate-builtin-candidates requires a category string, a
+candidate list, and a level number}.
+@example
+(marginalia-annotate-builtin-candidates "other" (list "a") 0)  ; => nil
+(marginalia-annotate-builtin-candidates "buffer" "a" 0)  ; => error "marginalia-annotate-builtin-candidates requires a category string, a candidate list, and a level number"
+@end example
+@end deffn
+
+@deffn Function minibuffer-exact-index-bulk input candidates
+Give the place, counted from 0, of the first candidate of
+@var{candidates} whose @code{value} is exactly @var{input}; @code{-1} when
+there is none.  A candidate that is not a hashmap is passed over.
+Arguments that are not a string and a list are the error
+@samp{minibuffer-exact-index-bulk requires an input string and a candidate
+list}.
+@example
+(minibuffer-exact-index-bulk "b" (list (hashmap "value" "a") (hashmap "value" "b")))  ; => 1
+(minibuffer-exact-index-bulk "zz" (list (hashmap "value" "a")))  ; => -1
+(minibuffer-exact-index-bulk "b" (list "a" "b"))  ; => -1
+(minibuffer-exact-index-bulk "b" "ab")  ; => error "minibuffer-exact-index-bulk requires an input string and a candidate list"
+@end example
+@end deffn
+
+@deffn Function orderless-filter-candidates input candidates
+Give the candidates of @var{candidates} whose @code{display} matches every
+word of @var{input}, each with its two entries @code{spans} and
+@code{annotation-spans} written anew: the places of the matched parts of
+@code{display}, and those of @code{annotation}.  A place is a pair, the
+start and the end of a part, counted from 0.  A word is read as a regular
+expression, without regard to case unless it has an upper-case letter; a
+first character among @code{= ^ ~ , !} and @code{&} changes that (an exact
+text, the start of the text, the letters in order, the first letters, the
+candidates without it, and a match in the annotation).  Arguments that are not a string and a list are the
+error @samp{orderless-filter-candidates requires an input string and a
+candidate list}.
+@example
+(orderless-filter-candidates "cd" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" "")))  ; => (@{"value" "cd" "display" "cd" "annotation" "" "spans" ((0 2)) "annotation-spans" ()@})
+(length (orderless-filter-candidates "b a" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "ba" "display" "ba" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" ""))))  ; => 2
+(orderless-filter-candidates "a" "ab")  ; => error "orderless-filter-candidates requires an input string and a candidate list"
+@end example
+@end deffn
+
+@deffn Function vertico-rows-bulk candidates selected
+Give one hashmap for each candidate of @var{candidates}: the row the
+minibuffer draws.  The entry @code{selected} is @code{t} for the candidate
+whose @code{value} is @var{selected} and @code{nil} for the others.  The
+entry @code{segments} is a list of hashmaps with @code{text} and
+@code{face}: the @code{display} of the candidate, cut where its
+@code{spans} begin and end, the matched parts with the face
+@code{completion-match} and the rest with the face @code{candidate}; then,
+when the candidate has an @code{annotation}, two spaces with the face
+@code{annotation} and the annotation cut the same way.  Arguments that are
+not a list and a string are the error @samp{vertico-rows-bulk requires a
+candidate list and the selected value string}.
+@example
+(vertico-rows-bulk (list (hashmap "value" "a" "display" "A") (hashmap "value" "b" "display" "B")) "b")  ; => (@{"selected" nil "segments" (@{"text" "A" "face" "candidate"@})@} @{"selected" t "segments" (@{"text" "B" "face" "candidate"@})@})
+(vertico-rows-bulk "a" "a")  ; => error "vertico-rows-bulk requires a candidate list and the selected value string"
+@end example
+@end deffn
+
+@section Promises
+
+@cindex promise
+@cindex asynchronous value
+@cindex async-let
+
+A promise is a value that is not ready yet.  One name makes a promise and
+three take one.  They are written for the evaluator that awaits: outside an
+@code{async-let}, @code{make-promise}, @code{promise-value} and
+@code{promise-then} answer their error.
+
+Under that evaluator a promise does not survive as a value a program can
+hold: the value of a call is awaited before a binding of @code{let}
+receives it and before it is given as an argument.
+@code{(async-let ((p (make-promise (lambda () 7)))) p)} gives @code{7}: the
+binding holds the value of the thunk, not the promise.  With a
+binding and an argument both awaited, no form written in T-Lisp is known on
+this head that gives @code{promise-value} or @code{promise-then} a promise;
+each answers its error for what a program can write.
+
+The four names are in the library, so the editor binds them too; the
+examples below are measured in the standalone.
+
+@deffn Function make-promise thunk
+Call @var{thunk}, a function of no argument, and give its value, awaited: a
+promise that the thunk returns is waited for, and an error of the thunk is
+the error of the call.  Outside an @code{async-let} the error is
+@samp{make-promise requires async evaluation; use async-let}; an argument
+that is not a function, @samp{make-promise thunk must be a function}.
+@example
+(make-promise (lambda () 7))  ; => error "make-promise requires async evaluation; use async-let"
+(async-let ((f (make-promise (lambda () 7)))) f)  ; => 7
+(async-let ((q (make-promise (lambda () (error "in the thunk"))))) q)  ; => error "\"in the thunk\""
+(async-let ((x 1)) (make-promise 1))  ; => error "make-promise thunk must be a function"
+@end example
+@end deffn
+
+@deffn Function promise-value promise
+Give the value @var{promise} has resolved to.  Outside an @code{async-let}
+the error is @samp{promise-value requires async evaluation; use async-let};
+an argument that is not a promise, @samp{promise-value requires a promise}.
+@example
+(promise-value 1)  ; => error "promise-value requires async evaluation; use async-let"
+(async-let ((x 1)) (promise-value x))  ; => error "promise-value requires a promise"
+@end example
+@end deffn
+
+@deffn Function promise-then promise callback
+Give a promise for the value of @var{callback}, called with the value
+@var{promise} resolves to.  Outside an @code{async-let} the error is
+@samp{promise-then requires async evaluation; use async-let}; a first
+argument that is not a promise or a second that is missing,
+@samp{promise-then requires a promise and function}; a second that is not a
+function, @samp{promise-then callback must be a function}.
+@example
+(promise-then 1 2)  ; => error "promise-then requires async evaluation; use async-let"
+(async-let ((x 1)) (promise-then x 'car))  ; => error "promise-then requires a promise and function"
+(async-let ((x 1)) (promise-then (make-promise (lambda () 7)) 7))  ; => error "promise-then requires a promise and function"
+@end example
+@end deffn
+
+@deffn Function promise-resolved-p promise
+Give @code{t} when @var{promise} has resolved and @code{nil} when it has
+not.  This name asks for no evaluator that awaits, but it needs a promise:
+any other argument is the error @samp{promise-resolved-p requires a
+promise}.
+@example
+(promise-resolved-p 1)  ; => error "promise-resolved-p requires a promise"
+(async-let ((x 1)) (promise-resolved-p (make-promise (lambda () 7))))  ; => error "promise-resolved-p requires a promise"
+@end example
+@end deffn
+
 @node Macro System
 @chapter Macro System
 
@@ -1600,10 +2007,213 @@ difference of @code{~s} and @code{print} on a string, and the two names
 @code{format--aesthetic} and @code{format--decimal} beside @code{format}.
 @end deffn
 
+@deffn Function format--aesthetic value
+Give the text that @code{~a} writes for @var{value}: a string without its
+quotes, a list with each element written the same way, and any other value
+as @code{print} writes it.  The @code{format} of the standalone is written
+with it (@pxref{Standalone Runtime, the section Formatting Output}).  The
+standalone only: the editor does not load it.
+@example
+(format--aesthetic "a b")         ; => "a b"
+(format--aesthetic '(1 "a" (2)))  ; => "(1 a (2))"
+(format--aesthetic)               ; => error "lambda expects 1-1 arguments, got 0"
+@end example
+@end deffn
+
+@deffn Function format--decimal value
+Give the text that @code{~d} writes for @var{value}: a number that is an
+integer, in decimal without a decimal point (@code{3.0} gives @code{3});
+any other value as @code{~a} writes it.  The standalone only.
+@example
+(format--decimal 3)    ; => "3"
+(format--decimal 3.0)  ; => "3"
+(format--decimal 3.7)  ; => "3.7"
+(format--decimal "a")  ; => "a"
+@end example
+@end deffn
+
 @deffn Function prin1-to-string object
 Give, as a string, the text that @code{print} writes for @var{object},
 with six characters of a string escaped, in the object and in each
 element of a list.  Available in the standalone runtime profile.
+@end deffn
+
+@section Finding a Name: apropos, doc, loaded-modules
+
+@cindex apropos
+@cindex doc
+@cindex loaded-modules
+
+Three names belong to the standalone alone: the editor binds no @code{doc}
+and no @code{loaded-modules}, and its @code{apropos} is another function.
+
+@deffn Function apropos pattern
+Give, as a list of strings in alphabetical order, the names bound in the
+global environment of the interpreter that contain @var{pattern}: the names
+of the library, of the modules loaded and of the names a program has defined
+(a function, a variable).  The pattern is a text, not a regular expression; the empty
+string gives every name.  An argument that is not exactly one string is the
+error @samp{apropos requires exactly 1 string argument}.  The standalone only:
+the editor binds another @code{apropos}, a command of no argument that asks
+for a pattern in the minibuffer.
+@example
+(apropos "toggle-case")  ; => ("char-toggle-case" "string-toggle-case")
+(apropos "s.ring")       ; => ()
+(progn (defvar my-name-xyz 1) (apropos "my-name-xyz"))  ; => ("my-name-xyz")
+(apropos 1)              ; => error "apropos requires exactly 1 string argument"
+@end example
+@end deffn
+
+@deffn Function doc name
+Give a string with what the interpreter knows of the global binding named
+@var{name}.  For a function: its name, its parameters between parentheses
+when the function value carries them, a newline and its docstring, or
+@code{(no docstring)}.  For any other value: the name, a colon, a space and
+the value as the REPL writes it.  For a name nothing is bound to:
+@code{No documentation for NAME}.  A binding of @code{let} is not in the
+global environment, so it is not seen.  @var{name} is a symbol or a string;
+a function value gives its own name.  Any other count of arguments is the
+error @samp{doc requires exactly 1 argument}; any other kind of argument,
+@samp{doc requires a symbol or string}.  The standalone only.
+@example
+(doc 'car)  ; => "car\n(no docstring)"
+(doc car)   ; => "car\n(no docstring)"
+(progn (defvar my-var 5) (doc 'my-var))  ; => "my-var: 5"
+(doc 'no-such-name-xyz)  ; => "No documentation for no-such-name-xyz"
+(doc 3)  ; => error "doc requires a symbol or string"
+(doc)    ; => error "doc requires exactly 1 argument"
+@end example
+@end deffn
+
+@deffn Function loaded-modules
+Give, as a list of symbols, the names of the modules loaded so far; the
+empty list in a fresh interpreter.  No argument is read.  The standalone only.
+@example
+(loaded-modules)  ; => ()
+(progn (defmodule m1 (export x) (defvar x 1)) (require-module "m1") (loaded-modules))  ; => (m1)
+@end example
+@end deffn
+
+@section Tracing, the Last Error and the Backtrace
+
+@cindex trace
+@cindex backtrace
+@cindex diagnostic
+
+When an evaluation fails, the interpreter keeps a record of the error: the
+diagnostic (the message with its code and its place) and the stack of the
+moment.  Six names read that record, or the frame that runs the form, and
+three put a function under trace and take it off.  They are in the
+interpreter itself, so the standalone and the editor bind them alike.
+
+@deffn Function tlisp-last-error
+Give the last diagnostic the interpreter recorded, as one string: the
+severity, the code, the message, the place (@code{-->} followed by the line
+and the column, counted from 1) and the stack.  The diagnostic stays after
+the error was caught by @code{condition-case}.  @code{nil} when the
+interpreter recorded none.  No argument is read.
+@example
+(tlisp-last-error)  ; => nil
+(condition-case e (error "caught") (error (m) nil))  ; => nil
+(tlisp-last-error)  ; => "error[TL4001]: \"caught\"\n  --> 1:20\n  stack:\n    0: error:1:20"
+@end example
+@end deffn
+
+@deffn Function tlisp-last-error-json
+Give the last diagnostic as a list of pairs, each a name and its value as
+text: @code{severity}, @code{code}, @code{message}, @code{primarySpan} (the
+place) and @code{stack}.  @code{nil} when the interpreter recorded none.
+No argument is read.
+@example
+(condition-case e (error "caught") (error (m) nil))  ; => nil
+(mapcar 'car (tlisp-last-error-json))  ; => ("severity" "code" "message" "primarySpan" "stack")
+@end example
+@end deffn
+
+@deffn Function tlisp-backtrace
+Give @code{nil} until the interpreter has recorded an error.  Then it
+gives the stack of the latest error as the interpreter kept it in a
+snapshot: a list of one string by frame, the frame nearest the error first,
+each with its depth, the name of the function called and the place of the
+call --- @code{at}, then the module, or @code{<string>} for a form given as
+text, then the line and the column, counted from 1.  No argument is read.
+The evaluation of this call has a stack of its own, and that one is not
+what is read.
+@example
+(tlisp-backtrace)  ; => nil
+(condition-case e (error "caught") (error (m) nil))  ; => nil
+(tlisp-backtrace)  ; => ("1: error at <string>:1:20")
+@end example
+@end deffn
+
+@deffn Function debugger-frame-id
+Give the identifier of the frame that runs the form, as a string; @code{nil}
+when no frame runs it, which is so in the standalone.  No argument is read.
+@example
+(debugger-frame-id)  ; => nil
+@end example
+@end deffn
+
+@deffn Function debugger-last-report owner
+Give the latest report kept for the frame whose identifier is
+@var{owner}, or @code{nil} when there is none.  An argument that is not a
+string is the error @samp{debugger-last-report requires the ID of a frame}.
+@example
+(debugger-last-report "no-such-frame")  ; => nil
+(debugger-last-report 1)  ; => error "debugger-last-report requires the ID of a frame"
+@end example
+@end deffn
+
+@deffn Function debugger-revision-text handle
+Give the text of the revision whose handle is @var{handle}, as it was kept
+for the debugger, or @code{nil} when no revision has that handle.  An
+argument that is not a string is the error
+@samp{debugger-revision-text requires the handle of a revision}.
+@example
+(debugger-revision-text "no-such-revision")  ; => nil
+(debugger-revision-text 1)  ; => error "debugger-revision-text requires the handle of a revision"
+@end example
+@end deffn
+
+@deffn Function trace name
+Put the function named @var{name} among the traced functions and give the
+string @samp{trace enabled: NAME}.  A function is traced by its name:
+@var{name} is a symbol or a string, and the function need not exist.  While
+a function is traced, the interpreter writes in a history of its own one
+entry when the function is entered and one when it is left: the depth and
+the name, the arguments at the entry and the value at the leaving.  A
+function written in T-Lisp and a function of TypeScript are traced alike.
+Nothing in T-Lisp reads that history on this head, which keeps the last
+1000 entries: tracing prints nothing and changes no value.  An argument that
+is not exactly one symbol or string is the error @samp{trace requires a
+symbol or string name}.
+@example
+(trace 'abs)     ; => "trace enabled: abs"
+(abs -1)         ; => 1
+(trace-list)     ; => ("abs")
+(trace 1)        ; => error "trace requires a symbol or string name"
+@end example
+@end deffn
+
+@deffn Function untrace name
+Take @var{name} off the traced functions and give the string
+@samp{trace disabled: NAME}, also when @var{name} was not traced.  An
+argument that is not exactly one symbol or string is the error
+@samp{untrace requires a symbol or string name}.
+@example
+(untrace 'no-such-name)  ; => "trace disabled: no-such-name"
+(untrace 1)  ; => error "untrace requires a symbol or string name"
+@end example
+@end deffn
+
+@deffn Function trace-list
+Give the names of the traced functions, as a list of strings.  No argument
+is read.
+@example
+(trace-list)   ; => ()
+(trace 'abs)   ; => "trace enabled: abs"
+(trace-list)   ; => ("abs")
+@end example
 @end deffn
 
 @node Module System

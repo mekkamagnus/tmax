@@ -1,0 +1,180 @@
+# SPEC-469 — The T-Lisp reference is complete (#469)
+
+**Status:** IN WORK, piece 1 (2026-12-13). The branch is `docs-469`, from `main` `b24657ee`.
+Piece 1 is the whole of list B: the functions of the standalone that had no entry.
+
+## Goal
+
+`docs/tmax/tlisp.texinfo` (the T-Lisp Language and API Reference) says in its introduction that it
+documents "the complete editor API". On `main` `b24657ee` it has an entry for 280 of the 466 names
+of the editor API and for 126 of the 164 names the standalone binds. After this issue:
+
+1. every name of the editor API (`.chore44-baseline/api-names-static.txt`, the list of the code) has
+   an entry `@deffn Function NAME` with its arguments, its value and its errors;
+2. every function that `(apropos "")` names in the standalone `tlisp` has an entry, or is named in
+   this spec as internal with the reason;
+3. a unit test reads `tlisp.texinfo` and fails when a name has no entry, and when an entry names
+   nothing that exists;
+4. `tlisp.info` is rebuilt and committed with its source, and the four typechecks pass.
+
+## The measure on main (2026-12-13)
+
+The census of the tab (`GRADE/469/census.test.ts`, `GRADE/469/census-run.log`) reads the code and
+finds what the measure of the lead found (`tmax-lead-captures/manual-coverage.ts`):
+
+| List | Names | Without an entry on main | Calls written in `src/tlisp/core` |
+|---|---:|---:|---:|
+| A. The editor API (`api-names-static.txt`) | 466 | 186 | 954 |
+| B. The functions of the standalone (`(apropos "")`) | 164 | 38 | 1,777 |
+
+Two facts of the census that decide how the entries are written:
+
+- No function value of list A carries a docstring or its parameters. Of list B, 23 values carry a
+  docstring; of its 38 without an entry, two do (`format--aesthetic`, `format--decimal`). So the
+  arguments, the value and the errors of an entry are read from the code, not taken from a docstring.
+- 34 names of list B are bound in the editor to the same implementation as in the standalone; `doc`,
+  `format--aesthetic`, `format--decimal` and `loaded-modules` are the standalone only; the editor
+  binds another `apropos` (a command of no argument). An entry says where its name works.
+
+## The pieces
+
+A piece is about fifty names of one family, means something on its own, is graded whole with its own
+count of rounds, and lands on its own at 9. The family cut of a piece is read from the code at the
+start of the piece and written under "The census" here and in `GRADE/469/census.md`.
+
+| Piece | The family | Names | State |
+|---|---|---:|---|
+| 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | in work |
+| 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | about 50 | not begun |
+| 3 | Buffers, files, modes, the undo, confirmations | about 50 | not begun |
+| 4 | Text objects, words, comments, snippets, dired, faces, comint, the shell, and the rest; the row over every name of list A closes the list | about 50 | not begun |
+
+## Piece 1 — the functions of the standalone (list B whole)
+
+### What it is
+
+An entry for each of the 38 names of list B, in the chapters that exist today, by family:
+
+- **Comparison and equality**: `<=`, `>=`, `equal`.
+- **Errors** (a new section of the Standard Library): `error`.
+- **String Operations**: `concat`, `string-repeat`, `string-char-at`, `string-display-width`,
+  `string-printable-p`, `string-toggle-case`, `char-code`, `char-toggle-case`, `hex-encode`,
+  `hex-decode`.
+- **The List Library**: `stable-sort`.
+- **Keymaps**: `keymap-mutable-set!`.
+- **Promises** (a new section): `make-promise`, `promise-value`, `promise-then`, `promise-resolved-p`.
+- **The Standalone Runtime**, new sections: *Finding a name: apropos, doc, loaded-modules*;
+  *Tracing, the last error and the backtrace* (`trace`, `untrace`, `trace-list`, `tlisp-last-error`,
+  `tlisp-last-error-json`, `tlisp-backtrace`, `debugger-frame-id`, `debugger-last-report`,
+  `debugger-revision-text`); **Formatting Output**: `format--aesthetic`, `format--decimal`.
+- **The completion of the minibuffer** (a new section of the Standard Library; under Open 2):
+  `marginalia-annotate-builtin-candidates`, `minibuffer-exact-index-bulk`,
+  `orderless-filter-candidates`, `vertico-rows-bulk`.
+
+### The census
+
+One line by member is in `GRADE/469/census.md`: the name, the file and the line that define it, the
+calls written in the core and in the tests, whether the function value carries a docstring, and
+whether the editor binds the name. The list is the code's own: `(apropos "")` in a fresh interpreter
+of the standalone profile. The behaviour of each name was measured before a word was written
+(`GRADE/469/probe-piece-1.log`, `probe-piece-1b.log`, `probe-trace.log`, `probe-dangling.log`,
+`probe-forms.log`).
+
+### What the piece changes beside the entries
+
+- The reference has 485 entries (`@deffn`): the 447 of main and the 38 of the piece.
+- One row of an earlier piece changes its pattern: S-18 of `test/unit/format-434.test.ts` read
+  `@deffn Function format\b`, which the two new entries of the helpers of `format` also match. The
+  row asks for the entry of `format` alone; its pattern now ends the name at a space or at the end
+  of the line. The title and the other assertions of the row are as they were.
+- Three rows of earlier pieces count the lines of the manual that hold the word `defun` (nine: S-17
+  of eval-435, S-19 of list-library-438, S-22 of symbols-436), and S-8 of special-forms-428 compares
+  the page of `helpgrep-run defun` with its record. The new text holds no line with that word, so
+  those four rows are as they were.
+- The tests written before this piece that read a manual: 13 files, each run alone
+  (`GRADE/469/per-file/<tag>/`). One invocation over the fourteen files stalled on 2026-12-13 after
+  the timeout of a row that is known (`GRADE/469/tests-1-INVALID-stalled-after-a-timeout-in-one-invocation.log`),
+  so they are run one file by file under a hard cap (`GRADE/469/per-file.ts`).
+
+### The shape of an entry
+
+```
+@deffn Function <= a b
+<what it gives, in one or two sentences>
+<its errors, when it has some>
+<where the name works, when it is not everywhere>
+@example
+(<= 3 3)                     ; => t
+(<= 1)                       ; => error "<= requires exactly 2 numeric arguments"
+@end example
+@end deffn
+```
+
+A line of an example is `(form)  ; => TEXT`. TEXT is what the REPL and `tlisp -e` write for the
+value (`valueToString`: `t`, `nil`, a string between quotes, a list between parentheses), or
+`error "MESSAGE"` for the message of the error. The test runs each line in the standalone and fails
+when the code does not give TEXT. A value is never written from memory: if the test cannot repeat
+it, the line is not written.
+
+### Criteria of piece 1
+
+| Id | Criterion | Where it is checked |
+|---|---|---|
+| M-1 | Every name `(apropos "")` gives has exactly one entry of its kind (Function, or Macro for a macro). | `test/unit/tlisp-reference-469.test.ts`, row 1 |
+| M-2 | The line of each entry names the arguments as the code takes them: the words after the name are the parameters of the function value when the value carries them, and every example gives its arguments in the order the code reads them. | row 4; row 5 |
+| M-3 | Each entry says what the name gives, for every kind of argument it accepts. | row 5 (the value of each example); the grader reads the code |
+| M-4 | Each entry says its errors, when it has some, by their message; and a name that cannot fail says nothing of errors. | row 5; the grader reads the code |
+| M-5 | Each entry has at least one example a reader can type, and the example gives what the entry says. | row 5 |
+| M-6 | Each entry says where the name works, and that is true of the editor: the four names "standalone only" are not bound in the editor; the editor binds another `apropos`; every other name has the same implementation in the editor and in the standalone. | row 3 |
+| M-7 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured (the probes under `GRADE/469/`). | the grader reads the code beside each entry |
+| M-8 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 6; the chain of the end compares the committed file with a build |
+| M-9 | The test is red on main for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/red-1.log`; the mutation runs under `GRADE/469/` |
+| M-10 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | `GRADE/469/typecheck.log`, `GRADE/469/green-*.log`; the chain of the end |
+| M-11 | Every point under Open is written as its first option, and stays named under Open. | the grader reads this section |
+
+M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
+judged once, in the chain of the end.
+
+## Open (proposals, until the user decides; a point here is no finding)
+
+Each point is written today as its first option (A). The questions are put to the user before
+round 1 (`GRADE/469/QUESTIONS.md`); an answer that chooses another option changes the text.
+
+1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
+   value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
+   164 do. (B) A script writes the first line of each entry from the docstring and the parameters of
+   the function value, for the names that have them; for the others there is nothing to read.
+2. **The names of the completion in the standalone.** Four names of list B are the bulk primitives of
+   the completion of the minibuffer (`marginalia-annotate-builtin-candidates`,
+   `minibuffer-exact-index-bulk`, `orderless-filter-candidates`, `vertico-rows-bulk`); the issue says
+   six. (A, written) An entry each, in a section of their own, which says they are built for the
+   editor and that the standalone binds them because they are in its library. (B) No entry: they are
+   named here as internal, with the reason. Whether the standalone should bind them is a question
+   outside this issue.
+3. **The order of the entries.** (A, written) By family, in the chapters that exist today; the new
+   families get a section. (B) Alphabetical, with an index.
+4. **A third list the issue does not name: the special forms.** The table of the interpreter
+   (`src/tlisp/evaluator/special-form-dispatch.ts`) holds 33 special forms; 12 have no entry in the
+   reference: `and`, `or`, `when`, `unless`, `while`, `let*`, `dolist`, `condition-case`,
+   `unwind-protect`, `return-from`, `async-let`, `assert-type`. They are functions of neither list,
+   so the measure of the lead does not see them. They are called 1,798 times in the core (`and` 609,
+   `or` 398, `let*` 272, `condition-case` 183, `while` 162, `dolist` 103). (A, as the issue is
+   written) They are not of #469: a question to the user, and a new issue if the answer is yes.
+   (B) A piece of #469, after list A.
+5. **The three old entries of Comparison.** `=`, `<` and `>` write `#t` and `#f` in their examples,
+   and the chapter Data Types names `#t` and `#f` as the two booleans; the printer of T-Lisp writes
+   `t` and `nil`. `=` is called "numeric equality" and accepts any two values of one type. These
+   sentences are older than this issue. (A, as the order says: touch only what the issue asks) They
+   are left as they are. (B) The three entries and the sentence of Data Types are corrected in the
+   last piece of #469, under a row. (C) A new issue.
+6. **The seven entries of the Testing chapter.** `deftest`, `test-run`, `test-run-all`,
+   `assert-true`, `assert-false`, `assert-equal`, `assert-not-equal` name nothing that exists until
+   the modules of trt are loaded. The last piece writes the row "an entry names nothing that
+   exists"; it needs the list of what exists. (A) A name exists when the editor API, the standalone,
+   the table of the special forms or the global environment of the editor with its core loaded has
+   it; the seven are named in this spec as the names of a module. (B) The seven entries are removed.
+
+## Out of this issue
+
+- The 1,316 names the modules of the core export: #472, a decision of the user.
+- The manual of the editor (`tmax.texinfo`): #470 and #471.

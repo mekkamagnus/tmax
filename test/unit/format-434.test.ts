@@ -374,7 +374,9 @@ describe("SPEC-434 S-17 to S-20: the build, the manual, the text that is not ASC
     const manual = chapter(texinfo, "Standalone Runtime");
     expect(manual).toContain("@deffn Function format destination control-string &rest args");
     expect(manual).toContain("@deffn Function prin1-to-string object");
-    expect(texinfo.match(/@deffn Function format\b/g)?.length).toBe(1);
+    // #469: the two helpers of format have their entries beside it (`format--aesthetic`, `format--decimal`); the
+    // row asks for the entry of `format` alone, so the name ends at a space or at the end of the line
+    expect(texinfo.match(/@deffn Function format(?![-\w])/g)?.length).toBe(1);
     expect(texinfo.match(/@deffn Function prin1-to-string\b/g)?.length).toBe(1);
 
     // the nodes of the info file are named in the header of each page, sub-nodes included
