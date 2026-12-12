@@ -564,7 +564,7 @@ bun $B flow resume  --id $W --agents-dir $A --retry
 |---|---|
 | `flow recipes` | The eight recipes and their steps: `research` (an answer), `rfc` (research, the RFC, a check), `planning` (a specification, a review: it ends at *planned*), `implement` (build on a specification, a check, a review), `bugfix` (research, fix, a check, a review), `patch`, `docs`, `delivery` (research to review). |
 | `flow preview [--recipe <name>] …` | The recipe as it would run, with the command of each check or that it lacks one. Nothing is read of a repository and nothing is written. What a start refuses, it refuses: an unknown recipe, an issue that is not a number, a command for a check the recipe has not, no `--input`. |
-| `flow preview --id <workspace> [--run <run>] --shadow` | On a run: what would be decided for each step that did not end well, through the shadow paths of the task controls. Nothing is written and nothing is started. |
+| `flow preview --id <workspace> [--run <run>] --shadow` | On a run: what would be decided for each step that did not end well, through the shadow paths of the task controls, as its record stands. Nothing is written and nothing is started. `--id` with `--recipe` is refused: a preview is of a recipe or of a run, never of both. |
 | `flow start …` | Makes the workspace (unless `--id` is given) and a run (unless `--run` is given), a worktree for the run, opens the task of the run with the allowances given (`--calls`, `--time-ms`, `--tokens`; a run that has them keeps them), and works the steps. Everything is checked before anything is made. |
 | `flow resume --id <workspace> [--run <run>] [--retry]` | Goes on where the run stands. `--retry` lets a step that failed be tried once more. |
 | `flow status --id <workspace> [--run <run>] [--json]` | Read only: the recipe, the base, the worktree as recorded, each step with its state, its tries, its request, its exit code, its usage and whether the outcome of its job was recorded. |
@@ -661,6 +661,8 @@ It stands only when: the score is a whole number from 0 to 10; every criterion p
 | the attempts of `review`, `coach`, `correct`, `verify`, `final` | The prompts and the answers of every round, private. |
 
 On a resume each phase looks at the ledger: a request that settled is read into its event, one that is open is looked up (never launched again), one the ledger does not know is launched.
+
+**The committed ledger of agents** (checkpoint 5) is written after **every request of the loop** settles, after every event of the journal, and before a hold ends the command: what a monitor reads there, and what an archive keeps, shows each transition of the loop as it happens. A sync by hand finds nothing to add.
 
 **Locks** (the primitive of the committed ledgers, `ADW.Ledger`: an exclusive file with the pid of its holder; a live holder is waited for two seconds and then refused; a holder that died is taken over):
 
