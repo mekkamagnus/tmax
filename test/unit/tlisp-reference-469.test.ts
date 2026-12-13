@@ -148,12 +148,12 @@ function parseExampleLine(line: string): Parsed | null {
   return { malformed: `what follows the form is neither nothing, a comment nor '; => ': ${rest}` };
 }
 const isParsed = (parsed: Parsed | null): parsed is Parsed => parsed !== null;
-const isChecked = (parsed: Parsed): parsed is Checked => parsed.checked === true;
+const isChecked = (parsed: Parsed): parsed is Checked => "checked" in parsed && parsed.checked === true;
 
 // ---------------------------------------------------------------- a form read as data
 
 type Node = string | Node[];
-const isList = (node: Node): node is Node[] => Array.isArray(node);
+const isList = (node: Node | undefined): node is Node[] => Array.isArray(node);
 
 /** Read one form into a nested array: an atom is its text, a string its text between its quotes. */
 function readNode(text: string): Node {
@@ -182,10 +182,10 @@ function readNode(text: string): Node {
 }
 const printNode = (node: Node): string => (isList(node) ? (node[0] === "quote" ? `'${printNode(node[1]!)}` : `(${node.map(printNode).join(" ")})`) : node);
 const escaped = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const isSymbol = (node: Node): node is string => typeof node === "string" && /^[a-z][a-zA-Z0-9!?*<>=+\/-]*$/.test(node);
+const isSymbol = (node: Node | undefined): node is string => typeof node === "string" && /^[a-z][a-zA-Z0-9!?*<>=+\/-]*$/.test(node);
 
 /** The first list in NODE whose head is NAME, with the lists that hold it, the innermost first. */
-function callOf(node: Node, name: string, holders: Node[][] = []): { call: Node[]; holders: Node[][] } | null {
+function callOf(node: Node | undefined, name: string, holders: Node[][] = []): { call: Node[]; holders: Node[][] } | null {
   if (!isList(node)) return null;
   if (node[0] === name) return { call: node, holders };
   for (const item of node) {
@@ -200,8 +200,13 @@ const insideAsyncLet = (holders: Node[][]): boolean => holders.some((holder) => 
 function bindingsAround(holders: Node[][]): Map<string, Node> {
   const bindings = new Map<string, Node>();
   for (const holder of holders) {
-    if ((holder[0] !== "let" && holder[0] !== "async-let") || !isList(holder[1])) continue;
-    for (const binding of holder[1]) if (isList(binding) && isSymbol(binding[0])) bindings.set(binding[0], binding[1] ?? "");
+    if (holder[0] !== "let" && holder[0] !== "async-let") continue;
+    const list = holder[1];
+    if (!isList(list)) continue;
+    for (const item of list) {
+      if (!isList(item) || !isSymbol(item[0])) continue;
+      bindings.set(item[0], item[1] ?? "");
+    }
   }
   return bindings;
 }
@@ -221,7 +226,7 @@ const standalone = (): Interpreter => createStandaloneInterpreter({ allowShell: 
 /** A fresh editor with its core loaded, as the editor binds the names; `dispose` is called by the row. */
 async function freshEditor(): Promise<{ interpreter: Interpreter; dispose(): Promise<void> }> {
   const fixture = await createEditorFixture({ initialContent: "one\n", bufferName: "a.txt" });
-  return { interpreter: fixture.editor.getInterpreter() as unknown as Interpreter, dispose: () => fixture.dispose() };
+  return { interpreter: fixture.editor.getInterpreter() as unknown as Interpreter, dispose: async () => { await fixture.dispose(); } };
 }
 
 /** Evaluate a form where it runs: under the evaluator that awaits when it holds an `async-let`, else as the REPL runs it. */
@@ -343,7 +348,7 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     const withParameters = PIECE_1.filter((name) => (standalone().globalEnv.lookup(name) as { parameters?: string[] } | undefined)?.parameters !== undefined);
     expect(withParameters, "the names whose function value carries its parameters").toEqual(["format--aesthetic", "format--decimal"]);
     for (const name of withParameters) {
-      expect({ name, written: entryNamed(name)[0]?.arguments ?? null }, `${name}: the line of the entry`).toEqual({ name, written: (standalone().globalEnv.lookup(name) as { parameters: string[] }).parameters });
+      expect({ name, written: entryNamed(name)[0]?.arguments ?? null }, `${name}: the line of the entry`).toEqual({ name, written: (standalone().globalEnv.lookup(name) as unknown as { parameters: string[] }).parameters });
     }
     for (const name of PIECE_1.filter((piece) => !withParameters.includes(piece))) {
       const entry = entryNamed(name)[0];
