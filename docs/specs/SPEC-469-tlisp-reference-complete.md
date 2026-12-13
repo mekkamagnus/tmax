@@ -74,6 +74,21 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
   - **A header and a title wider than the row** (finding 5): the header of the test and the title of
     row 3 say what the rows assert. And one sentence the grader met in its attack: `apropos` sorts
     by code unit, not alphabetically.
+- **Round 4 (2026-12-13, 16:05 to 16:11): 8 of 10 by glm-5.4[1m]** (codex at its limit again). The
+  five findings of round 3 are closed. M-3 not met for one sentence; the other criteria met or
+  deferred. Five findings (one MEDIUM, four LOW), `GRADE/469/round-4/grade.md`; the coach:
+  `GRADE/469/round-4/COACH.md`. The classes:
+  - **A state of a value named by a word that two branches of the code set** (finding 1):
+    `promise-resolved-p` gives `t` for a promise that has settled, resolved or rejected (the flag is
+    set at the rejection as at the resolution: `GRADE/469/probe-round-4.log`, read from TypeScript,
+    since no form of T-Lisp hands it a promise).
+  - **What may come back from a function the name calls, and where else a promise is awaited**
+    (findings 2 and 3): a promise that the callback of `promise-then` returns is waited for; a
+    promise given to `list`, to `cons` or to a hashmap is awaited as any argument is.
+  - **A number described by named cases** (finding 4): the levels of `command`, every number.
+  - **The limit of a number on the side the engine guards** (finding 5): `string-repeat` with a
+    count too large gives an error whose message is the engine's (`Out of memory` on this head,
+    measured).
 
 ## Goal
 

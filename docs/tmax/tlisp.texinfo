@@ -892,11 +892,14 @@ Parse @var{str} as a number.
 
 @deffn Function string-repeat str n
 Give @var{str} repeated @var{n} times.  A negative @var{n} gives the empty
-string; @var{n} is cut to its integer part.  Any other count of arguments,
-or arguments that are not a string and a number, are the error
+string; @var{n} is cut to its integer part.  A count too large for a
+string of the engine gives an error whose message is the engine's, not one
+of T-Lisp: @samp{Out of memory} on this head.  Any other count of
+arguments, or arguments that are not a string and a number, are the error
 @samp{string-repeat requires a string and a number}.
 @example
 (string-repeat "ab" 3)   ; => "ababab"
+(string-repeat "ab" 4294967296)  ; => error "Out of memory"
 (string-repeat "ab" 1.5) ; => "ab"
 (string-repeat "ab" 0)   ; => ""
 (string-repeat "ab" -1)  ; => ""
@@ -1722,10 +1725,13 @@ and it begins with two spaces.  For @code{buffer}: @code{*} when
 @code{current} is true and @code{+} when @code{modified} is true; at level
 0 then @code{major-mode}, @code{characters} and @code{chars}, and
 @code{filename} when it is there; at level 1 then @code{major-mode}; at
-any other level the two marks alone.  For @code{command}: at level 2 or
-more nothing after the two spaces; at level 1 the first of
-@code{bindings}, between brackets; at level 0 the same, then
-@code{documentation}.  For @code{file}, at every level: @code{dir} when
+any other level (a negative number, 2 or more, a number that is not an
+integer) the two marks alone.  For @code{command}: at level 2 or more
+nothing after the two spaces; at level 1 the first of @code{bindings},
+between brackets and one space, or nothing when the first is not a string
+or @code{bindings} is no list; at any other level (0, a negative number, a
+number that is not an integer) the same, then @code{documentation}.  For
+@code{file}, at every level: @code{dir} when
 @code{is-dir} is true, else @code{size} and @code{bytes}.  For any other
 category the value is @code{nil}.  Any other count of arguments, or
 arguments that are not a string, a list and a number, are the error
@@ -1834,7 +1840,8 @@ three take one.  They are written for the evaluator that awaits: outside an
 
 Under that evaluator a promise does not survive as a value a program can
 hold: the value of a call is awaited before a binding of @code{let}
-receives it and before it is given as an argument.
+receives it and before it is given as an argument, to @code{list}, to
+@code{cons} or to a hashmap as to any other function.
 @code{(async-let ((p (make-promise (lambda () 7)))) p)} gives @code{7}: the
 binding holds the value of the thunk, not the promise.  With a binding and
 an argument both awaited, no form written in T-Lisp is known on this head
@@ -1891,7 +1898,8 @@ requires a promise}.
 
 @deffn Function promise-then promise callback
 Give a promise for the value of @var{callback}, called with the value
-@var{promise} resolves to; when the callback fails, the promise given is
+@var{promise} resolves to, a promise that the callback returns being
+waited for; when the callback fails, the promise given is
 rejected with its error, and when @var{promise} is rejected the promise
 given is rejected with its error and the callback is not called.  Outside
 an @code{async-let} the error is @samp{promise-then requires async
@@ -1909,8 +1917,9 @@ callback must be a function}.
 @end deffn
 
 @deffn Function promise-resolved-p promise
-Give @code{t} when @var{promise} has resolved and @code{nil} when it has
-not.  This name asks for no evaluator that awaits, but it needs a promise:
+Give @code{t} when @var{promise} has settled, resolved or rejected, and
+@code{nil} while it is pending.  This name asks for no evaluator that
+awaits, but it needs a promise:
 any count of arguments other than one, or an argument that is not a
 promise, is the error @samp{promise-resolved-p requires a promise}.
 @example
