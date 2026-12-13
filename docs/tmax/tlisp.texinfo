@@ -2958,12 +2958,15 @@ was searched: the whole match for 0.  Give nil when no group of that number
 is in the pattern or took part in the match, when @var{n} is not a whole
 number, and when no match is kept.  Arguments after the first are not read.
 
-For a group, the position is found in the text of the whole match: it is
-the first place, at or after the summed length of the groups before it,
-where the text of the group occurs.  That is the true beginning while the
-whole match is the groups one after another.  Text written in the pattern
-between two groups can make it too small: in the last example below the
-second group begins at 4 and the name gives 3.
+For a group other than 0 the position is calculated, not kept.  Give nil
+when the whole match is empty, though the group took part.  Otherwise
+search the whole match for the text of the group, from the summed length of
+the groups before it on, and add what is found to the beginning of the
+whole match.  That is the true beginning while the whole match is the
+groups one after another.  Text written in the pattern between two groups
+makes it too small: in the example of @code{"(aa)xa(a)"} below the second
+group begins at 4 and the name gives 3.  A search that fails gives the
+beginning of the whole match minus one: the last two examples.
 
 No argument is the error
 @samp{match-beginning requires 1 argument: n}; an argument that is not a
@@ -2976,6 +2979,10 @@ number gives @samp{match-beginning n must be a number}.
 (match-beginning 3)          ; => nil
 (string-match "z" "abc")
 (match-beginning 0)          ; => nil
+(string-match "()" "")
+(match-beginning 1)          ; => nil
+(string-match "((a))" "a")
+(match-beginning 2)          ; => -1
 (string-match "(aa)xa(a)" "aaxaa")
 (match-beginning 2)          ; => 3
 (match-beginning)            ; => error "match-beginning requires 1 argument: n"
@@ -2985,13 +2992,12 @@ number gives @samp{match-beginning n must be a number}.
 
 @deffn Function match-end n
 Give the position just after the group @var{n} of the match that
-@code{string-match} kept: just after the whole match for 0.  A group ends
-where its text ends, counting from where @code{match-beginning} says it
-begins, with the same limit when text is written in the pattern between two
-groups (in the last example the second group ends at 5 and the name gives
-4).  Give nil when no group of that number is in the pattern or took part
-in the match, when @var{n} is not a whole number, and when no match is
-kept.  Arguments after the first are not read.
+@code{string-match} kept: just after the whole match for 0.  For another
+group, add the length of the group to what @code{match-beginning} gives for
+it, by the calculation its entry gives; give nil when that is nil.  So text
+written in the pattern between two groups makes it too small (in the
+example of @code{"(aa)xa(a)"} below the second group ends at 5 and the name
+gives 4).  Arguments after the first are not read.
 
 No argument is the error @samp{match-end requires 1 argument: n}; an
 argument that is not a number gives @samp{match-end n must be a number}.
@@ -3003,6 +3009,10 @@ argument that is not a number gives @samp{match-end n must be a number}.
 (match-end 3)                ; => nil
 (string-match "z" "abc")
 (match-end 0)                ; => nil
+(string-match "()" "")
+(match-end 1)                ; => nil
+(string-match "((a))" "a")
+(match-end 2)                ; => 0
 (string-match "(aa)xa(a)" "aaxaa")
 (match-end 2)                ; => 4
 (match-end)                  ; => error "match-end requires 1 argument: n"
@@ -3017,14 +3027,16 @@ occurrence.  In the replacement, @code{\1} to @code{\9} are the text of a
 group, @code{&} is the whole match, @code{\&} is an ampersand and
 @code{\\} a backslash; @code{$} is an ordinary character, and @code{\0} is
 the digit 0.  In a string of T-Lisp a backslash of the replacement is
-written with four, as this chapter says above.
+written with four, as this chapter says above.  Arguments after the third
+are not read.
 
 Fewer than three arguments is the error
 @samp{replace-regexp-in-string requires 3 arguments: regex, replacement, string};
 a first argument that is not a string gives @samp{regex must be a string},
 a second @samp{replacement must be a string} and a third
-@samp{string must be a string}.  A pattern the engine refuses gives
-@samp{Invalid regex: MESSAGE}, where MESSAGE is that of the engine.
+@samp{string must be a string}.  A pattern the engine refuses, or a failure
+in making the replacement, gives @samp{Invalid regex: MESSAGE}, where
+MESSAGE is that of the engine.
 @example
 (replace-regexp-in-string "a+" "X" "baaad")  ; => "bXd"
 (let ((regex "(a)(b)") (replacement "\\\\1") (string "ab")) (replace-regexp-in-string regex replacement string))  ; => "a"
@@ -3319,8 +3331,11 @@ Read directory contents as list of file objects.
 
 @deffn Function append-file filename content
 Add @var{content} at the end of the file @var{filename}, and make the file
-when it is not there.  Give nil.  The text is written as it is: no newline
-is added.  A path that begins with @code{~} names the home folder.
+when it is not there.  Give nil.  No newline is added.  A lone surrogate
+half of UTF-16 in the text (@code{aref} and @code{make-string} can give
+one) is replaced by U+FFFD before the write.  A path that begins with
+@code{~} names the home folder.  The file is read with
+@code{read-file-content}.
 
 A count of arguments other than two is the error
 @samp{append-file requires exactly 2 arguments}; an argument that is not a
@@ -3334,6 +3349,8 @@ MESSAGE}, where MESSAGE is that of the system.
 (append-file "log.txt" "two\n")  ; => nil
 (let ((filename "log.txt") (content "three\n")) (append-file filename content))  ; => nil
 (read-file-content "log.txt")    ; => "one\ntwo\nthree\n"
+(append-file "log.txt" (make-string 2 55296))  ; => nil
+(read-file-content "log.txt")    ; => "one\ntwo\nthree\n��"
 (append-file "no-dir/x.txt" "a")  ; => error "append-file: ENOENT: no such file or directory, open 'no-dir/x.txt'"
 (append-file "log.txt")          ; => error "append-file requires exactly 2 arguments"
 (append-file "log.txt" "a" "b")  ; => error "append-file requires exactly 2 arguments"
@@ -3430,9 +3447,12 @@ it: @code{*} does not cross a folder and @code{**} does.  Only files are
 listed: not a folder, and not a file whose name begins with a dot.  The
 paths are relative, in the order the system gives them, which is not
 alphabetical.  A pattern that matches nothing gives the empty list.
+Arguments after the first are not read.
 
 No argument is the error @samp{file-glob requires 1 argument: pattern}; an
-argument that is not a string gives @samp{pattern must be string}.
+argument that is not a string gives @samp{pattern must be string}.  A
+failure to build the pattern or to scan the folder gives @samp{file-glob
+failed: MESSAGE}, where MESSAGE is that of the engine.
 @example
 ;; in an empty folder:
 (file-glob "*.txt")              ; => ()
@@ -3451,13 +3471,15 @@ argument that is not a string gives @samp{pattern must be string}.
 @deffn Function file-rename old new
 Give the file @var{old} the name @var{new}.  Give nil.  A file already at
 @var{new} is replaced, and nothing asks.  The folder of @var{new} must be
-there.  A path that begins with @code{~} names the home folder.
+there.  A path that begins with @code{~} names the home folder.  Arguments
+after the second are not read.  The result is read with @code{file-glob}
+and @code{read-file-content}.
 
 Fewer than two arguments is the error
 @samp{file-rename requires 2 arguments: old, new}; an argument that is not
 a string gives @samp{both arguments must be strings}.  A rename that fails
 gives @samp{file-rename failed: MESSAGE}, where MESSAGE is that of the
-system and names both paths.
+system.
 @example
 ;; in an empty folder:
 (let ((old "no-such.txt") (new "new.txt")) (file-rename old new))  ; => error "file-rename failed: ENOENT: no such file or directory, rename 'no-such.txt' -> 'new.txt'"
@@ -3480,7 +3502,8 @@ system and names both paths.
 Remove the folder at @var{path} when it is empty.  Give @code{t} when the
 folder is gone, and @code{nil} when it is not: the path names no folder,
 it names a file, or the folder holds anything.  Nothing inside a folder is
-removed.  A path that begins with @code{~} names the home folder.
+removed.  A path that begins with @code{~} names the home folder.  The
+result is read with @code{file-exists-p}.
 
 A count of arguments other than one is the error
 @samp{file-rmdir requires exactly 1 argument}; an argument that is not a
@@ -3531,24 +3554,34 @@ position 1}.
 
 @cindex JSON
 
-The names of this chapter change a value of T-Lisp into text in JSON and
+The names of this chapter change a value of T-Lisp into text in JSON, and
 back.  They are primitives of the editor: the editor binds them, and no
 standalone does.
 
+Boolean false and @code{nil} both print as @code{nil}.  They are two
+values.  JSON @code{false} gives the Boolean, and JSON @code{null} gives
+@code{nil}; the entries below say which of the two a name gives or takes.
+
 @deffn Function json-encode value
-Give @var{value} as text in JSON.  @code{nil} gives @code{null}, @code{t}
-gives @code{true}, a number and a string give themselves, and a symbol
-gives its name.  A hashmap gives an object, with a key for each entry.  A
-list gives an array, unless it is not empty and each of its elements is a
-pair whose first element is a string: then it gives an object.  A value of
+Give @var{value} as text in JSON.  @code{nil} gives @code{null}, the
+Boolean true (@code{t}) gives @code{true} and the Boolean false gives
+@code{false}; a number and a string give themselves.  A symbol gives its
+name, except that a symbol whose name is @code{t} or @code{nil} gives
+@code{true} or @code{false}.  A hashmap gives an object, with a member for
+each entry.  A list gives an array, unless it is not empty and each of its
+elements is a pair whose first element is a string: then it gives an
+object, in which two pairs with the same key keep the last.  A value of
 another kind, a function for one, gives @code{null}.
 
 A count of arguments other than one is the error
-@samp{json-encode requires 1 argument}.
+@samp{json-encode requires 1 argument}.  A failure to convert the value
+gives @samp{json-encode failed: MESSAGE}, where MESSAGE is that of the
+engine.
 @example
 (json-encode nil)                ; => "null"
 (let ((value 1.5)) (json-encode value))  ; => "1.5"
 (json-encode t)                  ; => "true"
+(json-encode (json-read-from-string "false"))  ; => "false"
 (json-encode "é")  ; => ""é""
 (json-encode '(1 2 3))           ; => "[1,2,3]"
 (json-encode '())                ; => "[]"
@@ -3566,11 +3599,14 @@ A count of arguments other than one is the error
 
 @deffn Function json-read-from-string string
 Read @var{string} as JSON and give its value: @code{null} gives
-@code{nil}, @code{true} and @code{false} give @code{t} and @code{nil}, a
-number and a string give themselves, an array gives a list, and an object
-gives a list of its pairs @code{("key" value)}, in the order of the text.
-An object with no member gives the empty list, which @code{json-encode}
-writes as an array.
+@code{nil}, @code{true} and @code{false} give the two Booleans, a number
+and a string give themselves, and an array gives a list.  An object gives a
+list of its pairs @code{("key" value)}: one pair for each key left after
+parsing.  A repeated key keeps its last value.  A key that is an array
+index in JavaScript (@code{"2"}, @code{"10"}) comes first, in increasing
+order; the other keys follow in the order of their first appearance.  An
+object with no member gives the empty list, which @code{json-encode} writes
+as an array.  Arguments after the first are not read.
 
 Text that is not JSON gives @code{nil} as well: the name does not tell a
 value it could not read from the value @code{null}.
@@ -3582,8 +3618,14 @@ is not a string gives @samp{argument must be a string}.
 (json-read-from-string "null")  ; => nil
 (let ((string "[1,2,3]")) (json-read-from-string string))  ; => (1 2 3)
 (json-read-from-string "true")  ; => t
+(json-read-from-string "false") ; => nil
+(json-encode (json-read-from-string "false"))  ; => "false"
+(echo (json-read-from-string "false"))  ; => "false"
 (json-read-from-string "1.5")   ; => 1.5
 (json-read-from-string "@{\"a\":1@}")  ; => (("a" 1))
+(json-read-from-string "@{\"b\":1,\"a\":2@}")  ; => (("b" 1) ("a" 2))
+(json-read-from-string "@{\"10\":1,\"2\":2,\"a\":3@}")  ; => (("2" 2) ("10" 1) ("a" 3))
+(json-read-from-string "@{\"a\":1,\"a\":2@}")  ; => (("a" 2))
 (json-read-from-string "@{\"a\":@{\"b\":[1,null]@}@}")  ; => (("a" (("b" (1 nil)))))
 (json-encode (json-read-from-string "@{\"a\":[1,2]@}"))  ; => "@{"a":[1,2]@}"
 (json-read-from-string "nope")  ; => nil
@@ -3609,18 +3651,26 @@ does.
 Run @var{command} through @code{sh -c} and wait until it has ended.  Give a
 list of three: what the program wrote on its output, what it wrote on its
 error output, and its exit code.  The two texts are what the program wrote,
-decoded as UTF-8, with nothing cut: a last newline is kept.
+decoded as UTF-8, with nothing cut: a last newline is kept, and a byte
+sequence that is not UTF-8 gives U+FFFD.
 
 The editor does nothing else while the program runs.  A program that has
 not ended after 30 seconds is stopped, and its exit code is then 1, the
-code of a program that failed.  Arguments after the first are not read:
-the folder of the program is the working folder of the editor.
+code of a program that failed.  The program runs in the working folder of
+the editor.  Arguments after the first are not read.
 
-Each call writes a line in the buffer @code{*Shell Output}.  An exit code
-other than 0 is written in @code{*Messages*} as well.
+Each call is logged in the category @code{shell}, at the level
+@code{info} for an exit code of 0 and at the level @code{error} otherwise.
+The buffer @code{*Shell Output*} shows the entries the log keeps; an entry
+of the level @code{error} is a line of @code{*Messages*} as well.  The
+least level and the greatest size of the log are those the chapter
+Miscellaneous tells of (@code{set-message-log-level},
+@code{set-message-log-max}).
 
 No argument is the error @samp{shell-exec requires 1 argument: command}; an
 argument that is not a string gives @samp{shell-exec requires a string}.
+A failure to run the program gives @samp{shell-exec failed: MESSAGE},
+where MESSAGE is that of the engine.
 @example
 (shell-exec "echo hi")          ; => ("hi\n" "" 0)
 (let ((command "echo hi")) (shell-exec command))  ; => ("hi\n" "" 0)
@@ -3636,11 +3686,14 @@ Run the program that @var{argv} names and wait until it has ended.  The
 first element is the program and the others are its arguments: no shell
 stands between them, so a name with a space in it is one argument.  Give
 the list of three that @code{shell-exec} gives, with the same rules for the
-two texts, the wait of 30 seconds and the buffers of the log.
+two texts, the wait of 30 seconds and the log.  Arguments after the second
+are not read.
 
-@var{cwd}, a string, is the folder the program runs in; nil, or no second
-argument, is the working folder of the editor.  The program is looked up
-in the @code{PATH} of the editor.
+@var{cwd}, a string, is the folder the program runs in.  No second
+argument, @code{nil} or the empty string is the working folder of the
+editor.  (The Boolean false prints as @code{nil} too, and is not accepted:
+the error of a second argument that is neither @code{nil} nor a string.)
+The program is looked up in the @code{PATH} of the editor.
 
 No argument, or one that is not a list, is the error
 @samp{shell-exec-argv requires 1 argument: an argv list of strings}; an
@@ -3654,11 +3707,13 @@ is that of the engine.
 @example
 (shell-exec-argv '("echo" "a b" "c"))  ; => ("a b c\n" "" 0)
 (let ((argv '("echo" "a b" "c")) (cwd nil)) (shell-exec-argv argv cwd))  ; => ("a b c\n" "" 0)
+(shell-exec-argv '("echo" "a b" "c") "")  ; => ("a b c\n" "" 0)
 (shell-exec-argv '("printf" "%s" "a b"))  ; => ("a b" "" 0)
 (shell-exec-argv '("exit"))       ; => error "shell-exec-argv failed: Executable not found in $PATH: \"exit\""
 (shell-exec-argv '())            ; => error "shell-exec-argv requires a non-empty argv list"
 (shell-exec-argv '(echo))        ; => error "shell-exec-argv requires every argv element to be a string"
 (shell-exec-argv 5)              ; => error "shell-exec-argv requires 1 argument: an argv list of strings"
+(shell-exec-argv '("echo" "a") (json-read-from-string "false"))  ; => error "shell-exec-argv cwd argument must be a string"
 (shell-exec-argv '("pwd") 5)     ; => error "shell-exec-argv cwd argument must be a string"
 @end example
 @end deffn
@@ -3675,48 +3730,70 @@ program of @code{shell-exec} runs in, and the folder a relative path of
 
 @section A Process That Runs On
 
+The number of a process is kept by the editor through the call of the
+sentinel of the process.  After that no process is registered under the
+number, and @code{process-write}, @code{process-close-stdin} and
+@code{signal} give @samp{No process with pid N} for it, where N is the
+number.
+
 @deffn Function make-process :command command &key filter sentinel stderr-filter cwd env
 Start the program @var{command} and give its number at once: the editor
 goes on while the program runs.  The number is not the one the system
 gives the process.  It is 1 for the first process of an editor, 2 for the
 second, and so on; @code{process-write}, @code{process-close-stdin} and
-@code{signal} take it.  When the program has ended its number is
-forgotten: the three names give @samp{No process with pid N} for it.
+@code{signal} take it.
+
+When the program has ended, the editor waits at most 150 milliseconds for
+its output and its error output to end.  Then it waits for the filters
+already queued, calls the sentinel, and forgets the number.  A filter can
+still be called after the sentinel, when another process has kept open a
+pipe the program wrote to.
 
 @var{command} is a list, the program and its arguments with no shell
-between them, or a string, which is run through @code{/bin/sh -c}.  The
-input, the output and the error output of the program are joined to the
-editor.
+between them, or a string, which is run through @code{/bin/sh -c}.  Each
+element of the list is converted to a string: its kind is not checked.
+The input, the output and the error output of the program are joined to
+the editor.
 
 @table @code
 @item :filter
-The name of a function, as a string.  It is called for each piece of text
-the program writes on its output, as @code{(filter pid text)}: one call
-after another, each ended before the next begins.
+The name of a function, given as a string.  It is called for each piece of
+text the editor reads and decodes from the output of the program, as
+@code{(filter pid text)}: one call after another, each ended before the
+next begins.  The ends of what the program wrote are not promised: two
+writes can come in one piece, and one write in two.
 @item :stderr-filter
 The same for the error output of the program.
 @item :sentinel
 The name of a function.  It is called once when the program has ended,
-after every filter: @code{(sentinel pid exit-code)}.  The exit code is
-that of the program, or 128 plus the number of the signal when a signal
-ended it: @code{signal} with @code{"SIGTERM"} gives 143.
+after the filters queued before it: @code{(sentinel pid exit-code)}.  The
+exit code is that of the program, or 128 plus the number of the signal
+when a signal ended it: when @code{"SIGTERM"} ends the program, the code
+is 143.
 @item :cwd
 A string: the folder the program runs in.  Without it, the working folder
 of the editor.
 @item :env
-A list of pairs @code{("KEY" "VALUE")}, added to the environment the editor
-itself has: @code{PATH} is still there.
+A list of pairs @code{("KEY" "VALUE")}.  The program runs in the
+environment of the editor, and a key given here replaces the value the
+editor has for it, @code{PATH} for one.
 @end table
 
+The keywords are read in pairs from the first argument on: a keyword that
+is not one of these, and a last argument without its keyword, are ignored.
 Without @code{:filter} and @code{:stderr-filter} the text the program
-writes is not given to T-Lisp.  Each callback is evaluated by the editor
-at once, one after another.  A callback whose name is bound to no function,
-or that fails, puts an error in @code{*Messages*}; the other callbacks
-still run.
+writes is not given to T-Lisp.  The name of each callback is converted to
+a string.  Each callback is evaluated by the editor at once, one after
+another.  A callback whose name is bound to no function, or that fails,
+reports an error through the editor (@code{*Messages*}, as the log keeps
+it); the other callbacks still run.
 
-Each start and each end is a line of the buffer @code{*Async Output},
-followed at the end by the last of what the program wrote.  An exit code
-other than 0 is written in @code{*Messages*} as well.
+Each start is logged at the level @code{info} in the category
+@code{process}, and each end at the level @code{info}, or @code{error}
+for an exit code other than 0.  The buffer @code{*Async Output*} shows the
+entries the log keeps, each followed at the end by the last of what the
+program wrote.  An entry of the level @code{error} is a line of
+@code{*Messages*} as well.
 
 No @code{:command} is the error
 @samp{make-process requires :command argument}; a @code{:command} that is
@@ -3728,9 +3805,7 @@ that is not a pair gives
 @samp{:env entries must be ("KEY" "VALUE") pairs}, and a key or a value
 that is not a string gives @samp{:env keys and values must be strings}.
 A program that cannot be started gives @samp{make-process failed:
-MESSAGE}, where MESSAGE is that of the engine.  The keywords are read in
-pairs from the first argument on; what follows a keyword without its value
-is not read.
+MESSAGE}, where MESSAGE is that of the engine.
 @example
 (let ((command '("echo" "hi"))) (make-process :command command))  ; => 1
 (make-process :command "echo hi")  ; => 2
@@ -3752,8 +3827,8 @@ my-out                           ; => "[3]a\nb<3:0>"
 (make-process :command '("sh" "-c" "echo err 1>&2; exit 3") :filter "my-filter" :stderr-filter "my-filter" :sentinel "my-sentinel")  ; => 4
 ;; when it has ended:
 my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3>"
-(make-process :command '("sh" "-c" "sleep 30") :sentinel "my-sentinel")  ; => 5
-(signal 5 "SIGTERM")             ; => nil
+(make-process :command '("sh" "-c" "sleep 30") :sentinel "my-sentinel")
+(signal 5 "SIGTERM")
 ;; when it has ended:
 my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3><5:143>"
 @end example
@@ -3761,19 +3836,20 @@ my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3><5:143>"
 
 @deffn Function process-write pid data
 Write @var{data} on the input of the process number @var{pid}, a process of
-@code{make-process}.  Give nil.
+@code{make-process}.  Give nil.  Arguments after the second are not read.
 
 Fewer than two arguments is the error
 @samp{process-write requires 2 arguments: pid, data}; a first argument that
 is not a number gives @samp{pid must be a number}, and a second that is not
-a string gives @samp{data must be a string}.  No process of that number is
-running gives @samp{No process with pid N}, where N is the number: none was
-started, or it has ended.
+a string gives @samp{data must be a string}.  When no process is
+registered under that number, the error is @samp{No process with pid N},
+where N is the number.  A failure to write gives @samp{process-write
+failed: MESSAGE}, where MESSAGE is that of the engine.
 @example
 (let ((pid 1) (data "x")) (process-write pid data))  ; => error "No process with pid 1"
-(make-process :command '("cat"))  ; => 1
+(make-process :command '("cat"))
 (process-write 1 "x")           ; => nil
-(process-close-stdin 1)         ; => nil
+(process-close-stdin 1)
 (process-write)                 ; => error "process-write requires 2 arguments: pid, data"
 (process-write "1" "x")         ; => error "pid must be a number"
 (process-write 1 5)             ; => error "data must be a string"
@@ -3781,16 +3857,19 @@ started, or it has ended.
 @end deffn
 
 @deffn Function process-close-stdin pid
-Close the input of the process number @var{pid}.  A program that reads its
-input until the end, @code{cat} for one, ends then.  Give nil.
+Close the input of the process number @var{pid}, so that the program reads
+the end of its input.  A program such as @code{cat}, that reads until the
+end, can then finish reading.  Give nil.
 
 A count of arguments other than one is the error
 @samp{process-close-stdin requires 1 argument: pid}; an argument that is
-not a number gives @samp{pid must be a number}; no process of that number
-running gives @samp{No process with pid N}.
+not a number gives @samp{pid must be a number}.  When no process is
+registered under that number, the error is @samp{No process with pid N}.
+A failure to close the input gives @samp{process-close-stdin failed:
+MESSAGE}, where MESSAGE is that of the engine.
 @example
 (let ((pid 1)) (process-close-stdin pid))  ; => error "No process with pid 1"
-(make-process :command '("cat"))  ; => 1
+(make-process :command '("cat"))
 (process-close-stdin 1)          ; => nil
 (process-close-stdin 1)          ; => error "No process with pid 1"
 (process-close-stdin)            ; => error "process-close-stdin requires 1 argument: pid"
@@ -3800,21 +3879,24 @@ running gives @samp{No process with pid N}.
 @end deffn
 
 @deffn Function signal pid signal-name
-Send the signal @var{signal-name} to the process number @var{pid} and to
-every process it started.  Give nil.  The name is the one the system uses
-with @code{SIG}: @code{"SIGTERM"}, @code{"SIGKILL"} or @code{"SIGINT"};
-@code{"TERM"} is not accepted.
+Send the signal @var{signal-name} to the process group of the process
+number @var{pid}: the program and the processes it started that did not
+leave its group.  When that fails, send it to the process alone.  Give nil.
+Arguments after the second are not read.  The name is the one the system
+uses with @code{SIG}: @code{"SIGTERM"}, @code{"SIGKILL"} or
+@code{"SIGINT"}; @code{"TERM"} is not accepted.
 
 Fewer than two arguments is the error
 @samp{signal requires 2 arguments: pid, signal-name}; a first argument that
 is not a number gives @samp{pid must be a number}, and a second that is not
-a string gives @samp{signal-name must be a string}; no process of that
-number running gives @samp{No process with pid N}.  A name the engine does
-not know gives @samp{signal failed: MESSAGE}, where MESSAGE is that of the
-engine and lists the names it knows.
+a string gives @samp{signal-name must be a string}.  When no process is
+registered under that number, the error is @samp{No process with pid N}.
+A failure to send the signal gives @samp{signal failed: MESSAGE}, where
+MESSAGE is that of the engine; a name the engine does not know is one, and
+its message lists the names it knows.
 @example
 (let ((pid 1) (signal-name "SIGTERM")) (signal pid signal-name))  ; => error "No process with pid 1"
-(make-process :command '("sh" "-c" "sleep 30"))  ; => 1
+(make-process :command '("sh" "-c" "sleep 30"))
 (signal 1 "SIGTERM")            ; => nil
 (signal 1 "SIGTERM")            ; => error "No process with pid 1"
 (signal)                        ; => error "signal requires 2 arguments: pid, signal-name"
@@ -3831,16 +3913,22 @@ editor, 2 for the second, and so on; @code{http-cancel} takes it.
 
 @table @code
 @item :method
-A string, @code{"GET"} when not given.
+A string, @code{"GET"} when not given.  A value of another kind is
+converted to a string.
 @item :body
-A string, the body of the request.
+The body of the request, converted to a string.
 @item :headers
-A list of pairs @code{("Name" "value")}.
+A list of pairs @code{("Name" "value")}, both converted to strings.  A
+value that is not a list gives no header; of its elements, only the lists
+of two are read.
 @item :filter
 The name of a function.  It is called for each piece of the body of the
 answer, as @code{(filter id text)}, where @var{text} is the piece written
 in hexadecimal: @code{hex-decode} gives it back.
 @end table
+
+The keywords are read in pairs after @var{url}: a keyword that is not one
+of these, and a last argument without its keyword, are ignored.
 
 When the whole answer is read, or when the request fails, the function
 named @code{fikra-http-complete} is called as
@@ -3849,9 +3937,11 @@ answer, or 0 when the request failed.  @var{text} is the headers of the
 answer written in JSON in hexadecimal, or the name and the message of the
 error in hexadecimal.  That name is the one the primitive calls: it is a
 function of the module @code{fikra} of the core; the example binds a
-function of its own under that name to show what the completion gets.  A
-callback whose name is bound to no function, or that fails, puts an error
-in @code{*Messages*}.  A request is given up after 15 minutes.
+function of its own under that name to show what the completion gets.
+The status is read from the variable the completion sets.  A callback
+whose name is bound to no function, or that fails, reports an error through
+the editor (@code{*Messages*}, as the log keeps it).  A request is given
+up after 15 minutes.
 
 No argument is the error @samp{http-request requires at least 1 argument:
 url}; an argument that is not a string gives @samp{url must be a string}.
@@ -3867,7 +3957,7 @@ completion gets the status 0.
 (let ((url "http://127.0.0.1:PORT/x")) (http-request url))  ; => 1
 ;; when the answer has come:
 my-status                       ; => 200
-(http-request "http://127.0.0.1:PORT/x" :method "POST" :body "b" :filter "my-http-filter")  ; => 2
+(http-request "http://127.0.0.1:PORT/x" :method "POST" :body "b" :headers '(("X-A" "1")) :filter "my-http-filter")  ; => 2
 ;; when it has come:
 my-body                         ; => "hello\n"
 (http-request "http://127.0.0.1:1/")  ; => 3
@@ -3883,8 +3973,10 @@ Give up waiting for the answer of the request number @var{request-id}.
 Give @code{t} when a request of that number is in flight: it is stopped,
 and its completion gets the status 0.  A second call before the request
 has ended gives @code{t} again.  Give @code{nil} when no request of that
-number is in flight: none was made, or it has ended.  The number may be
-given as a string of digits.
+number is in flight: none was made, or it has ended.  A number is taken as
+given; another value is converted by @code{Number(String(value))} of
+JavaScript: @code{"7"} is read as 7, and @code{"1.0"} as 1.  Arguments
+after the first are not read.
 
 No argument is the error @samp{http-cancel requires 1 argument:
 request-id}; a number that is not a whole number gives
@@ -3892,8 +3984,10 @@ request-id}; a number that is not a whole number gives
 @example
 (let ((request-id 7)) (http-cancel request-id))  ; => nil
 (http-cancel "7")               ; => nil
+(http-cancel "1.0")             ; => nil
 (http-cancel)                   ; => error "http-cancel requires 1 argument: request-id"
 (http-cancel 1.5)               ; => error "request-id must be an integer"
+(http-cancel "x")               ; => error "request-id must be an integer"
 @end example
 @example
 ;; a server on this machine never answers a request of /slow: put its port
@@ -3901,7 +3995,7 @@ request-id}; a number that is not a whole number gives
 (defvar my-status nil)
 (defvar fikra-http-complete (lambda (id status text) (set! my-status status)))
 (http-cancel 1)                 ; => nil
-(http-request "http://127.0.0.1:PORT/slow")  ; => 1
+(http-request "http://127.0.0.1:PORT/slow")
 (http-cancel 1)                 ; => t
 ;; when the request has ended:
 my-status                       ; => 0
@@ -3915,15 +4009,19 @@ my-status                       ; => 0
 @cindex folds
 @cindex code folding
 
-A fold hides the lines that follow a heading, from the heading to the line
-before the next heading.  The line numbers of this chapter are counted from
-0.  A heading is a line that begins with one to six @code{#} and a space;
-the number of @code{#} is its level.  A buffer that ends with a newline has
-an empty line after it, and that line counts.
+A heading fold hides the lines that follow a heading, from the heading to
+the line before the next heading; @code{fold-close} makes folds of any
+lines.  The line numbers of this chapter are counted from 0.  A heading is
+a line that begins with one to six @code{#} followed by whitespace, a
+space or a tab; the number of @code{#} is its level.  A buffer that ends
+with a newline has an empty line after it, and that line counts.
 
 The names of this chapter are primitives of the editor: the editor binds
-them, and no standalone does.  No name of this chapter checks the type of
-its argument: give numbers where a line number or a level is asked for.
+them, and no standalone does.  Line numbers and levels are converted by
+@code{Number} of JavaScript, without a check of their kind: give numbers
+where a line number or a level is asked for.  Arguments after the last one
+named are ignored.  The folds are read with @code{fold-get-ranges} and
+@code{fold-is-collapsed}.
 
 @deffn Function find-heading-ranges
 Give, for each heading of the current buffer, a list of three: the line of
@@ -3945,7 +4043,9 @@ buffer without a heading gives the empty list.  The arguments are not read.
 Fold the heading at @var{line} when it is not folded, and unfold it when it
 is.  Give nil.  The fold covers what @code{find-heading-ranges} gives for
 the heading.  A line that is neither the first line of a fold nor the first
-line of a heading changes nothing.
+line of a heading changes nothing.  So a heading fold is unfolded by the
+line of its heading, and a fold of @code{fold-close} by the line it began
+at.
 
 No argument is the error @samp{fold-toggle requires a line number}.
 @example
@@ -4012,8 +4112,9 @@ end line numbers}.
 @end deffn
 
 @deffn Function fold-close-all
-Fold every heading of the buffer, whatever its level.  A heading inside a
-fold is folded too.  Give nil.  The arguments are not read.
+Replace all folds with the ranges of every heading of the buffer, whatever
+its level: a heading inside a fold is folded too, and a fold that is not
+a heading fold is discarded.  Give nil.  The arguments are not read.
 @example
 ;; the buffer holds these lines:
 ;; # Title
@@ -4021,6 +4122,7 @@ fold is folded too.  Give nil.  The arguments are not read.
 ;; ## Part
 ;; more
 ;; # End
+(fold-close 1 1)
 (fold-close-all)               ; => nil
 (fold-get-ranges)              ; => ((0 1) (2 3) (4 5))
 (fold-is-collapsed 3)          ; => nil
@@ -4066,8 +4168,9 @@ No argument is the error @samp{fold-by-level requires a max level}.
 @end deffn
 
 @deffn Function fold-is-collapsed line
-Give @code{t} when a fold begins at @var{line}, and @code{nil} otherwise.
-A line inside a fold gives @code{nil}.
+Give @code{t} when a fold begins at @var{line}, and the Boolean false
+(which prints @code{nil}) otherwise.  A line that begins no fold gives
+false, a line inside a fold for one.
 
 No argument is the error @samp{fold-is-collapsed requires a line number}.
 @example
@@ -4086,8 +4189,9 @@ No argument is the error @samp{fold-is-collapsed requires a line number}.
 @end deffn
 
 @deffn Function fold-get-ranges
-Give the folds as a list of @code{(start end)}, in the order they were
-made.  No fold gives the empty list.  The arguments are not read.
+Give the folds as a list of @code{(start end)}, in the order their start
+lines were inserted: a fold made again at the same start line keeps its
+place.  No fold gives the empty list.  The arguments are not read.
 @example
 ;; the buffer holds these lines:
 ;; # Title
@@ -4777,6 +4881,13 @@ Apply auto-indentation to lines from @var{start} to @var{end}.
 
 @section Messages
 
+The log of the editor is one log: the least level (@code{message-log-level})
+and the greatest number of entries (@code{message-log-max}) hold for every
+category.  An entry below the least level is not kept.  A greatest number
+of zero keeps no entry.  When more entries than that are written, the
+oldest are dropped.  The buffers of the log, @code{*Messages*} among them,
+show the entries the log keeps for their views.
+
 @deffn Function message args...
 Display @var{args} in status line and log to @code{*Messages*} buffer.
 @example
@@ -4791,45 +4902,53 @@ Return content of the @code{*Messages*} buffer.
 @deffn Function echo args...
 Join @var{args} with a space between them, show the text in the status
 line, and give the text.  A string is shown as it is, a number as it is
-written, @code{t} as @code{true}; a value of another kind, @code{nil} for
-one, is shown as nothing, and its spaces stay.  The text is not written in
-the log: @code{log-message} writes in the log as well.
+written, @code{t} as @code{true} and the Boolean false as @code{false}; a
+value of another kind, @code{nil} for one, is shown as nothing, and its
+spaces stay.  The text is not written in the log: @code{log-message}
+writes in the log as well.
 
 No argument is the error @samp{echo requires at least 1 argument}.
 @example
 (echo "a")                     ; => "a"
+(let ((args "a")) (echo args))  ; => "a"
 (echo "a" "b")                 ; => "a b"
 (echo "Saved" 3 "files")       ; => "Saved 3 files"
 (echo t)                       ; => "true"
+(echo (json-read-from-string "false"))  ; => "false"
 (echo "a" 1 nil t 'x)          ; => "a 1  true "
 (echo)                         ; => error "echo requires at least 1 argument"
 @end example
 @end deffn
 
 @deffn Function log-message level text...
-Write @var{text} in the log of the editor, and give it.  With one value
-after @var{level} the text is that value; with more, they are joined with a
-space.  A message of the level @code{info}, @code{warn} or @code{error} is
-shown in the status line as well, whether the log keeps it or not; one of
-the level @code{debug} is not.
+Write a message in the log of the editor, and give its text.  The value of
+each argument after @var{level} is converted to a string by @code{String}
+of JavaScript; with one, the text is that string, with more, they are
+joined with a space.  A message of the level @code{info}, @code{warn} or
+@code{error} is shown in the status line as well, whether the log keeps it
+or not; one of the level @code{debug} is not.
 
 @var{level} is @code{debug}, @code{info}, @code{warn} or @code{error},
 given as a symbol (@code{info} or @code{:info}) or as a string; a value of
-another kind is read as @code{info}.  A message whose level is below the
-least level of the log (@code{message-log-level}) is not written, though
-it is given back and shown.  Each message written is a line of the buffer
-@code{*Messages*}, @code{[time] [level] text}, as long as the log keeps it
-(@code{message-log-max}).
+another kind is read as @code{info}.  The colon is removed from a symbol
+alone: the string @code{":info"} is not a level.  A message whose level is
+below the least level of the log (@code{message-log-level}) is not written,
+though it is given back, and shown when its level is not @code{debug}.
+Each message kept is a line of the buffer @code{*Messages*}, @code{[time]
+[level] text}, as long as the log keeps it (@code{message-log-max}).
 
 Fewer than two arguments is the error @samp{log-message requires LEVEL and
 TEXT}; a level that is not one of the four gives
 @samp{Invalid log level: LEVEL}.
 @example
 (log-message 'info "hello")    ; => "hello"
+(let ((level 'info) (text "hello")) (log-message level text))  ; => "hello"
 (log-message ':warn "careful" 7)  ; => "careful 7"
 (log-message "error" "boom")   ; => "boom"
 (log-message 'debug "quiet")   ; => "quiet"
 (log-message 5 "x")            ; => "x"
+(log-message 'info 5)          ; => "5"
+(log-message ":info" "x")      ; => error "Invalid log level: :info"
 (log-message 'nope "x")        ; => error "Invalid log level: nope"
 (log-message)                  ; => error "log-message requires LEVEL and TEXT"
 (log-message 'info)            ; => error "log-message requires LEVEL and TEXT"
@@ -4849,7 +4968,8 @@ Give the least level the log of the editor keeps, as a string:
 Set the least level the log of the editor keeps, and give the level as a
 string.  @var{level} is read as @code{log-message} reads it; a value of
 another kind is read as @code{info}.  The level holds for every category of
-the log.
+the log.  Arguments after the first are not read.  The level is read with
+@code{message-log-level}.
 
 No argument is the error @samp{requires a log level}; a level that is not
 one of the four gives @samp{Invalid log level: LEVEL}.
@@ -4874,9 +4994,12 @@ written, the oldest are dropped.  The arguments are not read.
 
 @deffn Function set-message-log-max n
 Set the greatest number of entries the log keeps to @var{n}, and give
-@var{n}.  Zero and a negative number keep no entry: from then nothing is
-written to the buffers of the log.  A value that is not a number is read as
-0.
+@var{n}: the number given back is @var{n}, and the limit read afterwards
+with @code{message-log-max} can be another, as the last example shows.
+Zero and a negative number keep no entry: from then nothing is written to
+the buffers of the log.  A value that is not a number is read as 0.
+Arguments after the first are not read.  The entries are read with
+@code{log-query} and the buffer with @code{messages-buffer}.
 
 No argument is the error @samp{requires a number}.
 @example
@@ -4898,7 +5021,9 @@ No argument is the error @samp{requires a number}.
 
 @deffn Function clear-messages
 Empty the log of the editor, every entry of every category, and empty the
-buffer @code{*Messages*}.  Give nil.  The arguments are not read.
+buffer @code{*Messages*}.  Give nil.  The arguments are not read.  The
+buffer is read afterwards with @code{messages-buffer} and the entries
+with @code{log-query}.
 @example
 (log-message 'warn "careful")
 (clear-messages)               ; => nil
@@ -4914,7 +5039,8 @@ its name.  @var{category} is a string: @code{messages} for
 @code{*Shell Output*}, @code{process} for @code{*Async Output*} and
 @code{test} for @code{*Tests*}.  These buffers are read-only, and a fresh
 editor has them all.  The name is given even when the buffer is not there.
-@code{autosave} is not a category here.
+@code{autosave} is not a category here.  Arguments after the first are not
+read.  The current buffer is read with @code{buffer-current}.
 
 No argument, or one that is not a string, is the error
 @samp{observability-buffer requires a category name string}; a name that is
@@ -4933,9 +5059,9 @@ CATEGORY}.
 @end deffn
 
 @deffn Function daemon-buffer
-Give the text of the buffer @code{*daemon*}, where the events of the
-connections of the daemon are written; the empty string when the buffer is
-not there.  The arguments are not read.
+Give the text of the buffer @code{*daemon*}, which shows the events of the
+connections of the daemon that the log keeps; the empty string when the
+buffer is not there.  The arguments are not read.
 @example
 (daemon-buffer)                ; => ""
 @end example
@@ -4979,38 +5105,65 @@ Return currently active keymap.
 
 @section The Log of Programs
 
+The programs the editor runs, by @code{shell-exec}, @code{shell-exec-argv}
+or @code{make-process}, are logged here.  The limits of the log are those
+the section Messages tells of.
+
 @deffn Function log-program-run category level text &optional exit duration tail
 Write an entry in the log of the editor in the way the run of a program
-does, and give @var{text}.  @var{category} is @code{shell}, @code{process},
-@code{test} or @code{autosave}.  @var{level} is a level of the log, read as
-@code{log-message} reads it, with @code{info} for a value of another kind.
-@var{exit} is a number, written as the exit code; @var{duration} a number
-of milliseconds; @var{tail} the last of an output.
+does, and give the text.  A string first argument selects the positional
+form; otherwise the arguments are read by keywords.
 
-The entry is a line of the buffer of its category: @code{*Shell Output*},
-@code{*Async Output*} or @code{*Tests*}; @code{autosave} has no buffer.  An
-entry of the level @code{warn} or @code{error} is a line of
-@code{*Messages*} as well.
+In the positional form @var{category} is @code{shell}, @code{process},
+@code{test} or @code{autosave}.  @var{level} is a string with its first
+colon removed, or @code{info} for a value of another kind.  @var{text}
+must be a string that is not empty.  @var{exit} is taken from a number
+only, and written as the exit code; @var{duration} from a number only, as
+a number of milliseconds; @var{tail} from a string only, as the last of an
+output.  A value of another kind leaves the field out.  Arguments after
+the sixth are not read.
 
-The same entry can be given by keywords, read in pairs from the first
-argument on: @code{:category}, @code{:level}, @code{:text}, @code{:exit},
-@code{:duration}, @code{:tail}, and @code{:pid} and @code{:frame}, which
-the first form cannot give.  Without @code{:category} the category is
-@code{test}.
+By keywords, read in pairs from the first argument on: @code{:category},
+@code{:level} and @code{:text}, each converted to a string when it is
+given; without @code{:category} the category is @code{test}, and without
+@code{:level} the level is @code{info}.  A first colon is removed from
+the level in both forms.  @code{:exit}, @code{:duration}
+and @code{:tail} are read as in the positional form, and @code{:pid} from
+a number and @code{:frame} from a string, which the first form cannot
+give.  A keyword that is not one of these, and a last argument without its
+keyword, are ignored.  The text is then the @code{:text} that was given,
+as a string.
+
+Neither form checks the level against the four levels of the log: an
+unknown level is written as it is given.
+
+The entry is logged in its category.  An entry retained is a line of the
+buffer of its category: @code{*Shell Output*}, @code{*Async Output*} or
+@code{*Tests*}; @code{autosave} has no buffer.  An entry of the level
+@code{warn} or @code{error} is a line of @code{*Messages*} as well.  Read
+the entries with @code{log-query}.
 
 A category that is not one of the four is the error
-@samp{log-program-run: invalid category CATEGORY}; a text that is empty or
-missing is the error @samp{log-program-run requires text}.
+@samp{log-program-run: invalid category CATEGORY}; a text that is not a
+string or is empty, or is missing, is the error @samp{log-program-run
+requires text}.
 @example
 (log-program-run "shell" "info" "ran ls" 0 12)  ; => "ran ls"
 (let ((category "shell") (level "info") (text "ran ls")) (log-program-run category level text))  ; => "ran ls"
 (length (log-query :category "shell"))  ; => 2
+(log-program-run "shell" "info" "ran" 0)  ; => "ran"
+(log-program-run "shell" "info" "ran ls" 0 12 "tail")  ; => "ran ls"
 (log-program-run :category "test" :text "one" :exit 3 :duration 9 :pid 4 :frame "f")  ; => "one"
-(length (log-query :category "test"))  ; => 1
+(log-program-run :category "test" :level "error" :text "two" :tail "out" :pid 5)  ; => "two"
+(length (log-query :category "test"))  ; => 2
+(length (log-query :level "error"))  ; => 1
+(log-program-run "shell" 'error "symbol level")  ; => "symbol level"
+(length (log-query :level "error"))  ; => 1
 (log-program-run "autosave" "info" "saved")  ; => "saved"
 (log-program-run "nope" "info" "x")  ; => error "log-program-run: invalid category nope"
 (log-program-run "shell")       ; => error "log-program-run requires text"
 (log-program-run "shell" "info" "")  ; => error "log-program-run requires text"
+(log-program-run "shell" "info" 5)  ; => error "log-program-run requires text"
 (log-program-run)               ; => error "log-program-run requires text"
 @end example
 @end deffn
@@ -5022,14 +5175,19 @@ a list of a name and its value: @code{"text"}, @code{"level"},
 epoch; and, when the entry has them, @code{"exitCode"},
 @code{"durationMs"}, @code{"command"} and @code{"frameId"}.
 
-The keywords, read in pairs from the first argument on, narrow the answer.
-@code{:category} takes one category alone.  @code{:view} takes what one of
-the buffers of the log shows: @code{messages}, @code{daemon},
-@code{shell}, @code{process} or @code{test}.  @code{:level} takes the
-levels from one up, read as @code{log-message} reads it.  @code{:last}, a
-number, takes the latest entries only.  A keyword that is not one of these
-narrows nothing, and neither does a value of another kind than the one
-asked for.  No argument is checked.
+The keywords are read in pairs from the first argument on: a keyword that
+is not one of these, and a last argument without its keyword, are ignored.
+They narrow the answer in this order.  A @code{:view} that is not empty
+selects what one of the buffers of the log shows (@code{messages},
+@code{daemon}, @code{shell}, @code{process} or @code{test}), and takes
+precedence over @code{:category}; otherwise a @code{:category} that is not
+empty selects that category alone.  The two, and @code{:level}, are
+converted to strings; a first colon is removed from the level.  A
+@code{:level} that is not empty keeps the entries at or above it: an
+unknown level keeps none.  A numeric @code{:last} keeps the latest entries
+only, as @code{slice(-n)} of JavaScript does when @var{n} is less than
+their number; 0 keeps them all.  A @code{:last} of another kind is
+ignored.  No argument is checked.
 @example
 (let ((category "test")) (log-query :category category))  ; => ()
 (length (log-query))           ; => 1
@@ -5038,8 +5196,10 @@ asked for.  No argument is checked.
 (length (log-query :level "info"))  ; => 2
 (length (log-query :view "shell"))  ; => 1
 (length (log-query :last 1))    ; => 1
+(length (log-query :last 0))    ; => 2
 (length (log-query :last "1"))  ; => 2
 (length (log-query :category "nope"))  ; => 0
+(length (log-query :level "nope"))  ; => 0
 @end example
 @end deffn
 
@@ -5066,7 +5226,7 @@ editor has its own timer.  The arguments are not read.
 @example
 (editor-transient-timer-start)  ; => nil
 (editor-transient-timer-start)  ; => nil
-(editor-transient-timer-stop)   ; => nil
+(editor-transient-timer-stop)
 @end example
 @end deffn
 

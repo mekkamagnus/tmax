@@ -130,7 +130,8 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 ## Piece 2 — 52 names of the editor API: values, files, processes, folds, the log
 
 **State (2026-12-14):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; graded at round
-1, 6 of 10.  The coach of the round was read whole against the code; the fix is not begun.
+1, 6 of 10; FIXED after the coach of round 1, which was read whole against the code: the text by class,
+the examples, and rows 8 and 9 written again.  Round 2 is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -155,6 +156,66 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
     optional; a keyword is invented; a setup supplies the call; a checked line that is no observation
     passes; a wait that ran out is counted as met; an error is accepted for a symbol alone.
   - **The folds** (finding 20): whitespace after the hashes; `fold-close-all` replaces every fold.
+- **The fix of round 1 (2026-12-14): the whole class, in one change.**
+  - **The text of the entries.**
+    - One account of the lifetime of a process, in the chapter and in the three entries that act on a
+      number: the sentinel is called after the filters queued before it, once the editor has waited at
+      most 150 ms for the pipes; a filter can still be called after the sentinel; the number is kept
+      through the call of the sentinel.  `signal` reaches the process group, then the process alone.
+    - The position of a group in `match-beginning` and `match-end` is calculated, with the calculation
+      once and its two counterexamples (`"()"` on `""`; `"((a))"` on `"a"`).
+    - The positional form and the keyword form of `log-program-run` are read apart, and neither checks
+      the level; `log-query` narrows in the order of its code, and a value is converted, not ignored;
+      the Boolean false and nil are named apart; the text of `log-message` is always a string; the pairs
+      of an object: a repeated key keeps its last value, and the keys that are array indexes come first.
+    - What is converted without a check is said beside its argument (`make-process`, `http-request`,
+      `http-cancel`, the folds, `:cwd`, `:env`); the text of a file and of a program at its boundaries
+      (a lone surrogate half, a byte sequence that is not UTF-8).
+    - The failures after the checks are named: `file-glob failed`, `shell-exec failed`, `process-write
+      failed`, `process-close-stdin failed`, `json-encode failed`, `signal failed`; three sentences are
+      narrowed (`file-rename`, `Invalid regex`, the name of `cat` ending).
+    - The arguments after the last one named are said entry by entry, and the keywords read in pairs in
+      the four entries that read them.  The log is told once in Messages; the folds say whitespace after
+      the hashes, that `fold-close-all` replaces every fold, and the Boolean false of `fold-is-collapsed`.
+  - **The examples.**  Each result the text names now and that can be measured is a checked line (the
+    two counterexamples of a group; JSON `false` against `null` through `json-encode` and `echo`; the
+    order of the keys of an object; a lone surrogate in `append-file`; the calls of `log-program-run`
+    with one and three optional words; a symbol level; `:headers`; the conversions of `http-cancel` and
+    of the folder of `shell-exec-argv`; a fold that is not a heading fold under `fold-close-all`).  The
+    seven checked lines that were actions are lines of setup or of cleanup.  Two forms bind a rest word
+    by name (`echo`, `log-message`).
+  - **Row 8.**  The line is read strictly: each name once, a section a marker opens is not empty, a
+    required keyword and its word agree, a rest word is last and has a name.  A required keyword is
+    spelled `:word word` in the one form; a bare word stands for a bare required word alone.  The
+    bindings of that form establish their values apart from the call, each a success and none a call of
+    the name; the call is observed alone with those values.  A successful checked line is a call at
+    each boundary of the optional words (`r`, `r+1`, ... `r+k`).  Each keyword the line names is in a
+    checked call, and each keyword a checked call uses is named by the line or by the second form of
+    the entry (`SECOND_FORM`).  Every probe runs in a fresh editor and, where the entry needs it, a
+    fresh empty folder.
+  - **Row 9.**  A checked line that does not call the name is an observation: it comes after a
+    SUCCESSFUL checked line of its block that calls the name, is asked for a value, and reads a symbol
+    that a line before it assigned, or a reader the entry names in a sentence that reads (or `length`
+    of one).  A symbol alone asked for an error is refused by the reader of a line.  The three setups
+    are read in the examples: the marker of the buffer is the FIRST comment, the empty folder is a
+    comment, the placeholder of the port stands inside a call of `http-request`.  A wait is asked by
+    the work a line starts, known by the number its successful start returns: the exit of a process is
+    an entry the log keeps and its number gone from the table of the editor (after the sentinel); the
+    end of a request is the call of its completion with its number.  A start that a later line of its
+    block controls, by the same number written as a literal, waits at that line; any other waits at
+    once.  A due wait that reaches its limit fails the row, and so does work outstanding at the end.
+    A rejected start waits for nothing.  The stop of the timer must succeed.
+  - **Measured for it, in a fresh editor:** `GRADE/469/probe-fix-p2-1.log` (the counterexamples, the
+    log, the conversions, the folds, the exit of a process and its number), `probe-fix-p2-1b.log` (how
+    a value reaches the call of a probe), `probe-fix-p2-1d.log` (bytes that are not UTF-8).
+  - **The fence:** 17 mutations for the gaps the round showed, P23 to P39 of
+    `GRADE/469/mutations-2.ts`, each killed (`mutations-p2-fix50.log`, `mutations-p2-fix51.log`,
+    `mutations-p2-fix53.log`): a due wait taken as ended, a required word turned optional, an optional
+    word invented, a keyword missing and a keyword invented, a rest word bound under another name, a
+    call of the name in a binding, an unrelated observation, an observation asked for as an error, a
+    symbol alone asked for an error, a last start that never ends, a due wait that reaches its limit,
+    the marker of the buffer not first, a reader the entry does not name, a keyword of the second form
+    unused, a boundary call taken out, the bare call of the clock never run.
 
 ### What it is
 
@@ -208,14 +269,18 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
   then `&key` words, each written `:name name` in a call; a required word may carry its keyword in
   the line (`make-process :command command`); a last word `name...` takes what is left.
 - **A checked line may read what the lines before it changed** (a variable, the ranges of the folds,
-  the text of a buffer): it comes after a checked line of its block that calls the name (Open 9).
-- **The setups an entry states are made by the row**: an empty folder (eight names of Files: the
-  working folder of the row is a fresh one); the lines of a buffer (nine names of Folds: the first
-  comment of the examples names them); a server on this machine (`http-request`, `http-cancel`: the
-  text `127.0.0.1:PORT` of their examples is replaced by the port of a server the row starts).
-- **What ends by itself later is waited for**: after a line that starts a process, closes its input
-  or signals it, until each process has exited; after a line that makes or stops a request, until
-  the request has reached its completion; at most 3 seconds for a line.
+  the text of a buffer): it comes after a successful checked line of its block that calls the name,
+  is asked for a value, and reads a symbol the example assigned or a reader the entry names (Open 9).
+- **The setups an entry states are made by the row and said in the examples**: an empty folder (eight
+  names of Files: a comment of the examples says so, and the working folder of the row is a fresh
+  one); the lines of a buffer (nine names of Folds: the first comment of the examples names them); a
+  server on this machine (`http-request`, `http-cancel`: the text `127.0.0.1:PORT` stands inside a
+  call of `http-request` in each line that holds it, and is replaced by the port of a server the row
+  starts).
+- **What a line starts is waited for by its number**: a process until it has exited and its sentinel
+  has been called; a request until its completion has been called.  A start that a later line
+  controls (a signal, the end of an input, a cancellation) waits at that line.  A due wait is at most
+  3 seconds, and a wait that reaches its limit fails the row.
 - **Errors whose text is the engine's or the system's** are spelled as measured on this head (Bun
   1.4.5, macOS), and the entry says whose text it is (Open 10).  A string that holds quotes prints
   them as they are (`valueToString`): `json-encode` gives `"{"a":1}"`.
@@ -249,10 +314,10 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 |---|---|---|
 | M-12 | Every name of the piece is a name of the editor API on this head and has exactly one entry of the kind Function. | `test/unit/tlisp-reference-469.test.ts`, row 7 |
 | M-13 | The piece is those 52 names and no others, and none of piece 1. | row 7 |
-| M-14 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `&key`, a keyword on a required word, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. The roles of the arguments are read against the code by the grader. | row 8; the grader reads the code |
+| M-14 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `&key`, a keyword on a required word, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. A successful checked call stands at each boundary of the line (each number of optional words), and each keyword the line names is in a checked call. The bindings of the one form are no part of the evidence for the call: they run apart from it. The roles of the arguments are read against the code by the grader. | row 8; the grader reads the code |
 | M-15 | Each entry says what the name gives, for every kind of argument it accepts. | row 9 (the value of each example); the grader reads the code |
 | M-16 | Each entry says its errors, when it has some, by their message: those of its own checks, those of a function it calls, and those of the engine or the system, named as such; and it says when an argument is not read or not checked. A name that cannot fail says nothing of errors. | row 9; the grader reads the code |
-| M-17 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a checked line of its block that calls the name. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them. | row 9 |
+| M-17 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples. What a line starts has ended when the entry is done: a wait that reaches its limit fails the row. | row 9 |
 | M-18 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 10 |
 | M-19 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 9 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/`. | the grader reads the code beside each entry |
 | M-20 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 11; the chain of the end compares the committed file with a build |
