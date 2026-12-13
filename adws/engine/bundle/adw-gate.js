@@ -737,34 +737,98 @@ var makePrivate = (path) => () => {
 };
 var getEnv = (name) => () => {
   const value = process.env[name];
-  return typeof value === "string" ? new Just(value) : Nothing;
+  return typeof value === "string" ? new Just(value) : Nothing.value;
 };
-var runPrivate = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
+var runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => (events) => (everyMs) => (observe) => (done) => () => {
   fs.mkdirSync(dirname(outPath), { recursive: true, mode: 448 });
   const out = fs.openSync(outPath, "wx", 384);
   let err;
+  let reader;
   try {
     err = fs.openSync(errPath, "wx", 384);
-    const result = spawnSync(command, args, {
-      cwd,
-      input,
-      stdio: ["pipe", out, err],
-      env: { ...process.env },
-      timeout: deadlineMs > 0 ? deadlineMs : undefined
-    });
-    if (result.error) {
-      if (result.error.code === "ETIMEDOUT")
-        return 124;
-      if (result.error.code === "ENOENT")
-        return 127;
-      return 126;
-    }
-    return result.status ?? 129;
-  } finally {
+    reader = fs.openSync(outPath, "r");
+  } catch (e) {
     fs.closeSync(out);
-    if (err !== undefined)
-      fs.closeSync(err);
+    throw e;
   }
+  const close = () => {
+    fs.closeSync(out);
+    fs.closeSync(err);
+    fs.closeSync(reader);
+  };
+  let child;
+  try {
+    child = spawn(command, args, { cwd, stdio: ["pipe", out, err], env: { ...process.env } });
+  } catch (e) {
+    close();
+    done(e.code === "ENOENT" ? 127 : 126)();
+    return;
+  }
+  const pid = child.pid ?? 0;
+  const started = Date.now();
+  let ended = null;
+  let signal = "";
+  let notStarted = null;
+  let byDeadline = false;
+  let offset = 0;
+  let partial = "";
+  let over = false;
+  const look = () => {
+    let outBytes = 0;
+    let errBytes = 0;
+    const lines = [];
+    try {
+      outBytes = fs.fstatSync(out).size;
+      errBytes = fs.fstatSync(err).size;
+      if (events && outBytes > offset) {
+        const take = Math.min(outBytes - offset, 262144);
+        const buf = Buffer.alloc(take);
+        const n = fs.readSync(reader, buf, 0, take, offset);
+        offset += n;
+        if (partial.length > 65536)
+          partial = "";
+        partial += buf.toString("utf8", 0, n);
+        const pieces = partial.split(`
+`);
+        partial = pieces.pop();
+        for (const piece of pieces)
+          if (lines.length < 200)
+            lines.push(piece.slice(0, 2048));
+      }
+    } catch (e) {}
+    const running = notStarted === null && ended === null;
+    observe({ at: Date.now(), pid, running, exitCode: running ? -1 : ended ?? notStarted ?? 129, signal, byDeadline, outBytes, errBytes, lines })();
+  };
+  const finish = (code) => {
+    if (over)
+      return;
+    over = true;
+    clearInterval(timer);
+    clearTimeout(killer);
+    look();
+    close();
+    done(code)();
+  };
+  const killer = deadlineMs > 0 ? setTimeout(() => {
+    byDeadline = true;
+    child.kill("SIGTERM");
+  }, deadlineMs) : null;
+  const timer = setInterval(() => {
+    if (!over)
+      look();
+  }, everyMs);
+  child.stdin.on("error", () => {});
+  child.stdin.end(input);
+  child.on("error", (e) => {
+    notStarted = e.code === "ENOENT" ? 127 : 126;
+    setTimeout(() => finish(notStarted), 0);
+  });
+  child.on("exit", (code, sig) => {
+    ended = code === null ? 129 : code;
+    signal = sig ?? "";
+  });
+  child.on("close", () => finish(byDeadline ? 124 : ended ?? notStarted ?? 129));
+  look();
 };
 var randomHex = (n) => () => {
   if (process.env.ADW_TEST_HOOKS === "1") {
@@ -2423,6 +2487,705 @@ var decArrStr = function(k) {
 };
 var compact = stringify;
 
+// output/Data.String.Common/foreign.js
+var replaceAll = function(s1) {
+  return function(s2) {
+    return function(s3) {
+      return s3.replace(new RegExp(s1.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&"), "g"), s2);
+    };
+  };
+};
+var split = function(sep) {
+  return function(s) {
+    return s.split(sep);
+  };
+};
+var toLower = function(s) {
+  return s.toLowerCase();
+};
+var trim = function(s) {
+  return s.trim();
+};
+var joinWith = function(s) {
+  return function(xs) {
+    return xs.join(s);
+  };
+};
+// output/ADW.Job.Report/index.js
+var show22 = /* @__PURE__ */ show(showInt);
+var elem3 = /* @__PURE__ */ elem2(eqString);
+var bind3 = /* @__PURE__ */ bind(bindMaybe);
+var bind12 = /* @__PURE__ */ bind(bindEither);
+var map5 = /* @__PURE__ */ map(functorArray);
+var map12 = /* @__PURE__ */ map(functorMaybe);
+var pure2 = /* @__PURE__ */ pure(applicativeEither);
+var traverse3 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var append1 = /* @__PURE__ */ append(semigroupArray);
+var FirstOutput = /* @__PURE__ */ function() {
+  function FirstOutput(value0) {
+    this.value0 = value0;
+  }
+  FirstOutput.create = function(value0) {
+    return new FirstOutput(value0);
+  };
+  return FirstOutput;
+}();
+var NewKind = /* @__PURE__ */ function() {
+  function NewKind(value0, value1) {
+    this.value0 = value0;
+    this.value1 = value1;
+  }
+  NewKind.create = function(value0) {
+    return function(value1) {
+      return new NewKind(value0, value1);
+    };
+  };
+  return NewKind;
+}();
+var ProviderOver = /* @__PURE__ */ function() {
+  function ProviderOver(value0, value1, value2) {
+    this.value0 = value0;
+    this.value1 = value1;
+    this.value2 = value2;
+  }
+  ProviderOver.create = function(value0) {
+    return function(value1) {
+      return function(value2) {
+        return new ProviderOver(value0, value1, value2);
+      };
+    };
+  };
+  return ProviderOver;
+}();
+var plainName = function(text) {
+  var chars = split("")("abcdefghijklmnopqrstuvwxyz0123456789_.:");
+  var n = length(split("")(text));
+  return n > 0 && (n <= 40 && all2(function(c) {
+    return elem3(c)(chars);
+  })(split("")(text)));
+};
+var over = function(r) {
+  return function(e) {
+    return {
+      v: r.v,
+      stage: r.stage,
+      role: r.role,
+      model: r.model,
+      worktree: r.worktree,
+      stagePid: r.stagePid,
+      startedAt: r.startedAt,
+      at: r.at,
+      deadlineAt: r.deadlineAt,
+      output: r.output,
+      events: r.events,
+      state: "over",
+      endedByDeadline: e.byDeadline,
+      provider: {
+        startedAt: r.provider.startedAt,
+        pid: e.pid,
+        state: function() {
+          var $69 = e.pid <= 0;
+          if ($69) {
+            return "never started";
+          }
+          return "exited";
+        }(),
+        exitCode: e.exitCode,
+        signal: e.signal,
+        exitedAt: e.at
+      }
+    };
+  };
+};
+var objIn = function(k) {
+  return function(o) {
+    return note("field `" + (k + "`: missing, or not an object"))(bind3(lookup(k)(o))(toObject));
+  };
+};
+var kindsKept = 16;
+var eventOf = function(line) {
+  var v = bind12(parse(line))(decObj("an event"));
+  if (v instanceof Left) {
+    return Nothing.value;
+  }
+  if (v instanceof Right) {
+    var v1 = decStr("type")(v.value0);
+    if (v1 instanceof Left) {
+      return Nothing.value;
+    }
+    if (v1 instanceof Right) {
+      if (!plainName(v1.value0)) {
+        return Nothing.value;
+      }
+      if (elem3(v1.value0)(["item.started", "item.completed"])) {
+        var v2 = bind3(lookup("item")(v.value0))(toObject);
+        if (v2 instanceof Nothing) {
+          return new Just(v1.value0);
+        }
+        if (v2 instanceof Just) {
+          var v3 = decStr("type")(v2.value0);
+          if (v3 instanceof Right && plainName(v3.value0)) {
+            return new Just(v1.value0 + (":" + v3.value0));
+          }
+          return new Just(v1.value0);
+        }
+        throw new Error("Failed pattern match at ADW.Job.Report (line 194, column 11 - line 198, column 26): " + [v2.constructor.name]);
+      }
+      if (otherwise) {
+        return new Just(v1.value0);
+      }
+    }
+    throw new Error("Failed pattern match at ADW.Job.Report (line 189, column 14 - line 199, column 28): " + [v1.constructor.name]);
+  }
+  throw new Error("Failed pattern match at ADW.Job.Report (line 187, column 16 - line 199, column 28): " + [v.constructor.name]);
+};
+var encodeEvents = function(e) {
+  return enc([{
+    k: "count",
+    v: jInt(e.count)
+  }, {
+    k: "byKind",
+    v: jArr(map5(function(k) {
+      return enc([{
+        k: "kind",
+        v: jStr(k.kind)
+      }, {
+        k: "n",
+        v: jInt(k.n)
+      }]);
+    })(e.byKind))
+  }, {
+    k: "firstAt",
+    v: jNum(e.firstAt)
+  }, {
+    k: "lastAt",
+    v: jNum(e.lastAt)
+  }, {
+    k: "lastKind",
+    v: jStr(e.lastKind)
+  }, {
+    k: "rejected",
+    v: jInt(e.rejected)
+  }]);
+};
+var encodeReport = function(r) {
+  return compact(enc([{
+    k: "v",
+    v: jInt(r.v)
+  }, {
+    k: "stage",
+    v: jStr(r.stage)
+  }, {
+    k: "role",
+    v: jStr(r.role)
+  }, {
+    k: "model",
+    v: jStr(r.model)
+  }, {
+    k: "worktree",
+    v: jStr(r.worktree)
+  }, {
+    k: "stagePid",
+    v: jInt(r.stagePid)
+  }, {
+    k: "startedAt",
+    v: jNum(r.startedAt)
+  }, {
+    k: "at",
+    v: jNum(r.at)
+  }, {
+    k: "state",
+    v: jStr(r.state)
+  }, {
+    k: "provider",
+    v: enc([{
+      k: "pid",
+      v: jInt(r.provider.pid)
+    }, {
+      k: "state",
+      v: jStr(r.provider.state)
+    }, {
+      k: "exitCode",
+      v: jInt(r.provider.exitCode)
+    }, {
+      k: "signal",
+      v: jStr(r.provider.signal)
+    }, {
+      k: "startedAt",
+      v: jNum(r.provider.startedAt)
+    }, {
+      k: "exitedAt",
+      v: jNum(r.provider.exitedAt)
+    }])
+  }, {
+    k: "deadlineAt",
+    v: jNum(r.deadlineAt)
+  }, {
+    k: "endedByDeadline",
+    v: jBool(r.endedByDeadline)
+  }, {
+    k: "output",
+    v: enc([{
+      k: "bytes",
+      v: jInt(r.output.bytes)
+    }, {
+      k: "errorBytes",
+      v: jInt(r.output.errorBytes)
+    }, {
+      k: "firstAt",
+      v: jNum(r.output.firstAt)
+    }])
+  }, {
+    k: "events",
+    v: fromMaybe(jNull)(map12(encodeEvents)(r.events))
+  }, {
+    k: "privacy",
+    v: jStr("pids, times, sizes and the KINDS of the events of the provider: no prompt, no answer, no text of its output")
+  }]));
+};
+var decodeReport = function(text) {
+  var kindOf = function(j) {
+    return bind12(decObj("a kind")(j))(function(k) {
+      return bind12(decStr("kind")(k))(function(kind) {
+        return bind12(decInt("n")(k))(function(n) {
+          return pure2({
+            kind,
+            n
+          });
+        });
+      });
+    });
+  };
+  return bind12(bind12(parse(text))(decObj("not a report of a job")))(function(o) {
+    return bind12(decInt("v")(o))(function(v) {
+      return bind12(function() {
+        var $94 = v === 1;
+        if ($94) {
+          return new Right(unit);
+        }
+        return new Left("a report of version " + show22(v));
+      }())(function() {
+        return bind12(decStr("stage")(o))(function(stage) {
+          return bind12(decStr("role")(o))(function(role) {
+            return bind12(decStr("model")(o))(function(model) {
+              return bind12(decStr("worktree")(o))(function(worktree) {
+                return bind12(decInt("stagePid")(o))(function(stagePid) {
+                  return bind12(decNum("startedAt")(o))(function(startedAt) {
+                    return bind12(decNum("at")(o))(function(at) {
+                      return bind12(decStr("state")(o))(function(state) {
+                        return bind12(objIn("provider")(o))(function(p) {
+                          return bind12(decInt("pid")(p))(function(pid) {
+                            return bind12(decStr("state")(p))(function(pstate) {
+                              return bind12(decInt("exitCode")(p))(function(exitCode) {
+                                return bind12(decStr("signal")(p))(function(signal) {
+                                  return bind12(decNum("startedAt")(p))(function(pStarted) {
+                                    return bind12(decNum("exitedAt")(p))(function(pExited) {
+                                      return bind12(decNum("deadlineAt")(o))(function(deadlineAt) {
+                                        return bind12(decBool("endedByDeadline")(o))(function(endedByDeadline) {
+                                          return bind12(objIn("output")(o))(function(out) {
+                                            return bind12(decInt("bytes")(out))(function(bytes) {
+                                              return bind12(decInt("errorBytes")(out))(function(errorBytes) {
+                                                return bind12(decNum("firstAt")(out))(function(firstAt) {
+                                                  return bind12(function() {
+                                                    var v1 = bind3(lookup("events")(o))(toObject);
+                                                    if (v1 instanceof Nothing) {
+                                                      return new Right(Nothing.value);
+                                                    }
+                                                    if (v1 instanceof Just) {
+                                                      return bind12(decInt("count")(v1.value0))(function(count$prime) {
+                                                        return bind12(note("`byKind` is not an array")(bind3(lookup("byKind")(v1.value0))(toArray)))(function(kinds) {
+                                                          return bind12(traverse3(kindOf)(kinds))(function(byKind) {
+                                                            return bind12(decNum("firstAt")(v1.value0))(function(firstAt$prime) {
+                                                              return bind12(decNum("lastAt")(v1.value0))(function(lastAt) {
+                                                                return bind12(decStr("lastKind")(v1.value0))(function(lastKind) {
+                                                                  return bind12(decInt("rejected")(v1.value0))(function(rejected) {
+                                                                    return pure2(new Just({
+                                                                      count: count$prime,
+                                                                      byKind,
+                                                                      firstAt: firstAt$prime,
+                                                                      lastAt,
+                                                                      lastKind,
+                                                                      rejected
+                                                                    }));
+                                                                  });
+                                                                });
+                                                              });
+                                                            });
+                                                          });
+                                                        });
+                                                      });
+                                                    }
+                                                    throw new Error("Failed pattern match at ADW.Job.Report (line 291, column 13 - line 301, column 91): " + [v1.constructor.name]);
+                                                  }())(function(events) {
+                                                    return pure2({
+                                                      v,
+                                                      stage,
+                                                      role,
+                                                      model,
+                                                      worktree,
+                                                      stagePid,
+                                                      startedAt,
+                                                      at,
+                                                      state,
+                                                      provider: {
+                                                        pid,
+                                                        state: pstate,
+                                                        exitCode,
+                                                        signal,
+                                                        startedAt: pStarted,
+                                                        exitedAt: pExited
+                                                      },
+                                                      deadlineAt,
+                                                      endedByDeadline,
+                                                      output: {
+                                                        bytes,
+                                                        errorBytes,
+                                                        firstAt
+                                                      },
+                                                      events
+                                                    });
+                                                  });
+                                                });
+                                              });
+                                            });
+                                          });
+                                        });
+                                      });
+                                    });
+                                  });
+                                });
+                              });
+                            });
+                          });
+                        });
+                      });
+                    });
+                  });
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+};
+var blank = function(a) {
+  return {
+    v: 1,
+    stage: a.stage,
+    role: a.role,
+    model: a.model,
+    worktree: a.worktree,
+    stagePid: a.stagePid,
+    startedAt: a.startedAt,
+    at: a.startedAt,
+    state: "running",
+    provider: {
+      pid: 0,
+      state: "running",
+      exitCode: -1 | 0,
+      signal: "",
+      startedAt: -1,
+      exitedAt: -1
+    },
+    deadlineAt: function() {
+      var $97 = a.deadlineMs > 0;
+      if ($97) {
+        return a.startedAt + toNumber2(a.deadlineMs);
+      }
+      return -1;
+    }(),
+    endedByDeadline: false,
+    output: {
+      bytes: 0,
+      errorBytes: 0,
+      firstAt: -1
+    },
+    events: function() {
+      if (a.events) {
+        return new Just({
+          count: 0,
+          byKind: [],
+          firstAt: -1,
+          lastAt: -1,
+          lastKind: "",
+          rejected: 0
+        });
+      }
+      return Nothing.value;
+    }()
+  };
+};
+var any3 = function(f) {
+  return function(xs) {
+    return length(filter(f)(xs)) > 0;
+  };
+};
+var changes = function(before) {
+  return function(now) {
+    return append1(function() {
+      var $99 = before.output.firstAt < 0 && now.output.firstAt >= 0;
+      if ($99) {
+        return [new FirstOutput(now.output.firstAt)];
+      }
+      return [];
+    }())(append1(function() {
+      if (now.events instanceof Just && before.events instanceof Just) {
+        return mapMaybe(function(k) {
+          var $102 = any3(function(x) {
+            return x.kind === k.kind;
+          })(before.events.value0.byKind);
+          if ($102) {
+            return Nothing.value;
+          }
+          return new Just(new NewKind(k.kind, now.events.value0.count));
+        })(now.events.value0.byKind);
+      }
+      return [];
+    }())(function() {
+      var $105 = before.provider.state === "running" && now.provider.state !== "running";
+      if ($105) {
+        return [new ProviderOver(now.provider.exitCode, now.endedByDeadline, now.provider.exitedAt)];
+      }
+      return [];
+    }()));
+  };
+};
+var countAt = function(v) {
+  return function(v1) {
+    return function(v2) {
+      if (v2 instanceof Nothing) {
+        return {
+          count: v1.count,
+          byKind: v1.byKind,
+          firstAt: v1.firstAt,
+          lastAt: v1.lastAt,
+          lastKind: v1.lastKind,
+          rejected: v1.rejected + 1 | 0
+        };
+      }
+      if (v2 instanceof Just) {
+        var known = any3(function(k) {
+          return k.kind === v2.value0;
+        })(v1.byKind);
+        var kept = function() {
+          var $109 = known || length(v1.byKind) < kindsKept;
+          if ($109) {
+            return v2.value0;
+          }
+          return "other";
+        }();
+        var hasOther = any3(function(k) {
+          return k.kind === "other";
+        })(v1.byKind);
+        var byKind = function() {
+          if (known) {
+            return map5(function(k) {
+              var $110 = k.kind === v2.value0;
+              if ($110) {
+                return {
+                  kind: k.kind,
+                  n: k.n + 1 | 0
+                };
+              }
+              return k;
+            })(v1.byKind);
+          }
+          if (kept === "other" && hasOther) {
+            return map5(function(k) {
+              var $111 = k.kind === "other";
+              if ($111) {
+                return {
+                  kind: k.kind,
+                  n: k.n + 1 | 0
+                };
+              }
+              return k;
+            })(v1.byKind);
+          }
+          if (kept === "other") {
+            return append1(v1.byKind)([{
+              kind: "other",
+              n: 1
+            }]);
+          }
+          if (otherwise) {
+            return append1(v1.byKind)([{
+              kind: v2.value0,
+              n: 1
+            }]);
+          }
+          throw new Error("Failed pattern match at ADW.Job.Report (line 169, column 5 - line 173, column 51): " + []);
+        }();
+        return {
+          rejected: v1.rejected,
+          count: v1.count + 1 | 0,
+          byKind,
+          firstAt: function() {
+            var $112 = v1.firstAt < 0;
+            if ($112) {
+              return v;
+            }
+            return v1.firstAt;
+          }(),
+          lastAt: v,
+          lastKind: v2.value0
+        };
+      }
+      throw new Error("Failed pattern match at ADW.Job.Report (line 159, column 1 - line 159, column 54): " + [v.constructor.name, v1.constructor.name, v2.constructor.name]);
+    };
+  };
+};
+var observe = function(r) {
+  return function(o) {
+    var provider$prime = {
+      exitCode: r.provider.exitCode,
+      exitedAt: r.provider.exitedAt,
+      signal: r.provider.signal,
+      state: r.provider.state,
+      pid: function() {
+        var $114 = o.pid > 0;
+        if ($114) {
+          return o.pid;
+        }
+        return r.provider.pid;
+      }(),
+      startedAt: function() {
+        var $115 = o.pid > 0 && r.provider.startedAt < 0;
+        if ($115) {
+          return o.at;
+        }
+        return r.provider.startedAt;
+      }()
+    };
+    var firstOut = function() {
+      var $116 = r.output.firstAt < 0 && (o.outBytes > 0 || o.errBytes > 0);
+      if ($116) {
+        return o.at;
+      }
+      return r.output.firstAt;
+    }();
+    return {
+      v: r.v,
+      stage: r.stage,
+      role: r.role,
+      model: r.model,
+      worktree: r.worktree,
+      stagePid: r.stagePid,
+      startedAt: r.startedAt,
+      state: r.state,
+      deadlineAt: r.deadlineAt,
+      endedByDeadline: r.endedByDeadline,
+      at: o.at,
+      provider: provider$prime,
+      output: {
+        bytes: o.outBytes,
+        errorBytes: o.errBytes,
+        firstAt: firstOut
+      },
+      events: map12(function(e) {
+        return foldl2(countAt(o.at))(e)(map5(eventOf)(o.lines));
+      })(r.events)
+    };
+  };
+};
+
+// output/ADW.Job.Live/index.js
+var notEq3 = /* @__PURE__ */ notEq(/* @__PURE__ */ eqMaybe(eqString));
+var reportEveryMs = 1000;
+var nothing = function(at) {
+  return {
+    at,
+    pid: 0,
+    running: false,
+    exitCode: -1 | 0,
+    signal: "",
+    byDeadline: false,
+    outBytes: 0,
+    errBytes: 0,
+    lines: []
+  };
+};
+var looksKept = function __do() {
+  var hooked = getEnv("ADW_TEST_HOOKS")();
+  var asked = getEnv("ADW_TEST_NO_REPORT")();
+  var $12 = notEq3(hooked)(new Just("1"));
+  if ($12) {
+    return -1 | 0;
+  }
+  if (asked instanceof Just && asked.value0 === "1") {
+    return 0;
+  }
+  if (asked instanceof Just && asked.value0 === "2") {
+    return 1;
+  }
+  return -1 | 0;
+};
+var endOf = function(s) {
+  return function(code) {
+    return {
+      at: s.last.at,
+      pid: s.report.provider.pid,
+      exitCode: code,
+      signal: s.last.signal,
+      byDeadline: code === 124
+    };
+  };
+};
+var open = function(out) {
+  return function(a) {
+    return function __do() {
+      var kept = looksKept();
+      var seen = $$new({
+        report: blank(a),
+        last: nothing(a.startedAt)
+      })();
+      var looks = $$new(0)();
+      var file = out + "/report.json";
+      var keep = function(again) {
+        return function(text) {
+          return function __do() {
+            var n = read(looks)();
+            (function() {
+              if (again) {
+                return write(n + 1 | 0)(looks)();
+              }
+              return unit;
+            })();
+            var $17 = kept < 0 || n < kept;
+            if ($17) {
+              writeAtomic(file)(text)();
+              return makePrivate(file)();
+            }
+            return unit;
+          };
+        };
+      };
+      return {
+        look: function(o) {
+          return function __do() {
+            var s = read(seen)();
+            var r = observe(s.report)(o);
+            write({
+              report: r,
+              last: o
+            })(seen)();
+            return keep(true)(encodeReport(r))();
+          };
+        },
+        over: function(code) {
+          return function __do() {
+            var s = read(seen)();
+            keep(false)(encodeReport(over(s.report)(endOf(s)(code))))();
+            return nowMs();
+          };
+        }
+      };
+    };
+  };
+};
+
 // output/Data.String.CodePoints/foreign.js
 var hasArrayFrom = typeof Array.from === "function";
 var hasStringIterator = typeof Symbol !== "undefined" && Symbol != null && typeof Symbol.iterator !== "undefined" && typeof String.prototype[Symbol.iterator] === "function";
@@ -2665,34 +3428,9 @@ var contains = function(pat) {
     return isJust($27($28));
   };
 };
-
-// output/Data.String.Common/foreign.js
-var replaceAll = function(s1) {
-  return function(s2) {
-    return function(s3) {
-      return s3.replace(new RegExp(s1.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&"), "g"), s2);
-    };
-  };
-};
-var split = function(sep) {
-  return function(s) {
-    return s.split(sep);
-  };
-};
-var toLower = function(s) {
-  return s.toLowerCase();
-};
-var trim = function(s) {
-  return s.trim();
-};
-var joinWith = function(s) {
-  return function(xs) {
-    return xs.join(s);
-  };
-};
 // output/Data.String.CodePoints/index.js
 var fromEnum2 = /* @__PURE__ */ fromEnum(boundedEnumChar);
-var map5 = /* @__PURE__ */ map(functorMaybe);
+var map6 = /* @__PURE__ */ map(functorMaybe);
 var unfoldr2 = /* @__PURE__ */ unfoldr(unfoldableArray);
 var div2 = /* @__PURE__ */ div(euclideanRingInt);
 var mod2 = /* @__PURE__ */ mod(euclideanRingInt);
@@ -2733,7 +3471,7 @@ var uncons2 = function(s) {
   });
 };
 var unconsButWithTuple = function(s) {
-  return map5(function(v) {
+  return map6(function(v) {
     return new Tuple(v.head, v.tail);
   })(uncons2(s));
 };
@@ -2760,14 +3498,14 @@ var length3 = function($74) {
 };
 var lastIndexOf2 = function(p) {
   return function(s) {
-    return map5(function(i) {
+    return map6(function(i) {
       return length3(take2(i)(s));
     })(lastIndexOf(p)(s));
   };
 };
 var indexOf2 = function(p) {
   return function(s) {
-    return map5(function(i) {
+    return map6(function(i) {
       return length3(take2(i)(s));
     })(indexOf(p)(s));
   };
@@ -2912,18 +3650,19 @@ var setExitCode = function(code) {
 };
 
 // output/ADW.Codex/index.js
-var pure2 = /* @__PURE__ */ pure(applicativeEffect);
-var map6 = /* @__PURE__ */ map(functorEffect);
-var show22 = /* @__PURE__ */ show(showInt);
+var pure3 = /* @__PURE__ */ pure(applicativeEffect);
+var map7 = /* @__PURE__ */ map(functorEffect);
+var show23 = /* @__PURE__ */ show(showInt);
 var eqArray2 = /* @__PURE__ */ eqArray(eqString);
-var notEq3 = /* @__PURE__ */ notEq(eqArray2);
+var notEq4 = /* @__PURE__ */ notEq(eqArray2);
 var nub2 = /* @__PURE__ */ nub(ordString);
-var map12 = /* @__PURE__ */ map(functorArray);
-var bind12 = /* @__PURE__ */ bind(bindEither);
+var map13 = /* @__PURE__ */ map(functorArray);
+var bind13 = /* @__PURE__ */ bind(bindEither);
 var pure1 = /* @__PURE__ */ pure(applicativeEither);
 var bind22 = /* @__PURE__ */ bind(bindMaybe);
 var identity6 = /* @__PURE__ */ identity(categoryFn);
-var append1 = /* @__PURE__ */ append(semigroupArray);
+var append12 = /* @__PURE__ */ append(semigroupArray);
+var eq3 = /* @__PURE__ */ eq(/* @__PURE__ */ eqMaybe(eqString));
 var error3 = /* @__PURE__ */ error2(monadEffectEffect);
 var Success = /* @__PURE__ */ function() {
   function Success() {}
@@ -2954,9 +3693,9 @@ var whenJust = function(v) {
       return v1(v.value0);
     }
     if (v instanceof Nothing) {
-      return pure2(unit);
+      return pure3(unit);
     }
-    throw new Error("Failed pattern match at ADW.Codex (line 401, column 1 - line 401, column 67): " + [v.constructor.name, v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Codex (line 412, column 1 - line 412, column 67): " + [v.constructor.name, v1.constructor.name]);
   };
 };
 var whenJustM = function(e) {
@@ -2996,7 +3735,7 @@ var readIfExists = function(path) {
   return function __do() {
     var there = pathExists(path)();
     if (there) {
-      return map6(Just.create)(readText(path))();
+      return map7(Just.create)(readText(path))();
     }
     return Nothing.value;
   };
@@ -3011,7 +3750,7 @@ var providerCommand = function(job) {
   if (otherwise) {
     return new Left("--provider is `codex` or the path of one executable file");
   }
-  throw new Error("Failed pattern match at ADW.Codex (line 100, column 1 - line 100, column 47): " + [job.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Codex (line 101, column 1 - line 101, column 47): " + [job.constructor.name]);
 };
 var processWhy = function(code) {
   if (code === 124) {
@@ -3026,7 +3765,7 @@ var processWhy = function(code) {
   if (code === 129) {
     return "a signal ended the command";
   }
-  return "the command ended with the exit code " + (show22(code) + " before a turn that stands");
+  return "the command ended with the exit code " + (show23(code) + " before a turn that stands");
 };
 var processStatus = function(code) {
   if (code === 124) {
@@ -3045,8 +3784,8 @@ var processStatus = function(code) {
 };
 var limitSaid = function(said) {
   var low = toLower(said);
-  var $84 = contains("limit")(low) || contains("quota")(low);
-  if ($84) {
+  var $86 = contains("limit")(low) || contains("quota")(low);
+  if ($86) {
     return "it reached a usage limit: the work it did is left as it is; nothing was retried, and no other provider was started";
   }
   return "the turn failed (" + (said + ")");
@@ -3059,13 +3798,13 @@ var judge = function(model) {
     if (!ev.completed) {
       return new Failed("no turn of Codex completed");
     }
-    if (length(ev.models) > 0 && notEq3(nub2(ev.models))([model])) {
+    if (length(ev.models) > 0 && notEq4(nub2(ev.models))([model])) {
       return new OtherModel(ev.models);
     }
     if (otherwise) {
       return Success.value;
     }
-    throw new Error("Failed pattern match at ADW.Codex (line 225, column 1 - line 225, column 37): " + [model.constructor.name, ev.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Codex (line 226, column 1 - line 226, column 37): " + [model.constructor.name, ev.constructor.name]);
   };
 };
 var jobJson = function(job) {
@@ -3098,7 +3837,7 @@ var jobJson = function(job) {
             v: jStr(model)
           }, {
             k: "reportedModels",
-            v: jArr(map12(jStr)(outcome.models))
+            v: jArr(map13(jStr)(outcome.models))
           }, {
             k: "identity",
             v: jStr(outcome.identity)
@@ -3107,7 +3846,7 @@ var jobJson = function(job) {
             v: jStr(fromMaybe("")(job.sandbox))
           }, {
             k: "items",
-            v: enc(map12(function(t) {
+            v: enc(map13(function(t) {
               return {
                 k: t,
                 v: jInt(countOf(t))
@@ -3143,7 +3882,7 @@ var jobJson = function(job) {
                   v: jInt(outcome.usage.value0.cached)
                 }]);
               }
-              throw new Error("Failed pattern match at ADW.Codex (line 374, column 23 - line 376, column 144): " + [outcome.usage.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Codex (line 385, column 23 - line 387, column 144): " + [outcome.usage.constructor.name]);
             }()
           }]));
         };
@@ -3152,26 +3891,26 @@ var jobJson = function(job) {
   };
 };
 var execArgs = function(job) {
-  return bind12(function() {
+  return bind13(function() {
     if (job.sandbox instanceof Just && (job.sandbox.value0 === "read-only" || job.sandbox.value0 === "workspace-write")) {
       return new Right(job.sandbox.value0);
     }
     return new Left("--sandbox is one of read-only, workspace-write (it is never taken from a configuration)");
   }())(function(sandbox) {
-    return bind12(function() {
+    return bind13(function() {
       if (job.model instanceof Just && job.model.value0 !== "") {
         return new Right(job.model.value0);
       }
       return new Left("no --model: a job of Codex runs the model the ledger names, and no other");
     }())(function(model) {
-      return bind12(function() {
+      return bind13(function() {
         if (job.cwd instanceof Just) {
           return new Right(job.cwd.value0);
         }
         if (job.cwd instanceof Nothing) {
           return new Left("no --cwd <folder>");
         }
-        throw new Error("Failed pattern match at ADW.Codex (line 117, column 10 - line 119, column 40): " + [job.cwd.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Codex (line 118, column 10 - line 120, column 40): " + [job.cwd.constructor.name]);
       }())(function(cwd) {
         return pure1(["exec", "--json", "--color", "never", "--ephemeral", "--ignore-user-config", "-s", sandbox, "-C", cwd, "-m", model, "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", "sandbox_workspace_write.network_access=false", "-c", "sandbox_workspace_write.writable_roots=[]", "--disable", "apps", "--disable", "browser_use", "--disable", "browser_use_external", "--disable", "computer_use", "--disable", "hooks", "--disable", "image_generation", "-o", job.out + "/answer.md", "-"]);
       });
@@ -3194,7 +3933,7 @@ var eitherToMaybe = function(v) {
   if (v instanceof Right) {
     return new Just(v.value0);
   }
-  throw new Error("Failed pattern match at ADW.Codex (line 410, column 1 - line 410, column 51): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Codex (line 421, column 1 - line 421, column 51): " + [v.constructor.name]);
 };
 var readEvents = function(text) {
   var named = function(o) {
@@ -3203,18 +3942,18 @@ var readEvents = function(text) {
     })(decStr("model")(o));
   };
   var maybeObject = function(line) {
-    return eitherToMaybe(bind12(parse(line))(decObj("an event")));
+    return eitherToMaybe(bind13(parse(line))(decObj("an event")));
   };
   var inner = function(key) {
     return function(o) {
       var v = lookup(key)(o);
       if (v instanceof Just) {
-        return eitherToMaybe(bind12(parse(compact(v.value0)))(decObj(key)));
+        return eitherToMaybe(bind13(parse(compact(v.value0)))(decObj(key)));
       }
       if (v instanceof Nothing) {
         return Nothing.value;
       }
-      throw new Error("Failed pattern match at ADW.Codex (line 164, column 17 - line 166, column 23): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Codex (line 165, column 17 - line 167, column 23): " + [v.constructor.name]);
     };
   };
   var itemType = function(o) {
@@ -3227,7 +3966,7 @@ var readEvents = function(text) {
     if (v instanceof Nothing) {
       return [];
     }
-    throw new Error("Failed pattern match at ADW.Codex (line 195, column 16 - line 197, column 18): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Codex (line 196, column 16 - line 198, column 18): " + [v.constructor.name]);
   };
   var saidOf = function(o) {
     var v = bind22(inner("error")(o))(function(e) {
@@ -3239,7 +3978,7 @@ var readEvents = function(text) {
     if (v instanceof Nothing) {
       return either($$const(""))(identity6)(decStr("message")(o));
     }
-    throw new Error("Failed pattern match at ADW.Codex (line 189, column 14 - line 191, column 63): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Codex (line 190, column 14 - line 192, column 63): " + [v.constructor.name]);
   };
   var usageOf = function(o) {
     var v = inner("usage")(o);
@@ -3247,9 +3986,9 @@ var readEvents = function(text) {
       return Nothing.value;
     }
     if (v instanceof Just) {
-      return eitherToMaybe(bind12(decInt("input_tokens")(v.value0))(function(input) {
-        return bind12(decInt("cached_input_tokens")(v.value0))(function(cached) {
-          return bind12(decInt("output_tokens")(v.value0))(function(output) {
+      return eitherToMaybe(bind13(decInt("input_tokens")(v.value0))(function(input) {
+        return bind13(decInt("cached_input_tokens")(v.value0))(function(cached) {
+          return bind13(decInt("output_tokens")(v.value0))(function(output) {
             return pure1({
               input,
               cached,
@@ -3259,7 +3998,7 @@ var readEvents = function(text) {
         });
       }));
     }
-    throw new Error("Failed pattern match at ADW.Codex (line 180, column 15 - line 186, column 37): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Codex (line 181, column 15 - line 187, column 37): " + [v.constructor.name]);
   };
   var step = function(ev) {
     return function(o) {
@@ -3283,7 +4022,7 @@ var readEvents = function(text) {
             usage: ev.usage,
             models: ev.models,
             items: ev.items,
-            failures: append1(ev.failures)([saidOf(o)])
+            failures: append12(ev.failures)([saidOf(o)])
           };
         }
         if (v.value0 === "error") {
@@ -3292,7 +4031,7 @@ var readEvents = function(text) {
             usage: ev.usage,
             models: ev.models,
             items: ev.items,
-            failures: append1(ev.failures)([saidOf(o)])
+            failures: append12(ev.failures)([saidOf(o)])
           };
         }
         if (v.value0 === "thread.started") {
@@ -3301,7 +4040,7 @@ var readEvents = function(text) {
             failures: ev.failures,
             usage: ev.usage,
             items: ev.items,
-            models: append1(ev.models)(named(o))
+            models: append12(ev.models)(named(o))
           };
         }
         if (v.value0 === "turn.started") {
@@ -3310,7 +4049,7 @@ var readEvents = function(text) {
             failures: ev.failures,
             usage: ev.usage,
             items: ev.items,
-            models: append1(ev.models)(named(o))
+            models: append12(ev.models)(named(o))
           };
         }
         if (v.value0 === "item.completed") {
@@ -3319,7 +4058,7 @@ var readEvents = function(text) {
             failures: ev.failures,
             models: ev.models,
             usage: ev.usage,
-            items: append1(ev.items)(itemType(o))
+            items: append12(ev.items)(itemType(o))
           };
         }
         if (v.value0 === "item.done") {
@@ -3328,23 +4067,23 @@ var readEvents = function(text) {
             failures: ev.failures,
             models: ev.models,
             usage: ev.usage,
-            items: append1(ev.items)(itemType(o))
+            items: append12(ev.items)(itemType(o))
           };
         }
         return ev;
       }
-      throw new Error("Failed pattern match at ADW.Codex (line 168, column 15 - line 178, column 14): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Codex (line 169, column 15 - line 179, column 14): " + [v.constructor.name]);
     };
   };
-  return foldl2(step)(emptyEvents)(catMaybes(map12(maybeObject)(split(`
+  return foldl2(step)(emptyEvents)(catMaybes(map13(maybeObject)(split(`
 `)(text))));
 };
 var outcomeOf = function(model) {
   return function(code) {
     return function(text) {
       return function(elapsed) {
-        var $116 = code !== 0 && code !== 1;
-        if ($116) {
+        var $118 = code !== 0 && code !== 1;
+        if ($118) {
           var ev = readEvents(text);
           return {
             exit: code,
@@ -3423,70 +4162,92 @@ var outcomeOf = function(model) {
             identity: "not confirmed"
           };
         }
-        throw new Error("Failed pattern match at ADW.Codex (line 271, column 7 - line 288, column 14): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Codex (line 272, column 7 - line 289, column 14): " + [v.constructor.name]);
       };
     };
   };
 };
 var launch = function(job) {
-  var v = providerCommand(job);
-  if (v instanceof Left) {
-    return pure2(new Left(v.value0));
-  }
-  if (v instanceof Right) {
-    return function __do() {
-      var there = pathExists(job.promptFile)();
-      var taken = pathExists(job.out)();
-      var cwd = function() {
-        if (job.cwd instanceof Just) {
-          return job.cwd.value0;
+  return function(k) {
+    var v = providerCommand(job);
+    if (v instanceof Left) {
+      return k(new Left(v.value0));
+    }
+    if (v instanceof Right) {
+      return function __do() {
+        var there = pathExists(job.promptFile)();
+        var taken = pathExists(job.out)();
+        var cwd = function() {
+          if (job.cwd instanceof Just) {
+            return job.cwd.value0;
+          }
+          if (job.cwd instanceof Nothing) {
+            return thisCwd();
+          }
+          throw new Error("Failed pattern match at ADW.Codex (line 334, column 12 - line 336, column 25): " + [job.cwd.constructor.name]);
+        }();
+        var $128 = !there;
+        if ($128) {
+          return k(new Left("the prompt file is not there: " + job.promptFile))();
         }
-        if (job.cwd instanceof Nothing) {
-          return thisCwd();
+        if (taken) {
+          return k(new Left("the folder of the job is there already: " + (job.out + " (give a folder that is not there yet: nothing of an old job is overwritten)")))();
         }
-        throw new Error("Failed pattern match at ADW.Codex (line 327, column 12 - line 329, column 25): " + [job.cwd.constructor.name]);
-      }();
-      var $126 = !there;
-      if ($126) {
-        return new Left("the prompt file is not there: " + job.promptFile);
-      }
-      if (taken) {
-        return new Left("the folder of the job is there already: " + (job.out + " (give a folder that is not there yet: nothing of an old job is overwritten)"));
-      }
-      var v1 = execArgs({
-        provider: job.provider,
-        promptFile: job.promptFile,
-        out: job.out,
-        model: job.model,
-        sandbox: job.sandbox,
-        deadlineMs: job.deadlineMs,
-        cwd: new Just(cwd)
-      });
-      if (v1 instanceof Left) {
-        return new Left(v1.value0);
-      }
-      if (v1 instanceof Right) {
-        var prompt = readText(job.promptFile)();
-        var started = nowMs();
-        var code = runPrivate(job.out + "/stdout.jsonl")(job.out + "/stderr.log")(prompt)(v.value0)(v1.value0)(cwd)(job.deadlineMs)();
-        var ended = nowMs();
-        var outText = readIfExists(job.out + "/stdout.jsonl")();
-        var answer = readIfExists(job.out + "/answer.md")();
-        var model = fromMaybe("")(job.model);
-        var outcome = outcomeOf(model)(code)(fromMaybe("")(outText))(ended - started);
-        writeAtomic(job.out + "/job.json")(jobJson(job)(model)(prompt)(answer)(outcome))();
-        whenJust(outcome.usage)(function(u) {
-          return whenJustM(getEnv("ADW_TASK_USAGE"))(function(path) {
-            return writeAtomic(path)(usageJson(model)(outcome.models)(u));
-          });
-        })();
-        makePrivate(job.out + "/job.json")();
-        return new Right(outcome.exit);
-      }
-      throw new Error("Failed pattern match at ADW.Codex (line 333, column 10 - line 349, column 34): " + [v1.constructor.name]);
-    };
-  }
-  throw new Error("Failed pattern match at ADW.Codex (line 322, column 14 - line 349, column 34): " + [v.constructor.name]);
+        var v1 = execArgs({
+          provider: job.provider,
+          promptFile: job.promptFile,
+          out: job.out,
+          model: job.model,
+          sandbox: job.sandbox,
+          deadlineMs: job.deadlineMs,
+          cwd: new Just(cwd)
+        });
+        if (v1 instanceof Left) {
+          return k(new Left(v1.value0))();
+        }
+        if (v1 instanceof Right) {
+          var prompt = readText(job.promptFile)();
+          var pid = thisPid();
+          var started = nowMs();
+          var eyes = open(job.out)({
+            stage: "codex",
+            role: function() {
+              var $132 = eq3(job.sandbox)(new Just("read-only"));
+              if ($132) {
+                return "review";
+              }
+              return "build";
+            }(),
+            model: fromMaybe("")(job.model),
+            worktree: cwd,
+            stagePid: pid,
+            startedAt: started,
+            deadlineMs: job.deadlineMs,
+            events: true
+          })();
+          return runObserved(job.out + "/stdout.jsonl")(job.out + "/stderr.log")(prompt)(v.value0)(v1.value0)(cwd)(job.deadlineMs)(true)(reportEveryMs)(eyes.look)(function(code) {
+            return function __do() {
+              var ended = eyes.over(code)();
+              var outText = readIfExists(job.out + "/stdout.jsonl")();
+              var answer = readIfExists(job.out + "/answer.md")();
+              var model = fromMaybe("")(job.model);
+              var outcome = outcomeOf(model)(code)(fromMaybe("")(outText))(ended - started);
+              writeAtomic(job.out + "/job.json")(jobJson(job)(model)(prompt)(answer)(outcome))();
+              whenJust(outcome.usage)(function(u) {
+                return whenJustM(getEnv("ADW_TASK_USAGE"))(function(path) {
+                  return writeAtomic(path)(usageJson(model)(outcome.models)(u));
+                });
+              })();
+              makePrivate(job.out + "/job.json")();
+              return k(new Right(outcome.exit))();
+            };
+          })();
+        }
+        throw new Error("Failed pattern match at ADW.Codex (line 340, column 10 - line 360, column 33): " + [v1.constructor.name]);
+      };
+    }
+    throw new Error("Failed pattern match at ADW.Codex (line 329, column 16 - line 360, column 33): " + [v.constructor.name]);
+  };
 };
 var defaults = /* @__PURE__ */ function() {
   return {
@@ -3509,7 +4270,7 @@ var parseJob = /* @__PURE__ */ function() {
       if (v instanceof Nothing) {
         return fallback;
       }
-      throw new Error("Failed pattern match at ADW.Codex (line 93, column 25 - line 95, column 24): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Codex (line 94, column 25 - line 96, column 24): " + [v.constructor.name]);
     };
   };
   var go = function($copy_job) {
@@ -3624,9 +4385,9 @@ var parseJob = /* @__PURE__ */ function() {
             $tco_done = true;
             return new Left("unknown argument `" + (v.value0.head + "`"));
           }
-          throw new Error("Failed pattern match at ADW.Codex (line 81, column 28 - line 91, column 61): " + [v1.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Codex (line 82, column 28 - line 92, column 61): " + [v1.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.Codex (line 79, column 17 - line 91, column 61): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Codex (line 80, column 17 - line 92, column 61): " + [v.constructor.name]);
       }
       while (!$tco_done) {
         $tco_result = $tco_loop($tco_var_job, $copy_rest);
@@ -3637,41 +4398,43 @@ var parseJob = /* @__PURE__ */ function() {
   return go(defaults);
 }();
 var run3 = function(args) {
-  return function __do() {
-    var result = function() {
-      var v = parseJob(args);
-      if (v instanceof Left) {
-        return new Left(v.value0);
-      }
-      if (v instanceof Right) {
-        if (v.value0.promptFile === "" || v.value0.out === "") {
-          return new Left("no --prompt <file> and --out <folder>");
-        }
-        if (otherwise) {
-          return launch(v.value0)();
-        }
-      }
-      throw new Error("Failed pattern match at ADW.Codex (line 310, column 13 - line 314, column 32): " + [v.constructor.name]);
-    }();
-    if (result instanceof Left) {
-      error3("adw-codex: " + result.value0)();
+  var refused = function(why) {
+    return function __do() {
+      error3("adw-codex: " + why)();
       return setExitCode(2)();
-    }
-    if (result instanceof Right) {
-      return setExitCode(result.value0)();
-    }
-    throw new Error("Failed pattern match at ADW.Codex (line 315, column 3 - line 319, column 35): " + [result.constructor.name]);
+    };
   };
+  var v = parseJob(args);
+  if (v instanceof Left) {
+    return refused(v.value0);
+  }
+  if (v instanceof Right) {
+    if (v.value0.promptFile === "" || v.value0.out === "") {
+      return refused("no --prompt <file> and --out <folder>");
+    }
+    if (otherwise) {
+      return launch(v.value0)(function(result) {
+        if (result instanceof Left) {
+          return refused(result.value0);
+        }
+        if (result instanceof Right) {
+          return setExitCode(result.value0);
+        }
+        throw new Error("Failed pattern match at ADW.Codex (line 314, column 42 - line 316, column 39): " + [result.constructor.name]);
+      });
+    }
+  }
+  throw new Error("Failed pattern match at ADW.Codex (line 310, column 12 - line 316, column 39): " + [v.constructor.name]);
 };
 
 // output/ADW.Args/index.js
-var map7 = /* @__PURE__ */ map(functorArray);
+var map8 = /* @__PURE__ */ map(functorArray);
 var error4 = /* @__PURE__ */ error2(monadEffectEffect);
-var elem3 = /* @__PURE__ */ elem2(eqString);
-var append12 = /* @__PURE__ */ append(semigroupArray);
+var elem4 = /* @__PURE__ */ elem2(eqString);
+var append13 = /* @__PURE__ */ append(semigroupArray);
 var valuesOf = function(key) {
   return function(flags) {
-    return map7(function(v) {
+    return map8(function(v) {
       return v.v;
     })(filter(function(f) {
       return f.k === key;
@@ -3681,7 +4444,7 @@ var valuesOf = function(key) {
 var valueOf = function(key) {
   return function(fallback) {
     return function(flags) {
-      return fromMaybe(fallback)(last(map7(function(v) {
+      return fromMaybe(fallback)(last(map8(function(v) {
         return v.v;
       })(filter(function(f) {
         return f.k === key;
@@ -3711,8 +4474,8 @@ var parse2 = function(valueFlags) {
         }
         if (v instanceof Just) {
           var v1 = uncons(v.value0.tail);
-          if (v1 instanceof Just && elem3(v.value0.head)(valueFlags)) {
-            $tco_var_acc = append12(acc)([{
+          if (v1 instanceof Just && elem4(v.value0.head)(valueFlags)) {
+            $tco_var_acc = append13(acc)([{
               k: v.value0.head,
               v: v1.value0.head
             }]);
@@ -3721,14 +4484,14 @@ var parse2 = function(valueFlags) {
           }
           var $19 = v.value0.head === "--json";
           if ($19) {
-            $tco_var_acc = append12(acc)([{
+            $tco_var_acc = append13(acc)([{
               k: "--json",
               v: ""
             }]);
             $copy_rest = v.value0.tail;
             return;
           }
-          var $20 = elem3(v.value0.head)(valueFlags);
+          var $20 = elem4(v.value0.head)(valueFlags);
           if ($20) {
             $tco_done = true;
             return new Left(v.value0.head + " needs a value");
@@ -3748,7 +4511,7 @@ var parse2 = function(valueFlags) {
 };
 var on2 = function(name) {
   return function(flags) {
-    return elem3(name)(map7(function(v) {
+    return elem4(name)(map8(function(v) {
       return v.k;
     })(flags));
   };
@@ -3784,11 +4547,11 @@ var shanghaiOf = (ms) => {
 
 // output/ADW.Route/index.js
 var show3 = /* @__PURE__ */ show(showInt);
-var map8 = /* @__PURE__ */ map(functorArray);
-var bind3 = /* @__PURE__ */ bind(bindEither);
-var bind13 = /* @__PURE__ */ bind(bindMaybe);
+var map9 = /* @__PURE__ */ map(functorArray);
+var bind4 = /* @__PURE__ */ bind(bindEither);
+var bind14 = /* @__PURE__ */ bind(bindMaybe);
 var eqEither2 = /* @__PURE__ */ eqEither(eqString);
-var eq3 = /* @__PURE__ */ eq(/* @__PURE__ */ eqEither2(eqInt));
+var eq4 = /* @__PURE__ */ eq(/* @__PURE__ */ eqEither2(eqInt));
 var show1 = /* @__PURE__ */ show(showNumber);
 var eq13 = /* @__PURE__ */ eq(/* @__PURE__ */ eqEither2(eqBoolean));
 var identity7 = /* @__PURE__ */ identity(categoryFn);
@@ -3903,7 +4666,7 @@ var rest = /* @__PURE__ */ function() {
 }();
 var replyIds = [2, 3];
 var readingSaid = function(r) {
-  return joinWith("; ")(map8(windowSaid)(r.windows)) + function() {
+  return joinWith("; ")(map9(windowSaid)(r.windows)) + function() {
     if (r.credits instanceof Just) {
       return "; " + r.credits.value0;
     }
@@ -3972,7 +4735,7 @@ var inner = function(key) {
   return function(o) {
     var v = lookup(key)(o);
     if (v instanceof Just) {
-      return eitherToMaybe2(bind3(parse(compact(v.value0)))(decObj(key)));
+      return eitherToMaybe2(bind4(parse(compact(v.value0)))(decObj(key)));
     }
     if (v instanceof Nothing) {
       return Nothing.value;
@@ -3984,7 +4747,7 @@ var snapshotOf = function(result) {
   var legacy = function() {
     var v = lookup("rateLimits")(result);
     if (v instanceof Just) {
-      return bind3(parse(compact(v.value0)))(decObj("rateLimits"));
+      return bind4(parse(compact(v.value0)))(decObj("rateLimits"));
     }
     if (v instanceof Nothing) {
       return new Left("the answer has no rate limits");
@@ -3993,7 +4756,7 @@ var snapshotOf = function(result) {
   }();
   var v = lookup("rateLimitsByLimitId")(result);
   if (v instanceof Just) {
-    var v1 = bind3(parse(compact(v.value0)))(decObj("rateLimitsByLimitId"));
+    var v1 = bind4(parse(compact(v.value0)))(decObj("rateLimitsByLimitId"));
     if (v1 instanceof Left) {
       return new Left("rateLimitsByLimitId: " + v1.value0);
     }
@@ -4015,7 +4778,7 @@ var snapshotOf = function(result) {
   throw new Error("Failed pattern match at ADW.Route (line 269, column 21 - line 275, column 20): " + [v.constructor.name]);
 };
 var messageOf = function(o) {
-  var v = bind13(inner("error")(o))(function(e) {
+  var v = bind14(inner("error")(o))(function(e) {
     return eitherToMaybe2(decStr("message")(e));
   });
   if (v instanceof Just) {
@@ -4029,12 +4792,12 @@ var messageOf = function(o) {
 var replyOf = function(wanted) {
   return function(text) {
     var maybeObject = function(line) {
-      return eitherToMaybe2(bind3(parse(line))(decObj("a line")));
+      return eitherToMaybe2(bind4(parse(line))(decObj("a line")));
     };
     var isIt = function(o) {
-      return eq3(decInt("id")(o))(new Right(wanted)) && !member("method")(o);
+      return eq4(decInt("id")(o))(new Right(wanted)) && !member("method")(o);
     };
-    var v = filter(isIt)(catMaybes(map8(maybeObject)(split(`
+    var v = filter(isIt)(catMaybes(map9(maybeObject)(split(`
 `)(text))));
     if (v.length === 1) {
       return new Just(v[0]);
@@ -4050,10 +4813,10 @@ var windowOf = function(now) {
         return new Left("the " + (name + " window is not in the answer"));
       }
       if (v instanceof Just) {
-        return bind3(either(function(v1) {
+        return bind4(either(function(v1) {
           return new Left("the used percent of the " + (name + " window is not a number"));
         })(Right.create)(decNum("usedPercent")(v.value0)))(function(used) {
-          return bind3(either(function(v1) {
+          return bind4(either(function(v1) {
             return new Left("the " + (name + " window has no reset time that can be read"));
           })(Right.create)(decNum("resetsAt")(v.value0)))(function(resetSeconds) {
             var reset = resetSeconds * 1000;
@@ -4080,9 +4843,9 @@ var windowOf = function(now) {
 };
 var readingOf = function(now) {
   return function(result) {
-    return bind3(snapshotOf(result))(function(snapshot) {
-      return bind3(windowOf(now)("primary")(snapshot))(function(primary) {
-        return bind3(windowOf(now)("secondary")(snapshot))(function(secondary) {
+    return bind4(snapshotOf(result))(function(snapshot) {
+      return bind4(windowOf(now)("primary")(snapshot))(function(primary) {
+        return bind4(windowOf(now)("secondary")(snapshot))(function(secondary) {
           var reading = {
             windows: [primary, secondary],
             credits: function() {
@@ -4171,7 +4934,7 @@ var codexModelOf = function(text) {
       return new Left("the server answered an error on the configuration (" + (messageOf(v.value0) + ")"));
     }
     if (otherwise) {
-      var v1 = bind13(inner("result")(v.value0))(inner("config"));
+      var v1 = bind14(inner("result")(v.value0))(inner("config"));
       if (v1 instanceof Nothing) {
         return new Left("the answer of the configuration has no config");
       }
@@ -4259,22 +5022,22 @@ var choose = function(v) {
 };
 
 // output/ADW.Workspace/index.js
-var pure3 = /* @__PURE__ */ pure(applicativeEffect);
-var elem4 = /* @__PURE__ */ elem2(eqString);
-var map9 = /* @__PURE__ */ map(functorArray);
-var bind14 = /* @__PURE__ */ bind(bindEither);
+var pure4 = /* @__PURE__ */ pure(applicativeEffect);
+var elem5 = /* @__PURE__ */ elem2(eqString);
+var map10 = /* @__PURE__ */ map(functorArray);
+var bind15 = /* @__PURE__ */ bind(bindEither);
 var lmap2 = /* @__PURE__ */ lmap(bifunctorEither);
 var pure12 = /* @__PURE__ */ pure(applicativeEither);
-var map13 = /* @__PURE__ */ map(functorEffect);
+var map14 = /* @__PURE__ */ map(functorEffect);
 var map23 = /* @__PURE__ */ map(functorEither);
-var traverse3 = /* @__PURE__ */ traverse(traversableArray);
-var traverse1 = /* @__PURE__ */ traverse3(applicativeEffect);
+var traverse4 = /* @__PURE__ */ traverse(traversableArray);
+var traverse1 = /* @__PURE__ */ traverse4(applicativeEffect);
 var sequence2 = /* @__PURE__ */ sequence(traversableArray)(applicativeEither);
-var append13 = /* @__PURE__ */ append(semigroupOrdering);
+var append14 = /* @__PURE__ */ append(semigroupOrdering);
 var compare3 = /* @__PURE__ */ compare(ordNumber);
 var compare12 = /* @__PURE__ */ compare(ordInt);
 var bind23 = /* @__PURE__ */ bind(bindMaybe);
-var traverse22 = /* @__PURE__ */ traverse3(applicativeEither);
+var traverse22 = /* @__PURE__ */ traverse4(applicativeEither);
 var nub3 = /* @__PURE__ */ nub(ordString);
 var append22 = /* @__PURE__ */ append(semigroupArray);
 var show4 = /* @__PURE__ */ show(showInt);
@@ -4388,14 +5151,14 @@ var kindOfPath = function(path) {
 var isLegacyId = function(text) {
   var crockford = split("")("0123456789ABCDEFGHJKMNPQRSTVWXYZ");
   return length3(text) === legacyIdLength && all2(function(c) {
-    return elem4(c)(crockford);
+    return elem5(c)(crockford);
   })(split("")(text));
 };
 var isHexOf = function(n) {
   return function(text) {
     var hexDigits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
     return length3(text) === n && all2(function(c) {
-      return elem4(c)(hexDigits);
+      return elem5(c)(hexDigits);
     })(split("")(text));
   };
 };
@@ -4420,7 +5183,7 @@ var encodeWorkspace = function(w) {
     v: jStr(w.repository)
   }, {
     k: "issues",
-    v: jArr(map9(jStr)(w.issues))
+    v: jArr(map10(jStr)(w.issues))
   }]));
 };
 var encodeRun = function(r) {
@@ -4468,16 +5231,16 @@ var encodeRelationships = function(r) {
     v: jInt(1)
   }, {
     k: "parents",
-    v: jArr(map9(jStr)(r.parents))
+    v: jArr(map10(jStr)(r.parents))
   }, {
     k: "children",
-    v: jArr(map9(jStr)(r.children))
+    v: jArr(map10(jStr)(r.children))
   }, {
     k: "related",
-    v: jArr(map9(jStr)(r.related))
+    v: jArr(map10(jStr)(r.related))
   }, {
     k: "artifacts",
-    v: jArr(map9(encodeArtifact)(r.artifacts))
+    v: jArr(map10(encodeArtifact)(r.artifacts))
   }]));
 };
 var writeRelationships = function(agents) {
@@ -4494,23 +5257,23 @@ var emptyRelationships = {
   artifacts: []
 };
 var decodeWorkspace = function(text) {
-  return bind14(bind14(lmap2(function(v) {
+  return bind15(bind15(lmap2(function(v) {
     return "workspace.json: " + v;
   })(parse(text)))(decObj("workspace.json")))(function(o) {
-    return bind14(decInt("schema")(o))(function(schema) {
-      return bind14(note("workspace.json: the schema is not 1")(function() {
+    return bind15(decInt("schema")(o))(function(schema) {
+      return bind15(note("workspace.json: the schema is not 1")(function() {
         var $51 = schema === 1;
         if ($51) {
           return new Just(unit);
         }
         return Nothing.value;
       }()))(function() {
-        return bind14(decStr("id")(o))(function(id) {
-          return bind14(decStr("createdAt")(o))(function(createdAt) {
-            return bind14(decNum("createdAtMs")(o))(function(createdAtMs) {
-              return bind14(decStr("description")(o))(function(description) {
-                return bind14(decStr("repository")(o))(function(repository) {
-                  return bind14(decArrStr("issues")(o))(function(issues) {
+        return bind15(decStr("id")(o))(function(id) {
+          return bind15(decStr("createdAt")(o))(function(createdAt) {
+            return bind15(decNum("createdAtMs")(o))(function(createdAtMs) {
+              return bind15(decStr("description")(o))(function(description) {
+                return bind15(decStr("repository")(o))(function(repository) {
+                  return bind15(decArrStr("issues")(o))(function(issues) {
                     return pure12({
                       id,
                       createdAt,
@@ -4538,10 +5301,10 @@ var readWorkspace$prime = function(agents) {
         return new Left("`" + (id + ("` is not a workspace of the new layout: " + (workspaceFile(agents)(id) + " is not there"))));
       }
       var text = readText(workspaceFile(agents)(id))();
-      return bind14(lmap2(function(v) {
+      return bind15(lmap2(function(v) {
         return v + (" (" + (workspaceFile(agents)(id) + ")"));
       })(decodeWorkspace(text)))(function(w) {
-        return bind14(note("workspace.json names the workspace `" + (w.id + ("`, in the folder of `" + (id + "`: ambiguous"))))(function() {
+        return bind15(note("workspace.json names the workspace `" + (w.id + ("`, in the folder of `" + (id + "`: ambiguous"))))(function() {
           var $53 = w.id === id;
           if ($53) {
             return new Just(unit);
@@ -4557,7 +5320,7 @@ var readWorkspace$prime = function(agents) {
 var readWorkspace = function(agents) {
   return function(id) {
     if (!safeName(id)) {
-      return pure3(new Left("`" + (id + "` is not a name a workspace can have: no slash, no `..`, never empty")));
+      return pure4(new Left("`" + (id + "` is not a name a workspace can have: no slash, no `..`, never empty")));
     }
     if (otherwise) {
       return readWorkspace$prime(agents)(id);
@@ -4568,13 +5331,13 @@ var readWorkspace = function(agents) {
 var layoutOf = function(agents) {
   return function(id) {
     if (!safeName(id)) {
-      return pure3(new Left("`" + (id + "` is not a name a workspace can have: no slash, no `..`, never empty")));
+      return pure4(new Left("`" + (id + "` is not a name a workspace can have: no slash, no `..`, never empty")));
     }
     if (otherwise) {
       return function __do() {
         var hasWorkspace = pathExists(workspaceFile(agents)(id))();
         if (hasWorkspace) {
-          return map13(map23(RunLayout.create))(readWorkspace(agents)(id))();
+          return map14(map23(RunLayout.create))(readWorkspace(agents)(id))();
         }
         var $59 = isHexOf(newIdLength)(id);
         if ($59) {
@@ -4589,7 +5352,7 @@ var layoutOf = function(agents) {
 var workspaceExists = function(agents) {
   return function(id) {
     if (!safeName(id)) {
-      return pure3(new Left("`" + (id + "` is not a name a workspace can have")));
+      return pure4(new Left("`" + (id + "` is not a name a workspace can have")));
     }
     if (isHexOf(newIdLength)(id)) {
       return function __do() {
@@ -4607,29 +5370,29 @@ var workspaceExists = function(agents) {
       };
     }
     if (otherwise) {
-      return pure3(new Left("`" + (id + ("` is not the id of a workspace: eight lowercase hex characters, or ten of the old layout " + "(Crockford's alphabet, uppercase: 0-9 A-H J K M N P-T V-Z)"))));
+      return pure4(new Left("`" + (id + ("` is not the id of a workspace: eight lowercase hex characters, or ten of the old layout " + "(Crockford's alphabet, uppercase: 0-9 A-H J K M N P-T V-Z)"))));
     }
     throw new Error("Failed pattern match at ADW.Workspace (line 435, column 1 - line 435, column 70): " + [agents.constructor.name, id.constructor.name]);
   };
 };
 var decodeRun = function(text) {
-  return bind14(bind14(lmap2(function(v) {
+  return bind15(bind15(lmap2(function(v) {
     return "run.json: " + v;
   })(parse(text)))(decObj("run.json")))(function(o) {
-    return bind14(decInt("schema")(o))(function(schema) {
-      return bind14(note("run.json: the schema is not 1")(function() {
+    return bind15(decInt("schema")(o))(function(schema) {
+      return bind15(note("run.json: the schema is not 1")(function() {
         var $63 = schema === 1;
         if ($63) {
           return new Just(unit);
         }
         return Nothing.value;
       }()))(function() {
-        return bind14(decStr("id")(o))(function(id) {
-          return bind14(decStr("workspace")(o))(function(workspace) {
-            return bind14(decStr("createdAt")(o))(function(createdAt) {
-              return bind14(decNum("createdAtMs")(o))(function(createdAtMs) {
-                return bind14(decInt("sequence")(o))(function(sequence1) {
-                  return bind14(decStr("description")(o))(function(description) {
+        return bind15(decStr("id")(o))(function(id) {
+          return bind15(decStr("workspace")(o))(function(workspace) {
+            return bind15(decStr("createdAt")(o))(function(createdAt) {
+              return bind15(decNum("createdAtMs")(o))(function(createdAtMs) {
+                return bind15(decInt("sequence")(o))(function(sequence1) {
+                  return bind15(decStr("description")(o))(function(description) {
                     return pure12({
                       id,
                       workspace,
@@ -4658,10 +5421,10 @@ var readRun$prime = function(agents) {
           return new Left("the workspace `" + (id + ("` has no run `" + (run + "`"))));
         }
         var text = readText(runFile(agents)(id)(run))();
-        return bind14(lmap2(function(v) {
+        return bind15(lmap2(function(v) {
           return v + (" (" + (runFile(agents)(id)(run) + ")"));
         })(decodeRun(text)))(function(r) {
-          return bind14(note("run.json of the run `" + (run + ("` names another workspace (`" + (r.workspace + ("`) or another run (`" + (r.id + "`): ambiguous"))))))(function() {
+          return bind15(note("run.json of the run `" + (run + ("` names another workspace (`" + (r.workspace + ("`) or another run (`" + (r.id + "`): ambiguous"))))))(function() {
             var $65 = r.workspace === id && r.id === run;
             if ($65) {
               return new Just(unit);
@@ -4679,7 +5442,7 @@ var readRun = function(agents) {
   return function(id) {
     return function(run) {
       if (!isHexOf(newIdLength)(run)) {
-        return pure3(new Left("`" + (run + "` is not the id of a run: eight lowercase hex characters")));
+        return pure4(new Left("`" + (run + "` is not the id of a run: eight lowercase hex characters")));
       }
       if (otherwise) {
         return readRun$prime(agents)(id)(run);
@@ -4701,10 +5464,10 @@ var runsOf = function(agents) {
         return safeName(n) && isHexOf(newIdLength)(n);
       })(names);
       var read = traverse1(readRun(agents)(id))(candidates)();
-      return bind14(sequence2(read))(function(runs) {
+      return bind15(sequence2(read))(function(runs) {
         return pure12(sortBy(function(a) {
           return function(b) {
-            return append13(compare3(a.createdAtMs)(b.createdAtMs))(compare12(a.sequence)(b.sequence));
+            return append14(compare3(a.createdAtMs)(b.createdAtMs))(compare12(a.sequence)(b.sequence));
           };
         })(runs));
       });
@@ -4716,7 +5479,7 @@ var resolveRun = function(agents) {
     return function(given) {
       if (given instanceof Just) {
         if (!isHexOf(newIdLength)(given.value0)) {
-          return pure3(new Left("--run is eight lowercase hex characters (not `" + (given.value0 + "`)")));
+          return pure4(new Left("--run is eight lowercase hex characters (not `" + (given.value0 + "`)")));
         }
         if (otherwise) {
           return readRun(agents)(id)(given.value0);
@@ -4725,7 +5488,7 @@ var resolveRun = function(agents) {
       if (given instanceof Nothing) {
         return function __do() {
           var runsE = runsOf(agents)(id)();
-          return bind14(runsE)(function(runs) {
+          return bind15(runsE)(function(runs) {
             return note("the workspace `" + (id + ("` has no run: make one (`run new --id " + (id + "`)"))))(last(runs));
           });
         };
@@ -4735,11 +5498,11 @@ var resolveRun = function(agents) {
   };
 };
 var decodeArtifact = function(j) {
-  return bind14(bind14(parse(compact(j)))(decObj("an artifact")))(function(a) {
-    return bind14(decStr("path")(a))(function(path) {
-      return bind14(decStr("kind")(a))(function(kind) {
-        return bind14(decBool("origin")(a))(function(origin) {
-          return bind14(decStr("registeredAt")(a))(function(registeredAt) {
+  return bind15(bind15(parse(compact(j)))(decObj("an artifact")))(function(a) {
+    return bind15(decStr("path")(a))(function(path) {
+      return bind15(decStr("kind")(a))(function(kind) {
+        return bind15(decBool("origin")(a))(function(origin) {
+          return bind15(decStr("registeredAt")(a))(function(registeredAt) {
             return pure12({
               path,
               kind,
@@ -4753,14 +5516,14 @@ var decodeArtifact = function(j) {
   });
 };
 var decodeRelationships = function(text) {
-  return bind14(bind14(lmap2(function(v) {
+  return bind15(bind15(lmap2(function(v) {
     return "relationships.json: " + v;
   })(parse(text)))(decObj("relationships.json")))(function(o) {
-    return bind14(decArrStr("parents")(o))(function(parents) {
-      return bind14(decArrStr("children")(o))(function(children) {
-        return bind14(decArrStr("related")(o))(function(related) {
-          return bind14(note("relationships.json: `artifacts` is missing, or is not an array")(bind23(lookup("artifacts")(o))(toArray)))(function(items) {
-            return bind14(traverse22(decodeArtifact)(items))(function(artifacts) {
+    return bind15(decArrStr("parents")(o))(function(parents) {
+      return bind15(decArrStr("children")(o))(function(children) {
+        return bind15(decArrStr("related")(o))(function(related) {
+          return bind15(note("relationships.json: `artifacts` is missing, or is not an array")(bind23(lookup("artifacts")(o))(toArray)))(function(items) {
+            return bind15(traverse22(decodeArtifact)(items))(function(artifacts) {
               return pure12({
                 parents,
                 children,
@@ -4793,7 +5556,7 @@ var linkParent = function(agents) {
   return function(child) {
     return function(parent) {
       if (child === parent) {
-        return pure3(new Left("a workspace is not its own parent"));
+        return pure4(new Left("a workspace is not its own parent"));
       }
       if (otherwise) {
         return function __do() {
@@ -4810,7 +5573,7 @@ var linkParent = function(agents) {
               return new Right(emptyRelationships);
             }();
             if (cE instanceof Right && pE$prime instanceof Right) {
-              if (elem4(child)(pE$prime.value0.parents)) {
+              if (elem5(child)(pE$prime.value0.parents)) {
                 return new Left("`" + (parent + ("` is a child of `" + (child + "` already: the link would make a cycle"))));
               }
               if (otherwise) {
@@ -4853,7 +5616,7 @@ var linkRelated = function(agents) {
   return function(one) {
     return function(other) {
       if (one === other) {
-        return pure3(new Left("a workspace is not related to itself"));
+        return pure4(new Left("a workspace is not related to itself"));
       }
       if (otherwise) {
         return function __do() {
@@ -4913,7 +5676,7 @@ var createRun = function(agents) {
       var takeId = function(tries) {
         return function(sequence1) {
           if (tries <= 0) {
-            return pure3(new Left("no free id for a run was found in 16 tries: nothing was made"));
+            return pure4(new Left("no free id for a run was found in 16 tries: nothing was made"));
           }
           if (otherwise) {
             return function __do() {
@@ -4973,7 +5736,7 @@ var createWorkspace = function(agents) {
   return function(ask) {
     var takeId = function(tries) {
       if (tries <= 0) {
-        return pure3(new Right(Nothing.value));
+        return pure4(new Right(Nothing.value));
       }
       if (otherwise) {
         return function __do() {
@@ -5048,7 +5811,7 @@ var createWorkspace = function(agents) {
 var checkStage = function(text) {
   var letters = split("")("abcdefghijklmnopqrstuvwxyz0123456789-");
   var ok = length3(text) >= 1 && (length3(text) <= 32 && (!startsWith("-")(text) && all2(function(c) {
-    return elem4(c)(letters);
+    return elem5(c)(letters);
   })(split("")(text))));
   if (ok) {
     return new Right(unit);
@@ -5066,7 +5829,7 @@ var checkRepoPath = function(path) {
   if ($134) {
     return new Left("`" + (path + "` has a backslash or a line break in it"));
   }
-  var $135 = elem4("..")(parts) || (elem4(".")(parts) || elem4("")(parts));
+  var $135 = elem5("..")(parts) || (elem5(".")(parts) || elem5("")(parts));
   if ($135) {
     return new Left("`" + (path + "` has an empty part, a `.` or a `..` in it"));
   }
@@ -5083,7 +5846,7 @@ var recordArtifact = function(agents) {
         return function(keepOrigin) {
           var v = checkRepoPath(path);
           if (v instanceof Left) {
-            return pure3(new Left(v.value0));
+            return pure4(new Left(v.value0));
           }
           if (v instanceof Right) {
             return function __do() {
@@ -5210,7 +5973,7 @@ var allocateAttempt = function(stages) {
       var go = function(n) {
         return function(tries) {
           if (tries <= 0) {
-            return pure3(new Left("the next number of the stage `" + (stage + "` was taken by another worker eight times: ask once more")));
+            return pure4(new Left("the next number of the stage `" + (stage + "` was taken by another worker eight times: ask once more")));
           }
           if (otherwise) {
             return function __do() {
@@ -5241,16 +6004,16 @@ var allocateAttempt = function(stages) {
 
 // output/ADW.Flow/index.js
 var append3 = /* @__PURE__ */ append(semigroupArray);
-var map10 = /* @__PURE__ */ map(functorMaybe);
-var map14 = /* @__PURE__ */ map(functorArray);
-var elem5 = /* @__PURE__ */ elem2(eqString);
+var map11 = /* @__PURE__ */ map(functorMaybe);
+var map15 = /* @__PURE__ */ map(functorArray);
+var elem6 = /* @__PURE__ */ elem2(eqString);
 var traverse_2 = /* @__PURE__ */ traverse_(applicativeEither)(foldableArray);
-var bind4 = /* @__PURE__ */ bind(bindEither);
-var traverse4 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var bind5 = /* @__PURE__ */ bind(bindEither);
+var traverse5 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
 var nub4 = /* @__PURE__ */ nub(ordString);
-var pure4 = /* @__PURE__ */ pure(applicativeEither);
+var pure5 = /* @__PURE__ */ pure(applicativeEither);
 var show5 = /* @__PURE__ */ show(showInt);
-var bind15 = /* @__PURE__ */ bind(bindMaybe);
+var bind16 = /* @__PURE__ */ bind(bindMaybe);
 var Model = /* @__PURE__ */ function() {
   function Model(value0, value1) {
     this.value0 = value0;
@@ -5383,15 +6146,15 @@ var plan = function(r) {
           name: s.name,
           state,
           attempts: length(mine),
-          exitCode: fromMaybe(0)(map10(function(v) {
+          exitCode: fromMaybe(0)(map11(function(v) {
             return v.exitCode;
           })(lastA)),
-          request: fromMaybe("")(map10(function(v) {
+          request: fromMaybe("")(map11(function(v) {
             return v.request;
           })(lastA))
         };
       };
-      var steps = map14(one)(r.steps);
+      var steps = map15(one)(r.steps);
       return {
         steps,
         current: find2(function(s) {
@@ -5405,7 +6168,7 @@ var parseCriterion = function(given) {
   var allowed = split("")("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
   var okId = function(id) {
     return length3(id) >= 1 && (length3(id) <= 32 && all2(function(c) {
-      return elem5(c)(allowed);
+      return elem6(c)(allowed);
     })(split("")(id)));
   };
   var v = indexOf2(":")(given);
@@ -5440,7 +6203,7 @@ var isIssue = function(text) {
     return text;
   }();
   return length3(body) > 0 && all2(function(c) {
-    return elem5(c)(allowed);
+    return elem6(c)(allowed);
   })(split("")(body));
 };
 var extraChecks = function(graded) {
@@ -5473,16 +6236,16 @@ var encodeFlow = function(fl) {
     v: jStr(fl.spec)
   }, {
     k: "issues",
-    v: jArr(map14(jStr)(fl.issues))
+    v: jArr(map15(jStr)(fl.issues))
   }, {
     k: "checks",
-    v: jArr(map14(function(c) {
+    v: jArr(map15(function(c) {
       return enc([{
         k: "name",
         v: jStr(c.name)
       }, {
         k: "argv",
-        v: jArr(map14(jStr)(c.argv))
+        v: jArr(map15(jStr)(c.argv))
       }]);
     })(fl.checks))
   }, {
@@ -5508,7 +6271,7 @@ var encodeFlow = function(fl) {
     v: jBool(fl.docs)
   }, {
     k: "criteria",
-    v: jArr(map14(function(c) {
+    v: jArr(map15(function(c) {
       return enc([{
         k: "id",
         v: jStr(c.id)
@@ -5542,7 +6305,7 @@ var checkNames = function(r) {
     }
     return false;
   };
-  return map14(only)(filter(function(s) {
+  return map15(only)(filter(function(s) {
     return isCheck(s.kind);
   })(r.steps));
 };
@@ -5607,7 +6370,7 @@ var recipeOf = function(name) {
     return new Right(v.value0);
   }
   if (v instanceof Nothing) {
-    return new Left("--recipe is one of " + (joinWith(", ")(map14(function(v1) {
+    return new Left("--recipe is one of " + (joinWith(", ")(map15(function(v1) {
       return v1.name;
     })(recipes)) + (" (not `" + (name + "`)"))));
   }
@@ -5618,7 +6381,7 @@ var knownChecks = function(extra) {
     return function(cs) {
       var one = function(r) {
         return function(c) {
-          var $58 = elem5(c.name)(checkNames(r)) || elem5(c.name)(extra);
+          var $58 = elem6(c.name)(checkNames(r)) || elem6(c.name)(extra);
           if ($58) {
             return new Right(unit);
           }
@@ -5637,25 +6400,25 @@ var knownChecks = function(extra) {
   };
 };
 var scopeOf = function(given) {
-  return bind4(recipeOf(given.recipe))(function() {
-    return bind4(function() {
+  return bind5(recipeOf(given.recipe))(function() {
+    return bind5(function() {
       var $62 = trim(given.request) === "";
       if ($62) {
         return new Left("no --input <text>: what the work is");
       }
       return new Right(unit);
     }())(function() {
-      return bind4(function() {
+      return bind5(function() {
         var $63 = isHexOf(40)(given.base);
         if ($63) {
           return new Right(unit);
         }
         return new Left("the base is not the full id of a commit: `" + (given.base + "`"));
       }())(function() {
-        return bind4(knownChecks(extraChecks(given.graded)(given.docs))(given.recipe)(given.checks))(function() {
-          return bind4(traverse4(parseCriterion)(given.criteria))(function(criteria) {
-            return bind4(function() {
-              var $64 = length(nub4(map14(function(v) {
+        return bind5(knownChecks(extraChecks(given.graded)(given.docs))(given.recipe)(given.checks))(function() {
+          return bind5(traverse5(parseCriterion)(given.criteria))(function(criteria) {
+            return bind5(function() {
+              var $64 = length(nub4(map15(function(v) {
                 return v.id;
               })(criteria))) === length(criteria);
               if ($64) {
@@ -5663,14 +6426,14 @@ var scopeOf = function(given) {
               }
               return new Left("a criterion is given twice under one id");
             }())(function() {
-              return bind4(traverse4(function(i) {
+              return bind5(traverse5(function(i) {
                 var $65 = isIssue(i);
                 if ($65) {
                   return new Right(unit);
                 }
                 return new Left("--issue is a number, with or without `#` (not `" + (i + "`)"));
               })(given.issues))(function() {
-                return pure4({
+                return pure5({
                   recipe: given.recipe,
                   request: trim(given.request),
                   spec: given.spec,
@@ -5717,20 +6480,20 @@ var flowOf = function(given) {
       return new Right(unit);
     };
   };
-  return bind4(scopeOf(given))(function(fl) {
-    return bind4(recipeOf(fl.recipe))(function(r) {
-      return bind4(routeOf(given.route))(function() {
-        return bind4(function() {
+  return bind5(scopeOf(given))(function(fl) {
+    return bind5(recipeOf(fl.recipe))(function(r) {
+      return bind5(routeOf(given.route))(function() {
+        return bind5(function() {
           var $69 = given.codex !== "" && given.glm !== "";
           if ($69) {
             return new Right(unit);
           }
           return new Left("no executable was named for a job of a model");
         }())(function() {
-          return bind4(absolute("codex")(given.codex))(function() {
-            return bind4(absolute("glm")(given.glm))(function() {
-              return bind4(traverse4(hasCommand(r))(checkNames(r)))(function() {
-                return bind4(function() {
+          return bind5(absolute("codex")(given.codex))(function() {
+            return bind5(absolute("glm")(given.glm))(function() {
+              return bind5(traverse5(hasCommand(r))(checkNames(r)))(function() {
+                return bind5(function() {
                   var $70 = !fl.docs || isJust(find2(function(c) {
                     return c.name === "docs" && length(c.argv) > 0;
                   })(given.checks));
@@ -5739,14 +6502,14 @@ var flowOf = function(given) {
                   }
                   return new Left('a run with --docs validates its documentation: --check-docs "<command>" (run once, on the documentation)');
                 }())(function() {
-                  return bind4(function() {
+                  return bind5(function() {
                     var $71 = !fl.graded || length(fl.criteria) > 0;
                     if ($71) {
                       return new Right(unit);
                     }
                     return new Left('a graded run is held to at least one criterion: --criterion "<id>: <the criterion>"');
                   }())(function() {
-                    return bind4(function() {
+                    return bind5(function() {
                       var $72 = !fl.graded || isJust(find2(function(c) {
                         return c.name === "final" && length(c.argv) > 0;
                       })(given.checks));
@@ -5755,7 +6518,7 @@ var flowOf = function(given) {
                       }
                       return new Left('a graded run has final checks: --check-final "<command>" (run once, on the candidate that was accepted)');
                     }())(function() {
-                      return pure4(fl);
+                      return pure5(fl);
                     });
                   });
                 });
@@ -5769,10 +6532,10 @@ var flowOf = function(given) {
 };
 var decodeFlow = function(text) {
   var oneCheck = function(j) {
-    return bind4(note("a check: not an object")(toObject(j)))(function(c) {
-      return bind4(decStr("name")(c))(function(name) {
-        return bind4(decArrStr("argv")(c))(function(argv) {
-          return pure4({
+    return bind5(note("a check: not an object")(toObject(j)))(function(c) {
+      return bind5(decStr("name")(c))(function(name) {
+        return bind5(decArrStr("argv")(c))(function(argv) {
+          return pure5({
             name,
             argv
           });
@@ -5781,39 +6544,39 @@ var decodeFlow = function(text) {
     });
   };
   var criterionText = function(j) {
-    return bind4(bind4(parse(compact(j)))(decObj("a criterion")))(function(c) {
-      return bind4(decStr("id")(c))(function(id) {
-        return bind4(decStr("text")(c))(function(t) {
-          return pure4(id + (": " + t));
+    return bind5(bind5(parse(compact(j)))(decObj("a criterion")))(function(c) {
+      return bind5(decStr("id")(c))(function(id) {
+        return bind5(decStr("text")(c))(function(t) {
+          return pure5(id + (": " + t));
         });
       });
     });
   };
-  return bind4(bind4(parse(text))(decObj("the flow of the run")))(function(o) {
-    return bind4(decInt("v")(o))(function(v) {
-      return bind4(function() {
+  return bind5(bind5(parse(text))(decObj("the flow of the run")))(function(o) {
+    return bind5(decInt("v")(o))(function(v) {
+      return bind5(function() {
         var $73 = v === 1;
         if ($73) {
           return new Right(unit);
         }
         return new Left("the flow of the run is of version " + (show5(v) + ": this runner reads version 1"));
       }())(function() {
-        return bind4(decStr("recipe")(o))(function(recipe) {
-          return bind4(decStr("request")(o))(function(request) {
-            return bind4(decStr("spec")(o))(function(spec) {
-              return bind4(decArrStr("issues")(o))(function(issues) {
-                return bind4(bind4(note("field `checks`: missing, or not an array")(bind15(lookup("checks")(o))(toArray)))(function(js) {
-                  return traverse4(oneCheck)(js);
+        return bind5(decStr("recipe")(o))(function(recipe) {
+          return bind5(decStr("request")(o))(function(request) {
+            return bind5(decStr("spec")(o))(function(spec) {
+              return bind5(decArrStr("issues")(o))(function(issues) {
+                return bind5(bind5(note("field `checks`: missing, or not an array")(bind16(lookup("checks")(o))(toArray)))(function(js) {
+                  return traverse5(oneCheck)(js);
                 }))(function(checks) {
-                  return bind4(decStr("base")(o))(function(base) {
-                    return bind4(decStr("by")(o))(function(by) {
-                      return bind4(decStr("route")(o))(function(route) {
-                        return bind4(decStr("codex")(o))(function(codex) {
-                          return bind4(decStr("glm")(o))(function(glm) {
-                            return bind4(decBool("graded")(o))(function(graded) {
-                              return bind4(decBool("docs")(o))(function(docs) {
-                                return bind4(note("field `criteria`: missing, or not an array")(bind15(lookup("criteria")(o))(toArray)))(function(criteriaJs) {
-                                  return bind4(traverse4(criterionText)(criteriaJs))(function(criteriaTexts) {
+                  return bind5(decStr("base")(o))(function(base) {
+                    return bind5(decStr("by")(o))(function(by) {
+                      return bind5(decStr("route")(o))(function(route) {
+                        return bind5(decStr("codex")(o))(function(codex) {
+                          return bind5(decStr("glm")(o))(function(glm) {
+                            return bind5(decBool("graded")(o))(function(graded) {
+                              return bind5(decBool("docs")(o))(function(docs) {
+                                return bind5(note("field `criteria`: missing, or not an array")(bind16(lookup("criteria")(o))(toArray)))(function(criteriaJs) {
+                                  return bind5(traverse5(criterionText)(criteriaJs))(function(criteriaTexts) {
                                     return flowOf({
                                       recipe,
                                       request,
@@ -5933,14 +6696,14 @@ var promptText = function(fr) {
 
 // output/ADW.Flow.Docs/index.js
 var show12 = /* @__PURE__ */ show(showInt);
-var elem6 = /* @__PURE__ */ elem2(eqString);
-var bind5 = /* @__PURE__ */ bind(bindEither);
-var pure5 = /* @__PURE__ */ pure(applicativeEither);
-var bind16 = /* @__PURE__ */ bind(bindMaybe);
-var traverse5 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
-var map11 = /* @__PURE__ */ map(functorArray);
+var elem7 = /* @__PURE__ */ elem2(eqString);
+var bind6 = /* @__PURE__ */ bind(bindEither);
+var pure6 = /* @__PURE__ */ pure(applicativeEither);
+var bind17 = /* @__PURE__ */ bind(bindMaybe);
+var traverse6 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var map16 = /* @__PURE__ */ map(functorArray);
 var nub5 = /* @__PURE__ */ nub(ordString);
-var append14 = /* @__PURE__ */ append(semigroupArray);
+var append15 = /* @__PURE__ */ append(semigroupArray);
 var ReadImpact = /* @__PURE__ */ function() {
   function ReadImpact() {}
   ReadImpact.value = new ReadImpact;
@@ -6127,7 +6890,7 @@ var step = function(d) {
         if ($73) {
           return new Left("event " + (show12(e.seq) + ": the documentation is over already"));
         }
-        var $74 = elem6(e.state)(["none", "verified", "failed", "blocked"]) && e.rule !== "";
+        var $74 = elem7(e.state)(["none", "verified", "failed", "blocked"]) && e.rule !== "";
         if ($74) {
           return new Right({
             adr: d$prime.adr,
@@ -6142,7 +6905,7 @@ var step = function(d) {
       }
       return unexpected(e.kind);
     };
-    return bind5(function() {
+    return bind6(function() {
       var $75 = e.seq === (d.seqOf + 1 | 0);
       if ($75) {
         return new Right(unit);
@@ -6195,14 +6958,14 @@ var objectIn = function(text) {
   var v = lastBrace(text);
   var v1 = indexOf2("{")(text);
   if (v1 instanceof Just && (v instanceof Just && v.value0 > v1.value0)) {
-    return bind5(parse(take3((v.value0 - v1.value0 | 0) + 1 | 0)(drop3(v1.value0)(text))))(decObj("not a JSON object"));
+    return bind6(parse(take3((v.value0 - v1.value0 | 0) + 1 | 0)(drop3(v1.value0)(text))))(decObj("not a JSON object"));
   }
   return new Left("no JSON object in the answer");
 };
 var leadingDigits = /* @__PURE__ */ function() {
   var go = function(chars) {
     var v = uncons(chars);
-    if (v instanceof Just && elem6(v.value0.head)(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"])) {
+    if (v instanceof Just && elem7(v.value0.head)(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"])) {
       return v.value0.head + go(v.value0.tail);
     }
     return "";
@@ -6217,10 +6980,10 @@ var isDocPath = function(path) {
 };
 var parseImpact = function(text) {
   var oneDoc = function(j) {
-    return bind5(bind5(parse(compact(j)))(decObj("a document")))(function(d) {
-      return bind5(decStr("path")(d))(function(path) {
-        return bind5(decStr("change")(d))(function(change) {
-          return pure5({
+    return bind6(bind6(parse(compact(j)))(decObj("a document")))(function(d) {
+      return bind6(decStr("path")(d))(function(path) {
+        return bind6(decStr("change")(d))(function(change) {
+          return pure6({
             path,
             change
           });
@@ -6228,35 +6991,35 @@ var parseImpact = function(text) {
       });
     });
   };
-  return bind5(objectIn(text))(function(o) {
-    return bind5(bind5(note("no `impact` in the answer")(lookup("impact")(o)))(function(j) {
-      return bind5(parse(compact(j)))(decObj("`impact` is not an object"));
+  return bind6(objectIn(text))(function(o) {
+    return bind6(bind6(note("no `impact` in the answer")(lookup("impact")(o)))(function(j) {
+      return bind6(parse(compact(j)))(decObj("`impact` is not an object"));
     }))(function(im) {
-      return bind5(bind5(note("field `documents`: missing, or not an array")(bind16(lookup("documents")(im))(toArray)))(traverse5(oneDoc)))(function(ds) {
-        return bind5(bind5(note("field `adr`: missing, or not an object")(lookup("adr")(im)))(function(j) {
-          return bind5(parse(compact(j)))(decObj("`adr` is not an object"));
+      return bind6(bind6(note("field `documents`: missing, or not an array")(bind17(lookup("documents")(im))(toArray)))(traverse6(oneDoc)))(function(ds) {
+        return bind6(bind6(note("field `adr`: missing, or not an object")(lookup("adr")(im)))(function(j) {
+          return bind6(parse(compact(j)))(decObj("`adr` is not an object"));
         }))(function(a) {
-          return bind5(decBool("proposed")(a))(function(proposed) {
-            return bind5(decStr("title")(a))(function(title) {
-              return bind5(decStr("because")(a))(function(becauseAdr) {
-                return bind5(decStr("because")(im))(function(because) {
-                  return bind5(function() {
+          return bind6(decBool("proposed")(a))(function(proposed) {
+            return bind6(decStr("title")(a))(function(title) {
+              return bind6(decStr("because")(a))(function(becauseAdr) {
+                return bind6(decStr("because")(im))(function(because) {
+                  return bind6(function() {
                     var $86 = all2(function(d) {
                       return isDocPath(d.path);
                     })(ds);
                     if ($86) {
                       return new Right(unit);
                     }
-                    return new Left("a document is not a path of documentation in the repository: " + joinWith(", ")(map11(function(v) {
+                    return new Left("a document is not a path of documentation in the repository: " + joinWith(", ")(map16(function(v) {
                       return v.path;
                     })(filter(function(d) {
                       return !isDocPath(d.path);
                     })(ds))));
                   }())(function() {
-                    return bind5(function() {
-                      var $87 = length(map11(function(v) {
+                    return bind6(function() {
+                      var $87 = length(map16(function(v) {
                         return v.path;
-                      })(ds)) === length(nub5(map11(function(v) {
+                      })(ds)) === length(nub5(map16(function(v) {
                         return v.path;
                       })(ds)));
                       if ($87) {
@@ -6264,7 +7027,7 @@ var parseImpact = function(text) {
                       }
                       return new Left("a document is named twice");
                     }())(function() {
-                      return bind5(function() {
+                      return bind6(function() {
                         var $88 = all2(function(d) {
                           return trim(d.change) !== "";
                         })(ds);
@@ -6273,21 +7036,21 @@ var parseImpact = function(text) {
                         }
                         return new Left("a document is named without what changes in it");
                       }())(function() {
-                        return bind5(function() {
+                        return bind6(function() {
                           var $89 = proposed && (trim(title) === "" || trim(becauseAdr) === "");
                           if ($89) {
                             return new Left("an ADR is proposed without a title, or without why");
                           }
                           return new Right(unit);
                         }())(function() {
-                          return bind5(function() {
+                          return bind6(function() {
                             var $90 = trim(because) !== "";
                             if ($90) {
                               return new Right(unit);
                             }
                             return new Left("the impact says nothing of why: what of the change a reader meets, or why nothing is touched");
                           }())(function() {
-                            return pure5({
+                            return pure6({
                               documents: ds,
                               adr: {
                                 proposed,
@@ -6318,11 +7081,11 @@ var isAdrPath = function(path) {
 var judge2 = function(named) {
   return function(adr) {
     return function(changes) {
-      var changed = map11(function(v) {
+      var changed = map16(function(v) {
         return v.path;
       })(changes);
       var allowed = function(c) {
-        return elem6(c.path)(named) && c.status !== "D" || adr && (c.status === "A" && isAdrPath(c.path));
+        return elem7(c.path)(named) && c.status !== "D" || adr && (c.status === "A" && isAdrPath(c.path));
       };
       var added = filter(function(c) {
         return c.status === "A";
@@ -6331,8 +7094,8 @@ var judge2 = function(named) {
         return isAdrPath(c.path);
       })(added);
       return {
-        missing: append14(filter(function(x) {
-          return !elem6(x)(changed);
+        missing: append15(filter(function(x) {
+          return !elem7(x)(changed);
         })(named))(function() {
           var $91 = adr && length(newAdrs) === 0;
           if ($91) {
@@ -6340,9 +7103,9 @@ var judge2 = function(named) {
           }
           return [];
         }()),
-        overreach: append14(map11(function(v) {
+        overreach: append15(map16(function(v) {
           return v.path;
-        })(drop(1)(newAdrs)))(map11(function(v) {
+        })(drop(1)(newAdrs)))(map16(function(v) {
           return v.path;
         })(filter(function(c) {
           return !allowed(c);
@@ -6373,7 +7136,7 @@ var encodeEvent = function(e) {
     v: jStr(e.candidate)
   }, {
     k: "documents",
-    v: jArr(map11(jStr)(e.documents))
+    v: jArr(map16(jStr)(e.documents))
   }, {
     k: "adr",
     v: jBool(e.adr)
@@ -6405,40 +7168,40 @@ var emptyDocs = /* @__PURE__ */ function() {
 var foldEvents = function(events) {
   return foldl2(function(acc) {
     return function(x) {
-      return bind5(acc)(function(d) {
+      return bind6(acc)(function(d) {
         return step(d)(x);
       });
     };
   })(new Right(emptyDocs))(events);
 };
 var decodeEvent = function(text) {
-  return bind5(bind5(parse(text))(decObj("not an event of the documentation")))(function(o) {
-    return bind5(decInt("v")(o))(function(v) {
-      return bind5(function() {
+  return bind6(bind6(parse(text))(decObj("not an event of the documentation")))(function(o) {
+    return bind6(decInt("v")(o))(function(v) {
+      return bind6(function() {
         var $98 = v === 1;
         if ($98) {
           return new Right(unit);
         }
         return new Left("an event of the documentation of version " + (show12(v) + ": this runner reads version 1"));
       }())(function() {
-        return bind5(decInt("seq")(o))(function(seq) {
-          return bind5(decNum("at")(o))(function(at) {
-            return bind5(decStr("kind")(o))(function(kind) {
-              return bind5(function() {
-                var $99 = elem6(kind)(["begin", "impact", "docs", "checked", "over"]);
+        return bind6(decInt("seq")(o))(function(seq) {
+          return bind6(decNum("at")(o))(function(at) {
+            return bind6(decStr("kind")(o))(function(kind) {
+              return bind6(function() {
+                var $99 = elem7(kind)(["begin", "impact", "docs", "checked", "over"]);
                 if ($99) {
                   return new Right(unit);
                 }
                 return new Left("unknown kind `" + (kind + "`"));
               }())(function() {
-                return bind5(decStr("candidate")(o))(function(candidate) {
-                  return bind5(decArrStr("documents")(o))(function(documents) {
-                    return bind5(decBool("adr")(o))(function(adr) {
-                      return bind5(decInt("exitCode")(o))(function(exitCode) {
-                        return bind5(decStr("state")(o))(function(state) {
-                          return bind5(decStr("rule")(o))(function(rule) {
-                            return bind5(decStr("why")(o))(function(why) {
-                              return pure5({
+                return bind6(decStr("candidate")(o))(function(candidate) {
+                  return bind6(decArrStr("documents")(o))(function(documents) {
+                    return bind6(decBool("adr")(o))(function(adr) {
+                      return bind6(decInt("exitCode")(o))(function(exitCode) {
+                        return bind6(decStr("state")(o))(function(state) {
+                          return bind6(decStr("rule")(o))(function(rule) {
+                            return bind6(decStr("why")(o))(function(why) {
+                              return pure6({
                                 seq,
                                 at,
                                 kind,
@@ -6492,16 +7255,16 @@ var blankEvent = {
 };
 
 // output/ADW.Flow.Loop/index.js
-var map15 = /* @__PURE__ */ map(functorArray);
+var map17 = /* @__PURE__ */ map(functorArray);
 var show6 = /* @__PURE__ */ show(showInt);
-var bind6 = /* @__PURE__ */ bind(bindEither);
-var pure6 = /* @__PURE__ */ pure(applicativeEither);
-var bind17 = /* @__PURE__ */ bind(bindMaybe);
-var traverse6 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var bind7 = /* @__PURE__ */ bind(bindEither);
+var pure7 = /* @__PURE__ */ pure(applicativeEither);
+var bind18 = /* @__PURE__ */ bind(bindMaybe);
+var traverse7 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
 var nub6 = /* @__PURE__ */ nub(ordString);
-var elem7 = /* @__PURE__ */ elem2(eqString);
+var elem8 = /* @__PURE__ */ elem2(eqString);
 var identity8 = /* @__PURE__ */ identity(categoryFn);
-var append15 = /* @__PURE__ */ append(semigroupArray);
+var append16 = /* @__PURE__ */ append(semigroupArray);
 var OpenRound = /* @__PURE__ */ function() {
   function OpenRound(value0) {
     this.value0 = value0;
@@ -6600,7 +7363,7 @@ var withLoop = function(r) {
 };
 var verdictFormat = function(pinned) {
   return joinWith(`
-`)(["Your final answer is ONE JSON object, and nothing else:", '{"verdict":{"score":<0 to 10>,"criteria":[{"id":"<id>","met":<true or false>,"evidence":"<what you read that shows it>"}],' + ('"findings":[{"id":"F1","criterion":"<id>","severity":"blocking|major|minor","location":"<file:line>","what":"<the defect>",' + '"evidence":"<the lines you read, quoted; or the input and the wrong output you observed>"}]}}'), "The criteria, each once, by these ids and no others: " + joinWith("; ")(map15(function(c) {
+`)(["Your final answer is ONE JSON object, and nothing else:", '{"verdict":{"score":<0 to 10>,"criteria":[{"id":"<id>","met":<true or false>,"evidence":"<what you read that shows it>"}],' + ('"findings":[{"id":"F1","criterion":"<id>","severity":"blocking|major|minor","location":"<file:line>","what":"<the defect>",' + '"evidence":"<the lines you read, quoted; or the input and the wrong output you observed>"}]}}'), "The criteria, each once, by these ids and no others: " + joinWith("; ")(map17(function(c) {
     return c.id + (" (" + (c.text + ")"));
   })(pinned)), "A finding is about one of them, has an id of its own, a severity among blocking, major and minor, a location, what is wrong, and its evidence.", "The score agrees with the rest: 9 or 10 only with every criterion met and no blocking or major finding; below 9 only with a finding or a criterion not met.", "Report only what you verified. Before you report a finding, read the lines again and make sure they say what you will say they say;" + " for a behaviour you call broken, name the concrete input and the wrong output you observed, or that the code plainly produces. A finding whose evidence does not hold is worse than no finding.", "Leave out what you did not verify, what is a guess, what might be a problem in other circumstances, and matters of taste."]);
 };
@@ -6681,7 +7444,7 @@ var objectIn2 = function(text) {
   var v = lastIndexOf2("}")(text);
   var v1 = indexOf2("{")(text);
   if (v1 instanceof Just && (v instanceof Just && v.value0 > v1.value0)) {
-    return bind6(parse(take3((v.value0 - v1.value0 | 0) + 1 | 0)(drop3(v1.value0)(text))))(decObj("not a JSON object"));
+    return bind7(parse(take3((v.value0 - v1.value0 | 0) + 1 | 0)(drop3(v1.value0)(text))))(decObj("not a JSON object"));
   }
   return new Left("no JSON object in the answer");
 };
@@ -6689,33 +7452,33 @@ var parseCoach = function(v) {
   return function(text) {
     var nonEmpty = function(k) {
       return function(o) {
-        return bind6(decStr(k)(o))(function(s) {
-          return bind6(function() {
+        return bind7(decStr(k)(o))(function(s) {
+          return bind7(function() {
             var $102 = trim(s) !== "";
             if ($102) {
               return new Right(unit);
             }
             return new Left("field `" + (k + "` is empty"));
           }())(function() {
-            return pure6(s);
+            return pure7(s);
           });
         });
       };
     };
     var one = function(j) {
-      return bind6(bind6(parse(compact(j)))(decObj("an entry of the plan")))(function(c) {
-        return bind6(decStr("finding")(c))(function(finding) {
-          return bind6(nonEmpty("class")(c))(function(classOf) {
-            return bind6(decArrStr("locations")(c))(function(locations) {
-              return bind6(function() {
+      return bind7(bind7(parse(compact(j)))(decObj("an entry of the plan")))(function(c) {
+        return bind7(decStr("finding")(c))(function(finding) {
+          return bind7(nonEmpty("class")(c))(function(classOf) {
+            return bind7(decArrStr("locations")(c))(function(locations) {
+              return bind7(function() {
                 var $103 = length(locations) > 0;
                 if ($103) {
                   return new Right(unit);
                 }
                 return new Left("the plan names no location for the finding " + finding);
               }())(function() {
-                return bind6(nonEmpty("correction")(c))(function(correction) {
-                  return pure6({
+                return bind7(nonEmpty("correction")(c))(function(correction) {
+                  return pure7({
                     finding,
                     classOf,
                     locations,
@@ -6728,34 +7491,34 @@ var parseCoach = function(v) {
         });
       });
     };
-    return bind6(objectIn2(text))(function(o) {
-      return bind6(note("no `coach` list in the answer")(bind17(lookup("coach")(o))(toArray)))(function(js) {
-        return bind6(traverse6(one)(js))(function(plan) {
-          var wanted = map15(function(v1) {
+    return bind7(objectIn2(text))(function(o) {
+      return bind7(note("no `coach` list in the answer")(bind18(lookup("coach")(o))(toArray)))(function(js) {
+        return bind7(traverse7(one)(js))(function(plan) {
+          var wanted = map17(function(v1) {
             return v1.id;
           })(v.findings);
-          var ids = map15(function(v1) {
+          var ids = map17(function(v1) {
             return v1.finding;
           })(plan);
-          return bind6(function() {
+          return bind7(function() {
             var $104 = length(ids) === length(nub6(ids));
             if ($104) {
               return new Right(unit);
             }
             return new Left("a finding is in the plan twice");
           }())(function() {
-            return bind6(function() {
+            return bind7(function() {
               var $105 = all2(function(i) {
-                return elem7(i)(wanted);
+                return elem8(i)(wanted);
               })(ids) && all2(function(i) {
-                return elem7(i)(ids);
+                return elem8(i)(ids);
               })(wanted);
               if ($105) {
                 return new Right(unit);
               }
               return new Left("the plan does not cover every finding of the verdict, or names one that is not a finding");
             }())(function() {
-              return pure6(plan);
+              return pure7(plan);
             });
           });
         });
@@ -6834,7 +7597,7 @@ var encodeEvent2 = function(e) {
     v: jInt(e.unmet)
   }, {
     k: "findings",
-    v: jArr(map15(jStr)(e.findings))
+    v: jArr(map17(jStr)(e.findings))
   }, {
     k: "state",
     v: jStr(e.state)
@@ -6858,39 +7621,39 @@ var emptyLoop = /* @__PURE__ */ function() {
   };
 }();
 var decodeEvent2 = function(text) {
-  return bind6(bind6(parse(text))(decObj("not an event of the loop")))(function(o) {
-    return bind6(decInt("v")(o))(function(v) {
-      return bind6(function() {
+  return bind7(bind7(parse(text))(decObj("not an event of the loop")))(function(o) {
+    return bind7(decInt("v")(o))(function(v) {
+      return bind7(function() {
         var $116 = v === 1;
         if ($116) {
           return new Right(unit);
         }
         return new Left("an event of the loop of version " + (show6(v) + ": this runner reads version 1"));
       }())(function() {
-        return bind6(decInt("seq")(o))(function(seq) {
-          return bind6(decNum("at")(o))(function(at) {
-            return bind6(decStr("kind")(o))(function(kind) {
-              return bind6(function() {
-                var $117 = elem7(kind)(["round", "verify", "verdict", "coach", "corrected", "final", "over"]);
+        return bind7(decInt("seq")(o))(function(seq) {
+          return bind7(decNum("at")(o))(function(at) {
+            return bind7(decStr("kind")(o))(function(kind) {
+              return bind7(function() {
+                var $117 = elem8(kind)(["round", "verify", "verdict", "coach", "corrected", "final", "over"]);
                 if ($117) {
                   return new Right(unit);
                 }
                 return new Left("unknown kind `" + (kind + "`"));
               }())(function() {
-                return bind6(decInt("round")(o))(function(round) {
-                  return bind6(decStr("request")(o))(function(request) {
-                    return bind6(decInt("exitCode")(o))(function(exitCode) {
-                      return bind6(decStr("candidate")(o))(function(candidate) {
-                        return bind6(decInt("score")(o))(function(score) {
-                          return bind6(decInt("blocking")(o))(function(blocking) {
-                            return bind6(decInt("major")(o))(function(major) {
-                              return bind6(decInt("minor")(o))(function(minor) {
-                                return bind6(decInt("unmet")(o))(function(unmet) {
-                                  return bind6(decArrStr("findings")(o))(function(findings) {
-                                    return bind6(decStr("state")(o))(function(state) {
-                                      return bind6(decStr("rule")(o))(function(rule) {
-                                        return bind6(decStr("why")(o))(function(why) {
-                                          return pure6({
+                return bind7(decInt("round")(o))(function(round) {
+                  return bind7(decStr("request")(o))(function(request) {
+                    return bind7(decInt("exitCode")(o))(function(exitCode) {
+                      return bind7(decStr("candidate")(o))(function(candidate) {
+                        return bind7(decInt("score")(o))(function(score) {
+                          return bind7(decInt("blocking")(o))(function(blocking) {
+                            return bind7(decInt("major")(o))(function(major) {
+                              return bind7(decInt("minor")(o))(function(minor) {
+                                return bind7(decInt("unmet")(o))(function(unmet) {
+                                  return bind7(decArrStr("findings")(o))(function(findings) {
+                                    return bind7(decStr("state")(o))(function(state) {
+                                      return bind7(decStr("rule")(o))(function(rule) {
+                                        return bind7(decStr("why")(o))(function(why) {
+                                          return pure7({
                                             seq,
                                             at,
                                             kind,
@@ -6931,7 +7694,7 @@ var decodeEvent2 = function(text) {
 };
 var coachFormat = function(v) {
   return joinWith(`
-`)(["Your final answer is ONE JSON object, and nothing else:", '{"coach":[{"finding":"<id of a finding>","class":"<the defect class>","locations":["<file:line>","<every other place of that class>"],' + '"correction":"<the smallest correction that covers the whole class>"}]}', "One entry for every finding, by its id: " + joinWith(", ")(map15(function(f) {
+`)(["Your final answer is ONE JSON object, and nothing else:", '{"coach":[{"finding":"<id of a finding>","class":"<the defect class>","locations":["<file:line>","<every other place of that class>"],' + '"correction":"<the smallest correction that covers the whole class>"}]}', "One entry for every finding, by its id: " + joinWith(", ")(map17(function(f) {
     return f.id + (" (" + (f.severity + (", " + (f.criterion + (", " + (f.location + (": " + (f.what + ")"))))))));
   })(v.findings))]);
 };
@@ -6957,28 +7720,28 @@ var bar = 9;
 var parseVerdict = function(pinned) {
   return function(text) {
     var oneFinding = function(j) {
-      return bind6(bind6(parse(compact(j)))(decObj("a finding")))(function(f) {
-        return bind6(decStr("id")(f))(function(id) {
-          return bind6(decStr("criterion")(f))(function(criterion) {
-            return bind6(decStr("severity")(f))(function(severity) {
-              return bind6(function() {
-                var $118 = elem7(severity)(severities);
+      return bind7(bind7(parse(compact(j)))(decObj("a finding")))(function(f) {
+        return bind7(decStr("id")(f))(function(id) {
+          return bind7(decStr("criterion")(f))(function(criterion) {
+            return bind7(decStr("severity")(f))(function(severity) {
+              return bind7(function() {
+                var $118 = elem8(severity)(severities);
                 if ($118) {
                   return new Right(unit);
                 }
                 return new Left("the severity `" + (severity + ("` is not one of " + joinWith(", ")(severities))));
               }())(function() {
-                return bind6(decStr("location")(f))(function(location) {
-                  return bind6(decStr("what")(f))(function(what) {
+                return bind7(decStr("location")(f))(function(location) {
+                  return bind7(decStr("what")(f))(function(what) {
                     var evidence = either($$const(""))(identity8)(decStr("evidence")(f));
-                    return bind6(function() {
+                    return bind7(function() {
                       var $119 = trim(evidence) !== "";
                       if ($119) {
                         return new Right(unit);
                       }
                       return new Left("the finding " + (id + " has no evidence: say what you read, or the input and the wrong output you observed"));
                     }())(function() {
-                      return pure6({
+                      return pure7({
                         id,
                         criterion,
                         severity,
@@ -6996,11 +7759,11 @@ var parseVerdict = function(pinned) {
       });
     };
     var oneCriterion = function(j) {
-      return bind6(bind6(parse(compact(j)))(decObj("a criterion")))(function(c) {
-        return bind6(decStr("id")(c))(function(id) {
-          return bind6(decBool("met")(c))(function(met) {
-            return bind6(decStr("evidence")(c))(function(evidence) {
-              return pure6({
+      return bind7(bind7(parse(compact(j)))(decObj("a criterion")))(function(c) {
+        return bind7(decStr("id")(c))(function(id) {
+          return bind7(decBool("met")(c))(function(met) {
+            return bind7(decStr("evidence")(c))(function(evidence) {
+              return pure7({
                 id,
                 met,
                 evidence
@@ -7010,21 +7773,21 @@ var parseVerdict = function(pinned) {
         });
       });
     };
-    return bind6(objectIn2(text))(function(o) {
-      return bind6(bind6(note("no `verdict` in the answer")(lookup("verdict")(o)))(function(j) {
-        return bind6(parse(compact(j)))(decObj("`verdict` is not an object"));
+    return bind7(objectIn2(text))(function(o) {
+      return bind7(bind7(note("no `verdict` in the answer")(lookup("verdict")(o)))(function(j) {
+        return bind7(parse(compact(j)))(decObj("`verdict` is not an object"));
       }))(function(v) {
-        return bind6(decInt("score")(v))(function(score) {
-          return bind6(function() {
+        return bind7(decInt("score")(v))(function(score) {
+          return bind7(function() {
             var $120 = score >= 0 && score <= 10;
             if ($120) {
               return new Right(unit);
             }
             return new Left("the score " + (show6(score) + " is not between 0 and 10"));
           }())(function() {
-            return bind6(bind6(note("field `criteria`: missing, or not an array")(bind17(lookup("criteria")(v))(toArray)))(traverse6(oneCriterion)))(function(cs) {
-              return bind6(bind6(note("field `findings`: missing, or not an array")(bind17(lookup("findings")(v))(toArray)))(traverse6(oneFinding)))(function(fs) {
-                var wanted = map15(function(v1) {
+            return bind7(bind7(note("field `criteria`: missing, or not an array")(bind18(lookup("criteria")(v))(toArray)))(traverse7(oneCriterion)))(function(cs) {
+              return bind7(bind7(note("field `findings`: missing, or not an array")(bind18(lookup("findings")(v))(toArray)))(traverse7(oneFinding)))(function(fs) {
+                var wanted = map17(function(v1) {
                   return v1.id;
                 })(pinned);
                 var unmet = length(filter(function($148) {
@@ -7032,43 +7795,43 @@ var parseVerdict = function(pinned) {
                     return v1.met;
                   }($148);
                 })(cs)) > 0;
-                var ids = map15(function(v1) {
+                var ids = map17(function(v1) {
                   return v1.id;
                 })(cs);
                 var heavy = length(filter(function(f) {
                   return f.severity === "blocking" || f.severity === "major";
                 })(fs)) > 0;
-                var findingIds = map15(function(v1) {
+                var findingIds = map17(function(v1) {
                   return v1.id;
                 })(fs);
-                return bind6(function() {
+                return bind7(function() {
                   var $121 = length(ids) === length(nub6(ids));
                   if ($121) {
                     return new Right(unit);
                   }
                   return new Left("a criterion has a verdict twice");
                 }())(function() {
-                  return bind6(function() {
+                  return bind7(function() {
                     var $122 = all2(function(i) {
-                      return elem7(i)(wanted);
+                      return elem8(i)(wanted);
                     })(ids) && all2(function(i) {
-                      return elem7(i)(ids);
+                      return elem8(i)(ids);
                     })(wanted);
                     if ($122) {
                       return new Right(unit);
                     }
                     return new Left("the verdict is not about the criteria pinned (" + (joinWith(", ")(wanted) + ("): it names " + joinWith(", ")(ids))));
                   }())(function() {
-                    return bind6(function() {
+                    return bind7(function() {
                       var $123 = length(findingIds) === length(nub6(findingIds));
                       if ($123) {
                         return new Right(unit);
                       }
                       return new Left("a finding has an id twice");
                     }())(function() {
-                      return bind6(function() {
+                      return bind7(function() {
                         var $124 = all2(function(f) {
-                          return elem7(f.criterion)(ids) && f.id !== "";
+                          return elem8(f.criterion)(ids) && f.id !== "";
                         })(fs);
                         if ($124) {
                           return new Right(unit);
@@ -7178,14 +7941,14 @@ var step2 = function(l) {
         });
       }
       if (l$prime.phase instanceof ReviewRound && e.kind === "verdict") {
-        return bind6(function() {
+        return bind7(function() {
           var $139 = e.score >= 0 && e.score <= 10;
           if ($139) {
             return new Right(unit);
           }
           return new Left("event " + (show6(e.seq) + ": a score out of scale"));
         }())(function() {
-          var scores = append15(l$prime.scores)([e.score]);
+          var scores = append16(l$prime.scores)([e.score]);
           var stalled = length(scores) >= 3 && all2(function(s) {
             return s === e.score;
           })(drop(length(scores) - 3 | 0)(scores));
@@ -7277,7 +8040,7 @@ var step2 = function(l) {
         if ($145) {
           return new Left("event " + (show6(e.seq) + ": the loop is over already"));
         }
-        var $146 = elem7(e.state)(["verified", "failed", "blocked"]) && e.rule !== "";
+        var $146 = elem8(e.state)(["verified", "failed", "blocked"]) && e.rule !== "";
         if ($146) {
           return new Right({
             candidate: l$prime.candidate,
@@ -7292,7 +8055,7 @@ var step2 = function(l) {
       }
       return unexpected(phaseName2(l$prime.phase) + (" (got " + (e.kind + ")")));
     };
-    return bind6(function() {
+    return bind7(function() {
       var $147 = e.seq === (l.seqOf + 1 | 0);
       if ($147) {
         return new Right(unit);
@@ -7313,7 +8076,7 @@ var step2 = function(l) {
 var foldEvents2 = function(events) {
   return foldl2(function(acc) {
     return function(e) {
-      return bind6(acc)(function(l) {
+      return bind7(acc)(function(l) {
         return step2(l)(e);
       });
     };
@@ -7321,12 +8084,12 @@ var foldEvents2 = function(events) {
 };
 
 // output/ADW.Task.Ledger/index.js
-var map16 = /* @__PURE__ */ map(functorArray);
+var map18 = /* @__PURE__ */ map(functorArray);
 var append4 = /* @__PURE__ */ append(semigroupArray);
 var show7 = /* @__PURE__ */ show(showInt);
-var bind7 = /* @__PURE__ */ bind(bindEither);
-var elem8 = /* @__PURE__ */ elem2(eqString);
-var pure7 = /* @__PURE__ */ pure(applicativeEither);
+var bind8 = /* @__PURE__ */ bind(bindEither);
+var elem9 = /* @__PURE__ */ elem2(eqString);
+var pure8 = /* @__PURE__ */ pure(applicativeEither);
 var elem1 = /* @__PURE__ */ elem2(/* @__PURE__ */ eqRec()(/* @__PURE__ */ eqRowCons(/* @__PURE__ */ eqRowCons(eqRowNil)()({
   reflectSymbol: function() {
     return "request";
@@ -7356,7 +8119,7 @@ var withAttempt = function(t) {
         reportsNotCounted: t.reportsNotCounted,
         seqOf: t.seqOf,
         lastAt: t.lastAt,
-        attempts: map16(function(a) {
+        attempts: map18(function(a) {
           var $60 = a.request === request;
           if ($60) {
             return f(a);
@@ -7432,7 +8195,7 @@ var replaceAttempt = function(request) {
         return x.request === request;
       })(xs);
       if ($63) {
-        return map16(function(x) {
+        return map18(function(x) {
           var $64 = x.request === request;
           if ($64) {
             return a;
@@ -7606,51 +8369,51 @@ var decodeLine = function(number) {
       }
       throw new Error("Failed pattern match at ADW.Task.Ledger (line 305, column 3 - line 305, column 66): " + [v.constructor.name]);
     };
-    return bind7(bind7(parse(text))(decObj("not a record")))(function(o) {
-      return bind7(decInt("v")(o))(function(v) {
-        return bind7(ctx(function() {
+    return bind8(bind8(parse(text))(decObj("not a record")))(function(o) {
+      return bind8(decInt("v")(o))(function(v) {
+        return bind8(ctx(function() {
           var $72 = v === 1;
           if ($72) {
             return new Right(unit);
           }
           return new Left("version " + (show7(v) + " is not 1"));
         }()))(function() {
-          return bind7(decInt("seq")(o))(function(seq) {
-            return bind7(decNum("at")(o))(function(at) {
-              return bind7(decStr("kind")(o))(function(kind) {
-                return bind7(ctx(function() {
-                  var $73 = elem8(kind)(knownKinds);
+          return bind8(decInt("seq")(o))(function(seq) {
+            return bind8(decNum("at")(o))(function(at) {
+              return bind8(decStr("kind")(o))(function(kind) {
+                return bind8(ctx(function() {
+                  var $73 = elem9(kind)(knownKinds);
                   if ($73) {
                     return new Right(unit);
                   }
                   return new Left("unknown kind `" + (kind + "`"));
                 }()))(function() {
-                  return bind7(decStr("request")(o))(function(request) {
-                    return bind7(decStr("rkind")(o))(function(rkind) {
-                      return bind7(decStr("question")(o))(function(question) {
-                        return bind7(decStr("role")(o))(function(role) {
-                          return bind7(decStr("provider")(o))(function(provider) {
-                            return bind7(decStr("model")(o))(function(model) {
-                              return bind7(decInt("calls")(o))(function(calls) {
-                                return bind7(decInt("timeMs")(o))(function(timeMs) {
-                                  return bind7(decInt("tokens")(o))(function(tokens) {
-                                    return bind7(decInt("cached")(o))(function(cached) {
-                                      return bind7(decNum("credits")(o))(function(credits) {
-                                        return bind7(decStr("costSource")(o))(function(costSource) {
-                                          return bind7(decInt("exitCode")(o))(function(exitCode) {
-                                            return bind7(decStr("rule")(o))(function(rule) {
-                                              return bind7(decStr("reason")(o))(function(reason) {
-                                                return bind7(decStr("by")(o))(function(by) {
-                                                  return bind7(decStr("note")(o))(function(note) {
-                                                    return bind7(decStr("used")(o))(function(used) {
-                                                      return bind7(decBool("counted")(o))(function(counted) {
-                                                        return bind7(decStr("how")(o))(function(how) {
-                                                          return bind7(decStr("resource")(o))(function(resource) {
-                                                            return bind7(keptStr("workspace")(o))(function(workspace) {
-                                                              return bind7(keptStr("run")(o))(function(run) {
-                                                                return bind7(keptStr("stage")(o))(function(stage) {
-                                                                  return bind7(keptInt("attempt")(o))(function(attempt) {
-                                                                    return pure7({
+                  return bind8(decStr("request")(o))(function(request) {
+                    return bind8(decStr("rkind")(o))(function(rkind) {
+                      return bind8(decStr("question")(o))(function(question) {
+                        return bind8(decStr("role")(o))(function(role) {
+                          return bind8(decStr("provider")(o))(function(provider) {
+                            return bind8(decStr("model")(o))(function(model) {
+                              return bind8(decInt("calls")(o))(function(calls) {
+                                return bind8(decInt("timeMs")(o))(function(timeMs) {
+                                  return bind8(decInt("tokens")(o))(function(tokens) {
+                                    return bind8(decInt("cached")(o))(function(cached) {
+                                      return bind8(decNum("credits")(o))(function(credits) {
+                                        return bind8(decStr("costSource")(o))(function(costSource) {
+                                          return bind8(decInt("exitCode")(o))(function(exitCode) {
+                                            return bind8(decStr("rule")(o))(function(rule) {
+                                              return bind8(decStr("reason")(o))(function(reason) {
+                                                return bind8(decStr("by")(o))(function(by) {
+                                                  return bind8(decStr("note")(o))(function(note) {
+                                                    return bind8(decStr("used")(o))(function(used) {
+                                                      return bind8(decBool("counted")(o))(function(counted) {
+                                                        return bind8(decStr("how")(o))(function(how) {
+                                                          return bind8(decStr("resource")(o))(function(resource) {
+                                                            return bind8(keptStr("workspace")(o))(function(workspace) {
+                                                              return bind8(keptStr("run")(o))(function(run) {
+                                                                return bind8(keptStr("stage")(o))(function(stage) {
+                                                                  return bind8(keptInt("attempt")(o))(function(attempt) {
+                                                                    return pure8({
                                                                       seq,
                                                                       at,
                                                                       kind,
@@ -7714,7 +8477,7 @@ var decodeLine = function(number) {
     });
   };
 };
-var blank = {
+var blank2 = {
   seq: 0,
   at: 0,
   kind: "",
@@ -7776,7 +8539,7 @@ var foldFrom = /* @__PURE__ */ function() {
       if ($74) {
         return bad("no request is named");
       }
-      var $75 = !elem8(l.rkind)(requestKinds);
+      var $75 = !elem9(l.rkind)(requestKinds);
       if ($75) {
         return bad("unknown kind of request `" + (l.rkind + "`"));
       }
@@ -8066,11 +8829,11 @@ var foldFrom = /* @__PURE__ */ function() {
       }
       var $108 = l.kind === "warned";
       if ($108) {
-        var $109 = !elem8(l.resource)(knownResources);
+        var $109 = !elem9(l.resource)(knownResources);
         if ($109) {
           return bad("unknown resource `" + (l.resource + "`"));
         }
-        var $110 = elem8(l.resource)(t.warned);
+        var $110 = elem9(l.resource)(t.warned);
         if ($110) {
           return bad("the " + (l.resource + " allowance was warned already"));
         }
@@ -8209,7 +8972,7 @@ var foldFrom = /* @__PURE__ */ function() {
           if ($127) {
             return bad("that request is not a delegation");
           }
-          var $128 = !elem8(l.used)(usedValues);
+          var $128 = !elem9(l.used)(usedValues);
           if ($128) {
             return bad("unknown outcome `" + (l.used + "`"));
           }
@@ -8379,7 +9142,7 @@ var foldFrom = /* @__PURE__ */ function() {
         return new Right(t);
       }
       if (v instanceof Just) {
-        return bind7(step(t)(v.value0.head))(function(t$prime) {
+        return bind8(step(t)(v.value0.head))(function(t$prime) {
           return go(t$prime)(v.value0.tail);
         });
       }
@@ -8393,12 +9156,12 @@ var foldLines = /* @__PURE__ */ foldFrom(emptyTask);
 // output/ADW.Gate.Journal/index.js
 var show8 = /* @__PURE__ */ show(showNumber);
 var show13 = /* @__PURE__ */ show(showInt);
-var elem9 = /* @__PURE__ */ elem2(eqString);
-var append16 = /* @__PURE__ */ append(semigroupArray);
-var map17 = /* @__PURE__ */ map(functorArray);
-var bind8 = /* @__PURE__ */ bind(bindEither);
-var pure8 = /* @__PURE__ */ pure(applicativeEither);
-var traverse7 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var elem10 = /* @__PURE__ */ elem2(eqString);
+var append17 = /* @__PURE__ */ append(semigroupArray);
+var map19 = /* @__PURE__ */ map(functorArray);
+var bind9 = /* @__PURE__ */ bind(bindEither);
+var pure9 = /* @__PURE__ */ pure(applicativeEither);
+var traverse8 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
 var secondsOf = function(ms) {
   return show8(toNumber2(round2(ms / 10)) / 100);
 };
@@ -8411,7 +9174,7 @@ var reserve = function(p) {
     if ($41) {
       return bad("no command line is given");
     }
-    var $42 = elem9(e.command)(p.commands);
+    var $42 = elem10(e.command)(p.commands);
     if ($42) {
       return bad("the command `" + (e.command + "` is reserved twice"));
     }
@@ -8423,7 +9186,7 @@ var reserve = function(p) {
     if ($44) {
       return bad("it is attempt " + (show13(e.attempt) + ("; the journal knows " + show13(p.attempts))));
     }
-    if (p.held instanceof Just && !elem9(p.held.value0.command)(p.reconciled)) {
+    if (p.held instanceof Just && !elem10(p.held.value0.command)(p.reconciled)) {
       return bad("the stage is held, and the hold is not reconciled");
     }
     return new Right({
@@ -8436,7 +9199,7 @@ var reserve = function(p) {
       stage: p.stage,
       seq: e.seq,
       lastAt: e.at,
-      commands: append16(p.commands)([e.command]),
+      commands: append17(p.commands)([e.command]),
       attempts: e.attempt,
       cmd: e.cmd,
       pending: new Just({
@@ -8618,7 +9381,7 @@ var step3 = function(p) {
     }
     if (e.kind === "stage-finished") {
       if (p.pending instanceof Just && (p.pending.value0.command === e.command && isJust(p.pending.value0.ended))) {
-        var $67 = !elem9(e.outcome)(knownOutcomes);
+        var $67 = !elem10(e.outcome)(knownOutcomes);
         if ($67) {
           return bad(e)("unknown outcome `" + (e.outcome + "`"));
         }
@@ -8678,8 +9441,8 @@ var step3 = function(p) {
       return bad(e)("no open command is there to hold, or it is held already");
     }
     if (e.kind === "reconciled") {
-      if (p.held instanceof Just && (p.held.value0.command === e.command && !elem9(e.command)(p.reconciled))) {
-        var $74 = !elem9(e.verdict)(knownVerdicts);
+      if (p.held instanceof Just && (p.held.value0.command === e.command && !elem10(e.command)(p.reconciled))) {
+        var $74 = !elem10(e.verdict)(knownVerdicts);
         if ($74) {
           return bad(e)("unknown verdict `" + (e.verdict + "`"));
         }
@@ -8696,7 +9459,7 @@ var step3 = function(p) {
           stage: p.stage,
           seq: e.seq,
           lastAt: e.at,
-          reconciled: append16(p.reconciled)([e.command]),
+          reconciled: append17(p.reconciled)([e.command]),
           pending: Nothing.value
         });
       }
@@ -8709,7 +9472,7 @@ var knownKinds2 = ["journal-opened", "lease-taken", "command-reserved", "child-a
 var journalLines = function(text) {
   return filter(function(l) {
     return l !== "";
-  })(map17(trim)(split(`
+  })(map19(trim)(split(`
 `)(text)));
 };
 var encodeEvent3 = function(e) {
@@ -8742,7 +9505,7 @@ var encodeEvent3 = function(e) {
     v: jInt(e.attempt)
   }, {
     k: "cmd",
-    v: jArr(map17(jStr)(e.cmd))
+    v: jArr(map19(jStr)(e.cmd))
   }, {
     k: "exitCode",
     v: jInt(e.exitCode)
@@ -8786,19 +9549,19 @@ var emptyPosition = /* @__PURE__ */ function() {
   };
 }();
 var decodeReceipt = function(text) {
-  return bind8(bind8(parse(text))(decObj("a receipt")))(function(o) {
-    return bind8(decInt("pid")(o))(function(pid) {
-      return bind8(decInt("exitCode")(o))(function(exitCode) {
-        return bind8(decNum("startedAt")(o))(function(startedAt) {
-          return bind8(decNum("endedAt")(o))(function(endedAt) {
-            return bind8(function() {
+  return bind9(bind9(parse(text))(decObj("a receipt")))(function(o) {
+    return bind9(decInt("pid")(o))(function(pid) {
+      return bind9(decInt("exitCode")(o))(function(exitCode) {
+        return bind9(decNum("startedAt")(o))(function(startedAt) {
+          return bind9(decNum("endedAt")(o))(function(endedAt) {
+            return bind9(function() {
               var $76 = pid > 0;
               if ($76) {
                 return new Right(unit);
               }
               return new Left("field `pid`: not a pid");
             }())(function() {
-              return pure8({
+              return pure9({
                 pid,
                 exitCode,
                 startedAt,
@@ -8824,39 +9587,39 @@ var decodeLine2 = function(number) {
         throw new Error("Failed pattern match at ADW.Gate.Journal (line 206, column 3 - line 206, column 43): " + [v.constructor.name, v1.constructor.name]);
       };
     };
-    return ctx("line " + (show13(number) + ": "))(bind8(bind8(parse(text))(decObj("not an object")))(function(o) {
-      return bind8(decInt("v")(o))(function(v) {
-        return bind8(function() {
+    return ctx("line " + (show13(number) + ": "))(bind9(bind9(parse(text))(decObj("not an object")))(function(o) {
+      return bind9(decInt("v")(o))(function(v) {
+        return bind9(function() {
           var $81 = v === 1;
           if ($81) {
             return new Right(unit);
           }
           return new Left("version " + (show13(v) + " is not 1"));
         }())(function() {
-          return bind8(decInt("seq")(o))(function(seq) {
-            return bind8(decNum("at")(o))(function(at) {
-              return bind8(decStr("kind")(o))(function(kind) {
-                return bind8(function() {
-                  var $82 = elem9(kind)(knownKinds2);
+          return bind9(decInt("seq")(o))(function(seq) {
+            return bind9(decNum("at")(o))(function(at) {
+              return bind9(decStr("kind")(o))(function(kind) {
+                return bind9(function() {
+                  var $82 = elem10(kind)(knownKinds2);
                   if ($82) {
                     return new Right(unit);
                   }
                   return new Left("unknown kind `" + (kind + "`"));
                 }())(function() {
-                  return bind8(decInt("gen")(o))(function(gen) {
-                    return bind8(decInt("pid")(o))(function(pid) {
-                      return bind8(decInt("previousGen")(o))(function(previousGen) {
-                        return bind8(decStr("command")(o))(function(command) {
-                          return bind8(decInt("attempt")(o))(function(attempt) {
-                            return bind8(decArrStr("cmd")(o))(function(cmd) {
-                              return bind8(decInt("exitCode")(o))(function(exitCode) {
-                                return bind8(decStr("outcome")(o))(function(outcome) {
-                                  return bind8(decStr("reason")(o))(function(reason) {
-                                    return bind8(decStr("verdict")(o))(function(verdict) {
-                                      return bind8(decStr("run")(o))(function(run) {
-                                        return bind8(decStr("stage")(o))(function(stage) {
-                                          return bind8(decStr("policy")(o))(function(policy) {
-                                            return pure8({
+                  return bind9(decInt("gen")(o))(function(gen) {
+                    return bind9(decInt("pid")(o))(function(pid) {
+                      return bind9(decInt("previousGen")(o))(function(previousGen) {
+                        return bind9(decStr("command")(o))(function(command) {
+                          return bind9(decInt("attempt")(o))(function(attempt) {
+                            return bind9(decArrStr("cmd")(o))(function(cmd) {
+                              return bind9(decInt("exitCode")(o))(function(exitCode) {
+                                return bind9(decStr("outcome")(o))(function(outcome) {
+                                  return bind9(decStr("reason")(o))(function(reason) {
+                                    return bind9(decStr("verdict")(o))(function(verdict) {
+                                      return bind9(decStr("run")(o))(function(run) {
+                                        return bind9(decStr("stage")(o))(function(stage) {
+                                          return bind9(decStr("policy")(o))(function(policy) {
+                                            return pure9({
                                               seq,
                                               at,
                                               kind,
@@ -8908,7 +9671,7 @@ var readJournal = function(text) {
           return new Right(v1);
         }
         if (v3 instanceof Just) {
-          return bind8(v(v1)(v3.value0.head))(function(p$prime) {
+          return bind9(v(v1)(v3.value0.head))(function(p$prime) {
             return fold(v)(p$prime)(v3.value0.tail);
           });
         }
@@ -8916,7 +9679,7 @@ var readJournal = function(text) {
       };
     };
   };
-  return bind8(traverse7(function(p) {
+  return bind9(traverse8(function(p) {
     return decodeLine2(p.i + 1 | 0)(p.x);
   })(mapWithIndex2(function(i) {
     return function(x) {
@@ -8929,7 +9692,7 @@ var readJournal = function(text) {
     return fold(step3)(emptyPosition)(events);
   });
 };
-var blank2 = {
+var blank3 = {
   seq: 0,
   at: 0,
   kind: "",
@@ -8950,7 +9713,7 @@ var blank2 = {
 
 // output/ADW.Gate.Plan/index.js
 var show9 = /* @__PURE__ */ show(showInt);
-var elem10 = /* @__PURE__ */ elem2(eqString);
+var elem11 = /* @__PURE__ */ elem2(eqString);
 var Launch = /* @__PURE__ */ function() {
   function Launch() {}
   Launch.value = new Launch;
@@ -9056,7 +9819,7 @@ var plan2 = function(o) {
           if (facts.receipt) {
             return RecoverReceipt.value;
           }
-          if (p.held instanceof Just && !elem10(p.held.value0.command)(p.reconciled)) {
+          if (p.held instanceof Just && !elem11(p.held.value0.command)(p.reconciled)) {
             if (o.reconcile) {
               return new ReconcileAndLaunch(p.held.value0.command);
             }
@@ -9095,11 +9858,11 @@ var policy = {
 };
 
 // output/ADW.Gate.Check/index.js
-var map18 = /* @__PURE__ */ map(functorArray);
-var bind9 = /* @__PURE__ */ bind(bindEither);
+var map20 = /* @__PURE__ */ map(functorArray);
+var bind10 = /* @__PURE__ */ bind(bindEither);
 var append5 = /* @__PURE__ */ append(semigroupArray);
-var pure9 = /* @__PURE__ */ pure(applicativeEither);
-var elem11 = /* @__PURE__ */ elem2(eqString);
+var pure10 = /* @__PURE__ */ pure(applicativeEither);
+var elem12 = /* @__PURE__ */ elem2(eqString);
 var show10 = /* @__PURE__ */ show(showInt);
 var statusFor = function(p) {
   if (p.lastOutcome instanceof Just) {
@@ -9130,7 +9893,7 @@ var projection = function(p) {
     v: jInt(p.seq)
   }, {
     k: "commands",
-    v: jArr(map18(jStr)(p.commands))
+    v: jArr(map20(jStr)(p.commands))
   }, {
     k: "attempts",
     v: jInt(p.attempts)
@@ -9149,7 +9912,7 @@ var projection = function(p) {
           v: jInt(p.pending.value0.attempt)
         }, {
           k: "cmd",
-          v: jArr(map18(jStr)(p.pending.value0.cmd))
+          v: jArr(map20(jStr)(p.pending.value0.cmd))
         }, {
           k: "child_pid",
           v: function() {
@@ -9215,7 +9978,7 @@ var projection = function(p) {
     }()
   }, {
     k: "reconciled",
-    v: jArr(map18(jStr)(p.reconciled))
+    v: jArr(map20(jStr)(p.reconciled))
   }, {
     k: "deadline_ms",
     v: jNum(deadlineMs)
@@ -9240,7 +10003,7 @@ var foldFields = function(fields) {
 };
 var projectState = function(old) {
   return function(p) {
-    return bind9(bind9(parse(old))(decObj("adw-state.json")))(function(o) {
+    return bind10(bind10(parse(old))(decObj("adw-state.json")))(function(o) {
       var updated = foldFields(append5([{
         k: "status",
         v: jStr(statusFor(p))
@@ -9257,7 +10020,7 @@ var projectState = function(old) {
         }
         return [];
       }()))(o);
-      return pure9(stringify2(id(updated)) + `
+      return pure10(stringify2(id(updated)) + `
 `);
     });
   };
@@ -9276,25 +10039,25 @@ var encodeLease = function(l) {
 `;
 };
 var decodeLease = function(text) {
-  return bind9(bind9(parse(text))(decObj("the lease file")))(function(o) {
-    return bind9(decInt("gen")(o))(function(gen) {
-      return bind9(decInt("owner")(o))(function(owner) {
-        return bind9(decNum("at")(o))(function(at) {
-          return bind9(function() {
+  return bind10(bind10(parse(text))(decObj("the lease file")))(function(o) {
+    return bind10(decInt("gen")(o))(function(gen) {
+      return bind10(decInt("owner")(o))(function(owner) {
+        return bind10(decNum("at")(o))(function(at) {
+          return bind10(function() {
             var $35 = gen >= 1;
             if ($35) {
               return new Right(unit);
             }
             return new Left("field `gen`: a lease is of generation 1 or later");
           }())(function() {
-            return bind9(function() {
+            return bind10(function() {
               var $36 = owner > 0;
               if ($36) {
                 return new Right(unit);
               }
               return new Left("field `owner`: not a pid");
             }())(function() {
-              return pure9({
+              return pure10({
                 gen,
                 owner,
                 at
@@ -9317,37 +10080,37 @@ var check2 = function(i) {
   var joined = function(xs) {
     return "`" + (joinWith("`, `")(xs) + "`");
   };
-  return bind9(note("no workspace agents/" + (i.id + "/adw-state.json: nothing to run"))(i.state))(function(stateText) {
-    return bind9(bind9(parse(stateText))(decObj("agents/" + (i.id + "/adw-state.json"))))(function(o) {
-      return bind9(decStr("adw_id")(o))(function(runId) {
-        return bind9(function() {
+  return bind10(note("no workspace agents/" + (i.id + "/adw-state.json: nothing to run"))(i.state))(function(stateText) {
+    return bind10(bind10(parse(stateText))(decObj("agents/" + (i.id + "/adw-state.json"))))(function(o) {
+      return bind10(decStr("adw_id")(o))(function(runId) {
+        return bind10(function() {
           var $38 = runId === i.id;
           if ($38) {
             return new Right(unit);
           }
           return new Left("agents/" + (i.id + ("/adw-state.json names the run `" + (runId + ("`, not `" + (i.id + "`"))))));
         }())(function() {
-          return bind9(function() {
+          return bind10(function() {
             var v = lookup("status")(o);
             if (v instanceof Nothing) {
               return new Right(Nothing.value);
             }
             if (v instanceof Just) {
-              return bind9(decStr("status")(o))(function(s) {
-                return bind9(function() {
-                  var $40 = elem11(s)(knownStatuses);
+              return bind10(decStr("status")(o))(function(s) {
+                return bind10(function() {
+                  var $40 = elem12(s)(knownStatuses);
                   if ($40) {
                     return new Right(unit);
                   }
                   return new Left("field `status`: `" + (s + ("` is not one of " + joined(knownStatuses))));
                 }())(function() {
-                  return pure9(new Just(s));
+                  return pure10(new Just(s));
                 });
               });
             }
             throw new Error("Failed pattern match at ADW.Gate.Check (line 77, column 13 - line 83, column 20): " + [v.constructor.name]);
           }())(function(status) {
-            return bind9(function() {
+            return bind10(function() {
               if (i.journal instanceof Nothing) {
                 return new Right(emptyPosition);
               }
@@ -9356,45 +10119,45 @@ var check2 = function(i) {
               }
               throw new Error("Failed pattern match at ADW.Gate.Check (line 84, column 15 - line 86, column 34): " + [i.journal.constructor.name]);
             }())(function(position) {
-              return bind9(function() {
+              return bind10(function() {
                 var $44 = position.run === "" || position.run === i.id;
                 if ($44) {
                   return new Right(unit);
                 }
                 return new Left("the journal is of the run `" + (position.run + ("`, not `" + (i.id + "`"))));
               }())(function() {
-                return bind9(function() {
+                return bind10(function() {
                   var $45 = position.stage === "" || position.stage === "gate";
                   if ($45) {
                     return new Right(unit);
                   }
                   return new Left("the journal is of the stage `" + (position.stage + "`, not of the gate"));
                 }())(function() {
-                  return bind9(function() {
+                  return bind10(function() {
                     var $46 = position.policy === "" || position.policy === policy.version;
                     if ($46) {
                       return new Right(unit);
                     }
                     return new Left("the journal is under the policy `" + (position.policy + ("`; this controller is " + policy.version)));
                   }())(function() {
-                    return bind9(function() {
+                    return bind10(function() {
                       if (i.lease instanceof Nothing) {
                         return new Right(Nothing.value);
                       }
                       if (i.lease instanceof Just) {
-                        return bind9(function() {
+                        return bind10(function() {
                           var $48 = i.lease.value0.gen >= position.gen;
                           if ($48) {
                             return new Right(unit);
                           }
                           return new Left("stale lease: the newest is of generation " + (show10(i.lease.value0.gen) + (" and the journal is at " + show10(position.gen))));
                         }())(function() {
-                          return pure9(new Just(i.lease.value0));
+                          return pure10(new Just(i.lease.value0));
                         });
                       }
                       throw new Error("Failed pattern match at ADW.Gate.Check (line 93, column 12 - line 101, column 20): " + [i.lease.constructor.name]);
                     }())(function(lease) {
-                      return pure9({
+                      return pure10({
                         status,
                         position,
                         lease
@@ -9412,19 +10175,19 @@ var check2 = function(i) {
 };
 
 // output/ADW.Gate.Run/index.js
-var traverse8 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
-var pure10 = /* @__PURE__ */ pure(applicativeEffect);
-var map19 = /* @__PURE__ */ map(functorEither);
+var traverse9 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
+var pure11 = /* @__PURE__ */ pure(applicativeEffect);
+var map21 = /* @__PURE__ */ map(functorEither);
 var compare4 = /* @__PURE__ */ compare(ordInt);
 var sequence3 = /* @__PURE__ */ sequence(traversableArray)(applicativeEither);
 var map110 = /* @__PURE__ */ map(functorEffect);
 var error5 = /* @__PURE__ */ error2(monadEffectEffect);
 var show11 = /* @__PURE__ */ show(showInt);
-var append17 = /* @__PURE__ */ append(semigroupArray);
+var append18 = /* @__PURE__ */ append(semigroupArray);
 var identity9 = /* @__PURE__ */ identity(categoryFn);
-var notEq4 = /* @__PURE__ */ notEq(/* @__PURE__ */ eqArray(eqString));
-var elem12 = /* @__PURE__ */ elem2(eqString);
-var bind18 = /* @__PURE__ */ bind(bindMaybe);
+var notEq5 = /* @__PURE__ */ notEq(/* @__PURE__ */ eqArray(eqString));
+var elem13 = /* @__PURE__ */ elem2(eqString);
+var bind19 = /* @__PURE__ */ bind(bindMaybe);
 var bind24 = /* @__PURE__ */ bind(bindEither);
 var map24 = /* @__PURE__ */ map(functorArray);
 var max3 = /* @__PURE__ */ max(ordInt);
@@ -9501,13 +10264,13 @@ var receiptPath = function(ctx) {
 var readLeases = function(ctx) {
   return function __do() {
     var names = listDir(ctx.leasesDir)();
-    var decoded = traverse8(function(name) {
+    var decoded = traverse9(function(name) {
       return function __do() {
         var text = readText(ctx.leasesDir + ("/" + name))();
         return decodeLease(text);
       };
     })(names)();
-    return map19(sortBy(function(a) {
+    return map21(sortBy(function(a) {
       return function(b) {
         return compare4(a.gen)(b.gen);
       };
@@ -9564,14 +10327,14 @@ var ownerLine = function(lease) {
     throw new Error("Failed pattern match at ADW.Gate.Run (line 225, column 70 - line 227, column 48): " + [lease.constructor.name]);
   }();
 };
-var over = function(outcome) {
+var over2 = function(outcome) {
   return function(launches) {
     return function(said) {
       return {
         code: codeOf(outcome),
         launches,
         kind: outcome,
-        said: append17(["the stage is over: " + outcome])(said)
+        said: append18(["the stage is over: " + outcome])(said)
       };
     };
   };
@@ -9642,7 +10405,7 @@ var held = function(reason) {
         code: 6,
         launches,
         kind: "held",
-        said: append17(["held for a reconciliation: " + reason])(said)
+        said: append18(["held for a reconciliation: " + reason])(said)
       };
     };
   };
@@ -9690,7 +10453,7 @@ var factsOf = function(ctx) {
     };
   };
 };
-var observe = function(ctx) {
+var observe2 = function(ctx) {
   return function(reconcile) {
     return function(checked) {
       return function __do() {
@@ -9745,18 +10508,18 @@ var emit = function(ctx) {
         return function __do() {
           var now = nowMs();
           var e = fill({
-            pid: blank2.pid,
-            previousGen: blank2.previousGen,
-            command: blank2.command,
-            attempt: blank2.attempt,
-            cmd: blank2.cmd,
-            exitCode: blank2.exitCode,
-            outcome: blank2.outcome,
-            reason: blank2.reason,
-            verdict: blank2.verdict,
-            run: blank2.run,
-            stage: blank2.stage,
-            policy: blank2.policy,
+            pid: blank3.pid,
+            previousGen: blank3.previousGen,
+            command: blank3.command,
+            attempt: blank3.attempt,
+            cmd: blank3.cmd,
+            exitCode: blank3.exitCode,
+            outcome: blank3.outcome,
+            reason: blank3.reason,
+            verdict: blank3.verdict,
+            run: blank3.run,
+            stage: blank3.stage,
+            policy: blank3.policy,
             seq: p.seq + 1 | 0,
             at: now,
             kind,
@@ -9910,7 +10673,7 @@ var conclude = function(ctx) {
                   code: codeOf(outcome),
                   launches,
                   kind: outcome,
-                  said: append17([command + (" ended with exit code " + (show11(exitCode) + (": the stage " + outcome)))])(said)
+                  said: append18([command + (" ended with exit code " + (show11(exitCode) + (": the stage " + outcome)))])(said)
                 };
               }
               throw new Error("Failed pattern match at ADW.Gate.Run (line 413, column 7 - line 420, column 12): " + [released.constructor.name]);
@@ -9948,7 +10711,7 @@ var commandOf = function(ctx) {
       }
       return $tco_result;
     };
-    var $115 = length(ctx.args.command) > 0 && (length(p.cmd) > 0 && notEq4(ctx.args.command)(p.cmd));
+    var $115 = length(ctx.args.command) > 0 && (length(p.cmd) > 0 && notEq5(ctx.args.command)(p.cmd));
     if ($115) {
       return new Left("the command line given differs from the one reserved for " + (lastOf(p.commands) + ": a resume runs the command on record, or none"));
     }
@@ -9999,7 +10762,7 @@ var recover = function(ctx) {
               return internal(ended.value0);
             }
             if (ended instanceof Right) {
-              return driveFrom(ctx)(ended.value0)(launches)(append17(["the result of " + (command + (" was read from the receipt its child wrote: exit code " + (show11(v.value0.exitCode) + ", no new launch")))])(said))();
+              return driveFrom(ctx)(ended.value0)(launches)(append18(["the result of " + (command + (" was read from the receipt its child wrote: exit code " + (show11(v.value0.exitCode) + ", no new launch")))])(said))();
             }
             throw new Error("Failed pattern match at ADW.Gate.Run (line 434, column 7 - line 437, column 160): " + [ended.constructor.name]);
           }
@@ -10015,16 +10778,16 @@ var launch2 = function(ctx) {
       return function(said) {
         var v = commandOf(ctx)(p);
         if (v instanceof Left) {
-          return pure10({
+          return pure11({
             code: 2,
             launches,
             kind: "refused",
-            said: append17([v.value0])(said)
+            said: append18([v.value0])(said)
           });
         }
         if (v instanceof Right) {
-          if (p.held instanceof Just && !elem12(p.held.value0.command)(p.reconciled)) {
-            return pure10(internal("a launch is planned while the hold is not reconciled"));
+          if (p.held instanceof Just && !elem13(p.held.value0.command)(p.reconciled)) {
+            return pure11(internal("a launch is planned while the hold is not reconciled"));
           }
           var command = nextCommand(p);
           return function __do() {
@@ -10053,7 +10816,7 @@ var launch2 = function(ctx) {
             }
             if (reserved instanceof Right) {
               var cwd = thisCwd();
-              var pid = spawnDetached(ctx.exec)(append17([ctx.script, "child", "--receipt", receiptPath(ctx)(command), "--log", logPath(ctx)(command), "--"])(v.value0))(cwd)();
+              var pid = spawnDetached(ctx.exec)(append18([ctx.script, "child", "--receipt", receiptPath(ctx)(command), "--log", logPath(ctx)(command), "--"])(v.value0))(cwd)();
               var attached = emit(ctx)(reserved.value0)("child-attached")(function(v1) {
                 return {
                   seq: v1.seq,
@@ -10100,10 +10863,10 @@ var driveFrom = function(ctx) {
             reconcile: ctx.args.reconcile
           })(p)(facts);
           if (v instanceof Finished) {
-            return over(v.value0)(launches)(said);
+            return over2(v.value0)(launches)(said);
           }
           if (v instanceof Conclude) {
-            var v1 = bind18(p.pending)(function(v2) {
+            var v1 = bind19(p.pending)(function(v2) {
               return v2.ended;
             });
             if (v1 instanceof Just) {
@@ -10162,7 +10925,7 @@ var driveFrom = function(ctx) {
               return internal(r.value0);
             }
             if (r instanceof Right) {
-              return launch2(ctx)(r.value0)(launches)(append17([v.value0 + " is reconciled as abandoned by --reconcile"])(said))();
+              return launch2(ctx)(r.value0)(launches)(append18([v.value0 + " is reconciled as abandoned by --reconcile"])(said))();
             }
             throw new Error("Failed pattern match at ADW.Gate.Run (line 396, column 7 - line 398, column 113): " + [r.constructor.name]);
           }
@@ -10198,15 +10961,15 @@ var checkFiles = function(ctx) {
 var chain = function(v) {
   return function(v1) {
     if (v1 instanceof Left) {
-      return pure10(new Left(v1.value0));
+      return pure11(new Left(v1.value0));
     }
     if (v.length === 0 && v1 instanceof Right) {
-      return pure10(new Right(v1.value0));
+      return pure11(new Right(v1.value0));
     }
     if (v1 instanceof Right) {
       var v2 = uncons(v);
       if (v2 instanceof Nothing) {
-        return pure10(new Right(v1.value0));
+        return pure11(new Right(v1.value0));
       }
       if (v2 instanceof Just) {
         return function __do() {
@@ -10273,12 +11036,12 @@ var acquire = function(ctx) {
   return function(mode) {
     return function(p) {
       if (eq14(mode)(Start.value) && p.run !== "") {
-        return pure10(new Left(refused(4)("this stage was started already: resume it")));
+        return pure11(new Left(refused(4)("this stage was started already: resume it")));
       }
       if (otherwise) {
         var go = function(v) {
           if (v === 0) {
-            return pure10(new Left(refused(5)("the lease changed hands while it was asked for; try once more")));
+            return pure11(new Left(refused(5)("the lease changed hands while it was asked for; try once more")));
           }
           return function __do() {
             var st = leaseState(ctx)(p)();
@@ -10331,14 +11094,14 @@ var acquire = function(ctx) {
 
 // output/ADW.Task.Decide/index.js
 var add2 = /* @__PURE__ */ add(semiringInt);
-var map20 = /* @__PURE__ */ map(functorArray);
-var elem13 = /* @__PURE__ */ elem2(eqString);
+var map25 = /* @__PURE__ */ map(functorArray);
+var elem14 = /* @__PURE__ */ elem2(eqString);
 var append6 = /* @__PURE__ */ append(semigroupArray);
 var eq22 = /* @__PURE__ */ eq(/* @__PURE__ */ eqArray(eqString));
 var add1 = /* @__PURE__ */ add(semiringNumber);
 var nub7 = /* @__PURE__ */ nub(/* @__PURE__ */ ordArray(ordString));
 var show14 = /* @__PURE__ */ show(showInt);
-var elem14 = /* @__PURE__ */ elem2(/* @__PURE__ */ eqRec()(/* @__PURE__ */ eqRowCons(/* @__PURE__ */ eqRowCons(eqRowNil)()({
+var elem15 = /* @__PURE__ */ elem2(/* @__PURE__ */ eqRec()(/* @__PURE__ */ eqRowCons(/* @__PURE__ */ eqRowCons(eqRowNil)()({
   reflectSymbol: function() {
     return "request";
   }
@@ -10402,17 +11165,17 @@ var used = function(t) {
   };
   return {
     calls: length(live),
-    timeMs: foldl2(add2)(0)(map20(function(a) {
+    timeMs: foldl2(add2)(0)(map25(function(a) {
       return a.timeMs;
     })(live)),
-    tokens: foldl2(add2)(0)(map20(known)(live))
+    tokens: foldl2(add2)(0)(map25(known)(live))
   };
 };
 var warningsAfter = function(t) {
   var warn = function(resource) {
     return function(limit) {
       return function(after) {
-        var $42 = !elem13(resource)(t.warned) && toNumber2(after) * 5 >= toNumber2(limit) * 4;
+        var $42 = !elem14(resource)(t.warned) && toNumber2(after) * 5 >= toNumber2(limit) * 4;
         if ($42) {
           return [resource];
         }
@@ -10460,32 +11223,32 @@ var usageOf = function(t) {
       model,
       attempts: length(mine),
       calls: length(mine),
-      timeMs: foldl2(add2)(0)(map20(function(a) {
+      timeMs: foldl2(add2)(0)(map25(function(a) {
         return a.timeMs;
       })(mine)),
-      tokensCharged: foldl2(add2)(0)(map20(function(a) {
+      tokensCharged: foldl2(add2)(0)(map25(function(a) {
         var $44 = a.tokens === unknownTokens;
         if ($44) {
           return 0;
         }
         return a.tokens;
       })(mine)),
-      tokensReported: foldl2(add2)(0)(map20(function(a) {
+      tokensReported: foldl2(add2)(0)(map25(function(a) {
         return a.tokens;
       })(reported)),
       tokensUnknown: length(mine) - length(reported) | 0,
-      creditsKnown: foldl2(add1)(0)(map20(function(a) {
+      creditsKnown: foldl2(add1)(0)(map25(function(a) {
         return a.credits;
       })(paid)),
       creditsUnknown: length(mine) - length(paid) | 0
     };
   };
-  return map20(groupOf)(nub7(map20(keyOf)(settled)));
+  return map25(groupOf)(nub7(map25(keyOf)(settled)));
 };
 var normalize = function(text) {
   return joinWith(" ")(filter(function(w) {
     return w !== "";
-  })(map20(trim)(split(" ")(text))));
+  })(map25(trim)(split(" ")(text))));
 };
 var names = "search, read, delegate, tool, check";
 var kinds = ["search", "read", "delegate", "tool", "check"];
@@ -10493,7 +11256,7 @@ var shapeOf = function(r) {
   if (r.id === "") {
     return new Deny("no-request-id", "a request names itself (--request <id>): it is what a retry or a resume is known by");
   }
-  if (!elem13(r.kind)(kinds)) {
+  if (!elem14(r.kind)(kinds)) {
     return new Deny("unknown-kind", "`" + (r.kind + ("` is not one of " + names)));
   }
   if (r.kind === "search" && (r.question === "" || r.target === "")) {
@@ -10558,7 +11321,7 @@ var budgetOf = function(t) {
     var warn = function(resource) {
       return function(limit) {
         return function(after) {
-          var $58 = !elem13(resource)(t.warned) && toNumber2(after) * 5 >= toNumber2(limit) * 4;
+          var $58 = !elem14(resource)(t.warned) && toNumber2(after) * 5 >= toNumber2(limit) * 4;
           if ($58) {
             return [resource];
           }
@@ -10606,7 +11369,7 @@ var decide = function(t) {
     if (v instanceof Deny) {
       return new Deny(v.value0, v.value1);
     }
-    var $68 = r.kind === "tool" && (r.newTool && !elem14({
+    var $68 = r.kind === "tool" && (r.newTool && !elem15({
       request: r.id,
       gap: r.checked
     })(t.approved));
@@ -10629,21 +11392,289 @@ var decide = function(t) {
   };
 };
 
-// output/ADW.Task.Run/index.js
-var pure11 = /* @__PURE__ */ pure(applicativeEffect);
+// output/ADW.Task.Live/index.js
+var error6 = /* @__PURE__ */ error2(monadEffectEffect);
+var append19 = /* @__PURE__ */ append(semigroupArray);
+var div4 = /* @__PURE__ */ div(euclideanRingInt);
 var show15 = /* @__PURE__ */ show(showInt);
-var show16 = /* @__PURE__ */ show(showNumber);
-var bind19 = /* @__PURE__ */ bind(bindEither);
-var pure13 = /* @__PURE__ */ pure(applicativeEither);
+var pure13 = /* @__PURE__ */ pure(applicativeEffect);
+var unseen = /* @__PURE__ */ function() {
+  return {
+    report: Nothing.value,
+    unconfirmed: false
+  };
+}();
+var say = function(t) {
+  return function(at) {
+    return function(kind) {
+      return function(fields) {
+        return function(line) {
+          return function __do() {
+            error6(line)();
+            return appendLine(t.journal)(compact(enc(append19([{
+              k: "at",
+              v: jNum(at)
+            }, {
+              k: "request",
+              v: jStr(t.request)
+            }, {
+              k: "event",
+              v: jStr(kind)
+            }])(fields))) + `
+`)();
+          };
+        };
+      };
+    };
+  };
+};
+var privacyNote = "pids, times, sizes and the KINDS of the events of a provider: no prompt, no answer, no text of an output";
+var howLong = function(ms) {
+  var restOf = function(s) {
+    return function(n) {
+      return s - (div4(s)(n) * n | 0) | 0;
+    };
+  };
+  var said = function(s) {
+    if (s < 1) {
+      return "under 1 s";
+    }
+    if (s < 60) {
+      return show15(s) + " s";
+    }
+    if (s < 3600) {
+      return show15(div4(s)(60)) + (" min" + function() {
+        var $31 = restOf(s)(60) === 0;
+        if ($31) {
+          return "";
+        }
+        return " " + (show15(restOf(s)(60)) + " s");
+      }());
+    }
+    if (otherwise) {
+      return show15(div4(s)(3600)) + (" h " + (show15(div4(restOf(s)(3600))(60)) + " min"));
+    }
+    throw new Error("Failed pattern match at ADW.Task.Live (line 180, column 3 - line 184, column 82): " + [s.constructor.name]);
+  };
+  return said(floor2(ms / 1000));
+};
+var endOf2 = function(r) {
+  if (r.state === "over") {
+    return [new ProviderOver(r.provider.exitCode, r.endedByDeadline, r.provider.exitedAt)];
+  }
+  if (otherwise) {
+    return [];
+  }
+  throw new Error("Failed pattern match at ADW.Task.Live (line 107, column 1 - line 107, column 32): " + [r.constructor.name]);
+};
+var confirmMs = function __do() {
+  var hooked = getEnv("ADW_TEST_HOOKS")();
+  var given = getEnv("ADW_LIVE_CONFIRM_MS")();
+  var v = fromString2(fromMaybe("")(given));
+  if (hooked instanceof Just && (hooked.value0 === "1" && (v instanceof Just && v.value0 > 0))) {
+    return toNumber2(v.value0);
+  }
+  return 1e4;
+};
+var clock = function(at) {
+  return take3(8)(drop3(11)(utcStamp(at)));
+};
+var sayChanges = function(t) {
+  return function(r) {
+    var sayOne = function(v) {
+      if (v instanceof FirstOutput) {
+        return say(t)(v.value0)("first-output")([{
+          k: "providerPid",
+          v: jInt(r.provider.pid)
+        }])("live: `" + (t.request + ("` " + (clock(v.value0) + (": the provider wrote its first output, " + (howLong(v.value0 - r.provider.startedAt) + " after its start"))))));
+      }
+      if (v instanceof NewKind) {
+        return say(t)(r.at)("event")([{
+          k: "kind",
+          v: jStr(v.value0)
+        }, {
+          k: "soFar",
+          v: jInt(v.value1)
+        }])("live: `" + (t.request + ("` " + (clock(r.at) + (": the provider's first event of the kind `" + (v.value0 + ("` (" + (show15(v.value1) + " so far)"))))))));
+      }
+      if (v instanceof ProviderOver && r.provider.pid <= 0) {
+        return say(t)(v.value2)("never-started")([{
+          k: "exitCode",
+          v: jInt(v.value0)
+        }])("live: `" + (t.request + ("` " + (clock(v.value2) + (": the provider never started: the stage answers with exit code " + show15(v.value0))))));
+      }
+      if (v instanceof ProviderOver) {
+        return say(t)(v.value2)("over")([{
+          k: "exitCode",
+          v: jInt(v.value0)
+        }, {
+          k: "byDeadline",
+          v: jBool(v.value1)
+        }, {
+          k: "signal",
+          v: jStr(r.provider.signal)
+        }, {
+          k: "bytes",
+          v: jInt(r.output.bytes)
+        }, {
+          k: "firstOutputAt",
+          v: jNum(r.output.firstAt)
+        }])("live: `" + (t.request + ("` " + (clock(v.value2) + (": the provider ended with exit code " + (show15(v.value0) + (" after " + (howLong(v.value2 - r.provider.startedAt) + (function() {
+          if (v.value1) {
+            return " \u2014 its deadline ended it";
+          }
+          return "";
+        }() + function() {
+          var $45 = r.provider.signal === "";
+          if ($45) {
+            return "";
+          }
+          return " (" + (r.provider.signal + ")");
+        }())))))))));
+      }
+      throw new Error("Failed pattern match at ADW.Task.Live (line 145, column 12 - line 166, column 10): " + [v.constructor.name]);
+    };
+    var go = function(cs) {
+      var v = uncons(cs);
+      if (v instanceof Nothing) {
+        return pure13(unit);
+      }
+      if (v instanceof Just) {
+        return function __do() {
+          sayOne(v.value0.head)();
+          return go(v.value0.tail)();
+        };
+      }
+      throw new Error("Failed pattern match at ADW.Task.Live (line 139, column 11 - line 143, column 14): " + [v.constructor.name]);
+    };
+    return go;
+  };
+};
+var sayStart = function(t) {
+  return function(r) {
+    if (r.provider.state !== "running") {
+      return pure13(unit);
+    }
+    if (otherwise) {
+      return say(t)(r.at)("started")(append19([{
+        k: "stage",
+        v: jStr(r.stage)
+      }, {
+        k: "role",
+        v: jStr(r.role)
+      }, {
+        k: "model",
+        v: jStr(r.model)
+      }, {
+        k: "worktree",
+        v: jStr(r.worktree)
+      }, {
+        k: "stagePid",
+        v: jInt(r.stagePid)
+      }, {
+        k: "providerPid",
+        v: jInt(r.provider.pid)
+      }, {
+        k: "providerStartedAt",
+        v: jNum(r.provider.startedAt)
+      }, {
+        k: "deadlineAt",
+        v: jNum(r.deadlineAt)
+      }])(function() {
+        if (r.events instanceof Just) {
+          return [];
+        }
+        if (r.events instanceof Nothing) {
+          return [{
+            k: "events",
+            v: jStr("none while it runs")
+          }];
+        }
+        throw new Error("Failed pattern match at ADW.Task.Live (line 123, column 17 - line 125, column 77): " + [r.events.constructor.name]);
+      }()))("live: `" + (t.request + ("` " + (clock(r.provider.startedAt) + (": the provider is pid " + (show15(r.provider.pid) + (" (" + (r.stage + (", " + (r.model + ("; role " + (r.role + ("), started " + (clock(r.provider.startedAt) + (" in " + (r.worktree + ("; its deadline is " + (clock(r.deadlineAt) + (" (" + (howLong(r.deadlineAt - r.startedAt) + (" after the stage began it)" + (" \u2014 a living pid says nothing of its progress" + function() {
+        if (r.events instanceof Just) {
+          return "";
+        }
+        if (r.events instanceof Nothing) {
+          return "; the provider reports no events while it runs (one answer at its end)";
+        }
+        throw new Error("Failed pattern match at ADW.Task.Live (line 131, column 17 - line 133, column 100): " + [r.events.constructor.name]);
+      }()))))))))))))))))))))));
+    }
+    throw new Error("Failed pattern match at ADW.Task.Live (line 113, column 1 - line 113, column 44): " + [t.constructor.name, r.constructor.name]);
+  };
+};
+var watch = function(t) {
+  return function(spawnedAt) {
+    return function(seen) {
+      return function __do() {
+        var there = pathExists(t.report)();
+        if (there) {
+          var text = readText(t.report)();
+          var v1 = decodeReport(text);
+          if (v1 instanceof Right && seen.report instanceof Nothing) {
+            sayStart(t)(v1.value0)();
+            sayChanges(t)(v1.value0)(append19(changes(v1.value0)(v1.value0))(endOf2(v1.value0)))();
+            return {
+              unconfirmed: seen.unconfirmed,
+              report: new Just(v1.value0)
+            };
+          }
+          if (v1 instanceof Right && seen.report instanceof Just) {
+            sayChanges(t)(v1.value0)(changes(seen.report.value0)(v1.value0))();
+            return {
+              unconfirmed: seen.unconfirmed,
+              report: new Just(v1.value0)
+            };
+          }
+          if (v1 instanceof Left) {
+            return seen;
+          }
+          throw new Error("Failed pattern match at ADW.Task.Live (line 81, column 5 - line 91, column 29): " + [v1.constructor.name, seen.report.constructor.name]);
+        }
+        var now = nowMs();
+        var limit = confirmMs();
+        var $66 = seen.unconfirmed || now - spawnedAt < limit;
+        if ($66) {
+          return seen;
+        }
+        var alive = pidAlive(t.wrapper)();
+        say(t)(now)("unconfirmed")([{
+          k: "wrapper",
+          v: jInt(t.wrapper)
+        }, {
+          k: "wrapperAlive",
+          v: jBool(alive)
+        }])("live: `" + (t.request + ("` " + (clock(now) + (": " + (howLong(now - spawnedAt) + (" after the start the stage has reported nothing: the wrapper (pid " + (show15(t.wrapper) + (") is " + (function() {
+          if (alive) {
+            return "alive";
+          }
+          return "gone";
+        }() + ", and that says nothing of the provider"))))))))))();
+        return {
+          report: seen.report,
+          unconfirmed: true
+        };
+      };
+    };
+  };
+};
+
+// output/ADW.Task.Run/index.js
+var pure14 = /* @__PURE__ */ pure(applicativeEffect);
+var show16 = /* @__PURE__ */ show(showInt);
+var show17 = /* @__PURE__ */ show(showNumber);
+var bind110 = /* @__PURE__ */ bind(bindEither);
+var pure15 = /* @__PURE__ */ pure(applicativeEither);
 var lmap3 = /* @__PURE__ */ lmap(bifunctorEither);
-var notEq5 = /* @__PURE__ */ notEq(/* @__PURE__ */ eqArray(eqString));
-var map21 = /* @__PURE__ */ map(functorArray);
+var notEq6 = /* @__PURE__ */ notEq(/* @__PURE__ */ eqArray(eqString));
+var map26 = /* @__PURE__ */ map(functorArray);
 var map111 = /* @__PURE__ */ map(functorEffect);
 var sequence4 = /* @__PURE__ */ sequence(traversableArray)(applicativeEither);
-var traverse9 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
-var map25 = /* @__PURE__ */ map(functorEither);
-var error6 = /* @__PURE__ */ error2(monadEffectEffect);
-var append18 = /* @__PURE__ */ append(semigroupArray);
+var traverse10 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
+var map27 = /* @__PURE__ */ map(functorEither);
+var error7 = /* @__PURE__ */ error2(monadEffectEffect);
+var append110 = /* @__PURE__ */ append(semigroupArray);
 var usagePath = function(ctx) {
   return function(request) {
     return ctx.dir + ("/receipts/" + (request + ".usage.json"));
@@ -10652,13 +11683,13 @@ var usagePath = function(ctx) {
 var takeAttempt = function(ctx) {
   return function(request) {
     if (ctx.run === "") {
-      return pure11(new Right({
+      return pure14(new Right({
         request,
         dir: Nothing.value
       }));
     }
     if (request.attempt > 0) {
-      return pure11(new Right({
+      return pure14(new Right({
         request,
         dir: Nothing.value
       }));
@@ -10666,7 +11697,7 @@ var takeAttempt = function(ctx) {
     if (otherwise) {
       var v = checkStage(request.stage);
       if (v instanceof Left) {
-        return pure11(new Left(v.value0));
+        return pure14(new Left(v.value0));
       }
       if (v instanceof Right) {
         return function __do() {
@@ -10704,12 +11735,12 @@ var takeAttempt = function(ctx) {
               dir: new Just(aE.value0.dir)
             });
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 472, column 13 - line 478, column 20): " + [aE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 487, column 13 - line 493, column 20): " + [aE.constructor.name]);
         };
       }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 467, column 17 - line 479, column 12): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Task.Run (line 482, column 17 - line 494, column 12): " + [v.constructor.name]);
     }
-    throw new Error("Failed pattern match at ADW.Task.Run (line 463, column 1 - line 463, column 100): " + [ctx.constructor.name, request.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Task.Run (line 478, column 1 - line 478, column 100): " + [ctx.constructor.name, request.constructor.name]);
   };
 };
 var stampSettled = function(ctx) {
@@ -10751,7 +11782,7 @@ var stampSettled = function(ctx) {
             if (v1 instanceof Nothing) {
               return "";
             }
-            throw new Error("Failed pattern match at ADW.Task.Run (line 451, column 15 - line 453, column 22): " + [v1.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Task.Run (line 466, column 15 - line 468, column 22): " + [v1.constructor.name]);
           }(),
           attempt: function() {
             var v1 = findAttempt(t)(request);
@@ -10761,7 +11792,7 @@ var stampSettled = function(ctx) {
             if (v1 instanceof Nothing) {
               return 0;
             }
-            throw new Error("Failed pattern match at ADW.Task.Run (line 454, column 17 - line 456, column 21): " + [v1.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Task.Run (line 469, column 17 - line 471, column 21): " + [v1.constructor.name]);
           }()
         };
       };
@@ -10805,7 +11836,7 @@ var stamp = function(ctx) {
   };
 };
 var slotName = function(n) {
-  var text = "00000000000" + show15(n);
+  var text = "00000000000" + show16(n);
   return drop3(length3(text) - 8 | 0)(text);
 };
 var refused2 = function(code) {
@@ -10834,9 +11865,9 @@ var readReceipt = function(text) {
       if ($83) {
         return new Right(v.value0);
       }
-      return new Left("field `credits`: " + (show16(v.value0) + " is below zero: the receipt is malformed"));
+      return new Left("field `credits`: " + (show17(v.value0) + " is below zero: the receipt is malformed"));
     }
-    throw new Error("Failed pattern match at ADW.Task.Run (line 275, column 17 - line 279, column 94): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Task.Run (line 276, column 17 - line 280, column 94): " + [v.constructor.name]);
   };
   var count = function(key) {
     return function(o) {
@@ -10849,24 +11880,24 @@ var readReceipt = function(text) {
         if ($87) {
           return new Right(v.value0);
         }
-        return new Left("field `" + (key + ("`: " + (show15(v.value0) + " is below zero: the receipt is malformed"))));
+        return new Left("field `" + (key + ("`: " + (show16(v.value0) + " is below zero: the receipt is malformed"))));
       }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 269, column 17 - line 273, column 100): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Task.Run (line 270, column 17 - line 274, column 100): " + [v.constructor.name]);
     };
   };
-  return bind19(bind19(parse(text))(decObj("a receipt")))(function(o) {
-    return bind19(decInt("pid")(o))(function(pid) {
-      return bind19(decInt("exitCode")(o))(function(exitCode) {
-        return bind19(decNum("startedAt")(o))(function(startedAt) {
-          return bind19(decNum("endedAt")(o))(function(endedAt) {
-            return bind19(function() {
+  return bind110(bind110(parse(text))(decObj("a receipt")))(function(o) {
+    return bind110(decInt("pid")(o))(function(pid) {
+      return bind110(decInt("exitCode")(o))(function(exitCode) {
+        return bind110(decNum("startedAt")(o))(function(startedAt) {
+          return bind110(decNum("endedAt")(o))(function(endedAt) {
+            return bind110(function() {
               var $89 = pid > 0;
               if ($89) {
                 return new Right(unit);
               }
               return new Left("field `pid`: not a pid");
             }())(function() {
-              return bind19(function() {
+              return bind110(function() {
                 var $90 = endedAt >= startedAt;
                 if ($90) {
                   return new Right(unit);
@@ -10881,12 +11912,12 @@ var readReceipt = function(text) {
                   if (v instanceof Left) {
                     return "";
                   }
-                  throw new Error("Failed pattern match at ADW.Task.Run (line 259, column 16 - line 261, column 19): " + [v.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Task.Run (line 260, column 16 - line 262, column 19): " + [v.constructor.name]);
                 };
-                return bind19(count("tokens")(o))(function(tokens) {
-                  return bind19(count("cached")(o))(function(cached) {
-                    return bind19(creditsOf(o))(function(credits) {
-                      return pure13({
+                return bind110(count("tokens")(o))(function(tokens) {
+                  return bind110(count("cached")(o))(function(cached) {
+                    return bind110(creditsOf(o))(function(credits) {
+                      return pure15({
                         pid,
                         exitCode,
                         startedAt,
@@ -10909,14 +11940,14 @@ var readReceipt = function(text) {
   });
 };
 var readPid = function(text) {
-  var v = bind19(bind19(parse('{ "pid": ' + (trim(text) + " }")))(decObj("the pid file")))(decInt("pid"));
+  var v = bind110(bind110(parse('{ "pid": ' + (trim(text) + " }")))(decObj("the pid file")))(decInt("pid"));
   if (v instanceof Right) {
     return v.value0;
   }
   if (v instanceof Left) {
     return 0;
   }
-  throw new Error("Failed pattern match at ADW.Task.Run (line 283, column 16 - line 285, column 14): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Task.Run (line 284, column 16 - line 286, column 14): " + [v.constructor.name]);
 };
 var readLedgerLines = function(ctx) {
   var readSlot = function(n) {
@@ -10936,17 +11967,17 @@ var readLedgerLines = function(ctx) {
       }
       return range2(0)(length(names) - 1 | 0);
     }();
-    var $98 = notEq5(names)(map21(slotName)(numbers));
+    var $98 = notEq6(names)(map26(slotName)(numbers));
     if ($98) {
       return new Left("the ledger has a file that is not the next number: " + joinWith(", ")(names));
     }
-    return map111(sequence4)(traverse9(readSlot)(numbers))();
+    return map111(sequence4)(traverse10(readSlot)(numbers))();
   };
 };
 var runIsEnded = function(ctx) {
   return function __do() {
     var recordsE = readLedgerLines(ctx)();
-    return map25(function(records) {
+    return map27(function(records) {
       return length(filter(function(l) {
         return l.kind === "run-ended";
       })(records)) > 0;
@@ -10955,14 +11986,14 @@ var runIsEnded = function(ctx) {
 };
 var readLedger = function(ctx) {
   return map111(function(rE) {
-    return bind19(rE)(foldLines);
+    return bind110(rE)(foldLines);
   })(readLedgerLines(ctx));
 };
 var record = function(ctx) {
   return function(tries) {
     return function(build) {
       if (tries <= 0) {
-        return pure11(new Left("the ledger changed under this worker sixteen times; ask once more"));
+        return pure14(new Left("the ledger changed under this worker sixteen times; ask once more"));
       }
       if (otherwise) {
         return function __do() {
@@ -11009,7 +12040,7 @@ var record = function(ctx) {
               };
               var v = foldFrom(tE.value0)([l]);
               if (v instanceof Left) {
-                error6("adw-task: a record was not written: " + v.value0)();
+                error7("adw-task: a record was not written: " + v.value0)();
                 return new Left(v.value0);
               }
               if (v instanceof Right) {
@@ -11022,14 +12053,14 @@ var record = function(ctx) {
                 }
                 return record(ctx)(tries - 1 | 0)(build)();
               }
-              throw new Error("Failed pattern match at ADW.Task.Run (line 204, column 15 - line 211, column 52): " + [v.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Task.Run (line 205, column 15 - line 212, column 52): " + [v.constructor.name]);
             }
-            throw new Error("Failed pattern match at ADW.Task.Run (line 198, column 11 - line 211, column 52): " + [builtE.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Task.Run (line 199, column 11 - line 212, column 52): " + [builtE.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 194, column 7 - line 211, column 52): " + [tE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 195, column 7 - line 212, column 52): " + [tE.constructor.name]);
         };
       }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 189, column 1 - line 189, column 119): " + [ctx.constructor.name, tries.constructor.name, build.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Task.Run (line 190, column 1 - line 190, column 119): " + [ctx.constructor.name, tries.constructor.name, build.constructor.name]);
     };
   };
 };
@@ -11038,32 +12069,32 @@ var warnAll = function(ctx) {
     var warn = function(resource) {
       return function __do() {
         var rE = record(ctx)(16)(function(t) {
-          return pure11(new Right({
-            at: blank.at,
-            attempt: blank.attempt,
-            by: blank.by,
-            cached: blank.cached,
-            calls: blank.calls,
-            costSource: blank.costSource,
-            counted: blank.counted,
-            credits: blank.credits,
-            exitCode: blank.exitCode,
-            how: blank.how,
-            model: blank.model,
-            note: blank.note,
-            provider: blank.provider,
-            question: blank.question,
-            reason: blank.reason,
-            request: blank.request,
-            rkind: blank.rkind,
-            role: blank.role,
-            rule: blank.rule,
-            run: blank.run,
-            stage: blank.stage,
-            timeMs: blank.timeMs,
-            tokens: blank.tokens,
-            used: blank.used,
-            workspace: blank.workspace,
+          return pure14(new Right({
+            at: blank2.at,
+            attempt: blank2.attempt,
+            by: blank2.by,
+            cached: blank2.cached,
+            calls: blank2.calls,
+            costSource: blank2.costSource,
+            counted: blank2.counted,
+            credits: blank2.credits,
+            exitCode: blank2.exitCode,
+            how: blank2.how,
+            model: blank2.model,
+            note: blank2.note,
+            provider: blank2.provider,
+            question: blank2.question,
+            reason: blank2.reason,
+            request: blank2.request,
+            rkind: blank2.rkind,
+            role: blank2.role,
+            rule: blank2.rule,
+            run: blank2.run,
+            stage: blank2.stage,
+            timeMs: blank2.timeMs,
+            tokens: blank2.tokens,
+            used: blank2.used,
+            workspace: blank2.workspace,
             seq: t.seqOf + 1 | 0,
             kind: "warned",
             resource
@@ -11075,10 +12106,10 @@ var warnAll = function(ctx) {
         if (rE instanceof Right) {
           return "warned: 80 per cent of the " + (resource + " allowance is used");
         }
-        throw new Error("Failed pattern match at ADW.Task.Run (line 541, column 9 - line 543, column 87): " + [rE.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Task.Run (line 556, column 9 - line 558, column 87): " + [rE.constructor.name]);
       };
     };
-    return traverse9(warn)(warnings);
+    return traverse10(warn)(warnings);
   };
 };
 var settleAbandoned = function(ctx) {
@@ -11092,26 +12123,26 @@ var settleAbandoned = function(ctx) {
         var v = findAttempt(tE.value0)(request);
         if (v instanceof Just && v.value0.state === "open") {
           var rE = record(ctx)(16)(function(t$prime) {
-            return pure11(new Right(stampSettled(ctx)(t$prime)(request)({
-              seq: blank.seq,
-              at: blank.at,
-              rkind: blank.rkind,
-              question: blank.question,
-              role: blank.role,
-              provider: blank.provider,
-              model: blank.model,
-              calls: blank.calls,
-              costSource: blank.costSource,
-              rule: blank.rule,
-              reason: blank.reason,
-              note: blank.note,
-              used: blank.used,
-              counted: blank.counted,
-              resource: blank.resource,
-              workspace: blank.workspace,
-              run: blank.run,
-              stage: blank.stage,
-              attempt: blank.attempt,
+            return pure14(new Right(stampSettled(ctx)(t$prime)(request)({
+              seq: blank2.seq,
+              at: blank2.at,
+              rkind: blank2.rkind,
+              question: blank2.question,
+              role: blank2.role,
+              provider: blank2.provider,
+              model: blank2.model,
+              calls: blank2.calls,
+              costSource: blank2.costSource,
+              rule: blank2.rule,
+              reason: blank2.reason,
+              note: blank2.note,
+              used: blank2.used,
+              counted: blank2.counted,
+              resource: blank2.resource,
+              workspace: blank2.workspace,
+              run: blank2.run,
+              stage: blank2.stage,
+              attempt: blank2.attempt,
               kind: "settled",
               request,
               exitCode: -1 | 0,
@@ -11131,14 +12162,14 @@ var settleAbandoned = function(ctx) {
               code: 0,
               launches: 0,
               kind: "reconciled",
-              said: [request + (" is settled as abandoned: the " + (show15(v.value0.timeMs) + " ms it reserved are charged; nothing was launched"))]
+              said: [request + (" is settled as abandoned: the " + (show16(v.value0.timeMs) + " ms it reserved are charged; nothing was launched"))]
             };
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 630, column 9 - line 635, column 14): " + [rE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 656, column 9 - line 661, column 14): " + [rE.constructor.name]);
         }
         return refused2(2)("no open reservation of `" + (request + "` is there to reconcile"));
       }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 624, column 3 - line 636, column 97): " + [tE.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Task.Run (line 650, column 3 - line 662, column 97): " + [tE.constructor.name]);
     };
   };
 };
@@ -11173,12 +12204,12 @@ var knownRequest = function(ctx) {
         if (v instanceof Nothing) {
           return false;
         }
-        throw new Error("Failed pattern match at ADW.Task.Run (line 393, column 20 - line 395, column 27): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Task.Run (line 394, column 20 - line 396, column 27): " + [v.constructor.name]);
       }
       if (tE instanceof Left) {
         return false;
       }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 392, column 7 - line 396, column 24): " + [tE.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Task.Run (line 393, column 7 - line 397, column 24): " + [tE.constructor.name]);
     };
   };
 };
@@ -11201,7 +12232,7 @@ var heldAgain = function(rule) {
   };
 };
 var encodeReceipt = function(r) {
-  return compact(enc(append18([{
+  return compact(enc(append110([{
     k: "pid",
     v: jInt(r.pid)
   }, {
@@ -11213,7 +12244,7 @@ var encodeReceipt = function(r) {
   }, {
     k: "endedAt",
     v: jNum(r.endedAt)
-  }])(append18(function() {
+  }])(append110(function() {
     var $128 = r.tokens >= 0;
     if ($128) {
       return [{
@@ -11222,7 +12253,7 @@ var encodeReceipt = function(r) {
       }];
     }
     return [];
-  }())(append18(function() {
+  }())(append110(function() {
     var $129 = r.cached >= 0;
     if ($129) {
       return [{
@@ -11231,7 +12262,7 @@ var encodeReceipt = function(r) {
       }];
     }
     return [];
-  }())(append18(function() {
+  }())(append110(function() {
     var $130 = r.credits >= 0;
     if ($130) {
       return [{
@@ -11240,7 +12271,7 @@ var encodeReceipt = function(r) {
       }];
     }
     return [];
-  }())(append18(function() {
+  }())(append110(function() {
     var $131 = r.costSource !== "";
     if ($131) {
       return [{
@@ -11314,9 +12345,9 @@ var ctxOf2 = function(agentsDir) {
               stages: stagesDir(agentsDir)(id)(rE.value0.id)
             });
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 134, column 14 - line 150, column 18): " + [rE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 135, column 14 - line 151, column 18): " + [rE.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.Task.Run (line 129, column 3 - line 150, column 18): " + [lE.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Task.Run (line 130, column 3 - line 151, column 18): " + [lE.constructor.name]);
       };
     };
   };
@@ -11330,168 +12361,188 @@ var costBy = function(source) {
   }
   return source;
 };
-var waitAndSettle = function(ctx) {
-  return function(request) {
-    var hold = function(reason) {
-      return record(ctx)(16)(function(t) {
-        return pure11(new Right({
-          at: blank.at,
-          attempt: blank.attempt,
-          by: blank.by,
-          cached: blank.cached,
-          calls: blank.calls,
-          costSource: blank.costSource,
-          counted: blank.counted,
-          credits: blank.credits,
-          exitCode: blank.exitCode,
-          how: blank.how,
-          model: blank.model,
-          note: blank.note,
-          provider: blank.provider,
-          question: blank.question,
-          resource: blank.resource,
-          rkind: blank.rkind,
-          role: blank.role,
-          run: blank.run,
-          stage: blank.stage,
-          timeMs: blank.timeMs,
-          tokens: blank.tokens,
-          used: blank.used,
-          workspace: blank.workspace,
-          seq: t.seqOf + 1 | 0,
-          kind: "held",
-          request,
-          rule: "unknown-outcome",
-          reason
-        }));
-      });
-    };
-    var settle = function __do() {
-      var text = readText(receiptPath2(ctx)(request))();
-      var v = readReceipt(text);
-      if (v instanceof Left) {
-        hold("the receipt of " + (request + (" cannot be read (" + (v.value0 + ")"))))();
-        return {
-          code: 6,
-          launches: 0,
-          kind: "held",
-          said: ["the receipt cannot be read: " + v.value0]
+var waitWith = function(live) {
+  return function(spawnedAt) {
+    return function(ctx) {
+      return function(request) {
+        var hold = function(reason) {
+          return record(ctx)(16)(function(t) {
+            return pure14(new Right({
+              at: blank2.at,
+              attempt: blank2.attempt,
+              by: blank2.by,
+              cached: blank2.cached,
+              calls: blank2.calls,
+              costSource: blank2.costSource,
+              counted: blank2.counted,
+              credits: blank2.credits,
+              exitCode: blank2.exitCode,
+              how: blank2.how,
+              model: blank2.model,
+              note: blank2.note,
+              provider: blank2.provider,
+              question: blank2.question,
+              resource: blank2.resource,
+              rkind: blank2.rkind,
+              role: blank2.role,
+              run: blank2.run,
+              stage: blank2.stage,
+              timeMs: blank2.timeMs,
+              tokens: blank2.tokens,
+              used: blank2.used,
+              workspace: blank2.workspace,
+              seq: t.seqOf + 1 | 0,
+              kind: "held",
+              request,
+              rule: "unknown-outcome",
+              reason
+            }));
+          });
         };
-      }
-      if (v instanceof Right) {
-        var timeMs = round2(v.value0.endedAt - v.value0.startedAt);
-        var rE = record(ctx)(16)(function(t) {
-          return pure11(new Right(stampSettled(ctx)(t)(request)({
-            at: blank.at,
-            rkind: blank.rkind,
-            question: blank.question,
-            role: blank.role,
-            provider: blank.provider,
-            calls: blank.calls,
-            rule: blank.rule,
-            reason: blank.reason,
-            by: blank.by,
-            note: blank.note,
-            used: blank.used,
-            counted: blank.counted,
-            resource: blank.resource,
-            workspace: blank.workspace,
-            run: blank.run,
-            stage: blank.stage,
-            attempt: blank.attempt,
-            seq: t.seqOf + 1 | 0,
-            kind: "settled",
-            request,
-            exitCode: v.value0.exitCode,
-            timeMs,
-            tokens: v.value0.tokens,
-            cached: v.value0.cached,
-            credits: v.value0.credits,
-            costSource: v.value0.costSource,
-            model: v.value0.model,
-            how: "receipt"
-          })));
-        })();
-        if (rE instanceof Left) {
-          hold("the receipt of " + (request + (" was refused by the ledger (" + (rE.value0 + ")"))))();
-          return {
-            code: 6,
-            launches: 0,
-            kind: "held",
-            said: ["the receipt of " + (request + (" cannot be settled: " + rE.value0)), "the reservation stays open; reconcile it (task reconcile --request " + (request + ")")]
-          };
-        }
-        if (rE instanceof Right) {
-          return {
-            code: function() {
-              var $146 = v.value0.exitCode === 0;
-              if ($146) {
-                return 0;
-              }
-              return 1;
-            }(),
-            launches: 0,
-            kind: "settled",
-            said: [request + (" ended with exit code " + (show15(v.value0.exitCode) + (" after " + (show15(timeMs) + (" ms; " + (function() {
-              var $147 = v.value0.tokens === unknownTokens;
-              if ($147) {
-                return "its tokens are unknown (it reported none)";
-              }
-              return "it reported " + (show15(v.value0.tokens) + " tokens");
-            }() + ("; " + (function() {
-              var $148 = v.value0.credits === unknownCredits;
-              if ($148) {
-                return "its cost is unknown (none was supplied)";
-              }
-              return "its cost is " + (show16(v.value0.credits) + (" USD, by " + (costBy(v.value0.costSource) + " (the cost of the provider: not a credit of another program)")));
-            }() + ("; settled" + function() {
-              var $149 = v.value0.exitCode === 0;
-              if ($149) {
-                return "";
-              }
-              return "; what the command printed is in " + logPath2(ctx)(request);
-            }())))))))))]
-          };
-        }
-        throw new Error("Failed pattern match at ADW.Task.Run (line 588, column 9 - line 613, column 14): " + [rE.constructor.name]);
-      }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 578, column 5 - line 613, column 14): " + [v.constructor.name]);
-    };
-    var loop = function(tries) {
-      return function __do() {
-        var started = pathExists(pidPath(ctx)(request))();
-        var alive = function() {
-          if (started) {
-            var text = readText(pidPath(ctx)(request))();
-            return pidAlive(readPid(text))();
+        var settle = function __do() {
+          var text = readText(receiptPath2(ctx)(request))();
+          var v = readReceipt(text);
+          if (v instanceof Left) {
+            hold("the receipt of " + (request + (" cannot be read (" + (v.value0 + ")"))))();
+            return {
+              code: 6,
+              launches: 0,
+              kind: "held",
+              said: ["the receipt cannot be read: " + v.value0]
+            };
           }
-          return true;
-        }();
-        var there = pathExists(receiptPath2(ctx)(request))();
-        if (there) {
-          return settle();
-        }
-        var lost = started && (!alive && tries >= 4) || !started && tries >= 40;
-        if (lost) {
-          hold(request + " is reserved and its child left no receipt: whether it ran is not known")();
-          return {
-            code: 6,
-            launches: 0,
-            kind: "held",
-            said: ["the reservation of " + (request + (" stays open; reconcile it (task reconcile --request " + (request + ")")))]
+          if (v instanceof Right) {
+            var timeMs = round2(v.value0.endedAt - v.value0.startedAt);
+            var rE = record(ctx)(16)(function(t) {
+              return pure14(new Right(stampSettled(ctx)(t)(request)({
+                at: blank2.at,
+                rkind: blank2.rkind,
+                question: blank2.question,
+                role: blank2.role,
+                provider: blank2.provider,
+                calls: blank2.calls,
+                rule: blank2.rule,
+                reason: blank2.reason,
+                by: blank2.by,
+                note: blank2.note,
+                used: blank2.used,
+                counted: blank2.counted,
+                resource: blank2.resource,
+                workspace: blank2.workspace,
+                run: blank2.run,
+                stage: blank2.stage,
+                attempt: blank2.attempt,
+                seq: t.seqOf + 1 | 0,
+                kind: "settled",
+                request,
+                exitCode: v.value0.exitCode,
+                timeMs,
+                tokens: v.value0.tokens,
+                cached: v.value0.cached,
+                credits: v.value0.credits,
+                costSource: v.value0.costSource,
+                model: v.value0.model,
+                how: "receipt"
+              })));
+            })();
+            if (rE instanceof Left) {
+              hold("the receipt of " + (request + (" was refused by the ledger (" + (rE.value0 + ")"))))();
+              return {
+                code: 6,
+                launches: 0,
+                kind: "held",
+                said: ["the receipt of " + (request + (" cannot be settled: " + rE.value0)), "the reservation stays open; reconcile it (task reconcile --request " + (request + ")")]
+              };
+            }
+            if (rE instanceof Right) {
+              return {
+                code: function() {
+                  var $146 = v.value0.exitCode === 0;
+                  if ($146) {
+                    return 0;
+                  }
+                  return 1;
+                }(),
+                launches: 0,
+                kind: "settled",
+                said: [request + (" ended with exit code " + (show16(v.value0.exitCode) + (" after " + (show16(timeMs) + (" ms; " + (function() {
+                  var $147 = v.value0.tokens === unknownTokens;
+                  if ($147) {
+                    return "its tokens are unknown (it reported none)";
+                  }
+                  return "it reported " + (show16(v.value0.tokens) + " tokens");
+                }() + ("; " + (function() {
+                  var $148 = v.value0.credits === unknownCredits;
+                  if ($148) {
+                    return "its cost is unknown (none was supplied)";
+                  }
+                  return "its cost is " + (show17(v.value0.credits) + (" USD, by " + (costBy(v.value0.costSource) + " (the cost of the provider: not a credit of another program)")));
+                }() + ("; settled" + function() {
+                  var $149 = v.value0.exitCode === 0;
+                  if ($149) {
+                    return "";
+                  }
+                  return "; what the command printed is in " + logPath2(ctx)(request);
+                }())))))))))]
+              };
+            }
+            throw new Error("Failed pattern match at ADW.Task.Run (line 614, column 9 - line 639, column 14): " + [rE.constructor.name]);
+          }
+          throw new Error("Failed pattern match at ADW.Task.Run (line 604, column 5 - line 639, column 14): " + [v.constructor.name]);
+        };
+        var loop = function(seen) {
+          return function(tries) {
+            return function __do() {
+              var seen$prime = function() {
+                if (live instanceof Just) {
+                  return watch(live.value0)(spawnedAt)(seen)();
+                }
+                if (live instanceof Nothing) {
+                  return seen;
+                }
+                throw new Error("Failed pattern match at ADW.Task.Run (line 577, column 14 - line 579, column 27): " + [live.constructor.name]);
+              }();
+              var started = pathExists(pidPath(ctx)(request))();
+              var alive = function() {
+                if (started) {
+                  var text = readText(pidPath(ctx)(request))();
+                  return pidAlive(readPid(text))();
+                }
+                return true;
+              }();
+              var there = pathExists(receiptPath2(ctx)(request))();
+              if (there) {
+                return settle();
+              }
+              var lost = started && (!alive && tries >= 4) || !started && tries >= 40;
+              if (lost) {
+                hold(request + " is reserved and its child left no receipt: whether it ran is not known")();
+                return {
+                  code: 6,
+                  launches: 0,
+                  kind: "held",
+                  said: ["the reservation of " + (request + (" stays open; reconcile it (task reconcile --request " + (request + ")")))]
+                };
+              }
+              sleepMs(pollMs)();
+              return loop(seen$prime)(tries + 1 | 0)();
+            };
           };
-        }
-        sleepMs(pollMs)();
-        return loop(tries + 1 | 0)();
+        };
+        return loop(unseen)(0);
       };
     };
-    return loop(0);
+  };
+};
+var waitAndSettle = function(ctx) {
+  return function(request) {
+    return waitWith(Nothing.value)(0)(ctx)(request);
   };
 };
 var childCommand = function(ctx) {
   return function(request) {
     return function(command) {
-      return append18([ctx.script, "child", "--receipt", receiptPath2(ctx)(request), "--log", logPath2(ctx)(request), "--usage", usagePath(ctx)(request), "--pid", pidPath(ctx)(request), "--"])(command);
+      return append110([ctx.script, "child", "--receipt", receiptPath2(ctx)(request), "--log", logPath2(ctx)(request), "--usage", usagePath(ctx)(request), "--pid", pidPath(ctx)(request), "--"])(command);
     };
   };
 };
@@ -11500,37 +12551,37 @@ var built = function(ctx) {
     return function(t) {
       return function(decision) {
         var said = function(text) {
-          var $155 = text === "";
-          if ($155) {
+          var $157 = text === "";
+          if ($157) {
             return "(not given)";
           }
           return text;
         };
         if (decision instanceof Allow) {
           return stamp(ctx)(r)({
-            at: blank.at,
-            cached: blank.cached,
-            credits: blank.credits,
-            costSource: blank.costSource,
-            exitCode: blank.exitCode,
-            rule: blank.rule,
-            reason: blank.reason,
-            by: blank.by,
-            used: blank.used,
-            counted: blank.counted,
-            how: blank.how,
-            resource: blank.resource,
-            workspace: blank.workspace,
-            run: blank.run,
-            stage: blank.stage,
-            attempt: blank.attempt,
+            at: blank2.at,
+            cached: blank2.cached,
+            credits: blank2.credits,
+            costSource: blank2.costSource,
+            exitCode: blank2.exitCode,
+            rule: blank2.rule,
+            reason: blank2.reason,
+            by: blank2.by,
+            used: blank2.used,
+            counted: blank2.counted,
+            how: blank2.how,
+            resource: blank2.resource,
+            workspace: blank2.workspace,
+            run: blank2.run,
+            stage: blank2.stage,
+            attempt: blank2.attempt,
             seq: t.seqOf + 1 | 0,
             kind: "reserved",
             request: r.id,
             rkind: r.kind,
             question: function() {
-              var $157 = r.kind === "tool";
-              if ($157) {
+              var $159 = r.kind === "tool";
+              if ($159) {
                 return r.checked;
               }
               return normalize(r.question);
@@ -11542,8 +12593,8 @@ var built = function(ctx) {
             timeMs: decision.value1,
             tokens: decision.value2,
             note: function() {
-              var $158 = r.kind === "tool" && r.newTool;
-              if ($158) {
+              var $160 = r.kind === "tool" && r.newTool;
+              if ($160) {
                 return "new-tool";
               }
               return r.note;
@@ -11552,28 +12603,28 @@ var built = function(ctx) {
         }
         if (decision instanceof Deny) {
           return {
-            at: blank.at,
-            question: blank.question,
-            role: blank.role,
-            provider: blank.provider,
-            model: blank.model,
-            calls: blank.calls,
-            timeMs: blank.timeMs,
-            tokens: blank.tokens,
-            cached: blank.cached,
-            credits: blank.credits,
-            costSource: blank.costSource,
-            exitCode: blank.exitCode,
-            by: blank.by,
-            note: blank.note,
-            used: blank.used,
-            counted: blank.counted,
-            how: blank.how,
-            resource: blank.resource,
-            workspace: blank.workspace,
-            run: blank.run,
-            stage: blank.stage,
-            attempt: blank.attempt,
+            at: blank2.at,
+            question: blank2.question,
+            role: blank2.role,
+            provider: blank2.provider,
+            model: blank2.model,
+            calls: blank2.calls,
+            timeMs: blank2.timeMs,
+            tokens: blank2.tokens,
+            cached: blank2.cached,
+            credits: blank2.credits,
+            costSource: blank2.costSource,
+            exitCode: blank2.exitCode,
+            by: blank2.by,
+            note: blank2.note,
+            used: blank2.used,
+            counted: blank2.counted,
+            how: blank2.how,
+            resource: blank2.resource,
+            workspace: blank2.workspace,
+            run: blank2.run,
+            stage: blank2.stage,
+            attempt: blank2.attempt,
             seq: t.seqOf + 1 | 0,
             kind: "denied",
             request: r.id,
@@ -11584,26 +12635,26 @@ var built = function(ctx) {
         }
         if (decision instanceof Hold2) {
           return {
-            at: blank.at,
-            role: blank.role,
-            provider: blank.provider,
-            model: blank.model,
-            calls: blank.calls,
-            timeMs: blank.timeMs,
-            tokens: blank.tokens,
-            cached: blank.cached,
-            credits: blank.credits,
-            costSource: blank.costSource,
-            exitCode: blank.exitCode,
-            by: blank.by,
-            used: blank.used,
-            counted: blank.counted,
-            how: blank.how,
-            resource: blank.resource,
-            workspace: blank.workspace,
-            run: blank.run,
-            stage: blank.stage,
-            attempt: blank.attempt,
+            at: blank2.at,
+            role: blank2.role,
+            provider: blank2.provider,
+            model: blank2.model,
+            calls: blank2.calls,
+            timeMs: blank2.timeMs,
+            tokens: blank2.tokens,
+            cached: blank2.cached,
+            credits: blank2.credits,
+            costSource: blank2.costSource,
+            exitCode: blank2.exitCode,
+            by: blank2.by,
+            used: blank2.used,
+            counted: blank2.counted,
+            how: blank2.how,
+            resource: blank2.resource,
+            workspace: blank2.workspace,
+            run: blank2.run,
+            stage: blank2.stage,
+            attempt: blank2.attempt,
             seq: t.seqOf + 1 | 0,
             kind: "held",
             request: r.id,
@@ -11611,8 +12662,8 @@ var built = function(ctx) {
             rule: decision.value0,
             reason: decision.value1,
             question: function() {
-              var $165 = r.kind === "tool";
-              if ($165) {
+              var $167 = r.kind === "tool";
+              if ($167) {
                 return r.checked;
               }
               return normalize(r.question);
@@ -11620,7 +12671,7 @@ var built = function(ctx) {
             note: "findings: " + (said(r.findings) + ("; remaining question: " + (said(r.remaining) + ("; proposed extension: " + said(r.proposal)))))
           };
         }
-        throw new Error("Failed pattern match at ADW.Task.Run (line 484, column 26 - line 497, column 146): " + [decision.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Task.Run (line 499, column 26 - line 512, column 146): " + [decision.constructor.name]);
       };
     };
   };
@@ -11629,7 +12680,7 @@ var decideAndRecord = function(ctx) {
   return function(tries) {
     return function(request) {
       if (tries <= 0) {
-        return pure11(new Left("the ledger changed under this worker sixteen times; ask once more"));
+        return pure14(new Left("the ledger changed under this worker sixteen times; ask once more"));
       }
       if (otherwise) {
         return function __do() {
@@ -11678,7 +12729,7 @@ var decideAndRecord = function(ctx) {
             }();
             var v1 = foldFrom(tE.value0)([l]);
             if (v1 instanceof Left) {
-              error6("adw-task: a record was not written: " + v1.value0)();
+              error7("adw-task: a record was not written: " + v1.value0)();
               return new Left(v1.value0);
             }
             if (v1 instanceof Right) {
@@ -11691,12 +12742,12 @@ var decideAndRecord = function(ctx) {
               }
               return decideAndRecord(ctx)(tries - 1 | 0)(request)();
             }
-            throw new Error("Failed pattern match at ADW.Task.Run (line 525, column 13 - line 532, column 61): " + [v1.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Task.Run (line 540, column 13 - line 547, column 61): " + [v1.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 517, column 7 - line 532, column 61): " + [tE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 532, column 7 - line 547, column 61): " + [tE.constructor.name]);
         };
       }
-      throw new Error("Failed pattern match at ADW.Task.Run (line 512, column 1 - line 512, column 114): " + [ctx.constructor.name, tries.constructor.name, request.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Task.Run (line 527, column 1 - line 527, column 114): " + [ctx.constructor.name, tries.constructor.name, request.constructor.name]);
     };
   };
 };
@@ -11719,7 +12770,7 @@ var reserve2 = function(ctx) {
                 if (takenE.value0.dir instanceof Nothing) {
                   return false;
                 }
-                throw new Error("Failed pattern match at ADW.Task.Run (line 409, column 16 - line 411, column 34): " + [takenE.value0.dir.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Task.Run (line 410, column 16 - line 412, column 34): " + [takenE.value0.dir.constructor.name]);
               })();
               return out;
             };
@@ -11734,25 +12785,40 @@ var reserve2 = function(ctx) {
             if (rE.value0.value0.line.kind === "reserved") {
               var warned = warnAll(ctx)(warningsAfter(rE.value0.value0.task))();
               var cwd = function() {
-                var $190 = ctx.childCwd === "";
-                if ($190) {
+                var $192 = ctx.childCwd === "";
+                if ($192) {
                   return thisCwd();
                 }
                 return ctx.childCwd;
               }();
               var pid = spawnDetached(ctx.exec)(childCommand(ctx)(request.id)(command))(cwd)();
-              var out = waitAndSettle(ctx)(request.id)();
+              var spawnedAt = nowMs();
+              var live = function() {
+                if (ctx.run !== "" && (rE.value0.value0.line.rkind === "delegate" && takenE.value0.request.attempt > 0)) {
+                  return new Just({
+                    request: request.id,
+                    wrapper: pid,
+                    report: attemptDir(stageDir(ctx.agents)(ctx.workspace)(ctx.run)(takenE.value0.request.stage))(takenE.value0.request.attempt) + "/private/report.json",
+                    journal: runDir(ctx.agents)(ctx.workspace)(ctx.run) + "/live.jsonl"
+                  });
+                }
+                if (otherwise) {
+                  return Nothing.value;
+                }
+                throw new Error("Failed pattern match at ADW.Task.Run (line 432, column 15 - line 440, column 38): " + []);
+              }();
+              var out = waitWith(live)(spawnedAt)(ctx)(request.id)();
               return {
                 code: out.code,
                 kind: out.kind,
                 launches: 1,
-                said: append18(["reserved as record " + (show15(rE.value0.value0.line.seq) + (" (" + (show15(rE.value0.value0.line.calls) + (" call, " + (show15(rE.value0.value0.line.timeMs) + (" ms" + (function() {
-                  var $191 = rE.value0.value0.line.tokens === unknownTokens;
-                  if ($191) {
+                said: append110(["reserved as record " + (show16(rE.value0.value0.line.seq) + (" (" + (show16(rE.value0.value0.line.calls) + (" call, " + (show16(rE.value0.value0.line.timeMs) + (" ms" + (function() {
+                  var $193 = rE.value0.value0.line.tokens === unknownTokens;
+                  if ($193) {
                     return "";
                   }
-                  return ", " + (show15(rE.value0.value0.line.tokens) + " tokens");
-                }() + ("), then started: the child is pid " + show15(pid)))))))))])(append18(warned)(out.said))
+                  return ", " + (show16(rE.value0.value0.line.tokens) + " tokens");
+                }() + ("), then started: the child is pid " + show16(pid)))))))))])(append110(warned)(out.said))
               };
             }
             if (rE.value0.value0.line.kind === "denied") {
@@ -11773,9 +12839,9 @@ var reserve2 = function(ctx) {
             }
             return notTaken(internal2("a record of another kind was written: " + rE.value0.value0.line.kind))();
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 413, column 7 - line 437, column 91): " + [rE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 414, column 7 - line 452, column 91): " + [rE.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.Task.Run (line 402, column 3 - line 437, column 91): " + [takenE.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Task.Run (line 403, column 3 - line 452, column 91): " + [takenE.constructor.name]);
       };
     };
   };
@@ -11785,8 +12851,8 @@ var ask = function(ctx) {
     return function(command) {
       return function __do() {
         var known = knownRequest(ctx)(request.id)();
-        var $199 = length(command) === 0 && !known;
-        if ($199) {
+        var $201 = length(command) === 0 && !known;
+        if ($201) {
           return refused2(2)("no command after `--`");
         }
         var tE = readLedger(ctx)();
@@ -11812,17 +12878,17 @@ var dispatchIn = function(ctx) {
     return function(shadow) {
       return function(command) {
         var tokensSaid = function(tokens) {
-          var $205 = tokens === unknownTokens;
-          if ($205) {
+          var $207 = tokens === unknownTokens;
+          if ($207) {
             return "";
           }
-          return " and " + (show15(tokens) + " tokens");
+          return " and " + (show16(tokens) + " tokens");
         };
         var shadowSaid = function(v) {
           if (v instanceof Allow) {
-            return "ALLOWED: it would reserve " + (show15(v.value1) + (" ms" + (tokensSaid(v.value2) + function() {
-              var $207 = length(v.value3) === 0;
-              if ($207) {
+            return "ALLOWED: it would reserve " + (show16(v.value1) + (" ms" + (tokensSaid(v.value2) + function() {
+              var $209 = length(v.value3) === 0;
+              if ($209) {
                 return "";
               }
               return "; it would warn: 80 per cent of the " + (joinWith(", ")(v.value3) + " allowance");
@@ -11834,7 +12900,7 @@ var dispatchIn = function(ctx) {
           if (v instanceof Hold2) {
             return "HELD (" + (v.value0 + ("): " + v.value1));
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 360, column 3 - line 362, column 129): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 361, column 3 - line 363, column 129): " + [v.constructor.name]);
         };
         var shadowOf = function(t) {
           var d = decide(t)(request);
@@ -11850,7 +12916,7 @@ var dispatchIn = function(ctx) {
               if (v instanceof Nothing) {
                 return "the ledger does not know this request";
               }
-              throw new Error("Failed pattern match at ADW.Task.Run (line 353, column 13 - line 355, column 65): " + [v.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Task.Run (line 354, column 13 - line 356, column 65): " + [v.constructor.name]);
             }(), "nothing was written and nothing was started"]
           };
         };
@@ -11867,15 +12933,15 @@ var dispatchIn = function(ctx) {
             if (v instanceof Just && v.value0.state === "settled") {
               return {
                 code: function() {
-                  var $222 = v.value0.exitCode === 0;
-                  if ($222) {
+                  var $224 = v.value0.exitCode === 0;
+                  if ($224) {
                     return 0;
                   }
                   return 1;
                 }(),
                 launches: 0,
                 kind: "settled-before",
-                said: ["the request `" + (request.id + ("` was settled already (exit code " + (show15(v.value0.exitCode) + "): a retry launches nothing")))]
+                said: ["the request `" + (request.id + ("` was settled already (exit code " + (show16(v.value0.exitCode) + "): a retry launches nothing")))]
               };
             }
             if (v instanceof Just && v.value0.state === "open") {
@@ -11884,12 +12950,12 @@ var dispatchIn = function(ctx) {
                 code: out.code,
                 kind: out.kind,
                 launches: out.launches,
-                said: append18(["the request `" + (request.id + ("` was reserved already (" + (show15(v.value0.timeMs) + " ms): nothing is launched again")))])(out.said)
+                said: append110(["the request `" + (request.id + ("` was reserved already (" + (show16(v.value0.timeMs) + " ms): nothing is launched again")))])(out.said)
               };
             }
             return ask(ctx)(request)(command)();
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 325, column 3 - line 342, column 37): " + [tE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 326, column 3 - line 343, column 37): " + [tE.constructor.name]);
         };
       };
     };
@@ -11910,7 +12976,7 @@ var dispatch = function(ctx) {
           if (endedE instanceof Right && !endedE.value0) {
             return dispatchIn(ctx)(request)(shadow)(command)();
           }
-          throw new Error("Failed pattern match at ADW.Task.Run (line 311, column 3 - line 320, column 57): " + [endedE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Task.Run (line 312, column 3 - line 321, column 57): " + [endedE.constructor.name]);
         };
       };
     };
@@ -11921,23 +12987,23 @@ var dispatch = function(ctx) {
 var toCharCode2 = /* @__PURE__ */ fromEnum(boundedEnumChar);
 
 // output/ADW.Ledger/index.js
-var elem15 = /* @__PURE__ */ elem2(eqString);
-var show17 = /* @__PURE__ */ show(showInt);
-var append19 = /* @__PURE__ */ append(semigroupArray);
-var bind10 = /* @__PURE__ */ bind(bindEither);
-var bind110 = /* @__PURE__ */ bind(bindMaybe);
-var traverse10 = /* @__PURE__ */ traverse(traversableArray);
-var traverse12 = /* @__PURE__ */ traverse10(applicativeEither);
-var pure14 = /* @__PURE__ */ pure(applicativeEither);
+var elem16 = /* @__PURE__ */ elem2(eqString);
+var show18 = /* @__PURE__ */ show(showInt);
+var append111 = /* @__PURE__ */ append(semigroupArray);
+var bind11 = /* @__PURE__ */ bind(bindEither);
+var bind111 = /* @__PURE__ */ bind(bindMaybe);
+var traverse11 = /* @__PURE__ */ traverse(traversableArray);
+var traverse12 = /* @__PURE__ */ traverse11(applicativeEither);
+var pure16 = /* @__PURE__ */ pure(applicativeEither);
 var identity10 = /* @__PURE__ */ identity(categoryFn);
 var not2 = /* @__PURE__ */ not(heytingAlgebraBoolean);
-var pure15 = /* @__PURE__ */ pure(applicativeEffect);
+var pure17 = /* @__PURE__ */ pure(applicativeEffect);
 var lmap4 = /* @__PURE__ */ lmap(bifunctorEither);
-var map26 = /* @__PURE__ */ map(functorArray);
+var map28 = /* @__PURE__ */ map(functorArray);
 var map112 = /* @__PURE__ */ map(functorEffect);
-var map27 = /* @__PURE__ */ map(functorEither);
+var map29 = /* @__PURE__ */ map(functorEither);
 var sequence5 = /* @__PURE__ */ sequence(traversableArray)(applicativeEither);
-var traverse23 = /* @__PURE__ */ traverse10(applicativeEffect);
+var traverse23 = /* @__PURE__ */ traverse11(applicativeEffect);
 var sum2 = /* @__PURE__ */ sum(foldableArray);
 var sum1 = /* @__PURE__ */ sum2(semiringNumber);
 var notElem3 = /* @__PURE__ */ notElem2(eqString);
@@ -11957,7 +13023,7 @@ var runFileOf = function(ledgerDir) {
 var ruleName = function(text) {
   var allowed = split("")("abcdefghijklmnopqrstuvwxyz0123456789-");
   var $66 = length3(text) >= 1 && (length3(text) <= 48 && all2(function(c) {
-    return elem15(c)(allowed);
+    return elem16(c)(allowed);
   })(split("")(text)));
   if ($66) {
     return text;
@@ -11974,7 +13040,7 @@ var unitOf = function(w) {
       return "adw-" + (w.id + ("-" + (run.id + ("/" + function() {
         var $68 = l.stage === "";
         if ($68) {
-          return "record-" + show17(l.seq);
+          return "record-" + show18(l.seq);
         }
         return ruleName(l.stage) + ("/" + attemptName(l.attempt));
       }()))));
@@ -12068,9 +13134,9 @@ var reservedOf = function(records) {
   };
 };
 var requestOf = function(l) {
-  return append19([{
+  return append111([{
     k: "request",
-    v: jStr("record-" + show17(l.seq))
+    v: jStr("record-" + show18(l.seq))
   }, {
     k: "kind",
     v: jStr(ruleName(l.rkind))
@@ -12108,20 +13174,20 @@ var requestOf = function(l) {
 };
 var releaseLock = removeFile;
 var recordOf = function(text) {
-  return bind10(bind10(parse(text))(decObj("not a JSON object")))(function(o) {
-    return bind10(decStr("event")(o))(function(event) {
-      return bind10(decStr("ts")(o))(function() {
-        return bind10(bind10(note("no `adw` object: not a record of an ADW ledger")(lookup("adw")(o)))(function(j) {
-          return bind10(parse(compact(j)))(decObj("adw"));
+  return bind11(bind11(parse(text))(decObj("not a JSON object")))(function(o) {
+    return bind11(decStr("event")(o))(function(event) {
+      return bind11(decStr("ts")(o))(function() {
+        return bind11(bind11(note("no `adw` object: not a record of an ADW ledger")(lookup("adw")(o)))(function(j) {
+          return bind11(parse(compact(j)))(decObj("adw"));
         }))(function(a) {
-          return bind10(decStr("key")(a))(function(key) {
-            return bind10(decStr("workspace")(a))(function(workspace) {
-              return bind10(decStr("run")(a))(function(run) {
-                return bind10(note("`documents` is not an array")(bind110(lookup("documents")(a))(toArray)))(function(documents) {
-                  return bind10(traverse12(function(j) {
-                    return bind10(bind10(parse(compact(j)))(decObj("a document")))(decStr("path"));
+          return bind11(decStr("key")(a))(function(key) {
+            return bind11(decStr("workspace")(a))(function(workspace) {
+              return bind11(decStr("run")(a))(function(run) {
+                return bind11(note("`documents` is not an array")(bind111(lookup("documents")(a))(toArray)))(function(documents) {
+                  return bind11(traverse12(function(j) {
+                    return bind11(bind11(parse(compact(j)))(decObj("a document")))(decStr("path"));
                   })(documents))(function(paths) {
-                    return pure14({
+                    return pure16({
                       key,
                       event,
                       workspace,
@@ -12165,7 +13231,7 @@ var readRecords = function(file) {
           return [];
         }
         if (v instanceof Just) {
-          return append19([{
+          return append111([{
             n,
             text: v.value0.head
           }])(go(n + 1 | 0)(v.value0.tail));
@@ -12190,7 +13256,7 @@ var readRecords = function(file) {
     var text = readText(file)();
     return traverse12(function(at) {
       return lmap4(function(why) {
-        return file + (":" + (show17(at.n) + (": " + why)));
+        return file + (":" + (show18(at.n) + (": " + why)));
       })(recordOf(at.text));
     })(numbered(linesOf(text)));
   };
@@ -12198,19 +13264,19 @@ var readRecords = function(file) {
 var linksFields = function(links) {
   return [{
     k: "parents",
-    v: jArr(map26(jStr)(links.parents))
+    v: jArr(map28(jStr)(links.parents))
   }, {
     k: "children",
-    v: jArr(map26(jStr)(links.children))
+    v: jArr(map28(jStr)(links.children))
   }, {
     k: "related",
-    v: jArr(map26(jStr)(links.related))
+    v: jArr(map28(jStr)(links.related))
   }, {
     k: "issues",
-    v: jArr(map26(jStr)(links.issues))
+    v: jArr(map28(jStr)(links.issues))
   }, {
     k: "documents",
-    v: jArr(map26(function(d) {
+    v: jArr(map28(function(d) {
       return enc([{
         k: "path",
         v: jStr(d.path)
@@ -12248,7 +13314,7 @@ var isLedgerFile = function(name) {
 };
 var recordsOf = function(ledgerDir) {
   var ofFile = function(name) {
-    return map112(map27(function(records) {
+    return map112(map29(function(records) {
       return {
         file: ledgerDir + ("/" + name),
         records
@@ -12271,7 +13337,7 @@ var fingerprint = function(text) {
       return (h * 131 | 0) + c | 0;
     };
   };
-  return show17(foldl2(step)(5381)(map26(toCharCode2)(toCharArray(text))));
+  return show18(foldl2(step)(5381)(map28(toCharCode2)(toCharArray(text))));
 };
 var linksKey = function(links) {
   return "links-" + fingerprint(compact(enc(linksFields(links))));
@@ -12313,32 +13379,32 @@ var endedRecord = function(run) {
           }
           if (v instanceof Nothing) {
             return {
-              at: blank.at,
-              attempt: blank.attempt,
-              by: blank.by,
-              cached: blank.cached,
-              calls: blank.calls,
-              costSource: blank.costSource,
-              counted: blank.counted,
-              exitCode: blank.exitCode,
-              how: blank.how,
-              kind: blank.kind,
-              model: blank.model,
-              note: blank.note,
-              provider: blank.provider,
-              question: blank.question,
-              reason: blank.reason,
-              request: blank.request,
-              resource: blank.resource,
-              rkind: blank.rkind,
-              role: blank.role,
-              rule: blank.rule,
-              run: blank.run,
-              seq: blank.seq,
-              stage: blank.stage,
-              timeMs: blank.timeMs,
-              used: blank.used,
-              workspace: blank.workspace,
+              at: blank2.at,
+              attempt: blank2.attempt,
+              by: blank2.by,
+              cached: blank2.cached,
+              calls: blank2.calls,
+              costSource: blank2.costSource,
+              counted: blank2.counted,
+              exitCode: blank2.exitCode,
+              how: blank2.how,
+              kind: blank2.kind,
+              model: blank2.model,
+              note: blank2.note,
+              provider: blank2.provider,
+              question: blank2.question,
+              reason: blank2.reason,
+              request: blank2.request,
+              resource: blank2.resource,
+              rkind: blank2.rkind,
+              role: blank2.role,
+              rule: blank2.rule,
+              run: blank2.run,
+              seq: blank2.seq,
+              stage: blank2.stage,
+              timeMs: blank2.timeMs,
+              used: blank2.used,
+              workspace: blank2.workspace,
               tokens: unknownTokens,
               credits: unknownCredits
             };
@@ -12350,13 +13416,13 @@ var endedRecord = function(run) {
             return (h.kind === "held" || h.kind === "denied") && h.request === l.request;
           })(records)) > 0;
         })(reserved);
-        var allUsages = map26(function(l) {
+        var allUsages = map28(function(l) {
           return lastOf(l.request);
         })(reserved);
         var accepted = filter(function(l) {
           return usedOf(l.request);
         })(reserved);
-        return bind10(function() {
+        return bind11(function() {
           var $96 = length(filter(function(l) {
             return l.kind === "run-ended";
           })(records)) === 0;
@@ -12365,13 +13431,13 @@ var endedRecord = function(run) {
           }
           return new Left("the run " + (run.id + " was ended already: its record of the end stands, and nothing was written"));
         }())(function() {
-          return bind10(function() {
+          return bind11(function() {
             var $97 = length(open) === 0;
             if ($97) {
               return new Right(unit);
             }
-            return new Left("the run " + (run.id + (" does not end: " + (show17(length(open)) + (" reservation(s) of it are still open (records " + (joinWith(", ")(map26(function(l) {
-              return show17(l.seq);
+            return new Left("the run " + (run.id + (" does not end: " + (show18(length(open)) + (" reservation(s) of it are still open (records " + (joinWith(", ")(map28(function(l) {
+              return show18(l.seq);
             })(open)) + "). Their outcome is not known: reconcile them first (`task reconcile`)."))))));
           }())(function() {
             var tokensKnown = length(reserved) > 0 && all2(function(l) {
@@ -12380,32 +13446,32 @@ var endedRecord = function(run) {
             var creditsKnown = length(reserved) > 0 && all2(function(l) {
               return l.credits !== unknownCredits;
             })(allUsages);
-            return pure14({
-              at: blank.at,
-              attempt: blank.attempt,
-              cached: blank.cached,
-              calls: blank.calls,
-              costSource: blank.costSource,
-              counted: blank.counted,
-              credits: blank.credits,
-              exitCode: blank.exitCode,
-              how: blank.how,
-              model: blank.model,
-              provider: blank.provider,
-              question: blank.question,
-              reason: blank.reason,
-              request: blank.request,
-              resource: blank.resource,
-              rkind: blank.rkind,
-              role: blank.role,
-              rule: blank.rule,
-              run: blank.run,
-              seq: blank.seq,
-              stage: blank.stage,
-              timeMs: blank.timeMs,
-              tokens: blank.tokens,
-              used: blank.used,
-              workspace: blank.workspace,
+            return pure16({
+              at: blank2.at,
+              attempt: blank2.attempt,
+              cached: blank2.cached,
+              calls: blank2.calls,
+              costSource: blank2.costSource,
+              counted: blank2.counted,
+              credits: blank2.credits,
+              exitCode: blank2.exitCode,
+              how: blank2.how,
+              model: blank2.model,
+              provider: blank2.provider,
+              question: blank2.question,
+              reason: blank2.reason,
+              request: blank2.request,
+              resource: blank2.resource,
+              rkind: blank2.rkind,
+              role: blank2.role,
+              rule: blank2.rule,
+              run: blank2.run,
+              seq: blank2.seq,
+              stage: blank2.stage,
+              timeMs: blank2.timeMs,
+              tokens: blank2.tokens,
+              used: blank2.used,
+              workspace: blank2.workspace,
               kind: "run-ended",
               by,
               note: compact(enc([{
@@ -12427,7 +13493,7 @@ var endedRecord = function(run) {
                 k: "tokens",
                 v: function() {
                   if (tokensKnown) {
-                    return jNum(sum1(map26(function(l) {
+                    return jNum(sum1(map28(function(l) {
                       return toNumber2(l.tokens);
                     })(allUsages)));
                   }
@@ -12437,7 +13503,7 @@ var endedRecord = function(run) {
                 k: "credits",
                 v: function() {
                   if (creditsKnown) {
-                    return jNum(sum1(map26(function(v1) {
+                    return jNum(sum1(map28(function(v1) {
                       return v1.credits;
                     })(allUsages)));
                   }
@@ -12461,7 +13527,7 @@ var isIssueNumber = function(text) {
     return text;
   }();
   return length3(body) > 0 && all2(function(c) {
-    return elem15(c)(digits);
+    return elem16(c)(digits);
   })(split("")(body));
 };
 var linksOf = function(w) {
@@ -12471,7 +13537,7 @@ var linksOf = function(w) {
       children: filter(isWorkspaceId)(r.children),
       related: filter(isWorkspaceId)(r.related),
       issues: filter(isIssueNumber)(w.issues),
-      documents: map26(function(a) {
+      documents: map28(function(a) {
         return {
           path: a.path,
           origin: a.origin
@@ -12482,7 +13548,7 @@ var linksOf = function(w) {
 };
 var readPidOf = function(holder) {
   var v = fromString2(takeWhile2(function(c) {
-    return elem15(singleton5(c))(digits);
+    return elem16(singleton5(c))(digits);
   })(holder));
   if (v instanceof Just) {
     return v.value0;
@@ -12509,7 +13575,7 @@ var takeLock = function(lockPath) {
   var takeover = function __do() {
     var pid = thisPid();
     var guardPath = lockPath + ".takeover";
-    var made = createExclusive(guardPath)(show17(pid))();
+    var made = createExclusive(guardPath)(show18(pid))();
     var $107 = !made;
     if ($107) {
       var holderE = readTheLock(guardPath)();
@@ -12527,12 +13593,12 @@ var takeLock = function(lockPath) {
   };
   var take = function(tries) {
     if (tries <= 0) {
-      return pure15(false);
+      return pure17(false);
     }
     if (otherwise) {
       return function __do() {
         var pid = thisPid();
-        var made = createExclusive(lockPath)(show17(pid))();
+        var made = createExclusive(lockPath)(show18(pid))();
         if (made) {
           return true;
         }
@@ -12585,7 +13651,7 @@ var appendIn = function(file) {
         return new Left(read.value0);
       }
       if (read instanceof Right) {
-        var $124 = elem15(entry.key)(map26(function(v) {
+        var $124 = elem16(entry.key)(map28(function(v) {
           return v.key;
         })(read.value0));
         if ($124) {
@@ -12604,7 +13670,7 @@ var adwOf = function(key) {
     return function(run) {
       return function(links) {
         return function(more) {
-          return enc(append19([{
+          return enc(append111([{
             k: "key",
             v: jStr(key)
           }, {
@@ -12613,7 +13679,7 @@ var adwOf = function(key) {
           }, {
             k: "run",
             v: jStr(run)
-          }])(append19(more)(linksFields(links))));
+          }])(append111(more)(linksFields(links))));
         };
       };
     };
@@ -12623,27 +13689,27 @@ var endedOf = function(w) {
   return function(run) {
     return function(links) {
       return function(l) {
-        var v = bind10(parse(l.note))(decObj("the summary of the end"));
+        var v = bind11(parse(l.note))(decObj("the summary of the end"));
         if (v instanceof Left) {
-          return new Left("record " + (show17(l.seq) + (" of the run " + (run.id + (" (run-ended): its summary cannot be read: " + "nothing was written to the ledger of agents")))));
+          return new Left("record " + (show18(l.seq) + (" of the run " + (run.id + (" (run-ended): its summary cannot be read: " + "nothing was written to the ledger of agents")))));
         }
         if (v instanceof Right) {
-          return bind10(decInt("accepted")(v.value0))(function(accepted) {
-            return bind10(decInt("blocked")(v.value0))(function(blocked) {
-              return bind10(function() {
+          return bind11(decInt("accepted")(v.value0))(function(accepted) {
+            return bind11(decInt("blocked")(v.value0))(function(blocked) {
+              return bind11(function() {
                 var v1 = lookup("unclassified")(v.value0);
                 if (v1 instanceof Nothing) {
                   return new Right(Nothing.value);
                 }
                 if (v1 instanceof Just) {
-                  return map27(Just.create)(decInt("unclassified")(v.value0));
+                  return map29(Just.create)(decInt("unclassified")(v.value0));
                 }
                 throw new Error("Failed pattern match at ADW.Ledger (line 333, column 21 - line 335, column 49): " + [v1.constructor.name]);
               }())(function(unclassified) {
-                return bind10(decInt("calls")(v.value0))(function(calls) {
-                  return bind10(decNum("wallMinutes")(v.value0))(function(wall) {
-                    return bind10(decNum("tokens")(v.value0))(function(tokens) {
-                      return bind10(decNum("credits")(v.value0))(function(credits) {
+                return bind11(decInt("calls")(v.value0))(function(calls) {
+                  return bind11(decNum("wallMinutes")(v.value0))(function(wall) {
+                    return bind11(decNum("tokens")(v.value0))(function(tokens) {
+                      return bind11(decNum("credits")(v.value0))(function(credits) {
                         var unclassifiedField = function() {
                           if (unclassified instanceof Just) {
                             return [{
@@ -12663,7 +13729,7 @@ var endedOf = function(w) {
                           }
                           return jNum(n);
                         };
-                        var fields = append19([{
+                        var fields = append111([{
                           k: "event",
                           v: jStr("run-end")
                         }, {
@@ -12675,7 +13741,7 @@ var endedOf = function(w) {
                         }, {
                           k: "units-blocked",
                           v: jInt(blocked)
-                        }])(append19(unclassifiedField)([{
+                        }])(append111(unclassifiedField)([{
                           k: "totals",
                           v: enc([{
                             k: "calls",
@@ -12698,7 +13764,7 @@ var endedOf = function(w) {
                           }])
                         }, {
                           k: "adw",
-                          v: adwOf("record-" + show17(l.seq))(w.id)(run.id)(links)([{
+                          v: adwOf("record-" + show18(l.seq))(w.id)(run.id)(links)([{
                             k: "result",
                             v: jStr("ended")
                           }, {
@@ -12706,8 +13772,8 @@ var endedOf = function(w) {
                             v: jStr(ruleName(l.by))
                           }])
                         }]));
-                        return pure14(new Just({
-                          key: "record-" + show17(l.seq),
+                        return pure16(new Just({
+                          key: "record-" + show18(l.seq),
                           line: compact(enc(fields))
                         }));
                       });
@@ -12730,7 +13796,7 @@ var escalationOf = function(w) {
         return function(l) {
           return function(result) {
             return {
-              key: "record-" + show17(l.seq),
+              key: "record-" + show18(l.seq),
               line: compact(enc([{
                 k: "event",
                 v: jStr("escalation")
@@ -12751,7 +13817,7 @@ var escalationOf = function(w) {
                 }() + ruleName(l.rule))
               }, {
                 k: "adw",
-                v: adwOf("record-" + show17(l.seq))(w.id)(run.id)(links)(append19(requestOf(reserved))([{
+                v: adwOf("record-" + show18(l.seq))(w.id)(run.id)(links)(append111(requestOf(reserved))([{
                   k: "rule",
                   v: jStr(ruleName(l.rule))
                 }, {
@@ -12834,7 +13900,7 @@ var telemetryOf = function(w) {
                 return "failed";
               };
               return {
-                key: "record-" + show17(l.seq),
+                key: "record-" + show18(l.seq),
                 line: compact(enc([{
                   k: "event",
                   v: jStr("telemetry")
@@ -12861,7 +13927,7 @@ var telemetryOf = function(w) {
                   v: jStr(source)
                 }, {
                   k: "adw",
-                  v: adwOf("record-" + show17(l.seq))(w.id)(run.id)(links)(append19(requestOf(reserved))(append19(usageOf2(l))([{
+                  v: adwOf("record-" + show18(l.seq))(w.id)(run.id)(links)(append111(requestOf(reserved))(append111(usageOf2(l))([{
                     k: "result",
                     v: jStr(resultOf(l))
                   }])))
@@ -12881,8 +13947,8 @@ var entryFor = function(w) {
         return function(records) {
           return function(l) {
             if (l.kind === "task-opened") {
-              return pure14(new Just({
-                key: "record-" + show17(l.seq),
+              return pure16(new Just({
+                key: "record-" + show18(l.seq),
                 line: compact(enc([{
                   k: "event",
                   v: jStr("run-start")
@@ -12894,7 +13960,7 @@ var entryFor = function(w) {
                   v: jStr("adw-" + (w.id + ("-" + run.id)))
                 }, {
                   k: "goal",
-                  v: jStr("workspace " + (w.id + (", run " + (run.id + (" (number " + (show17(run.sequence) + "), of the PureScript ADW"))))))
+                  v: jStr("workspace " + (w.id + (", run " + (run.id + (" (number " + (show18(run.sequence) + "), of the PureScript ADW"))))))
                 }, {
                   k: "model",
                   v: jStr("not known yet: no job of a model has answered in this run")
@@ -12903,7 +13969,7 @@ var entryFor = function(w) {
                   v: jStr("ADW-ID: " + w.id)
                 }, {
                   k: "adw",
-                  v: adwOf("record-" + show17(l.seq))(w.id)(run.id)(links)([{
+                  v: adwOf("record-" + show18(l.seq))(w.id)(run.id)(links)([{
                     k: "result",
                     v: jStr("opened")
                   }])
@@ -12911,8 +13977,8 @@ var entryFor = function(w) {
               }));
             }
             if (l.kind === "reserved") {
-              return pure14(new Just({
-                key: "record-" + show17(l.seq),
+              return pure16(new Just({
+                key: "record-" + show18(l.seq),
                 line: compact(enc([{
                   k: "event",
                   v: jStr("unit-start")
@@ -12924,7 +13990,7 @@ var entryFor = function(w) {
                   v: jStr(unitOf(w)(run)(l))
                 }, {
                   k: "adw",
-                  v: adwOf("record-" + show17(l.seq))(w.id)(run.id)(links)(append19(requestOf(l))([{
+                  v: adwOf("record-" + show18(l.seq))(w.id)(run.id)(links)(append111(requestOf(l))([{
                     k: "result",
                     v: jStr("reserved")
                   }]))
@@ -12932,21 +13998,21 @@ var entryFor = function(w) {
               }));
             }
             if (l.kind === "settled") {
-              return pure14(new Just(telemetryOf(w)(run)(links)(openedAt)(reservedOf(records)(l))(l)("adw-receipt")));
+              return pure16(new Just(telemetryOf(w)(run)(links)(openedAt)(reservedOf(records)(l))(l)("adw-receipt")));
             }
             if (l.kind === "reported") {
-              return pure14(new Just(telemetryOf(w)(run)(links)(openedAt)(reservedOf(records)(l))(l)("adw-report")));
+              return pure16(new Just(telemetryOf(w)(run)(links)(openedAt)(reservedOf(records)(l))(l)("adw-report")));
             }
             if (l.kind === "held") {
-              return pure14(new Just(escalationOf(w)(run)(links)(reservedOf(records)(l))(l)("held")));
+              return pure16(new Just(escalationOf(w)(run)(links)(reservedOf(records)(l))(l)("held")));
             }
             if (l.kind === "denied") {
-              return pure14(new Just(escalationOf(w)(run)(links)(reservedOf(records)(l))(l)("denied")));
+              return pure16(new Just(escalationOf(w)(run)(links)(reservedOf(records)(l))(l)("denied")));
             }
             if (l.kind === "run-ended") {
               return endedOf(w)(run)(links)(l);
             }
-            return pure14(Nothing.value);
+            return pure16(Nothing.value);
           };
         };
       };
@@ -12967,8 +14033,8 @@ var eventsFor = function(w) {
           }
           throw new Error("Failed pattern match at ADW.Ledger (line 192, column 14 - line 194, column 19): " + [v.constructor.name]);
         }();
-        return bind10(traverse12(entryFor(w)(run)(links)(openedAt)(records))(records))(function(found) {
-          return pure14(catMaybes(found));
+        return bind11(traverse12(entryFor(w)(run)(links)(openedAt)(records))(records))(function(found) {
+          return pure16(catMaybes(found));
         });
       };
     };
@@ -13009,7 +14075,7 @@ var syncRun = function(ask) {
                       }
                       if (read instanceof Right) {
                         var missing = filter(function(e) {
-                          return notElem3(e.key)(map26(function(v1) {
+                          return notElem3(e.key)(map28(function(v1) {
                             return v1.key;
                           })(read.value0));
                         })(v.value0);
@@ -13021,7 +14087,7 @@ var syncRun = function(ask) {
                         if (v1 instanceof Right) {
                           return new Right({
                             appended: length(missing),
-                            said: map26(function(e) {
+                            said: map28(function(e) {
                               return "appended " + (kindInLine(e.line) + (" (" + (e.key + (") to adw-" + (w.id + ("-" + (run.id + ".jsonl")))))));
                             })(missing)
                           });
@@ -13053,20 +14119,20 @@ var syncRun = function(ask) {
             }
             if (appended instanceof Right && appended.value0) {
               return new Right({
-                appended: sum22(map26(function(v1) {
+                appended: sum22(map28(function(v1) {
                   return v1.appended;
                 })(v.value0)) + 1 | 0,
-                said: append19(concat(map26(function(v1) {
+                said: append111(concat(map28(function(v1) {
                   return v1.said;
                 })(v.value0)))(["appended workspace-links to adw-" + (ws.id + ".jsonl")])
               });
             }
             if (appended instanceof Right && !appended.value0) {
               return new Right({
-                appended: sum22(map26(function(v1) {
+                appended: sum22(map28(function(v1) {
                   return v1.appended;
                 })(v.value0)),
-                said: concat(map26(function(v1) {
+                said: concat(map28(function(v1) {
                   return v1.said;
                 })(v.value0))
               });
@@ -13087,7 +14153,7 @@ var syncRun = function(ask) {
       var rE = readRelationships(ask.agentsDir)(wE.value0.id)();
       var runsE = function() {
         if (ask.run instanceof Just) {
-          return map112(map27(function(x) {
+          return map112(map29(function(x) {
             return [x];
           }))(resolveRun(ask.agentsDir)(wE.value0.id)(new Just(ask.run.value0)))();
         }
@@ -13112,11 +14178,11 @@ var syncRun = function(ask) {
 };
 
 // output/ADW.Flow.Worktree/index.js
-var bind111 = /* @__PURE__ */ bind(bindEither);
-var show18 = /* @__PURE__ */ show(showInt);
-var pure16 = /* @__PURE__ */ pure(applicativeEither);
-var map28 = /* @__PURE__ */ map(functorArray);
-var elem16 = /* @__PURE__ */ elem2(eqString);
+var bind112 = /* @__PURE__ */ bind(bindEither);
+var show19 = /* @__PURE__ */ show(showInt);
+var pure18 = /* @__PURE__ */ pure(applicativeEither);
+var map30 = /* @__PURE__ */ map(functorArray);
+var elem17 = /* @__PURE__ */ elem2(eqString);
 var rootOf = function(root) {
   return function __do() {
     var r = gitIn(root)(["rev-parse", "--show-toplevel"])();
@@ -13170,34 +14236,34 @@ var destination = function(source) {
   };
 };
 var decodeWorktree = function(text) {
-  return bind111(bind111(parse(text))(decObj("the record of the worktree")))(function(o) {
-    return bind111(decInt("v")(o))(function(v) {
-      return bind111(function() {
+  return bind112(bind112(parse(text))(decObj("the record of the worktree")))(function(o) {
+    return bind112(decInt("v")(o))(function(v) {
+      return bind112(function() {
         var $18 = v === 1;
         if ($18) {
           return new Right(unit);
         }
-        return new Left("the record of the worktree is of version " + (show18(v) + ": this runner reads version 1"));
+        return new Left("the record of the worktree is of version " + (show19(v) + ": this runner reads version 1"));
       }())(function() {
-        return bind111(decStr("source")(o))(function(source) {
-          return bind111(decStr("base")(o))(function(base) {
-            return bind111(decStr("path")(o))(function(path) {
-              return bind111(decStr("branch")(o))(function(branch) {
-                return bind111(function() {
+        return bind112(decStr("source")(o))(function(source) {
+          return bind112(decStr("base")(o))(function(base) {
+            return bind112(decStr("path")(o))(function(path) {
+              return bind112(decStr("branch")(o))(function(branch) {
+                return bind112(function() {
                   var $19 = isHexOf(40)(base);
                   if ($19) {
                     return new Right(unit);
                   }
                   return new Left("field `base`: not the full id of a commit");
                 }())(function() {
-                  return bind111(function() {
+                  return bind112(function() {
                     var $20 = startsWith("/")(source) && startsWith("/")(path);
                     if ($20) {
                       return new Right(unit);
                     }
                     return new Left("the source and the worktree are recorded by absolute paths, and these are not");
                   }())(function() {
-                    return pure16({
+                    return pure18({
                       source,
                       base,
                       path,
@@ -13257,7 +14323,7 @@ var make = function(w) {
             out: ""
           };
         })();
-        return new Left("git could not add the worktree " + (w.path + (" on the branch " + (w.branch + (" at " + (w.base + (" (exit code " + (show18(rE.value0.code) + (function() {
+        return new Left("git could not add the worktree " + (w.path + (" on the branch " + (w.branch + (" at " + (w.base + (" (exit code " + (show19(rE.value0.code) + (function() {
           var $28 = beforeE.code === 0;
           if ($28) {
             return "; a branch of that name is there already";
@@ -13307,7 +14373,7 @@ var branchName = function(workspace) {
   };
 };
 var blocksOf = function(text) {
-  return map28(split(`
+  return map30(split(`
 `))(filter(function(b) {
     return b !== "";
   })(split(`
@@ -13353,88 +14419,88 @@ var verify = function(run) {
       var status = gitIn(w.path)(["status", "--porcelain"])();
       var registered = function() {
         var v = find2(function(b) {
-          return elem16("worktree " + w.path)(b);
+          return elem17("worktree " + w.path)(b);
         })(blocksOf(listed.out));
         if (v instanceof Nothing) {
           return false;
         }
         if (v instanceof Just) {
-          return elem16("branch refs/heads/" + w.branch)(v.value0);
+          return elem17("branch refs/heads/" + w.branch)(v.value0);
         }
         throw new Error("Failed pattern match at ADW.Flow.Worktree (line 221, column 18 - line 223, column 58): " + [v.constructor.name]);
       }();
       var head = trim(headOf.out);
-      return bind111(function() {
+      return bind112(function() {
         if (sourceThere) {
           return new Right(unit);
         }
         return new Left("the source checkout " + (w.source + " is not there any more"));
       }())(function() {
-        return bind111(function() {
+        return bind112(function() {
           var $42 = sourceReal === w.source;
           if ($42) {
             return new Right(unit);
           }
           return moved("the source checkout")(w.source)(sourceReal);
         }())(function() {
-          return bind111(sourceRootE)(function(sourceRoot) {
-            return bind111(function() {
+          return bind112(sourceRootE)(function(sourceRoot) {
+            return bind112(function() {
               var $43 = sourceRoot === w.source;
               if ($43) {
                 return new Right(unit);
               }
               return new Left("the source checkout " + (w.source + (" is not the root of a checkout any more (its root is " + (sourceRoot + ")"))));
             }())(function() {
-              return bind111(function() {
+              return bind112(function() {
                 if (pathThere) {
                   return new Right(unit);
                 }
                 return new Left("the worktree of this run is not there: " + w.path);
               }())(function() {
-                return bind111(function() {
+                return bind112(function() {
                   var $45 = w.path === destination(w.source)(run);
                   if ($45) {
                     return new Right(unit);
                   }
                   return new Left("the worktree of this run is not where a run's worktree goes (" + (destination(w.source)(run) + ("): " + w.path)));
                 }())(function() {
-                  return bind111(function() {
+                  return bind112(function() {
                     var $46 = pathReal === w.path;
                     if ($46) {
                       return new Right(unit);
                     }
                     return moved("the worktree")(w.path)(pathReal);
                   }())(function() {
-                    return bind111(commonE)(function(common) {
-                      return bind111(sourceCommonE)(function(sourceCommon) {
-                        return bind111(function() {
+                    return bind112(commonE)(function(common) {
+                      return bind112(sourceCommonE)(function(sourceCommon) {
+                        return bind112(function() {
                           var $47 = common === sourceCommon;
                           if ($47) {
                             return new Right(unit);
                           }
                           return new Left("`" + (w.path + ("` does not belong to the source " + (w.source + (": its objects and references are in " + (common + (", and those of the source in " + sourceCommon)))))));
                         }())(function() {
-                          return bind111(function() {
+                          return bind112(function() {
                             if (registered) {
                               return new Right(unit);
                             }
                             return new Left("the worktree " + (w.path + (" is not registered in " + (w.source + (" on the branch " + (w.branch + ": it was removed, pruned or made by hand. Nothing is dispatched in it."))))));
                           }())(function() {
-                            return bind111(function() {
+                            return bind112(function() {
                               var $49 = trim(onBranch.out) === w.branch;
                               if ($49) {
                                 return new Right(unit);
                               }
                               return new Left("the worktree " + (w.path + (" is on `" + (trim(onBranch.out) + ("`, not on its branch " + w.branch)))));
                             }())(function() {
-                              return bind111(function() {
+                              return bind112(function() {
                                 var $50 = headOf.code === 0 && isHexOf(40)(head);
                                 if ($50) {
                                   return new Right(unit);
                                 }
                                 return new Left("the commit the worktree " + (w.path + " is on cannot be read"));
                               }())(function() {
-                                return bind111(function() {
+                                return bind112(function() {
                                   var $51 = onBase.code === 0;
                                   if ($51) {
                                     return new Right(unit);
@@ -13464,23 +14530,23 @@ var verify = function(run) {
 };
 
 // output/ADW.Document/index.js
-var elem17 = /* @__PURE__ */ elem2(eqString);
-var append110 = /* @__PURE__ */ append(semigroupArray);
+var elem18 = /* @__PURE__ */ elem2(eqString);
+var append112 = /* @__PURE__ */ append(semigroupArray);
 var elemIndex2 = /* @__PURE__ */ elemIndex(eqString);
 var sort2 = /* @__PURE__ */ sort(ordString);
 var nub8 = /* @__PURE__ */ nub(ordString);
-var map29 = /* @__PURE__ */ map(functorArray);
+var map31 = /* @__PURE__ */ map(functorArray);
 var eqMaybe2 = /* @__PURE__ */ eqMaybe(eqString);
 var elemIndex1 = /* @__PURE__ */ elemIndex(eqMaybe2);
-var bind11 = /* @__PURE__ */ bind(bindEither);
+var bind20 = /* @__PURE__ */ bind(bindEither);
 var eq23 = /* @__PURE__ */ eq(eqMaybe2);
-var pure17 = /* @__PURE__ */ pure(applicativeEither);
-var pure18 = /* @__PURE__ */ pure(applicativeEffect);
+var pure19 = /* @__PURE__ */ pure(applicativeEither);
+var pure110 = /* @__PURE__ */ pure(applicativeEffect);
 var yamlNumber = function(id) {
   var digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
   var allDigits = function(text) {
     return length3(text) > 0 && length(filter(function(c) {
-      return elem17(c)(digits);
+      return elem18(c)(digits);
     })(split("")(text))) === length(split("")(text));
   };
   var v = split("e")(id);
@@ -13518,14 +14584,14 @@ var unquoted = function(text) {
 var setAt = function(i) {
   return function(line) {
     return function(xs) {
-      return append110(take(i)(xs))(append110([line])(drop(i + 1 | 0)(xs)));
+      return append112(take(i)(xs))(append112([line])(drop(i + 1 | 0)(xs)));
     };
   };
 };
 var keyOf = function(line) {
   var keyChars = split("")("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-");
   var key = takeWhile2(function(c) {
-    return elem17(singleton5(c))(keyChars);
+    return elem18(singleton5(c))(keyChars);
   })(line);
   var $45 = key !== "" && take3(1)(drop3(length3(key))(line)) === ":";
   if ($45) {
@@ -13539,7 +14605,7 @@ var isWorkspaceId2 = function(id) {
 var insertMany = function(i) {
   return function(lines) {
     return function(xs) {
-      return append110(take(i)(xs))(append110(lines)(drop(i)(xs)));
+      return append112(take(i)(xs))(append112(lines)(drop(i)(xs)));
     };
   };
 };
@@ -13601,13 +14667,13 @@ var withRelated = function(wanted) {
       return function(value) {
         var closed = trim(value);
         var inner = take3(length3(closed) - 2 | 0)(drop3(1)(closed));
-        var there = map29(function($92) {
+        var there = map31(function($92) {
           return unquoted(trim($92));
         })(filter(function(x) {
           return trim(x) !== "";
         })(split(",")(inner)));
         var missing = filter(function(x) {
-          return !elem17(x)(there);
+          return !elem18(x)(there);
         })(wanted);
         var $56 = !endsWith("]")(closed);
         if ($56) {
@@ -13630,7 +14696,7 @@ var withRelated = function(wanted) {
     };
     var block = function(indentation) {
       return function(ids) {
-        return append110(["related_adws:"])(map29(function(x) {
+        return append112(["related_adws:"])(map31(function(x) {
           return indentation + ("- " + written(x));
         })(ids));
       };
@@ -13640,11 +14706,11 @@ var withRelated = function(wanted) {
         return take3(2)(trim(line)) === "- ";
       };
       var items = takeWhile(isItem)(drop(i + 1 | 0)(front));
-      var there = map29(function(line) {
+      var there = map31(function(line) {
         return unquoted(trim(drop3(1)(trim(line))));
       })(items);
       var missing = filter(function(x) {
-        return !elem17(x)(there);
+        return !elem18(x)(there);
       })(wanted);
       var indentation = function() {
         var v = uncons(items);
@@ -13663,23 +14729,23 @@ var withRelated = function(wanted) {
         if ($62) {
           return front;
         }
-        return insertMany((i + 1 | 0) + length(items) | 0)(map29(function(x) {
+        return insertMany((i + 1 | 0) + length(items) | 0)(map31(function(x) {
           return indentation + ("- " + written(x));
         })(missing))(front);
       }()));
     };
-    var v = elemIndex1(new Just("related_adws"))(map29(keyOf)(front));
+    var v = elemIndex1(new Just("related_adws"))(map31(keyOf)(front));
     if (v instanceof Nothing) {
       var $64 = length(wanted) === 0;
       if ($64) {
         return new Right(front);
       }
-      var v1 = elemIndex1(new Just("adw_id"))(map29(keyOf)(front));
+      var v1 = elemIndex1(new Just("adw_id"))(map31(keyOf)(front));
       if (v1 instanceof Just) {
         return new Right(insertMany(v1.value0 + 1 | 0)(block(indent)(wanted))(front));
       }
       if (v1 instanceof Nothing) {
-        return new Right(append110(block(indent)(wanted))(front));
+        return new Right(append112(block(indent)(wanted))(front));
       }
       throw new Error("Failed pattern match at ADW.Document (line 199, column 10 - line 201, column 54): " + [v1.constructor.name]);
     }
@@ -13701,14 +14767,14 @@ var withRelated = function(wanted) {
 var stamp2 = function(id) {
   return function(related) {
     return function(text) {
-      return bind11(function() {
+      return bind20(function() {
         var $70 = isWorkspaceId2(id);
         if ($70) {
           return new Right(unit);
         }
         return new Left("`" + (id + "` is not the id of a workspace"));
       }())(function() {
-        return bind11(function() {
+        return bind20(function() {
           var $71 = all2(isWorkspaceId2)(related);
           if ($71) {
             return new Right(unit);
@@ -13725,8 +14791,8 @@ var stamp2 = function(id) {
             return `
 `;
           }();
-          return bind11(frontmatter(split(nl)(text)))(function(parts) {
-            var keys = map29(keyOf)(parts.front);
+          return bind20(frontmatter(split(nl)(text)))(function(parts) {
+            var keys = map31(keyOf)(parts.front);
             var idAt = elemIndex1(new Just("adw_id"))(keys);
             var existing = function() {
               if (idAt instanceof Just) {
@@ -13737,7 +14803,7 @@ var stamp2 = function(id) {
               }
               throw new Error("Failed pattern match at ADW.Document (line 152, column 16 - line 154, column 20): " + [idAt.constructor.name]);
             }();
-            return bind11(function() {
+            return bind20(function() {
               var $75 = length(filter(function(k) {
                 return eq23(k)(new Just("adw_id"));
               })(keys)) <= 1 && length(filter(function(k) {
@@ -13748,13 +14814,13 @@ var stamp2 = function(id) {
               }
               return new Left("the YAML at the head says `adw_id` or `related_adws` more than once: nothing is stamped and the file is left as it is");
             }())(function() {
-              return bind11(function() {
+              return bind20(function() {
                 if (idAt instanceof Just && existing === "") {
                   return new Left("the document has an `adw_id` with no value: an origin is named, or there is none (nothing is stamped and the file is left as it is)");
                 }
                 return new Right(unit);
               }())(function() {
-                return bind11(function() {
+                return bind20(function() {
                   var $78 = existing === "" || isWorkspaceId2(existing);
                   if ($78) {
                     return new Right(unit);
@@ -13770,22 +14836,22 @@ var stamp2 = function(id) {
                   }());
                   var frontWithId = function() {
                     if (idAt instanceof Nothing) {
-                      return append110(["adw_id: " + written(id)])(parts.front);
+                      return append112(["adw_id: " + written(id)])(parts.front);
                     }
                     if (idAt instanceof Just) {
                       return parts.front;
                     }
                     throw new Error("Failed pattern match at ADW.Document (line 175, column 19 - line 177, column 28): " + [idAt.constructor.name]);
                   }();
-                  return bind11(withRelated(wanted)(frontWithId))(function(front$prime) {
+                  return bind20(withRelated(wanted)(frontWithId))(function(front$prime) {
                     var lines$prime = function() {
                       if (parts.had) {
-                        return append110(["---"])(append110(front$prime)(parts.rest));
+                        return append112(["---"])(append112(front$prime)(parts.rest));
                       }
-                      return append110(["---"])(append110(front$prime)(append110(["---"])(parts.rest)));
+                      return append112(["---"])(append112(front$prime)(append112(["---"])(parts.rest)));
                     }();
                     var text$prime = joinWith(nl)(lines$prime);
-                    return pure17({
+                    return pure19({
                       text: text$prime,
                       origin,
                       changed: text$prime !== text
@@ -13803,7 +14869,7 @@ var stamp2 = function(id) {
 var stampFile = function(ask) {
   var v = checkRepoPath(ask.path);
   if (v instanceof Left) {
-    return pure18(new Left(v.value0));
+    return pure110(new Left(v.value0));
   }
   if (v instanceof Right) {
     return function __do() {
@@ -13846,21 +14912,21 @@ var stampFile = function(ask) {
 
 // output/ADW.Task.Job/index.js
 var append7 = /* @__PURE__ */ append(semigroupArray);
-var show19 = /* @__PURE__ */ show(showInt);
+var show20 = /* @__PURE__ */ show(showInt);
 var eq15 = /* @__PURE__ */ eq(eqRole);
-var pure19 = /* @__PURE__ */ pure(applicativeEffect);
+var pure20 = /* @__PURE__ */ pure(applicativeEffect);
 var nub9 = /* @__PURE__ */ nub(ordString);
-var elem18 = /* @__PURE__ */ elem2(eqString);
-var traverse11 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
-var map30 = /* @__PURE__ */ map(functorArray);
-var bind112 = /* @__PURE__ */ bind(bindEither);
+var elem19 = /* @__PURE__ */ elem2(eqString);
+var traverse13 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
+var map32 = /* @__PURE__ */ map(functorArray);
+var bind113 = /* @__PURE__ */ bind(bindEither);
 var log4 = /* @__PURE__ */ log3(monadEffectEffect);
-var error7 = /* @__PURE__ */ error2(monadEffectEffect);
+var error8 = /* @__PURE__ */ error2(monadEffectEffect);
 var stageCommand = function(ctx) {
   return function(a) {
     return function(role) {
       return function(selection) {
-        return append7([ctx.exec, ctx.script, selection.provider, "--prompt", a.prompt, "--out", a.out, "--cwd", a.cwd, "--model", selection.model])(append7(["--deadline-ms", show19(a.deadlineMs)])(function() {
+        return append7([ctx.exec, ctx.script, selection.provider, "--prompt", a.prompt, "--out", a.out, "--cwd", a.cwd, "--model", selection.model])(append7(["--deadline-ms", show20(a.deadlineMs)])(function() {
           var $38 = selection.provider === "glm";
           if ($38) {
             return append7(["--provider", a.glm])(function() {
@@ -13951,10 +15017,10 @@ var stampMade = function(ctx) {
           }
           if (rE instanceof Right) {
             var paths = documentsIn(filter(function(p) {
-              return !elem18(p)(before.value0);
+              return !elem19(p)(before.value0);
             })(after.value0));
-            var marked = traverse11(one(rE.value0.parents))(paths)();
-            return concat(map30(either(function(why) {
+            var marked = traverse13(one(rE.value0.parents))(paths)();
+            return concat(map32(either(function(why) {
               return [why];
             })(function(said) {
               return [said];
@@ -13968,8 +15034,8 @@ var stampMade = function(ctx) {
   };
 };
 var check3 = function(a) {
-  return bind112(routeOf(a.route))(function(route) {
-    return bind112(roleOf(a.role))(function(role) {
+  return bind113(routeOf(a.route))(function(route) {
+    return bind113(roleOf(a.role))(function(role) {
       var $57 = a.prompt === "" || a.cwd === "";
       if ($57) {
         return new Left("no --prompt <file> and --cwd <folder>");
@@ -14138,7 +15204,7 @@ var jobOf = function(ctx) {
           var clock = function() {
             var $76 = a.nowMs >= 0;
             if ($76) {
-              return pure19(a.nowMs);
+              return pure20(a.nowMs);
             }
             return nowMs;
           }();
@@ -14162,14 +15228,14 @@ var jobOf = function(ctx) {
           var v = check3(a);
           if (v instanceof Left) {
             return function __do() {
-              error7("adw-task: " + v.value0)();
+              error8("adw-task: " + v.value0)();
               return setExitCode(2)();
             };
           }
           if (v instanceof Right) {
             if (request.id === "") {
               return function __do() {
-                error7("adw-task: no --request <id>")();
+                error8("adw-task: no --request <id>")();
                 return setExitCode(2)();
               };
             }
@@ -14287,16 +15353,16 @@ var job = function(ctx) {
 
 // output/ADW.Task.CLI/index.js
 var log5 = /* @__PURE__ */ log3(monadEffectEffect);
-var map31 = /* @__PURE__ */ map(functorArray);
-var show20 = /* @__PURE__ */ show(showInt);
-var pure20 = /* @__PURE__ */ pure(applicativeEffect);
-var error8 = /* @__PURE__ */ error2(monadEffectEffect);
-var elem19 = /* @__PURE__ */ elem2(eqString);
-var append111 = /* @__PURE__ */ append(semigroupArray);
+var map33 = /* @__PURE__ */ map(functorArray);
+var show21 = /* @__PURE__ */ show(showInt);
+var pure21 = /* @__PURE__ */ pure(applicativeEffect);
+var error9 = /* @__PURE__ */ error2(monadEffectEffect);
+var elem20 = /* @__PURE__ */ elem2(eqString);
+var append113 = /* @__PURE__ */ append(semigroupArray);
 var show110 = /* @__PURE__ */ show(showNumber);
 var map113 = /* @__PURE__ */ map(functorMaybe);
 var nub10 = /* @__PURE__ */ nub(ordString);
-var bind113 = /* @__PURE__ */ bind(bindEither);
+var bind114 = /* @__PURE__ */ bind(bindEither);
 var withStage = function(ctx) {
   return function(request) {
     return function(byItself) {
@@ -14369,13 +15435,13 @@ var stageCheck = function(ctx) {
     throw new Error("Failed pattern match at ADW.Task.CLI (line 436, column 1 - line 436, column 51): " + [ctx.constructor.name, request.constructor.name]);
   };
 };
-var say = function(r) {
+var say2 = function(r) {
   return function __do() {
     log5(joinWith(`
-`)(map31(function(s) {
+`)(map33(function(s) {
       return "- " + s;
     })(r.said)))();
-    return log5("exit " + (show20(r.code) + (" (" + (r.kind + ("); launches by this invocation: " + show20(r.launches))))))();
+    return log5("exit " + (show21(r.code) + (" (" + (r.kind + ("); launches by this invocation: " + show21(r.launches))))))();
   };
 };
 var plain = function(ctx) {
@@ -14383,43 +15449,43 @@ var plain = function(ctx) {
     return function(fill) {
       return function __do() {
         var rE = record(ctx)(16)(function(t) {
-          return pure20(new Right(fill({
-            at: blank.at,
-            request: blank.request,
-            rkind: blank.rkind,
-            question: blank.question,
-            role: blank.role,
-            provider: blank.provider,
-            model: blank.model,
-            calls: blank.calls,
-            timeMs: blank.timeMs,
-            tokens: blank.tokens,
-            cached: blank.cached,
-            credits: blank.credits,
-            costSource: blank.costSource,
-            exitCode: blank.exitCode,
-            rule: blank.rule,
-            reason: blank.reason,
-            by: blank.by,
-            note: blank.note,
-            used: blank.used,
-            counted: blank.counted,
-            how: blank.how,
-            resource: blank.resource,
-            workspace: blank.workspace,
-            run: blank.run,
-            stage: blank.stage,
-            attempt: blank.attempt,
+          return pure21(new Right(fill({
+            at: blank2.at,
+            request: blank2.request,
+            rkind: blank2.rkind,
+            question: blank2.question,
+            role: blank2.role,
+            provider: blank2.provider,
+            model: blank2.model,
+            calls: blank2.calls,
+            timeMs: blank2.timeMs,
+            tokens: blank2.tokens,
+            cached: blank2.cached,
+            credits: blank2.credits,
+            costSource: blank2.costSource,
+            exitCode: blank2.exitCode,
+            rule: blank2.rule,
+            reason: blank2.reason,
+            by: blank2.by,
+            note: blank2.note,
+            used: blank2.used,
+            counted: blank2.counted,
+            how: blank2.how,
+            resource: blank2.resource,
+            workspace: blank2.workspace,
+            run: blank2.run,
+            stage: blank2.stage,
+            attempt: blank2.attempt,
             seq: t.seqOf + 1 | 0,
             kind: sub
           })));
         })();
         if (rE instanceof Left) {
-          error8("adw-task: refused: " + rE.value0)();
+          error9("adw-task: refused: " + rE.value0)();
           return setExitCode(2)();
         }
         if (rE instanceof Right) {
-          log5("record " + (show20(rE.value0.line.seq) + (" (" + (rE.value0.line.kind + ") is on record; nothing was launched"))))();
+          log5("record " + (show21(rE.value0.line.seq) + (" (" + (rE.value0.line.kind + ") is on record; nothing was launched"))))();
           return setExitCode(0)();
         }
         throw new Error("Failed pattern match at ADW.Task.CLI (line 341, column 3 - line 347, column 20): " + [rE.constructor.name]);
@@ -14450,7 +15516,7 @@ var parse3 = function(words$prime) {
               command: v.value0.tail
             });
           }
-          var $78 = elem19(v.value0.head)(valueFlags);
+          var $78 = elem20(v.value0.head)(valueFlags);
           if ($78) {
             var v1 = uncons(v.value0.tail);
             if (v1 instanceof Just) {
@@ -14458,7 +15524,7 @@ var parse3 = function(words$prime) {
               $copy_p = {
                 command: p.command,
                 sub: p.sub,
-                flags: append111(p.flags)([{
+                flags: append113(p.flags)([{
                   k: v.value0.head,
                   v: v1.value0.head
                 }])
@@ -14471,13 +15537,13 @@ var parse3 = function(words$prime) {
             }
             throw new Error("Failed pattern match at ADW.Task.CLI (line 192, column 41 - line 194, column 51): " + [v1.constructor.name]);
           }
-          var $83 = elem19(v.value0.head)(nameFlags);
+          var $83 = elem20(v.value0.head)(nameFlags);
           if ($83) {
             $tco_var_rest = v.value0.tail;
             $copy_p = {
               command: p.command,
               sub: p.sub,
-              flags: append111(p.flags)([{
+              flags: append113(p.flags)([{
                 k: v.value0.head,
                 v: ""
               }])
@@ -14548,7 +15614,7 @@ var linesOfRun = function(ctx) {
           if ($95) {
             return "no stage";
           }
-          return a.stage + ("/attempt-" + pad(show20(a.attempt)));
+          return a.stage + ("/attempt-" + pad(show21(a.attempt)));
         }() + ("] " + (a.state + (function() {
           var $96 = a.provider !== "" && a.provider !== "unknown";
           if ($96) {
@@ -14558,18 +15624,18 @@ var linesOfRun = function(ctx) {
         }() + function() {
           var $97 = a.state === "settled";
           if ($97) {
-            return " (exit " + (show20(a.exitCode) + ")");
+            return " (exit " + (show21(a.exitCode) + ")");
           }
           return "";
         }())))));
       };
-      return ["workspace " + (ctx.workspace + (", run " + ctx.run)), "attempts (" + (show20(length(t.attempts)) + ("), each with its stage and its number: " + joinWith(", ")(map31(saidAttempt)(t.attempts))))];
+      return ["workspace " + (ctx.workspace + (", run " + ctx.run)), "attempts (" + (show21(length(t.attempts)) + ("), each with its stage and its number: " + joinWith(", ")(map33(saidAttempt)(t.attempts))))];
     }
     throw new Error("Failed pattern match at ADW.Task.CLI (line 549, column 1 - line 549, column 42): " + [ctx.constructor.name, t.constructor.name]);
   };
 };
 var groupLines = function(g) {
-  return ["  " + (g.role + (", " + (g.provider + (", " + (g.model + (": " + (show20(g.attempts) + (" attempt(s), " + (show20(g.timeMs) + (" ms; tokens charged " + (show20(g.tokensCharged) + (" (reported " + (show20(g.tokensReported) + ("; " + (show20(g.tokensUnknown) + (" attempt(s) not reported, their reservation charged); credits " + (show110(g.creditsKnown) + (" known, " + (show20(g.creditsUnknown) + " unknown")))))))))))))))))))];
+  return ["  " + (g.role + (", " + (g.provider + (", " + (g.model + (": " + (show21(g.attempts) + (" attempt(s), " + (show21(g.timeMs) + (" ms; tokens charged " + (show21(g.tokensCharged) + (" (reported " + (show21(g.tokensReported) + ("; " + (show21(g.tokensUnknown) + (" attempt(s) not reported, their reservation charged); credits " + (show110(g.creditsKnown) + (" known, " + (show21(g.creditsUnknown) + " unknown")))))))))))))))))))];
 };
 var groupJson = function(g) {
   return enc([{
@@ -14681,13 +15747,13 @@ var mirrorOf = function(ctx) {
   return function(sub) {
     return function(flags) {
       if (ctx.run === "") {
-        return pure20(unit);
+        return pure21(unit);
       }
       if (sub === "status" || (sub === "shadow" || sub === "job")) {
-        return pure20(unit);
+        return pure21(unit);
       }
       if (on3("--no-ledger")(flags)) {
-        return pure20(unit);
+        return pure21(unit);
       }
       if (otherwise) {
         return function __do() {
@@ -14699,7 +15765,7 @@ var mirrorOf = function(ctx) {
           })();
           if (out instanceof Left) {
             var code = exitCodeIs();
-            error8("adw-ledger: the record of the run in agents/ledger was not written (" + (out.value0 + ("): run `ledger sync --id " + (ctx.workspace + (" --run " + (ctx.run + "`"))))))();
+            error9("adw-ledger: the record of the run in agents/ledger was not written (" + (out.value0 + ("): run `ledger sync --id " + (ctx.workspace + (" --run " + (ctx.run + "`"))))))();
             var $108 = code === 0;
             if ($108) {
               return setExitCode(2)();
@@ -14708,7 +15774,7 @@ var mirrorOf = function(ctx) {
           }
           if (out instanceof Right) {
             if (out.value0.appended > 0) {
-              return error8("adw-ledger: " + (show20(out.value0.appended) + " record(s) of this run written to agents/ledger"))();
+              return error9("adw-ledger: " + (show21(out.value0.appended) + " record(s) of this run written to agents/ledger"))();
             }
             if (otherwise) {
               return unit;
@@ -14781,29 +15847,29 @@ var openedWith = function(ctx) {
     }();
     var openedNow = function __do() {
       var rE = record(ctx)(1)(function(v) {
-        return pure20(new Right(stamp(ctx)(noStage)({
-          at: blank.at,
-          request: blank.request,
-          rkind: blank.rkind,
-          question: blank.question,
-          role: blank.role,
-          provider: blank.provider,
-          model: blank.model,
-          cached: blank.cached,
-          credits: blank.credits,
-          costSource: blank.costSource,
-          exitCode: blank.exitCode,
-          rule: blank.rule,
-          reason: blank.reason,
-          note: blank.note,
-          used: blank.used,
-          counted: blank.counted,
-          how: blank.how,
-          resource: blank.resource,
-          workspace: blank.workspace,
-          run: blank.run,
-          stage: blank.stage,
-          attempt: blank.attempt,
+        return pure21(new Right(stamp(ctx)(noStage)({
+          at: blank2.at,
+          request: blank2.request,
+          rkind: blank2.rkind,
+          question: blank2.question,
+          role: blank2.role,
+          provider: blank2.provider,
+          model: blank2.model,
+          cached: blank2.cached,
+          credits: blank2.credits,
+          costSource: blank2.costSource,
+          exitCode: blank2.exitCode,
+          rule: blank2.rule,
+          reason: blank2.reason,
+          note: blank2.note,
+          used: blank2.used,
+          counted: blank2.counted,
+          how: blank2.how,
+          resource: blank2.resource,
+          workspace: blank2.workspace,
+          run: blank2.run,
+          stage: blank2.stage,
+          attempt: blank2.attempt,
           seq: 0,
           kind: "task-opened",
           calls: fi("calls")(-1 | 0)(flags),
@@ -14813,7 +15879,7 @@ var openedWith = function(ctx) {
         })));
       })();
       if (rE instanceof Left) {
-        error8("adw-task: the task was not opened: " + rE.value0)();
+        error9("adw-task: the task was not opened: " + rE.value0)();
         return setExitCode(2)();
       }
       if (rE instanceof Right) {
@@ -14823,12 +15889,12 @@ var openedWith = function(ctx) {
             return " (run " + (ctx.run + ")");
           }
           return "";
-        }() + (" is opened: " + (show20(fi("calls")(-1 | 0)(flags)) + (" calls, " + (show20(fi("time-ms")(-1 | 0)(flags)) + (" ms" + function() {
+        }() + (" is opened: " + (show21(fi("calls")(-1 | 0)(flags)) + (" calls, " + (show21(fi("time-ms")(-1 | 0)(flags)) + (" ms" + function() {
           var $115 = tokens === unknownTokens;
           if ($115) {
             return ", no token allowance (tokens will be unknown unless reported)";
           }
-          return ", " + (show20(tokens) + " tokens");
+          return ", " + (show21(tokens) + " tokens");
         }()))))))))();
         return setExitCode(0)();
       }
@@ -14838,47 +15904,47 @@ var openedWith = function(ctx) {
       return function __do() {
         var endedE = runIsEnded(ctx)();
         if (endedE instanceof Left) {
-          error8("adw-task: " + endedE.value0)();
+          error9("adw-task: " + endedE.value0)();
           return setExitCode(2)();
         }
         if (endedE instanceof Right && endedE.value0) {
-          error8("adw-task: the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was ended (a record of its ledger says so): " + ("it is not resumed and nothing is dispatched in it. A new run starts with `run new --id " + (ctx.workspace + "`.")))))))();
+          error9("adw-task: the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was ended (a record of its ledger says so): " + ("it is not resumed and nothing is dispatched in it. A new run starts with `run new --id " + (ctx.workspace + "`.")))))))();
           return setExitCode(2)();
         }
         if (endedE instanceof Right && !endedE.value0) {
           record(ctx)(16)(function(t$prime) {
-            return pure20(new Right(stamp(ctx)(noStage)({
-              at: blank.at,
-              request: blank.request,
-              rkind: blank.rkind,
-              question: blank.question,
-              role: blank.role,
-              provider: blank.provider,
-              model: blank.model,
-              calls: blank.calls,
-              timeMs: blank.timeMs,
-              tokens: blank.tokens,
-              cached: blank.cached,
-              credits: blank.credits,
-              costSource: blank.costSource,
-              exitCode: blank.exitCode,
-              rule: blank.rule,
-              reason: blank.reason,
-              note: blank.note,
-              used: blank.used,
-              counted: blank.counted,
-              how: blank.how,
-              resource: blank.resource,
-              workspace: blank.workspace,
-              run: blank.run,
-              stage: blank.stage,
-              attempt: blank.attempt,
+            return pure21(new Right(stamp(ctx)(noStage)({
+              at: blank2.at,
+              request: blank2.request,
+              rkind: blank2.rkind,
+              question: blank2.question,
+              role: blank2.role,
+              provider: blank2.provider,
+              model: blank2.model,
+              calls: blank2.calls,
+              timeMs: blank2.timeMs,
+              tokens: blank2.tokens,
+              cached: blank2.cached,
+              credits: blank2.credits,
+              costSource: blank2.costSource,
+              exitCode: blank2.exitCode,
+              rule: blank2.rule,
+              reason: blank2.reason,
+              note: blank2.note,
+              used: blank2.used,
+              counted: blank2.counted,
+              how: blank2.how,
+              resource: blank2.resource,
+              workspace: blank2.workspace,
+              run: blank2.run,
+              stage: blank2.stage,
+              attempt: blank2.attempt,
               seq: t$prime.seqOf + 1 | 0,
               kind: "resumed",
               by: f("by")("")(flags)
             })));
           })();
-          log5("the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is resumed: its ledger is kept (" + (show20(length(t.attempts)) + (" request(s), " + (show20(t.extensions) + (" extension(s), " + (function() {
+          log5("the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is resumed: its ledger is kept (" + (show21(length(t.attempts)) + (" request(s), " + (show21(t.extensions) + (" extension(s), " + (function() {
             var $120 = isJust(t.held);
             if ($120) {
               return "HELD";
@@ -14900,7 +15966,7 @@ var openedWith = function(ctx) {
   };
 };
 var creditSourcesOf = function(t) {
-  return nub10(map31(function(v) {
+  return nub10(map33(function(v) {
     return v.costSource;
   })(filter(function(a) {
     return a.costSource !== "";
@@ -14918,7 +15984,7 @@ var countsOf = function(t) {
     })(t.attempts));
   };
   return {
-    open: map31(function(a) {
+    open: map33(function(a) {
       return {
         request: a.request,
         timeMs: a.timeMs
@@ -14946,27 +16012,27 @@ var linesOf = function(t) {
     return joinWith(", ")(xs);
   };
   var c = countsOf(t);
-  return append111(["the task as its ledger stands it: " + (show20(length(t.attempts)) + (" requests, " + (show20(t.extensions) + (" extension(s), " + function() {
+  return append113(["the task as its ledger stands it: " + (show21(length(t.attempts)) + (" requests, " + (show21(t.extensions) + (" extension(s), " + function() {
     var $125 = isJust(t.held);
     if ($125) {
       return "HELD";
     }
     return "not held";
-  }())))), "allowance: " + (show20(t.calls) + (" calls, " + (show20(t.timeMs) + (" ms" + function() {
+  }())))), "allowance: " + (show21(t.calls) + (" calls, " + (show21(t.timeMs) + (" ms" + function() {
     var $126 = t.tokens === unknownTokens;
     if ($126) {
       return ", no token allowance";
     }
-    return ", " + (show20(t.tokens) + " tokens");
-  }())))), "used (settled and reserved): " + (show20(u.calls) + (" calls, " + (show20(u.timeMs) + (" ms" + function() {
+    return ", " + (show21(t.tokens) + " tokens");
+  }())))), "used (settled and reserved): " + (show21(u.calls) + (" calls, " + (show21(u.timeMs) + (" ms" + function() {
     var $127 = t.tokens === unknownTokens;
     if ($127) {
       return "";
     }
-    return ", " + (show20(u.tokens) + " tokens");
-  }())))), "open reservations: " + (show20(length(c.open)) + (" (" + (joinWith(", ")(map31(function(a) {
-    return a.request + (": " + (show20(a.timeMs) + " ms"));
-  })(c.open)) + ")"))), "warned at 80 per cent: " + listed(t.warned), "holds: " + (show20(t.holds) + ("; extensions: " + (show20(t.extensions) + ("; denials: " + show20(length(t.denials)))))), "widened searches (read): " + (show20(c.reads) + ("; delegations: used " + (show20(c.delegations.used) + (", unused " + (show20(c.delegations.unused) + (", unknown " + (show20(c.delegations.unknown) + (", not said " + (show20(c.delegations.unsaid) + ("; tooling exceptions: " + (show20(c.tools) + (", approved " + show20(length(t.approved)))))))))))))), "usage by role, provider and model (mediated requests only; each attempt once):"])(append111(concatMap(groupLines)(usageOf(t)))(append111(["the cost is reported by: " + (listed(creditSourcesOf(t)) + " (the cost of the provider by that source: not a credit of another program)")])(["not observable here: what a worker reads or searches inside its own process; only mediated requests are counted"])));
+    return ", " + (show21(u.tokens) + " tokens");
+  }())))), "open reservations: " + (show21(length(c.open)) + (" (" + (joinWith(", ")(map33(function(a) {
+    return a.request + (": " + (show21(a.timeMs) + " ms"));
+  })(c.open)) + ")"))), "warned at 80 per cent: " + listed(t.warned), "holds: " + (show21(t.holds) + ("; extensions: " + (show21(t.extensions) + ("; denials: " + show21(length(t.denials)))))), "widened searches (read): " + (show21(c.reads) + ("; delegations: used " + (show21(c.delegations.used) + (", unused " + (show21(c.delegations.unused) + (", unknown " + (show21(c.delegations.unknown) + (", not said " + (show21(c.delegations.unsaid) + ("; tooling exceptions: " + (show21(c.tools) + (", approved " + show21(length(t.approved)))))))))))))), "usage by role, provider and model (mediated requests only; each attempt once):"])(append113(concatMap(groupLines)(usageOf(t)))(append113(["the cost is reported by: " + (listed(creditSourcesOf(t)) + " (the cost of the provider by that source: not a credit of another program)")])(["not observable here: what a worker reads or searches inside its own process; only mediated requests are counted"])));
 };
 var attemptJson2 = function(a) {
   return enc([{
@@ -15088,7 +16154,7 @@ var jsonOf = function(ctx) {
       }])
     }, {
       k: "openReservations",
-      v: jArr(map31(function(a) {
+      v: jArr(map33(function(a) {
         return enc([{
           k: "request",
           v: jStr(a.request)
@@ -15099,7 +16165,7 @@ var jsonOf = function(ctx) {
       })(c.open))
     }, {
       k: "warned",
-      v: jArr(map31(jStr)(t.warned))
+      v: jArr(map33(jStr)(t.warned))
     }, {
       k: "held",
       v: function() {
@@ -15107,7 +16173,7 @@ var jsonOf = function(ctx) {
           return jNull;
         }
         if (t.held instanceof Just) {
-          return enc(append111([{
+          return enc(append113([{
             k: "request",
             v: jStr(t.held.value0.request)
           }, {
@@ -15137,7 +16203,7 @@ var jsonOf = function(ctx) {
       v: jInt(t.extensions)
     }, {
       k: "denials",
-      v: jArr(map31(function(d) {
+      v: jArr(map33(function(d) {
         return enc([{
           k: "rule",
           v: jStr(d.rule)
@@ -15169,7 +16235,7 @@ var jsonOf = function(ctx) {
       v: jInt(c.tools)
     }, {
       k: "approved",
-      v: jArr(map31(function(x) {
+      v: jArr(map33(function(x) {
         return enc([{
           k: "request",
           v: jStr(x.request)
@@ -15180,16 +16246,16 @@ var jsonOf = function(ctx) {
       })(t.approved))
     }, {
       k: "usage",
-      v: jArr(map31(groupJson)(usageOf(t)))
+      v: jArr(map33(groupJson)(usageOf(t)))
     }, {
       k: "attempts",
-      v: jArr(map31(attemptJson2)(t.attempts))
+      v: jArr(map33(attemptJson2)(t.attempts))
     }, {
       k: "reportsNotCounted",
       v: jInt(t.reportsNotCounted)
     }, {
       k: "creditSources",
-      v: jArr(map31(jStr)(creditSourcesOf(t)))
+      v: jArr(map33(jStr)(creditSourcesOf(t)))
     }, {
       k: "creditNote",
       v: jStr("the cost of the provider as each source reports it: not a credit of another program")
@@ -15204,12 +16270,12 @@ var status = function(ctx) {
     return function __do() {
       var tE = readLedger(ctx)();
       if (tE instanceof Left) {
-        error8("adw-task: the ledger cannot be read: " + tE.value0)();
+        error9("adw-task: the ledger cannot be read: " + tE.value0)();
         return setExitCode(2)();
       }
       if (tE instanceof Right) {
         if (!tE.value0.opened) {
-          error8("adw-task: the ledger cannot be read: the task is not opened (task open --calls <n> --time-ms <n>)")();
+          error9("adw-task: the ledger cannot be read: the task is not opened (task open --calls <n> --time-ms <n>)")();
           return setExitCode(2)();
         }
         if (otherwise) {
@@ -15219,7 +16285,7 @@ var status = function(ctx) {
               return log5(stringify2(jsonOf(ctx)(tE.value0)))();
             }
             return log5(joinWith(`
-`)(append111(linesOfRun(ctx)(tE.value0))(linesOf(tE.value0))))();
+`)(append113(linesOfRun(ctx)(tE.value0))(linesOf(tE.value0))))();
           })();
           return setExitCode(0)();
         }
@@ -15247,7 +16313,7 @@ var milliCredits = function(flags) {
       return new Right(toNumber2(v1.value0) / 1000);
     }
     if (v1 instanceof Nothing) {
-      return new Left("--credits-milli needs a whole number from 0 to " + (show20(amountLimit) + (", not `" + (v.value0 + "`"))));
+      return new Left("--credits-milli needs a whole number from 0 to " + (show21(amountLimit) + (", not `" + (v.value0 + "`"))));
     }
     throw new Error("Failed pattern match at ADW.Task.CLI (line 260, column 17 - line 262, column 121): " + [v1.constructor.name]);
   }
@@ -15278,7 +16344,7 @@ var wholeFlags = function(flags) {
             }
             if (v2 instanceof Nothing) {
               $tco_done = true;
-              return new Left(v.value0.head + (" needs a whole number from 0 to " + (show20(amountLimit) + (", not `" + (v1.value0 + "`")))));
+              return new Left(v.value0.head + (" needs a whole number from 0 to " + (show21(amountLimit) + (", not `" + (v1.value0 + "`")))));
             }
             throw new Error("Failed pattern match at ADW.Task.CLI (line 219, column 21 - line 221, column 118): " + [v2.constructor.name]);
           }
@@ -15303,21 +16369,21 @@ var ask2 = function(ctx) {
         var $153 = f("request")("")(flags) === "";
         if ($153) {
           return function __do() {
-            error8("adw-task: no --request <id>")();
+            error9("adw-task: no --request <id>")();
             return setExitCode(2)();
           };
         }
-        var $154 = !elem19(request.kind)(requestKinds);
+        var $154 = !elem20(request.kind)(requestKinds);
         if ($154) {
           return function __do() {
-            error8("adw-task: --kind is one of " + joinWith(", ")(requestKinds))();
+            error9("adw-task: --kind is one of " + joinWith(", ")(requestKinds))();
             return setExitCode(2)();
           };
         }
         var v = wholeFlags(flags)(["--estimate-ms", "--estimate-tokens", "--cached"]);
         if (v instanceof Left) {
           return function __do() {
-            error8("adw-task: " + v.value0)();
+            error9("adw-task: " + v.value0)();
             return setExitCode(2)();
           };
         }
@@ -15325,14 +16391,14 @@ var ask2 = function(ctx) {
           var v1 = stageCheck(ctx)(request);
           if (v1 instanceof Left) {
             return function __do() {
-              error8("adw-task: " + v1.value0)();
+              error9("adw-task: " + v1.value0)();
               return setExitCode(2)();
             };
           }
           if (v1 instanceof Right) {
             return function __do() {
               var r = dispatch(ctx)(request)(shadow)(command)();
-              say(r)();
+              say2(r)();
               return setExitCode(r.code)();
             };
           }
@@ -15391,14 +16457,14 @@ var job2 = function(ctx) {
         var $161 = f("request")("")(flags) === "";
         if ($161) {
           return function __do() {
-            error8("adw-task: no --request <id>")();
+            error9("adw-task: no --request <id>")();
             return setExitCode(2)();
           };
         }
         var v = wholeFlags(flags)(["--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms"]);
         if (v instanceof Left) {
           return function __do() {
-            error8("adw-task: " + v.value0)();
+            error9("adw-task: " + v.value0)();
             return setExitCode(2)();
           };
         }
@@ -15406,14 +16472,14 @@ var job2 = function(ctx) {
           var $164 = f("now-ms")("")(flags) !== "" && a.nowMs < 0;
           if ($164) {
             return function __do() {
-              error8("adw-task: --now-ms needs a number of 0 or more (milliseconds since the epoch), not `" + (f("now-ms")("")(flags) + "`"))();
+              error9("adw-task: --now-ms needs a number of 0 or more (milliseconds since the epoch), not `" + (f("now-ms")("")(flags) + "`"))();
               return setExitCode(2)();
             };
           }
           var v1 = stageCheck(ctx)(request);
           if (v1 instanceof Left) {
             return function __do() {
-              error8("adw-task: " + v1.value0)();
+              error9("adw-task: " + v1.value0)();
               return setExitCode(2)();
             };
           }
@@ -15432,7 +16498,7 @@ var opened = function(ctx) {
     var v = wholeFlags(flags)(["--calls", "--time-ms", "--tokens"]);
     if (v instanceof Left) {
       return function __do() {
-        error8("adw-task: " + v.value0)();
+        error9("adw-task: " + v.value0)();
         return setExitCode(2)();
       };
     }
@@ -15458,7 +16524,7 @@ var amount = function(key) {
           return new Right(v1.value0);
         }
         if (v1 instanceof Nothing) {
-          return new Left(key + (" needs a whole number from 0 to " + (show20(amountLimit) + (", not `" + (v.value0 + "`")))));
+          return new Left(key + (" needs a whole number from 0 to " + (show21(amountLimit) + (", not `" + (v.value0 + "`")))));
         }
         throw new Error("Failed pattern match at ADW.Task.CLI (line 253, column 17 - line 255, column 113): " + [v1.constructor.name]);
       }
@@ -15467,10 +16533,10 @@ var amount = function(key) {
   };
 };
 var reportOf = function(flags) {
-  return bind113(amount("--input")(true)(flags))(function(input) {
-    return bind113(amount("--output")(true)(flags))(function(output) {
-      return bind113(amount("--cached")(false)(flags))(function(cached) {
-        return bind113(milliCredits(flags))(function(milli) {
+  return bind114(amount("--input")(true)(flags))(function(input) {
+    return bind114(amount("--output")(true)(flags))(function(output) {
+      return bind114(amount("--cached")(false)(flags))(function(cached) {
+        return bind114(milliCredits(flags))(function(milli) {
           var total = input + output | 0;
           return new Right(function(b) {
             return {
@@ -15501,7 +16567,7 @@ var reportOf = function(flags) {
               counted: true,
               how: "reported",
               by: f("by")("")(flags),
-              note: "input " + (show20(input) + (" + output " + show20(output)))
+              note: "input " + (show21(input) + (" + output " + show21(output)))
             };
           });
         });
@@ -15521,7 +16587,7 @@ var task = function(words$prime) {
             return job2(ctx)(flags)(on3("--shadow")(flags))(function() {
               var $178 = on3("--shadow")(flags);
               if ($178) {
-                return pure20(unit);
+                return pure21(unit);
               }
               return mirrorOf(ctx)("job-ended")(flags);
             }());
@@ -15539,7 +16605,7 @@ var task = function(words$prime) {
             var v = wholeFlags(flags)(["--calls", "--time-ms", "--tokens"]);
             if (v instanceof Left) {
               return function __do() {
-                error8("adw-task: " + v.value0)();
+                error9("adw-task: " + v.value0)();
                 return setExitCode(2)();
               };
             }
@@ -15651,7 +16717,7 @@ var task = function(words$prime) {
             var v = reportOf(flags);
             if (v instanceof Left) {
               return function __do() {
-                error8("adw-task: " + v.value0)();
+                error9("adw-task: " + v.value0)();
                 return setExitCode(2)();
               };
             }
@@ -15659,7 +16725,7 @@ var task = function(words$prime) {
               var $184 = f("request")("")(flags) === "";
               if ($184) {
                 return function __do() {
-                  error8("adw-task: no --request <id>")();
+                  error9("adw-task: no --request <id>")();
                   return setExitCode(2)();
                 };
               }
@@ -15670,12 +16736,12 @@ var task = function(words$prime) {
           if (sub === "reconcile") {
             return function __do() {
               var r = settleAbandoned(ctx)(f("request")("")(flags))();
-              say(r)();
+              say2(r)();
               return setExitCode(r.code)();
             };
           }
           return function __do() {
-            error8("adw-task: unknown task command `" + (sub + "`"))();
+            error9("adw-task: unknown task command `" + (sub + "`"))();
             return setExitCode(2)();
           };
         };
@@ -15685,21 +16751,21 @@ var task = function(words$prime) {
   var v = parse3(words$prime);
   if (v instanceof Left) {
     return function __do() {
-      error8("adw-task: " + v.value0)();
-      error8(usage)();
+      error9("adw-task: " + v.value0)();
+      error9(usage)();
       return setExitCode(2)();
     };
   }
   if (v instanceof Right) {
     if (v.value0.sub === "") {
       return function __do() {
-        error8(usage)();
+        error9(usage)();
         return setExitCode(2)();
       };
     }
     if (f("id")("")(v.value0.flags) === "") {
       return function __do() {
-        error8("adw-task: no --id <workspace id>")();
+        error9("adw-task: no --id <workspace id>")();
         return setExitCode(2)();
       };
     }
@@ -15707,7 +16773,7 @@ var task = function(words$prime) {
       return function __do() {
         var ctxE = ctxOf2(f("agents-dir")("agents")(v.value0.flags))(f("id")("")(v.value0.flags))(givenOrNothing(f("run")("")(v.value0.flags)))();
         if (ctxE instanceof Left) {
-          error8("adw-task: " + ctxE.value0)();
+          error9("adw-task: " + ctxE.value0)();
           return setExitCode(2)();
         }
         if (ctxE instanceof Right) {
@@ -15719,11 +16785,11 @@ var task = function(words$prime) {
             return runIsEnded(ctxE.value0)();
           }();
           if (endedE instanceof Left) {
-            error8("adw-task: " + endedE.value0)();
+            error9("adw-task: " + endedE.value0)();
             return setExitCode(2)();
           }
           if (endedE instanceof Right && endedE.value0) {
-            error8("adw-task: the run " + (ctxE.value0.run + (" of the workspace " + (ctxE.value0.workspace + (" was ended (a record of its ledger says so): " + ("nothing is written in it and nothing is dispatched in it. A new run starts with `run new --id " + (ctxE.value0.workspace + "`.")))))))();
+            error9("adw-task: the run " + (ctxE.value0.run + (" of the workspace " + (ctxE.value0.workspace + (" was ended (a record of its ledger says so): " + ("nothing is written in it and nothing is dispatched in it. A new run starts with `run new --id " + (ctxE.value0.workspace + "`.")))))))();
             return setExitCode(2)();
           }
           if (endedE instanceof Right && !endedE.value0) {
@@ -15744,20 +16810,20 @@ var unsafePerformEffect = function(f) {
   return f();
 };
 // output/ADW.Flow.CLI/index.js
-var append112 = /* @__PURE__ */ append(semigroupArray);
-var show21 = /* @__PURE__ */ show(showInt);
-var map32 = /* @__PURE__ */ map(functorArray);
+var append114 = /* @__PURE__ */ append(semigroupArray);
+var show24 = /* @__PURE__ */ show(showInt);
+var map34 = /* @__PURE__ */ map(functorArray);
 var nub11 = /* @__PURE__ */ nub(ordString);
 var show111 = /* @__PURE__ */ show(showNumber);
-var pure21 = /* @__PURE__ */ pure(applicativeEffect);
+var pure22 = /* @__PURE__ */ pure(applicativeEffect);
 var eq16 = /* @__PURE__ */ eq(/* @__PURE__ */ eqMaybe(eqString));
-var elem20 = /* @__PURE__ */ elem2(eqString);
+var elem21 = /* @__PURE__ */ elem2(eqString);
 var max4 = /* @__PURE__ */ max(ordInt);
-var bind114 = /* @__PURE__ */ bind(bindEither);
-var traverse13 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var bind115 = /* @__PURE__ */ bind(bindEither);
+var traverse14 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
 var log6 = /* @__PURE__ */ log3(monadEffectEffect);
-var error9 = /* @__PURE__ */ error2(monadEffectEffect);
-var pure110 = /* @__PURE__ */ pure(applicativeEither);
+var error10 = /* @__PURE__ */ error2(monadEffectEffect);
+var pure111 = /* @__PURE__ */ pure(applicativeEither);
 var map114 = /* @__PURE__ */ map(functorMaybe);
 var sequence6 = /* @__PURE__ */ sequence(traversableArray)(applicativeEffect);
 var eq32 = /* @__PURE__ */ eq(eqPhase);
@@ -15772,34 +16838,34 @@ var wordsOf = function(text) {
 };
 var verdictText = function(v) {
   return joinWith(`
-`)(append112(["score " + show21(v.score)])(append112(map32(function(c) {
+`)(append114(["score " + show24(v.score)])(append114(map34(function(c) {
     return function() {
       if (c.met) {
         return "MET ";
       }
       return "NOT MET ";
     }() + (c.id + (": " + c.evidence));
-  })(v.criteria))(map32(function(x) {
+  })(v.criteria))(map34(function(x) {
     return "finding " + (x.id + (" (" + (x.severity + (", " + (x.criterion + (", " + (x.location + ("): " + (x.what + (" \u2014 evidence: " + x.evidence))))))))));
   })(v.findings))));
 };
-var valueFlags2 = /* @__PURE__ */ append112(["--agents-dir", "--ledger-dir", "--id", "--run", "--recipe", "--input", "--spec", "--base", "--repo", "--route", "--issue", "--by", "--calls", "--time-ms", "--tokens", "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm", "--criterion", "--final-estimate-ms", "--heavy-lock"])(/* @__PURE__ */ append112(/* @__PURE__ */ map32(function(n) {
+var valueFlags2 = /* @__PURE__ */ append114(["--agents-dir", "--ledger-dir", "--id", "--run", "--recipe", "--input", "--spec", "--base", "--repo", "--route", "--issue", "--by", "--calls", "--time-ms", "--tokens", "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm", "--criterion", "--final-estimate-ms", "--heavy-lock"])(/* @__PURE__ */ append114(/* @__PURE__ */ map34(function(n) {
   return "--check-" + n;
 })(/* @__PURE__ */ nub11(/* @__PURE__ */ concatMap(checkNames)(recipes))))(["--check-final", "--check-docs"]));
 var usageOf3 = function(a) {
   return function() {
-    var $136 = a.tokens < 0;
-    if ($136) {
+    var $142 = a.tokens < 0;
+    if ($142) {
       return "tokens unknown";
     }
-    var $137 = a.state === "settled" && !a.reported;
-    if ($137) {
-      return show21(a.tokens) + " tokens (not reported: the estimate is charged)";
+    var $143 = a.state === "settled" && !a.reported;
+    if ($143) {
+      return show24(a.tokens) + " tokens (not reported: the estimate is charged)";
     }
-    return show21(a.tokens) + " tokens";
+    return show24(a.tokens) + " tokens";
   }() + (", " + function() {
-    var $138 = a.credits < 0;
-    if ($138) {
+    var $144 = a.credits < 0;
+    if ($144) {
       return "cost unknown";
     }
     return "cost " + show111(a.credits);
@@ -15849,19 +16915,19 @@ var takeFlags = /* @__PURE__ */ function() {
         }
         if (v instanceof Just) {
           var v1 = uncons(v.value0.tail);
-          if (v1 instanceof Just && elem20(v.value0.head)(valueFlags2)) {
+          if (v1 instanceof Just && elem21(v.value0.head)(valueFlags2)) {
             $tco_var_g = {
               shadow: g.shadow,
               retry: g.retry,
               graded: g.graded,
               docs: g.docs,
-              words: append112(g.words)([v.value0.head, v1.value0.head])
+              words: append114(g.words)([v.value0.head, v1.value0.head])
             };
             $copy_rest = v1.value0.tail;
             return;
           }
-          var $144 = v.value0.head === "--shadow";
-          if ($144) {
+          var $150 = v.value0.head === "--shadow";
+          if ($150) {
             $tco_var_g = {
               words: g.words,
               retry: g.retry,
@@ -15872,8 +16938,8 @@ var takeFlags = /* @__PURE__ */ function() {
             $copy_rest = v.value0.tail;
             return;
           }
-          var $145 = v.value0.head === "--retry";
-          if ($145) {
+          var $151 = v.value0.head === "--retry";
+          if ($151) {
             $tco_var_g = {
               words: g.words,
               shadow: g.shadow,
@@ -15884,8 +16950,8 @@ var takeFlags = /* @__PURE__ */ function() {
             $copy_rest = v.value0.tail;
             return;
           }
-          var $146 = v.value0.head === "--graded";
-          if ($146) {
+          var $152 = v.value0.head === "--graded";
+          if ($152) {
             $tco_var_g = {
               words: g.words,
               shadow: g.shadow,
@@ -15896,8 +16962,8 @@ var takeFlags = /* @__PURE__ */ function() {
             $copy_rest = v.value0.tail;
             return;
           }
-          var $147 = v.value0.head === "--docs";
-          if ($147) {
+          var $153 = v.value0.head === "--docs";
+          if ($153) {
             $tco_var_g = {
               words: g.words,
               shadow: g.shadow,
@@ -15913,12 +16979,12 @@ var takeFlags = /* @__PURE__ */ function() {
             retry: g.retry,
             graded: g.graded,
             docs: g.docs,
-            words: append112(g.words)([v.value0.head])
+            words: append114(g.words)([v.value0.head])
           };
           $copy_rest = v.value0.tail;
           return;
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 127, column 15 - line 137, column 55): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 130, column 15 - line 140, column 55): " + [v.constructor.name]);
       }
       while (!$tco_done) {
         $tco_result = $tco_loop($tco_var_g, $copy_rest);
@@ -15943,8 +17009,8 @@ var tailOf = function(file) {
   };
   return function __do() {
     var there = pathExists(file)();
-    var $151 = !there;
-    if ($151) {
+    var $157 = !there;
+    if ($157) {
       return "(the check left no output)";
     }
     var text = readText(file)();
@@ -15955,16 +17021,16 @@ var tailOf = function(file) {
 var seedOf = function(worktree) {
   return function(index) {
     var resolve = function(given) {
-      var $152 = startsWith("/")(given);
-      if ($152) {
+      var $158 = startsWith("/")(given);
+      if ($158) {
         return given;
       }
       return worktree + ("/" + given);
     };
     return function __do() {
       var whereE = gitIn(worktree)(["rev-parse", "--git-path", "index"])();
-      var $153 = whereE.code !== 0;
-      if ($153) {
+      var $159 = whereE.code !== 0;
+      if ($159) {
         return new Left("the index of the worktree " + (worktree + " cannot be found"));
       }
       var real = resolve(trim(whereE.out));
@@ -15974,8 +17040,8 @@ var seedOf = function(worktree) {
         return new Right(unit);
       }
       var r = gitWithIndex(worktree)(index)(["read-tree", "HEAD"])();
-      var $155 = r.code === 0;
-      if ($155) {
+      var $161 = r.code === 0;
+      if ($161) {
         return new Right(unit);
       }
       return new Left("the tree of HEAD cannot be read in the worktree " + worktree);
@@ -15983,11 +17049,11 @@ var seedOf = function(worktree) {
   };
 };
 var scoresText = function(l) {
-  var $156 = length(l.scores) === 0;
-  if ($156) {
+  var $162 = length(l.scores) === 0;
+  if ($162) {
     return "none yet";
   }
-  return joinWith(", ")(map32(show21)(l.scores));
+  return joinWith(", ")(map34(show24)(l.scores));
 };
 var runLockOf = function(ctx) {
   return ctx.agents + ("/" + (ctx.workspace + ("/flow-" + (ctx.run + ".lock"))));
@@ -15999,12 +17065,12 @@ var roleName2 = function(v) {
   if (v instanceof Review) {
     return "review";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 317, column 1 - line 317, column 27): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 320, column 1 - line 320, column 27): " + [v.constructor.name]);
 };
 var reviewInstruction = "Review the changes of this run against the criteria this candidate is held to. Read `git status` and `git diff` of the checkout from the commit it started at, and what each changed behaviour depends on. Do not change anything. Report only what you verified: a finding whose evidence does not hold is worse than no finding.";
 var resultIn = function(text) {
   var one = function(l) {
-    var v = bind114(parse(l))(decObj("an answer"));
+    var v = bind115(parse(l))(decObj("an answer"));
     if (v instanceof Left) {
       return Nothing.value;
     }
@@ -16016,7 +17082,7 @@ var resultIn = function(text) {
       }
       return Nothing.value;
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 825, column 11 - line 829, column 22): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 828, column 11 - line 832, column 22): " + [v.constructor.name]);
   };
   return last(mapMaybe(one)(filter(function(l) {
     return l !== "";
@@ -16040,17 +17106,17 @@ var recipeFor = function(graded) {
   };
 };
 var promptSuffix = function($$try) {
-  var $167 = $$try <= 1;
-  if ($167) {
+  var $173 = $$try <= 1;
+  if ($173) {
     return "";
   }
-  return "-" + show21($$try);
+  return "-" + show24($$try);
 };
 var promptFile = function(ctx) {
   return function(step) {
     return function(n) {
       return function($$try) {
-        return runDir(ctx.agents)(ctx.workspace)(ctx.run) + ("/flow/" + (step + ("." + (show21(n) + (promptSuffix($$try) + ".prompt.md")))));
+        return runDir(ctx.agents)(ctx.workspace)(ctx.run) + ("/flow/" + (step + ("." + (show24(n) + (promptSuffix($$try) + ".prompt.md")))));
       };
     };
   };
@@ -16061,7 +17127,7 @@ var writePrompt = function(ctx) {
       return function(text) {
         var go = function($$try) {
           if ($$try > 50) {
-            return pure21(Nothing.value);
+            return pure22(Nothing.value);
           }
           if (otherwise) {
             var file = promptFile(ctx)(step)(n)($$try);
@@ -16073,7 +17139,7 @@ var writePrompt = function(ctx) {
               return go($$try + 1 | 0)();
             };
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 433, column 3 - line 439, column 56): " + [$$try.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 436, column 3 - line 442, column 56): " + [$$try.constructor.name]);
         };
         return go(1);
       };
@@ -16101,8 +17167,8 @@ var positionOf = function(r) {
             return 0;
           }
           if (v instanceof Just) {
-            var $171 = v.value0.head.name === name;
-            if ($171) {
+            var $177 = v.value0.head.name === name;
+            if ($177) {
               $tco_done = true;
               return i;
             }
@@ -16110,7 +17176,7 @@ var positionOf = function(r) {
             $copy_rest = v.value0.tail;
             return;
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 695, column 15 - line 699, column 27): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 698, column 15 - line 702, column 27): " + [v.constructor.name]);
         }
         while (!$tco_done) {
           $tco_result = $tco_loop($tco_var_i, $copy_rest);
@@ -16124,7 +17190,7 @@ var positionOf = function(r) {
 var stepLine = function(r) {
   return function(s) {
     return function(n) {
-      return "step " + (show21(positionOf(r)(s.name)) + (" of " + (show21(length(r.steps)) + (": `" + (s.name + ("`, attempt " + (show21(n) + (" of " + show21(attemptCap)))))))));
+      return "step " + (show24(positionOf(r)(s.name)) + (" of " + (show24(length(r.steps)) + (": `" + (s.name + ("`, attempt " + (show24(n) + (" of " + show24(attemptCap)))))))));
     };
   };
 };
@@ -16138,7 +17204,7 @@ var loopStateOf = function(l) {
     }
     return "in-progress";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1513, column 1 - line 1513, column 32): " + [l.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1634, column 1 - line 1634, column 32): " + [l.constructor.name]);
 };
 var loopSaid = function(l) {
   if (l.phase instanceof Over2) {
@@ -16152,7 +17218,7 @@ var loopSaid = function(l) {
       return "BLOCKED";
     }() + (" (" + (l.phase.value1 + ("): " + ruleSaid2(l.phase.value1))));
   }
-  return "IN PROGRESS (round " + (show21(l.round) + (", next: " + (phaseName2(l.phase) + ")")));
+  return "IN PROGRESS (round " + (show24(l.round) + (", next: " + (phaseName2(l.phase) + ")")));
 };
 var loopIndex = function(ctx) {
   return runDir(ctx.agents)(ctx.workspace)(ctx.run) + "/loop-index";
@@ -16163,15 +17229,171 @@ var loopFile = function(ctx) {
 var readLoop = function(ctx) {
   return function __do() {
     var there = pathExists(loopFile(ctx))();
-    var $183 = !there;
-    if ($183) {
+    var $189 = !there;
+    if ($189) {
       return new Right(emptyLoop);
     }
     var text = readText(loopFile(ctx))();
-    return bind114(traverse13(decodeEvent2)(filter(function(x) {
+    return bind115(traverse14(decodeEvent2)(filter(function(x) {
       return x !== "";
     })(split(`
 `)(text))))(foldEvents2);
+  };
+};
+var liveSaid = function(now) {
+  return function(head) {
+    return function(a) {
+      return function(r) {
+        return function(file) {
+          var running = r.provider.state === "running";
+          var rejected = function(e) {
+            var $190 = e.rejected > 0;
+            if ($190) {
+              return "; " + (show24(e.rejected) + " line(s) were not an event and were dropped");
+            }
+            return "";
+          };
+          var outputLine = function() {
+            if ((r.output.bytes + r.output.errorBytes | 0) === 0) {
+              return "  it wrote nothing yet";
+            }
+            if (otherwise) {
+              return "  it wrote " + (show24(r.output.bytes) + (" bytes" + (function() {
+                var $191 = r.output.errorBytes > 0;
+                if ($191) {
+                  return " and " + (show24(r.output.errorBytes) + " to its error output");
+                }
+                return "";
+              }() + (", the first " + (howLong(r.output.firstAt - r.provider.startedAt) + " after its start")))));
+            }
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1143, column 5 - line 1147, column 110): " + []);
+          }();
+          var lastLine = "  the report holds " + (privacyNote + (": " + (file + " (private)")));
+          var eventsLine = function() {
+            if (r.events instanceof Nothing) {
+              return "  the provider reports no events while it runs (one answer at its end)";
+            }
+            if (r.events instanceof Just) {
+              if (r.events.value0.count === 0) {
+                return "  no event of the provider yet (it reports events while it runs)" + rejected(r.events.value0);
+              }
+              if (otherwise) {
+                return "  " + (show24(r.events.value0.count) + (" events, the last `" + (r.events.value0.lastKind + ("` " + (howLong(now - r.events.value0.lastAt) + (" ago: " + (joinWith(", ")(map34(function(k) {
+                  return k.kind + (" " + show24(k.n));
+                })(r.events.value0.byKind)) + rejected(r.events.value0))))))));
+              }
+            }
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1149, column 18 - line 1156, column 28): " + [r.events.constructor.name]);
+          }();
+          var deadline = function() {
+            if (r.deadlineAt < 0) {
+              return "none";
+            }
+            if (r.deadlineAt >= now) {
+              return clock(r.deadlineAt) + (" (in " + (howLong(r.deadlineAt - now) + ")"));
+            }
+            if (otherwise) {
+              return clock(r.deadlineAt) + (" (PASSED " + (howLong(now - r.deadlineAt) + " ago)"));
+            }
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1121, column 5 - line 1124, column 107): " + []);
+          }();
+          var asked = "  asked: role " + (r.role + ("; " + (r.stage + (" " + (r.model + ("; in the worktree " + (r.worktree + ("; the deadline of the provider is " + deadline))))))));
+          var age = now - r.at;
+          var providerLine = function() {
+            if (!running && r.provider.state === "never started") {
+              return "  the provider never started: the stage answers with exit code " + (show24(r.provider.exitCode) + "; its receipt is not there yet");
+            }
+            if (!running) {
+              return "  the provider ended at " + (clock(r.provider.exitedAt) + (" with exit code " + (show24(r.provider.exitCode) + (function() {
+                if (r.endedByDeadline) {
+                  return " (its deadline ended it)";
+                }
+                return "";
+              }() + (function() {
+                var $195 = r.provider.signal === "";
+                if ($195) {
+                  return "";
+                }
+                return " (" + (r.provider.signal + ")");
+              }() + (", " + (howLong(r.provider.exitedAt - r.provider.startedAt) + " after its start; its receipt is not settled yet")))))));
+            }
+            if (age > 5000) {
+              return "  NO LOOK FOR " + (howLong(age) + (": the stage that reports the provider (pid " + (show24(r.stagePid) + (") wrote nothing since " + (clock(r.at) + (" \u2014 the provider (pid " + (show24(r.provider.pid) + ") may be blocked, or its reporter gone")))))));
+            }
+            if (otherwise) {
+              return "  the provider is pid " + (show24(r.provider.pid) + (", looked at " + (howLong(age) + (" ago: alive " + (howLong(now - r.provider.startedAt) + " \u2014 a living pid says nothing of its progress")))));
+            }
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1128, column 5 - line 1141, column 107): " + []);
+          }();
+          return {
+            lines: [head, "  " + (clock(r.startedAt) + (": the stage started (pid " + (show24(r.stagePid) + ")"))), asked, providerLine, outputLine, eventsLine, lastLine],
+            json: enc(append114([{
+              k: "request",
+              v: jStr(a.request)
+            }, {
+              k: "state",
+              v: jStr(r.provider.state)
+            }, {
+              k: "report",
+              v: jStr(file)
+            }, {
+              k: "stageStartedAt",
+              v: jNum(r.startedAt)
+            }, {
+              k: "providerPid",
+              v: jInt(r.provider.pid)
+            }, {
+              k: "providerStartedAt",
+              v: jNum(r.provider.startedAt)
+            }, {
+              k: "lookedAt",
+              v: jNum(r.at)
+            }, {
+              k: "lookAgeMs",
+              v: jNum(age)
+            }, {
+              k: "deadlineAt",
+              v: jNum(r.deadlineAt)
+            }, {
+              k: "exitCode",
+              v: jInt(r.provider.exitCode)
+            }, {
+              k: "endedByDeadline",
+              v: jBool(r.endedByDeadline)
+            }, {
+              k: "outputBytes",
+              v: jInt(r.output.bytes)
+            }])(function() {
+              if (r.events instanceof Nothing) {
+                return [{
+                  k: "events",
+                  v: jNull
+                }];
+              }
+              if (r.events instanceof Just) {
+                return [{
+                  k: "events",
+                  v: enc([{
+                    k: "count",
+                    v: jInt(r.events.value0.count)
+                  }, {
+                    k: "lastKind",
+                    v: jStr(r.events.value0.lastKind)
+                  }, {
+                    k: "lastAt",
+                    v: jNum(r.events.value0.lastAt)
+                  }, {
+                    k: "rejected",
+                    v: jInt(r.events.value0.rejected)
+                  }])
+                }];
+              }
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1175, column 16 - line 1177, column 201): " + [r.events.constructor.name]);
+            }()))
+          };
+        };
+      };
+    };
   };
 };
 var latestOf = function(t) {
@@ -16179,6 +17401,71 @@ var latestOf = function(t) {
     return last(filter(function(a) {
       return take3(length3(name) + 1 | 0)(a.request) === name + ".";
     })(t.attempts));
+  };
+};
+var liveOf = function(ctx) {
+  return function(recipe) {
+    return function(current) {
+      return function(t) {
+        var none = pure22({
+          lines: [],
+          json: jNull
+        });
+        var isModel = function(step) {
+          if (step.kind instanceof Model) {
+            return true;
+          }
+          return false;
+        };
+        if (current instanceof Just && (current.value0.state === "open" || current.value0.state === "pending")) {
+          var v = latestOf(t)(current.value0.name);
+          var v1 = find2(function(x) {
+            return x.name === current.value0.name;
+          })(recipe.steps);
+          if (v1 instanceof Just && (v instanceof Just && (v.value0.state === "open" && isModel(v1.value0)))) {
+            return function __do() {
+              var now = nowMs();
+              var head = "now " + (clock(now) + (": `" + (v.value0.request + ("` is open" + (" (role " + (v.value0.role + ("; " + (v.value0.provider + (" " + (v.value0.model + ")"))))))))));
+              var file = privateOf(ctx)(current.value0.name)(v.value0.attempt) + "/report.json";
+              var there = pathExists(file)();
+              var $204 = !there;
+              if ($204) {
+                return {
+                  lines: [head, "  no report of a stage is there for it yet: only its receipt will say how it ended"],
+                  json: enc([{
+                    k: "request",
+                    v: jStr(v.value0.request)
+                  }, {
+                    k: "state",
+                    v: jStr("no-report")
+                  }])
+                };
+              }
+              var text = readText(file)();
+              var v2 = decodeReport(text);
+              if (v2 instanceof Left) {
+                return {
+                  lines: [head, "  the report of the stage cannot be read (" + (file + ")")],
+                  json: enc([{
+                    k: "request",
+                    v: jStr(v.value0.request)
+                  }, {
+                    k: "state",
+                    v: jStr("unreadable")
+                  }])
+                };
+              }
+              if (v2 instanceof Right) {
+                return liveSaid(now)(head)(v.value0)(v2.value0)(file);
+              }
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1097, column 19 - line 1103, column 65): " + [v2.constructor.name]);
+            };
+          }
+          return none;
+        }
+        return none;
+      };
+    };
   };
 };
 var statusLine = function(r) {
@@ -16190,11 +17477,11 @@ var statusLine = function(r) {
           return x.name === s.name;
         })(r.steps);
         if (v1 instanceof Just && v instanceof Just) {
-          return show21(i) + (". " + (s.name + ("  " + (s.state + ("  " + (s.request + ("  exit " + (show21(v.value0.exitCode) + ("  " + (usageOf3(v.value0) + function() {
+          return show24(i) + (". " + (s.name + ("  " + (s.state + ("  " + (s.request + ("  exit " + (show24(v.value0.exitCode) + ("  " + (usageOf3(v.value0) + function() {
             if (v1.value0.kind instanceof Model) {
               return "  its result: " + function() {
-                var $187 = v.value0.used === "";
-                if ($187) {
+                var $214 = v.value0.used === "";
+                if ($214) {
                   return "outcome not recorded";
                 }
                 return v.value0.used;
@@ -16209,10 +17496,10 @@ var statusLine = function(r) {
             if (v1.value0.kind instanceof DocsStep) {
               return "";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1068, column 11 - line 1072, column 25): " + [v1.value0.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1186, column 11 - line 1190, column 25): " + [v1.value0.kind.constructor.name]);
           }()))))))))));
         }
-        return show21(i) + (". " + (s.name + ("  " + s.state)));
+        return show24(i) + (". " + (s.name + ("  " + s.state)));
       };
     };
   };
@@ -16233,11 +17520,11 @@ var kindName = function(v) {
   if (v instanceof DocsStep) {
     return "the documentation of what the run changed: an impact read, a documentation job, a validation (--docs)";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 304, column 1 - line 304, column 31): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 307, column 1 - line 307, column 31): " + [v.constructor.name]);
 };
 var listRecipes = /* @__PURE__ */ function() {
   var one = function(r) {
-    return append112(["`" + (r.name + ("` (" + (show21(length(r.steps)) + (" steps): " + r.said))))])(append112(map32(function(s) {
+    return append114(["`" + (r.name + ("` (" + (show24(length(r.steps)) + (" steps): " + r.said))))])(append114(map34(function(s) {
       return "    " + (s.name + ("  " + kindName(s.kind)));
     })(r.steps))([""]));
   };
@@ -16251,8 +17538,8 @@ var keepAnswerIn = function(dir) {
   return function __do() {
     var hasAnswer = pathExists(dir + "/answer.md")();
     var hasOut = pathExists(dir + "/stdout.json")();
-    var $201 = hasAnswer || !hasOut;
-    if ($201) {
+    var $228 = hasAnswer || !hasOut;
+    if ($228) {
       return unit;
     }
     var text = readText(dir + "/stdout.json")();
@@ -16265,37 +17552,37 @@ var keepAnswerIn = function(dir) {
 `)();
       return unit;
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 815, column 7 - line 819, column 20): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 818, column 7 - line 822, column 20): " + [v.constructor.name]);
   };
 };
 var keepAnswer = function(ctx) {
   return function(step) {
     return function(t) {
       if (step.kind instanceof Check) {
-        return pure21(unit);
+        return pure22(unit);
       }
       if (step.kind instanceof Loop2) {
-        return pure21(unit);
+        return pure22(unit);
       }
       if (step.kind instanceof DocsStep) {
-        return pure21(unit);
+        return pure22(unit);
       }
       if (step.kind instanceof Model) {
         var v = latestOf(t)(step.name);
         if (v instanceof Just && (v.value0.state === "settled" && v.value0.exitCode === 0)) {
           return keepAnswerIn(privateOf(ctx)(step.name)(v.value0.attempt));
         }
-        return pure21(unit);
+        return pure22(unit);
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 797, column 25 - line 804, column 19): " + [step.kind.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 800, column 25 - line 807, column 19): " + [step.kind.constructor.name]);
     };
   };
 };
 var impactText = function(im) {
   return joinWith(`
-`)(append112(["## The impact of the change on the documentation"])(append112(map32(function(x) {
+`)(append114(["## The impact of the change on the documentation"])(append114(map34(function(x) {
     return "- `" + (x.path + ("`: " + x.change));
-  })(im.documents))(append112(function() {
+  })(im.documents))(append114(function() {
     if (im.adr.proposed) {
       return ["- an ADR is proposed: " + (im.adr.title + (" \u2014 because " + im.adr.because))];
     }
@@ -16315,16 +17602,16 @@ var release = function __do() {
   if (pathE instanceof Nothing) {
     return unit;
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 171, column 3 - line 175, column 25): " + [pathE.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 174, column 3 - line 178, column 25): " + [pathE.constructor.name]);
 };
 var stop = function(code) {
   return function(lines) {
     return function __do() {
       release();
       (function() {
-        var $214 = code === 2 || code === 3;
-        if ($214) {
-          return error9;
+        var $241 = code === 2 || code === 3;
+        if ($241) {
+          return error10;
         }
         return log6;
       })()(joinWith(`
@@ -16341,7 +17628,7 @@ var orStop = function(v) {
     if (v instanceof Right) {
       return v1(v.value0);
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 203, column 1 - line 203, column 73): " + [v.constructor.name, v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 206, column 1 - line 206, column 73): " + [v.constructor.name, v1.constructor.name]);
   };
 };
 var orStopM = function(act) {
@@ -16363,7 +17650,7 @@ var underRunLock = function(ctx) {
         write(new Just(runLockOf(ctx)))(held2)();
         return act();
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 187, column 3 - line 195, column 10): " + [taken.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 190, column 3 - line 198, column 10): " + [taken.constructor.name]);
     };
   };
 };
@@ -16374,35 +17661,35 @@ var readFlow = function(ctx) {
   return function __do() {
     var hasFlow = pathExists(flowFile(ctx))();
     var hasWorktree = pathExists(worktreeFile(ctx))();
-    var $222 = !hasFlow;
-    if ($222) {
+    var $249 = !hasFlow;
+    if ($249) {
       return new Left("the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was given no flow (" + (flowFile(ctx) + " is not there): start one with `flow start`"))))));
     }
-    var $223 = !hasWorktree;
-    if ($223) {
+    var $250 = !hasWorktree;
+    if ($250) {
       return new Left("the record of the worktree of the run is not there (" + (worktreeFile(ctx) + ")"));
     }
     var flText = readText(flowFile(ctx))();
     var wtText = readText(worktreeFile(ctx))();
-    return bind114(decodeFlow(flText))(function(fl) {
-      return bind114(recipeOf(fl.recipe))(function(given) {
-        return bind114(pure110(recipeFor(fl.graded)(fl.docs)(given)))(function(r) {
-          return bind114(decodeWorktree(wtText))(function(wt) {
-            return bind114(function() {
-              var $224 = wt.base === fl.base;
-              if ($224) {
+    return bind115(decodeFlow(flText))(function(fl) {
+      return bind115(recipeOf(fl.recipe))(function(given) {
+        return bind115(pure111(recipeFor(fl.graded)(fl.docs)(given)))(function(r) {
+          return bind115(decodeWorktree(wtText))(function(wt) {
+            return bind115(function() {
+              var $251 = wt.base === fl.base;
+              if ($251) {
                 return new Right(unit);
               }
               return new Left("the worktree of the run starts from another commit than its flow records: the two records disagree");
             }())(function() {
-              return bind114(function() {
-                var $225 = wt.branch === branchName(ctx.workspace)(ctx.run);
-                if ($225) {
+              return bind115(function() {
+                var $252 = wt.branch === branchName(ctx.workspace)(ctx.run);
+                if ($252) {
                   return new Right(unit);
                 }
                 return new Left("the worktree of the run is recorded on another branch than the run's own (" + (wt.branch + ")"));
               }())(function() {
-                return pure110({
+                return pure111({
                   recipe: r,
                   flow: fl,
                   worktree: wt
@@ -16450,26 +17737,26 @@ var loopRequest = function(flags) {
                 checked: "",
                 newTool: false,
                 estimateMs: function() {
-                  var $226 = kind === "delegate";
-                  if ($226) {
+                  var $253 = kind === "delegate";
+                  if ($253) {
                     return fi2("estimate-ms")(1200000)(flags);
                   }
-                  var $227 = stage === "final";
-                  if ($227) {
+                  var $254 = stage === "final";
+                  if ($254) {
                     return fi2("final-estimate-ms")(1800000)(flags);
                   }
                   return 600000;
                 }(),
                 estimateTokens: function() {
-                  var $228 = kind === "delegate";
-                  if ($228) {
+                  var $255 = kind === "delegate";
+                  if ($255) {
                     return fi2("estimate-tokens")(1e5)(flags);
                   }
                   return 1;
                 }(),
                 role: function() {
-                  var $229 = kind === "delegate";
-                  if ($229) {
+                  var $256 = kind === "delegate";
+                  if ($256) {
                     return roleName2(role);
                   }
                   return "check";
@@ -16495,7 +17782,7 @@ var requestOf3 = function(flags) {
     return function(step) {
       return function(n) {
         return {
-          id: step.name + ("." + show21(n)),
+          id: step.name + ("." + show24(n)),
           kind: function() {
             if (step.kind instanceof Model) {
               return "delegate";
@@ -16509,9 +17796,9 @@ var requestOf3 = function(flags) {
             if (step.kind instanceof DocsStep) {
               return "check";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 705, column 11 - line 709, column 26): " + [step.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 708, column 11 - line 712, column 26): " + [step.kind.constructor.name]);
           }(),
-          question: step.title + (" (attempt " + (show21(n) + ")")),
+          question: step.title + (" (attempt " + (show24(n) + ")")),
           target: "",
           whyBroad: "",
           after: "",
@@ -16534,7 +17821,7 @@ var requestOf3 = function(flags) {
             if (step.kind instanceof DocsStep) {
               return 600000;
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 723, column 17 - line 727, column 25): " + [step.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 726, column 17 - line 730, column 25): " + [step.kind.constructor.name]);
           }(),
           estimateTokens: function() {
             if (step.kind instanceof Model) {
@@ -16549,7 +17836,7 @@ var requestOf3 = function(flags) {
             if (step.kind instanceof DocsStep) {
               return 1;
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 728, column 21 - line 732, column 20): " + [step.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 731, column 21 - line 735, column 20): " + [step.kind.constructor.name]);
           }(),
           role: function() {
             if (step.kind instanceof Model) {
@@ -16564,7 +17851,7 @@ var requestOf3 = function(flags) {
             if (step.kind instanceof DocsStep) {
               return "check";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 733, column 11 - line 737, column 26): " + [step.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 736, column 11 - line 740, column 26): " + [step.kind.constructor.name]);
           }(),
           provider: "",
           model: "",
@@ -16594,19 +17881,19 @@ var mirror = function(ctx) {
         run: new Just(ctx.run)
       })();
       if (out instanceof Left) {
-        error9("adw-ledger: the record of the run in agents/ledger was not written (" + (out.value0 + ("): run `ledger sync --id " + (ctx.workspace + (" --run " + (ctx.run + "`"))))))();
+        error10("adw-ledger: the record of the run in agents/ledger was not written (" + (out.value0 + ("): run `ledger sync --id " + (ctx.workspace + (" --run " + (ctx.run + "`"))))))();
         return false;
       }
       if (out instanceof Right) {
         if (out.value0.appended > 0) {
-          error9("adw-ledger: " + (show21(out.value0.appended) + " record(s) of this run written to agents/ledger"))();
+          error10("adw-ledger: " + (show24(out.value0.appended) + " record(s) of this run written to agents/ledger"))();
           return true;
         }
         if (otherwise) {
           return true;
         }
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 836, column 3 - line 847, column 31): " + [out.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 839, column 3 - line 850, column 31): " + [out.constructor.name]);
     };
   };
 };
@@ -16645,16 +17932,16 @@ var flowFrom = function(base) {
   return function(flags) {
     return function(graded) {
       return function(docs) {
-        return bind114(scopeFrom(base)(flags)(graded)(docs))(function(bare) {
-          return bind114(recipeOf(bare.recipe))(function(r) {
-            var names = append112(checkNames(r))(extraChecks(graded)(docs));
-            return bind114(traverse13(function(name) {
+        return bind115(scopeFrom(base)(flags)(graded)(docs))(function(bare) {
+          return bind115(recipeOf(bare.recipe))(function(r) {
+            var names = append114(checkNames(r))(extraChecks(graded)(docs));
+            return bind115(traverse14(function(name) {
               return new Right({
                 name,
                 argv: wordsOf(f2("check-" + name)("")(flags))
               });
             })(names))(function(checks) {
-              return bind114(flowOf({
+              return bind115(flowOf({
                 recipe: bare.recipe,
                 request: bare.request,
                 spec: bare.spec,
@@ -16669,7 +17956,7 @@ var flowFrom = function(base) {
                 docs,
                 criteria: valuesOf("--criterion")(flags)
               }))(function(fl) {
-                return pure110({
+                return pure111({
                   recipe: r,
                   flow: fl
                 });
@@ -16709,11 +17996,11 @@ var emit2 = function(ctx) {
         }();
         var v = step2(l)(e);
         if (v instanceof Left) {
-          return new Left("the journal of the loop cannot take event " + (show21(e.seq) + (": " + v.value0)));
+          return new Left("the journal of the loop cannot take event " + (show24(e.seq) + (": " + v.value0)));
         }
         if (v instanceof Right) {
-          var $260 = l.seqOf < 0;
-          if ($260) {
+          var $287 = l.seqOf < 0;
+          if ($287) {
             var made = writePrivateExclusive(loopFile(ctx))(encodeEvent2(e))();
             if (made) {
               return new Right(v.value0);
@@ -16723,7 +18010,7 @@ var emit2 = function(ctx) {
           appendLine(loopFile(ctx))(encodeEvent2(e))();
           return new Right(v.value0);
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1535, column 3 - line 1543, column 24): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1656, column 3 - line 1664, column 24): " + [v.constructor.name]);
       };
     };
   };
@@ -16740,7 +18027,7 @@ var doneOf = function(ctx) {
                 return 0;
               }
               return 2;
-            }())(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is DONE: " + (show21(length(r.steps)) + (" of " + (show21(length(r.steps)) + " steps."))))))))), "the recipe ends at: " + function() {
+            }())(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is DONE: " + (show24(length(r.steps)) + (" of " + (show24(length(r.steps)) + " steps."))))))))), "the recipe ends at: " + function() {
               if (fl.graded) {
                 return "GRADED: the candidate was accepted by the review and the final checks passed on it. That is the verdict of one review of a model, read strictly: not a landing, and not a judgement of a human.";
               }
@@ -16762,7 +18049,7 @@ var docsStateOf = function(d) {
     }
     return "in-progress";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1197, column 1 - line 1197, column 32): " + [d.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1318, column 1 - line 1318, column 32): " + [d.constructor.name]);
 };
 var jsonOf2 = function(ctx) {
   return function(kept) {
@@ -16771,267 +18058,272 @@ var jsonOf2 = function(ctx) {
         return function(p) {
           return function(l) {
             return function(dd) {
-              var loopJson = function() {
-                var $269 = !kept.flow.graded;
-                if ($269) {
-                  return jNull;
-                }
-                var $270 = l.seqOf < 0;
-                if ($270) {
+              return function(live) {
+                var loopJson = function() {
+                  var $296 = !kept.flow.graded;
+                  if ($296) {
+                    return jNull;
+                  }
+                  var $297 = l.seqOf < 0;
+                  if ($297) {
+                    return enc([{
+                      k: "state",
+                      v: jStr("not-begun")
+                    }]);
+                  }
                   return enc([{
                     k: "state",
-                    v: jStr("not-begun")
-                  }]);
-                }
-                return enc([{
-                  k: "state",
-                  v: jStr(loopStateOf(l))
-                }, {
-                  k: "round",
-                  v: jInt(l.round)
-                }, {
-                  k: "next",
-                  v: jStr(phaseName2(l.phase))
-                }, {
-                  k: "scores",
-                  v: jArr(map32(jInt)(l.scores))
-                }, {
-                  k: "candidate",
-                  v: jStr(l.candidate)
-                }, function() {
-                  if (l.phase instanceof Over2) {
-                    return {
-                      k: "rule",
-                      v: jStr(l.phase.value1)
-                    };
-                  }
-                  return {
-                    k: "rule",
-                    v: jNull
-                  };
-                }()]);
-              }();
-              var isLoop = function(v) {
-                if (v instanceof Loop2) {
-                  return true;
-                }
-                return false;
-              };
-              var isDocs = function(v) {
-                if (v instanceof DocsStep) {
-                  return true;
-                }
-                return false;
-              };
-              var stepJson = function(i) {
-                return function(s) {
-                  var v = latestOf(t)(s.name);
-                  var v1 = index(kept.recipe.steps)(i);
-                  if (v1 instanceof Just && (isLoop(v1.value0.kind) || isDocs(v1.value0.kind))) {
-                    return enc([{
-                      k: "name",
-                      v: jStr(s.name)
-                    }, {
-                      k: "kind",
-                      v: jStr(function() {
-                        var $279 = isLoop(v1.value0.kind);
-                        if ($279) {
-                          return "loop";
-                        }
-                        return "docs";
-                      }())
-                    }, {
-                      k: "role",
-                      v: jStr("")
-                    }, {
-                      k: "state",
-                      v: jStr(s.state)
-                    }, {
-                      k: "attempts",
-                      v: jInt(s.attempts)
-                    }, {
-                      k: "request",
-                      v: jStr("")
-                    }, {
-                      k: "exitCode",
-                      v: jNull
-                    }, {
-                      k: "tokens",
-                      v: jNull
-                    }, {
-                      k: "credits",
-                      v: jNull
-                    }, {
-                      k: "outcome",
-                      v: jNull
-                    }]);
-                  }
-                  if (v1 instanceof Just && v instanceof Just) {
-                    return enc([{
-                      k: "name",
-                      v: jStr(s.name)
-                    }, {
-                      k: "kind",
-                      v: jStr(function() {
-                        if (v1.value0.kind instanceof Model) {
-                          return "model";
-                        }
-                        if (v1.value0.kind instanceof Check) {
-                          return "check";
-                        }
-                        if (v1.value0.kind instanceof Loop2) {
-                          return "loop";
-                        }
-                        if (v1.value0.kind instanceof DocsStep) {
-                          return "docs";
-                        }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1155, column 33 - line 1159, column 31): " + [v1.value0.kind.constructor.name]);
-                      }())
-                    }, {
-                      k: "role",
-                      v: jStr(function() {
-                        if (v1.value0.kind instanceof Model) {
-                          return roleName2(v1.value0.kind.value0);
-                        }
-                        return "";
-                      }())
-                    }, {
-                      k: "state",
-                      v: jStr(s.state)
-                    }, {
-                      k: "attempts",
-                      v: jInt(s.attempts)
-                    }, {
-                      k: "request",
-                      v: jStr(s.request)
-                    }, {
-                      k: "exitCode",
-                      v: jInt(v.value0.exitCode)
-                    }, {
-                      k: "tokens",
-                      v: function() {
-                        var $289 = v.value0.tokens < 0 || v.value0.state === "settled" && !v.value0.reported;
-                        if ($289) {
-                          return jNull;
-                        }
-                        return jInt(v.value0.tokens);
-                      }()
-                    }, {
-                      k: "credits",
-                      v: function() {
-                        var $290 = v.value0.credits < 0;
-                        if ($290) {
-                          return jNull;
-                        }
-                        return jNum(v.value0.credits);
-                      }()
-                    }, {
-                      k: "outcome",
-                      v: fromMaybe(jNull)(map114(jStr)(givenOrNothing(v.value0.used)))
-                    }]);
-                  }
-                  return enc([{
-                    k: "name",
-                    v: jStr(s.name)
+                    v: jStr(loopStateOf(l))
                   }, {
-                    k: "state",
-                    v: jStr(s.state)
-                  }]);
-                };
-              };
-              var docsJson = function() {
-                var $293 = !kept.flow.docs;
-                if ($293) {
-                  return jNull;
-                }
-                var $294 = dd.seqOf < 0;
-                if ($294) {
-                  return enc([{
-                    k: "state",
-                    v: jStr("not-begun")
-                  }]);
-                }
-                return enc([{
-                  k: "state",
-                  v: jStr(docsStateOf(dd))
-                }, {
-                  k: "next",
-                  v: jStr(phaseName(dd.phase))
-                }, {
-                  k: "documents",
-                  v: jArr(map32(jStr)(dd.documents))
-                }, {
-                  k: "adrProposed",
-                  v: jBool(dd.adr)
-                }, {
-                  k: "candidateBefore",
-                  v: jStr(dd.before)
-                }, {
-                  k: "candidateWithDocs",
-                  v: jStr(dd.after)
-                }, function() {
-                  if (dd.phase instanceof Over) {
+                    k: "round",
+                    v: jInt(l.round)
+                  }, {
+                    k: "next",
+                    v: jStr(phaseName2(l.phase))
+                  }, {
+                    k: "scores",
+                    v: jArr(map34(jInt)(l.scores))
+                  }, {
+                    k: "candidate",
+                    v: jStr(l.candidate)
+                  }, function() {
+                    if (l.phase instanceof Over2) {
+                      return {
+                        k: "rule",
+                        v: jStr(l.phase.value1)
+                      };
+                    }
                     return {
                       k: "rule",
-                      v: jStr(dd.phase.value1)
+                      v: jNull
                     };
+                  }()]);
+                }();
+                var isLoop = function(v) {
+                  if (v instanceof Loop2) {
+                    return true;
                   }
-                  return {
-                    k: "rule",
-                    v: jNull
-                  };
-                }()]);
-              }();
-              var fields = [{
-                k: "v",
-                v: jInt(1)
-              }, {
-                k: "workspace",
-                v: jStr(ctx.workspace)
-              }, {
-                k: "run",
-                v: jStr(ctx.run)
-              }, {
-                k: "recipe",
-                v: jStr(kept.recipe.name)
-              }, {
-                k: "state",
-                v: jStr(state)
-              }, {
-                k: "current",
-                v: fromMaybe(jNull)(map114(function(s) {
-                  return jStr(s.name);
-                })(p.current))
-              }, {
-                k: "base",
-                v: jStr(kept.flow.base)
-              }, {
-                k: "worktree",
-                v: enc([{
-                  k: "path",
-                  v: jStr(kept.worktree.path)
-                }, {
-                  k: "branch",
-                  v: jStr(kept.worktree.branch)
-                }, {
-                  k: "source",
-                  v: jStr(kept.worktree.source)
-                }])
-              }, {
-                k: "loop",
-                v: loopJson
-              }, {
-                k: "docs",
-                v: docsJson
-              }, {
-                k: "steps",
-                v: jArr(mapWithIndex2(function(i) {
+                  return false;
+                };
+                var isDocs = function(v) {
+                  if (v instanceof DocsStep) {
+                    return true;
+                  }
+                  return false;
+                };
+                var stepJson = function(i) {
                   return function(s) {
-                    return stepJson(i)(s);
+                    var v = latestOf(t)(s.name);
+                    var v1 = index(kept.recipe.steps)(i);
+                    if (v1 instanceof Just && (isLoop(v1.value0.kind) || isDocs(v1.value0.kind))) {
+                      return enc([{
+                        k: "name",
+                        v: jStr(s.name)
+                      }, {
+                        k: "kind",
+                        v: jStr(function() {
+                          var $306 = isLoop(v1.value0.kind);
+                          if ($306) {
+                            return "loop";
+                          }
+                          return "docs";
+                        }())
+                      }, {
+                        k: "role",
+                        v: jStr("")
+                      }, {
+                        k: "state",
+                        v: jStr(s.state)
+                      }, {
+                        k: "attempts",
+                        v: jInt(s.attempts)
+                      }, {
+                        k: "request",
+                        v: jStr("")
+                      }, {
+                        k: "exitCode",
+                        v: jNull
+                      }, {
+                        k: "tokens",
+                        v: jNull
+                      }, {
+                        k: "credits",
+                        v: jNull
+                      }, {
+                        k: "outcome",
+                        v: jNull
+                      }]);
+                    }
+                    if (v1 instanceof Just && v instanceof Just) {
+                      return enc([{
+                        k: "name",
+                        v: jStr(s.name)
+                      }, {
+                        k: "kind",
+                        v: jStr(function() {
+                          if (v1.value0.kind instanceof Model) {
+                            return "model";
+                          }
+                          if (v1.value0.kind instanceof Check) {
+                            return "check";
+                          }
+                          if (v1.value0.kind instanceof Loop2) {
+                            return "loop";
+                          }
+                          if (v1.value0.kind instanceof DocsStep) {
+                            return "docs";
+                          }
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1276, column 33 - line 1280, column 31): " + [v1.value0.kind.constructor.name]);
+                        }())
+                      }, {
+                        k: "role",
+                        v: jStr(function() {
+                          if (v1.value0.kind instanceof Model) {
+                            return roleName2(v1.value0.kind.value0);
+                          }
+                          return "";
+                        }())
+                      }, {
+                        k: "state",
+                        v: jStr(s.state)
+                      }, {
+                        k: "attempts",
+                        v: jInt(s.attempts)
+                      }, {
+                        k: "request",
+                        v: jStr(s.request)
+                      }, {
+                        k: "exitCode",
+                        v: jInt(v.value0.exitCode)
+                      }, {
+                        k: "tokens",
+                        v: function() {
+                          var $316 = v.value0.tokens < 0 || v.value0.state === "settled" && !v.value0.reported;
+                          if ($316) {
+                            return jNull;
+                          }
+                          return jInt(v.value0.tokens);
+                        }()
+                      }, {
+                        k: "credits",
+                        v: function() {
+                          var $317 = v.value0.credits < 0;
+                          if ($317) {
+                            return jNull;
+                          }
+                          return jNum(v.value0.credits);
+                        }()
+                      }, {
+                        k: "outcome",
+                        v: fromMaybe(jNull)(map114(jStr)(givenOrNothing(v.value0.used)))
+                      }]);
+                    }
+                    return enc([{
+                      k: "name",
+                      v: jStr(s.name)
+                    }, {
+                      k: "state",
+                      v: jStr(s.state)
+                    }]);
                   };
-                })(p.steps))
-              }];
-              return stringify2(enc(fields));
+                };
+                var docsJson = function() {
+                  var $320 = !kept.flow.docs;
+                  if ($320) {
+                    return jNull;
+                  }
+                  var $321 = dd.seqOf < 0;
+                  if ($321) {
+                    return enc([{
+                      k: "state",
+                      v: jStr("not-begun")
+                    }]);
+                  }
+                  return enc([{
+                    k: "state",
+                    v: jStr(docsStateOf(dd))
+                  }, {
+                    k: "next",
+                    v: jStr(phaseName(dd.phase))
+                  }, {
+                    k: "documents",
+                    v: jArr(map34(jStr)(dd.documents))
+                  }, {
+                    k: "adrProposed",
+                    v: jBool(dd.adr)
+                  }, {
+                    k: "candidateBefore",
+                    v: jStr(dd.before)
+                  }, {
+                    k: "candidateWithDocs",
+                    v: jStr(dd.after)
+                  }, function() {
+                    if (dd.phase instanceof Over) {
+                      return {
+                        k: "rule",
+                        v: jStr(dd.phase.value1)
+                      };
+                    }
+                    return {
+                      k: "rule",
+                      v: jNull
+                    };
+                  }()]);
+                }();
+                var fields = [{
+                  k: "v",
+                  v: jInt(1)
+                }, {
+                  k: "workspace",
+                  v: jStr(ctx.workspace)
+                }, {
+                  k: "run",
+                  v: jStr(ctx.run)
+                }, {
+                  k: "recipe",
+                  v: jStr(kept.recipe.name)
+                }, {
+                  k: "state",
+                  v: jStr(state)
+                }, {
+                  k: "current",
+                  v: fromMaybe(jNull)(map114(function(s) {
+                    return jStr(s.name);
+                  })(p.current))
+                }, {
+                  k: "base",
+                  v: jStr(kept.flow.base)
+                }, {
+                  k: "worktree",
+                  v: enc([{
+                    k: "path",
+                    v: jStr(kept.worktree.path)
+                  }, {
+                    k: "branch",
+                    v: jStr(kept.worktree.branch)
+                  }, {
+                    k: "source",
+                    v: jStr(kept.worktree.source)
+                  }])
+                }, {
+                  k: "loop",
+                  v: loopJson
+                }, {
+                  k: "docs",
+                  v: docsJson
+                }, {
+                  k: "live",
+                  v: live
+                }, {
+                  k: "steps",
+                  v: jArr(mapWithIndex2(function(i) {
+                    return function(s) {
+                      return stepJson(i)(s);
+                    };
+                  })(p.steps))
+                }];
+                return stringify2(enc(fields));
+              };
             };
           };
         };
@@ -17081,11 +18373,11 @@ var emitDocs = function(ctx) {
         }();
         var v = step(d)(e);
         if (v instanceof Left) {
-          return new Left("the journal of the documentation cannot take event " + (show21(e.seq) + (": " + v.value0)));
+          return new Left("the journal of the documentation cannot take event " + (show24(e.seq) + (": " + v.value0)));
         }
         if (v instanceof Right) {
-          var $304 = d.seqOf < 0;
-          if ($304) {
+          var $331 = d.seqOf < 0;
+          if ($331) {
             var made = writePrivateExclusive(docsFile(ctx))(encodeEvent(e))();
             if (made) {
               return new Right(v.value0);
@@ -17095,7 +18387,7 @@ var emitDocs = function(ctx) {
           appendLine(docsFile(ctx))(encodeEvent(e))();
           return new Right(v.value0);
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1210, column 3 - line 1218, column 24): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1331, column 3 - line 1339, column 24): " + [v.constructor.name]);
       };
     };
   };
@@ -17103,12 +18395,12 @@ var emitDocs = function(ctx) {
 var readDocs = function(ctx) {
   return function __do() {
     var there = pathExists(docsFile(ctx))();
-    var $307 = !there;
-    if ($307) {
+    var $334 = !there;
+    if ($334) {
       return new Right(emptyDocs);
     }
     var text = readText(docsFile(ctx))();
-    return bind114(traverse13(decodeEvent)(filter(function(x) {
+    return bind115(traverse14(decodeEvent)(filter(function(x) {
       return x !== "";
     })(split(`
 `)(text))))(foldEvents);
@@ -17128,7 +18420,7 @@ var statusOf = function(flags) {
               if (loopState === "") {
                 return ["the loop: not begun"];
               }
-              return append112(["the loop: " + loopSaid(l)])(["rounds reviewed: " + (show21(length(l.scores)) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate)))))]);
+              return append114(["the loop: " + loopSaid(l)])(["rounds reviewed: " + (show24(length(l.scores)) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate)))))]);
             }();
             var docsState = docsStateOf(dd);
             var p = plan(kept.recipe)(t)({
@@ -17151,9 +18443,9 @@ var statusOf = function(flags) {
                     return "blocked";
                   }
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1011, column 27 - line 1015, column 43): " + [p.current.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1014, column 27 - line 1018, column 43): " + [p.current.constructor.name]);
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1009, column 11 - line 1015, column 43): " + []);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1012, column 11 - line 1018, column 43): " + []);
             }();
             var said = function() {
               if (state === "done") {
@@ -17175,8 +18467,8 @@ var statusOf = function(flags) {
                 return ["the documentation: not begun"];
               }
               return ["the documentation: " + docsSaid(dd), "documents named: " + (function() {
-                var $315 = length(dd.documents) === 0;
-                if ($315) {
+                var $342 = length(dd.documents) === 0;
+                if ($342) {
                   return "none";
                 }
                 return joinWith(", ")(dd.documents);
@@ -17192,27 +18484,28 @@ var statusOf = function(flags) {
                 return "";
               }
               if (p.current instanceof Just) {
-                return " (at step " + (show21(positionOf(kept.recipe)(p.current.value0.name)) + (" of " + (show21(length(kept.recipe.steps)) + (": `" + (p.current.value0.name + ("` " + (p.current.value0.state + ")")))))));
+                return " (at step " + (show24(positionOf(kept.recipe)(p.current.value0.name)) + (" of " + (show24(length(kept.recipe.steps)) + (": `" + (p.current.value0.name + ("` " + (p.current.value0.state + ")")))))));
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1017, column 21 - line 1019, column 165): " + [p.current.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1020, column 21 - line 1022, column 165): " + [p.current.constructor.name]);
             }();
             return function __do() {
+              var live = liveOf(ctx)(kept.recipe)(p.current)(t)();
               (function() {
-                var $319 = on2("--json")(flags);
-                if ($319) {
-                  return log6(jsonOf2(ctx)(kept)(state)(t)(p)(l)(dd))();
+                var $346 = on2("--json")(flags);
+                if ($346) {
+                  return log6(jsonOf2(ctx)(kept)(state)(t)(p)(l)(dd)(live.json))();
                 }
                 return log6(joinWith(`
-`)(append112(["the flow `" + (kept.recipe.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (": " + (said + current))))))), "the recipe ends at: " + function() {
+`)(append114(["the flow `" + (kept.recipe.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (": " + (said + current))))))), "the recipe ends at: " + function() {
                   if (kept.flow.graded) {
                     return "GRADED (the loop below); not landed";
                   }
                   return kept.recipe.said;
-                }(), "base " + (take3(12)(kept.flow.base) + ("; the worktree " + (kept.worktree.path + (" (branch " + (kept.worktree.branch + "), as it was recorded: this command does not read it")))))])(append112(mapWithIndex2(function(i) {
+                }(), "base " + (take3(12)(kept.flow.base) + ("; the worktree " + (kept.worktree.path + (" (branch " + (kept.worktree.branch + "), as it was recorded: this command does not read it")))))])(append114(mapWithIndex2(function(i) {
                   return function(s) {
                     return statusLine(kept.recipe)(t)(i + 1 | 0)(s);
                   };
-                })(p.steps))(append112(loopLines)(docsLines)))))();
+                })(p.steps))(append114(live.lines)(append114(loopLines)(docsLines))))))();
               })();
               return setExitCode(0)();
             };
@@ -17225,7 +18518,7 @@ var statusOf = function(flags) {
 var criteriaText = function(fl) {
   return `## The criteria this candidate is held to
 ` + joinWith(`
-`)(map32(function(c) {
+`)(map34(function(c) {
     return "- " + (c.id + (": " + c.text));
   })(fl.criteria));
 };
@@ -17247,14 +18540,14 @@ var candidateOf = function(worktree) {
       var added = gitWithIndex(worktree)(index)(["add", "-A"])();
       var tree = gitWithIndex(worktree)(index)(["write-tree"])();
       removeFile(index)();
-      return bind114(seeded)(function(v) {
-        var $321 = added.code !== 0 || tree.code !== 0;
-        if ($321) {
+      return bind115(seeded)(function(v) {
+        var $348 = added.code !== 0 || tree.code !== 0;
+        if ($348) {
           return new Left("the tree of the worktree " + (worktree + " cannot be read"));
         }
         var sha = trim(tree.out);
-        var $322 = isHexOf(40)(sha);
-        if ($322) {
+        var $349 = isHexOf(40)(sha);
+        if ($349) {
           return new Right(sha);
         }
         return new Left("the tree of the worktree " + (worktree + " is not named as a tree"));
@@ -17276,9 +18569,9 @@ var blockedOf = function(ctx) {
           if (v.value0.kind instanceof DocsStep) {
             return orStopM(readDocs(ctx))(function(d) {
               if (d.phase instanceof Over) {
-                return stop(1)(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED at step " + (show21(positionOf(r)(s.name)) + (" of " + (show21(length(r.steps)) + (": the documentation is over, " + (function() {
-                  var $326 = d.phase.value0 === "failed";
-                  if ($326) {
+                return stop(1)(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED at step " + (show24(positionOf(r)(s.name)) + (" of " + (show24(length(r.steps)) + (": the documentation is over, " + (function() {
+                  var $353 = d.phase.value0 === "failed";
+                  if ($353) {
                     return "FAILED";
                   }
                   return "BLOCKED";
@@ -17289,19 +18582,19 @@ var blockedOf = function(ctx) {
           }
           if (v.value0.kind instanceof Loop2) {
             if (l.phase instanceof Over2) {
-              return stop(1)(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED at step " + (show21(positionOf(r)(s.name)) + (" of " + (show21(length(r.steps)) + (": the loop is over, " + (function() {
-                var $330 = l.phase.value0 === "verified";
-                if ($330) {
+              return stop(1)(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED at step " + (show24(positionOf(r)(s.name)) + (" of " + (show24(length(r.steps)) + (": the loop is over, " + (function() {
+                var $357 = l.phase.value0 === "verified";
+                if ($357) {
                   return "VERIFIED";
                 }
-                var $331 = l.phase.value0 === "failed";
-                if ($331) {
+                var $358 = l.phase.value0 === "failed";
+                if ($358) {
                   return "FAILED";
                 }
                 return "BLOCKED";
-              }() + (" (" + (l.phase.value1 + ("): " + ruleSaid2(l.phase.value1))))))))))))))), "rounds: " + (show21(l.round) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate))))), "The loop is not opened again by `--retry`: another round is a new run (`flow start --id " + (ctx.workspace + " \u2026`), and that is a decision. What the review and the coach said is kept with the run, under the attempts of `review` and `coach`.")]);
+              }() + (" (" + (l.phase.value1 + ("): " + ruleSaid2(l.phase.value1))))))))))))))), "rounds: " + (show24(l.round) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate))))), "The loop is not opened again by `--retry`: another round is a new run (`flow start --id " + (ctx.workspace + " \u2026`), and that is a decision. What the review and the coach said is kept with the run, under the attempts of `review` and `coach`.")]);
             }
-            return stop(3)(["adw-flow: the loop stands in the middle of round " + (show21(l.round) + ": `flow resume` goes on from its journal")]);
+            return stop(3)(["adw-flow: the loop stands in the middle of round " + (show24(l.round) + ": `flow resume` goes on from its journal")]);
           }
           var whereToLook = function() {
             if (v.value0.kind instanceof Check) {
@@ -17316,33 +18609,33 @@ var blockedOf = function(ctx) {
             if (v.value0.kind instanceof DocsStep) {
               return "";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 914, column 11 - line 918, column 27): " + [v.value0.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 917, column 11 - line 921, column 27): " + [v.value0.kind.constructor.name]);
           }();
           var refused = s.state === "denied";
           var what = function() {
             if (refused) {
               return "was DENIED by the task controls";
             }
-            return "failed (exit code " + (show21(s.exitCode) + ")");
+            return "failed (exit code " + (show24(s.exitCode) + ")");
           }();
           var canRetry = !refused && s.attempts < attemptCap;
           var advice = function() {
             if (canRetry) {
-              return "fix the cause, then `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + (" --retry` tries the step once more (attempt " + (show21(s.attempts + 1 | 0) + (" of " + (show21(attemptCap) + ")")))))));
+              return "fix the cause, then `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + (" --retry` tries the step once more (attempt " + (show24(s.attempts + 1 | 0) + (" of " + (show24(attemptCap) + ")")))))));
             }
             if (refused) {
               return "`task status --id " + (ctx.workspace + (" --run " + (ctx.run + "` says by which rule; what ends it is on record (an extension, an approval)")));
             }
-            return "it was tried " + (show21(s.attempts) + (" times in this run: another try is a new run (`flow start --id " + (ctx.workspace + " \u2026`), and that is a decision")));
+            return "it was tried " + (show24(s.attempts) + (" times in this run: another try is a new run (`flow start --id " + (ctx.workspace + " \u2026`), and that is a decision")));
           }();
           return stop(function() {
             if (refused) {
               return 4;
             }
             return 1;
-          }())(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED at step " + (show21(positionOf(r)(s.name)) + (" of " + (show21(length(r.steps)) + (": `" + (s.name + ("` " + (what + (" (" + (s.request + (", attempt " + (show21(s.attempts) + (" of " + (show21(attemptCap) + ")"))))))))))))))))))), whereToLook, advice]);
+          }())(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED at step " + (show24(positionOf(r)(s.name)) + (" of " + (show24(length(r.steps)) + (": `" + (s.name + ("` " + (what + (" (" + (s.request + (", attempt " + (show24(s.attempts) + (" of " + (show24(attemptCap) + ")"))))))))))))))))))), whereToLook, advice]);
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 870, column 23 - line 945, column 10): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 873, column 23 - line 948, column 10): " + [v.constructor.name]);
       };
     };
   };
@@ -17353,7 +18646,7 @@ var beforeOf = function(ctx) {
       var one = function(s) {
         var v = latestOf(t)(s.name);
         if (v instanceof Nothing) {
-          return pure21({
+          return pure22({
             step: s.name,
             attempt: 0,
             answer: "(no attempt of this step is recorded)"
@@ -17381,7 +18674,7 @@ var beforeOf = function(ctx) {
             };
           };
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 781, column 11 - line 792, column 10): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 784, column 11 - line 795, column 10): " + [v.constructor.name]);
       };
       var endedWell = function(s) {
         var v = find2(function(x) {
@@ -17395,7 +18688,7 @@ var beforeOf = function(ctx) {
         }
         return false;
       };
-      return sequence6(map32(one)(filter(endedWell)(r.steps)));
+      return sequence6(map34(one)(filter(endedWell)(r.steps)));
     };
   };
 };
@@ -17429,7 +18722,7 @@ var docsPrompt = function(ctx) {
 
 ` + more));
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1242, column 3 - line 1251, column 104): " + [tE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1363, column 3 - line 1372, column 104): " + [tE.constructor.name]);
                 };
               };
             };
@@ -17466,11 +18759,11 @@ var loopPrompt = function(ctx) {
                         worktree: wt.path,
                         branch: wt.branch
                       };
-                      return new Right(promptText(framing)(fl)(r)(step)("round " + show21(l.round))(before) + (`
+                      return new Right(promptText(framing)(fl)(r)(step)("round " + show24(l.round))(before) + (`
 
 ` + more));
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1671, column 3 - line 1680, column 102): " + [tE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1792, column 3 - line 1801, column 102): " + [tE.constructor.name]);
                   };
                 };
               };
@@ -17497,7 +18790,7 @@ var asksOf = function(v) {
   if (v instanceof DocsStep) {
     return "";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 311, column 1 - line 311, column 29): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 314, column 1 - line 314, column 29): " + [v.constructor.name]);
 };
 var previewOf = function(flags) {
   return function(graded) {
@@ -17505,25 +18798,25 @@ var previewOf = function(flags) {
       var previewOfFlags = function(fs) {
         return function(isGraded) {
           return function(hasDocs) {
-            return bind114(scopeFrom("0000000000000000000000000000000000000000")(fs)(isGraded)(hasDocs))(function(bare) {
-              return bind114(recipeOf(bare.recipe))(function(plain) {
-                return bind114(pure110(recipeFor(isGraded)(hasDocs)(plain)))(function(r) {
-                  return bind114(traverse13(function(name) {
+            return bind115(scopeFrom("0000000000000000000000000000000000000000")(fs)(isGraded)(hasDocs))(function(bare) {
+              return bind115(recipeOf(bare.recipe))(function(plain) {
+                return bind115(pure111(recipeFor(isGraded)(hasDocs)(plain)))(function(r) {
+                  return bind115(traverse14(function(name) {
                     return new Right({
                       name,
                       argv: wordsOf(f2("check-" + name)("")(fs))
                     });
-                  })(append112(checkNames(r))(extraChecks(isGraded)(hasDocs))))(function(checks) {
-                    return bind114(traverse13(function(name) {
+                  })(append114(checkNames(r))(extraChecks(isGraded)(hasDocs))))(function(checks) {
+                    return bind115(traverse14(function(name) {
                       return new Right({
                         name,
                         argv: wordsOf(f2("check-" + name)("")(fs))
                       });
-                    })(append112(nub11(concatMap(checkNames)(recipes)))(["final"])))(function(given) {
-                      return bind114(knownChecks(extraChecks(bare.graded)(bare.docs))(bare.recipe)(filter(function(c) {
+                    })(append114(nub11(concatMap(checkNames)(recipes)))(["final"])))(function(given) {
+                      return bind115(knownChecks(extraChecks(bare.graded)(bare.docs))(bare.recipe)(filter(function(c) {
                         return length(c.argv) > 0;
                       })(given)))(function() {
-                        return pure110({
+                        return pure111({
                           recipe: r,
                           flow: {
                             base: bare.base,
@@ -17561,10 +18854,10 @@ var previewOf = function(flags) {
         var lineOf = function(i) {
           return function(s) {
             if (s.kind instanceof Model) {
-              return show21(i) + (". " + (s.name + (": " + (kindName(s.kind) + (". " + asksOf(s.kind))))));
+              return show24(i) + (". " + (s.name + (": " + (kindName(s.kind) + (". " + asksOf(s.kind))))));
             }
             if (s.kind instanceof Check) {
-              return show21(i) + (". " + (s.name + (": " + (kindName(s.kind) + function() {
+              return show24(i) + (". " + (s.name + (": " + (kindName(s.kind) + function() {
                 var v1 = commandGiven(s.kind.value0);
                 if (v1.length === 0) {
                   return "  NO COMMAND GIVEN: --check-" + (s.kind.value0 + ' "<command>"');
@@ -17573,7 +18866,7 @@ var previewOf = function(flags) {
               }()))));
             }
             if (s.kind instanceof DocsStep) {
-              return show21(i) + (". " + (s.name + (": " + (kindName(s.kind) + function() {
+              return show24(i) + (". " + (s.name + (": " + (kindName(s.kind) + function() {
                 var v1 = commandGiven("docs");
                 if (v1.length === 0) {
                   return '  NO COMMAND GIVEN: --check-docs "<command>"';
@@ -17582,7 +18875,7 @@ var previewOf = function(flags) {
               }()))));
             }
             if (s.kind instanceof Loop2) {
-              return show21(i) + (". " + (s.name + (": " + (kindName(s.kind) + (", on the check `" + (s.kind.value0 + ("`" + function() {
+              return show24(i) + (". " + (s.name + (": " + (kindName(s.kind) + (", on the check `" + (s.kind.value0 + ("`" + function() {
                 var v1 = commandGiven(s.kind.value0);
                 if (v1.length === 0) {
                   return "  NO COMMAND GIVEN: --check-" + (s.kind.value0 + ' "<command>"');
@@ -17590,60 +18883,60 @@ var previewOf = function(flags) {
                 return "  `" + (joinWith(" ")(v1) + "`");
               }())))))));
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 342, column 18 - line 358, column 57): " + [s.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 345, column 18 - line 361, column 57): " + [s.kind.constructor.name]);
           };
         };
-        var missing = append112(filter(function(n) {
+        var missing = append114(filter(function(n) {
           return length(commandGiven(n)) === 0;
-        })(checkNames(v.recipe)))(append112(function() {
-          var $374 = graded && length(valuesOf("--criterion")(flags)) === 0;
-          if ($374) {
+        })(checkNames(v.recipe)))(append114(function() {
+          var $401 = graded && length(valuesOf("--criterion")(flags)) === 0;
+          if ($401) {
             return ['--criterion (a graded run is held to at least one: --criterion "<id>: <the criterion>")'];
           }
           return [];
-        }())(append112(function() {
-          var $375 = graded && length(commandGiven("final")) === 0;
-          if ($375) {
+        }())(append114(function() {
+          var $402 = graded && length(commandGiven("final")) === 0;
+          if ($402) {
             return ['--check-final (the final checks of a graded run: --check-final "<command>")'];
           }
           return [];
         }())(function() {
-          var $376 = docs && length(commandGiven("docs")) === 0;
-          if ($376) {
+          var $403 = docs && length(commandGiven("docs")) === 0;
+          if ($403) {
             return ['--check-docs (the validation of the documentation: --check-docs "<command>")'];
           }
           return [];
         }())));
-        var lines = append112(["recipe `" + (v.recipe.name + ("`: " + function() {
+        var lines = append114(["recipe `" + (v.recipe.name + ("`: " + function() {
           if (graded) {
             return "GRADED: each round checks, reviews and corrects the candidate; a verdict at 9 or 10 accepts it, and the final checks run once on what was accepted. Nothing is landed.";
           }
           return v.recipe.said;
-        }()))])(append112(mapWithIndex2(function(i) {
+        }()))])(append114(mapWithIndex2(function(i) {
           return function(s) {
             return lineOf(i + 1 | 0)(s);
           };
-        })(v.recipe.steps))(append112([show21(length(v.recipe.steps)) + (" steps: each try of a step is one call of the task of the run (a step is tried at most " + (show21(attemptCap) + " times in a run)"))])(append112(function() {
-          var $378 = length(missing) === 0;
-          if ($378) {
+        })(v.recipe.steps))(append114([show24(length(v.recipe.steps)) + (" steps: each try of a step is one call of the task of the run (a step is tried at most " + (show24(attemptCap) + " times in a run)"))])(append114(function() {
+          var $405 = length(missing) === 0;
+          if ($405) {
             return [];
           }
-          return ["not given: " + joinWith(", ")(map32(function(n) {
-            var $379 = startsWith("--")(n);
-            if ($379) {
+          return ["not given: " + joinWith(", ")(map34(function(n) {
+            var $406 = startsWith("--")(n);
+            if ($406) {
               return n;
             }
             return "--check-" + n;
           })(missing))];
-        }())(append112(function() {
-          var $380 = graded && length(commandGiven("final")) > 0;
-          if ($380) {
+        }())(append114(function() {
+          var $407 = graded && length(commandGiven("final")) > 0;
+          if ($407) {
             return ["the final checks, once, on the candidate that was accepted: `" + (joinWith(" ")(commandGiven("final")) + "`")];
           }
           return [];
         }())(function() {
-          var $381 = graded && length(valuesOf("--criterion")(flags)) > 0;
-          if ($381) {
+          var $408 = graded && length(valuesOf("--criterion")(flags)) > 0;
+          if ($408) {
             return ["held to: " + joinWith("; ")(valuesOf("--criterion")(flags))];
           }
           return [];
@@ -17652,8 +18945,8 @@ var previewOf = function(flags) {
           log6(joinWith(`
 `)(lines))();
           return setExitCode(function() {
-            var $382 = length(missing) === 0;
-            if ($382) {
+            var $409 = length(missing) === 0;
+            if ($409) {
               return 0;
             }
             return 1;
@@ -17678,15 +18971,15 @@ var argsOf = function(flags) {
             quotaDeadlineMs: fi2("quota-deadline-ms")(20000)(flags),
             nowMs: fromMaybe(-1)(fromString(f2("now-ms")("")(flags))),
             codex: function() {
-              var $385 = f2("codex")("")(flags) === "";
-              if ($385) {
+              var $412 = f2("codex")("")(flags) === "";
+              if ($412) {
                 return fl.codex;
               }
               return f2("codex")("")(flags);
             }(),
             glm: function() {
-              var $386 = f2("glm")("")(flags) === "";
-              if ($386) {
+              var $413 = f2("glm")("")(flags) === "";
+              if ($413) {
                 return fl.glm;
               }
               return f2("glm")("")(flags);
@@ -17714,7 +19007,7 @@ var shadowRun = function(flags) {
             return function(steps) {
               var v = uncons(steps);
               if (v instanceof Nothing) {
-                return pure21(unit);
+                return pure22(unit);
               }
               if (v instanceof Just) {
                 return orStopM(readLoop(ctx))(function(l) {
@@ -17733,12 +19026,12 @@ var shadowRun = function(flags) {
                     }
                     if (v.value0.head.kind instanceof Model) {
                       var n = function() {
-                        var $391 = fromMaybe(0)(map114(function(v2) {
+                        var $418 = fromMaybe(0)(map114(function(v2) {
                           return v2.attempts;
                         })(v1)) > 0 && fromMaybe("")(map114(function(v2) {
                           return v2.state;
                         })(v1)) === "open";
-                        if ($391) {
+                        if ($418) {
                           return 0;
                         }
                         return 1;
@@ -17802,11 +19095,11 @@ var shadowRun = function(flags) {
                         return go(r)(fl)(wt)(t)(v.value0.tail)();
                       };
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 964, column 13 - line 987, column 28): " + [v.value0.head.kind.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 967, column 13 - line 990, column 28): " + [v.value0.head.kind.constructor.name]);
                   });
                 });
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 957, column 24 - line 987, column 28): " + [v.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 960, column 24 - line 990, column 28): " + [v.constructor.name]);
             };
           };
         };
@@ -17864,11 +19157,11 @@ var runDocs = function(ctx) {
                         if (mwhy instanceof Nothing) {
                           return "";
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1488, column 15 - line 1490, column 28): " + [mwhy.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1609, column 15 - line 1611, column 28): " + [mwhy.constructor.name]);
                       }() + (`
 ` + ("documents named: " + (function() {
-                        var $404 = length(d.documents) === 0;
-                        if ($404) {
+                        var $431 = length(d.documents) === 0;
+                        if ($431) {
                           return "none";
                         }
                         return joinWith(", ")(d.documents);
@@ -17878,14 +19171,14 @@ var runDocs = function(ctx) {
                         }
                         return "not proposed";
                       }() + (function() {
-                        var $406 = d.before === "";
-                        if ($406) {
+                        var $433 = d.before === "";
+                        if ($433) {
                           return "";
                         }
                         return "; the candidate before the documentation " + take3(12)(d.before);
                       }() + function() {
-                        var $407 = d.after === "";
-                        if ($407) {
+                        var $434 = d.after === "";
+                        if ($434) {
                           return "";
                         }
                         return ", with its documentation " + take3(12)(d.after);
@@ -17922,20 +19215,20 @@ var runDocs = function(ctx) {
                 })(loopRequest(flags)(fl)("docs")("docs.1")("check")("the validation of the documentation")(Build.value))(false)(v)();
                 log6(joinWith(`
 `)(out.said))();
-                var $409 = out.kind === "settled" || out.kind === "settled-before";
-                if ($409) {
+                var $436 = out.kind === "settled" || out.kind === "settled-before";
+                if ($436) {
                   return true;
                 }
                 mirror(ctx)(flags)();
                 stop(function() {
-                  var $410 = out.code === 0;
-                  if ($410) {
+                  var $437 = out.code === 0;
+                  if ($437) {
                     return 3;
                   }
                   return out.code;
                 }())([function() {
-                  var $411 = out.kind === "held";
-                  if ($411) {
+                  var $438 = out.kind === "held";
+                  if ($438) {
                     return "the documentation in run " + (ctx.run + " is HELD: the request `");
                   }
                   return "the documentation stops here: the request `";
@@ -17957,9 +19250,9 @@ var runDocs = function(ctx) {
                   var text = answerAt(ctx)("impact")(v.value0.attempt)();
                   return parseImpact(text);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1479, column 18 - line 1483, column 36): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1600, column 18 - line 1604, column 36): " + [v.constructor.name]);
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1477, column 5 - line 1483, column 36): " + [tE.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1598, column 5 - line 1604, column 36): " + [tE.constructor.name]);
             };
             var emitThen = function(d) {
               return function(kind) {
@@ -17975,7 +19268,7 @@ var runDocs = function(ctx) {
                           mirror(ctx)(flags)();
                           var stopIt = testStop(kind)();
                           if (stopIt) {
-                            return stop(0)(["STOPPED BY THE TEST HOOK after `" + (kind + ("` (event " + (show21(d$prime.seqOf) + " of the journal of the documentation): `flow resume` goes on from the journal")))])();
+                            return stop(0)(["STOPPED BY THE TEST HOOK after `" + (kind + ("` (event " + (show24(d$prime.seqOf) + " of the journal of the documentation): `flow resume` goes on from the journal")))])();
                           }
                           return next(d$prime)();
                         };
@@ -18015,8 +19308,8 @@ var runDocs = function(ctx) {
                 return function __do() {
                   var treeE = candidateOf(wt.path)(loopIndex(ctx))();
                   var recorded = function() {
-                    var $422 = d.after === "";
-                    if ($422) {
+                    var $449 = d.after === "";
+                    if ($449) {
                       return d.before;
                     }
                     return d.after;
@@ -18036,7 +19329,7 @@ var runDocs = function(ctx) {
                       return false;
                     }
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1425, column 5 - line 1438, column 23): " + [treeE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1546, column 5 - line 1559, column 23): " + [treeE.constructor.name]);
                 };
               };
             };
@@ -18061,7 +19354,7 @@ var runDocs = function(ctx) {
                         if (v instanceof Nothing) {
                           return launch;
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1317, column 45 - line 1322, column 22): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1438, column 45 - line 1443, column 22): " + [v.constructor.name]);
                       };
                     };
                   };
@@ -18073,8 +19366,8 @@ var runDocs = function(ctx) {
                 return report(d)(d.phase.value0)(d.phase.value1)(Nothing.value);
               }
               return orStopM(readLedger(ctx))(function(t) {
-                var $431 = isJust(t.held);
-                if ($431) {
+                var $458 = isJust(t.held);
+                if ($458) {
                   return function __do() {
                     mirror(ctx)(flags)();
                     return stop(6)(["the documentation in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is HELD (" + (fromMaybe("")(map114(function(v) {
@@ -18102,7 +19395,7 @@ var runDocs = function(ctx) {
                             log6("the documentation: a job of a model, " + (stage + (", role " + roleName2(role))))();
                             return job(ctx)(loopRequest(flags)(fl)(stage)(stage + ".1")("delegate")(title)(role))(argsOf(flags)(fl)(wt)(role)(fileE.value0))(false)(pass(d))();
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1327, column 5 - line 1331, column 133): " + [fileE.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1448, column 5 - line 1452, column 133): " + [fileE.constructor.name]);
                         };
                       });
                     };
@@ -18136,7 +19429,7 @@ var runDocs = function(ctx) {
                     };
                   })(pass)();
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1405, column 5 - line 1416, column 86): " + [treeE.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1526, column 5 - line 1537, column 86): " + [treeE.constructor.name]);
               };
             };
             var act = function(d) {
@@ -18150,15 +19443,15 @@ var runDocs = function(ctx) {
 
 ## The shape of your answer
 ` + impactFormat)))(function(a) {
-                      var $440 = a.exitCode !== 0;
-                      if ($440) {
-                        return end(d)("impact-failed")("the job that reads the impact ended with exit code " + show21(a.exitCode));
+                      var $467 = a.exitCode !== 0;
+                      if ($467) {
+                        return end(d)("impact-failed")("the job that reads the impact ended with exit code " + show24(a.exitCode));
                       }
                       return function __do() {
                         var text = answerAt(ctx)("impact")(a.attempt)();
                         var same = unchanged(d)("while the impact was read")();
-                        var $441 = !same;
-                        if ($441) {
+                        var $468 = !same;
+                        if ($468) {
                           return unit;
                         }
                         var v = parseImpact(text);
@@ -18176,14 +19469,14 @@ var runDocs = function(ctx) {
                               why: e.why,
                               kind: "impact",
                               candidate: d.before,
-                              documents: map32(function(v2) {
+                              documents: map34(function(v2) {
                                 return v2.path;
                               })(v.value0.documents),
                               adr: v.value0.adr.proposed
                             };
                           })(pass)();
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1347, column 24 - line 1352, column 31): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1468, column 24 - line 1473, column 31): " + [v.constructor.name]);
                       };
                     });
                   }
@@ -18199,11 +19492,11 @@ var runDocs = function(ctx) {
 
 ` + impactText(imE.value0)))();
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1357, column 11 - line 1359, column 166): " + [imE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1478, column 11 - line 1480, column 166): " + [imE.constructor.name]);
                   })(function(a) {
-                    var $448 = a.exitCode !== 0;
-                    if ($448) {
-                      return end(d)("docs-failed")("the job that writes the documentation ended with exit code " + show21(a.exitCode));
+                    var $475 = a.exitCode !== 0;
+                    if ($475) {
+                      return end(d)("docs-failed")("the job that writes the documentation ended with exit code " + show24(a.exitCode));
                     }
                     return function __do() {
                       var treeE = candidateOf(wt.path)(loopIndex(ctx))();
@@ -18216,9 +19509,9 @@ var runDocs = function(ctx) {
                         }
                         if (otherwise) {
                           var diffE = gitIn(wt.path)(["diff", "--name-status", "--no-renames", d.before, treeE.value0])();
-                          var $451 = diffE.code !== 0;
-                          if ($451) {
-                            return end(d)("docs-failed")("the tree before the documentation and the tree after it cannot be compared (git ended with " + (show21(diffE.code) + ")"))();
+                          var $478 = diffE.code !== 0;
+                          if ($478) {
+                            return end(d)("docs-failed")("the tree before the documentation and the tree after it cannot be compared (git ended with " + (show24(diffE.code) + ")"))();
                           }
                           var v = judge2(d.documents)(d.adr)(changesOf(filter(function(x) {
                             return x !== "";
@@ -18246,10 +19539,10 @@ var runDocs = function(ctx) {
                               };
                             })(pass)();
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1374, column 30 - line 1386, column 39): " + [v.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1495, column 30 - line 1507, column 39): " + [v.constructor.name]);
                         }
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1367, column 15 - line 1386, column 39): " + [treeE.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1488, column 15 - line 1507, column 39): " + [treeE.constructor.name]);
                     };
                   });
                 }
@@ -18286,7 +19579,7 @@ var runDocs = function(ctx) {
                 if (d.phase instanceof Over) {
                   return report(d)(d.phase.value0)(d.phase.value1)(Nothing.value);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1333, column 13 - line 1398, column 53): " + [d.phase.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1454, column 13 - line 1519, column 53): " + [d.phase.constructor.name]);
               };
             };
             return orStopM(readDocs(ctx))(function(d0) {
@@ -18315,17 +19608,17 @@ var runLoop = function(ctx) {
                     return new Left(tE.value0);
                   }
                   if (tE instanceof Right) {
-                    var v = findAttempt(tE.value0)("review." + show21(l.round));
+                    var v = findAttempt(tE.value0)("review." + show24(l.round));
                     if (v instanceof Nothing) {
-                      return new Left("no review of round " + (show21(l.round) + " is settled"));
+                      return new Left("no review of round " + (show24(l.round) + " is settled"));
                     }
                     if (v instanceof Just) {
                       var text = answerAt(ctx)("review")(v.value0.attempt)();
                       return parseVerdict(fl.criteria)(text);
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1933, column 18 - line 1937, column 49): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2054, column 18 - line 2058, column 49): " + [v.constructor.name]);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1931, column 5 - line 1937, column 49): " + [tE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2052, column 5 - line 2058, column 49): " + [tE.constructor.name]);
                 };
               };
               var report = function(l) {
@@ -18349,9 +19642,9 @@ var runLoop = function(ctx) {
                           if (mwhy instanceof Nothing) {
                             return "";
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1949, column 15 - line 1951, column 28): " + [mwhy.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2070, column 15 - line 2072, column 28): " + [mwhy.constructor.name]);
                         }() + (`
-` + ("rounds: " + (show21(l.round) + ("; reviewed: " + (show21(length(l.scores)) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate))))))))))))))))))))();
+` + ("rounds: " + (show24(l.round) + ("; reviewed: " + (show24(length(l.scores)) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate))))))))))))))))))))();
                         return after();
                       };
                     };
@@ -18363,8 +19656,8 @@ var runLoop = function(ctx) {
                   return function __do() {
                     var planText = answerAt(ctx)("coach")(a.attempt)();
                     var reviewE = verdictOf(l)();
-                    var $466 = planText === "";
-                    if ($466) {
+                    var $493 = planText === "";
+                    if ($493) {
                       return new Left("the coach left no answer");
                     }
                     if (reviewE instanceof Left) {
@@ -18395,9 +19688,9 @@ var runLoop = function(ctx) {
                           request: requestId(l)
                         });
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1923, column 22 - line 1925, column 103): " + [v1.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2044, column 22 - line 2046, column 103): " + [v1.constructor.name]);
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1921, column 14 - line 1925, column 103): " + [reviewE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2042, column 14 - line 2046, column 103): " + [reviewE.constructor.name]);
                   };
                 };
               };
@@ -18410,7 +19703,7 @@ var runLoop = function(ctx) {
                           mirror(ctx)(flags)();
                           var stopIt = testStop(kind)();
                           if (stopIt) {
-                            return stop(0)(["STOPPED BY THE TEST HOOK after `" + (kind + ("` (event " + (show21(l$prime.seqOf) + " of the journal): `flow resume` goes on from the journal")))])();
+                            return stop(0)(["STOPPED BY THE TEST HOOK after `" + (kind + ("` (event " + (show24(l$prime.seqOf) + " of the journal): `flow resume` goes on from the journal")))])();
                           }
                           return next(l$prime)();
                         };
@@ -18455,11 +19748,11 @@ var runLoop = function(ctx) {
               var unchanged = function(l) {
                 return function(next) {
                   return orStopM(candidateOf(wt.path)(loopIndex(ctx)))(function(now) {
-                    var $477 = now === l.candidate;
-                    if ($477) {
+                    var $504 = now === l.candidate;
+                    if ($504) {
                       return next(l);
                     }
-                    return end(l)("blocked")("candidate-changed")("the worktree changed since round " + (show21(l.round) + (" pinned " + (take3(12)(l.candidate) + (" (it is " + (take3(12)(now) + "): what was verified is not what is there"))))));
+                    return end(l)("blocked")("candidate-changed")("the worktree changed since round " + (show24(l.round) + (" pinned " + (take3(12)(l.candidate) + (" (it is " + (take3(12)(now) + "): what was verified is not what is there"))))));
                   });
                 };
               };
@@ -18480,8 +19773,8 @@ var runLoop = function(ctx) {
                       stages: ctx.stages,
                       childCwd: wt.path
                     })(loopRequest(flags)(fl)(stage)(requestId(l))("check")(function() {
-                      var $478 = stage === "final";
-                      if ($478) {
+                      var $505 = stage === "final";
+                      if ($505) {
                         return "the final checks";
                       }
                       return "the check of the round";
@@ -18500,8 +19793,8 @@ var runLoop = function(ctx) {
                 return function(a) {
                   return function __do() {
                     var text = answerAt(ctx)("review")(a.attempt)();
-                    var $479 = text === "";
-                    if ($479) {
+                    var $506 = text === "";
+                    if ($506) {
                       return new Left("the review left no answer");
                     }
                     var v = parseVerdict(fl.criteria)(text);
@@ -18524,17 +19817,17 @@ var runLoop = function(ctx) {
                         blocking: countOf("blocking")(v.value0),
                         major: countOf("major")(v.value0),
                         minor: countOf("minor")(v.value0),
-                        unmet: length(filter(function($579) {
+                        unmet: length(filter(function($606) {
                           return !function(v3) {
                             return v3.met;
-                          }($579);
+                          }($606);
                         })(v.value0.criteria)),
-                        findings: map32(function(v3) {
+                        findings: map34(function(v3) {
                           return v3.id;
                         })(v.value0.findings)
                       });
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1898, column 14 - line 1913, column 16): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2019, column 14 - line 2034, column 16): " + [v.constructor.name]);
                   };
                 };
               };
@@ -18543,12 +19836,12 @@ var runLoop = function(ctx) {
                   var tE = readLedger(ctx)();
                   var found = function() {
                     if (tE instanceof Right) {
-                      return findAttempt(tE.value0)("coach." + show21(l.round));
+                      return findAttempt(tE.value0)("coach." + show24(l.round));
                     }
                     if (tE instanceof Left) {
                       return Nothing.value;
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1887, column 15 - line 1889, column 26): " + [tE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2008, column 15 - line 2010, column 26): " + [tE.constructor.name]);
                   }();
                   if (found instanceof Just) {
                     return answerAt(ctx)("coach")(found.value0.attempt)();
@@ -18556,7 +19849,7 @@ var runLoop = function(ctx) {
                   if (found instanceof Nothing) {
                     return "(the plan of the coach of the round was not kept)";
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1890, column 5 - line 1892, column 74): " + [found.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2011, column 5 - line 2013, column 74): " + [found.constructor.name]);
                 };
               };
               var withRequest = function(l) {
@@ -18577,7 +19870,7 @@ var runLoop = function(ctx) {
                               return end(l)("blocked")(rule)("the request `" + (requestId(l) + "` was refused by the task controls"));
                             }
                             if (v.value0.exitCode !== 0 && v.value0.rkind !== "check") {
-                              return end(l)("blocked")(rule)("the request `" + (requestId(l) + ("` ended with exit code " + show21(v.value0.exitCode))));
+                              return end(l)("blocked")(rule)("the request `" + (requestId(l) + ("` ended with exit code " + show24(v.value0.exitCode))));
                             }
                             if (otherwise) {
                               return function __do() {
@@ -18594,14 +19887,14 @@ var runLoop = function(ctx) {
                                     return readE.value0;
                                   })(pass)();
                                 }
-                                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1762, column 11 - line 1771, column 60): " + [readE.constructor.name]);
+                                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1883, column 11 - line 1892, column 60): " + [readE.constructor.name]);
                               };
                             }
                           }
                           if (v instanceof Nothing) {
                             return launch;
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1747, column 44 - line 1772, column 22): " + [v.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1868, column 44 - line 1893, column 22): " + [v.constructor.name]);
                         };
                       };
                     };
@@ -18613,8 +19906,8 @@ var runLoop = function(ctx) {
                   return report(l)(l.phase.value0)(l.phase.value1)(Nothing.value);
                 }
                 return orStopM(readLedger(ctx))(function(t) {
-                  var $497 = isJust(t.held);
-                  if ($497) {
+                  var $524 = isJust(t.held);
+                  if ($524) {
                     return function __do() {
                       mirror(ctx)(flags)();
                       return stop(6)(["the loop in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is HELD (" + (fromMaybe("")(map114(function(v) {
@@ -18642,13 +19935,13 @@ var runLoop = function(ctx) {
                           return function __do() {
                             var fileE = writePrompt(ctx)(stage)(l.round)(prompt)();
                             if (fileE instanceof Nothing) {
-                              return stop(2)(["adw-flow: no free name was found for the prompt of the " + (stage + (" of round " + (show21(l.round) + ": nothing was dispatched")))])();
+                              return stop(2)(["adw-flow: no free name was found for the prompt of the " + (stage + (" of round " + (show24(l.round) + ": nothing was dispatched")))])();
                             }
                             if (fileE instanceof Just) {
-                              log6("round " + (show21(l.round) + (": a job of a model, " + (stage + (", role " + roleName2(role))))))();
+                              log6("round " + (show24(l.round) + (": a job of a model, " + (stage + (", role " + roleName2(role))))))();
                               return job(ctx)(loopRequest(flags)(fl)(stage)(requestId(l))("delegate")(title)(role))(argsOf(flags)(fl)(wt)(role)(fileE.value0))(false)(pass(l))();
                             }
-                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1859, column 5 - line 1863, column 133): " + [fileE.constructor.name]);
+                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1980, column 5 - line 1984, column 133): " + [fileE.constructor.name]);
                           };
                         });
                       };
@@ -18660,9 +19953,9 @@ var runLoop = function(ctx) {
                 return function(why) {
                   return function __do() {
                     var given = function() {
-                      var $500 = why === "verify-failed";
-                      if ($500) {
-                        return tailOf(ctx.dir + ("/receipts/verify." + (show21(l.round) + ".log")))();
+                      var $527 = why === "verify-failed";
+                      if ($527) {
+                        return tailOf(ctx.dir + ("/receipts/verify." + (show24(l.round) + ".log")))();
                       }
                       return coachAnswer(l)();
                     }();
@@ -18674,7 +19967,7 @@ var runLoop = function(ctx) {
               };
               var launchCoach = function(l) {
                 return orStopM(verdictOf(l))(function(v) {
-                  return launchJob(l)("coach")(Review.value)("the plan of the coach")(loopPrompt(ctx)(r)(fl)(wt)(l)("coach")(Review.value)(coachInstruction)("## The verdict of the review (round " + (show21(l.round) + (`)
+                  return launchJob(l)("coach")(Review.value)("the plan of the coach")(loopPrompt(ctx)(r)(fl)(wt)(l)("coach")(Review.value)(coachInstruction)("## The verdict of the review (round " + (show24(l.round) + (`)
 
 ` + (verdictText(v) + (`
 
@@ -18689,16 +19982,16 @@ var runLoop = function(ctx) {
                       return stop(2)(["adw-flow: the check `" + (stage + "` has no command in the flow of this run")]);
                     }
                     return function __do() {
-                      log6("round " + (show21(l.round) + (": the check `" + (stage + ("`, `" + (joinWith(" ")(argv) + ("`" + function() {
-                        var $502 = stage === "final";
-                        if ($502) {
+                      log6("round " + (show24(l.round) + (": the check `" + (stage + ("`, `" + (joinWith(" ")(argv) + ("`" + function() {
+                        var $529 = stage === "final";
+                        if ($529) {
                           return " (once, on the candidate that was accepted)";
                         }
                         return "";
                       }())))))))();
                       var outE = function() {
-                        var $503 = stage !== "final";
-                        if ($503) {
+                        var $530 = stage !== "final";
+                        if ($530) {
                           var out = dispatchCheck(l)(stage)(argv)();
                           return new Right(out);
                         }
@@ -18713,26 +20006,26 @@ var runLoop = function(ctx) {
                       if (outE instanceof Right) {
                         log6(joinWith(`
 `)(outE.value0.said))();
-                        var $506 = outE.value0.kind === "settled" || outE.value0.kind === "settled-before";
-                        if ($506) {
+                        var $533 = outE.value0.kind === "settled" || outE.value0.kind === "settled-before";
+                        if ($533) {
                           return pass(l)();
                         }
                         mirror(ctx)(flags)();
                         return stop(function() {
-                          var $507 = outE.value0.code === 0;
-                          if ($507) {
+                          var $534 = outE.value0.code === 0;
+                          if ($534) {
                             return 3;
                           }
                           return outE.value0.code;
                         }())([function() {
-                          var $508 = outE.value0.kind === "held";
-                          if ($508) {
+                          var $535 = outE.value0.kind === "held";
+                          if ($535) {
                             return "the loop in run " + (ctx.run + (" of the workspace " + (ctx.workspace + " is HELD: the request `")));
                           }
                           return "the loop stops here: the request `";
                         }() + (requestId(l) + ("` was not launched (" + (outE.value0.kind + ")."))), "what ends it is on record (an extension, an approval); then `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + "` goes on from the journal of the loop.")))])();
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1823, column 7 - line 1848, column 18): " + [outE.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1944, column 7 - line 1969, column 18): " + [outE.constructor.name]);
                     };
                   };
                 };
@@ -18765,7 +20058,7 @@ var runLoop = function(ctx) {
                   }
                   if (l.phase instanceof VerifyRound) {
                     return withRequest(l)(t)("verify-failed")(launchCheck(l)("verify")(commandOf2(fl)(checkName)))(function(a) {
-                      return pure21(new Right({
+                      return pure22(new Right({
                         at: blankEvent2.at,
                         blocking: blankEvent2.blocking,
                         candidate: blankEvent2.candidate,
@@ -18797,7 +20090,7 @@ var runLoop = function(ctx) {
                   }
                   if (l.phase instanceof CorrectRound) {
                     return withRequest(l)(t)("correct-failed")(launchCorrect(l)(l.phase.value0))(function(v) {
-                      return pure21(new Right({
+                      return pure22(new Right({
                         at: blankEvent2.at,
                         blocking: blankEvent2.blocking,
                         candidate: blankEvent2.candidate,
@@ -18820,7 +20113,7 @@ var runLoop = function(ctx) {
                   if (l.phase instanceof FinalChecks) {
                     return unchanged(l)(function(l$prime) {
                       return withRequest(l$prime)(t)("final-failed")(launchCheck(l$prime)("final")(commandOf2(fl)("final")))(function(a) {
-                        return pure21(new Right({
+                        return pure22(new Right({
                           at: blankEvent2.at,
                           blocking: blankEvent2.blocking,
                           findings: blankEvent2.findings,
@@ -18844,12 +20137,12 @@ var runLoop = function(ctx) {
                   if (l.phase instanceof Over2) {
                     return report(l)(l.phase.value0)(l.phase.value1)(Nothing.value);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1784, column 13 - line 1807, column 53): " + [l.phase.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1905, column 13 - line 1928, column 53): " + [l.phase.constructor.name]);
                 };
               };
               return orStopM(readLoop(ctx))(function(l0) {
                 return function __do() {
-                  log6("the loop: round " + (show21(l0.round) + (", " + phaseName2(l0.phase))))();
+                  log6("the loop: round " + (show24(l0.round) + (", " + phaseName2(l0.phase))))();
                   return pass(l0)();
                 };
               });
@@ -18894,15 +20187,15 @@ var drive2 = function(ctx) {
                           run: ctx.run,
                           worktree: wt.path,
                           branch: wt.branch
-                        })(fl)(r)(v.value0)("attempt " + (show21(n) + (" of " + show21(attemptCap))))(before);
+                        })(fl)(r)(v.value0)("attempt " + (show24(n) + (" of " + show24(attemptCap))))(before);
                         var fileE = writePrompt(ctx)(s.name)(n)(prompt)();
                         if (fileE instanceof Nothing) {
-                          return stop(2)(["adw-flow: no free name was found for the prompt of " + (s.name + ("." + (show21(n) + ": nothing was dispatched")))])();
+                          return stop(2)(["adw-flow: no free name was found for the prompt of " + (s.name + ("." + (show24(n) + ": nothing was dispatched")))])();
                         }
                         if (fileE instanceof Just) {
                           return job(ctx)(requestOf3(flags)(r)(v.value0)(n))(argsOf(flags)(fl)(wt)(v.value0.kind.value0)(fileE.value0))(false)(afterStep(v.value0))();
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 668, column 9 - line 670, column 116): " + [fileE.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 671, column 9 - line 673, column 116): " + [fileE.constructor.name]);
                       };
                     }
                     if (v.value0.kind instanceof Check) {
@@ -18934,7 +20227,7 @@ var drive2 = function(ctx) {
                           return afterStep(v.value0)();
                         };
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 671, column 21 - line 677, column 25): " + [v1.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 674, column 21 - line 680, column 25): " + [v1.constructor.name]);
                     }
                     if (v.value0.kind instanceof Loop2) {
                       return runLoop(ctx)(flags)(r)(fl)(wt)(v.value0.kind.value0)(afterStep(v.value0));
@@ -18942,9 +20235,9 @@ var drive2 = function(ctx) {
                     if (v.value0.kind instanceof DocsStep) {
                       return runDocs(ctx)(flags)(r)(fl)(wt)(afterStep(v.value0));
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 658, column 18 - line 679, column 61): " + [v.value0.kind.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 661, column 18 - line 682, column 61): " + [v.value0.kind.constructor.name]);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 656, column 19 - line 679, column 61): " + [v.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 659, column 19 - line 682, column 61): " + [v.constructor.name]);
                 };
               };
             };
@@ -18974,8 +20267,8 @@ var drive2 = function(ctx) {
                         if (v instanceof Just) {
                           if (v.value0.state === "pending" || v.value0.state === "open") {
                             return runStep(tE.value0)(v.value0)(function() {
-                              var $531 = v.value0.state === "open";
-                              if ($531) {
+                              var $558 = v.value0.state === "open";
+                              if ($558) {
                                 return v.value0.attempts;
                               }
                               return v.value0.attempts + 1 | 0;
@@ -18988,14 +20281,14 @@ var drive2 = function(ctx) {
                             return blockedOf(ctx)(r)(v.value0)(l);
                           }
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 649, column 80 - line 654, column 49): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 652, column 80 - line 657, column 49): " + [v.constructor.name]);
                       });
                     })();
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 640, column 22 - line 654, column 49): " + [tE.value0.held.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 643, column 22 - line 657, column 49): " + [tE.value0.held.constructor.name]);
                 }
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 636, column 3 - line 654, column 49): " + [tE.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 639, column 3 - line 657, column 49): " + [tE.constructor.name]);
             };
           };
         };
@@ -19032,9 +20325,9 @@ var resumeWith = function(flags) {
             })();
             return underRunLock(ctx)(drive2(ctx)(flags)(keptE.value0.recipe)(keptE.value0.flow)(keptE.value0.worktree)(retry))();
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 622, column 7 - line 627, column 87): " + [standingE.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 625, column 7 - line 630, column 87): " + [standingE.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 612, column 3 - line 627, column 87): " + [endedE.constructor.name, keptE.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 615, column 3 - line 630, column 87): " + [endedE.constructor.name, keptE.constructor.name]);
       };
     };
   };
@@ -19054,17 +20347,17 @@ var startRun = function(flags) {
                 if (v instanceof Nothing) {
                   return createRun(agents)(w.id)("flow " + r.name)();
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 542, column 11 - line 544, column 57): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 545, column 11 - line 547, column 57): " + [v.constructor.name]);
               }();
-              return orStopM(pure21(runE))(function(run) {
+              return orStopM(pure22(runE))(function(run) {
                 return orStopM(ctxOf2(agents)(w.id)(new Just(run.id)))(function(ctx) {
                   return function __do() {
                     var hasFlow = pathExists(flowFile(ctx))();
                     var hasWorktree = pathExists(worktreeFile(ctx))();
                     return orStopM(runIsEnded(ctx))(function(ended) {
                       var endedSaid = ["adw-flow: the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was ended (a record of its ledger says so): nothing is dispatched in it. A new run starts with `flow start --id " + (ctx.workspace + " \u2026`")))))];
-                      var $547 = hasFlow || hasWorktree;
-                      if ($547) {
+                      var $574 = hasFlow || hasWorktree;
+                      if ($574) {
                         return stop(2)(["adw-flow: the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was given a flow already: go on with `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + "`, or start a new run")))))))]);
                       }
                       if (ended) {
@@ -19092,8 +20385,8 @@ var startRun = function(flags) {
                                 }
                                 return false;
                               }();
-                              var $551 = !(wroteWorktree && wroteFlow);
-                              if ($551) {
+                              var $578 = !(wroteWorktree && wroteFlow);
+                              if ($578) {
                                 return stop(2)(["adw-flow: the flow of the run " + (ctx.run + (" could not be recorded (" + (flowFile(ctx) + (", " + (worktreeFile(ctx) + ("): the worktree " + (wt.path + " was made; nothing was dispatched")))))))])();
                               }
                               (function() {
@@ -19103,12 +20396,12 @@ var startRun = function(flags) {
                                 return opened(ctx)(flags)();
                               })();
                               return orStopM(readLedger(ctx))(function(t2) {
-                                var $553 = !t2.opened;
-                                if ($553) {
+                                var $580 = !t2.opened;
+                                if ($580) {
                                   return stop(2)(["adw-flow: the task of the run was not opened: nothing was dispatched. Give its allowances (--calls <n> --time-ms <n> [--tokens <n>])"]);
                                 }
                                 return function __do() {
-                                  log6("the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" takes the flow `" + (r.name + ("`: " + (show21(length(r.steps)) + " steps"))))))))();
+                                  log6("the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" takes the flow `" + (r.name + ("`: " + (show24(length(r.steps)) + " steps"))))))))();
                                   log6("its worktree: " + (wt.path + (" (branch " + (wt.branch + (", from the commit " + (take3(12)(wt.base) + ")"))))))();
                                   return underRunLock(ctx)(drive2(ctx)(flags)(r)(fl)(wt)(false))();
                                 };
@@ -19149,8 +20442,8 @@ var startOf = function(flags) {
           var repoGiven = f2("repo")(".")(flags);
           return function __do() {
             var repoThere = pathExists(repoGiven)();
-            var $559 = !repoThere;
-            if ($559) {
+            var $586 = !repoThere;
+            if ($586) {
               return stop(2)(["adw-flow: --repo: the folder " + (repoGiven + " is not there")])();
             }
             var source = realPath(repoGiven)();
@@ -19158,8 +20451,8 @@ var startOf = function(flags) {
               return orStop(flowFrom(base)(flags)(graded)(docs))(function(v) {
                 var recipe = recipeFor(graded)(docs)(v.recipe);
                 return orStop(function() {
-                  var $561 = isJust(givenOrNothing(f2("run")("")(flags)));
-                  if ($561) {
+                  var $588 = isJust(givenOrNothing(f2("run")("")(flags)));
+                  if ($588) {
                     return new Right(unit);
                   }
                   return needAllowances(flags);
@@ -19179,9 +20472,9 @@ var startOf = function(flags) {
                           parent: Nothing.value
                         })();
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 525, column 21 - line 533, column 22): " + [v2.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 528, column 21 - line 536, column 22): " + [v2.constructor.name]);
                     }();
-                    return orStopM(pure21(wE))(function(w) {
+                    return orStopM(pure22(wE))(function(w) {
                       return startRun(flags)(agents)(source)(recipe)(v.flow)(w);
                     })();
                   };
@@ -19190,7 +20483,7 @@ var startOf = function(flags) {
             })();
           };
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 505, column 1 - line 505, column 65): " + [flags.constructor.name, shadow.constructor.name, graded.constructor.name, docs.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 508, column 1 - line 508, column 65): " + [flags.constructor.name, shadow.constructor.name, graded.constructor.name, docs.constructor.name]);
       };
     };
   };
@@ -19205,15 +20498,15 @@ var withRun = function(flags) {
       return function __do() {
         var agents = agentsDir(f2("agents-dir")("agents")(flags))();
         return orStopM(ctxOf2(agents)(v.value0)(givenOrNothing(f2("run")("")(flags))))(function(ctx) {
-          var $567 = ctx.run === "";
-          if ($567) {
+          var $594 = ctx.run === "";
+          if ($594) {
             return stop(2)(["adw-flow: `" + (v.value0 + "` is a workspace of the old layout: a flow works in a run of a workspace of the new layout")]);
           }
           return command(ctx);
         })();
       };
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 458, column 25 - line 465, column 23): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 461, column 25 - line 468, column 23): " + [v.constructor.name]);
   };
 };
 var flow = function(words$prime) {
@@ -19226,8 +20519,8 @@ var flow = function(words$prime) {
     var v1 = parse2(valueFlags2)(g.words);
     if (v1 instanceof Left) {
       return function __do() {
-        error9("adw-flow: " + v1.value0)();
-        error9(usage2)();
+        error10("adw-flow: " + v1.value0)();
+        error10(usage2)();
         return setExitCode(2)();
       };
     }
@@ -19236,12 +20529,12 @@ var flow = function(words$prime) {
         return listRecipes;
       }
       if (v.value0.head === "preview") {
-        var $573 = isJust(givenOrNothing(f2("id")("")(v1.value0))) && isJust(givenOrNothing(f2("recipe")("")(v1.value0)));
-        if ($573) {
+        var $600 = isJust(givenOrNothing(f2("id")("")(v1.value0))) && isJust(givenOrNothing(f2("recipe")("")(v1.value0)));
+        if ($600) {
           return refuseWith("adw-flow")("preview takes `--recipe <name>` (a recipe as it would run: nothing is read of a run) or `--id <workspace> [--run <run>]` (the shadow of a run as its record stands), not both. " + "To preview another recipe for that workspace, leave `--id` out; to run it there, `flow start --id \u2026 --recipe \u2026`.");
         }
-        var $574 = isJust(givenOrNothing(f2("id")("")(v1.value0)));
-        if ($574) {
+        var $601 = isJust(givenOrNothing(f2("id")("")(v1.value0)));
+        if ($601) {
           return withRun(v1.value0)(shadowRun(v1.value0));
         }
         return previewOf(v1.value0)(g.graded)(g.docs);
@@ -19257,28 +20550,28 @@ var flow = function(words$prime) {
       }
       return refuseWith("adw-flow")("unknown flow command `" + (v.value0.head + "`"));
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 219, column 7 - line 240, column 84): " + [v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 222, column 7 - line 243, column 84): " + [v1.constructor.name]);
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 213, column 15 - line 240, column 84): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 216, column 15 - line 243, column 84): " + [v.constructor.name]);
 };
 
 // output/ADW.GLM/index.js
-var pure22 = /* @__PURE__ */ pure(applicativeEffect);
+var pure23 = /* @__PURE__ */ pure(applicativeEffect);
 var append8 = /* @__PURE__ */ append(semigroupArray);
 var add3 = /* @__PURE__ */ add(semiringInt);
-var show23 = /* @__PURE__ */ show(showInt);
+var show25 = /* @__PURE__ */ show(showInt);
 var show112 = /* @__PURE__ */ show(showNumber);
-var map33 = /* @__PURE__ */ map(functorEffect);
-var bind115 = /* @__PURE__ */ bind(bindEither);
+var map35 = /* @__PURE__ */ map(functorEffect);
+var bind116 = /* @__PURE__ */ bind(bindEither);
 var eqArray3 = /* @__PURE__ */ eqArray(eqString);
 var notEq1 = /* @__PURE__ */ notEq(eqArray3);
 var map115 = /* @__PURE__ */ map(functorArray);
-var pure111 = /* @__PURE__ */ pure(applicativeEither);
+var pure112 = /* @__PURE__ */ pure(applicativeEither);
 var sequence7 = /* @__PURE__ */ sequence(traversableArray);
 var sequence12 = /* @__PURE__ */ sequence7(applicativeEither);
 var map210 = /* @__PURE__ */ map(functorMaybe);
 var sequence22 = /* @__PURE__ */ sequence7(applicativeMaybe);
-var error10 = /* @__PURE__ */ error2(monadEffectEffect);
+var error11 = /* @__PURE__ */ error2(monadEffectEffect);
 var Success2 = /* @__PURE__ */ function() {
   function Success() {}
   Success.value = new Success;
@@ -19308,9 +20601,9 @@ var whenJust2 = function(v) {
       return v1(v.value0);
     }
     if (v instanceof Nothing) {
-      return pure22(unit);
+      return pure23(unit);
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 509, column 1 - line 509, column 67): " + [v.constructor.name, v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 520, column 1 - line 520, column 67): " + [v.constructor.name, v1.constructor.name]);
   };
 };
 var whenJustM2 = function(e) {
@@ -19352,7 +20645,7 @@ var usageJson2 = function(asked) {
         if (outcome.turns instanceof Nothing) {
           return [];
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 497, column 11 - line 499, column 24): " + [outcome.turns.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 508, column 11 - line 510, column 24): " + [outcome.turns.constructor.name]);
       }())));
     };
   };
@@ -19378,16 +20671,16 @@ var usageFileOf = function(report) {
           return "the CLI reported no dollars";
         }
         if (report.costUsd instanceof Just && report.costUsd.value0 === 0) {
-          return "the CLI estimated 0 USD for " + (show23(tokens) + " tokens: no price for this model in its table");
+          return "the CLI estimated 0 USD for " + (show25(tokens) + " tokens: no price for this model in its table");
         }
         if (report.costUsd instanceof Just) {
           return "the CLI estimates " + (show112(report.costUsd.value0) + " USD by its price table");
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 308, column 17 - line 311, column 82): " + [report.costUsd.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 309, column 17 - line 312, column 82): " + [report.costUsd.constructor.name]);
       }()
     });
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 293, column 22 - line 312, column 10): " + [report.usage.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 294, column 22 - line 313, column 10): " + [report.usage.constructor.name]);
 };
 var toolsOf = function(review) {
   if (review) {
@@ -19407,7 +20700,7 @@ var readIfExists3 = function(path) {
   return function __do() {
     var there = pathExists(path)();
     if (there) {
-      return map33(Just.create)(readText(path))();
+      return map35(Just.create)(readText(path))();
     }
     return Nothing.value;
   };
@@ -19422,7 +20715,7 @@ var providerCommand2 = function(job) {
   if (otherwise) {
     return new Left("--provider is `claude` or the path of one executable file");
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 114, column 1 - line 114, column 47): " + [job.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 115, column 1 - line 115, column 47): " + [job.constructor.name]);
 };
 var processWhy2 = function(code) {
   if (code === 124) {
@@ -19437,7 +20730,7 @@ var processWhy2 = function(code) {
   if (code === 129) {
     return "a signal ended the command";
   }
-  return "the command ended with the exit code " + (show23(code) + " before an answer that stands");
+  return "the command ended with the exit code " + (show25(code) + " before an answer that stands");
 };
 var processStatus2 = function(code) {
   if (code === 124) {
@@ -19456,7 +20749,7 @@ var processStatus2 = function(code) {
 };
 var modelOf = function(job) {
   if (job.model instanceof Just) {
-    return pure22(new Right(job.model.value0));
+    return pure23(new Right(job.model.value0));
   }
   if (job.model instanceof Nothing) {
     return function __do() {
@@ -19474,17 +20767,17 @@ var modelOf = function(job) {
         return new Left("no model: give --model, or name a settings file that has one (" + (file + " is not there)"));
       }
       var text = readText(file)();
-      var v = bind115(bind115(parse(text))(decObj("the settings file")))(decStr("model"));
+      var v = bind116(bind116(parse(text))(decObj("the settings file")))(decStr("model"));
       if (v instanceof Left) {
         return new Left("no model: " + (file + " names none (give --model)"));
       }
       if (v instanceof Right) {
         return new Right(v.value0);
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 136, column 11 - line 138, column 31): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 137, column 11 - line 139, column 31): " + [v.constructor.name]);
     };
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 122, column 15 - line 139, column 10): " + [job.model.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 123, column 15 - line 140, column 10): " + [job.model.constructor.name]);
 };
 var maybeJson = function(v) {
   return function(v1) {
@@ -19494,7 +20787,7 @@ var maybeJson = function(v) {
     if (v1 instanceof Just) {
       return v(v1.value0);
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 529, column 1 - line 529, column 54): " + [v.constructor.name, v1.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 540, column 1 - line 540, column 54): " + [v.constructor.name, v1.constructor.name]);
   };
 };
 var judge3 = function(model) {
@@ -19587,7 +20880,7 @@ var jobJson2 = function(job) {
                 v: jInt(outcome.usage.value0.cachedTokens)
               }]);
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 467, column 23 - line 473, column 10): " + [outcome.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 478, column 23 - line 484, column 10): " + [outcome.usage.constructor.name]);
           }()
         }, {
           k: "estimatedMilliUsd",
@@ -19598,7 +20891,7 @@ var jobJson2 = function(job) {
             if (outcome.usage instanceof Nothing) {
               return Nothing.value;
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 477, column 50 - line 479, column 25): " + [outcome.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 488, column 50 - line 490, column 25): " + [outcome.usage.constructor.name]);
           }())
         }, {
           k: "estimateNote",
@@ -19609,7 +20902,7 @@ var jobJson2 = function(job) {
             if (outcome.usage instanceof Nothing) {
               return "the CLI reported no usage";
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 480, column 35 - line 482, column 45): " + [outcome.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 491, column 35 - line 493, column 45): " + [outcome.usage.constructor.name]);
           }())
         }]));
       };
@@ -19623,18 +20916,18 @@ var eitherToMaybe3 = function(v) {
   if (v instanceof Right) {
     return new Just(v.value0);
   }
-  throw new Error("Failed pattern match at ADW.GLM (line 525, column 1 - line 525, column 51): " + [v.constructor.name]);
+  throw new Error("Failed pattern match at ADW.GLM (line 536, column 1 - line 536, column 51): " + [v.constructor.name]);
 };
 var readModelUse = function(m) {
   return function(model) {
     var v = lookup(model)(m);
     if (v instanceof Just) {
-      return bind115(bind115(parse(compact(v.value0)))(decObj("modelUsage." + model)))(function(o) {
-        return bind115(decInt("inputTokens")(o))(function(inputTokens) {
-          return bind115(decInt("outputTokens")(o))(function(outputTokens) {
-            return bind115(decInt("cacheReadInputTokens")(o))(function(cacheRead) {
-              return bind115(decInt("cacheCreationInputTokens")(o))(function(cacheCreation) {
-                return pure111({
+      return bind116(bind116(parse(compact(v.value0)))(decObj("modelUsage." + model)))(function(o) {
+        return bind116(decInt("inputTokens")(o))(function(inputTokens) {
+          return bind116(decInt("outputTokens")(o))(function(outputTokens) {
+            return bind116(decInt("cacheReadInputTokens")(o))(function(cacheRead) {
+              return bind116(decInt("cacheCreationInputTokens")(o))(function(cacheCreation) {
+                return pure112({
                   model,
                   inputTokens,
                   outputTokens,
@@ -19651,43 +20944,43 @@ var readModelUse = function(m) {
     if (v instanceof Nothing) {
       return new Left("modelUsage." + (model + " is not an object"));
     }
-    throw new Error("Failed pattern match at ADW.GLM (line 246, column 24 - line 254, column 66): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.GLM (line 247, column 24 - line 255, column 66): " + [v.constructor.name]);
   };
 };
 var readReport = function(text) {
-  return bind115(bind115(parse(text))(decObj("the answer of the CLI")))(function(o) {
-    return bind115(decStr("type")(o))(function(kind) {
-      return bind115(function() {
+  return bind116(bind116(parse(text))(decObj("the answer of the CLI")))(function(o) {
+    return bind116(decStr("type")(o))(function(kind) {
+      return bind116(function() {
         var $131 = kind === "result";
         if ($131) {
           return new Right(unit);
         }
         return new Left("the answer is of type `" + (kind + "`, not `result`"));
       }())(function() {
-        return bind115(decStr("subtype")(o))(function(subtype) {
-          return bind115(decBool("is_error")(o))(function(isError) {
-            return bind115(decStr("result")(o))(function(result) {
-              return bind115(function() {
+        return bind116(decStr("subtype")(o))(function(subtype) {
+          return bind116(decBool("is_error")(o))(function(isError) {
+            return bind116(decStr("result")(o))(function(result) {
+              return bind116(function() {
                 var v = lookup("modelUsage")(o);
                 if (v instanceof Just) {
-                  return bind115(bind115(parse(compact(v.value0)))(decObj("modelUsage")))(function(m) {
+                  return bind116(bind116(parse(compact(v.value0)))(decObj("modelUsage")))(function(m) {
                     return sequence12(map115(readModelUse(m))(keys(m)));
                   });
                 }
                 if (v instanceof Nothing) {
                   return new Right([]);
                 }
-                throw new Error("Failed pattern match at ADW.GLM (line 209, column 13 - line 213, column 24): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.GLM (line 210, column 13 - line 214, column 24): " + [v.constructor.name]);
               }())(function(models) {
-                return bind115(function() {
+                return bind116(function() {
                   var v = lookup("usage")(o);
                   if (v instanceof Just) {
-                    return bind115(bind115(parse(compact(v.value0)))(decObj("usage")))(function(u) {
-                      return bind115(decInt("input_tokens")(u))(function(input) {
-                        return bind115(decInt("output_tokens")(u))(function(output) {
-                          return bind115(decInt("cache_creation_input_tokens")(u))(function(cacheCreation) {
-                            return bind115(decInt("cache_read_input_tokens")(u))(function(cacheRead) {
-                              return pure111(new Just({
+                    return bind116(bind116(parse(compact(v.value0)))(decObj("usage")))(function(u) {
+                      return bind116(decInt("input_tokens")(u))(function(input) {
+                        return bind116(decInt("output_tokens")(u))(function(output) {
+                          return bind116(decInt("cache_creation_input_tokens")(u))(function(cacheCreation) {
+                            return bind116(decInt("cache_read_input_tokens")(u))(function(cacheRead) {
+                              return pure112(new Just({
                                 input,
                                 output,
                                 cacheRead,
@@ -19702,9 +20995,9 @@ var readReport = function(text) {
                   if (v instanceof Nothing) {
                     return new Right(Nothing.value);
                   }
-                  throw new Error("Failed pattern match at ADW.GLM (line 214, column 15 - line 222, column 29): " + [v.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.GLM (line 215, column 15 - line 223, column 29): " + [v.constructor.name]);
                 }())(function(topUsage) {
-                  return bind115(function() {
+                  return bind116(function() {
                     var v = lookup("total_cost_usd")(o);
                     if (v instanceof Just) {
                       return new Right(eitherToMaybe3(decNum("total_cost_usd")(o)));
@@ -19712,9 +21005,9 @@ var readReport = function(text) {
                     if (v instanceof Nothing) {
                       return new Right(Nothing.value);
                     }
-                    throw new Error("Failed pattern match at ADW.GLM (line 223, column 14 - line 225, column 29): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.GLM (line 224, column 14 - line 226, column 29): " + [v.constructor.name]);
                   }())(function(topCost) {
-                    return pure111({
+                    return pure112({
                       subtype,
                       isError,
                       result,
@@ -19844,9 +21137,9 @@ var outcomeOf3 = function(model) {
                 result: ""
               };
             }
-            throw new Error("Failed pattern match at ADW.GLM (line 364, column 9 - line 372, column 16): " + [v1.constructor.name]);
+            throw new Error("Failed pattern match at ADW.GLM (line 365, column 9 - line 373, column 16): " + [v1.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.GLM (line 353, column 21 - line 372, column 16): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.GLM (line 354, column 21 - line 373, column 16): " + [v.constructor.name]);
         }();
         var processOutcome = function() {
           var report = eitherToMaybe3(readReport(text));
@@ -19863,7 +21156,7 @@ var outcomeOf3 = function(model) {
               if (report instanceof Nothing) {
                 return Nothing.value;
               }
-              throw new Error("Failed pattern match at ADW.GLM (line 343, column 16 - line 345, column 29): " + [report.constructor.name]);
+              throw new Error("Failed pattern match at ADW.GLM (line 344, column 16 - line 346, column 29): " + [report.constructor.name]);
             }(),
             subtype: "",
             models: [],
@@ -19904,7 +21197,7 @@ var parseJob2 = /* @__PURE__ */ function() {
       if (v instanceof Nothing) {
         return fallback;
       }
-      throw new Error("Failed pattern match at ADW.GLM (line 107, column 25 - line 109, column 24): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.GLM (line 108, column 25 - line 110, column 24): " + [v.constructor.name]);
     };
   };
   var go = function($copy_job) {
@@ -20063,9 +21356,9 @@ var parseJob2 = /* @__PURE__ */ function() {
             $tco_done = true;
             return new Left("unknown argument `" + (v.value0.head + "`"));
           }
-          throw new Error("Failed pattern match at ADW.GLM (line 94, column 12 - line 105, column 63): " + [v1.constructor.name]);
+          throw new Error("Failed pattern match at ADW.GLM (line 95, column 12 - line 106, column 63): " + [v1.constructor.name]);
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 90, column 17 - line 105, column 63): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 91, column 17 - line 106, column 63): " + [v.constructor.name]);
       }
       while (!$tco_done) {
         $tco_result = $tco_loop($tco_var_job, $copy_rest);
@@ -20091,98 +21384,121 @@ var cliArgsFor = function(review) {
         if (budget instanceof Nothing) {
           return [];
         }
-        throw new Error("Failed pattern match at ADW.GLM (line 164, column 9 - line 166, column 22): " + [budget.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 165, column 9 - line 167, column 22): " + [budget.constructor.name]);
       }()))));
     };
   };
 };
 var launch3 = function(job) {
-  var v = providerCommand2(job);
-  if (v instanceof Left) {
-    return pure22(new Left(v.value0));
-  }
-  if (v instanceof Right) {
-    return function __do() {
-      var modelE = modelOf(job)();
-      if (modelE instanceof Left) {
-        return new Left(modelE.value0);
-      }
-      if (modelE instanceof Right) {
-        var there = pathExists(job.promptFile)();
-        var taken = pathExists(job.out)();
-        var $168 = !there;
-        if ($168) {
-          return new Left("the prompt file is not there: " + job.promptFile);
+  return function(k) {
+    var v = providerCommand2(job);
+    if (v instanceof Left) {
+      return k(new Left(v.value0));
+    }
+    if (v instanceof Right) {
+      return function __do() {
+        var modelE = modelOf(job)();
+        if (modelE instanceof Left) {
+          return k(new Left(modelE.value0))();
         }
-        if (taken) {
-          return new Left("the folder of the job is there already: " + (job.out + " (give a folder that is not there yet: it is made for the owner alone, nothing of an old job is overwritten, and no permission of a folder is changed)"));
+        if (modelE instanceof Right) {
+          var there = pathExists(job.promptFile)();
+          var taken = pathExists(job.out)();
+          var $168 = !there;
+          if ($168) {
+            return k(new Left("the prompt file is not there: " + job.promptFile))();
+          }
+          if (taken) {
+            return k(new Left("the folder of the job is there already: " + (job.out + " (give a folder that is not there yet: it is made for the owner alone, nothing of an old job is overwritten, and no permission of a folder is changed)")))();
+          }
+          var prompt = readText(job.promptFile)();
+          var cwd = function() {
+            if (job.cwd instanceof Just) {
+              return job.cwd.value0;
+            }
+            if (job.cwd instanceof Nothing) {
+              return thisCwd();
+            }
+            throw new Error("Failed pattern match at ADW.GLM (line 431, column 18 - line 433, column 31): " + [job.cwd.constructor.name]);
+          }();
+          var pid = thisPid();
+          var started = nowMs();
+          var eyes = open(job.out)({
+            stage: "glm",
+            role: function() {
+              if (job.review) {
+                return "review";
+              }
+              return "build";
+            }(),
+            model: modelE.value0,
+            worktree: cwd,
+            stagePid: pid,
+            startedAt: started,
+            deadlineMs: job.deadlineMs,
+            events: false
+          })();
+          return runObserved(job.out + "/stdout.json")(job.out + "/stderr.log")(prompt)(v.value0)(cliArgsFor(job.review)(modelE.value0)(job.budget))(cwd)(job.deadlineMs)(false)(reportEveryMs)(eyes.look)(function(code) {
+            return function __do() {
+              var ended = eyes.over(code)();
+              var outText = readIfExists3(job.out + "/stdout.json")();
+              var outcome = outcomeOf3(modelE.value0)(code)(fromMaybe("")(outText))(ended - started);
+              writeAtomic(job.out + "/job.json")(jobJson2(job)(modelE.value0)(prompt)(outcome))();
+              whenJust2(outcome.usage)(function(u) {
+                return whenJustM2(getEnv("ADW_TASK_USAGE"))(function(path) {
+                  return writeAtomic(path)(usageJson2(modelE.value0)(outcome)(u));
+                });
+              })();
+              makePrivate(job.out + "/job.json")();
+              return k(new Right(outcome.exit))();
+            };
+          })();
         }
-        var prompt = readText(job.promptFile)();
-        var cwd = function() {
-          if (job.cwd instanceof Just) {
-            return job.cwd.value0;
-          }
-          if (job.cwd instanceof Nothing) {
-            return thisCwd();
-          }
-          throw new Error("Failed pattern match at ADW.GLM (line 425, column 18 - line 427, column 31): " + [job.cwd.constructor.name]);
-        }();
-        var started = nowMs();
-        var code = runPrivate(job.out + "/stdout.json")(job.out + "/stderr.log")(prompt)(v.value0)(cliArgsFor(job.review)(modelE.value0)(job.budget))(cwd)(job.deadlineMs)();
-        var ended = nowMs();
-        var outText = readIfExists3(job.out + "/stdout.json")();
-        var outcome = outcomeOf3(modelE.value0)(code)(fromMaybe("")(outText))(ended - started);
-        writeAtomic(job.out + "/job.json")(jobJson2(job)(modelE.value0)(prompt)(outcome))();
-        whenJust2(outcome.usage)(function(u) {
-          return whenJustM2(getEnv("ADW_TASK_USAGE"))(function(path) {
-            return writeAtomic(path)(usageJson2(modelE.value0)(outcome)(u));
-          });
-        })();
-        makePrivate(job.out + "/job.json")();
-        return new Right(outcome.exit);
-      }
-      throw new Error("Failed pattern match at ADW.GLM (line 410, column 5 - line 440, column 36): " + [modelE.constructor.name]);
-    };
-  }
-  throw new Error("Failed pattern match at ADW.GLM (line 406, column 14 - line 440, column 36): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.GLM (line 416, column 5 - line 451, column 35): " + [modelE.constructor.name]);
+      };
+    }
+    throw new Error("Failed pattern match at ADW.GLM (line 412, column 16 - line 451, column 35): " + [v.constructor.name]);
+  };
 };
 var run4 = function(args) {
-  return function __do() {
-    var result = function() {
-      var v = parseJob2(args);
-      if (v instanceof Left) {
-        return new Left(v.value0);
-      }
-      if (v instanceof Right) {
-        if (v.value0.promptFile === "" || v.value0.out === "") {
-          return new Left("no --prompt <file> and --out <folder>");
-        }
-        if (otherwise) {
-          return launch3(v.value0)();
-        }
-      }
-      throw new Error("Failed pattern match at ADW.GLM (line 394, column 13 - line 398, column 32): " + [v.constructor.name]);
-    }();
-    if (result instanceof Left) {
-      error10("adw-glm: " + result.value0)();
+  var refused = function(why) {
+    return function __do() {
+      error11("adw-glm: " + why)();
       return setExitCode(2)();
-    }
-    if (result instanceof Right) {
-      return setExitCode(result.value0)();
-    }
-    throw new Error("Failed pattern match at ADW.GLM (line 399, column 3 - line 403, column 35): " + [result.constructor.name]);
+    };
   };
+  var v = parseJob2(args);
+  if (v instanceof Left) {
+    return refused(v.value0);
+  }
+  if (v instanceof Right) {
+    if (v.value0.promptFile === "" || v.value0.out === "") {
+      return refused("no --prompt <file> and --out <folder>");
+    }
+    if (otherwise) {
+      return launch3(v.value0)(function(result) {
+        if (result instanceof Left) {
+          return refused(result.value0);
+        }
+        if (result instanceof Right) {
+          return setExitCode(result.value0);
+        }
+        throw new Error("Failed pattern match at ADW.GLM (line 398, column 42 - line 400, column 39): " + [result.constructor.name]);
+      });
+    }
+  }
+  throw new Error("Failed pattern match at ADW.GLM (line 394, column 12 - line 400, column 39): " + [v.constructor.name]);
 };
 
 // output/ADW.Ledger.CLI/index.js
-var error11 = /* @__PURE__ */ error2(monadEffectEffect);
+var error12 = /* @__PURE__ */ error2(monadEffectEffect);
 var log7 = /* @__PURE__ */ log3(monadEffectEffect);
-var pure23 = /* @__PURE__ */ pure(applicativeEffect);
-var show24 = /* @__PURE__ */ show(showInt);
+var pure24 = /* @__PURE__ */ pure(applicativeEffect);
+var show26 = /* @__PURE__ */ show(showInt);
 var compare5 = /* @__PURE__ */ compare(ordString);
-var map34 = /* @__PURE__ */ map(functorArray);
+var map36 = /* @__PURE__ */ map(functorArray);
 var eq24 = /* @__PURE__ */ eq(/* @__PURE__ */ eqMaybe(eqString));
-var elem21 = /* @__PURE__ */ elem2(eqString);
+var elem22 = /* @__PURE__ */ elem2(eqString);
 var withoutHash = function(text) {
   var $35 = take3(1)(text) === "#";
   if ($35) {
@@ -20201,7 +21517,7 @@ var withWorkspace = function(agents) {
         return function __do() {
           var wE = readWorkspace(agents)(v.value0)();
           if (wE instanceof Left) {
-            error11("adw-ledger: " + wE.value0)();
+            error12("adw-ledger: " + wE.value0)();
             return setExitCode(1)();
           }
           if (wE instanceof Right) {
@@ -20221,7 +21537,7 @@ var withRun2 = function(agents) {
         return function __do() {
           var rE = resolveRun(agents)(w.id)(givenOrNothing(valueOf("--run")("")(flags)))();
           if (rE instanceof Left) {
-            error11("adw-ledger: " + rE.value0)();
+            error12("adw-ledger: " + rE.value0)();
             return setExitCode(1)();
           }
           if (rE instanceof Right) {
@@ -20258,7 +21574,7 @@ var syncOf = function(agents) {
             })();
             log7(joinWith(`
 `)(out.value0.said))();
-            log7(show24(out.value0.appended) + (" record(s) appended under " + dir))();
+            log7(show26(out.value0.appended) + (" record(s) appended under " + dir))();
             return setExitCode(0)();
           }
           throw new Error("Failed pattern match at ADW.Ledger.CLI (line 102, column 3 - line 108, column 20): " + [out.constructor.name]);
@@ -20315,13 +21631,13 @@ var print = function(read) {
         if ($55) {
           return log7(`[
 ` + (joinWith(`,
-`)(map34(function(v) {
+`)(map36(function(v) {
             return v.line;
           })(found)) + `
 ]`))();
         }
         return log7(joinWith(`
-`)(map34(human)(found)))();
+`)(map36(human)(found)))();
       })();
       return setExitCode(0)();
     };
@@ -20343,7 +21659,7 @@ var showOf = function(dir) {
           var run = valueOf("--run")("")(flags);
           var found = filter(function(r) {
             return r.workspace === v.value0 && (run === "" || r.run === run);
-          })(concat(map34(function(v1) {
+          })(concat(map36(function(v1) {
             return v1.records;
           })(foundE.value0)));
           var $59 = length(found) === 0;
@@ -20353,7 +21669,7 @@ var showOf = function(dir) {
               if ($60) {
                 return log7("[]")();
               }
-              return error11("adw-ledger: no record of the workspace " + (v.value0 + (" under " + dir)))();
+              return error12("adw-ledger: no record of the workspace " + (v.value0 + (" under " + dir)))();
             })();
             return setExitCode(1)();
           }
@@ -20436,9 +21752,9 @@ var matches = function(flags) {
     })(flags) && (given("--run")(function(v) {
       return r.run === v;
     })(flags) && (given("--issue")(function(v) {
-      return elem21(withoutHash(v))(map34(withoutHash)(r.issues));
+      return elem22(withoutHash(v))(map36(withoutHash)(r.issues));
     })(flags) && (given("--doc")(function(v) {
-      return elem21(v)(r.documents);
+      return elem22(v)(r.documents);
     })(flags) && (given("--commit")(function(v) {
       return length3(v) >= 7 && take3(length3(v))(r.sha) === v;
     })(flags) && given("--result")(function(v) {
@@ -20454,7 +21770,7 @@ var searchOf = function(dir) {
         return refuseWith("adw-ledger")("the ledgers cannot be read: " + foundE.value0)();
       }
       if (foundE instanceof Right) {
-        var found = filter(matches(flags))(concat(map34(function(v) {
+        var found = filter(matches(flags))(concat(map36(function(v) {
           return v.records;
         })(foundE.value0)));
         var $76 = noneGiven(flags);
@@ -20478,7 +21794,7 @@ var searchOf = function(dir) {
     };
   };
 };
-var endOf = function(agents) {
+var endOf3 = function(agents) {
   return function(dir) {
     return function(flags) {
       return function(w) {
@@ -20494,13 +21810,13 @@ var endOf = function(agents) {
                   }
                   if (v instanceof Right) {
                     var rE = record(ctx)(16)(function(v1) {
-                      return pure23(new Right(v.value0));
+                      return pure24(new Right(v.value0));
                     })();
                     if (rE instanceof Left) {
                       return refuseWith("adw-ledger")("the end of the run was not recorded: " + rE.value0)();
                     }
                     if (rE instanceof Right) {
-                      log7("the run " + (run.id + (" of the workspace " + (w.id + (" is ended (record " + (show24(rE.value0.line.seq) + " of its ledger): nothing more is dispatched in it"))))))();
+                      log7("the run " + (run.id + (" of the workspace " + (w.id + (" is ended (record " + (show26(rE.value0.line.seq) + " of its ledger): nothing more is dispatched in it"))))))();
                       return syncOf(agents)(dir)(flags)(w)();
                     }
                     throw new Error("Failed pattern match at ADW.Ledger.CLI (line 174, column 9 - line 181, column 38): " + [rE.constructor.name]);
@@ -20569,7 +21885,7 @@ var ledger = function(words$prime) {
         return withWorkspace(agents)(v1.value0)(linkOf(agents)(dir)(v1.value0));
       }
       if (v.value0.head === "end") {
-        return withWorkspace(agents)(v1.value0)(endOf(agents)(dir)(v1.value0));
+        return withWorkspace(agents)(v1.value0)(endOf3(agents)(dir)(v1.value0));
       }
       if (v.value0.head === "show") {
         return showOf(dir)(v1.value0);
@@ -20599,15 +21915,15 @@ function toString3(num) {
   return num.toString();
 }
 // output/ADW.Trigger/index.js
-var elem22 = /* @__PURE__ */ elem2(eqString);
-var bind20 = /* @__PURE__ */ bind(bindMaybe);
-var show25 = /* @__PURE__ */ show(showInt);
+var elem23 = /* @__PURE__ */ elem2(eqString);
+var bind21 = /* @__PURE__ */ bind(bindMaybe);
+var show27 = /* @__PURE__ */ show(showInt);
 var lmap5 = /* @__PURE__ */ lmap(bifunctorEither);
-var append113 = /* @__PURE__ */ append(semigroupArray);
-var map35 = /* @__PURE__ */ map(functorArray);
-var bind116 = /* @__PURE__ */ bind(bindEither);
-var pure24 = /* @__PURE__ */ pure(applicativeEither);
-var traverse14 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
+var append115 = /* @__PURE__ */ append(semigroupArray);
+var map37 = /* @__PURE__ */ map(functorArray);
+var bind117 = /* @__PURE__ */ bind(bindEither);
+var pure25 = /* @__PURE__ */ pure(applicativeEither);
+var traverse15 = /* @__PURE__ */ traverse(traversableArray)(applicativeEither);
 var discard2 = /* @__PURE__ */ discard(discardUnit)(bindEither);
 var nub12 = /* @__PURE__ */ nub(ordString);
 var OfDelivery = /* @__PURE__ */ function() {
@@ -20664,7 +21980,7 @@ var triggerLine = function(t) {
 };
 var quoted2 = function(w) {
   var $47 = w === "" || any2(function(c) {
-    return elem22(c)([" ", "\t", `
+    return elem23(c)([" ", "\t", `
 `, "\r", '"', "'"]);
   })(split("")(w));
   if ($47) {
@@ -20672,11 +21988,11 @@ var quoted2 = function(w) {
   }
   return w;
 };
-var plainName = function(top) {
+var plainName2 = function(top) {
   return function(text) {
     var plainChars = split("")("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-");
     return length3(text) > 0 && (length3(text) <= top && all2(function(c) {
-      return elem22(c)(plainChars);
+      return elem23(c)(plainChars);
     })(split("")(text)));
   };
 };
@@ -20686,17 +22002,17 @@ var oneLine = function(text) {
   })(split(" ")(replaceAll(`
 `)(" ")(replaceAll("\r")(" ")(replaceAll("\t")(" ")(text))))));
 };
-var objIn = function(label) {
+var objIn2 = function(label) {
   return function(k) {
     return function(o) {
-      return note("field `" + (label + "`: missing, or not an object"))(bind20(lookup(k)(o))(toObject));
+      return note("field `" + (label + "`: missing, or not an object"))(bind21(lookup(k)(o))(toObject));
     };
   };
 };
 var matches2 = function(t) {
   return function(d) {
     return t.on === "github" && (t.event === d.event && (t.action === d.action && all2(function(l) {
-      return elem22(l)(d.labels);
+      return elem23(l)(d.labels);
     })(t.labels)));
   };
 };
@@ -20721,7 +22037,7 @@ var inputOf = function(v) {
         issue: v1.value0.number,
         text: function() {
           if (v1.value0.number instanceof Just) {
-            return "#" + (show25(v1.value0.number.value0) + ": ");
+            return "#" + (show27(v1.value0.number.value0) + ": ");
           }
           if (v1.value0.number instanceof Nothing) {
             return "";
@@ -20758,40 +22074,40 @@ var hourStart = function(now) {
 var flowWords = function(t) {
   return function(input) {
     var given = inputOf(t)(input);
-    return append113(["--recipe", t.workflow.recipe, "--input", given.text, "--route", t.workflow.route])(append113(function() {
+    return append115(["--recipe", t.workflow.recipe, "--input", given.text, "--route", t.workflow.route])(append115(function() {
       if (given.issue instanceof Just) {
-        return ["--issue", show25(given.issue.value0)];
+        return ["--issue", show27(given.issue.value0)];
       }
       if (given.issue instanceof Nothing) {
         return [];
       }
       throw new Error("Failed pattern match at ADW.Trigger (line 380, column 11 - line 382, column 24): " + [given.issue.constructor.name]);
-    }())(append113(function() {
+    }())(append115(function() {
       if (t.workflow.graded) {
         return ["--graded"];
       }
       return [];
-    }())(append113(function() {
+    }())(append115(function() {
       if (t.workflow.docs) {
         return ["--docs"];
       }
       return [];
-    }())(append113(concatMap(function(c) {
+    }())(append115(concatMap(function(c) {
       return ["--criterion", c];
-    })(t.workflow.criteria))(append113(concatMap(function(c) {
+    })(t.workflow.criteria))(append115(concatMap(function(c) {
       return ["--check-" + c.name, joinWith(" ")(c.argv)];
-    })(t.workflow.checks))(append113(["--calls", show25(t.workflow.calls), "--time-ms", show25(t.workflow.timeMs)])(append113(function() {
+    })(t.workflow.checks))(append115(["--calls", show27(t.workflow.calls), "--time-ms", show27(t.workflow.timeMs)])(append115(function() {
       var $59 = t.workflow.tokens >= 0;
       if ($59) {
-        return ["--tokens", show25(t.workflow.tokens)];
+        return ["--tokens", show27(t.workflow.tokens)];
       }
       return [];
-    }())(["--glm", t.workflow.glm, "--codex", t.workflow.codex, "--quota-deadline-ms", show25(t.workflow.quotaDeadlineMs)]))))))));
+    }())(["--glm", t.workflow.glm, "--codex", t.workflow.codex, "--quota-deadline-ms", show27(t.workflow.quotaDeadlineMs)]))))))));
   };
 };
 var flowLine = function(t) {
   return function(input) {
-    return "flow start " + joinWith(" ")(map35(quoted2)(flowWords(t)(input)));
+    return "flow start " + joinWith(" ")(map37(quoted2)(flowWords(t)(input)));
   };
 };
 var fileKey = function(key) {
@@ -20838,25 +22154,25 @@ var cutTo = function(n) {
   };
 };
 var validateDelivery = function(text) {
-  return bind116(bind116(parse(text))(decObj("not an event")))(function(o) {
-    return bind116(decStr("delivery")(o))(function(id) {
-      return bind116(function() {
-        var $63 = plainName(150)(id) && (id !== "." && id !== "..");
+  return bind117(bind117(parse(text))(decObj("not an event")))(function(o) {
+    return bind117(decStr("delivery")(o))(function(id) {
+      return bind117(function() {
+        var $63 = plainName2(150)(id) && (id !== "." && id !== "..");
         if ($63) {
           return new Right(unit);
         }
         return new Left("field `delivery`: the id of the delivery is a word of a file name (letters, digits, `.` `_` `-`; at most 150 characters)");
       }())(function() {
-        return bind116(decStr("event")(o))(function(event) {
-          return bind116(function() {
+        return bind117(decStr("event")(o))(function(event) {
+          return bind117(function() {
             var $64 = event !== "";
             if ($64) {
               return new Right(unit);
             }
             return new Left("field `event`: the name of the event is missing");
           }())(function() {
-            return bind116(objIn("payload")("payload")(o))(function(p) {
-              return bind116(withDefault("action")("")(inField("payload")(decStr))(p))(function(action) {
+            return bind117(objIn2("payload")("payload")(o))(function(p) {
+              return bind117(withDefault("action")("")(inField("payload")(decStr))(p))(function(action) {
                 var subject = function() {
                   var v = lookup("issue")(p);
                   if (v instanceof Just) {
@@ -20875,7 +22191,7 @@ var validateDelivery = function(text) {
                   throw new Error("Failed pattern match at ADW.Trigger (line 279, column 15 - line 283, column 22): " + [v.constructor.name]);
                 }();
                 if (subject === "") {
-                  return pure24({
+                  return pure25({
                     id,
                     event,
                     action,
@@ -20885,17 +22201,17 @@ var validateDelivery = function(text) {
                     labels: []
                   });
                 }
-                return bind116(objIn("payload." + subject)(subject)(p))(function(s) {
-                  return bind116(inField("payload." + subject)(decInt)("number")(s))(function(n) {
-                    return bind116(function() {
+                return bind117(objIn2("payload." + subject)(subject)(p))(function(s) {
+                  return bind117(inField("payload." + subject)(decInt)("number")(s))(function(n) {
+                    return bind117(function() {
                       var $70 = n > 0;
                       if ($70) {
                         return new Right(unit);
                       }
                       return new Left("field `payload." + (subject + ".number`: not a number"));
                     }())(function() {
-                      return bind116(withDefault("title")("")(inField("payload." + subject)(decStr))(s))(function(title) {
-                        return bind116(function() {
+                      return bind117(withDefault("title")("")(inField("payload." + subject)(decStr))(s))(function(title) {
+                        return bind117(function() {
                           var v = lookup("body")(s);
                           if (v instanceof Nothing) {
                             return new Right("");
@@ -20905,15 +22221,15 @@ var validateDelivery = function(text) {
                           }
                           throw new Error("Failed pattern match at ADW.Trigger (line 291, column 15 - line 293, column 87): " + [v.constructor.name]);
                         }())(function(body) {
-                          return bind116(function() {
+                          return bind117(function() {
                             var v = lookup("labels")(s);
                             if (v instanceof Nothing) {
                               return new Right([]);
                             }
                             if (v instanceof Just) {
-                              return bind116(note("field `payload." + (subject + ".labels`: not an array"))(toArray(v.value0)))(function(ls) {
-                                return traverse14(function(x) {
-                                  return bind116(bind116(parse(compact(x)))(decObj("a label of `payload." + (subject + ".labels`: not an object"))))(function(l) {
+                              return bind117(note("field `payload." + (subject + ".labels`: not an array"))(toArray(v.value0)))(function(ls) {
+                                return traverse15(function(x) {
+                                  return bind117(bind117(parse(compact(x)))(decObj("a label of `payload." + (subject + ".labels`: not an object"))))(function(l) {
                                     return inField("payload." + (subject + ".labels"))(decStr)("name")(l);
                                   });
                                 })(ls);
@@ -20921,7 +22237,7 @@ var validateDelivery = function(text) {
                             }
                             throw new Error("Failed pattern match at ADW.Trigger (line 294, column 17 - line 303, column 15): " + [v.constructor.name]);
                           }())(function(labels) {
-                            return pure24({
+                            return pure25({
                               id,
                               event,
                               action,
@@ -20950,10 +22266,10 @@ var checksIn = function(o) {
     return new Right([]);
   }
   if (v instanceof Just) {
-    return bind116(bind116(parse(compact(v.value0)))(decObj("field `checks`: not an object")))(function(c) {
-      return traverse14(function(n) {
-        return bind116(decStr(n)(c))(function(text) {
-          return pure24({
+    return bind117(bind117(parse(compact(v.value0)))(decObj("field `checks`: not an object")))(function(c) {
+      return traverse15(function(n) {
+        return bind117(decStr(n)(c))(function(text) {
+          return pure25({
             name: n,
             argv: filter(function(w) {
               return w !== "";
@@ -20966,28 +22282,28 @@ var checksIn = function(o) {
   throw new Error("Failed pattern match at ADW.Trigger (line 110, column 14 - line 119, column 15): " + [v.constructor.name]);
 };
 var workflowIn = function(o) {
-  return bind116(decStr("recipe")(o))(function(recipe) {
-    return bind116(decBool("graded")(o))(function(graded) {
-      return bind116(decBool("docs")(o))(function(docs) {
-        return bind116(decArrStr("criteria")(o))(function(criteria) {
-          return bind116(decStr("route")(o))(function(route) {
-            return bind116(checksIn(o))(function(checks) {
-              return bind116(decInt("calls")(o))(function(calls) {
-                return bind116(decInt("timeMs")(o))(function(timeMs) {
-                  return bind116(decInt("tokens")(o))(function(tokens) {
-                    return bind116(withDefault("glm")("claude")(decStr)(o))(function(glm) {
-                      return bind116(withDefault("codex")("codex")(decStr)(o))(function(codex) {
-                        return bind116(withDefault("quotaDeadlineMs")(20000)(decInt)(o))(function(quotaDeadlineMs) {
-                          return bind116(function() {
+  return bind117(decStr("recipe")(o))(function(recipe) {
+    return bind117(decBool("graded")(o))(function(graded) {
+      return bind117(decBool("docs")(o))(function(docs) {
+        return bind117(decArrStr("criteria")(o))(function(criteria) {
+          return bind117(decStr("route")(o))(function(route) {
+            return bind117(checksIn(o))(function(checks) {
+              return bind117(decInt("calls")(o))(function(calls) {
+                return bind117(decInt("timeMs")(o))(function(timeMs) {
+                  return bind117(decInt("tokens")(o))(function(tokens) {
+                    return bind117(withDefault("glm")("claude")(decStr)(o))(function(glm) {
+                      return bind117(withDefault("codex")("codex")(decStr)(o))(function(codex) {
+                        return bind117(withDefault("quotaDeadlineMs")(20000)(decInt)(o))(function(quotaDeadlineMs) {
+                          return bind117(function() {
                             var $77 = glm !== "" && (codex !== "" && quotaDeadlineMs > 0);
                             if ($77) {
                               return new Right(unit);
                             }
                             return new Left("a workflow names its executables, and a deadline of its quota above 0");
                           }())(function() {
-                            return bind116(recipeOf(recipe))(function(r) {
-                              return bind116(routeOf(route))(function() {
-                                var extra = append113(function() {
+                            return bind117(recipeOf(recipe))(function(r) {
+                              return bind117(routeOf(route))(function() {
+                                var extra = append115(function() {
                                   if (graded) {
                                     return ["final"];
                                   }
@@ -20998,11 +22314,11 @@ var workflowIn = function(o) {
                                   }
                                   return [];
                                 }());
-                                return bind116(function() {
+                                return bind117(function() {
                                   var $80 = all2(function(c) {
-                                    return elem22(c.name)(append113(checkNames(r))(extra)) && length(c.argv) > 0;
+                                    return elem23(c.name)(append115(checkNames(r))(extra)) && length(c.argv) > 0;
                                   })(checks) && all2(function(n) {
-                                    return elem22(n)(map35(function(v) {
+                                    return elem23(n)(map37(function(v) {
                                       return v.name;
                                     })(checks));
                                   })(checkNames(r));
@@ -21011,21 +22327,21 @@ var workflowIn = function(o) {
                                   }
                                   return new Left("the workflow of `" + (recipe + ("`: each check of the recipe (" + (joinWith(", ")(checkNames(r)) + ") has its command, and no other is given"))));
                                 }())(function() {
-                                  return bind116(function() {
+                                  return bind117(function() {
                                     var $81 = !graded || length(criteria) > 0;
                                     if ($81) {
                                       return new Right(unit);
                                     }
                                     return new Left("a graded run is held to at least one criterion (`criteria`)");
                                   }())(function() {
-                                    return bind116(function() {
+                                    return bind117(function() {
                                       var $82 = calls > 0 && timeMs > 0;
                                       if ($82) {
                                         return new Right(unit);
                                       }
                                       return new Left("a workflow gives its allowances of calls and of time (both more than 0)");
                                     }())(function() {
-                                      return pure24({
+                                      return pure25({
                                         recipe,
                                         graded,
                                         docs,
@@ -21059,18 +22375,18 @@ var workflowIn = function(o) {
   });
 };
 var triggerIn = function(o) {
-  return bind116(decStr("name")(o))(function(name) {
-    return bind116(decStr("on")(o))(function(on) {
-      return bind116(withDefault("event")("")(decStr)(o))(function(event) {
-        return bind116(withDefault("action")("")(decStr)(o))(function(action) {
-          return bind116(withDefault("labels")([])(decArrStr)(o))(function(labels) {
-            return bind116(withDefault("every")("")(decStr)(o))(function(every) {
-              return bind116(withDefault("at")("")(decStr)(o))(function(at) {
-                return bind116(withDefault("input")("")(decStr)(o))(function(input) {
-                  return bind116(objIn("workflow")("workflow")(o))(function(w) {
-                    return bind116(workflowIn(w))(function(workflow) {
-                      return bind116(function() {
-                        var $83 = plainName(64)(name) && (name !== "." && name !== "..");
+  return bind117(decStr("name")(o))(function(name) {
+    return bind117(decStr("on")(o))(function(on) {
+      return bind117(withDefault("event")("")(decStr)(o))(function(event) {
+        return bind117(withDefault("action")("")(decStr)(o))(function(action) {
+          return bind117(withDefault("labels")([])(decArrStr)(o))(function(labels) {
+            return bind117(withDefault("every")("")(decStr)(o))(function(every) {
+              return bind117(withDefault("at")("")(decStr)(o))(function(at) {
+                return bind117(withDefault("input")("")(decStr)(o))(function(input) {
+                  return bind117(objIn2("workflow")("workflow")(o))(function(w) {
+                    return bind117(workflowIn(w))(function(workflow) {
+                      return bind117(function() {
+                        var $83 = plainName2(64)(name) && (name !== "." && name !== "..");
                         if ($83) {
                           return new Right(unit);
                         }
@@ -21097,7 +22413,7 @@ var triggerIn = function(o) {
                           }
                           return new Left("the trigger `" + (name + ("`: `on` is github or schedule (not `" + (on + "`)"))));
                         }())(function() {
-                          return pure24({
+                          return pure25({
                             name,
                             on,
                             event,
@@ -21122,30 +22438,30 @@ var triggerIn = function(o) {
   });
 };
 var decodeConfig = function(text) {
-  return bind116(bind116(parse(text))(decObj("not the configuration of the triggers")))(function(o) {
-    return bind116(decInt("v")(o))(function(v) {
-      return bind116(function() {
+  return bind117(bind117(parse(text))(decObj("not the configuration of the triggers")))(function(o) {
+    return bind117(decInt("v")(o))(function(v) {
+      return bind117(function() {
         var $88 = v === 1;
         if ($88) {
           return new Right(unit);
         }
-        return new Left("the configuration of the triggers is of version " + (show25(v) + ": this runner reads version 1"));
+        return new Left("the configuration of the triggers is of version " + (show27(v) + ": this runner reads version 1"));
       }())(function() {
-        return bind116(decBool("enabled")(o))(function(enabled) {
-          return bind116(decStr("repo")(o))(function(repo) {
-            return bind116(function() {
+        return bind117(decBool("enabled")(o))(function(enabled) {
+          return bind117(decStr("repo")(o))(function(repo) {
+            return bind117(function() {
               var $89 = repo !== "";
               if ($89) {
                 return new Right(unit);
               }
               return new Left("field `repo`: the source checkout the worktrees are made from");
             }())(function() {
-              return bind116(note("field `triggers`: missing, or not an array")(bind20(lookup("triggers")(o))(toArray)))(function(js) {
-                return bind116(traverse14(function(j) {
-                  return bind116(bind116(parse(compact(j)))(decObj("a trigger")))(triggerIn);
+              return bind117(note("field `triggers`: missing, or not an array")(bind21(lookup("triggers")(o))(toArray)))(function(js) {
+                return bind117(traverse15(function(j) {
+                  return bind117(bind117(parse(compact(j)))(decObj("a trigger")))(triggerIn);
                 })(js))(function(triggers) {
-                  return bind116(function() {
-                    var $90 = length(nub12(map35(function(v1) {
+                  return bind117(function() {
+                    var $90 = length(nub12(map37(function(v1) {
                       return v1.name;
                     })(triggers))) === length(triggers);
                     if ($90) {
@@ -21153,7 +22469,7 @@ var decodeConfig = function(text) {
                     }
                     return new Left("two triggers have one name");
                   }())(function() {
-                    return pure24({
+                    return pure25({
                       enabled,
                       repo,
                       triggers
@@ -21170,13 +22486,13 @@ var decodeConfig = function(text) {
 };
 
 // output/ADW.Trigger.CLI/index.js
-var append114 = /* @__PURE__ */ append(semigroupArray);
+var append116 = /* @__PURE__ */ append(semigroupArray);
 var log8 = /* @__PURE__ */ log3(monadEffectEffect);
-var show26 = /* @__PURE__ */ show(showInt);
+var show28 = /* @__PURE__ */ show(showInt);
 var for_2 = /* @__PURE__ */ for_(applicativeEffect)(foldableArray);
-var bind21 = /* @__PURE__ */ bind(bindEffect);
-var error12 = /* @__PURE__ */ error2(monadEffectEffect);
-var map36 = /* @__PURE__ */ map(functorArray);
+var bind25 = /* @__PURE__ */ bind(bindEffect);
+var error13 = /* @__PURE__ */ error2(monadEffectEffect);
+var map38 = /* @__PURE__ */ map(functorArray);
 var valueFlags4 = ["--config", "--event", "--now-ms", "--agents-dir"];
 var usage3 = /* @__PURE__ */ function() {
   return `usage: bun adws/engine/bundle/adw-gate.js trigger <list|check|run|tick> [options]
@@ -21196,7 +22512,7 @@ var recordOf2 = function(at) {
       return function(state) {
         return function(ids) {
           return function(code) {
-            return stringify2(enc(append114([{
+            return stringify2(enc(append116([{
               k: "v",
               v: jInt(1)
             }, {
@@ -21211,7 +22527,7 @@ var recordOf2 = function(at) {
             }, {
               k: "state",
               v: jStr(state)
-            }])(append114(function() {
+            }])(append116(function() {
               if (ids instanceof Just) {
                 return [{
                   k: "workspace",
@@ -21250,7 +22566,7 @@ var listOf = function(cfg) {
         return "the triggers are enabled";
       }
       return "the triggers are NOT enabled (`enabled` is false)";
-    }() + ("; the source of the worktrees: " + (cfg.repo + ("; " + (show26(length(cfg.triggers)) + " trigger(s)")))))();
+    }() + ("; the source of the worktrees: " + (cfg.repo + ("; " + (show28(length(cfg.triggers)) + " trigger(s)")))))();
     for_2(cfg.triggers)(function($73) {
       return log8(triggerLine($73));
     })();
@@ -21271,12 +22587,12 @@ var withConfig = function(starts) {
         var text = readText(f3("config")("agents/triggers.json")(flags))();
         var v = decodeConfig(text);
         if (v instanceof Left) {
-          error12("adw-trigger: the configuration cannot be read: " + v.value0)();
+          error13("adw-trigger: the configuration cannot be read: " + v.value0)();
           return setExitCode(2)();
         }
         if (v instanceof Right) {
           if (starts && !v.value0.enabled) {
-            error12("adw-trigger: the triggers are not enabled in this configuration (`enabled` is false): nothing was started")();
+            error13("adw-trigger: the triggers are not enabled in this configuration (`enabled` is false): nothing was started")();
             return setExitCode(2)();
           }
           if (otherwise) {
@@ -21315,7 +22631,7 @@ var checkOf = function(cfg) {
     return function __do() {
       log8("the delivery " + (d.id + (" of " + (d.event + (" " + (d.action + (function() {
         if (d.number instanceof Just) {
-          return " #" + show26(d.number.value0);
+          return " #" + show28(d.number.value0);
         }
         if (d.number instanceof Nothing) {
           return "";
@@ -21326,7 +22642,7 @@ var checkOf = function(cfg) {
         if ($42) {
           return "no trigger is set off by it";
         }
-        return show26(length(hit)) + " trigger(s) are set off by it";
+        return show28(length(hit)) + " trigger(s) are set off by it";
       }() + function() {
         if (cfg.enabled) {
           return "";
@@ -21375,13 +22691,13 @@ var startOnce = function(cfg) {
               parent: Nothing.value
             })();
             if (wsE instanceof Left) {
-              error12("adw-trigger: the trigger `" + (t.name + ("` could not make its workspace (" + (wsE.value0 + ("): nothing was started. Its record: " + file)))))();
+              error13("adw-trigger: the trigger `" + (t.name + ("` could not make its workspace (" + (wsE.value0 + ("): nothing was started. Its record: " + file)))))();
               return 2;
             }
             if (wsE instanceof Right) {
               var runE = createRun(agents)(wsE.value0.id)("trigger " + t.name)();
               if (runE instanceof Left) {
-                error12("adw-trigger: the trigger `" + (t.name + ("` could not make its run (" + (runE.value0 + ("): nothing was started. Its record: " + file)))))();
+                error13("adw-trigger: the trigger `" + (t.name + ("` could not make its run (" + (runE.value0 + ("): nothing was started. Its record: " + file)))))();
                 return 2;
               }
               if (runE instanceof Right) {
@@ -21391,7 +22707,7 @@ var startOnce = function(cfg) {
                 });
                 writeAtomic(file)(recordOf2(at)(key)(t)("started")(ids)(Nothing.value))();
                 log8("the trigger `" + (t.name + ("` starts run " + (runE.value0.id + (" of the workspace " + (wsE.value0.id + (" (" + (key + ")"))))))))();
-                flow(append114(["start", "--id", wsE.value0.id, "--run", runE.value0.id, "--agents-dir", agents, "--repo", cfg.repo, "--by", "trigger:" + t.name])(flowWords(t)(input)))();
+                flow(append116(["start", "--id", wsE.value0.id, "--run", runE.value0.id, "--agents-dir", agents, "--repo", cfg.repo, "--by", "trigger:" + t.name])(flowWords(t)(input)))();
                 var code = exitCodeIs();
                 writeAtomic(file)(recordOf2(at)(key)(t)("over")(ids)(new Just(code)))();
                 (function() {
@@ -21451,7 +22767,7 @@ var runOf = function(cfg) {
           return setExitCode(0)();
         };
       }
-      return startEach(cfg)(flags)(map36(function(t) {
+      return startEach(cfg)(flags)(map38(function(t) {
         return {
           t,
           key: "github:" + (t.name + (":" + d.id)),
@@ -21476,7 +22792,7 @@ var tickAt = function(cfg) {
         return [];
       })(cfg.triggers);
       return function __do() {
-        log8(show26(length(due)) + (" schedule(s) due at " + utcStamp(clock)))();
+        log8(show28(length(due)) + (" schedule(s) due at " + utcStamp(clock)))();
         return startEach(cfg)(flags)(due)();
       };
     };
@@ -21486,7 +22802,7 @@ var tickOf = function(cfg) {
   return function(flags) {
     var v = f3("now-ms")("")(flags);
     if (v === "") {
-      return bind21(nowMs)(tickAt(cfg)(flags));
+      return bind25(nowMs)(tickAt(cfg)(flags));
     }
     var v1 = fromString(v);
     if (v1 instanceof Just && v1.value0 >= 0) {
@@ -21504,8 +22820,8 @@ var trigger = function(words$prime) {
     var v1 = parse2(valueFlags4)(v.value0.tail);
     if (v1 instanceof Left) {
       return function __do() {
-        error12("adw-trigger: " + v1.value0)();
-        error12(usage3)();
+        error13("adw-trigger: " + v1.value0)();
+        error13(usage3)();
         return setExitCode(2)();
       };
     }
@@ -21536,17 +22852,17 @@ var trigger = function(words$prime) {
 };
 
 // output/ADW.Run/index.js
-var map37 = /* @__PURE__ */ map(functorArray);
+var map39 = /* @__PURE__ */ map(functorArray);
 var compare6 = /* @__PURE__ */ compare(ordInt);
 var append9 = /* @__PURE__ */ append(semigroupArray);
-var elem23 = /* @__PURE__ */ elem2(eqInt);
+var elem24 = /* @__PURE__ */ elem2(eqInt);
 var nub13 = /* @__PURE__ */ nub(ordString);
-var traverse15 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
+var traverse16 = /* @__PURE__ */ traverse(traversableArray)(applicativeEffect);
 var map116 = /* @__PURE__ */ map(functorEffect);
 var compare13 = /* @__PURE__ */ compare(ordString);
-var show27 = /* @__PURE__ */ show(showInt);
+var show29 = /* @__PURE__ */ show(showInt);
 var show113 = /* @__PURE__ */ show(showNumber);
-var bind117 = /* @__PURE__ */ bind(bindEither);
+var bind118 = /* @__PURE__ */ bind(bindEither);
 var identity11 = /* @__PURE__ */ identity(categoryFn);
 var sum3 = /* @__PURE__ */ sum(foldableArray);
 var sum12 = /* @__PURE__ */ sum3(semiringNumber);
@@ -21583,7 +22899,7 @@ var stageViews = function(stages) {
           }
           return [];
         }();
-        var reserved = map37(function(v) {
+        var reserved = map39(function(v) {
           return v.attempt;
         })(ofStage(stage));
         return {
@@ -21592,7 +22908,7 @@ var stageViews = function(stages) {
             return function(b) {
               return compare6(a.attempt)(b.attempt);
             };
-          })(append9(map37(viewOf)(ofStage(stage)))(map37(function(n) {
+          })(append9(map39(viewOf)(ofStage(stage)))(map39(function(n) {
             return {
               attempt: n,
               request: "",
@@ -21604,19 +22920,19 @@ var stageViews = function(stages) {
               tokens: unknownTokens
             };
           })(filter(function(n) {
-            return !elem23(n)(reserved);
+            return !elem24(n)(reserved);
           })(taken))))
         };
       };
     };
-    var ledgerStages = nub13(map37(function(v) {
+    var ledgerStages = nub13(map39(function(v) {
       return v.stage;
     })(filter(function(a) {
       return a.stage !== "";
     })(t.attempts)));
     return function __do() {
       var names = listDir(stages)();
-      var folderNumbers = traverse15(function(stage) {
+      var folderNumbers = traverse16(function(stage) {
         return map116(function(numbers) {
           return {
             stage,
@@ -21628,7 +22944,7 @@ var stageViews = function(stages) {
         return function(b) {
           return compare13(a.stage)(b.stage);
         };
-      })(map37(view(folderNumbers))(nub13(append9(ledgerStages)(map37(function(v) {
+      })(map39(view(folderNumbers))(nub13(append9(ledgerStages)(map39(function(v) {
         return v.stage;
       })(folderNumbers)))));
     };
@@ -21652,7 +22968,7 @@ var recordLines = function(l) {
     if ($51) {
       return ", no token allowance";
     }
-    return ", " + (show27(l.tokens) + " tokens");
+    return ", " + (show29(l.tokens) + " tokens");
   }();
   var req = function() {
     var $52 = l.request === "";
@@ -21684,21 +23000,21 @@ var recordLines = function(l) {
   }();
   var what = function() {
     if (l.kind === "task-opened") {
-      return ": opened with " + (show27(l.calls) + (" calls, " + (show27(l.timeMs) + (" ms" + (tokensSaid + bySaid)))));
+      return ": opened with " + (show29(l.calls) + (" calls, " + (show29(l.timeMs) + (" ms" + (tokensSaid + bySaid)))));
     }
     if (l.kind === "resumed") {
       return ": worked in again" + bySaid;
     }
     if (l.kind === "reserved") {
-      return ": reserved for " + (l.role + (" " + (l.provider + ("/" + (l.model + (": " + (show27(l.calls) + (" call, " + (show27(l.timeMs) + (" ms" + tokensSaid))))))))));
+      return ": reserved for " + (l.role + (" " + (l.provider + ("/" + (l.model + (": " + (show29(l.calls) + (" call, " + (show29(l.timeMs) + (" ms" + tokensSaid))))))))));
     }
     if (l.kind === "settled") {
-      return ": settled (exit " + (show27(l.exitCode) + ("): " + (show27(l.timeMs) + (" ms" + (function() {
+      return ": settled (exit " + (show29(l.exitCode) + ("): " + (show29(l.timeMs) + (" ms" + (function() {
         var $57 = l.tokens === unknownTokens;
         if ($57) {
           return "; tokens not reported (the reservation stays charged)";
         }
-        return "; " + (show27(l.tokens) + " tokens");
+        return "; " + (show29(l.tokens) + " tokens");
       }() + (function() {
         var $58 = l.credits === unknownCredits;
         if ($58) {
@@ -21735,7 +23051,7 @@ var recordLines = function(l) {
       return ": the result was " + l.used;
     }
     if (l.kind === "reported") {
-      return ": a usage reported by hand for " + (l.request + (": " + (show27(l.tokens) + (" tokens" + creditsSaid))));
+      return ": a usage reported by hand for " + (l.request + (": " + (show29(l.tokens) + (" tokens" + creditsSaid))));
     }
     if (l.kind === "warned") {
       return ": warned at 80 per cent of the " + (l.resource + " allowance");
@@ -21876,13 +23192,13 @@ var jsonOf3 = function(p) {
       v: jInt(c.creditsUnknown)
     }, {
       k: "sources",
-      v: jArr(map37(jStr)(c.sources))
+      v: jArr(map39(jStr)(c.sources))
     }, {
       k: "estimatesMilliUsd",
       v: maybeJson2(jInt)(c.estimatesMilliUsd)
     }, {
       k: "evidence",
-      v: jArr(map37(evidenceJson)(c.evidence))
+      v: jArr(map39(evidenceJson)(c.evidence))
     }]);
   };
   var attemptJson = function(a) {
@@ -21924,7 +23240,7 @@ var jsonOf3 = function(p) {
       v: jStr(v.stage)
     }, {
       k: "attempts",
-      v: jArr(map37(attemptJson)(v.attempts))
+      v: jArr(map39(attemptJson)(v.attempts))
     }]);
   };
   return enc([{
@@ -21947,26 +23263,26 @@ var jsonOf3 = function(p) {
     v: jInt(resumedOf(p.records))
   }, {
     k: "stages",
-    v: jArr(map37(stageJson)(p.stages))
+    v: jArr(map39(stageJson)(p.stages))
   }, {
     k: "journal",
-    v: jArr(map37(recordJson)(p.records))
+    v: jArr(map39(recordJson)(p.records))
   }, {
     k: "usage",
-    v: jArr(map37(groupJson)(usageOf(p.task)))
+    v: jArr(map39(groupJson)(usageOf(p.task)))
   }, {
     k: "cost",
     v: costJson(p.cost)
   }]);
 };
 var journalLines2 = function(records) {
-  return append9(["journal (" + (show27(length(records)) + " record(s), in the order they were written):")])(concat(map37(recordLines)(records)));
+  return append9(["journal (" + (show29(length(records)) + " record(s), in the order they were written):")])(concat(map39(recordLines)(records)));
 };
 var groupLines2 = function(g) {
-  return ["  " + (g.role + (", " + (g.provider + (", " + (g.model + (": " + (show27(g.attempts) + (" attempt(s), " + (show27(g.calls) + (" call(s), " + (show27(g.timeMs) + (" ms" + ("; tokens charged " + (show27(g.tokensCharged) + (" (reported " + (show27(g.tokensReported) + (function() {
+  return ["  " + (g.role + (", " + (g.provider + (", " + (g.model + (": " + (show29(g.attempts) + (" attempt(s), " + (show29(g.calls) + (" call(s), " + (show29(g.timeMs) + (" ms" + ("; tokens charged " + (show29(g.tokensCharged) + (" (reported " + (show29(g.tokensReported) + (function() {
     var $68 = g.tokensUnknown > 0;
     if ($68) {
-      return "; " + (show27(g.tokensUnknown) + " attempt(s) not reported, their reservation charged");
+      return "; " + (show29(g.tokensUnknown) + " attempt(s) not reported, their reservation charged");
     }
     return "";
   }() + ")"))))))))))))))))), "    credits " + function() {
@@ -21974,7 +23290,7 @@ var groupLines2 = function(g) {
     if ($69) {
       return "unknown";
     }
-    return show113(g.creditsKnown) + (" USD known, " + (show27(g.creditsUnknown) + " unknown"));
+    return show113(g.creditsKnown) + (" USD known, " + (show29(g.creditsUnknown) + " unknown"));
   }()];
 };
 var evidenceOf = function(ctx) {
@@ -21988,7 +23304,7 @@ var evidenceOf = function(ctx) {
           return [];
         }
         var text = readText(file)();
-        var v = bind117(parse(text))(decObj("job.json"));
+        var v = bind118(parse(text))(decObj("job.json"));
         if (v instanceof Left) {
           return [{
             stage: a.stage,
@@ -22015,7 +23331,7 @@ var evidenceOf = function(ctx) {
           var tokens = function() {
             var v1 = lookup("tokens")(v.value0);
             if (v1 instanceof Just) {
-              var v2 = bind117(parse(compact(v1.value0)))(decObj("tokens"));
+              var v2 = bind118(parse(compact(v1.value0)))(decObj("tokens"));
               if (v2 instanceof Right) {
                 return count("inputTokens")(v2.value0) + count("outputTokens")(v2.value0) | 0;
               }
@@ -22043,7 +23359,7 @@ var evidenceOf = function(ctx) {
         throw new Error("Failed pattern match at ADW.Run (line 170, column 12 - line 195, column 14): " + [v.constructor.name]);
       };
     };
-    return map116(concat)(traverse15(read)(filter(function(a) {
+    return map116(concat)(traverse16(read)(filter(function(a) {
       return a.stage !== "" && (a.provider !== "unknown" && a.state !== "denied");
     })(t.attempts)));
   };
@@ -22063,14 +23379,14 @@ var costOf = function(t) {
         if ($79) {
           return Nothing.value;
         }
-        return new Just(sum12(map37(function(v) {
+        return new Just(sum12(map39(function(v) {
           return v.creditsKnown;
         })(withKnown)));
       }(),
-      creditsUnknown: sum23(map37(function(v) {
+      creditsUnknown: sum23(map39(function(v) {
         return v.creditsUnknown;
       })(groups)),
-      sources: nub13(map37(function(v) {
+      sources: nub13(map39(function(v) {
         return v.costSource;
       })(filter(function(a) {
         return a.costSource !== "";
@@ -22126,7 +23442,7 @@ var costLines = function(c) {
       if ($87) {
         return "tokens unknown";
       }
-      return show27(e.tokens) + " tokens";
+      return show29(e.tokens) + " tokens";
     }() + (function() {
       if (e.matchesLedger) {
         return " (the same as in the ledger)";
@@ -22134,7 +23450,7 @@ var costLines = function(c) {
       return " (NOT the same as in the ledger)";
     }() + ("; the estimate of the CLI: " + function() {
       if (e.estimatedMilliUsd instanceof Just) {
-        return show27(e.estimatedMilliUsd.value0) + " milli-USD";
+        return show29(e.estimatedMilliUsd.value0) + " milli-USD";
       }
       if (e.estimatedMilliUsd instanceof Nothing) {
         return "none";
@@ -22147,19 +23463,19 @@ var costLines = function(c) {
     if ($91) {
       return [];
     }
-    return append9(["the private record of each job of a model (job.json: counts only), read against the ledger:"])(map37(said)(c.evidence));
+    return append9(["the private record of each job of a model (job.json: counts only), read against the ledger:"])(map39(said)(c.evidence));
   }();
   return append9(["cost: " + (function() {
     if (c.creditsKnown instanceof Just) {
       return show113(c.creditsKnown.value0) + (" USD of credits reported, by " + joinWith(", ")(c.sources));
     }
     if (c.creditsKnown instanceof Nothing) {
-      return "no credits were reported (" + (show27(c.creditsUnknown) + " attempt(s): unknown, never read as zero)");
+      return "no credits were reported (" + (show29(c.creditsUnknown) + " attempt(s): unknown, never read as zero)");
     }
     throw new Error("Failed pattern match at ADW.Run (line 304, column 11 - line 306, column 122): " + [c.creditsKnown.constructor.name]);
   }() + ("; the estimates of the CLIs are kept apart: " + function() {
     if (c.estimatesMilliUsd instanceof Just) {
-      return show27(c.estimatesMilliUsd.value0) + (" milli-USD over " + (show27(length(filter(function(e) {
+      return show29(c.estimatesMilliUsd.value0) + (" milli-USD over " + (show29(length(filter(function(e) {
         return notEq22(e.estimatedMilliUsd)(Nothing.value);
       })(c.evidence))) + " job(s) (an estimate by a price table: not credits, and no bill)"));
     }
@@ -22185,7 +23501,7 @@ var linesFor = function(p) {
     }() + (function() {
       var $98 = a.state === "settled";
       if ($98) {
-        return " (exit " + (show27(a.exitCode) + ")");
+        return " (exit " + (show29(a.exitCode) + ")");
       }
       return "";
     }() + function() {
@@ -22193,7 +23509,7 @@ var linesFor = function(p) {
       if ($99) {
         return "";
       }
-      return ", " + (show27(a.tokens) + " tokens");
+      return ", " + (show29(a.tokens) + " tokens");
     }()))))));
   };
   var stageLinesFor = function(v) {
@@ -22202,18 +23518,18 @@ var linesFor = function(p) {
       if ($100) {
         return "(no attempt)";
       }
-      return joinWith("; ")(map37(attemptLine)(v.attempts));
+      return joinWith("; ")(map39(attemptLine)(v.attempts));
     }()))];
   };
-  var stageLines = append9(["attempts by stage (" + (show27(length(p.stages)) + " stage(s)):")])(concat(map37(stageLinesFor)(p.stages)));
+  var stageLines = append9(["attempts by stage (" + (show29(length(p.stages)) + " stage(s)):")])(concat(map39(stageLinesFor)(p.stages)));
   var allowanceTokens = function() {
     var $101 = p.task.tokens === unknownTokens;
     if ($101) {
       return ", no token allowance";
     }
-    return ", " + (show27(p.task.tokens) + " tokens");
+    return ", " + (show29(p.task.tokens) + " tokens");
   }();
-  return append9(["the run " + (p.run.id + (" of the workspace " + (p.workspace.id + (" (" + (p.run.createdAt + (", its run number " + (show27(p.run.sequence) + ("): " + (function() {
+  return append9(["the run " + (p.run.id + (" of the workspace " + (p.workspace.id + (" (" + (p.run.createdAt + (", its run number " + (show29(p.run.sequence) + ("): " + (function() {
     var $102 = p.run.description === "";
     if ($102) {
       return "(no description)";
@@ -22222,22 +23538,22 @@ var linesFor = function(p) {
   }() + function() {
     var $103 = resumedOf(p.records) > 0;
     if ($103) {
-      return "; worked in again " + (show27(resumedOf(p.records)) + " time(s)");
+      return "; worked in again " + (show29(resumedOf(p.records)) + " time(s)");
     }
     return "";
-  }()))))))))), "its files: " + (runDirOf + "/ (run.json, p2-task/, stages/)"), "allowance: " + (show27(p.task.calls) + (" calls, " + (show27(p.task.timeMs) + (" ms" + (allowanceTokens + ("; used (settled and reserved): " + (show27(u.calls) + (" calls, " + (show27(u.timeMs) + (" ms" + (function() {
+  }()))))))))), "its files: " + (runDirOf + "/ (run.json, p2-task/, stages/)"), "allowance: " + (show29(p.task.calls) + (" calls, " + (show29(p.task.timeMs) + (" ms" + (allowanceTokens + ("; used (settled and reserved): " + (show29(u.calls) + (" calls, " + (show29(u.timeMs) + (" ms" + (function() {
     var $104 = p.task.tokens === unknownTokens;
     if ($104) {
       return "";
     }
-    return ", " + (show27(u.tokens) + " tokens");
+    return ", " + (show29(u.tokens) + " tokens");
   }() + ("; " + function() {
     var $105 = isJust(p.task.held);
     if ($105) {
       return "HELD";
     }
     return "not held";
-  }()))))))))))))])(append9(stageLines)(append9(journalLines2(p.records))(append9(["usage by role, provider and model (each attempt once):"])(append9(concat(map37(groupLines2)(usageOf(p.task))))(costLines(p.cost))))));
+  }()))))))))))))])(append9(stageLines)(append9(journalLines2(p.records))(append9(["usage by role, provider and model (each attempt once):"])(append9(concat(map39(groupLines2)(usageOf(p.task))))(costLines(p.cost))))));
 };
 var showRun = function(flags) {
   var id = valueOf("--id")("")(flags);
@@ -22295,11 +23611,11 @@ var showRun = function(flags) {
 };
 
 // output/ADW.Workspace.CLI/index.js
-var error13 = /* @__PURE__ */ error2(monadEffectEffect);
+var error14 = /* @__PURE__ */ error2(monadEffectEffect);
 var nub14 = /* @__PURE__ */ nub(ordString);
-var append115 = /* @__PURE__ */ append(semigroupArray);
+var append117 = /* @__PURE__ */ append(semigroupArray);
 var log10 = /* @__PURE__ */ log3(monadEffectEffect);
-var map38 = /* @__PURE__ */ map(functorArray);
+var map40 = /* @__PURE__ */ map(functorArray);
 var workspaceOf = function(tool) {
   return function(agents) {
     return function(flags) {
@@ -22313,7 +23629,7 @@ var workspaceOf = function(tool) {
         return function __do() {
           var rE = readWorkspace(agents)(valueOf("--id")("")(flags))();
           if (rE instanceof Left) {
-            error13(tool + (": " + rE.value0))();
+            error14(tool + (": " + rE.value0))();
             setExitCode(1)();
             return new Left(rE.value0);
           }
@@ -22372,7 +23688,7 @@ var stampDocument = function(flags) {
                         createdAtMs: freshE.value0.createdAtMs,
                         description: freshE.value0.description,
                         repository: freshE.value0.repository,
-                        issues: nub14(append115(freshE.value0.issues)([v1.value0]))
+                        issues: nub14(append117(freshE.value0.issues)([v1.value0]))
                       }))();
                     }
                     if (freshE instanceof Left) {
@@ -22462,22 +23778,22 @@ var showWorkspace = function(flags) {
               v: jStr(wE.value0.repository)
             }, {
               k: "issues",
-              v: jArr(map38(jStr)(wE.value0.issues))
+              v: jArr(map40(jStr)(wE.value0.issues))
             }, {
               k: "parents",
-              v: jArr(map38(jStr)(rE.value0.parents))
+              v: jArr(map40(jStr)(rE.value0.parents))
             }, {
               k: "children",
-              v: jArr(map38(jStr)(rE.value0.children))
+              v: jArr(map40(jStr)(rE.value0.children))
             }, {
               k: "related",
-              v: jArr(map38(jStr)(rE.value0.related))
+              v: jArr(map40(jStr)(rE.value0.related))
             }, {
               k: "artifacts",
-              v: jArr(map38(encodeArtifact)(rE.value0.artifacts))
+              v: jArr(map40(encodeArtifact)(rE.value0.artifacts))
             }, {
               k: "runs",
-              v: jArr(map38(function(x) {
+              v: jArr(map40(function(x) {
                 return jStr(x.id);
               })(runsE.value0))
             }])))();
@@ -22492,8 +23808,8 @@ var showWorkspace = function(flags) {
           }())();
           log10("known issues: " + said(wE.value0.issues))();
           log10("parents: " + (said(rE.value0.parents) + ("; children: " + (said(rE.value0.children) + ("; related: " + said(rE.value0.related))))))();
-          log10("documents: " + said(map38(saidArtifact)(rE.value0.artifacts)))();
-          log10("runs, by the time they were made: " + said(map38(function(x) {
+          log10("documents: " + said(map40(saidArtifact)(rE.value0.artifacts)))();
+          log10("runs, by the time they were made: " + said(map40(function(x) {
             return x.id + (" (" + (x.createdAt + ")"));
           })(runsE.value0)))();
           return log10("the trailer of its commits: ADW-ID: " + wE.value0.id)();
@@ -22681,7 +23997,7 @@ var addIssue = function(flags) {
         createdAtMs: wE.value0.createdAtMs,
         description: wE.value0.description,
         repository: wE.value0.repository,
-        issues: nub14(append115(wE.value0.issues)([issueText]))
+        issues: nub14(append117(wE.value0.issues)([issueText]))
       }))();
       log10("the workspace " + (wE.value0.id + (" knows the issue " + issueText)))();
       return setExitCode(0)();
@@ -22723,15 +24039,15 @@ var ws = function(words$prime) {
 };
 
 // output/ADW.Gate.CLI/index.js
-var bind25 = /* @__PURE__ */ bind(bindEither);
-var show28 = /* @__PURE__ */ show(showInt);
-var pure25 = /* @__PURE__ */ pure(applicativeEffect);
-var append116 = /* @__PURE__ */ append(semigroupArray);
-var map39 = /* @__PURE__ */ map(functorArray);
+var bind26 = /* @__PURE__ */ bind(bindEither);
+var show30 = /* @__PURE__ */ show(showInt);
+var pure26 = /* @__PURE__ */ pure(applicativeEffect);
+var append118 = /* @__PURE__ */ append(semigroupArray);
+var map41 = /* @__PURE__ */ map(functorArray);
 var identity12 = /* @__PURE__ */ identity(categoryFn);
-var eq4 = /* @__PURE__ */ eq(eqMode);
-var elem24 = /* @__PURE__ */ elem2(eqString);
-var error14 = /* @__PURE__ */ error2(monadEffectEffect);
+var eq5 = /* @__PURE__ */ eq(eqMode);
+var elem25 = /* @__PURE__ */ elem2(eqString);
+var error15 = /* @__PURE__ */ error2(monadEffectEffect);
 var log11 = /* @__PURE__ */ log3(monadEffectEffect);
 var show114 = /* @__PURE__ */ show(showNumber);
 var map117 = /* @__PURE__ */ map(functorEffect);
@@ -22827,7 +24143,7 @@ var Child = /* @__PURE__ */ function() {
 }();
 var usageText = function(key) {
   return function(text) {
-    var v = bind25(bind25(parse(text))(decObj("the usage file")))(decStr(key));
+    var v = bind26(bind26(parse(text))(decObj("the usage file")))(decStr(key));
     if (v instanceof Right) {
       return v.value0;
     }
@@ -22848,7 +24164,7 @@ var usageField = function(cached) {
       }
       throw new Error("Failed pattern match at ADW.Gate.CLI (line 236, column 19 - line 238, column 17): " + [result.constructor.name]);
     };
-    var v = bind25(parse(text))(decObj("the usage file"));
+    var v = bind26(parse(text))(decObj("the usage file"));
     if (v instanceof Left) {
       return unknownTokens;
     }
@@ -22865,7 +24181,7 @@ var usageField = function(cached) {
   };
 };
 var usageCredits = function(text) {
-  var v = bind25(bind25(parse(text))(decObj("the usage file")))(decNum("credits"));
+  var v = bind26(bind26(parse(text))(decObj("the usage file")))(decNum("credits"));
   if (v instanceof Right && v.value0 >= 0) {
     return v.value0;
   }
@@ -22984,7 +24300,7 @@ var leaseLine = function(seen) {
       return "no owner ever took it";
     }
     if (seen.checked.lease instanceof Just) {
-      return "pid " + (show28(seen.checked.lease.value0.owner) + (", generation " + (show28(seen.checked.lease.value0.gen) + (" (" + (function() {
+      return "pid " + (show30(seen.checked.lease.value0.owner) + (", generation " + (show30(seen.checked.lease.value0.gen) + (" (" + (function() {
         if (seen.leaseOwnerAlive) {
           return "alive";
         }
@@ -22999,7 +24315,7 @@ var look = function(ctx) {
     return function(kind) {
       return function(checked) {
         return function __do() {
-          var seenE = observe(ctx)(reconcile)(checked)();
+          var seenE = observe2(ctx)(reconcile)(checked)();
           if (seenE instanceof Left) {
             return {
               out: refused(2)(seenE.value0),
@@ -23012,7 +24328,7 @@ var look = function(ctx) {
                 code: 0,
                 launches: 0,
                 kind,
-                said: append116([leaseLine(seenE.value0)])(map39(function(s) {
+                said: append118([leaseLine(seenE.value0)])(map41(function(s) {
                   return "next: " + s;
                 })(sayPlan(checked.position)(seenE.value0.plan)))
               },
@@ -23058,7 +24374,7 @@ var jsonOf4 = function(args) {
           v: jInt(out.launches)
         }, {
           k: "said",
-          v: jArr(map39(jStr)(out.said))
+          v: jArr(map41(jStr)(out.said))
         }, {
           k: "elapsedMs",
           v: jNum(elapsed)
@@ -23100,7 +24416,7 @@ var ownStage = function(ctx) {
           })(checked.position)(facts);
           if (v instanceof Finished) {
             return {
-              out: over(v.value0)(0)([]),
+              out: over2(v.value0)(0)([]),
               position: new Just(checked.position)
             };
           }
@@ -23148,7 +24464,7 @@ var ownStage = function(ctx) {
                   }
                   if (released instanceof Right) {
                     return {
-                      out: over(v1.value0)(0)(["the stage was finished by another owner while this one waited"]),
+                      out: over2(v1.value0)(0)(["the stage was finished by another owner while this one waited"]),
                       position: new Just(openedE.value0)
                     };
                   }
@@ -23183,9 +24499,9 @@ var own = function(ctx) {
   return function(mode) {
     return function(reconcile) {
       return function(checked) {
-        var $100 = eq4(mode)(Start.value) && checked.position.run !== "";
+        var $100 = eq5(mode)(Start.value) && checked.position.run !== "";
         if ($100) {
-          return pure25({
+          return pure26({
             out: refused(4)("this stage was started already: resume it"),
             position: new Just(checked.position)
           });
@@ -23225,7 +24541,7 @@ var parseRun = function(mode) {
         return function(xs) {
           return function(k) {
             var v = uncons(xs);
-            if (v instanceof Just && !elem24(v.value0.head)(flags)) {
+            if (v instanceof Just && !elem25(v.value0.head)(flags)) {
               return k(v.value0.head)(v.value0.tail);
             }
             return new Left(flag + " needs a value");
@@ -23388,7 +24704,7 @@ var child = function(c) {
   var v = uncons(c.command);
   if (v instanceof Nothing) {
     return function __do() {
-      error14("adw-gate child: no command after `--`")();
+      error15("adw-gate child: no command after `--`")();
       return setExitCode(2)();
     };
   }
@@ -23398,7 +24714,7 @@ var child = function(c) {
       var pid = thisPid();
       (function() {
         if (c.pidFile instanceof Just) {
-          return writeAtomic(c.pidFile.value0)(show28(pid))();
+          return writeAtomic(c.pidFile.value0)(show30(pid))();
         }
         if (c.pidFile instanceof Nothing) {
           return unit;
@@ -23465,7 +24781,7 @@ var child = function(c) {
   throw new Error("Failed pattern match at ADW.Gate.CLI (line 172, column 11 - line 204, column 47): " + [v.constructor.name]);
 };
 var attemptLine = function(n) {
-  return "attempt " + show28(n);
+  return "attempt " + show30(n);
 };
 var positionLines = function(v) {
   if (v instanceof Nothing) {
@@ -23484,7 +24800,7 @@ var positionLines = function(v) {
       }
       if (v.value0.pending instanceof Just) {
         if (v.value0.pending.value0.ended instanceof Just) {
-          return v.value0.pending.value0.command + (" ended with exit code " + show28(v.value0.pending.value0.ended.value0.exitCode));
+          return v.value0.pending.value0.command + (" ended with exit code " + show30(v.value0.pending.value0.ended.value0.exitCode));
         }
         if (v.value0.pending.value0.ended instanceof Nothing) {
           return v.value0.pending.value0.command + (" open (" + (attemptLine(v.value0.pending.value0.attempt) + ")"));
@@ -23493,7 +24809,7 @@ var positionLines = function(v) {
       }
       throw new Error("Failed pattern match at ADW.Gate.CLI (line 377, column 14 - line 383, column 78): " + [v.value0.pending.constructor.name]);
     }();
-    return ["the stage as the journal stands it: generation " + (show28(v.value0.gen) + (", journal seq " + (show28(v.value0.seq) + (", " + (show28(v.value0.attempts) + (" attempt(s): " + commands))))))];
+    return ["the stage as the journal stands it: generation " + (show30(v.value0.gen) + (", journal seq " + (show30(v.value0.seq) + (", " + (show30(v.value0.attempts) + (" attempt(s): " + commands))))))];
   }
   throw new Error("Failed pattern match at ADW.Gate.CLI (line 370, column 1 - line 370, column 48): " + [v.constructor.name]);
 };
@@ -23508,9 +24824,9 @@ var tell = function(args) {
           if (args.asJson) {
             return log11(stringify2(jsonOf4(args)(elapsed)(out)(position)))();
           }
-          return log11(joinLines(append116(["adw-gate (RFC-056 phase 2, policy " + (policy.version + (') \u2014 the stage "gate" of run ' + (args.id + (", workspace " + p.dir)))), "mode: " + (modeName(args.mode) + "; owner of this invocation: the process that wrote the journal")])(append116(map39(function(s) {
+          return log11(joinLines(append118(["adw-gate (RFC-056 phase 2, policy " + (policy.version + (') \u2014 the stage "gate" of run ' + (args.id + (", workspace " + p.dir)))), "mode: " + (modeName(args.mode) + "; owner of this invocation: the process that wrote the journal")])(append118(map41(function(s) {
             return "- " + s;
-          })(out.said))(append116(positionLines(position))(["exit " + (show28(out.code) + (" (" + (out.kind + ("); launches by this invocation: " + (show28(out.launches) + ("; this invocation took " + (show114(elapsed) + " ms")))))))])))))();
+          })(out.said))(append118(positionLines(position))(["exit " + (show30(out.code) + (" (" + (out.kind + ("); launches by this invocation: " + (show30(out.launches) + ("; this invocation took " + (show114(elapsed) + " ms")))))))])))))();
         };
       };
     };
@@ -23521,8 +24837,8 @@ var main = function __do() {
   var words$prime = map117(drop(2))(argv)();
   var v = parseCommand(words$prime);
   if (v instanceof Left) {
-    error14("adw-gate: " + v.value0)();
-    error14(usage4)();
+    error15("adw-gate: " + v.value0)();
+    error15(usage4)();
     return setExitCode(2)();
   }
   if (v instanceof Right && v.value0 instanceof TaskOf) {
@@ -23559,7 +24875,7 @@ var main = function __do() {
     })();
   }
   if (v instanceof Right && (v.value0 instanceof Run && !safeName(v.value0.value0.id))) {
-    error14("adw-gate: `" + (v.value0.value0.id + "` is not a name a workspace can have: no slash, no `..`, never empty"))();
+    error15("adw-gate: `" + (v.value0.value0.id + "` is not a name a workspace can have: no slash, no `..`, never empty"))();
     return setExitCode(2)();
   }
   if (v instanceof Right && v.value0 instanceof Run) {

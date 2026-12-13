@@ -6,7 +6,7 @@
 // JSON line, to the file FAKE_CLAUDE_ECHO names. It never calls a model.
 //
 // Scenarios: ok (the default), other-model, two-models, error, error-flagged, max-turns,
-// invalid, empty, no-usage, zero-cost, partial-cost, crash, hang.
+// invalid, empty, no-usage, zero-cost, partial-cost, crash, hang, slow.
 import { appendFileSync, fstatSync } from "node:fs";
 
 const scenario = process.env.FAKE_CLAUDE_SCENARIO ?? "ok";
@@ -84,6 +84,14 @@ switch (scenario) {
   case "crash":
     console.error("boom: the CLI itself failed");
     process.exit(70);
+    break;
+  case "slow":
+    // For the live report of a job (RFC-056): it writes to its error output at once, then
+    // takes its time before its one answer. FAKE_CLAUDE_SLOW_MS is each wait (1500 ms).
+    await Bun.sleep(Number(process.env.FAKE_CLAUDE_SLOW_MS ?? 1500));
+    console.error("fake-claude: a warning while it works; SECRET-STDERR-MARKER-7d2b is not for a report");
+    await Bun.sleep(Number(process.env.FAKE_CLAUDE_SLOW_MS ?? 1500));
+    console.log(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUse(reported, 0.0123) } }));
     break;
   case "hang":
     await Bun.sleep(30_000);

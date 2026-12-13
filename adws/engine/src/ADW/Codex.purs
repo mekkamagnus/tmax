@@ -47,7 +47,8 @@ import Effect.Class.Console (error)
 import Foreign.Object (lookup)
 import Node.Process (setExitCode)
 
-import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runPrivate, thisCwd, writeAtomic)
+import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runObserved, thisCwd, thisPid, writeAtomic)
+import ADW.Job.Live as Live
 import ADW.Json (compact, decInt, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 
 -- -- -- the job
@@ -306,47 +307,57 @@ processWhy code = case code of
 -- -- -- running the job
 
 run :: Array String -> Effect Unit
-run args = do
-  result <- case parseJob args of
-    Left why -> pure (Left why)
-    Right job
-      | job.promptFile == "" || job.out == "" -> pure (Left "no --prompt <file> and --out <folder>")
-      | otherwise -> launch job
-  case result of
-    Left why -> do
-      error ("adw-codex: " <> why)
-      setExitCode 2
-    Right code -> setExitCode code
+run args = case parseJob args of
+  Left why -> refused why
+  Right job
+    | job.promptFile == "" || job.out == "" -> refused "no --prompt <file> and --out <folder>"
+    | otherwise -> launch job \result -> case result of
+        Left why -> refused why
+        Right code -> setExitCode code
+  where
+  refused why = do
+    error ("adw-codex: " <> why)
+    setExitCode 2
 
-launch :: Job -> Effect (Either String Int)
-launch job = case providerCommand job of
-  Left why -> pure (Left why)
+-- The provider runs WITHOUT this process waiting on it blocked (ADW.Host.runObserved):
+-- at each look while it runs the report of the job is written again (ADW.Job.Live),
+-- private to its owner, and the last look says how it ended. `codex exec --json` reports
+-- its events one a line while it runs: the KINDS of them are counted in the report, and
+-- nothing of their content is read into it. `k` is called once: with why nothing ran, or
+-- with the exit code of the CLI.
+launch :: Job -> (Either String Int -> Effect Unit) -> Effect Unit
+launch job k = case providerCommand job of
+  Left why -> k (Left why)
   Right command -> do
     there <- pathExists job.promptFile
     taken <- pathExists job.out
     cwd <- case job.cwd of
       Just c -> pure c
       Nothing -> thisCwd
-    if not there then pure (Left ("the prompt file is not there: " <> job.promptFile))
+    if not there then k (Left ("the prompt file is not there: " <> job.promptFile))
     else if taken then
-      pure (Left ("the folder of the job is there already: " <> job.out <> " (give a folder that is not there yet: nothing of an old job is overwritten)"))
+      k (Left ("the folder of the job is there already: " <> job.out <> " (give a folder that is not there yet: nothing of an old job is overwritten)"))
     else case execArgs job { cwd = Just cwd } of
-      Left why -> pure (Left why)
+      Left why -> k (Left why)
       Right args -> do
         prompt <- readText job.promptFile
+        pid <- thisPid
         started <- nowMs
-        code <- runPrivate (job.out <> "/stdout.jsonl") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs
-        ended <- nowMs
-        outText <- readIfExists (job.out <> "/stdout.jsonl")
-        answer <- readIfExists (job.out <> "/answer.md")
-        let
-          model = fromMaybe "" job.model
+        eyes <-
+          Live.open job.out
+            { stage: "codex", role: if job.sandbox == Just "read-only" then "review" else "build", model: fromMaybe "" job.model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: true }
+        runObserved (job.out <> "/stdout.jsonl") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs true Live.reportEveryMs eyes.look \code -> do
+          ended <- eyes.over code
+          outText <- readIfExists (job.out <> "/stdout.jsonl")
+          answer <- readIfExists (job.out <> "/answer.md")
+          let
+            model = fromMaybe "" job.model
 
-          outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
-        writeAtomic (job.out <> "/job.json") (jobJson job model prompt answer outcome)
-        whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome.models u)
-        makePrivate (job.out <> "/job.json")
-        pure (Right outcome.exit)
+            outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
+          writeAtomic (job.out <> "/job.json") (jobJson job model prompt answer outcome)
+          whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome.models u)
+          makePrivate (job.out <> "/job.json")
+          k (Right outcome.exit)
 
 readIfExists :: String -> Effect (Maybe String)
 readIfExists path = do

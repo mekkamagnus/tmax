@@ -11,7 +11,8 @@ module ADW.Host
   , putEnv
   , getEnv
   , makePrivate
-  , runPrivate
+  , runObserved
+  , Observation
   , askServer
   , randomHex
   , makeDirs
@@ -56,7 +57,28 @@ foreign import makePrivate :: String -> Effect Unit
 -- starts (a folder this has to make is 0700; one that is there already is not
 -- changed: the stage refuses that before calling this), so nothing of the raw
 -- output is readable by another user while the command runs or after it ends.
-foreign import runPrivate :: String -> String -> String -> String -> Array String -> String -> Int -> Effect Int
+-- What the host sees of a running command at one tick of `runObserved`.
+type Observation =
+  { at :: Number
+  , pid :: Int -- the pid of the command; 0 when it could not start
+  , running :: Boolean
+  , exitCode :: Int -- below 0 while it runs
+  , signal :: String -- the signal that ended it, or ""
+  , byDeadline :: Boolean -- its deadline came: the command was told to end
+  , outBytes :: Int
+  , errBytes :: Int
+  , lines :: Array String -- what its standard output gained since the tick before (none when it is not an event stream)
+  }
+
+-- Runs a command to its end without waiting on it blocked: its input is given, its
+-- output and its error output go to two files private from their creation, a deadline
+-- (in milliseconds; 0 for none) ends it, and the exit codes are 124 (the deadline), 127
+-- (not found), 126 (could not start otherwise) and 129 (a signal). While it runs
+-- `observe` is called at every tick with what the host sees, and `done` once with the exit
+-- code. EVENTS says the standard output is a stream of events, one a line.
+foreign import runObserved
+  :: String -> String -> String -> String -> Array String -> String -> Int -> Boolean -> Int
+  -> (Observation -> Effect Unit) -> (Int -> Effect Unit) -> Effect Unit
 
 -- Asks a server of JSON-RPC on its input and output: `hello` at once, `rest` after the
 -- first reply; what the server wrote is given to the continuation when the replies of the

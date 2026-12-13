@@ -48,7 +48,10 @@ import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, no
 import ADW.Json (decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
 import ADW.Ledger (releaseLock, syncRun, takeLock, withLock)
+import Data.Argonaut.Core (Json)
+import ADW.Job.Report as Report
 import ADW.Route (Role(..))
+import ADW.Task.Live as Live
 import ADW.Task.CLI (opened) as Task
 import ADW.Task.Decide (Request)
 import ADW.Task.Job (Args, job) as Job
@@ -1043,7 +1046,8 @@ statusOf flags ctx =
               , "documents named: " <> (if length dd.documents == 0 then "none" else joinWith ", " dd.documents)
                   <> "; an ADR " <> (if dd.adr then "proposed" else "not proposed")
               ]
-        if on "--json" flags then log (jsonOf ctx kept state t p l dd)
+        live <- liveOf ctx kept.recipe p.current t
+        if on "--json" flags then log (jsonOf ctx kept state t p l dd live.json)
           else
             log
               ( joinWith "\n"
@@ -1054,11 +1058,125 @@ statusOf flags ctx =
                         <> "), as it was recorded: this command does not read it"
                     ]
                       <> mapWithIndex (\i s -> statusLine kept.recipe t (i + 1) s) p.steps
+                      <> live.lines
                       <> loopLines
                       <> docsLines
                   )
               )
         setExitCode 0
+
+-- What is known NOW of the open request of the current step, when a stage keeps a report
+-- of it (a job of a model: ADW.Job.Report): read, never written. A check has no report:
+-- only its receipt will say how it ended. Nothing here says a job progresses: a pid that
+-- lives says nothing, a report that stops says that the stage stopped reporting.
+liveOf :: Ctx -> Recipe -> Maybe StepState -> Task -> Effect { lines :: Array String, json :: Json }
+liveOf ctx recipe current t = case current of
+  Just s
+    | s.state == "open" || s.state == "pending" ->
+        case find (\x -> x.name == s.name) recipe.steps, latestOf t s.name of
+          Just step, Just a
+            | a.state == "open" && isModel step -> do
+                now <- nowMs
+                let
+                  file = privateOf ctx s.name a.attempt <> "/report.json"
+
+                  head =
+                    "now " <> Live.clock now <> ": `" <> a.request <> "` is open"
+                      <> " (role " <> a.role <> "; " <> a.provider <> " " <> a.model <> ")"
+                there <- pathExists file
+                if not there then
+                  pure
+                    { lines:
+                        [ head
+                        , "  no report of a stage is there for it yet: only its receipt will say how it ended"
+                        ]
+                    , json: enc [ { k: "request", v: jStr a.request }, { k: "state", v: jStr "no-report" } ]
+                    }
+                else do
+                  text <- readText file
+                  case Report.decodeReport text of
+                    Left _ ->
+                      pure
+                        { lines: [ head, "  the report of the stage cannot be read (" <> file <> ")" ]
+                        , json: enc [ { k: "request", v: jStr a.request }, { k: "state", v: jStr "unreadable" } ]
+                        }
+                    Right r -> pure (liveSaid now head a r file)
+          _, _ -> none
+  _ -> none
+  where
+  none = pure { lines: [], json: jNull }
+
+  isModel step = case step.kind of
+    Model _ _ -> true
+    _ -> false
+
+-- The lines and the JSON of one report as it stands.
+liveSaid :: Number -> String -> Attempt -> Report.Report -> String -> { lines :: Array String, json :: Json }
+liveSaid now head a r file =
+  let
+    age = now - r.at
+
+    running = r.provider.state == "running"
+
+    deadline
+      | r.deadlineAt < 0.0 = "none"
+      | r.deadlineAt >= now = Live.clock r.deadlineAt <> " (in " <> Live.howLong (r.deadlineAt - now) <> ")"
+      | otherwise = Live.clock r.deadlineAt <> " (PASSED " <> Live.howLong (now - r.deadlineAt) <> " ago)"
+
+    asked = "  asked: role " <> r.role <> "; " <> r.stage <> " " <> r.model <> "; in the worktree " <> r.worktree <> "; the deadline of the provider is " <> deadline
+
+    providerLine
+      | not running && r.provider.state == "never started" =
+          "  the provider never started: the stage answers with exit code " <> show r.provider.exitCode <> "; its receipt is not there yet"
+      | not running =
+          "  the provider ended at " <> Live.clock r.provider.exitedAt <> " with exit code " <> show r.provider.exitCode
+            <> (if r.endedByDeadline then " (its deadline ended it)" else "")
+            <> (if r.provider.signal == "" then "" else " (" <> r.provider.signal <> ")")
+            <> ", " <> Live.howLong (r.provider.exitedAt - r.provider.startedAt) <> " after its start; its receipt is not settled yet"
+      | age > 5000.0 =
+          "  NO LOOK FOR " <> Live.howLong age <> ": the stage that reports the provider (pid " <> show r.stagePid <> ") wrote nothing since "
+            <> Live.clock r.at <> " — the provider (pid " <> show r.provider.pid <> ") may be blocked, or its reporter gone"
+      | otherwise =
+          "  the provider is pid " <> show r.provider.pid <> ", looked at " <> Live.howLong age <> " ago: alive "
+            <> Live.howLong (now - r.provider.startedAt) <> " — a living pid says nothing of its progress"
+
+    outputLine
+      | r.output.bytes + r.output.errorBytes == 0 = "  it wrote nothing yet"
+      | otherwise =
+          "  it wrote " <> show r.output.bytes <> " bytes" <> (if r.output.errorBytes > 0 then " and " <> show r.output.errorBytes <> " to its error output" else "")
+            <> ", the first " <> Live.howLong (r.output.firstAt - r.provider.startedAt) <> " after its start"
+
+    eventsLine = case r.events of
+      Nothing -> "  the provider reports no events while it runs (one answer at its end)"
+      Just e
+        | e.count == 0 -> "  no event of the provider yet (it reports events while it runs)" <> rejected e
+        | otherwise ->
+            "  " <> show e.count <> " events, the last `" <> e.lastKind <> "` " <> Live.howLong (now - e.lastAt) <> " ago: "
+              <> joinWith ", " (map (\k -> k.kind <> " " <> show k.n) e.byKind)
+              <> rejected e
+    rejected e = if e.rejected > 0 then "; " <> show e.rejected <> " line(s) were not an event and were dropped" else ""
+
+    lastLine = "  the report holds " <> Live.privacyNote <> ": " <> file <> " (private)"
+  in
+    { lines: [ head, "  " <> Live.clock r.startedAt <> ": the stage started (pid " <> show r.stagePid <> ")", asked, providerLine, outputLine, eventsLine, lastLine ]
+    , json: enc
+        ( [ { k: "request", v: jStr a.request }
+          , { k: "state", v: jStr r.provider.state }
+          , { k: "report", v: jStr file }
+          , { k: "stageStartedAt", v: jNum r.startedAt }
+          , { k: "providerPid", v: jInt r.provider.pid }
+          , { k: "providerStartedAt", v: jNum r.provider.startedAt }
+          , { k: "lookedAt", v: jNum r.at }
+          , { k: "lookAgeMs", v: jNum age }
+          , { k: "deadlineAt", v: jNum r.deadlineAt }
+          , { k: "exitCode", v: jInt r.provider.exitCode }
+          , { k: "endedByDeadline", v: jBool r.endedByDeadline }
+          , { k: "outputBytes", v: jInt r.output.bytes }
+          ] <> case r.events of
+              Nothing -> [ { k: "events", v: jNull } ]
+              Just e -> [ { k: "events", v: enc [ { k: "count", v: jInt e.count }, { k: "lastKind", v: jStr e.lastKind }, { k: "lastAt", v: jNum e.lastAt }, { k: "rejected", v: jInt e.rejected } ] } ]
+        )
+    }
 
 -- One line of a step of the status.
 statusLine :: Recipe -> Task -> Int -> StepState -> String
@@ -1082,8 +1200,10 @@ usageOf a =
     <> (if a.credits < 0.0 then "cost unknown" else "cost " <> show a.credits)
 
 -- The status as JSON (version 1).
-jsonOf :: Ctx -> Kept -> String -> Task -> { steps :: Array StepState, current :: Maybe StepState } -> L.Loop -> D.Docs -> String
-jsonOf ctx kept state t p l dd = stringify (enc fields)
+-- The status as JSON (version 1). `live` is what is known now of the open request of the
+-- current step (ADW.Job.Report), or null.
+jsonOf :: Ctx -> Kept -> String -> Task -> { steps :: Array StepState, current :: Maybe StepState } -> L.Loop -> D.Docs -> Json -> String
+jsonOf ctx kept state t p l dd live = stringify (enc fields)
   where
   fields =
     [ { k: "v", v: jInt 1 }
@@ -1096,6 +1216,7 @@ jsonOf ctx kept state t p l dd = stringify (enc fields)
     , { k: "worktree", v: enc [ { k: "path", v: jStr kept.worktree.path }, { k: "branch", v: jStr kept.worktree.branch }, { k: "source", v: jStr kept.worktree.source } ] }
     , { k: "loop", v: loopJson }
     , { k: "docs", v: docsJson }
+    , { k: "live", v: live }
     , { k: "steps", v: jArr (mapWithIndex (\i s -> stepJson i s) p.steps) }
     ]
 

@@ -1,0 +1,320 @@
+-- ADW.Job.Report — the live report of a job of a model (RFC-056, the reporting of a run
+-- while it goes). Pure.
+--
+-- While a provider runs, the stage that started it looks at what the host sees (an
+-- observation: ADW.Host) and keeps ONE small report of the job, written again at each look:
+-- what was asked (the stage, the role, the model, the worktree), when it started, the pid
+-- of the provider and whether it ended, when its deadline is, how much it wrote, and —
+-- when the provider reports events while it runs — how many, of which KINDS, the first
+-- and the last. What the report never holds: a prompt, an answer, a text of the output of
+-- the provider, the content of an event. A kind is kept when it is a plain name; a line
+-- that is not an event of that shape is counted and dropped.
+--
+-- What the report does not say, because nothing can: that the provider progresses (a
+-- living pid says nothing; an event that does not come says nothing), what the job costs,
+-- whether the provider answers.
+module ADW.Job.Report
+  ( Report
+  , Events
+  , Change(..)
+  , blank
+  , observe
+  , End
+  , over
+  , eventOf
+  , changes
+  , encodeReport
+  , decodeReport
+  , kindsKept
+  ) where
+
+import Prelude
+
+import Data.Argonaut.Core (Json, toObject, toArray)
+import Data.Array (all, elem, filter, foldl, length, mapMaybe)
+import Data.Either (Either(..), note)
+import Data.Int (toNumber)
+import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Traversable (traverse)
+import Data.String.Common (split)
+import Data.String.Pattern (Pattern(..))
+import Foreign.Object (Object, lookup)
+
+import ADW.Host (Observation)
+import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, parse)
+
+-- -- -- the kinds of events the most of: 16 kinds are kept apart, the rest is `other`.
+kindsKept :: Int
+kindsKept = 16
+
+type Events =
+  { count :: Int
+  , byKind :: Array { kind :: String, n :: Int }
+  , firstAt :: Number -- below 0: none yet
+  , lastAt :: Number -- below 0: none yet
+  , lastKind :: String
+  , rejected :: Int -- lines that are not an event of the shape kept
+  }
+
+type Report =
+  { v :: Int
+  , stage :: String
+  , role :: String
+  , model :: String
+  , worktree :: String
+  , stagePid :: Int
+  , startedAt :: Number
+  , at :: Number -- the moment of the last look
+  , state :: String -- running | over
+  , provider :: { pid :: Int, state :: String, exitCode :: Int, signal :: String, startedAt :: Number, exitedAt :: Number }
+  , deadlineAt :: Number -- below 0: none
+  , endedByDeadline :: Boolean
+  , output :: { bytes :: Int, errorBytes :: Int, firstAt :: Number }
+  , events :: Maybe Events -- Nothing: the provider reports no events while it runs
+  }
+
+-- What changed between two looks, for whoever reports the job as it goes.
+data Change
+  = FirstOutput Number -- the provider wrote its first byte, at
+  | NewKind String Int -- the first event of a kind; how many events so far
+  | ProviderOver Int Boolean Number -- the provider ended: its exit code, whether the deadline ended it, when
+
+derive instance eqChange :: Eq Change
+
+instance showChange :: Show Change where
+  show (FirstOutput at) = "(FirstOutput " <> show at <> ")"
+  show (NewKind kind n) = "(NewKind " <> show kind <> " " <> show n <> ")"
+  show (ProviderOver code byDeadline at) = "(ProviderOver " <> show code <> " " <> show byDeadline <> " " <> show at <> ")"
+
+-- The report as it stands before the first look. EVENTS says the provider reports events
+-- while it runs.
+blank :: { stage :: String, role :: String, model :: String, worktree :: String, stagePid :: Int, startedAt :: Number, deadlineMs :: Int, events :: Boolean } -> Report
+blank a =
+  { v: 1
+  , stage: a.stage
+  , role: a.role
+  , model: a.model
+  , worktree: a.worktree
+  , stagePid: a.stagePid
+  , startedAt: a.startedAt
+  , at: a.startedAt
+  , state: "running"
+  , provider: { pid: 0, state: "running", exitCode: -1, signal: "", startedAt: -1.0, exitedAt: -1.0 }
+  , deadlineAt: if a.deadlineMs > 0 then a.startedAt + toNumber a.deadlineMs else -1.0
+  , endedByDeadline: false
+  , output: { bytes: 0, errorBytes: 0, firstAt: -1.0 }
+  , events:
+      if a.events then
+        Just { count: 0, byKind: [], firstAt: -1.0, lastAt: -1.0, lastKind: "", rejected: 0 }
+      else Nothing
+  }
+
+-- One look.
+observe :: Report -> Observation -> Report
+observe r o =
+  let
+    provider' =
+      r.provider
+        { pid = if o.pid > 0 then o.pid else r.provider.pid
+        , startedAt = if o.pid > 0 && r.provider.startedAt < 0.0 then o.at else r.provider.startedAt
+        }
+
+    firstOut = if r.output.firstAt < 0.0 && (o.outBytes > 0 || o.errBytes > 0) then o.at else r.output.firstAt
+  in
+    r
+      { at = o.at
+      , provider = provider'
+      , output = { bytes: o.outBytes, errorBytes: o.errBytes, firstAt: firstOut }
+      , events = map (\e -> foldl (countAt o.at) e (map eventOf o.lines)) r.events
+      }
+
+-- How a provider ended, as the host gives it at the last look.
+type End =
+  { at :: Number
+  , pid :: Int -- 0: the provider never started
+  , exitCode :: Int
+  , signal :: String
+  , byDeadline :: Boolean
+  }
+
+-- The report as it stands (the last look is already in it) once the provider is over, or
+-- is known never to have started. Nothing of the last look is counted again here.
+over :: Report -> End -> Report
+over r e =
+  r
+    { state = "over"
+    , endedByDeadline = e.byDeadline
+    , provider =
+        r.provider
+          { pid = e.pid
+          , state = if e.pid <= 0 then "never started" else "exited"
+          , exitCode = e.exitCode
+          , signal = e.signal
+          , exitedAt = e.at
+          }
+    }
+
+-- One line of the stream at a look: an event of a kind is counted; a line that is not one
+-- is counted as rejected. A kind apart is kept while there is room; then it is `other`.
+countAt :: Number -> Events -> Maybe String -> Events
+countAt _ e Nothing = e { rejected = e.rejected + 1 }
+countAt at e (Just kind) =
+  let
+    known = any (\k -> k.kind == kind) e.byKind
+
+    kept = if known || length e.byKind < kindsKept then kind else "other"
+
+    hasOther = any (\k -> k.kind == "other") e.byKind
+
+    byKind
+      | known = map (\k -> if k.kind == kind then k { n = k.n + 1 } else k) e.byKind
+      | kept == "other" && hasOther = map (\k -> if k.kind == "other" then k { n = k.n + 1 } else k) e.byKind
+      | kept == "other" = e.byKind <> [ { kind: "other", n: 1 } ]
+      | otherwise = e.byKind <> [ { kind, n: 1 } ]
+  in
+    e
+      { count = e.count + 1
+      , byKind = byKind
+      , firstAt = if e.firstAt < 0.0 then at else e.firstAt
+      , lastAt = at
+      , lastKind = kind
+      }
+
+-- The KIND of one line of an event stream, or nothing: a JSON object whose `type` is a
+-- plain name; for an item, the kind of the item too (`item.completed:agent_message`).
+-- Nothing else of the line is read.
+eventOf :: String -> Maybe String
+eventOf line = case parse line >>= decObj "an event" of
+  Left _ -> Nothing
+  Right o -> case decStr "type" o of
+    Left _ -> Nothing
+    Right t
+      | not (plainName t) -> Nothing
+      | elem t [ "item.started", "item.completed" ] ->
+          case lookup "item" o >>= toObject of
+            Nothing -> Just t
+            Just item -> case decStr "type" item of
+              Right it | plainName it -> Just (t <> ":" <> it)
+              _ -> Just t
+      | otherwise -> Just t
+
+-- A name of letters, digits and underscores, in parts joined by a dot or a colon; short.
+plainName :: String -> Boolean
+plainName text =
+  let
+    n = length (split (Pattern "") text)
+  in
+    n > 0 && n <= 40 && all (\c -> elem c chars) (split (Pattern "") text)
+  where
+  chars = split (Pattern "") "abcdefghijklmnopqrstuvwxyz0123456789_.:"
+
+-- What changed between two looks.
+changes :: Report -> Report -> Array Change
+changes before now =
+  (if before.output.firstAt < 0.0 && now.output.firstAt >= 0.0 then [ FirstOutput now.output.firstAt ] else [])
+    <> ( case now.events, before.events of
+          Just e, Just b -> mapMaybe (\k -> if any (\x -> x.kind == k.kind) b.byKind then Nothing else Just (NewKind k.kind e.count)) e.byKind
+          _, _ -> []
+      )
+    <> (if before.provider.state == "running" && now.provider.state /= "running" then [ ProviderOver now.provider.exitCode now.endedByDeadline now.provider.exitedAt ] else [])
+
+-- -- -- the file
+
+encodeEvents :: Events -> Json
+encodeEvents e =
+  enc
+    [ { k: "count", v: jInt e.count }
+    , { k: "byKind", v: jArr (map (\k -> enc [ { k: "kind", v: jStr k.kind }, { k: "n", v: jInt k.n } ]) e.byKind) }
+    , { k: "firstAt", v: jNum e.firstAt }
+    , { k: "lastAt", v: jNum e.lastAt }
+    , { k: "lastKind", v: jStr e.lastKind }
+    , { k: "rejected", v: jInt e.rejected }
+    ]
+
+encodeReport :: Report -> String
+encodeReport r =
+  compact
+    ( enc
+        [ { k: "v", v: jInt r.v }
+        , { k: "stage", v: jStr r.stage }
+        , { k: "role", v: jStr r.role }
+        , { k: "model", v: jStr r.model }
+        , { k: "worktree", v: jStr r.worktree }
+        , { k: "stagePid", v: jInt r.stagePid }
+        , { k: "startedAt", v: jNum r.startedAt }
+        , { k: "at", v: jNum r.at }
+        , { k: "state", v: jStr r.state }
+        , { k: "provider", v: enc
+              [ { k: "pid", v: jInt r.provider.pid }
+              , { k: "state", v: jStr r.provider.state }
+              , { k: "exitCode", v: jInt r.provider.exitCode }
+              , { k: "signal", v: jStr r.provider.signal }
+              , { k: "startedAt", v: jNum r.provider.startedAt }
+              , { k: "exitedAt", v: jNum r.provider.exitedAt }
+              ]
+          }
+        , { k: "deadlineAt", v: jNum r.deadlineAt }
+        , { k: "endedByDeadline", v: jBool r.endedByDeadline }
+        , { k: "output", v: enc [ { k: "bytes", v: jInt r.output.bytes }, { k: "errorBytes", v: jInt r.output.errorBytes }, { k: "firstAt", v: jNum r.output.firstAt } ] }
+        , { k: "events", v: fromMaybe jNull (map encodeEvents r.events) }
+        , { k: "privacy", v: jStr "pids, times, sizes and the KINDS of the events of the provider: no prompt, no answer, no text of its output" }
+        ]
+    )
+
+-- The report as written. Refused when it is not one.
+decodeReport :: String -> Either String Report
+decodeReport text = do
+  o <- parse text >>= decObj "not a report of a job"
+  v <- decInt "v" o
+  _ <- if v == 1 then Right unit else Left ("a report of version " <> show v)
+  stage <- decStr "stage" o
+  role <- decStr "role" o
+  model <- decStr "model" o
+  worktree <- decStr "worktree" o
+  stagePid <- decInt "stagePid" o
+  startedAt <- decNum "startedAt" o
+  at <- decNum "at" o
+  state <- decStr "state" o
+  p <- objIn "provider" o
+  pid <- decInt "pid" p
+  pstate <- decStr "state" p
+  exitCode <- decInt "exitCode" p
+  signal <- decStr "signal" p
+  pStarted <- decNum "startedAt" p
+  pExited <- decNum "exitedAt" p
+  deadlineAt <- decNum "deadlineAt" o
+  endedByDeadline <- decBool "endedByDeadline" o
+  out <- objIn "output" o
+  bytes <- decInt "bytes" out
+  errorBytes <- decInt "errorBytes" out
+  firstAt <- decNum "firstAt" out
+  events <- case lookup "events" o >>= toObject of
+    Nothing -> Right Nothing
+    Just e -> do
+      count' <- decInt "count" e
+      kinds <- note "`byKind` is not an array" (lookup "byKind" e >>= toArray)
+      byKind <- traverse kindOf kinds
+      firstAt' <- decNum "firstAt" e
+      lastAt <- decNum "lastAt" e
+      lastKind <- decStr "lastKind" e
+      rejected <- decInt "rejected" e
+      pure (Just { count: count', byKind, firstAt: firstAt', lastAt, lastKind, rejected })
+  pure
+    { v, stage, role, model, worktree, stagePid, startedAt, at, state
+    , provider: { pid, state: pstate, exitCode, signal, startedAt: pStarted, exitedAt: pExited }
+    , deadlineAt, endedByDeadline
+    , output: { bytes, errorBytes, firstAt }
+    , events
+    }
+  where
+  kindOf j = do
+    k <- decObj "a kind" j
+    kind <- decStr "kind" k
+    n <- decInt "n" k
+    pure { kind, n }
+
+objIn :: String -> Object Json -> Either String (Object Json)
+objIn k o = note ("field `" <> k <> "`: missing, or not an object") (lookup k o >>= toObject)
+
+any :: forall a. (a -> Boolean) -> Array a -> Boolean
+any f xs = length (filter f xs) > 0

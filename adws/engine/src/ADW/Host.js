@@ -98,45 +98,106 @@ export const makePrivate = (path) => () => {
 // (`Just`/`Nothing` of its own Data.Maybe); `Nothing` when it is not set.
 export const getEnv = (name) => () => {
   const value = process.env[name];
-  return typeof value === "string" ? new Just(value) : Nothing;
+  // `Nothing` is the constructor of this runtime: the VALUE of its own Data.Maybe is `Nothing.value`
+  // (the constructor was returned before: an unset variable crashed the first reader of it).
+  return typeof value === "string" ? new Just(value) : Nothing.value;
 };
 
-// Runs a command to its end: its input is given, its output and its error output
-// go to two files, and a deadline (in milliseconds; 0 for none) ends it. The
-// exit code: 124 when the deadline ended it, 127 when the command cannot be
-// found, 126 when it could not start otherwise, 129 when a signal ended it.
-// A process it started itself may outlive it: the deadline ends the command, not its tree.
-// The two files are PRIVATE FROM THEIR CREATION: each is opened FRESH and EXCLUSIVE
-// (`wx`: it fails when the name is taken, so nothing that is there is overwritten)
-// for the owner alone (0600), BEFORE the command starts. A folder this has to make
-// is made for the owner alone (0700); the permissions of a folder that is there
-// already are not touched (the stage refuses a folder of a job that is there
-// already: ADW.GLM). So the raw output of the command is readable by nobody else
-// while the command runs, and a command the deadline ends (the `finally` closes
-// what was opened) leaves it so.
-export const runPrivate = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => () => {
+// The same run, observed while it goes (RFC-056, the live report of a job): the two
+// files, the deadline and the exit codes are those of `runPrivate`, but nothing blocks.
+// While the command runs `observe` is called at each tick with what the host can SEE —
+// the pid of the command, whether it ended, the sizes of its two files and, when EVENTS
+// is true, the lines its standard output gained since the tick before — and `done` once,
+// with the exit code. Nothing is kept here, and nothing is decided: what is made of an
+// observation is the caller's. A line is given at most 200 to a tick, each cut at 2 kB:
+// what is not given is lost on purpose (an output that floods is not a report).
+// The lines are read through a descriptor of the caller's own: the one the command
+// writes with is left where it is.
+export const runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => (events) => (everyMs) => (observe) => (done) => () => {
   fs.mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
   const out = fs.openSync(outPath, "wx", 0o600);
   let err;
+  let reader;
   try {
     err = fs.openSync(errPath, "wx", 0o600);
-    const result = spawnSync(command, args, {
-      cwd,
-      input,
-      stdio: ["pipe", out, err],
-      env: { ...process.env },
-      timeout: deadlineMs > 0 ? deadlineMs : undefined,
-    });
-    if (result.error) {
-      if (result.error.code === "ETIMEDOUT") return 124;
-      if (result.error.code === "ENOENT") return 127;
-      return 126;
-    }
-    return result.status ?? 129;
-  } finally {
+    reader = fs.openSync(outPath, "r");
+  } catch (e) {
     fs.closeSync(out);
-    if (err !== undefined) fs.closeSync(err);
+    throw e;
   }
+  const close = () => {
+    fs.closeSync(out);
+    fs.closeSync(err);
+    fs.closeSync(reader);
+  };
+  let child;
+  try {
+    child = spawn(command, args, { cwd, stdio: ["pipe", out, err], env: { ...process.env } });
+  } catch (e) {
+    close();
+    done(e.code === "ENOENT" ? 127 : 126)();
+    return;
+  }
+  const pid = child.pid ?? 0;
+  const started = Date.now();
+  let ended = null; // the exit code once the command ended; null while it runs
+  let signal = "";
+  let notStarted = null; // the exit code of a command that could not start
+  let byDeadline = false;
+  let offset = 0; // what was read of the standard output so far
+  let partial = "";
+  let over = false;
+
+  const look = () => {
+    let outBytes = 0;
+    let errBytes = 0;
+    const lines = [];
+    try {
+      outBytes = fs.fstatSync(out).size;
+      errBytes = fs.fstatSync(err).size;
+      if (events && outBytes > offset) {
+        const take = Math.min(outBytes - offset, 262144);
+        const buf = Buffer.alloc(take);
+        const n = fs.readSync(reader, buf, 0, take, offset);
+        offset += n;
+        if (partial.length > 65536) partial = ""; // a line without an end that grows: not kept
+        partial += buf.toString("utf8", 0, n);
+        const pieces = partial.split("\n");
+        partial = pieces.pop();
+        for (const piece of pieces) if (lines.length < 200) lines.push(piece.slice(0, 2048));
+      }
+    } catch (e) {
+      // a file that cannot be looked at now is looked at at the next tick
+    }
+    const running = notStarted === null && ended === null;
+    observe({ at: Date.now(), pid, running, exitCode: running ? -1 : (ended ?? notStarted ?? 129), signal, byDeadline, outBytes, errBytes, lines })();
+  };
+
+  const finish = (code) => {
+    if (over) return;
+    over = true;
+    clearInterval(timer);
+    clearTimeout(killer);
+    look();
+    close();
+    done(code)();
+  };
+  // The deadline ends the command, not its tree: it is told to end, and waited for as any other end.
+  const killer = deadlineMs > 0 ? setTimeout(() => { byDeadline = true; child.kill("SIGTERM"); }, deadlineMs) : null;
+  const timer = setInterval(() => { if (!over) look(); }, everyMs);
+  child.stdin.on("error", () => {});
+  child.stdin.end(input);
+  child.on("error", (e) => {
+    notStarted = e.code === "ENOENT" ? 127 : 126;
+    // The error is the whole story of a command that never ran: nothing else will come.
+    setTimeout(() => finish(notStarted), 0);
+  });
+  child.on("exit", (code, sig) => {
+    ended = code === null ? 129 : code;
+    signal = sig ?? "";
+  });
+  child.on("close", () => finish(byDeadline ? 124 : (ended ?? notStarted ?? 129)));
+  look();
 };
 
 // `n` random bytes, as lowercase hex: from the cryptographic source of the runtime.
