@@ -1396,28 +1396,31 @@ candidate is made from.
      gives a hashmap with the entry ‘annotation’ alone.
 
      The annotation is made for CATEGORY from the ‘metadata’ hashmap of
-     the candidate (a field that is missing, or ‘nil’, reads as empty),
-     and it begins with two spaces.  For ‘buffer’: ‘*’ when ‘current’ is
-     true and ‘+’ when ‘modified’ is true; at level 0 then ‘major-mode’,
-     ‘characters’ and ‘chars’, and ‘filename’ when it is there; at level
-     1 then ‘major-mode’; at any other level (a negative number, 2 or
-     more, a number that is not an integer) the two marks alone.  For
-     ‘command’: at level 2 or more nothing after the two spaces; at
-     level 1 the first of ‘bindings’, between brackets and one space, or
-     nothing when the first is not a string or ‘bindings’ is no list; at
-     any other level (0, a negative number, a number that is not an
-     integer) the same, then ‘documentation’.  For ‘file’, at every
-     level: ‘dir’ when ‘is-dir’ is true, else ‘size’ and ‘bytes’.  For
-     any other category the value is ‘nil’.  Any other count of
-     arguments, or arguments that are not a string, a list and a number,
-     are the error ‘marginalia-annotate-builtin-candidates requires a
-     category string, a candidate list, and a level number’.
+     the candidate (a field of it that is missing, or ‘nil’, reads as
+     empty; a ‘metadata’ that is there and is not a hashmap gives an
+     error of the engine, not one of T-Lisp), and it begins with two
+     spaces.  For ‘buffer’: ‘*’ when ‘current’ is true and ‘+’ when
+     ‘modified’ is true; at level 0 then ‘major-mode’, ‘characters’ and
+     ‘chars’, and ‘filename’ when it is there; at level 1 then
+     ‘major-mode’; at any other level (a negative number, 2 or more, a
+     number that is not an integer) the two marks alone.  For ‘command’:
+     at level 2 or more nothing after the two spaces; at level 1 the
+     first of ‘bindings’, between brackets and one space, or nothing
+     when the first is not a string or ‘bindings’ is no list; at any
+     other level (0, a negative number, a number that is not an integer)
+     the same, then ‘documentation’.  For ‘file’, at every level: ‘dir’
+     when ‘is-dir’ is true, else ‘size’ and ‘bytes’.  For any other
+     category the value is ‘nil’.  Any other count of arguments, or
+     arguments that are not a string, a list and a number, are the error
+     ‘marginalia-annotate-builtin-candidates requires a category string,
+     a candidate list, and a level number’.
           (marginalia-annotate-builtin-candidates "other" (list "a") 0)  ; => nil
           (let ((category "file") (candidates (list (hashmap "metadata" (hashmap "size" 12)))) (level 7)) (marginalia-annotate-builtin-candidates category candidates level))  ; => ({"metadata" {"size" 12} "annotation" "  12 bytes"})
           (marginalia-annotate-builtin-candidates "file" (list (hashmap "value" "src" "metadata" (hashmap "is-dir" t))) 0)  ; => ({"value" "src" "metadata" {"is-dir" t} "annotation" "  dir"})
           (marginalia-annotate-builtin-candidates "file" (list "a") 0)  ; => ({"annotation" "   bytes"})
           (hashmap-get (car (marginalia-annotate-builtin-candidates "command" (list (hashmap "value" "save-buffer" "metadata" (hashmap "bindings" (list "C-x C-s") "documentation" "Save the buffer"))) 1)) "annotation")  ; => "  [C-x C-s] "
           (hashmap-get (car (marginalia-annotate-builtin-candidates "buffer" (list (hashmap "value" "a.txt" "metadata" (hashmap "current" t "modified" t "major-mode" "text" "characters" 3 "filename" "a.txt"))) 0)) "annotation")  ; => "  *+  text  3 chars  a.txt"
+          (marginalia-annotate-builtin-candidates "file" (list (hashmap "value" "a" "metadata" 1)) 0)  ; => error "meta?.get is not a function. (In 'meta?.get(key)', 'meta?.get' is undefined)"
           (marginalia-annotate-builtin-candidates "buffer" "a" 0)  ; => error "marginalia-annotate-builtin-candidates requires a category string, a candidate list, and a level number"
 
  -- Function: minibuffer-exact-index-bulk input candidates
@@ -3306,8 +3309,8 @@ Index
 * assoc:                                 Standard Library.   (line  223)
 * association list:                      Standard Library.   (line  223)
 * AST:                                   Editor API --- AST. (line    6)
-* async-let:                             Standard Library.   (line 1188)
-* asynchronous value:                    Standard Library.   (line 1188)
+* async-let:                             Standard Library.   (line 1191)
+* asynchronous value:                    Standard Library.   (line 1191)
 * backtrace:                             Standalone Runtime. (line  223)
 * boundp:                                Standard Library.   (line  776)
 * browse-url:                            Editor API --- Browse URL.
@@ -3421,7 +3424,7 @@ Index
 * prin1-to-string:                       Standalone Runtime. (line   71)
 * prog1:                                 Standard Library.   (line  934)
 * prog2:                                 Standard Library.   (line  934)
-* promise:                               Standard Library.   (line 1188)
+* promise:                               Standard Library.   (line 1191)
 * provide:                               Editor API --- Loading.
                                                              (line    6)
 * push:                                  Standard Library.   (line  934)
@@ -3494,43 +3497,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System76148
-Node: Tail Call Optimization76931
-Node: Standalone Runtime77613
-Node: Module System95098
-Node: Editor API --- Buffer96552
-Node: Editor API --- Cursor99742
-Node: Editor API --- Text Editing101832
-Node: Editor API --- Search103461
-Node: Editor API --- Visual105199
-Node: Editor API --- Text Objects106381
-Node: Editor API --- Kill Ring107621
-Node: Editor API --- Undo/Redo108478
-Node: Editor API --- Modes109074
-Node: Editor API --- Files110263
-Node: Editor API --- Key Bindings111195
-Node: Editor API --- Modules111561
-Node: Editor API --- Hooks112572
-Node: Editor API --- Loading113362
-Node: Editor API --- Syntax114277
-Node: Editor API --- Major Modes115216
-Node: Editor API --- Minor Modes116672
-Node: Editor API --- Plugins118895
-Node: Editor API --- Windows119864
-Node: Editor API --- Registers120659
-Node: Editor API --- LSP121458
-Node: Editor API --- Navigation123452
-Node: Editor API --- Count Prefix125678
-Node: Editor API --- Dired126131
-Node: Editor API --- Replace126850
-Node: Editor API --- Indent127670
-Node: Editor API --- Miscellaneous128295
-Node: Editor API --- AST129493
-Node: Editor API --- Clipboard132365
-Node: Editor API --- Terminal & Viewport133102
-Node: Editor API --- Browse URL133987
-Node: Testing Framework134771
-Node: Index135696
+Node: Macro System76458
+Node: Tail Call Optimization77241
+Node: Standalone Runtime77923
+Node: Module System95408
+Node: Editor API --- Buffer96862
+Node: Editor API --- Cursor100052
+Node: Editor API --- Text Editing102142
+Node: Editor API --- Search103771
+Node: Editor API --- Visual105509
+Node: Editor API --- Text Objects106691
+Node: Editor API --- Kill Ring107931
+Node: Editor API --- Undo/Redo108788
+Node: Editor API --- Modes109384
+Node: Editor API --- Files110573
+Node: Editor API --- Key Bindings111505
+Node: Editor API --- Modules111871
+Node: Editor API --- Hooks112882
+Node: Editor API --- Loading113672
+Node: Editor API --- Syntax114587
+Node: Editor API --- Major Modes115526
+Node: Editor API --- Minor Modes116982
+Node: Editor API --- Plugins119205
+Node: Editor API --- Windows120174
+Node: Editor API --- Registers120969
+Node: Editor API --- LSP121768
+Node: Editor API --- Navigation123762
+Node: Editor API --- Count Prefix125988
+Node: Editor API --- Dired126441
+Node: Editor API --- Replace127160
+Node: Editor API --- Indent127980
+Node: Editor API --- Miscellaneous128605
+Node: Editor API --- AST129803
+Node: Editor API --- Clipboard132675
+Node: Editor API --- Terminal & Viewport133412
+Node: Editor API --- Browse URL134297
+Node: Testing Framework135081
+Node: Index136006
 
 End Tag Table
 

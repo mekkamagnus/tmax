@@ -1720,8 +1720,9 @@ and receives a new @code{annotation}.  A candidate that is not a hashmap
 gives a hashmap with the entry @code{annotation} alone.
 
 The annotation is made for @var{category} from the @code{metadata} hashmap
-of the candidate (a field that is missing, or @code{nil}, reads as empty),
-and it begins with two spaces.  For @code{buffer}: @code{*} when
+of the candidate (a field of it that is missing, or @code{nil}, reads as
+empty; a @code{metadata} that is there and is not a hashmap gives an error
+of the engine, not one of T-Lisp), and it begins with two spaces.  For @code{buffer}: @code{*} when
 @code{current} is true and @code{+} when @code{modified} is true; at level
 0 then @code{major-mode}, @code{characters} and @code{chars}, and
 @code{filename} when it is there; at level 1 then @code{major-mode}; at
@@ -1744,6 +1745,7 @@ candidate list, and a level number}.
 (marginalia-annotate-builtin-candidates "file" (list "a") 0)  ; => (@{"annotation" "   bytes"@})
 (hashmap-get (car (marginalia-annotate-builtin-candidates "command" (list (hashmap "value" "save-buffer" "metadata" (hashmap "bindings" (list "C-x C-s") "documentation" "Save the buffer"))) 1)) "annotation")  ; => "  [C-x C-s] "
 (hashmap-get (car (marginalia-annotate-builtin-candidates "buffer" (list (hashmap "value" "a.txt" "metadata" (hashmap "current" t "modified" t "major-mode" "text" "characters" 3 "filename" "a.txt"))) 0)) "annotation")  ; => "  *+  text  3 chars  a.txt"
+(marginalia-annotate-builtin-candidates "file" (list (hashmap "value" "a" "metadata" 1)) 0)  ; => error "meta?.get is not a function. (In 'meta?.get(key)', 'meta?.get' is undefined)"
 (marginalia-annotate-builtin-candidates "buffer" "a" 0)  ; => error "marginalia-annotate-builtin-candidates requires a category string, a candidate list, and a level number"
 @end example
 @end deffn

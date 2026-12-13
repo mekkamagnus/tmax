@@ -1,6 +1,6 @@
 # SPEC-469 — The T-Lisp reference is complete (#469)
 
-**Status:** IN WORK, piece 1 (2026-12-13). The branch is `docs-469`, from `main` `b24657ee`.
+**Status:** PIECE 1 AT 9 (2026-12-13, round 5, glm-5.4[1m]); the chain of the end in work. The branch is `docs-469`, from `main` `b24657ee`.
 Piece 1 is the whole of list B: the functions of the standalone that had no entry.
 
 - **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
@@ -89,6 +89,15 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
   - **The limit of a number on the side the engine guards** (finding 5): `string-repeat` with a
     count too large gives an error whose message is the engine's (`Out of memory` on this head,
     measured).
+- **Round 5 (2026-12-13, 16:31 to 16:35): 9 of 10 by glm-5.4[1m]** (codex at its limit again).
+  Every criterion met: M-1 to M-7 and M-11; M-8, M-9 and M-10 deferred to the chain of the end. The
+  five findings of round 4 are closed. One LOW finding, `GRADE/469/round-5/grade.md`: a
+  `metadata` that is there and is not a hashmap gives an error of the engine that the entry of
+  `marginalia-annotate-builtin-candidates` did not name. The loop stops at the first 9; the finding
+  was closed after it and is recorded here: the entry names the error and shows it
+  (`GRADE/469/probe-round-5.log`: the same message in the standalone and in the editor). The grader
+  named also `truncate-display` (an entry outside this piece) as a member of "a number described by
+  named cases", for the list of the next piece.
 
 ## Goal
 
