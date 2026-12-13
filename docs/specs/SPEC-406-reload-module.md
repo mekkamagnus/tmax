@@ -1,6 +1,6 @@
 # SPEC-406 — A changed module loaded again into the running editor (#406; RFC-051)
 
-**Status:** proposed 2026-12-13 (first text, `c57c45ac`); **built** 2026-12-13, not graded. The key is
+**Status:** built 2026-12-13; **graded 9 of 10 at round 1** (glm-5.4[1m]); the six minor findings closed after the 9; the criteria of the record read twice (PASS). The key is PROPOSED still (question 3); the six questions wait for the user (under Open). Branch `issue-406`, from `main` `b24657ee`.
 PROPOSED; the questions for the user are under "Questions" (six, posted before round 1; each is built as
 its first option). Branch `issue-406`, from `main` `b24657ee`.
 
@@ -473,4 +473,29 @@ criterion R-1 to R-13 MET; six findings, all minor, none a change of the design.
    it (under the core root: `core`; elsewhere: `user`).
 
 Codex was at the limit of its account (the probe failed): the 9 is glm-5.4[1m]'s, and the closing comment
-of #406 says so. The chain of the end runs again on the final code (below).
+of #406 says so.
+
+## The record of the chain of the end, on the final code `e750c016`
+
+Run once after the closures, each step behind the gate (`GRADE/406/chain-all.sh 2`); each log names this
+head in its first line; read by `GRADE/406/evidence.ts 2` into `GRADE/406/end-2.md`.
+
+R-13 — the record of the chain of the end, on `e750c016` (each log names this head):
+- The typecheck is clean in the four projects (`GRADE/406/typecheck-2.log`).
+- The full unit suite, once, behind the gate (`GRADE/406/full-unit-2.log`): 8182 pass, 16 fail, 433 files. The sixteen of #345 are exactly the known set (read from the record of #393). No other failure.
+- The sweep, once, behind the gate (`GRADE/406/sweep-2.log`): 62 passed, 2 failed (337.35s) — 62 PASS lines; the failures: playbooks/eval-27-eval-last-sexp-buffer.yaml, playbooks/eval-47-tabs-viewport-misc.yaml.
+- The playbook of the piece passes alone (`GRADE/406/playbook-alone-2.log`).
+
+The sweep's two failures are the known ones (#343 `eval-27`, #344 `eval-47`); the 62 PASS lines are the
+61 playbooks and tests of the sweep with the playbook of this piece.
+
+R-12 — the red of the SIXTEEN rows on the code before (`GRADE/406/red-2.log`: a worktree of `c57c45ac`
+with the final test file copied in: 0 pass, 16 fail; the fourteen rows of round 1 in `GRADE/406/red-1.log`)
+and the THIRTEEN mutations, each run on `e750c016` (`GRADE/406/mutations-4.md`; every file put back and
+compared by sha256): each rule turned off in one place is seen by a row.
+
+**The criteria of the record, read once before the landing** (`GRADE/406/end/`): the first read
+(`READ-1.md`) gave R-13 MET and R-12 NOT MET — the two rows added after round 1 had not been shown red
+on the code before, and eleven mutations had run on the tree before the final commit. Both were done on
+the final code; the second read (`READ.md`) gave R-12 MET and R-13 MET: VERDICT PASS. Both by
+glm-5.4[1m], read-only.
