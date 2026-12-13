@@ -286,6 +286,8 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 
 135 names of list A stay after piece 2 (`GRADE/469/population-30.log`): three pieces at about fifty,
 by the family cut read from the code at the start of each.
+The LAST piece also corrects the three old entries `=`, `<` and `>` and the sentence of Data Types
+on `#t` and `#f`, under a row (point 5 of Open, decided by the user on 2026-12-14).
 
 ## Piece 1 — the functions of the standalone (list B whole)
 
@@ -409,16 +411,22 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
-## Open (proposals, until the user decides; a point here is no finding)
+## Open — the eleven points, decided by the user on 2026-12-14 (no point here is a finding)
 
-Each point is written today as its first option (A). The questions are put to the user before
-round 1 (`GRADE/469/QUESTIONS.md`); an answer that chooses another option changes the text.  The points 7 to 11
-of piece 2 were put to the user before round 1 of that piece (`GRADE/469/QUESTIONS-piece-2.md`).
+The eleven points were proposals until the user decided them, on 2026-12-14 at about 03:45, in the
+dialog of the questions (`/ask-user-question`; recorded in the same words under the words of the user
+in `MANUALS-ORDER.md`).  **No point is a proposal now.**  The label the user chose stands at each
+point, in a line that begins with DECIDED.  The text of the manual changes nowhere today: ten points
+chose their first option, which is the text as it stands (M-11 and M-23 hold); point 5 chose its
+second option, which is work of the last piece of #469.  The questions were put to the user before
+round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md`).
 
 1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
    value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
    164 do. (B) A script writes the first line of each entry from the docstring and the parameters of
    the function value, for the names that have them; for the others there is nothing to read.
+   DECIDED 2026-12-14: the user chose "By hand from code".
+
 2. **The names of the completion in the standalone.** Four names of list B are the bulk primitives of
    the completion of the minibuffer (`marginalia-annotate-builtin-candidates`,
    `minibuffer-exact-index-bulk`, `orderless-filter-candidates`, `vertico-rows-bulk`); the issue says
@@ -426,8 +434,12 @@ of piece 2 were put to the user before round 1 of that piece (`GRADE/469/QUESTIO
    editor and that the standalone binds them because they are in its library. (B) No entry: they are
    named here as internal, with the reason. Whether the standalone should bind them is a question
    outside this issue.
+   DECIDED 2026-12-14: the user chose "Keep four entries".
+
 3. **The order of the entries.** (A, written) By family, in the chapters that exist today; the new
    families get a section. (B) Alphabetical, with an index.
+   DECIDED 2026-12-14: the user chose "By family".
+
 4. **A third list the issue does not name: the special forms.** The table of the interpreter
    (`src/tlisp/evaluator/special-form-dispatch.ts`) holds 33 special forms; 12 have no entry in the
    reference: `and`, `or`, `when`, `unless`, `while`, `let*`, `dolist`, `condition-case`,
@@ -436,18 +448,24 @@ of piece 2 were put to the user before round 1 of that piece (`GRADE/469/QUESTIO
    `or` 398, `let*` 272, `condition-case` 183, `while` 162, `dolist` 103). (A, as the issue is
    written) They are not of #469: a question to the user, and a new issue if the answer is yes.
    (B) A piece of #469, after list A.
+   DECIDED 2026-12-14: the user chose "Own issue #473".
+
 5. **The three old entries of Comparison.** `=`, `<` and `>` write `#t` and `#f` in their examples,
    and the chapter Data Types names `#t` and `#f` as the two booleans; the printer of T-Lisp writes
    `t` and `nil`. `=` is called "numeric equality" and accepts any two values of one type. These
    sentences are older than this issue. (A, as the order says: touch only what the issue asks) They
    are left as they are. (B) The three entries and the sentence of Data Types are corrected in the
    last piece of #469, under a row. (C) A new issue.
+   DECIDED 2026-12-14: the user chose "Correct in last piece".
+
 6. **The seven entries of the Testing chapter.** `deftest`, `test-run`, `test-run-all`,
    `assert-true`, `assert-false`, `assert-equal`, `assert-not-equal` name nothing that exists until
    the modules of trt are loaded. The last piece writes the row "an entry names nothing that
    exists"; it needs the list of what exists. (A) A name exists when the editor API, the standalone,
    the table of the special forms or the global environment of the editor with its core loaded has
    it; the seven are named in this spec as the names of a module. (B) The seven entries are removed.
+   DECIDED 2026-12-14: the user chose "Exist when loaded".
+
 7. **The examples of the names that leave the editor.** Eleven names of piece 2 run a program, reach
     the network or change what is on the disk: `make-process`, `process-write`,
     `process-close-stdin`, `signal`, `shell-exec`, `shell-exec-argv`, `http-request`, `http-cancel`,
@@ -456,24 +474,33 @@ of piece 2 were put to the user before round 1 of that piece (`GRADE/469/QUESTIO
     `cat`, `sh`, `sleep`, `ln`, `mkdir`); the row runs the eight names of Files in a private empty
     folder. (B) No example for those names: the prose alone, with what was measured under
     `GRADE/469/`.
+   DECIDED 2026-12-14: the user chose "Keep typed examples".
+
 8. **The port of a request in an example.** `http-request` and `http-cancel`. (A, written) Their
     examples hold the text `127.0.0.1:PORT`, which the reader replaces by the port of a server of
     their own; the row starts one on this machine. (B) No example of a request that is answered: only
     the request that fails and the errors of the call.
+   DECIDED 2026-12-14: the user chose "Keep PORT placeholder".
+
 9. **A line that reads what an earlier line changed.** The rule of piece 1 is that every checked line
     calls the name of its entry. (A, written) For piece 2 a checked line may read a variable, the
     ranges of the folds or the text of a buffer, when it comes after a checked line of its block that
     calls the name: piece 1 keeps its rule. (B) No such line in any piece: an effect is said in prose
     alone.
+   DECIDED 2026-12-14: the user chose "Allow after a call".
+
 10. **An error whose text is the engine's or the system's.** (A, written) The entry spells the text
     measured on this head (`Invalid regex: Invalid regular expression: missing )`,
     `Executable not found in $PATH: "exit"`, `ENOENT: no such file or directory, rename 'a' -> 'b'`)
     and says whose text it is. (B) The entry names it as MESSAGE only and never spells it.
+   DECIDED 2026-12-14: the user chose "Spell it, say whose".
+
 11. **How the examples bind a callback.** Four rows of earlier pieces count the lines of the manual
     that hold the word that defines a function the common way (nine). (A, written) The examples of
     `make-process`, `http-request` and `http-cancel` bind their callbacks with a lambda that `defvar`
     holds. (B) Those four rows are rewritten under a new issue, and the examples bind a callback the
     common way.
+   DECIDED 2026-12-14: the user chose "Keep defvar lambda".
 
 
 ## Out of this issue
