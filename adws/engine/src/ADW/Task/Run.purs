@@ -46,11 +46,12 @@ import Effect (Effect)
 import Effect.Class.Console (error)
 
 import ADW.Gate.Run (pollMs)
+import ADW.Task.Live as Live
 import ADW.Host (createExclusive, listDir, nowMs, pathExists, pidAlive, readText, sleepMs, spawnDetached, thisCwd, thisExec, thisPid, thisScript)
 import ADW.Json (compact, decInt, decNum, decObj, decStr, enc, jInt, jNum, jStr, parse)
 import ADW.Task.Decide (Decision(..), Request, decide, normalize, warningsAfter)
 import ADW.Task.Ledger (Line, Task, blank, decodeLine, encodeLine, findAttempt, foldFrom, foldLines, unknownCredits, unknownTokens)
-import ADW.Workspace (Layout(..), allocateAttempt, checkStage, layoutOf, releaseAttemptIn, resolveRun, runDir, stagesDir)
+import ADW.Workspace (Layout(..), allocateAttempt, attemptDir, checkStage, layoutOf, releaseAttemptIn, resolveRun, runDir, stageDir, stagesDir)
 
 type Ctx =
   { id :: String
@@ -423,7 +424,21 @@ reserve ctx request command = do
               if ctx.childCwd == "" then thisCwd
               else pure ctx.childCwd
             pid <- spawnDetached ctx.exec (childCommand ctx request.id command) cwd
-            out <- waitAndSettle ctx request.id
+            spawnedAt <- nowMs
+            -- A job of a model in a run is reported while its provider runs (ADW.Task.Live):
+            -- the controller says each change on its error output and keeps it in the journal
+            -- of the run. Nothing else is: a check reports nothing but its receipt.
+            let
+              live
+                | ctx.run /= "" && l.rkind == "delegate" && request'.attempt > 0 =
+                    Just
+                      { request: request.id
+                      , wrapper: pid
+                      , report: attemptDir (stageDir ctx.agents ctx.workspace ctx.run request'.stage) request'.attempt <> "/private/report.json"
+                      , journal: runDir ctx.agents ctx.workspace ctx.run <> "/live.jsonl"
+                      }
+                | otherwise = Nothing
+            out <- waitWith live spawnedAt ctx request.id
             pure out
               { launches = 1
               , said =
@@ -548,9 +563,20 @@ warnAll ctx warnings = traverse warn warnings
 -- Wait for the receipt of a reserved request and settle from it. A child that
 -- is gone and left no receipt holds the task: the reservation stays open.
 waitAndSettle :: Ctx -> String -> Effect Result
-waitAndSettle ctx request = loop 0
+waitAndSettle ctx request = waitWith Nothing 0.0 ctx request
+
+-- The same, looking at the report of a job while its provider runs (ADW.Task.Live): a
+-- look every five polls. SPAWNEDAT is when the child was launched.
+waitWith :: Maybe Live.Target -> Number -> Ctx -> String -> Effect Result
+waitWith live spawnedAt ctx request = loop Live.unseen 0
   where
-  loop tries = do
+  loop seen tries = do
+    -- The report of the job is looked at first, at every poll, when there is one to look
+    -- at (ADW.Task.Live: a small file read, never written here): a job that ended between
+    -- two polls is said by its end here, short as it was.
+    seen' <- case live of
+      Just target -> Live.watch target spawnedAt seen
+      Nothing -> pure seen
     -- The child is looked at FIRST, and its receipt after: a child that writes its receipt
     -- and ends between the two looks is read as ended with a receipt, never as gone
     -- without one.
@@ -571,7 +597,7 @@ waitAndSettle ctx request = loop 0
         pure { code: 6, launches: 0, kind: "held", said: [ "the reservation of " <> request <> " stays open; reconcile it (task reconcile --request " <> request <> ")" ] }
       else do
         sleepMs pollMs
-        loop (tries + 1)
+        loop seen' (tries + 1)
 
   settle = do
     text <- readText (receiptPath ctx request)

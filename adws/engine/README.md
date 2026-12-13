@@ -797,6 +797,37 @@ M-x adw
 
 **Tests.** `test/unit/adw-view.test.ts` (8): the real mode and its commands in editors of the test process with private folders — the opening with nothing set up (the committed ledgers of this checkout, compared byte by byte before and after), the list, a run and a file, `g`, follow on, off and closed, the prompt of `adw-add-project-root` with no argument, and leaving.
 
+## The reporting of a run while it goes — `live:` (RFC-056) — private
+
+While a job of a model runs, nothing blocked the one who started it from being told what is known — and nothing told them. From this change, each job is **looked at while its provider runs**, and what is seen is said at the moment it is seen. The standard output of a command is **as it was** (other commands read it): the report is on the **error output**, in files that are private to the run, and in `flow status`.
+
+```text
+step 1 of 4: `research`, attempt 1 of 3: a job of a model, role review
+route glm-auto; glm/glm-5.4 (…)
+reserved as record 1 (1 call, 1200000 ms, 100000 tokens), then started: the child is pid 64536
+live: `research.1` 06:31:12: the provider is pid 64539 (glm, glm-5.4; role review), started 06:31:12 in /src.adw-aaaaaaaa; its deadline is 06:51:12 (20 min after the stage began it) — a living pid says nothing of its progress; the provider reports no events while it runs (one answer at its end)
+live: `research.1` 06:31:13: the provider wrote its first output, 1 s after its start
+live: `research.1` 06:31:14: the provider ended with exit code 0 after 2 s
+research.1 ended with exit code 0 after 1632 ms; it reported 1200 tokens; …; settled
+```
+
+| Where | What it holds |
+|---|---|
+| the error output of `flow start` and `flow resume` | One line **by change** of each job of a model, as the controller sees it: the start (what was asked: the stage, the model, the role, the worktree; the pid of the provider; its deadline), the first output, the first event of each kind (when the provider reports events), the end (the exit code, and whether the deadline ended it). A job whose stage reports nothing is said so **once**, ten seconds after its start (a test may shorten the wait: `ADW_TEST_HOOKS=1` and `ADW_LIVE_CONFIRM_MS`). |
+| `<run>/live.jsonl` | The same changes, one record each: the journal of the run. Few and bounded: a job adds a handful of lines, however long it runs. |
+| `<run>/stages/<step>/attempt-<n>/private/report.json` | The report the stage keeps of its provider, **written again at each look** (one small file, 0600, in the folder of the job, 0700): the pid of the provider and whether it ended, when it started and when its deadline is, the sizes of its two files and when the first byte came, and the **kinds** of its events with their counts (16 apart, then `other`) and how many lines were not an event and were dropped. |
+| `flow status` | For the open request of the current step: what the report says **now** — the pid of the provider, how long it has been seen, how old the last look is, its deadline (in …, or PASSED …), its output, its events; after the end, the exit code where it always was. In the JSON: the field `live` (null when nothing is open); every field of before is as it was. |
+
+**What it never says, and what it never keeps.** A living pid is not called progress; an event that does not come is not called a stall (a report that **stops** for more than five seconds is said: `NO LOOK FOR …`); no cost is read into anything. A line, a record or a report holds pids, times, sizes and the **kinds** of events: never a prompt, an answer, the text of an event or of the error output of a provider — a line of the provider's stream is read for its `type` alone (and the kind of an item), and a line that is not an event of that shape is counted and dropped. The lines said are bounded by the changes of a job: at most one by kind (16 and `other`).
+
+**When events are available.** `codex exec --json` reports its events one a line while it runs: their kinds are counted as they come. The CLI of GLM is started in print mode, which answers with ONE object at its end: while it runs it reports no event, and the line and the report say so. For it, what is seen is the pid of the provider, its first byte and its end. (A stream format for that CLI would give events too: it changes what the CLI is asked, and is left to a decision of its own.)
+
+**How it works.** The stage that starts a provider (`glm`, `codex`) no longer waits on it blocked (`ADW.Host.runObserved`): the same two private files, the same deadline and the same exit codes (124, 127, 126, 129), and a look each second (`ADW.Job.Report`). The controller that launched the request reads the report at each poll of its wait (`ADW.Task.Live`), and says what changed. A check (`-- true`, a suite) is not a job of a model: it reports nothing but its receipt, as before. A run started before this change has its bundle loaded and is not touched.
+
+**Found on the way.** `ADW.Host Env` returned the constructor of `Nothing` for a variable that is not set, where the value was due: the first reader of an unset variable crashed (`Failed pattern match at Data.Maybe`). Fixed.
+
+**Tests.** `test/unit/adw-live.test.ts` (9), with the stand-ins: a job of GLM from its start to its end, with the standard output compared line for line; the status while the provider runs, and after; a report that stopped being written while its provider runs on (the status says `NO LOOK FOR …`, and does not say the job is dead); a job of Codex whose kinds are named as they come, with two lines rejected and no text kept; the bound of a report at twenty kinds; a deadline that ends a provider (124, `SIGTERM`); a provider that cannot be found (127); a stage that reports nothing (the hook of a test); a check, which reports nothing. PureScript: six cases on the report (`Test.ADW.JobReport`). The suites that pass through the stages and the wait of a controller were run after the change: `adw-flow`, `adw-ledger`, `adw-glm-builder`, `adw-task-controls`, `adw-gate-stage`, `adw-trigger`, `adw-workspace`, `adw-view`, `command-docstrings-429`, `agent-ledger-schema`.
+
 ## Not in phases 1 and 2
 
 The other stages and the orchestrators, the lock over heavy runs, process isolation, enforcement, any change under `adws/*.ts`. Shadow comparison with the TypeScript path was made by reading the code for the gate stage and not at all for the task controls. The token cost is printed as unknown: no log of #452 holds it, and the tool estimates nothing. The byte-compare of a rebuilt bundle in CI is not wired.

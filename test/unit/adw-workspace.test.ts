@@ -311,7 +311,7 @@ describe("adw ws and run: the workspace, the run and their files", () => {
     expect(j1.out).toContain("is not a repository git reads (nothing was stamped)");
     const attempt = join(dir, "stages", "build", "attempt-001");
     expect(names(attempt).sort()).toEqual(["attempt.json", "private"]);
-    expect(names(join(attempt, "private")).sort()).toEqual(["answer.md", "job.json", "stderr.log", "stdout.jsonl"]);
+    expect(names(join(attempt, "private")).sort()).toEqual(["answer.md", "job.json", "report.json", "stderr.log", "stdout.jsonl"]); // the report is the stage's live one (RFC-056)
     expect(json(join(attempt, "attempt.json"))).toMatchObject({ schema: 1, attempt: 1, label: "j1" });
     expect(records(dir).map((r) => r.kind)).toEqual(["task-opened", "reserved", "settled"]);
     for (const record of records(dir).slice(1)) expect(record).toMatchObject({ workspace: id, run, stage: "build", attempt: 1 });

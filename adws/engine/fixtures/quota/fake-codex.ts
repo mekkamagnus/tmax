@@ -178,6 +178,31 @@ if (argv[0] === "app-server") {
       event({ type: "error", message: "the response of the model could not be read" });
       process.exit(1);
       break;
+    case "slow": {
+      // For the live report of a job (RFC-056): the events come one after another, each
+      // with a text that must never reach a report; and lines that are not events of the
+      // shape a report keeps come between them.
+      const pause = Number(process.env.FAKE_CODEX_SLOW_MS ?? 1200);
+      started();
+      await Bun.sleep(pause);
+      process.stdout.write("this line is not JSON at all: SECRET-EVENT-TEXT-MARKER\n");
+      event({ type: "WEIRD TYPE with spaces", text: "SECRET-EVENT-TEXT-MARKER" });
+      await Bun.sleep(pause);
+      item("command_execution", { command: "cat a-file", aggregated_output: "SECRET-EVENT-TEXT-MARKER", exit_code: 0 });
+      await Bun.sleep(pause);
+      item("agent_message", { text: "SECRET-EVENT-TEXT-MARKER: the answer is ANSWER-CODEX-MARKER-5b2a" });
+      writeFileSync(answer, "The row is fixed.\n");
+      event({ type: "turn.completed", usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } });
+      break;
+    }
+    case "kinds": {
+      // For the bound of a report: twenty kinds of events, more than a report keeps apart.
+      started();
+      for (let i = 0; i < 20; i++) event({ type: `kind${i}`, text: "SECRET-EVENT-TEXT-MARKER" });
+      writeFileSync(answer, "The row is fixed.\n");
+      event({ type: "turn.completed", usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } });
+      break;
+    }
     case "invalid":
       process.stdout.write("not json at all\n");
       break;

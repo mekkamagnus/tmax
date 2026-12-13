@@ -191,7 +191,8 @@ describe("the ADW view (#407, RFC-049): read only, in buffers of its own mode", 
     expect(text(ed)).not.toContain("adw-0f0e0d0c.jsonl");
     expect(view[6]).toContain("● no end recorded"); // what the file says: no end is recorded, never that it runs
     expect(view[6]).toContain("run  #7       1                  — tok"); // no end, no tokens reported: the dashes are honest
-    expect(view[7]).toContain(`■ ended            tmax              0f0e0d0c/aaaaaaaa  run  #402     2 (2 ok · 1 held)  489,370 tok        1.25        ${ageOf(T0 + 281951)}  Fix tmax #402: the hint says C- to return`); // 293,899 + 195,471 tokens; the hold is the escalation record of the ledger
+    // 293,899 + 195,471 tokens; the hold is the escalation record of the ledger. The age stands in a column of its own width: it is not pinned by its left.
+    expect(view[7]).toMatch(new RegExp("^■ ended            tmax              0f0e0d0c/aaaaaaaa  run  #402     2 \\(2 ok · 1 held\\)  489,370 tok +1\\.25 +" + ageOf(T0 + 281951) + "  Fix tmax #402: the hint says C- to return$"));
     expect(view[9]).toContain("1,500 tok"); // 1,200 in + 300 out, of a tab
     expect(view[8]).toContain("■ ended            other-project     33333333/dddddddd  run           3 (1 ok · 1 held)  1,000 tok");
     expect(row(ed)).toBe(6); // the cursor is on the first row

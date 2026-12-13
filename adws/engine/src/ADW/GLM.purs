@@ -54,7 +54,8 @@ import Effect.Class.Console (error)
 import Foreign.Object (Object, keys, lookup)
 import Node.Process (setExitCode)
 
-import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runPrivate, thisCwd, writeAtomic)
+import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runObserved, thisCwd, thisPid, writeAtomic)
+import ADW.Job.Live as Live
 import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 
 -- -- -- the job
@@ -390,31 +391,36 @@ processWhy code = case code of
 -- -- -- running the job
 
 run :: Array String -> Effect Unit
-run args = do
-  result <- case parseJob args of
-    Left why -> pure (Left why)
-    Right job
-      | job.promptFile == "" || job.out == "" -> pure (Left "no --prompt <file> and --out <folder>")
-      | otherwise -> launch job
-  case result of
-    Left why -> do
-      error ("adw-glm: " <> why)
-      setExitCode 2
-    Right code -> setExitCode code
+run args = case parseJob args of
+  Left why -> refused why
+  Right job
+    | job.promptFile == "" || job.out == "" -> refused "no --prompt <file> and --out <folder>"
+    | otherwise -> launch job \result -> case result of
+        Left why -> refused why
+        Right code -> setExitCode code
+  where
+  refused why = do
+    error ("adw-glm: " <> why)
+    setExitCode 2
 
-launch :: Job -> Effect (Either String Int)
-launch job = case providerCommand job of
-  Left why -> pure (Left why)
+-- The provider runs WITHOUT this process waiting on it blocked (ADW.Host.runObserved): at
+-- each look while it runs the report of the job is written again (ADW.Job.Report), private
+-- to its owner; the last look says how it ended. The CLI answers with ONE object at its
+-- end (print mode): it reports no event while it runs, and the report says so by holding
+-- none. `k` is called once: with why nothing ran, or with the exit code of the CLI.
+launch :: Job -> (Either String Int -> Effect Unit) -> Effect Unit
+launch job k = case providerCommand job of
+  Left why -> k (Left why)
   Right command -> do
     modelE <- modelOf job
     case modelE of
-      Left why -> pure (Left why)
+      Left why -> k (Left why)
       Right model -> do
         there <- pathExists job.promptFile
         taken <- pathExists job.out
-        if not there then pure (Left ("the prompt file is not there: " <> job.promptFile))
+        if not there then k (Left ("the prompt file is not there: " <> job.promptFile))
         else if taken then
-          pure
+          k
             ( Left
                 ( "the folder of the job is there already: " <> job.out
                     <> " (give a folder that is not there yet: it is made for the owner alone, nothing of an old job is overwritten, and no permission of a folder is changed)"
@@ -425,19 +431,24 @@ launch job = case providerCommand job of
           cwd <- case job.cwd of
             Just c -> pure c
             Nothing -> thisCwd
+          pid <- thisPid
           started <- nowMs
-          code <- runPrivate (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgsFor job.review model job.budget) cwd job.deadlineMs
-          ended <- nowMs
-          outText <- readIfExists (job.out <> "/stdout.json")
-          let
-            outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
-          writeAtomic (job.out <> "/job.json") (jobJson job model prompt outcome)
-          whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome u)
-          -- The folder was made for the owner alone and the two files of the command
-          -- were opened so, fresh, before it started (Host.runPrivate). The summary
-          -- is made so now.
-          makePrivate (job.out <> "/job.json")
-          pure (Right outcome.exit)
+          -- What is seen of the provider while it runs is kept by ADW.Job.Live.
+          eyes <-
+            Live.open job.out
+              { stage: "glm", role: if job.review then "review" else "build", model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: false }
+          runObserved (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgsFor job.review model job.budget) cwd job.deadlineMs false Live.reportEveryMs eyes.look \code -> do
+            ended <- eyes.over code
+            outText <- readIfExists (job.out <> "/stdout.json")
+            let
+              outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
+            writeAtomic (job.out <> "/job.json") (jobJson job model prompt outcome)
+            whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome u)
+            -- The folder was made for the owner alone and the two files of the command
+            -- were opened so, fresh, before it started (Host.runObserved). The summary
+            -- is made so now.
+            makePrivate (job.out <> "/job.json")
+            k (Right outcome.exit)
 
 readIfExists :: String -> Effect (Maybe String)
 readIfExists path = do
