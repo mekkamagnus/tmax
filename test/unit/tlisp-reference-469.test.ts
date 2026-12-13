@@ -458,7 +458,8 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     for (const name of PIECE_1) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
-      if (entry.exampleBlocks.some((block) => block.map(parseExampleLine).filter(isParsed).every((parsed) => !isChecked(parsed)))) failures.push(`${name}: a block of examples with no checked line`);
+      // an entry has at least one block of examples, and each block has a checked line
+      if (entry.exampleBlocks.length === 0 || entry.exampleBlocks.some((block) => !block.map(parseExampleLine).filter(isParsed).some(isChecked))) failures.push(`${name}: ${entry.exampleBlocks.length === 0 ? "no block of examples" : "a block of examples with no checked line"}`);
       const runs = await runEntry(standalone(), entry);
       for (const run of runs) failures.push(...run.failures.map((failure) => `${name}: ${run.line}  ; ${failure}`));
     }
