@@ -57,6 +57,23 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
     pinned and no other entry speaks of the editor; every line of the examples is compared in the
     editor; a line is read once at each layer; every checked line that gives a value calls the name;
     the digest of the names of the piece is pinned.
+- **Round 3 (2026-12-13, 15:47 to 15:50): 8 of 10 by glm-5.4[1m]** (the probe of codex answered
+  with its limit: "try again at 6:08 PM"). Every criterion met: M-1 to M-7 and M-11; M-8, M-9 and
+  M-10 deferred to the chain of the end. The fourteen findings of round 2 are closed. Five findings
+  (one MEDIUM, four LOW), `GRADE/469/round-3/grade.md`; the coach: `GRADE/469/round-3/COACH.md`.
+  - **A line that holds an expectation and is read as a line without one** (finding 1): a comment
+    between the form and `; =>`, or `; =>` with no space after it. The reader now takes nothing else
+    after a form: a line is a form alone, or a form, `; => ` and its expectation; anything else is
+    malformed.
+  - **An error named in prose without its message** (finding 2): `keymap-mutable-set!` names its two
+    errors by their message in its prose.
+  - **A promise waited for, told by one of its two ends** (finding 3): `make-promise` says that an
+    error of a promise the thunk returns is the error of the call, with two examples.
+  - **A row that asks less of a line that asks for an error** (finding 4): every checked line must
+    call the name of the entry, for a function of TypeScript and for one written in T-Lisp alike.
+  - **A header and a title wider than the row** (finding 5): the header of the test and the title of
+    row 3 say what the rows assert. And one sentence the grader met in its attack: `apropos` sorts
+    by code unit, not alphabetically.
 
 ## Goal
 
@@ -167,8 +184,10 @@ of the standalone profile. The behaviour of each name was measured before a word
 
 A line of an example is `(form)  ; => TEXT`. TEXT is what the REPL and `tlisp -e` write for the
 value (`valueToString`: `t`, `nil`, a string between quotes, a list between parentheses), or
-`error "MESSAGE"` for the message of the error. A form without `; =>` is there for what it sets up.
-Every other line of an example is a comment (`;;`): the test refuses any other. The test reads where
+`error "MESSAGE"` for the message of the error. A form followed by nothing else on its line is
+there for what it sets up.
+Every other line of an example is a comment (`;;`): the test refuses any
+other, and anything else after a form. The test reads where
 a form ends by the rules of the reader (a string, a list), so `; =>` inside a string does not cut it;
 it runs each line in the standalone, counts every call of the name of the entry, and fails when the
 code does not give TEXT. A value is never written from memory: if the test cannot repeat it, the
@@ -213,7 +232,7 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 | M-2 | The line of each entry agrees with the code. Where the function value carries its parameters, the words after the name are those parameters, whole and in order. Where the line ends with `...`, it is one of the two names that take a rest argument, held by a checked call with no argument and one with two or more. Otherwise the entry holds the one form of its line, with the names of the line in its order; that call gives what the entry says, is an error without its last argument, and is an error or gives the same answer with one argument more, the function being reached each time. The roles of the arguments are read against the code by the grader. | row 4; the grader reads the code |
 | M-3 | Each entry says what the name gives, for every kind of argument it accepts. | row 5 (the value of each example); the grader reads the code |
 | M-4 | Each entry says its errors, when it has some, by their message: those of its own checks and those of a function it calls or whose name it resolves; and a name that cannot fail says nothing of errors. | row 5; the grader reads the code |
-| M-5 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says. A checked line that gives a value calls the name of the entry; one that asks for an error calls it or holds a call of it. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text; each layer of a line is read once. | row 5 |
+| M-5 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says. Every checked line calls the name of the entry. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text; each layer of a line is read once. | row 5 |
 | M-6 | Each entry says where the name works, and that is true of the editor. The four names "standalone only" are bound in the standalone and not in the editor. The editor binds another `apropos`: its call without argument opens the prompt of the minibuffer, where the standalone answers an error, and the entry says so in one pinned sentence. Every other entry does not speak of the editor: both bind a function, and every line of its examples gives in a fresh editor what it gives in a fresh standalone, except the first checked line of the three names that read the history of the interpreter, which is the state of the interpreter and is the editor's own in an editor. The behaviour is compared, not the text of the implementation. | row 3 |
 | M-7 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 5 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/`. | the grader reads the code beside each entry |
 | M-8 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 6; the chain of the end compares the committed file with a build |

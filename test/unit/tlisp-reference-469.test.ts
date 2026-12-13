@@ -4,7 +4,8 @@
  *
  * WHAT THE ROWS PIN, and what each leaves to the grader. The reference says of itself that it
  * documents the complete editor API. These rows read the `.texinfo` and the `.info` beside it, and
- * are written so that the smallest false statement of the manual makes them fail:
+ * are written so that a false statement of the manual that an example measures makes them fail;
+ * what each row leaves to the grader is said with it:
  * - Row 1: every name `(apropos "")` gives in the standalone has ONE entry of its kind (Function, or
  *   Macro for a macro). On main b24657ee 38 had none (the list B of #469).
  * - Row 2: the piece is those 38 names and no others: the digest of the sorted names is the digest
@@ -36,12 +37,11 @@
  * - Row 5: EVERY example gives what the entry says, in every block of examples. A line is
  *   `(form)  ; => TEXT`: TEXT is what `valueToString` writes for the value (the printer of the REPL
  *   and of `tlisp -e`), or `error "MESSAGE"` for an ERROR whose message is MESSAGE (a value that
- *   prints the same is a failure). A form without `; =>` is evaluated for what it sets up and must
- *   not fail. Texinfo is undone once, the form is read with its escapes kept, and the escapes of the
- *   expectation are read once. A checked line that gives a value must CALL the name of the entry
- *   (observed: its binding is wrapped and every call is counted); a checked line that asks for an
- *   error must call the name or hold a call of it (the count of arguments of a function written in
- *   T-Lisp is checked before the function runs). A line that is neither a form nor a comment fails.
+ *   prints the same is a failure). A form followed by nothing else on its line is evaluated for what
+ *   it sets up and must not fail. Texinfo is undone once, the form is read with its escapes kept,
+ *   and the escapes of the expectation are read once. Every checked line must CALL the name of the
+ *   entry (observed: its binding is wrapped and every call is counted). A line that is not a form
+ *   and not a `;;` comment, or that holds anything else after its form, fails.
  * - Row 6: `tlisp.info` names each function once.
  *
  * The prose of an entry that no example measures is read against the code by the grader (M-7 of the
@@ -171,7 +171,6 @@ function parseExampleLine(line: string): Parsed | null {
     if (expected.startsWith('"') && !expected.endsWith('"')) return { malformed: `a string is asked for without its closing quote: ${expected}` };
     return { form, checked: true, error: false, text: expected };
   }
-  if (rest.startsWith(";")) return { form, checked: false };
   return { malformed: `what follows the form is neither nothing, a comment nor '; => ': ${rest}` };
 }
 const isParsed = (parsed: Parsed | null): parsed is Parsed => parsed !== null;
@@ -309,8 +308,7 @@ async function runEntry(interpreter: Interpreter, entry: Entry): Promise<LineRun
     if (parsed.checked) {
       const wrong = parsed.error ? (!outcome.isLeft || outcome.text !== parsed.text) : (outcome.isLeft || outcome.text !== parsed.text);
       if (wrong) failures.push(`the code gives ${outcome.isLeft ? `the error ${JSON.stringify(outcome.text)}` : JSON.stringify(outcome.text)}`);
-      // a line that gives a value calls the name; a line that asks for an error calls it or holds a call of it
-      if (!invoked && (!parsed.error || !callOf(readNode(parsed.form), entry.name))) failures.push("the name of the entry is not called");
+      if (!invoked) failures.push("the name of the entry is not called");
     } else if (outcome.isLeft) failures.push(`a form of the example fails: ${JSON.stringify(outcome.text)}`);
     runs.push({ line: raw.trim(), checked: parsed.checked, invoked, failures, outcome });
   }
@@ -347,7 +345,7 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     for (const name of REST_ARGUMENTS) expect(entryNamed(name)[0]?.arguments, `${name}: the words of its line`).toEqual(["args..."]);
   });
 
-  test("where each name works is what its entry says", async () => {
+  test("the four standalone-only names are not bound in the editor, apropos is another function there, and the other 33 give the same in both", async () => {
     const failures: string[] = [];
     const alone = standalone();
     const isFunction = (interpreter: Interpreter, name: string): boolean => interpreter.globalEnv.lookup(name)?.type === "function";

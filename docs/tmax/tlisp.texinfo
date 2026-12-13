@@ -1290,8 +1290,9 @@ bindings of a keymap; the hashmap may hold anything.
 
 Any other count of arguments is the error
 @samp{keymap-mutable-set! requires exactly 3 arguments: hashmap, key, value};
-a first argument that is not a hashmap and a second that is not a string
-are errors too.
+a first argument that is not a hashmap gives @samp{keymap-mutable-set!
+first argument must be a hashmap}, and a second that is not a string gives
+@samp{keymap-mutable-set! second argument must be a string key}.
 @example
 (let ((m (hashmap "a" 1))) (keymap-mutable-set! m "b" 2))         ; => @{"a" 1 "b" 2@}
 (let ((m (hashmap "a" 1))) (keymap-mutable-set! m "b" 2) (hashmap-get m "b")) ; => 2
@@ -1853,8 +1854,9 @@ examples below are measured in the standalone.
 
 @deffn Function make-promise thunk
 Call @var{thunk}, a function of no argument, and give its value, awaited: a
-promise that the thunk returns is waited for, and an error of the thunk is
-the error of the call.  Outside an @code{async-let} the error is
+promise that the thunk returns is waited for, and an error of the thunk,
+or of a promise it returns, is the error of the call.  Outside an
+@code{async-let} the error is
 @samp{make-promise requires async evaluation; use async-let}.  Under it,
 any count of arguments other than one gives @samp{make-promise requires a
 thunk}, and an argument that is neither a function nor the name of one
@@ -1865,6 +1867,8 @@ gives @samp{make-promise thunk must be a function}.
 (async-let ((thunk (lambda () 7))) (make-promise thunk))  ; => 7
 (async-let ((x 1)) (make-promise))  ; => error "make-promise requires a thunk"
 (async-let ((q (make-promise (lambda () (error "in the thunk"))))) q)  ; => error "\"in the thunk\""
+(async-let ((q (make-promise (lambda () (make-promise (lambda () 7)))))) q)  ; => 7
+(async-let ((q (make-promise (lambda () (make-promise (lambda () (error "in the inner"))))))) q)  ; => error "\"in the inner\""
 (async-let ((x 1)) (make-promise 1))  ; => error "make-promise thunk must be a function"
 (async-let ((x 1)) (make-promise 'trace-list))  ; => ()
 (async-let ((x 1)) (make-promise 'no-such-fn-xyz))  ; => error "Undefined function: no-such-fn-xyz"
@@ -2178,7 +2182,7 @@ Three names belong to the standalone alone: the editor binds no @code{doc}
 and no @code{loaded-modules}, and its @code{apropos} is another function.
 
 @deffn Function apropos pattern
-Give, as a list of strings in alphabetical order, the names bound in the
+Give, as a list of strings sorted by code unit, the names bound in the
 global environment of the interpreter that contain @var{pattern}: the names
 of the library, of the modules loaded and of the names a program has defined
 (a function, a variable).  The pattern is a text, not a regular expression; the empty
