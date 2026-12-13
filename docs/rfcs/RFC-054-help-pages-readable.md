@@ -1,8 +1,8 @@
 # RFC-054: Help pages a person can read: the mode page, colour and the text
 
-**Status:** Proposed 2026-12-10, with the decisions of the user quoted under "Decisions of the user". Written by the lead at the word of the user. Nothing is implemented. Every design, face name, colour and file path below is a proposal, where a decision does not say it.
+**Status:** Partially implemented. Pieces 1 and 4 landed on main as SPEC-445 and SPEC-448. Pieces 2, 3, 5, 6 and 7 remain open. The 2026-12-10 measurements below describe the baseline at `390ad1c5`. The implementation status was checked against local `origin/main` at `b24657ee` and the issue tracker on 2026-12-13. The main checkout in which this copy was updated is older than that reference.
 
-**Related:** [RFC-052](RFC-052-help-after-helpful.html) (the help after helpful; its section 11 holds the decisions of the user on the help), #423 (the faces on the help page), #426 (the definition that runs), #429 and #430 (the docstrings), #444 (the readers of a documentation; piece 6 establishes its scope), #368 (the levels of the keymaps), [RFC index](index.md)
+**Related:** [RFC-052](https://github.com/mekkamagnus/tmax/blob/b24657ee/docs/rfcs/RFC-052-help-after-helpful.md) (the help after helpful; its section 11 holds the decisions of the user on the help), #423 (the faces on the help page), #426 (the definition that runs), #429 and #430 (the docstrings), #444 (the readers of a documentation; piece 6 establishes its scope), #368 (the levels of the keymaps), [RFC index](index.md)
 
 **Measured on:** `main` `390ad1c5`, in the editor of the user (a `*Help*` buffer, the minor modes Indent, Wiki, WikiC and Ln on) and in a private editor.
 
@@ -25,7 +25,27 @@ The words of 2026-12-10, quoted. The first two are sentences of the user; the ot
 
 Nothing else is a decision of the user. The text under each label (sections 3.1, 3.3, 3.4 and 3.7) says how the lead reads it; that text is a proposal. When the piece of D5 stands is a proposal too (section 5).
 
+## Implementation status and review
+
+The measurements and code citations in sections 1 and 1.8 are a historical baseline. They do not describe the current implementation. The original design and the user's decisions remain below for traceability.
+
+| Piece | Issue | Status at review | Evidence and remaining work |
+|---|---|---|---|
+| 1. Mode page | [#445](https://github.com/mekkamagnus/tmax/issues/445) | Landed, with an open acceptance question | [SPEC-445](https://github.com/mekkamagnus/tmax/blob/b24657ee/docs/specs/SPEC-445-mode-page.md) describes the new page and normal-state resolver. Its recorded help-buffer page had 237 lines. M7's original limit of 80 was not met. |
+| 2. Faces | [#446](https://github.com/mekkamagnus/tmax/issues/446) | Open | Five themeable faces across the listed help pages remain to be verified against M4. |
+| 3. Description text | [#447](https://github.com/mekkamagnus/tmax/issues/447) | Open | Apply and check R1–R5 and the spelling of keys inside descriptions. |
+| 4. Key names and docstrings | [#448](https://github.com/mekkamagnus/tmax/issues/448) | Landed | [SPEC-448](https://github.com/mekkamagnus/tmax/blob/b24657ee/docs/specs/SPEC-448-key-names-and-docstring-reader.md) records the key-name normalization and docstring repair. The general string reader still unescapes twice. |
+| 5. Text at window edges | [#449](https://github.com/mekkamagnus/tmax/issues/449) | Open | Check complete text at each width and after resizing, including variable-value horizontal scrolling. |
+| 6. Other pages | [#450](https://github.com/mekkamagnus/tmax/issues/450) | Open | Check the function page and the documentation readers identified by #444. |
+| 7. Search | [#451](https://github.com/mekkamagnus/tmax/issues/451) | Open | Test filtering and restoration through a real client. |
+
+A closed issue records a landing, not proof that every original measure was satisfied. In particular, SPEC-445 limits the shared resolver to the normal state and records M7 as open. The desired treatment of other states and the choice between a new line limit and hiding a list need a decision before M1 and M7 can be considered fully met. Preserve D7 while that choice remains open.
+
+The intended count is five themeable faces. The existing command-link face is reused in addition to those five. Search behavior must be checked alongside the existing variable-page use of `v` and normal help navigation.
+
 ## 0. Summary
+
+The following assessment describes the 2026-12-10 baseline. See the implementation status above for later work.
 
 The page of `SPC h m` got **3 of 10** for readability and **3 of 10** on the comparison with Emacs `C-h m`, from the lead and from a separate session of `glm-5.4[1m]` that read a capture of the same page. These are judgements that were written down. No capture of Emacs was made.
 
@@ -37,11 +57,11 @@ The page of `SPC h m` got **3 of 10** for readability and **3 of 10** on the com
 
 The design has seven parts: a mode page with one row for each key that acts in the buffer, by mode; five faces on every help page; rules for the text of a description, held by a test and a reader, and the repair of that reader; one spelling for a key; no text lost at the edge of the window; the same on the other pages; a search in a help page.
 
-## 1. What is wrong today
+## 1. Baseline findings at 390ad1c5
 
 ### 1.1 The page of `SPC h m`
 
-The way the page of the mode is composed today is in the ledger (1.8).
+The way the page was composed at the baseline is in section 1.8.
 
 | Record | Measure | Input and rule | Value |
 |---|---|---|---|
@@ -131,7 +151,7 @@ Input: the capture of the page (`private-function.ansi`). Rule: the text of the 
 
 The column of Emacs is a recollection, not an observation: no Emacs was run for this RFC. The column of tmax describes the evidence that is kept.
 
-| Emacs `C-h m` (a recollection) | tmax today (the evidence kept) |
+| Emacs `C-h m` (a recollection) | tmax at the baseline (the evidence kept) |
 |---|---|
 | The major mode and its docstring | yes |
 | Each minor mode that is on, with its docstring | no (B-minors) |
@@ -159,7 +179,7 @@ The proposal keeps the description beside the key and a heading that names the s
 
 Each check of this table is part of the condition of completion of the measure named. Each weakness named in section 1 has a row with an answer in the design and a check that can be read, or an exclusion that is written as one. A reference to a section is not a check. What is proposed is checked against the proposal, not read from a capture of today.
 
-### 1.8 What the code of today establishes
+### 1.8 What the baseline code establishes
 
 Each statement below is about `main` `390ad1c5`, with the lines that establish it. A capture establishes only the pages and the regions that it keeps. The sections of the design describe what is proposed; where they speak of the code of today, they cite this ledger. A statement that something is not there names the path that was read, and does not conclude from the name of a function.
 
@@ -230,7 +250,7 @@ Keys of other modes that do not act here: <their number>   (v shows them)
 
 ### 3.2 One row for each key that acts
 
-The enumeration of today is recorded in section 1.8. The proposal needs the binding a key press reaches in THIS buffer.
+The baseline enumeration is recorded in section 1.8. The proposal needs the binding a key press reaches in THIS buffer.
 
 Section 1.8 records the order of the dispatch of a key in normal mode that was read, with the exception of the prefix. The one function proposed here must give the same answers.
 
@@ -269,11 +289,11 @@ Rules for a description:
 
 **Who corrects the descriptions (D5).** A piece of this RFC corrects the descriptions that break a rule; B-repository records the baseline of the repository for screening.
 
-**The reader of a docstring.** B-backslash records the key that was lost; section 1.8 records the path that reads a backslash. The proposal repairs that path: a backslash that is escaped in the source of a docstring stays in the text of the help. A test loads the docstring of `shell-start` from its source and checks the text of the help that comes out.
+**The reader of a docstring.** B-backslash records the key that was lost; section 1.8 records the path that reads a backslash. SPEC-448 repaired docstring reading so an escaped backslash in a docstring stays in the text of the help. The general string reader remains unchanged. A test loads the docstring of `shell-start` from its source and checks the text of the help that comes out.
 
 ### 3.5 No text lost at the edge of the window
 
-A help page is composed from its whole text with the width of the window that shows it.
+The proposed page is composed from its whole text with the width of the window that shows it. Piece 5 remains open.
 
 - A line of prose breaks before a word. A word longer than the line breaks anywhere.
 - Every heading, key, description and definition stays in the buffer, and the buffer scrolls: the person can read all of it.
@@ -308,7 +328,7 @@ The baselines of this section cite the records of section 1.
 | M4 | The elements with a face on a help page | a capture in HTML | B-style-mode, B-style-function, B-style-primitive | each heading, key, name of a mode and note has its face, on each kind of page |
 | M5 | The words of the page lost at 80, 120 and 200 columns | scrolling captures that cover the whole page at each width | B-page-narrow, B-page-medium, B-page-wide | at each width the captured text, with the gutter and the breaks of the layout taken out, is the text of the page before its layout; every piece that is missing or changed makes the check fail; for the page of a variable in its line of one piece, the complete capture includes what is reached by scrolling to the side |
 | M6 | The names of a key | the text of the page and the names of the key handler | B-key-spellings | one spelling, the one of the key handler |
-| M7 | The lines of the mode page of a help buffer | the text of the page | B-lines | under 80 |
+| M7 | The lines of the mode page of a help buffer | the text of the page | B-lines | under 80 was proposed. SPEC-445 recorded 237 lines and left the target open. A decision is needed before changing this measure or hiding state bindings. |
 | M8 | The search | a test that drives the keys through a real client | none | `/` and a word keep the rows that hold it; a second `/` with no word shows every row; `Escape` leaves the filter and shows every row; the headings stay visible |
 | M9 | The backslash of a key in a docstring | a test | B-backslash | the text of the help keeps the backslash of the key of `shell-start` |
 | M10 | A repeat on the page of a function | the whole text of the page of `help-follow`, the definition shown included | B-function-repeat | the docstring once, under the title; the module once, in the line of the signature |
@@ -319,7 +339,7 @@ Each measure keeps what it reads on a private editor, behind the guard: a captur
 
 ## 5. Pieces
 
-Each piece is a row of a queue: a branch of its own, red tests first, graded to 9.
+The original seven-piece plan follows. For current issue and landing status, see the review table above. The user chose “Codex to 9, then land” for this RFC. SPEC-445 records that its 9 was awarded before subsequent fixes, which were reviewed separately.
 
 1. **The page of `SPC h m`:** the function of 3.2 and the structure of 3.1. M1, M2, M7.
 2. **The faces:** the five faces and their use on every page. M4.
@@ -368,8 +388,10 @@ When a section of the design changes a behaviour that an earlier decision covers
 
 - The default colour of each of the five faces (3.3).
 - The order of a list of keys (3.1).
-- The number of lines of M7.
+- The number of lines of M7 and whether the state bindings remain visible by default. SPEC-445 records 237 lines against the proposed limit of 80.
 - Where piece 3 stands against the pieces of #430 (section 5).
+- How the page and resolver should represent states beyond normal. SPEC-445 records the current normal-state boundary.
+- How to handle the input names and terminal limitations recorded under Open in SPEC-448, including unreachable key names and Shift-Tab.
 
 ## 8. How the measures were read
 
