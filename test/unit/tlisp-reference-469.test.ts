@@ -2,34 +2,46 @@
  * @file tlisp-reference-469.test.ts
  * @description #469: the T-Lisp reference (`docs/tmax/tlisp.texinfo`) is complete and true to the code.
  *
- * WHAT THE ROWS PIN. The reference says of itself that it documents the complete editor API. These rows
- * read the `.texinfo` and the `.info` beside it. A row is written so that the smallest false statement
- * of the manual makes it fail:
+ * WHAT THE ROWS PIN, and what each leaves to the grader. The reference says of itself that it
+ * documents the complete editor API. These rows read the `.texinfo` and the `.info` beside it, and
+ * are written so that the smallest false statement of the manual makes them fail:
  * - Row 1: every name `(apropos "")` gives in the standalone has ONE entry of its kind (Function, or
  *   Macro for a macro). On main b24657ee 38 had none (the list B of #469).
- * - Row 2: the piece is those 38 names: 38, each bound in the standalone, each written once.
- * - Row 3: where each name works is what its entry says, and an entry that speaks of the editor says
- *   what is true there. The four "standalone only" are bound in the standalone and not in the editor.
- *   `apropos` is another function in the editor (its call opens the prompt of the minibuffer, while
- *   the standalone answers an error) and its entry says so. For each of the other 33, both bind a
- *   function, the entry keeps nothing from the editor, and the last checked example of the entry
- *   gives in a fresh editor what it gives in a fresh standalone: the behaviour is compared, not the
- *   text of the implementation.
- * - Row 4: the line of an entry names the arguments the code takes. Two function values carry their
- *   parameters: their lines are compared whole. For every other name the entry holds a call whose
- *   arguments are named as its line names them (`(let ((str "hello") (index 1)) (string-char-at str
- *   index))`): the names must be those of the line, in its order; the call must give what the entry
- *   says; without its last argument it must be an error; with one argument more it must be an error
- *   or give the same answer. A line that ends with `...` (a rest argument) is held by examples of two
- *   different counts instead.
- * - Row 5: EVERY example gives what the entry says, and the name of the entry is CALLED there. A line
- *   of an example is `(form)  ; => TEXT`: the form is evaluated and its value must be what
- *   `valueToString` writes (the printer of the REPL and of `tlisp -e`); `; => error "MESSAGE"` asks
- *   for an ERROR whose message is MESSAGE (a value that prints the same is a failure). A form without
- *   `; =>` is evaluated for what it sets up and must not fail. The end of a form is read with the
- *   reader's rules (a string, a list), so `; =>` inside a string does not cut it. Whether the name is
- *   called is observed: its binding is wrapped for the entry and every call is counted. Each entry
- *   has at least one checked line that calls its own name.
+ * - Row 2: the piece is those 38 names and no others: the digest of the sorted names is the digest
+ *   of the names the standalone had no entry for on main (`GRADE/469/population.ts` makes it from the
+ *   manual of main; the test cannot read main).
+ * - Row 3: where each name works is what its entry says, and what is said of the editor is read:
+ *   the four "standalone only" are bound in the standalone and not in the editor; `apropos` is
+ *   another function in the editor (its call without argument opens the prompt of the minibuffer,
+ *   where the standalone answers an error) and its entry says so in one pinned sentence; no other
+ *   entry speaks of the editor (the sections say that both bind the names). For each of the other
+ *   33, both bind a function, and EVERY line of its examples gives in a fresh editor what it gives in
+ *   a fresh standalone, except the first checked line of the three names that read the history of the
+ *   interpreter, which is nil in a fresh standalone and is what the editor has recorded in a fresh
+ *   editor: there only a call that gives a value is asked. The behaviour is compared, not the text of
+ *   the implementation. An entry that says of the editor something in other words than "standalone
+ *   only", "binds another" and the word "editor" is read by the grader (M-6), not by the row.
+ * - Row 4: the line of an entry agrees with the code. Where the function value carries its
+ *   parameters (two names), they are compared whole and in order. A line that ends with `...` (a
+ *   rest argument) is one of exactly two (`concat`, `error`) and is held by a checked call with no
+ *   argument and one with two or more. Otherwise the entry holds ONE form, `(let ((str "hello")
+ *   (index 1)) (string-char-at str index))` or the same under `async-let`, whose argument names are
+ *   those of the line in the order of the line: that call must give what the entry says (a value,
+ *   except for the three names that need a promise), it must be an error without its last
+ *   argument, and with one literal argument more it must be an error or give the same answer; the
+ *   name must be called in each of the three. For a line without arguments the form is the bare
+ *   call. What stands after that: the roles of the arguments can be exchanged in the line AND the
+ *   example together, and a name can be invented in both; the grader reads the roles against the
+ *   code (M-2).
+ * - Row 5: EVERY example gives what the entry says, in every block of examples. A line is
+ *   `(form)  ; => TEXT`: TEXT is what `valueToString` writes for the value (the printer of the REPL
+ *   and of `tlisp -e`), or `error "MESSAGE"` for an ERROR whose message is MESSAGE (a value that
+ *   prints the same is a failure). A form without `; =>` is evaluated for what it sets up and must
+ *   not fail. Texinfo is undone once, the form is read with its escapes kept, and the escapes of the
+ *   expectation are read once. A checked line that gives a value must CALL the name of the entry
+ *   (observed: its binding is wrapped and every call is counted); a checked line that asks for an
+ *   error must call the name or hold a call of it (the count of arguments of a function written in
+ *   T-Lisp is checked before the function runs). A line that is neither a form nor a comment fails.
  * - Row 6: `tlisp.info` names each function once.
  *
  * The prose of an entry that no example measures is read against the code by the grader (M-7 of the
@@ -41,6 +53,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { createEditorFixture } from "../helpers/editor-fixture.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
@@ -53,8 +66,16 @@ const INFO = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
 
 /** The names the editor does not bind: their entries say "standalone only". */
 const STANDALONE_ONLY = ["doc", "format--aesthetic", "format--decimal", "loaded-modules"];
-/** The name the editor binds to ANOTHER function: its entry says so. */
+/** The name the editor binds to ANOTHER function: its entry says so in one sentence. */
 const ANOTHER_IN_THE_EDITOR = ["apropos"];
+/** That sentence, as the entry holds it (the spaces of its lines are joined before the comparison). */
+const APROPOS_SENTENCE = "In the standalone this is a function; the editor binds another @code{apropos}, a command of no argument that asks for a pattern in the minibuffer.";
+/** The lines of the entries that end with `...`: a rest argument. */
+const REST_ARGUMENTS = ["concat", "error"];
+/** The names whose named call can only give an error in the standalone: no promise can be made to reach them. */
+const ERROR_ONLY_WITNESS = ["promise-value", "promise-then", "promise-resolved-p"];
+/** The names that read the history of the interpreter: its state at the first checked line is the editor's own in an editor. */
+const READS_THE_HISTORY = ["tlisp-last-error", "tlisp-last-error-json", "tlisp-backtrace"];
 
 /** Piece 1: the functions of the standalone that had no entry on main b24657ee, in the order of the issue. */
 const PIECE_1 = [
@@ -64,11 +85,13 @@ const PIECE_1 = [
   "promise-value", "stable-sort", "string-char-at", "string-display-width", "string-printable-p", "string-repeat", "string-toggle-case",
   "tlisp-backtrace", "tlisp-last-error", "tlisp-last-error-json", "trace", "trace-list", "untrace", "vertico-rows-bulk",
 ];
+/** The sha256 of the sorted names of the piece joined by a newline: the names the standalone had no entry for on main b24657ee, as `GRADE/469/population.ts` reads them from the manual of main. */
+const PIECE_1_ON_MAIN = "8e1740a037215b41ea529394580b8e480287ad859a535ed61e59a97e25fca409";
 
 // ---------------------------------------------------------------- the manual
 
 /** One entry of the reference: its line and its block up to `@end deffn`. */
-interface Entry { kind: string; name: string; arguments: string[]; block: string; exampleLines: string[] }
+interface Entry { kind: string; name: string; arguments: string[]; block: string; exampleBlocks: string[][]; exampleLines: string[] }
 
 /** Every entry `@deffn` of the source, in the order of the file. */
 function entriesOf(source: string): Entry[] {
@@ -79,21 +102,21 @@ function entriesOf(source: string): Entry[] {
     if (!match) continue;
     let end = i + 1;
     while (end < lines.length && !lines[end]!.startsWith("@end deffn")) end++;
-    const blockLines = lines.slice(i, end + 1);
-    const exampleLines: string[] = [];
-    let inExample = false;
-    for (const line of blockLines) {
+    const exampleBlocks: string[][] = [];
+    let open: string[] | null = null;
+    for (const line of lines.slice(i, end + 1)) {
       const trimmed = line.trim();
-      if (trimmed === "@example" || trimmed.startsWith("@example ")) inExample = true;
-      else if (trimmed === "@end example") inExample = false;
-      else if (inExample) exampleLines.push(line);
+      if (trimmed === "@example" || trimmed.startsWith("@example ")) open = [];
+      else if (trimmed === "@end example") { if (open) exampleBlocks.push(open); open = null; }
+      else if (open) open.push(line);
     }
     const written = match[3]!.trim();
     out.push({
       kind: match[1]!, name: match[2]!,
       arguments: written === "" ? [] : written.split(/\s+/),
-      block: blockLines.join("\n"),
-      exampleLines,
+      block: lines.slice(i, end + 1).join("\n"),
+      exampleBlocks,
+      exampleLines: exampleBlocks.flat(),
     });
   }
   return out;
@@ -107,12 +130,15 @@ const entryNamed = (name: string): Entry[] => ENTRIES.filter((entry) => entry.na
 type Parsed = { form: string; checked: false } | { form: string; checked: true; error: boolean; text: string } | { malformed: string };
 type Checked = Extract<Parsed, { checked: true }>;
 
-/** The text a line writes, as the interpreter reads it: a brace and an at sign as texinfo writes them, `\n` and `\"`, in one pass each. */
-const decoded = (text: string): string => text.replace(/@([{}@])/g, "$1").replace(/\\(["n])/g, (_m, c: string) => (c === "n" ? "\n" : '"'));
+/** What texinfo writes for a brace and for an at sign, undone once. */
+const texinfo = (text: string): string => text.replace(/@([{}@])/g, "$1");
+/** The two escapes of the manual in an expected text, read once: `\n` is a newline and `\"` a quote. */
+const manualEscapes = (text: string): string => text.replace(/\\(["n])/g, (_m, c: string) => (c === "n" ? "\n" : '"'));
 
 /**
- * Where the first form of TEXT ends, by the reader's own rules: a string ends at a quote that is not
- * escaped and a list at its parenthesis. What follows the form cannot move that end.
+ * Where the first form of TEXT ends, by the reader's rules: a string ends at a quote that is not
+ * escaped and a list at its parenthesis; a semicolon outside a string begins a comment, so a form
+ * that is not closed before it does not close on the line. What follows the form cannot move its end.
  */
 function endOfForm(text: string): number {
   let depth = 0;
@@ -121,6 +147,7 @@ function endOfForm(text: string): number {
     const c = text[i]!;
     if (inString) { if (c === "\\") i++; else if (c === '"') inString = false; continue; }
     if (c === '"') inString = true;
+    else if (c === ";") return -1;
     else if (c === "(") depth++;
     else if (c === ")") { depth--; if (depth === 0) return i + 1; }
   }
@@ -129,16 +156,16 @@ function endOfForm(text: string): number {
 
 /** Read one line between `@example` and `@end example`: null for a line that is blank or a comment. */
 function parseExampleLine(line: string): Parsed | null {
-  const text = decoded(line).trim();
+  const text = texinfo(line).trim();
   if (text === "" || text.startsWith(";;")) return null;
   if (!text.startsWith("(")) return { malformed: "a line of an example that is not a form" };
   const end = endOfForm(text);
-  if (end < 0) return { malformed: "a form that does not close" };
+  if (end < 0) return { malformed: "a form that does not close on its line, or a comment inside it" };
   const form = text.slice(0, end);
   const rest = text.slice(end).trim();
   if (rest === "") return { form, checked: false };
   if (rest.startsWith("; => ")) {
-    const expected = rest.slice(5);
+    const expected = manualEscapes(rest.slice(5));
     const message = expected.match(/^error "(.*)"$/s);
     if (expected.startsWith("error")) return message ? { form, checked: true, error: true, text: message[1]! } : { malformed: `an error is asked for without its message between quotes: ${expected}` };
     if (expected.startsWith('"') && !expected.endsWith('"')) return { malformed: `a string is asked for without its closing quote: ${expected}` };
@@ -155,16 +182,20 @@ const isChecked = (parsed: Parsed): parsed is Checked => "checked" in parsed && 
 type Node = string | Node[];
 const isList = (node: Node | undefined): node is Node[] => Array.isArray(node);
 
-/** Read one form into a nested array: an atom is its text, a string its text between its quotes. */
+/**
+ * Read one closed form into a nested array: an atom is its text, a string its text between its
+ * quotes, a quoted form the list `(quote form)`. A semicolon ends what is read.
+ */
 function readNode(text: string): Node {
   let at = 0;
   const read = (): Node => {
     while (at < text.length && /\s/.test(text[at]!)) at++;
+    if (at >= text.length || text[at] === ")" || text[at] === ";") return "";
     if (text[at] === "'") { at++; return ["quote", read()]; }
     if (text[at] === "(") {
       at++;
       const items: Node[] = [];
-      while (at < text.length && text[at] !== ")") items.push(read());
+      while (at < text.length && text[at] !== ")" && text[at] !== ";") items.push(read());
       at++;
       return items;
     }
@@ -180,13 +211,13 @@ function readNode(text: string): Node {
   };
   return read();
 }
-const printNode = (node: Node): string => (isList(node) ? (node[0] === "quote" ? `'${printNode(node[1]!)}` : `(${node.map(printNode).join(" ")})`) : node);
+const printNode = (node: Node | undefined): string => (isList(node) ? (node[0] === "quote" ? `'${printNode(node[1])}` : `(${node.map(printNode).join(" ")})`) : node ?? "");
 const escaped = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isSymbol = (node: Node | undefined): node is string => typeof node === "string" && /^[a-z][a-zA-Z0-9!?*<>=+\/-]*$/.test(node);
 
-/** The first list in NODE whose head is NAME, with the lists that hold it, the innermost first. */
+/** The first list in NODE that is evaluated and whose head is NAME, with the lists that hold it, the innermost first. Quoted data is not evaluated: it is not searched. */
 function callOf(node: Node | undefined, name: string, holders: Node[][] = []): { call: Node[]; holders: Node[][] } | null {
-  if (!isList(node)) return null;
+  if (!isList(node) || node[0] === "quote") return null;
   if (node[0] === name) return { call: node, holders };
   for (const item of node) {
     const found = callOf(item, name, [node, ...holders]);
@@ -194,21 +225,31 @@ function callOf(node: Node | undefined, name: string, holders: Node[][] = []): {
   }
   return null;
 }
-const insideAsyncLet = (holders: Node[][]): boolean => holders.some((holder) => holder[0] === "async-let");
+/** The number of arguments of the first call of NAME a form holds, by its text. */
+const argumentsOfFirstCall = (form: string, name: string): number | undefined => { const found = callOf(readNode(form), name); return found ? found.call.length - 1 : undefined; };
+const sameNodes = (a: Node | undefined, b: Node | undefined): boolean => isList(a) && isList(b) ? a.length === b.length && a.every((item, k) => sameNodes(item, b[k])) : a === b;
 
-/** What the `let` (or `async-let`) lists around a call bind: the name of a parameter and the form it is bound to. */
-function bindingsAround(holders: Node[][]): Map<string, Node> {
-  const bindings = new Map<string, Node>();
-  for (const holder of holders) {
-    if (holder[0] !== "let" && holder[0] !== "async-let") continue;
-    const list = holder[1];
-    if (!isList(list)) continue;
-    for (const item of list) {
-      if (!isList(item) || !isSymbol(item[0])) continue;
-      bindings.set(item[0], item[1] ?? "");
-    }
+/** The one form an entry holds for the line of its arguments: `(let ((p v) ...) (name p ...))`, or the bare `(name)`. */
+interface Witness { parsed: Checked; async: boolean; values: string[] }
+function witnessOf(entry: Entry, checked: Checked[]): Witness | undefined {
+  const name = entry.name;
+  if (entry.arguments.length === 0) {
+    const bare = checked.find(({ form }) => sameNodes(readNode(form), [name]));
+    return bare ? { parsed: bare, async: false, values: [] } : undefined;
   }
-  return bindings;
+  for (const parsed of checked) {
+    const top = readNode(parsed.form);
+    if (!isList(top) || (top[0] !== "let" && top[0] !== "async-let") || top.length !== 3) continue;
+    const bindings = top[1];
+    const call = top[2];
+    if (!isList(bindings) || !isList(call) || call[0] !== name || !sameNodes(call.slice(1), entry.arguments)) continue;
+    const pairs = bindings.map((binding) => (isList(binding) && binding.length === 2 && isSymbol(binding[0]) ? binding : null));
+    if (pairs.some((pair) => pair === null)) continue;
+    const words = (pairs as Node[][]).map(([word]) => word as string);
+    if (new Set(words).size !== words.length || !sameNodes(words, entry.arguments)) continue;
+    return { parsed, async: top[0] === "async-let", values: (pairs as Node[][]).map(([, value]) => printNode(value)) };
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------- the interpreters
@@ -229,7 +270,7 @@ async function freshEditor(): Promise<{ interpreter: Interpreter; dispose(): Pro
   return { interpreter: fixture.editor.getInterpreter() as unknown as Interpreter, dispose: async () => { await fixture.dispose(); } };
 }
 
-/** Evaluate a form where it runs: under the evaluator that awaits when it holds an `async-let`, else as the REPL runs it. */
+/** Evaluate a form where it runs: under the evaluator that awaits when it holds an `async-let` that is evaluated, else as the REPL runs it. */
 async function evaluate(interpreter: Interpreter, form: string): Promise<Outcome> {
   const result = (callOf(readNode(form), "async-let") ? await interpreter.executeAsync!(form) : interpreter.execute(form)) as { _tag: string; right?: TLispValue; left?: { message: string } };
   return result._tag === "Right" ? { isLeft: false, text: valueToString(result.right!) } : { isLeft: true, text: result.left!.message };
@@ -253,7 +294,7 @@ function observe(interpreter: Interpreter, name: string): () => number {
 
 interface LineRun { line: string; checked: boolean; invoked: boolean; failures: string[]; outcome?: Outcome }
 
-/** Run the lines of the examples of an entry, in order, in the one interpreter given. */
+/** Run the lines of the examples of an entry, in order, in the one interpreter given: the examples are compared with what the code gives. */
 async function runEntry(interpreter: Interpreter, entry: Entry): Promise<LineRun[]> {
   const calls = observe(interpreter, entry.name);
   const runs: LineRun[] = [];
@@ -266,14 +307,18 @@ async function runEntry(interpreter: Interpreter, entry: Entry): Promise<LineRun
     const invoked = calls() > before;
     const failures: string[] = [];
     if (parsed.checked) {
-      const wrong = parsed.error ? (!outcome.isLeft || outcome.text !== decoded(parsed.text)) : (outcome.isLeft || outcome.text !== decoded(parsed.text));
+      const wrong = parsed.error ? (!outcome.isLeft || outcome.text !== parsed.text) : (outcome.isLeft || outcome.text !== parsed.text);
       if (wrong) failures.push(`the code gives ${outcome.isLeft ? `the error ${JSON.stringify(outcome.text)}` : JSON.stringify(outcome.text)}`);
+      // a line that gives a value calls the name; a line that asks for an error calls it or holds a call of it
+      if (!invoked && (!parsed.error || !callOf(readNode(parsed.form), entry.name))) failures.push("the name of the entry is not called");
     } else if (outcome.isLeft) failures.push(`a form of the example fails: ${JSON.stringify(outcome.text)}`);
     runs.push({ line: raw.trim(), checked: parsed.checked, invoked, failures, outcome });
   }
   return runs;
 }
-const lastChecked = (runs: LineRun[]): LineRun | undefined => runs.filter((run) => run.checked).pop();
+const firstCheckedOf = (runs: LineRun[]): number => runs.findIndex((run) => run.checked);
+const countOfEditor = (block: string): number => (block.match(/\beditor\b/gi) ?? []).length;
+const oneLine = (block: string): string => block.replace(/\s+/g, " ");
 
 // ---------------------------------------------------------------- the rows
 
@@ -288,15 +333,18 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     expect(names.length, "the names the standalone binds on this head").toBe(164);
   });
 
-  test("the piece is the 38 functions of the standalone that had no entry", () => {
+  test("the piece is the 38 functions of the standalone that had no entry on main", () => {
     const interpreter = standalone();
     const names = new Set(((interpreter.execute('(apropos "")') as { right: { value: { value: string }[] } }).right.value.map(({ value }) => value)));
     expect(PIECE_1.filter((name) => !names.has(name)), "a name of the piece that the standalone does not bind").toEqual([]);
     expect(new Set(PIECE_1).size, "a name written twice in the piece").toBe(PIECE_1.length);
-    expect(PIECE_1.length, "the piece is the list B of the issue").toBe(38);
-    expect(STANDALONE_ONLY.length, "the names whose entries say standalone only").toBe(4);
+    // the identity of the piece, not only its size: another name of the standalone in the place of one of the 38 fails
+    expect({ names: PIECE_1.length, digest: createHash("sha256").update([...PIECE_1].sort().join("\n")).digest("hex") }, "the names of the piece against those of main b24657ee").toEqual({ names: 38, digest: PIECE_1_ON_MAIN });
+    expect(new Set(STANDALONE_ONLY).size, "the names whose entries say standalone only").toBe(4);
     expect(ANOTHER_IN_THE_EDITOR, "the name the editor binds to another function").toEqual(["apropos"]);
-    expect([...STANDALONE_ONLY, ...ANOTHER_IN_THE_EDITOR].filter((name) => !PIECE_1.includes(name)), "an exception that is not a name of the piece").toEqual([]);
+    expect([...STANDALONE_ONLY, ...ANOTHER_IN_THE_EDITOR, ...REST_ARGUMENTS, ...ERROR_ONLY_WITNESS, ...READS_THE_HISTORY].filter((name) => !PIECE_1.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
+    expect(PIECE_1.filter((name) => entryNamed(name)[0]?.arguments.some((word) => word.endsWith("..."))), "the names whose line ends with ...").toEqual(REST_ARGUMENTS);
+    for (const name of REST_ARGUMENTS) expect(entryNamed(name)[0]?.arguments, `${name}: the words of its line`).toEqual(["args..."]);
   });
 
   test("where each name works is what its entry says", async () => {
@@ -312,16 +360,16 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
         if (!entry?.block.includes("standalone only")) failures.push(`${name}: the entry does not say "standalone only"`);
       }
       const apropos = entryNamed("apropos")[0];
-      for (const words of ["another @code{apropos}", "no argument", "minibuffer"]) {
-        if (!apropos?.block.includes(words)) failures.push(`apropos: the entry does not say "${words}"`);
-      }
+      const said = apropos ? oneLine(apropos.block) : "";
+      if (!said.includes(APROPOS_SENTENCE)) failures.push("apropos: the entry does not hold the sentence that says the editor binds another apropos");
       if (apropos?.block.includes("standalone only")) failures.push('apropos: the entry says "standalone only", and the editor binds another apropos');
+      if (countOfEditor(apropos?.block ?? "") !== countOfEditor(APROPOS_SENTENCE)) failures.push("apropos: the entry speaks of the editor in more than that sentence");
       if (!isFunction(alone, "apropos")) failures.push("apropos: the standalone does not bind it to a function");
       if (isFunction(first.interpreter, "apropos")) failures.push("apropos: the global environment of the editor holds a function under that name");
       const inTheStandalone = await evaluate(alone, "(apropos)");
       if (!inTheStandalone.isLeft || inTheStandalone.text !== "apropos requires exactly 1 string argument") failures.push(`apropos: in the standalone a call without argument gives ${JSON.stringify(inTheStandalone.text)}`);
       const inTheEditor = await first.interpreter.executeAsync!("(apropos)") as { _tag: string; right?: TLispValue };
-      if (inTheEditor._tag !== "Right" || !valueToString(inTheEditor.right!).includes('"prompt" "Apropos (regex): "')) failures.push(`apropos: in the editor a call without argument does not open the prompt of the minibuffer`);
+      if (inTheEditor._tag !== "Right" || !valueToString(inTheEditor.right!).includes('"prompt" "Apropos (regex): "')) failures.push("apropos: in the editor a call without argument does not open the prompt of the minibuffer");
     } finally {
       await first.dispose();
     }
@@ -330,19 +378,36 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     for (const name of shared) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
-      if (entry.block.includes("standalone only") || entry.block.includes("binds another")) failures.push(`${name}: the entry keeps the name from the editor, which binds it`);
-      // the behaviour is compared, not the text of the implementation: the last checked example of the entry, after
-      // the lines before it, in a fresh standalone and in a fresh editor
-      const here = lastChecked(await runEntry(standalone(), entry));
+      // where the name works is said by the sections: the entry itself does not speak of the editor, under no wording
+      if (countOfEditor(entry.block) !== 0 || entry.block.includes("standalone only")) failures.push(`${name}: the entry speaks of where the name works, and the standalone and the editor bind it alike`);
+      // the behaviour is compared, not the text of the implementation: every line of the examples, in order, after the same
+      // lines before it, in a fresh standalone and in a fresh editor
+      const here = await runEntry(standalone(), entry);
       const editor = await freshEditor();
-      let there: LineRun | undefined;
-      try { if (!isFunction(editor.interpreter, name)) failures.push(`${name}: the editor does not bind it to a function`); there = lastChecked(await runEntry(editor.interpreter, entry)); } finally { await editor.dispose(); }
-      if (here?.outcome?.isLeft !== there?.outcome?.isLeft || here?.outcome?.text !== there?.outcome?.text) failures.push(`${name}: its last example gives ${JSON.stringify(here?.outcome)} in the standalone and ${JSON.stringify(there?.outcome)} in the editor`);
+      let there: LineRun[] = [];
+      try { if (!isFunction(editor.interpreter, name)) failures.push(`${name}: the editor does not bind it to a function`); there = await runEntry(editor.interpreter, entry); } finally { await editor.dispose(); }
+      const untouched = READS_THE_HISTORY.includes(name) ? firstCheckedOf(here) : -1;
+      here.forEach((mine, at) => {
+        const its = there[at];
+        if (!mine.checked || !its?.checked) { if (mine.failures.length || its?.failures.length) failures.push(`${name}: ${mine.line}  ; a line of the example fails to set up (${mine.failures.join("; ")} ${its?.failures.join("; ")})`); return; }
+        if (!mine.invoked || !its.invoked) failures.push(`${name}: ${mine.line}  ; the name is not called (${mine.invoked ? "it is in the standalone" : "not in the standalone"}; ${its.invoked ? "it is in the editor" : "not in the editor"})`);
+        if (at === untouched) {
+          // the state of the interpreter at its first checked line is the editor's own: only a call that gives a value is asked there
+          if (its.failures.length !== 0 && its.outcome?.isLeft) failures.push(`${name}: ${mine.line}  ; in the editor the call gives an error: ${JSON.stringify(its.outcome?.text)}`);
+          return;
+        }
+        if (mine.failures.length || its.failures.length) { failures.push(`${name}: ${mine.line}  ; ${[...mine.failures, ...its.failures].join("; ")}`); return; }
+        if (mine.outcome?.isLeft !== its.outcome?.isLeft || mine.outcome?.text !== its.outcome?.text) failures.push(`${name}: ${mine.line}  ; gives ${JSON.stringify(mine.outcome?.text)} in the standalone and ${JSON.stringify(its.outcome?.text)} in the editor`);
+      });
+      if (READS_THE_HISTORY.includes(name)) {
+        const bare = here[untouched]?.line ?? "";
+        if (!/^\(\S+\)\s*; => nil$/.test(texinfo(bare).trim())) failures.push(`${name}: the first checked line of an entry that reads the history is the bare call, which gives nil in a fresh standalone (${bare})`);
+      }
     }
     expect(failures).toEqual([]);
   }, 240_000);
 
-  test("the words after the name on the line of an entry are the arguments the code takes", async () => {
+  test("the line of an entry agrees with the parameters of its function or with a call of its entry", async () => {
     const failures: string[] = [];
     // the function values that carry their parameters: their lines are compared whole, in order
     const withParameters = PIECE_1.filter((name) => (standalone().globalEnv.lookup(name) as { parameters?: string[] } | undefined)?.parameters !== undefined);
@@ -353,50 +418,48 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     for (const name of PIECE_1.filter((piece) => !withParameters.includes(piece))) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
-      const probe = standalone();
       const checked = entry.exampleLines.map(parseExampleLine).filter(isParsed).filter(isChecked);
-      if (entry.arguments[entry.arguments.length - 1]?.endsWith("...")) {
-        // a rest argument: the examples call the name with two counts of arguments at least
-        const counts = new Set(checked.map(({ form }) => callOf(readNode(form), name)?.call.length));
-        if (counts.has(undefined) || counts.size < 2) failures.push(`${name}: its line ends with ... and its examples call it with ${[...counts].join(", ") || "no"} argument(s)`);
+      if (REST_ARGUMENTS.includes(name)) {
+        // a rest argument: a checked line calls the name with no argument, and another with two or more, each giving what the entry says
+        const probe = standalone();
+        const counts = new Set((await runEntry(probe, entry)).filter((run) => run.checked && run.invoked && run.failures.length === 0).map((run) => argumentsOfFirstCall(texinfo(run.line).split(";")[0]!.trim(), name)));
+        if (!counts.has(0) || ![...counts].some((count) => count !== undefined && count >= 2)) failures.push(`${name}: its line ends with ... and its checked lines call it with ${[...counts].join(", ") || "no"} argument(s)`);
         continue;
       }
       const count = entry.arguments.length;
-      // the first checked line that calls the name with `count` arguments, each a symbol
-      // the first checked line that calls the name with `count` arguments, each a symbol that a `let` around the call binds
-      const namedCall = (form: string): { parsed: Checked; found: NonNullable<ReturnType<typeof callOf>>; values: Node[] } | undefined =>
-        checked.map((parsed) => ({ parsed, found: callOf(readNode(parsed.form), name) })).flatMap(({ parsed, found }) => {
-          if (!found || found.call.length !== count + 1 || !found.call.slice(1).every(isSymbol)) return [];
-          const bindings = bindingsAround(found.holders);
-          return found.call.slice(1).every((symbol) => bindings.has(symbol as string)) ? [{ parsed, found, values: found.call.slice(1).map((symbol) => bindings.get(symbol as string)!) }] : [];
-        })[0];
-      const named = namedCall(entry.name);
-      if (!named) { failures.push(`${name}: no example calls it with ${count} argument(s), each a name its line names, bound by a let of the example (${entry.arguments.join(" ") || "none"})`); continue; }
-      const { values } = named;
-      // the names of the arguments of the call are those of the line, in the order of the line
-      expect({ name, onTheLine: entry.arguments, inTheCall: named.found.call.slice(1) }, `${name}: the arguments of the call named as the line`).toEqual({ name, onTheLine: entry.arguments, inTheCall: entry.arguments });
-      const call = `(${[name, ...values.map((node) => printNode(node!))].join(" ")})`;
+      const witness = witnessOf(entry, checked);
+      if (!witness) { failures.push(`${name}: no checked line is the one form of its line (${count === 0 ? `(${name})` : `(let ((${entry.arguments.map((word) => `(${word} ...)`).join(" ")})) (${name} ${entry.arguments.join(" ")}))`})`); continue; }
+      const probe = standalone();
+      const calls = observe(probe, name);
       // the call runs under the evaluator its example runs under
-      const run = (form: string): Promise<Outcome> => (insideAsyncLet(named.found!.holders) ? evaluate(probe, `(async-let ((probe-tlisp-469 1)) ${form})`) : evaluate(probe, form));
+      const run = async (form: string): Promise<Outcome & { invoked: boolean }> => {
+        const before = calls();
+        const outcome = await (witness.async ? evaluate(probe, `(async-let ((probe-tlisp-469 1)) ${form})`) : evaluate(probe, form));
+        return { ...outcome, invoked: calls() > before };
+      };
+      const call = `(${[name, ...witness.values].join(" ")})`;
       const original = await run(call);
-      if (original.isLeft !== named.parsed.error || original.text !== decoded(named.parsed.text)) failures.push(`${name}: the call ${call} gives ${JSON.stringify(original.text)} and the entry says ${JSON.stringify(named.parsed.text)}`);
+      if (!original.invoked) failures.push(`${name}: the call ${call} does not reach the function`);
+      if (original.isLeft !== witness.parsed.error || original.text !== witness.parsed.text) failures.push(`${name}: the call ${call} gives ${JSON.stringify(original.text)} and the entry says ${JSON.stringify(witness.parsed.text)}`);
+      if (original.isLeft && !ERROR_ONLY_WITNESS.includes(name)) failures.push(`${name}: the call named as its line gives an error, so the line rests on nothing the standalone can run (${call})`);
       if (count > 0) {
-        const fewer = await run(`(${[name, ...values.slice(0, -1).map((node) => printNode(node!))].join(" ")})`);
-        if (!fewer.isLeft) failures.push(`${name}: without its last argument it gives ${JSON.stringify(fewer.text)}, and its line names ${count} arguments`);
+        const fewer = await run(`(${[name, ...witness.values.slice(0, -1)].join(" ")})`);
+        if (!fewer.invoked || !fewer.isLeft) failures.push(`${name}: without its last argument it gives ${JSON.stringify(fewer.text)} (${fewer.invoked ? "the function was called" : "the function was not reached"}), and its line names ${count} arguments`);
       }
-      const more = await run(`${call.slice(0, -1)} probe-tlisp-469)`);
-      if (!more.isLeft && more.text !== original.text) failures.push(`${name}: with one argument more it gives ${JSON.stringify(more.text)}, neither an error nor what the call gives`);
+      const more = await run(`${call.slice(0, -1)} 1)`);
+      if (!more.invoked) failures.push(`${name}: with one argument more the function is not reached: ${JSON.stringify(more.text)}`);
+      else if (!more.isLeft && (original.isLeft || more.text !== original.text)) failures.push(`${name}: with one argument more it gives ${JSON.stringify(more.text)}, neither an error nor what the call gives`);
     }
     expect(failures).toEqual([]);
   });
 
-  test("every example of an entry gives what the entry says, and calls the name of the entry", async () => {
+  test("every example gives what the entry says, and calls the name of the entry", async () => {
     const failures: string[] = [];
     for (const name of PIECE_1) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
+      if (entry.exampleBlocks.some((block) => block.map(parseExampleLine).filter(isParsed).every((parsed) => !isChecked(parsed)))) failures.push(`${name}: a block of examples with no checked line`);
       const runs = await runEntry(standalone(), entry);
-      if (!runs.some((run) => run.checked && run.invoked)) failures.push(`${name}: no checked line calls the name (${runs.filter((run) => run.checked).length} checked lines)`);
       for (const run of runs) failures.push(...run.failures.map((failure) => `${name}: ${run.line}  ; ${failure}`));
     }
     expect(failures).toEqual([]);

@@ -641,13 +641,23 @@ The first name of @code{sort}, kept beside it: the same function.  Give a
 new list with the elements of @var{list} in the order @var{predicate} puts
 them; @var{list} itself is unchanged.  Any other count of arguments, or a
 second argument that is not a list, is the error @samp{sort requires a
-predicate and list}.  The first error of @var{predicate} ends the sort and
-is the error of the call.
+predicate and list}.
+
+When two elements must be compared, @var{predicate} is called with them.
+It is a function, or a symbol or a string that names one among the global
+bindings: a name that is bound to no function is the error
+@samp{Undefined function: NAME}; a value that is not callable is the error
+@samp{Value is not callable}.  The first error ends the sort and is the
+error of the call.  An empty list, or a list of one element, needs no
+comparison.
 @example
 (stable-sort '< '(3 1 2))                   ; => (1 2 3)
 (let ((l (list 3 1 2))) (stable-sort '< l) l) ; => (3 1 2)
 (let ((predicate '<) (list '(3 1 2))) (stable-sort predicate list))  ; => (1 2 3)
 (stable-sort (lambda (a b) (error "bad order")) '(2 1))  ; => error "\"bad order\""
+(stable-sort 1 '(2 1))                      ; => error "Value is not callable"
+(stable-sort 'no-such-fn '(2 1))            ; => error "Undefined function: no-such-fn"
+(stable-sort 'no-such-fn '(1))              ; => (1)
 (stable-sort '< "x")                        ; => error "sort requires a predicate and list"
 @end example
 @end deffn
@@ -914,8 +924,8 @@ are not a string and a number, or another count of arguments, are the error
 @end deffn
 
 @deffn Function string-display-width str
-Give the width @var{str} takes in a terminal, in cells, as the renderer of
-the editor counts it: a character of a wide script and an emoji count 2.
+Give the width @var{str} takes in a terminal, in cells, as the renderer
+counts it: a character of a wide script and an emoji count 2.
 An argument that is not exactly one string is the error
 @samp{string-display-width requires a string}.
 @example
@@ -1156,6 +1166,7 @@ the message is @samp{error}.
 (condition-case e (error "100%%" 1) (error (m) m))    ; => "100%"
 (condition-case e (error "%s" '(1 2)) (error (m) m))  ; => "[object Object],[object Object]"
 (condition-case e (error "a" 1 'b) (error (m) m))     ; => "\"a\" 1 b"
+(error "a" 1 'b)                                     ; => error "\"a\" 1 b"
 (error "boom")                                       ; => error "\"boom\""
 (error)                                              ; => error "error"
 @end example
@@ -1284,7 +1295,7 @@ are errors too.
 @example
 (let ((m (hashmap "a" 1))) (keymap-mutable-set! m "b" 2))         ; => @{"a" 1 "b" 2@}
 (let ((m (hashmap "a" 1))) (keymap-mutable-set! m "b" 2) (hashmap-get m "b")) ; => 2
-(let ((m (hashmap "a" 1))) (hashmap-set m "b" 2) (hashmap-get m "b"))        ; => nil
+(let ((m (hashmap "a" 1))) (hashmap-set m "b" 2) (keymap-mutable-set! m "c" 3) (list (hashmap-get m "b") (hashmap-get m "c")))  ; => (nil 3)
 (keymap-mutable-set! (hashmap) "k")                          ; => error "keymap-mutable-set! requires exactly 3 arguments: hashmap, key, value"
 (keymap-mutable-set! 1 "k" 2)                                ; => error "keymap-mutable-set! first argument must be a hashmap"
 (keymap-mutable-set! (hashmap) 1 2)                          ; => error "keymap-mutable-set! second argument must be a string key"
@@ -1694,32 +1705,47 @@ row is drawn with the matched parts in another face.  Four names do that
 work in one call each.  They are built for the editor and stand in its
 library, which the standalone shares: both bind them.  A candidate is a
 hashmap whose entry @code{value} is the name the command receives; it can
-hold @code{display}, the text shown in place of the value, and
-@code{annotation}, a text drawn after it.
+hold @code{display}, the text shown in place of the value,
+@code{annotation}, a text drawn after it, and @code{metadata}, a hashmap
+the annotation of a candidate is made from.
 
 @deffn Function marginalia-annotate-builtin-candidates category candidates level
 Give a list with one hashmap for each candidate of @var{candidates}.  A
 candidate that is a hashmap keeps its entries, except @code{annotation},
-and receives a new @code{annotation}: what the annotator built into the
-editor gives for @var{category} at @var{level}.  A candidate that is not a
-hashmap gives a hashmap with the entry @code{annotation} alone.  The
-categories are @code{buffer}, @code{command} and @code{file}, with the
-levels 0, 1 and 2; for any other category the value is @code{nil}.  Any
-other count of arguments, or arguments that are not a string, a list and a
-number, are the error
+and receives a new @code{annotation}.  A candidate that is not a hashmap
+gives a hashmap with the entry @code{annotation} alone.
+
+The annotation is made for @var{category} from the @code{metadata} hashmap
+of the candidate (a field that is missing, or @code{nil}, reads as empty),
+and it begins with two spaces.  For @code{buffer}: @code{*} when
+@code{current} is true and @code{+} when @code{modified} is true; at level
+0 then @code{major-mode}, @code{characters} and @code{chars}, and
+@code{filename} when it is there; at level 1 then @code{major-mode}; at
+any other level the two marks alone.  For @code{command}: at level 2 or
+more nothing after the two spaces; at level 1 the first of
+@code{bindings}, between brackets; at level 0 the same, then
+@code{documentation}.  For @code{file}, at every level: @code{dir} when
+@code{is-dir} is true, else @code{size} and @code{bytes}.  For any other
+category the value is @code{nil}.  Any other count of arguments, or
+arguments that are not a string, a list and a number, are the error
 @samp{marginalia-annotate-builtin-candidates requires a category string, a
 candidate list, and a level number}.
 @example
 (marginalia-annotate-builtin-candidates "other" (list "a") 0)  ; => nil
-(let ((category "other") (candidates (list "a")) (level 0)) (marginalia-annotate-builtin-candidates category candidates level))  ; => nil
+(let ((category "file") (candidates (list (hashmap "metadata" (hashmap "size" 12)))) (level 7)) (marginalia-annotate-builtin-candidates category candidates level))  ; => (@{"metadata" @{"size" 12@} "annotation" "  12 bytes"@})
+(marginalia-annotate-builtin-candidates "file" (list (hashmap "value" "src" "metadata" (hashmap "is-dir" t))) 0)  ; => (@{"value" "src" "metadata" @{"is-dir" t@} "annotation" "  dir"@})
+(marginalia-annotate-builtin-candidates "file" (list "a") 0)  ; => (@{"annotation" "   bytes"@})
+(hashmap-get (car (marginalia-annotate-builtin-candidates "command" (list (hashmap "value" "save-buffer" "metadata" (hashmap "bindings" (list "C-x C-s") "documentation" "Save the buffer"))) 1)) "annotation")  ; => "  [C-x C-s] "
+(hashmap-get (car (marginalia-annotate-builtin-candidates "buffer" (list (hashmap "value" "a.txt" "metadata" (hashmap "current" t "modified" t "major-mode" "text" "characters" 3 "filename" "a.txt"))) 0)) "annotation")  ; => "  *+  text  3 chars  a.txt"
 (marginalia-annotate-builtin-candidates "buffer" "a" 0)  ; => error "marginalia-annotate-builtin-candidates requires a category string, a candidate list, and a level number"
 @end example
 @end deffn
 
 @deffn Function minibuffer-exact-index-bulk input candidates
 Give the place, counted from 0, of the first candidate of
-@var{candidates} whose @code{value} is exactly @var{input}; @code{-1} when
-there is none.  A candidate that is not a hashmap is passed over.  Any
+@var{candidates} whose @code{value} is a string equal to @var{input};
+@code{-1} when there is none.  A candidate that is not a hashmap, or whose
+@code{value} is not a string, is passed over.  Any
 other count of arguments, or arguments that are not a string and a list,
 are the error
 @samp{minibuffer-exact-index-bulk requires an input string and a candidate
@@ -1729,48 +1755,68 @@ list}.
 (minibuffer-exact-index-bulk "zz" (list (hashmap "value" "a")))  ; => -1
 (let ((input "b") (candidates (list (hashmap "value" "a") (hashmap "value" "b")))) (minibuffer-exact-index-bulk input candidates))  ; => 1
 (minibuffer-exact-index-bulk "b" (list "a" "b"))  ; => -1
+(minibuffer-exact-index-bulk "" (list (hashmap "value" "a")))  ; => -1
 (minibuffer-exact-index-bulk "b" "ab")  ; => error "minibuffer-exact-index-bulk requires an input string and a candidate list"
 @end example
 @end deffn
 
 @deffn Function orderless-filter-candidates input candidates
-Give the candidates of @var{candidates} whose @code{display} matches every
-word of @var{input}, each with its two entries @code{spans} and
-@code{annotation-spans} written anew: the places of the matched parts of
-@code{display}, and those of @code{annotation}.  A place is a pair, the
-start and the end of a part, counted from 0.  A word is read as a regular
-expression, without regard to case unless it has an upper-case letter; a
-first character among @code{= ^ ~ , !} and @code{&} changes that (an exact
-text, the start of the text, the letters in order, the first letters, the
-candidates without it, and a match in the annotation).  Any other count of
-arguments, or arguments that are not a string and a list, are the error
-@samp{orderless-filter-candidates requires an input string and a candidate
-list}.
+Give, in their order, the candidates of @var{candidates} whose
+@code{display} matches every word of @var{input}.  Each keeps its entries,
+except @code{spans} and @code{annotation-spans}, which are written anew:
+@code{spans} holds the places of the matched parts of @code{display}, and
+@code{annotation-spans} those of @code{annotation}.  A place is a pair,
+the start and the end of a part, counted from 0; the end is not in the
+part.  @var{input} is cut at its spaces and its empty words are left out;
+every word must match.  For this filtering a candidate that is not a
+hashmap has no field, and a @code{display} or an @code{annotation} that is
+missing or is not a string reads as the empty string: a candidate that has
+a @code{value} alone has nothing to match.
+
+A word is matched in the display, without regard to case unless it has an
+upper-case letter.  A first character among @code{= ^ ~ , !} and
+@code{&} changes that: @code{=} seeks the rest as a literal text,
+@code{^} the rest as a literal text at the start of the display,
+@code{!} refuses the candidates that have the rest as a literal text,
+@code{&} matches in the annotation, @code{~} the letters of the rest in
+their order and @code{,} them as first letters.  A word that is a regular
+expression which is not valid is sought as a literal text.  Any other
+count of arguments, or arguments that are not a string and a list, are the
+error @samp{orderless-filter-candidates requires an input string and a
+candidate list}.
 @example
 (orderless-filter-candidates "cd" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" "")))  ; => (@{"value" "cd" "display" "cd" "annotation" "" "spans" ((0 2)) "annotation-spans" ()@})
-(length (orderless-filter-candidates "b a" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "ba" "display" "ba" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" ""))))  ; => 2
-(orderless-filter-candidates "a" "ab")  ; => error "orderless-filter-candidates requires an input string and a candidate list"
 (let ((input "cd") (candidates (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" "")))) (orderless-filter-candidates input candidates))  ; => (@{"value" "cd" "display" "cd" "annotation" "" "spans" ((0 2)) "annotation-spans" ()@})
+(length (orderless-filter-candidates "b a" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "ba" "display" "ba" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" ""))))  ; => 2
+(orderless-filter-candidates "(" (list (hashmap "value" "a(b" "display" "a(b")))  ; => (@{"value" "a(b" "display" "a(b" "spans" ((1 2)) "annotation-spans" ()@})
+(orderless-filter-candidates "a" (list (hashmap "value" "a")))  ; => ()
+(orderless-filter-candidates "&x" (list (hashmap "value" "a" "display" "a" "annotation" "x")))  ; => (@{"value" "a" "display" "a" "annotation" "x" "spans" () "annotation-spans" ((0 1))@})
+(orderless-filter-candidates "a" "ab")  ; => error "orderless-filter-candidates requires an input string and a candidate list"
 @end example
 @end deffn
 
 @deffn Function vertico-rows-bulk candidates selected
-Give one hashmap for each candidate of @var{candidates}: the row the
-minibuffer draws.  The entry @code{selected} is @code{t} for the candidate
-whose @code{value} is @var{selected} and @code{nil} for the others.  The
-entry @code{segments} is a list of hashmaps with @code{text} and
-@code{face}: the @code{display} of the candidate, cut where its
-@code{spans} begin and end, the matched parts with the face
-@code{completion-match} and the rest with the face @code{candidate}; then,
-when the candidate has an @code{annotation}, two spaces with the face
-@code{annotation} and the annotation cut the same way.  Any other count of
-arguments, or arguments that are not a list and a string, are the error
-@samp{vertico-rows-bulk requires a candidate list and the selected value
-string}.
+Give one hashmap for each candidate of @var{candidates}, in their order:
+the row the minibuffer draws.  The entry @code{selected} is @code{t} in
+each row whose @code{value} is @var{selected} and @code{nil} in the
+others; a @code{value} that is missing or is not a string reads as the
+empty string.  The entry @code{segments} is a list of hashmaps with
+@code{text} and @code{face}: the @code{display} of the candidate, empty
+when it is missing, cut where its @code{spans} begin and end, the matched
+parts with the face @code{completion-match} and the rest with the face
+@code{candidate}; then, when the candidate has an @code{annotation} that
+is not empty, two spaces with the face @code{annotation} and the
+annotation cut the same way by @code{annotation-spans}.  A @code{spans} or
+an @code{annotation-spans} that is missing or is not a list gives no cut.
+Any other count of arguments, or arguments that are not a list and a
+string, are the error @samp{vertico-rows-bulk requires a candidate list
+and the selected value string}.
 @example
 (vertico-rows-bulk (list (hashmap "value" "a" "display" "A") (hashmap "value" "b" "display" "B")) "b")  ; => (@{"selected" nil "segments" (@{"text" "A" "face" "candidate"@})@} @{"selected" t "segments" (@{"text" "B" "face" "candidate"@})@})
-(vertico-rows-bulk "a" "a")  ; => error "vertico-rows-bulk requires a candidate list and the selected value string"
 (let ((candidates (list (hashmap "value" "a" "display" "A") (hashmap "value" "b" "display" "B"))) (selected "b")) (vertico-rows-bulk candidates selected))  ; => (@{"selected" nil "segments" (@{"text" "A" "face" "candidate"@})@} @{"selected" t "segments" (@{"text" "B" "face" "candidate"@})@})
+(vertico-rows-bulk (list (hashmap "display" "A") (hashmap "value" "b" "display" "B" "annotation" "note" "annotation-spans" (list (list 0 2)))) "")  ; => (@{"selected" t "segments" (@{"text" "A" "face" "candidate"@})@} @{"selected" nil "segments" (@{"text" "B" "face" "candidate"@} @{"text" "  " "face" "annotation"@} @{"text" "no" "face" "completion-match"@} @{"text" "te" "face" "annotation"@})@})
+(vertico-rows-bulk (list (hashmap "value" "x")) "x")  ; => (@{"selected" t "segments" ()@})
+(vertico-rows-bulk "a" "a")  ; => error "vertico-rows-bulk requires a candidate list and the selected value string"
 @end example
 @end deffn
 
@@ -1789,10 +1835,18 @@ Under that evaluator a promise does not survive as a value a program can
 hold: the value of a call is awaited before a binding of @code{let}
 receives it and before it is given as an argument.
 @code{(async-let ((p (make-promise (lambda () 7)))) p)} gives @code{7}: the
-binding holds the value of the thunk, not the promise.  With a
-binding and an argument both awaited, no form written in T-Lisp is known on
-this head that gives @code{promise-value} or @code{promise-then} a promise;
-each answers its error for what a program can write.
+binding holds the value of the thunk, not the promise.  With a binding and
+an argument both awaited, no form written in T-Lisp is known on this head
+that gives @code{promise-value}, @code{promise-then} or
+@code{promise-resolved-p} a promise: each answers its error for what a
+program can write.
+
+Where a thunk or a callback is asked for, a function is taken, and so is a
+symbol or a string that names one: the interpreter looks the name up among
+its global bindings; a name that is bound to no function is the error
+@samp{Undefined function: NAME}, and a name bound to something that is not
+a function gives the error the name asks for an argument that is not a
+function.
 
 The four names are in the library, so the editor binds them too; the
 examples below are measured in the standalone.
@@ -1803,8 +1857,8 @@ promise that the thunk returns is waited for, and an error of the thunk is
 the error of the call.  Outside an @code{async-let} the error is
 @samp{make-promise requires async evaluation; use async-let}.  Under it,
 any count of arguments other than one gives @samp{make-promise requires a
-thunk}, and an argument that is not a function gives @samp{make-promise
-thunk must be a function}.
+thunk}, and an argument that is neither a function nor the name of one
+gives @samp{make-promise thunk must be a function}.
 @example
 (make-promise (lambda () 7))  ; => error "make-promise requires async evaluation; use async-let"
 (async-let ((f (make-promise (lambda () 7)))) f)  ; => 7
@@ -1812,14 +1866,18 @@ thunk must be a function}.
 (async-let ((x 1)) (make-promise))  ; => error "make-promise requires a thunk"
 (async-let ((q (make-promise (lambda () (error "in the thunk"))))) q)  ; => error "\"in the thunk\""
 (async-let ((x 1)) (make-promise 1))  ; => error "make-promise thunk must be a function"
+(async-let ((x 1)) (make-promise 'trace-list))  ; => ()
+(async-let ((x 1)) (make-promise 'no-such-fn-xyz))  ; => error "Undefined function: no-such-fn-xyz"
 @end example
 @end deffn
 
 @deffn Function promise-value promise
-Give the value @var{promise} has resolved to.  Outside an @code{async-let}
-the error is @samp{promise-value requires async evaluation; use async-let}.
-Under it, any count of arguments other than one, or an argument that is not
-a promise, gives @samp{promise-value requires a promise}.
+Give the value @var{promise} has resolved to; when the promise is
+rejected, the call gives the error it was rejected with.  Outside an
+@code{async-let} the error is @samp{promise-value requires async
+evaluation; use async-let}.  Under it, any count of arguments other than
+one, or an argument that is not a promise, gives @samp{promise-value
+requires a promise}.
 @example
 (promise-value 1)  ; => error "promise-value requires async evaluation; use async-let"
 (async-let ((promise 1)) (promise-value promise))  ; => error "promise-value requires a promise"
@@ -1829,12 +1887,14 @@ a promise, gives @samp{promise-value requires a promise}.
 
 @deffn Function promise-then promise callback
 Give a promise for the value of @var{callback}, called with the value
-@var{promise} resolves to; an error of the callback is the error of that
-value.  Outside an @code{async-let} the error is @samp{promise-then
-requires async evaluation; use async-let}.  Under it, any count of
-arguments other than two, a first argument that is not a promise or a
-second that is missing gives @samp{promise-then requires a promise and
-function}; a second that is not a function gives @samp{promise-then
+@var{promise} resolves to; when the callback fails, the promise given is
+rejected with its error, and when @var{promise} is rejected the promise
+given is rejected with its error and the callback is not called.  Outside
+an @code{async-let} the error is @samp{promise-then requires async
+evaluation; use async-let}.  Under it, any count of arguments other than
+two, a first argument that is not a promise or a second that is missing
+gives @samp{promise-then requires a promise and function}; a second that
+is neither a function nor the name of one gives @samp{promise-then
 callback must be a function}.
 @example
 (promise-then 1 2)  ; => error "promise-then requires async evaluation; use async-let"
@@ -2073,7 +2133,7 @@ Give the text that @code{~a} writes for @var{value}: a string without its
 quotes, a list with each element written the same way, and any other value
 as @code{print} writes it.  The @code{format} of the standalone is written
 with it (@pxref{Standalone Runtime, the section Formatting Output}).  The
-standalone only: the editor does not load it.  With any count of arguments
+standalone only.  With any count of arguments
 other than one the error is @samp{lambda expects 1-1 arguments, got N},
 where @var{n} is the count given.
 @example
@@ -2176,33 +2236,39 @@ ignored.  The standalone only.
 @cindex diagnostic
 
 When an evaluation fails, the interpreter keeps a record of the error: the
-diagnostic (the message with its code and its place) and the stack of the
-moment.  Six names read that record, or the frame that runs the form, and
+diagnostic (the message with its code and any place it records) and the
+stack of the moment.  Six names read that record, or the frame that runs the form, and
 three put a function under trace and take it off.  They are in the
 interpreter itself, so the standalone and the editor bind them alike.
 
 @deffn Function tlisp-last-error
-Give the last diagnostic the interpreter recorded, as one string: the
-severity, the code, the message, the place (@code{-->} followed by the line
-and the column, counted from 1) and the stack.  The diagnostic stays after
-the error was caught by @code{condition-case}.  @code{nil} when the
-interpreter recorded none.  No argument is read: one given is ignored.
+Give the last diagnostic the interpreter recorded, as one string.  It
+begins with the severity, the code and the message; then what the
+diagnostic holds: a place (@code{-->} followed by the line and the column,
+counted from 1, with the name of the source before them when it has one),
+labels, what was expected and what came, help, notes, and the stack when
+it has frames.  The diagnostic stays after the error was caught by
+@code{condition-case}.  @code{nil} when the interpreter recorded none.
+No argument is read: one given is ignored.
 @example
 (tlisp-last-error)  ; => nil
-(condition-case e (error "caught") (error (m) nil))  ; => nil
+(condition-case e (error "caught") (error (m) nil))
 (tlisp-last-error)  ; => "error[TL4001]: \"caught\"\n  --> 1:20\n  stack:\n    0: error:1:20"
 (tlisp-last-error 1)  ; => "error[TL4001]: \"caught\"\n  --> 1:20\n  stack:\n    0: error:1:20"
 @end example
 @end deffn
 
 @deffn Function tlisp-last-error-json
-Give the last diagnostic as a list of pairs, each a name and its value as
-text: @code{severity}, @code{code}, @code{message}, @code{primarySpan} (the
-place) and @code{stack}.  @code{nil} when the interpreter recorded none.
-No argument is read.
+Give the last diagnostic as a list of pairs, each a name and its value
+written as text.  The names @code{severity}, @code{code} and
+@code{message} are always there; the others are there when the diagnostic
+holds them: @code{source}, @code{primarySpan} (the place),
+@code{expected}, @code{actual}, @code{help}, @code{notes},
+@code{suggestions}, @code{stack} and @code{related}.  @code{nil} when the
+interpreter recorded none.  No argument is read.
 @example
 (tlisp-last-error-json)  ; => nil
-(condition-case e (error "caught") (error (m) nil))  ; => nil
+(condition-case e (error "caught") (error (m) nil))
 (mapcar 'car (tlisp-last-error-json))  ; => ("severity" "code" "message" "primarySpan" "stack")
 @end example
 @end deffn
@@ -2220,7 +2286,7 @@ argument is read.  The evaluation of this call has a stack of its own, and
 that one is not what is read.
 @example
 (tlisp-backtrace)  ; => nil
-(condition-case e (error "caught") (error (m) nil))  ; => nil
+(condition-case e (error "caught") (error (m) nil))
 (tlisp-backtrace)  ; => ("1: error at <string>:1:20")
 @end example
 @end deffn
@@ -2278,8 +2344,7 @@ of arguments, or an argument that is not a symbol or a string, is the error
 @example
 (trace 'abs)     ; => "trace enabled: abs"
 (let ((name 'abs)) (trace name))  ; => "trace enabled: abs"
-(abs -1)         ; => 1
-(trace-list)     ; => ("abs")
+(let ((x (trace "abs"))) (list x (abs -1) (trace-list)))  ; => ("trace enabled: abs" 1 ("abs"))
 (trace 1)        ; => error "trace requires a symbol or string name"
 @end example
 @end deffn
@@ -2292,9 +2357,8 @@ is the error @samp{untrace requires a symbol or string name}.
 @example
 (untrace 'no-such-name)  ; => "trace disabled: no-such-name"
 (let ((name 'no-such-name)) (untrace name))  ; => "trace disabled: no-such-name"
-(trace 'abs)  ; => "trace enabled: abs"
-(untrace "abs")  ; => "trace disabled: abs"
-(trace-list)  ; => ()
+(trace 'abs)
+(let ((x (untrace "abs"))) (list x (trace-list)))  ; => ("trace disabled: abs" ())
 (untrace 1)  ; => error "untrace requires a symbol or string name"
 @end example
 @end deffn
@@ -2304,7 +2368,7 @@ Give the names of the traced functions, as a list of strings.  No argument
 is read: one given is ignored.
 @example
 (trace-list)   ; => ()
-(trace 'abs)   ; => "trace enabled: abs"
+(trace 'abs)
 (trace-list)   ; => ("abs")
 (trace-list 1)  ; => ("abs")
 @end example
