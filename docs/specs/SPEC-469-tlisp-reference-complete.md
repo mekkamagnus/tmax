@@ -3,6 +3,12 @@
 **Status:** IN WORK, piece 1 (2026-12-13). The branch is `docs-469`, from `main` `b24657ee`.
 Piece 1 is the whole of list B: the functions of the standalone that had no entry.
 
+- **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
+  round 1 (`GRADE/469/QUESTIONS.md`). Twelve hours passed with no answer: no answer is no decision,
+  each point stays as its first option and under Open. The lead said (14:25) that it files an issue
+  for the twelve special forms of Open 4 as a row of the queue, after #469; nothing changes here.
+- **Round 1 (begun 2026-12-13 at 14:25):** graded by codex (its CLI 0.177.4; the probe answered).
+
 ## Goal
 
 `docs/tmax/tlisp.texinfo` (the T-Lisp Language and API Reference) says in its introduction that it
