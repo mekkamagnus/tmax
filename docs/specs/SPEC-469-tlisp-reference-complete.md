@@ -131,7 +131,7 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 
 **State (2026-12-14):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; graded at round
 1, 6 of 10; FIXED after the coach of round 1 (commits `9a553356` and `3d2195b2`); graded at round 2,
-7 of 10; the coach of round 2 was read whole against the code.  The fix of round 2 is next.
+7 of 10; FIXED after the coach of round 2, which was read whole against the code.  Round 3 is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -259,6 +259,23 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
     counted in the address a request is given, and the address that reaches the function holds none.
   - The text: nine sentences narrowed or completed, and one error added by name (`make-string`,
     `make-vector`), each with a checked line where one can be measured.
+- **The fix of round 2 (2026-12-14): the plan above, carried out.**
+  - **The text:** `file-rmdir` and `file-symlink-p` give the Boolean false, and `json-encode` of it is a
+    checked line in each, and in `fold-is-collapsed` (measured: of every nil of the examples, these three
+    alone are the Boolean, `probe-round-p2-2b.log`); the filters of `make-process` decode UTF-8 apart and
+    flush at the end, the filter of `http-request` does not flush (measured: `61ff62` gives
+    `61efbfbd62`, `61c3` gives `61`); the key `"__proto__"` in `json-encode`, `:env` and `:headers`; the
+    log told once in Messages (a fractional limit kept as it is; a buffer is its last rendering;
+    `clear-messages` replaces `*Messages*` alone) and ten sentences that leaned on the old account; the
+    last output on the entry of the exit alone, and not when it is whitespace, nor when a filter took
+    the text; the errors of the engine for a count `make-string` and `make-vector` cannot make; the
+    position of a group (the search can find the same text before the group that captured it); an empty
+    name of a callback disables it; `command` and `frameId` of `log-query` when present and not empty;
+    the error of the text of `log-program-run` in its two forms; the one form of `log-program-run` with
+    its six words.
+  - **Row 8** and **row 9**, as the plan says.
+  - **The fence:** 12 mutations for the classes of round 2, P40 to P51, each killed
+    (`GRADE/469/mutations-p2-fix60.log`); the whole file 11 of 11 (`green-74.log`).
 
 ### What it is
 

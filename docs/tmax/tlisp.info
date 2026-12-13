@@ -2249,7 +2249,9 @@ primitives of the editor: the editor binds them, and no standalone does.
 
      One argument or none is the error ‘make-string requires 2
      arguments: n, char’; a first argument that is not a number gives
-     ‘make-string n must be a number’.
+     ‘make-string n must be a number’.  A count too large for the engine
+     to make the string can give the error of the engine, ‘Out of
+     memory’.
           (make-string 3 "x")     ; => "xxx"
           (let ((n 3) (char "x")) (make-string n char))  ; => "xxx"
           (make-string 3 65)      ; => "AAA"
@@ -2287,7 +2289,9 @@ primitives of the editor: the editor binds them, and no standalone does.
 
      One argument or none is the error ‘make-vector requires 2
      arguments: n, val’; a first argument that is not a number gives
-     ‘make-vector n must be a number’.
+     ‘make-vector n must be a number’.  A count the engine cannot take
+     as the length of an array can give its error ‘Array length must be
+     a positive integer of safe magnitude.’.
           (make-vector 3 0)       ; => (0 0 0)
           (let ((n 3) (val 0)) (make-vector n val))  ; => (0 0 0)
           (make-vector 2 "a")     ; => ("a" "a")
@@ -2480,11 +2484,11 @@ binds them, and no standalone does.
      Otherwise search the whole match for the text of the group, from
      the summed length of the groups before it on, and add what is found
      to the beginning of the whole match.  That is the true beginning
-     while the whole match is the groups one after another.  Text
-     written in the pattern between two groups makes it too small: in
-     the example of ‘"(aa)xa(a)"’ below the second group begins at 4 and
-     the name gives 3.  A search that fails gives the beginning of the
-     whole match minus one: the last two examples.
+     while the whole match is the groups one after another.  The search
+     can find the same text before the group that captured it: in the
+     example of ‘"(aa)xa(a)"’ below the second group begins at 4 and the
+     name gives 3.  A search that fails gives the beginning of the whole
+     match minus one: the last two examples.
 
      No argument is the error ‘match-beginning requires 1 argument: n’;
      an argument that is not a number gives ‘match-beginning n must be a
@@ -2510,10 +2514,8 @@ binds them, and no standalone does.
      ‘string-match’ kept: just after the whole match for 0.  For another
      group, add the length of the group to what ‘match-beginning’ gives
      for it, by the calculation its entry gives; give nil when that is
-     nil.  So text written in the pattern between two groups makes it
-     too small (in the example of ‘"(aa)xa(a)"’ below the second group
-     ends at 5 and the name gives 4).  Arguments after the first are not
-     read.
+     nil (in the example of ‘"(aa)xa(a)"’ below the second group ends at
+     5 and the name gives 4).  Arguments after the first are not read.
 
      No argument is the error ‘match-end requires 1 argument: n’; an
      argument that is not a number gives ‘match-end n must be a number’.
@@ -2934,16 +2936,18 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
 
  -- Function: file-rmdir path
      Remove the folder at PATH when it is empty.  Give ‘t’ when the
-     folder is gone, and ‘nil’ when it is not: the path names no folder,
-     it names a file, or the folder holds anything.  Nothing inside a
-     folder is removed.  A path that begins with ‘~’ names the home
-     folder.  The result is read with ‘file-exists-p’.
+     folder is gone, and the Boolean false (which prints ‘nil’) when it
+     is not: the path names no folder, it names a file, or the folder
+     holds anything.  Nothing inside a folder is removed.  A path that
+     begins with ‘~’ names the home folder.  The result is read with
+     ‘file-exists-p’.
 
      A count of arguments other than one is the error ‘file-rmdir
      requires exactly 1 argument’; an argument that is not a string
      gives ‘file-rmdir requires a string for argument at position 1’.
           ;; in an empty folder:
           (file-rmdir "no-such-dir")       ; => nil
+          (json-encode (file-rmdir "no-such-dir"))  ; => "false"
           (let ((path "no-such-dir")) (file-rmdir path))  ; => nil
           (file-mkdir "sub")
           (file-rmdir "sub")               ; => t
@@ -2956,11 +2960,11 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (file-rmdir 5)                   ; => error "file-rmdir requires a string for argument at position 1"
 
  -- Function: file-symlink-p path
-     Give ‘t’ when the entry at PATH is itself a link, and ‘nil’ when it
-     is a file or a folder, when nothing is there, and when it cannot be
-     read.  The link is not followed.  A path that ends with a slash
-     names what the link leads to.  A path that begins with ‘~’ names
-     the home folder.
+     Give ‘t’ when the entry at PATH is itself a link, and the Boolean
+     false (which prints ‘nil’) otherwise: a file, a folder, an entry
+     that is not there, or one that cannot be read.  The link is not
+     followed.  A path that ends with a slash names what the link leads
+     to.  A path that begins with ‘~’ names the home folder.
 
      A count of arguments other than one is the error ‘file-symlink-p
      requires exactly 1 argument’; an argument that is not a string
@@ -2968,6 +2972,7 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
      1’.
           ;; in an empty folder:
           (file-symlink-p "no-such.txt")   ; => nil
+          (json-encode (file-symlink-p "no-such.txt"))  ; => "false"
           (let ((path "no-such.txt")) (file-symlink-p path))  ; => nil
           (write-file-content "notes.txt" "x")
           (file-symlink-p "notes.txt")     ; => nil
@@ -2999,8 +3004,10 @@ below say which of the two a name gives or takes.
      hashmap gives an object, with a member for each entry.  A list
      gives an array, unless it is not empty and each of its elements is
      a pair whose first element is a string: then it gives an object, in
-     which two pairs with the same key keep the last.  A value of
-     another kind, a function for one, gives ‘null’.
+     which two pairs with the same key keep the last.  Both build an
+     ordinary object of JavaScript: the key ‘"__proto__"’ does not
+     become a member of the result.  A value of another kind, a function
+     for one, gives ‘null’.
 
      A count of arguments other than one is the error ‘json-encode
      requires 1 argument’.  A failure to convert the value gives
@@ -3015,6 +3022,7 @@ below say which of the two a name gives or takes.
           (json-encode '("a" "b"))  ; => "["a","b"]"
           (json-encode '("k" red))  ; => "["k","red"]"
           (json-encode '(("a" 1)))  ; => "{"a":1}"
+          (json-encode '(("__proto__" 1)))  ; => "{}"
           (json-encode (hashmap "a" 1 "b" '(1 2)))  ; => "{"a":1,"b":[1,2]}"
           (json-encode (list (list "a" 1) 2))  ; => "[["a",1],2]"
           (json-encode 'car)               ; => ""car""
@@ -3086,11 +3094,12 @@ does.
 
      Each call is logged in the category ‘shell’, at the level ‘info’
      for an exit code of 0 and at the level ‘error’ otherwise.  The
-     buffer ‘*Shell Output*’ shows the entries the log keeps; an entry
-     of the level ‘error’ is a line of ‘*Messages*’ as well.  The least
-     level and the greatest size of the log are those the chapter
-     Miscellaneous tells of (‘set-message-log-level’,
-     ‘set-message-log-max’).
+     buffer ‘*Shell Output*’ is the rendering of the view ‘shell’ of the
+     log, made again when one of its entries is written, each followed
+     by the last of its output when that has something other than
+     whitespace; an entry of the level ‘error’ is in the view ‘messages’
+     (‘*Messages*’) as well.  The least level and the greatest size of
+     the log are those the section Messages tells of.
 
      No argument is the error ‘shell-exec requires 1 argument: command’;
      an argument that is not a string gives ‘shell-exec requires a
@@ -3176,9 +3185,12 @@ process with pid N’ for it, where N is the number.
           The name of a function, given as a string.  It is called for
           each piece of text the editor reads and decodes from the
           output of the program, as ‘(filter pid text)’: one call after
-          another, each ended before the next begins.  The ends of what
-          the program wrote are not promised: two writes can come in one
-          piece, and one write in two.
+          another, each ended before the next begins.  The output and
+          the error output are decoded apart, as UTF-8: a byte sequence
+          that is not UTF-8 gives U+FFFD, and so does a last incomplete
+          sequence.  The ends of what the program wrote are not
+          promised: two writes can come in one piece, and one write in
+          two.
      ‘:stderr-filter’
           The same for the error output of the program.
      ‘:sentinel’
@@ -3193,23 +3205,29 @@ process with pid N’ for it, where N is the number.
      ‘:env’
           A list of pairs ‘("KEY" "VALUE")’.  The program runs in the
           environment of the editor, and a key given here replaces the
-          value the editor has for it, ‘PATH’ for one.
+          value the editor has for it, ‘PATH’ for one (the key
+          ‘"__proto__"’ excepted).
 
      The keywords are read in pairs from the first argument on: a
-     keyword that is not one of these, and a last argument without its
-     keyword, are ignored.  Without ‘:filter’ and ‘:stderr-filter’ the
-     text the program writes is not given to T-Lisp.  The name of each
-     callback is converted to a string.  Each callback is evaluated by
-     the editor at once, one after another.  A callback whose name is
-     bound to no function, or that fails, reports an error through the
-     editor (‘*Messages*’, as the log keeps it); the other callbacks
-     still run.
+     keyword that is not one of these, and a final unpaired argument,
+     are ignored.  The name of each callback is converted to a string,
+     without a check of its kind; an empty name gives no callback.
+     Without ‘:filter’ and ‘:stderr-filter’, and when their name is
+     empty, the text the program writes is not given to T-Lisp.  Each
+     callback that has a name is evaluated by the editor at once, one
+     after another.  A callback whose name is bound to no function, or
+     that fails, is logged at the level ‘error’ in the category
+     ‘editor’, as the log keeps it; the other callbacks still run.
 
      Each start is logged at the level ‘info’ in the category ‘process’,
      and each end at the level ‘info’, or ‘error’ for an exit code other
-     than 0.  The buffer ‘*Async Output*’ shows the entries the log
-     keeps, each followed at the end by the last of what the program
-     wrote.  An entry of the level ‘error’ is a line of ‘*Messages*’ as
+     than 0.  The entry of a start has no output.  The entry of an end
+     carries the last of the output and of the error output received by
+     then (none when a filter took the text).  The buffer ‘*Async
+     Output*’ is the rendering of the view ‘process’ of the log, made
+     again when one of its entries is written: an entry is followed by
+     its output when that has something other than whitespace.  An entry
+     of the level ‘error’ is in the view ‘messages’ (‘*Messages*’) as
      well.
 
      No ‘:command’ is the error ‘make-process requires :command
@@ -3323,14 +3341,20 @@ process with pid N’ for it, where N is the number.
      ‘:headers’
           A list of pairs ‘("Name" "value")’, both converted to strings.
           A value that is not a list gives no header; of its elements,
-          only the lists of two are read.
+          only the lists of two are read.  (The headers are those of an
+          ordinary object of JavaScript: a pair named ‘"__proto__"’
+          gives no header.)
      ‘:filter’
-          The name of a function.  It is called for each piece of the
-          body of the answer, as ‘(filter id text)’, where TEXT is the
-          piece written in hexadecimal: ‘hex-decode’ gives it back.
+          The name of a function, converted to a string without a check
+          of its kind; an empty name gives no filter.  It is called for
+          each piece of the answer, as ‘(filter id text)’.  The editor
+          decodes the answer as UTF-8 while it comes; TEXT is that
+          decoded text written in hexadecimal, and ‘hex-decode’ gives it
+          back.  A byte sequence that is not UTF-8 gives U+FFFD; a last
+          incomplete sequence is lost.
 
      The keywords are read in pairs after URL: a keyword that is not one
-     of these, and a last argument without its keyword, are ignored.
+     of these, and a final unpaired argument, are ignored.
 
      When the whole answer is read, or when the request fails, the
      function named ‘fikra-http-complete’ is called as
@@ -3341,9 +3365,10 @@ process with pid N’ for it, where N is the number.
      calls: it is a function of the module ‘fikra’ of the core; the
      example binds a function of its own under that name to show what
      the completion gets.  The status is read from the variable the
-     completion sets.  A callback whose name is bound to no function, or
-     that fails, reports an error through the editor (‘*Messages*’, as
-     the log keeps it).  A request is given up after 15 minutes.
+     completion sets.  A filter whose name is bound to no function, or
+     that fails, is logged at the level ‘error’ in the category
+     ‘editor’, as the log keeps it.  A request is given up after 15
+     minutes.
 
      No argument is the error ‘http-request requires at least 1
      argument: url’; an argument that is not a string gives ‘url must be
@@ -3560,6 +3585,7 @@ the last one named are ignored.  The folds are read with
           (fold-close 0 1)
           (fold-is-collapsed 0)          ; => t
           (fold-is-collapsed 1)          ; => nil
+          (json-encode (fold-is-collapsed 1))  ; => "false"
           (fold-is-collapsed)            ; => error "fold-is-collapsed requires a line number"
 
  -- Function: fold-get-ranges
@@ -4157,9 +4183,17 @@ File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST
 The log of the editor is one log: the least level (‘message-log-level’)
 and the greatest number of entries (‘message-log-max’) hold for every
 category.  An entry below the least level is not kept.  A greatest
-number of zero keeps no entry.  When more entries than that are written,
-the oldest are dropped.  The buffers of the log, ‘*Messages*’ among
-them, show the entries the log keeps for their views.
+number of zero keeps no entry.  A positive number is kept as it is
+given: a fractional one is not rounded, and when entries are dropped the
+excess is rounded down, so a limit of 1.5 can keep two entries.  When
+more entries than the limit are written, the oldest are dropped.
+
+   ‘log-query’ reads the entries kept now.  A buffer of the log holds
+the text of its last rendering: a write does not render every buffer
+again, and a buffer can still show an entry that was dropped.  Each
+buffer is rendered again when an entry of its view is written.
+‘clear-messages’ empties the log and replaces the text of ‘*Messages*’
+alone.
 
  -- Function: message args...
      Display ARGS in status line and log to ‘*Messages*’ buffer.
@@ -4200,8 +4234,9 @@ them, show the entries the log keeps for their views.
      ‘":info"’ is not a level.  A message whose level is below the least
      level of the log (‘message-log-level’) is not written, though it is
      given back, and shown when its level is not ‘debug’.  Each message
-     kept is a line of the buffer ‘*Messages*’, ‘[time] [level] text’,
-     as long as the log keeps it (‘message-log-max’).
+     kept is a line, ‘[time] [level] text’, of the next rendering of the
+     buffer ‘*Messages*’, as long as the log keeps it
+     (‘message-log-max’).
 
      Fewer than two arguments is the error ‘log-message requires LEVEL
      and TEXT’; a level that is not one of the four gives ‘Invalid log
@@ -4242,17 +4277,19 @@ them, show the entries the log keeps for their views.
 
  -- Function: message-log-max
      Give the greatest number of entries the log of the editor keeps,
-     every category together.  It is ‘1000’ in a fresh editor.  When
-     more are written, the oldest are dropped.  The arguments are not
-     read.
+     every category together, as it was set.  It is ‘1000’ in a fresh
+     editor.  When more are written, the oldest are dropped.  The
+     arguments are not read.
           (message-log-max)              ; => 1000
 
  -- Function: set-message-log-max n
      Set the greatest number of entries the log keeps to N, and give N:
      the number given back is N, and the limit read afterwards with
-     ‘message-log-max’ can be another, as the last example shows.  Zero
-     and a negative number keep no entry: from then nothing is written
-     to the buffers of the log.  A value that is not a number is read as
+     ‘message-log-max’ can be another, as the examples show.  A
+     fractional number is kept as it is, and more entries than its whole
+     part can be kept.  Zero and a negative number keep no entry: from
+     then no entry is retained, and the buffers of the log keep the text
+     of their last rendering.  A value that is not a number is read as
      0.  Arguments after the first are not read.  The entries are read
      with ‘log-query’ and the buffer with ‘messages-buffer’.
 
@@ -4270,12 +4307,19 @@ them, show the entries the log keeps for their views.
           (messages-buffer)              ; => ""
           (set-message-log-max)          ; => error "requires a number"
           (set-message-log-max "x")      ; => 0
+          (clear-messages)
+          (set-message-log-max 1.5)      ; => 1.5
+          (message-log-max)              ; => 1.5
+          (log-message 'warn "one")
+          (log-message 'warn "two")
+          (length (log-query))           ; => 2
 
  -- Function: clear-messages
      Empty the log of the editor, every entry of every category, and
-     empty the buffer ‘*Messages*’.  Give nil.  The arguments are not
-     read.  The buffer is read afterwards with ‘messages-buffer’ and the
-     entries with ‘log-query’.
+     replace the text of the buffer ‘*Messages*’ by nothing; the other
+     buffers of the log keep their text.  Give nil.  The arguments are
+     not read.  The buffer is read afterwards with ‘messages-buffer’ and
+     the entries with ‘log-query’.
           (log-message 'warn "careful")
           (clear-messages)               ; => nil
           (messages-buffer)              ; => ""
@@ -4287,9 +4331,11 @@ them, show the entries the log keeps for their views.
      ‘*Messages*’, ‘daemon’ for ‘*daemon*’, ‘shell’ for ‘*Shell
      Output*’, ‘process’ for ‘*Async Output*’ and ‘test’ for ‘*Tests*’.
      These buffers are read-only, and a fresh editor has them all.  The
-     name is given even when the buffer is not there.  ‘autosave’ is not
-     a category here.  Arguments after the first are not read.  The
-     current buffer is read with ‘buffer-current’.
+     buffer is not rendered again by this call: it holds the text of its
+     last rendering.  The name is given even when the buffer is not
+     there.  ‘autosave’ is not a category here.  Arguments after the
+     first are not read.  The current buffer is read with
+     ‘buffer-current’.
 
      No argument, or one that is not a string, is the error
      ‘observability-buffer requires a category name string’; a name that
@@ -4305,9 +4351,10 @@ them, show the entries the log keeps for their views.
           (observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
 
  -- Function: daemon-buffer
-     Give the text of the buffer ‘*daemon*’, which shows the events of
-     the connections of the daemon that the log keeps; the empty string
-     when the buffer is not there.  The arguments are not read.
+     Give the text of the buffer ‘*daemon*’, the rendering of the view
+     ‘daemon’ of the log, where the events of the connections of the
+     daemon are written; the empty string when the buffer is not there.
+     The arguments are not read.
           (daemon-buffer)                ; => ""
 
 43.2 Documentation
@@ -4369,29 +4416,35 @@ section Messages tells of.
      both forms.  ‘:exit’, ‘:duration’ and ‘:tail’ are read as in the
      positional form, and ‘:pid’ from a number and ‘:frame’ from a
      string, which the first form cannot give.  A keyword that is not
-     one of these, and a last argument without its keyword, are ignored.
-     The text is then the ‘:text’ that was given, as a string.
+     one of these, and a final unpaired argument, are ignored.  The text
+     is then the ‘:text’ that was given, as a string.
 
      Neither form checks the level against the four levels of the log:
      an unknown level is written as it is given.
 
-     The entry is logged in its category.  An entry retained is a line
-     of the buffer of its category: ‘*Shell Output*’, ‘*Async Output*’
-     or ‘*Tests*’; ‘autosave’ has no buffer.  An entry of the level
-     ‘warn’ or ‘error’ is a line of ‘*Messages*’ as well.  Read the
-     entries with ‘log-query’.
+     The entry is logged in its category, and belongs to a view: an
+     entry retained is rendered, when the view is rendered again, as a
+     line of its buffer (‘*Shell Output*’, ‘*Async Output*’ or
+     ‘*Tests*’), followed by the last of the output when the entry
+     carries one that has something other than whitespace; ‘autosave’
+     has no buffer of its own.  An entry of the level ‘warn’ or ‘error’
+     is in the view ‘messages’ (‘*Messages*’) as well.  Read the entries
+     kept with ‘log-query’.
 
      A category that is not one of the four is the error
-     ‘log-program-run: invalid category CATEGORY’; a text that is not a
-     string or is empty, or is missing, is the error ‘log-program-run
-     requires text’.
+     ‘log-program-run: invalid category CATEGORY’.  In the positional
+     form the text must be a string.  In the keyword form a ‘:text’ that
+     is given is converted to a string.  A text that is missing or
+     empty, or a positional text of another kind, is the error
+     ‘log-program-run requires text’.
           (log-program-run "shell" "info" "ran ls" 0 12)  ; => "ran ls"
-          (let ((category "shell") (level "info") (text "ran ls")) (log-program-run category level text))  ; => "ran ls"
+          (let ((category "shell") (level "info") (text "ran ls") (exit 0) (duration 12) (tail "out")) (log-program-run category level text exit duration tail))  ; => "ran ls"
           (length (log-query :category "shell"))  ; => 2
           (log-program-run "shell" "info" "ran" 0)  ; => "ran"
           (log-program-run "shell" "info" "ran ls" 0 12 "tail")  ; => "ran ls"
           (log-program-run :category "test" :text "one" :exit 3 :duration 9 :pid 4 :frame "f")  ; => "one"
           (log-program-run :category "test" :level "error" :text "two" :tail "out" :pid 5)  ; => "two"
+          (log-program-run :category "shell" :text 5)  ; => "5"
           (length (log-query :category "test"))  ; => 2
           (length (log-query :level "error"))  ; => 1
           (log-program-run "shell" 'error "symbol level")  ; => "symbol level"
@@ -4407,16 +4460,16 @@ section Messages tells of.
      Give the entries of the log of the editor, the oldest first.  Each
      entry is a list of a name and its value: ‘"text"’, ‘"level"’,
      ‘"category"’ and ‘"ts"’, the time in milliseconds since the epoch;
-     and, when the entry has them, ‘"exitCode"’, ‘"durationMs"’,
-     ‘"command"’ and ‘"frameId"’.
+     and, when the entry has them, ‘"exitCode"’, ‘"durationMs"’; and,
+     when they are present and not empty, ‘"command"’ and ‘"frameId"’.
 
      The keywords are read in pairs from the first argument on: a
-     keyword that is not one of these, and a last argument without its
-     keyword, are ignored.  They narrow the answer in this order.  A
-     ‘:view’ that is not empty selects what one of the buffers of the
-     log shows (‘messages’, ‘daemon’, ‘shell’, ‘process’ or ‘test’), and
-     takes precedence over ‘:category’; otherwise a ‘:category’ that is
-     not empty selects that category alone.  The two, and ‘:level’, are
+     keyword that is not one of these, and a final unpaired argument,
+     are ignored.  They narrow the answer in this order.  A ‘:view’ that
+     is not empty selects the entries that belong to one view of the log
+     (‘messages’, ‘daemon’, ‘shell’, ‘process’ or ‘test’), and takes
+     precedence over ‘:category’; otherwise a ‘:category’ that is not
+     empty selects that category alone.  The two, and ‘:level’, are
      converted to strings; a first colon is removed from the level.  A
      ‘:level’ that is not empty keeps the entries at or above it: an
      unknown level keeps none.  A numeric ‘:last’ keeps the latest
@@ -4871,40 +4924,40 @@ Node: Editor API --- Buffer97240
 Node: Editor API --- Cursor100430
 Node: Editor API --- Text Editing102520
 Node: Editor API --- Strings and Arrays104161
-Node: Editor API --- Search110386
-Node: Editor API --- Regular Expressions112143
-Node: Editor API --- Visual121350
-Node: Editor API --- Text Objects122545
-Node: Editor API --- Kill Ring123785
-Node: Editor API --- Undo/Redo124642
-Node: Editor API --- Modes125238
-Node: Editor API --- Files126427
-Node: Editor API --- JSON139145
-Node: Editor API --- Processes143776
-Node: Editor API --- Folds163881
-Node: Editor API --- Key Bindings171274
-Node: Editor API --- Modules171640
-Node: Editor API --- Hooks172651
-Node: Editor API --- Loading173441
-Node: Editor API --- Syntax174356
-Node: Editor API --- Major Modes175295
-Node: Editor API --- Minor Modes176751
-Node: Editor API --- Plugins178974
-Node: Editor API --- Windows179943
-Node: Editor API --- Registers180738
-Node: Editor API --- LSP181537
-Node: Editor API --- Navigation183531
-Node: Editor API --- Count Prefix185757
-Node: Editor API --- Dired186210
-Node: Editor API --- Replace186929
-Node: Editor API --- Indent187749
-Node: Editor API --- Miscellaneous188374
-Node: Editor API --- AST204906
-Node: Editor API --- Clipboard207778
-Node: Editor API --- Terminal & Viewport208515
-Node: Editor API --- Browse URL209400
-Node: Testing Framework210184
-Node: Index211109
+Node: Editor API --- Search110657
+Node: Editor API --- Regular Expressions112414
+Node: Editor API --- Visual121542
+Node: Editor API --- Text Objects122737
+Node: Editor API --- Kill Ring123977
+Node: Editor API --- Undo/Redo124834
+Node: Editor API --- Modes125430
+Node: Editor API --- Files126619
+Node: Editor API --- JSON139545
+Node: Editor API --- Processes144352
+Node: Editor API --- Folds165593
+Node: Editor API --- Key Bindings173046
+Node: Editor API --- Modules173412
+Node: Editor API --- Hooks174423
+Node: Editor API --- Loading175213
+Node: Editor API --- Syntax176128
+Node: Editor API --- Major Modes177067
+Node: Editor API --- Minor Modes178523
+Node: Editor API --- Plugins180746
+Node: Editor API --- Windows181715
+Node: Editor API --- Registers182510
+Node: Editor API --- LSP183309
+Node: Editor API --- Navigation185303
+Node: Editor API --- Count Prefix187529
+Node: Editor API --- Dired187982
+Node: Editor API --- Replace188701
+Node: Editor API --- Indent189521
+Node: Editor API --- Miscellaneous190146
+Node: Editor API --- AST208265
+Node: Editor API --- Clipboard211137
+Node: Editor API --- Terminal & Viewport211874
+Node: Editor API --- Browse URL212759
+Node: Testing Framework213543
+Node: Index214468
 
 End Tag Table
 
