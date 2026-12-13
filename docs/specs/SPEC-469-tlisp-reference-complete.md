@@ -7,7 +7,29 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
   round 1 (`GRADE/469/QUESTIONS.md`). Twelve hours passed with no answer: no answer is no decision,
   each point stays as its first option and under Open. The lead said (14:25) that it files an issue
   for the twelve special forms of Open 4 as a row of the queue, after #469; nothing changes here.
-- **Round 1 (begun 2026-12-13 at 14:25):** graded by codex (its CLI 0.177.4; the probe answered).
+- **Round 1 (2026-12-13, 14:27 to 14:29): 6 of 10 by codex** (its CLI 0.177.4 answered its probe).
+  M-1 and M-11 met; M-8, M-9 and M-10 deferred to the chain of the end; M-2 to M-7 not met.
+  Seventeen findings (eight HIGH, nine MEDIUM), `GRADE/469/round-1/grade.md`; the coach of the
+  round, read whole against the code before any fix: `GRADE/469/round-1/COACH.md`. The classes:
+  - **A sentence of an entry wider than the code** (findings 2, 3, 8, 9, 10, 13, 14): `char-toggle-case`
+    reads one UTF-16 code unit, not a character; `trace` writes no entry at the leaving of a call that
+    ends by an error; `hex-decode` consumes a byte-order mark and replaces bytes that are not UTF-8;
+    `equal` compares texts, so two functions can be equal; `string-printable-p` lets the C1 controls
+    through; `tlisp-backtrace` can write `<unknown>` and `(no source)`; the `%s` of `error` takes a
+    value of any type. Each sentence now says what the code does.
+  - **An error an entry is silent about, or names for one instance only** (findings 1, 11, 12): the
+    count of arguments (`make-promise`, `format--decimal`, `format--aesthetic`, `char-code`,
+    `promise-resolved-p`, `string-repeat`, the two promises and the four names of the completion), the
+    first error of the predicate of `stable-sort`, the error of the callback of `promise-then`. Each
+    is named by its message.
+  - **A row that a wrong manual satisfied** (findings 4, 5, 6, 7, 16, 17): the error branch of an
+    example accepted a value that printed like the message; the line of an entry was read for two
+    names only; a checked example had to contain the name, not to call it; the entry of `apropos` was
+    not read for what it said of the editor, and "the same implementation" was the text of the
+    function; an indented checked line was read as a setup line; a name dropped from the list of the
+    piece was no longer checked. The rows were written again (M-2, M-5, M-6 above).
+  - **The prose that no example measures** (finding 15): the two claims the grader named are examples
+    now (`(concat '(1 2))`, `(string-char-at "abc" 1.5)`); who reads the rest is written under M-7.
 
 ## Goal
 
@@ -118,21 +140,43 @@ of the standalone profile. The behaviour of each name was measured before a word
 
 A line of an example is `(form)  ; => TEXT`. TEXT is what the REPL and `tlisp -e` write for the
 value (`valueToString`: `t`, `nil`, a string between quotes, a list between parentheses), or
-`error "MESSAGE"` for the message of the error. The test runs each line in the standalone and fails
-when the code does not give TEXT. A value is never written from memory: if the test cannot repeat
-it, the line is not written.
+`error "MESSAGE"` for the message of the error. A form without `; =>` is there for what it sets up.
+Every other line of an example is a comment (`;;`): the test refuses any other. The test reads where
+a form ends by the rules of the reader (a string, a list), so `; =>` inside a string does not cut it;
+it runs each line in the standalone, counts every call of the name of the entry, and fails when the
+code does not give TEXT. A value is never written from memory: if the test cannot repeat it, the
+line is not written.
+
+An entry whose line names arguments holds one example that calls the name with arguments named as
+the line names them, each bound by a `let` of the example:
+
+```
+(let ((str "hello") (index 1)) (string-char-at str index))  ; => "e"
+```
+
+The test reads that call, requires the names to be those of the line in the order of the line, runs
+the call built from the values of the `let`, and runs it again without its last argument (an error)
+and with one argument more (an error, or the same answer). So a line whose arguments are exchanged,
+lost or written with other names fails, for the 36 functions whose value carries no parameters. For
+the two whose value carries them (`format--aesthetic`, `format--decimal`) the line is compared with
+the parameters whole. A line written with `...` (`concat`, `error`) is held by examples of two counts
+of arguments.
+
+The prose of an entry that no example measures is read against the code by the grader (M-7), not by
+a row: the rows read the examples, the line of the entry, the words "standalone only" and "binds
+another", and the `.info`.
 
 ### Criteria of piece 1
 
 | Id | Criterion | Where it is checked |
 |---|---|---|
 | M-1 | Every name `(apropos "")` gives has exactly one entry of its kind (Function, or Macro for a macro). | `test/unit/tlisp-reference-469.test.ts`, row 1 |
-| M-2 | The line of each entry names the arguments as the code takes them: the words after the name are the parameters of the function value when the value carries them, and every example gives its arguments in the order the code reads them. | row 4; row 5 |
+| M-2 | The line of each entry names the arguments as the code takes them. For the two function values that carry their parameters, the words after the name are those parameters, whole and in order. For every other name, the entry holds a call whose arguments are named as the line names them and bound by a `let`; that call gives what the entry says, fails without its last argument, and fails or gives the same answer with one argument more (a line with `...` is held by examples of two counts). | row 4 |
 | M-3 | Each entry says what the name gives, for every kind of argument it accepts. | row 5 (the value of each example); the grader reads the code |
 | M-4 | Each entry says its errors, when it has some, by their message; and a name that cannot fail says nothing of errors. | row 5; the grader reads the code |
-| M-5 | Each entry has at least one example a reader can type, and the example gives what the entry says. | row 5 |
-| M-6 | Each entry says where the name works, and that is true of the editor: the four names "standalone only" are not bound in the editor; the editor binds another `apropos`; every other name has the same implementation in the editor and in the standalone. | row 3 |
-| M-7 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured (the probes under `GRADE/469/`). | the grader reads the code beside each entry |
+| M-5 | Each entry has at least one example a reader can type, and every example gives what the entry says and calls the name of the entry (a value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text). | row 5 |
+| M-6 | Each entry says where the name works, and that is true of the editor. The four names "standalone only" are bound in the standalone and not in the editor. The editor binds another `apropos`: its call without argument opens the prompt of the minibuffer, where the standalone answers an error, and the entry says it. For every other name both bind a function, the entry keeps nothing from the editor, and the last checked example of the entry gives in a fresh editor what it gives in a fresh standalone (the behaviour is compared, not the text of the implementation). | row 3 |
+| M-7 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 5 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/`. | the grader reads the code beside each entry |
 | M-8 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 6; the chain of the end compares the committed file with a build |
 | M-9 | The test is red on main for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/red-1.log`; the mutation runs under `GRADE/469/` |
 | M-10 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | `GRADE/469/typecheck.log`, `GRADE/469/green-*.log`; the chain of the end |

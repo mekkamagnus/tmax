@@ -400,6 +400,7 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
           (<= 4 3)    ; => nil
           (<= 1)      ; => error "<= requires exactly 2 numeric arguments"
           (<= "a" 1)  ; => error "<= requires exactly 2 numeric arguments"
+          (let ((a 2) (b 3)) (<= a b))  ; => t
 
  -- Function: >= a b
      Give ‘t’ when A is greater than or equal to B, else ‘nil’.  Both
@@ -410,25 +411,28 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
           (>= 2 3)    ; => nil
           (>= 4 3)    ; => t
           (>= 1 2 3)  ; => error ">= requires exactly 2 numeric arguments"
+          (>= "a" 1)  ; => error ">= requires exactly 2 numeric arguments"
+          (let ((a 2) (b 3)) (>= a b))  ; => nil
 
  -- Function: eq a b
      Object identity comparison.
 
  -- Function: equal a b
-     Give ‘t’ when the texts written for A and B are the same, else
-     ‘nil’.  A value that is neither a list nor a hashmap is written as
-     its type, a colon and its value: ‘1’ is equal to ‘1.0’, a string is
-     not equal to the symbol of the same name, and ‘nil’ is not equal to
-     the empty list.  A list is written element by element in the same
-     way; two lists are equal when a string of one is written like two
-     elements of the other.  Two hashmaps are equal when they hold the
-     same entries in the same order.  Any two functions written in
-     T-Lisp are equal, whatever their text; a function of TypeScript is
-     equal to itself alone.  Any other count of arguments is the error
-     ‘equal requires exactly 2 arguments’.
+     Give ‘t’ when the texts made from A and B are the same, else ‘nil’.
+     A list is written element by element, in order.  A hashmap is
+     written with its keys and the texts of its values, in the order
+     they were put in.  Any other value is written as its type, a colon
+     and the text JavaScript makes of the value it holds: so ‘1’ is
+     equal to ‘1.0’, a string is not equal to the symbol of the same
+     name, and ‘nil’ is not equal to the empty list.  So two lists are
+     equal when a string of one is written like two elements of the
+     other, and two functions written in T-Lisp are equal whatever their
+     text.  Any other count of arguments is the error ‘equal requires
+     exactly 2 arguments’.
           (equal "a" "a")                            ; => t
           (equal 1 1.0)                              ; => t
           (equal 1 "1")                              ; => nil
+          (equal "a" 'a)                             ; => nil
           (equal '(1 2) '(1 2))                      ; => t
           (equal nil (list))                         ; => nil
           (equal (list "a string:b") (list "a" "b")) ; => t
@@ -436,6 +440,7 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
           (equal (lambda (x) x) (lambda (a b) (+ a b))) ; => t
           (equal car cdr)                            ; => nil
           (equal 1)                                  ; => error "equal requires exactly 2 arguments"
+          (let ((a "a") (b "a")) (equal a b))        ; => t
 
 7.3 List Operations
 ===================
@@ -501,9 +506,12 @@ File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
      a new list with the elements of LIST in the order PREDICATE puts
      them; LIST itself is unchanged.  Any other count of arguments, or a
      second argument that is not a list, is the error ‘sort requires a
-     predicate and list’.
+     predicate and list’.  The first error of PREDICATE ends the sort
+     and is the error of the call.
           (stable-sort '< '(3 1 2))                   ; => (1 2 3)
           (let ((l (list 3 1 2))) (stable-sort '< l) l) ; => (3 1 2)
+          (let ((predicate '<) (list '(3 1 2))) (stable-sort predicate list))  ; => (1 2 3)
+          (stable-sort (lambda (a b) (error "bad order")) '(2 1))  ; => error "\"bad order\""
           (stable-sort '< "x")                        ; => error "sort requires a predicate and list"
 
 7.4 The List Library
@@ -641,15 +649,19 @@ reads as one value under ‘equal’.
           (string-append "hello" " " "world")  ; => "hello world"
 
  -- Function: concat args...
-     Give one string: the text of each argument that is not ‘nil’, in
-     order.  A string gives its text, a number its digits, a symbol its
-     name and ‘t’ the text ‘true’: what JavaScript writes for the value.
-     A list, a hashmap or a function is written the same way, and that
-     text is not readable: ‘(concat '(1 2))’ gives ‘"[object
-     Object],[object Object]"’.  Unlike ‘string-append’, ‘concat’
-     refuses no argument.  With no argument it gives the empty string.
+     Give one string: each argument that is not ‘nil’ gives the text
+     JavaScript makes of the value it holds, in order.  A string gives
+     its text, a number its digits, a symbol its name, ‘t’ the text
+     ‘true’, and a list, a hashmap or a function a text of its own that
+     is not made to be read (a list of two numbers gives ‘"[object
+     Object],[object Object]"’).  Unlike ‘string-append’, ‘concat’
+     refuses no argument and no kind of argument.  With no argument it
+     gives the empty string.
           (concat "a" 1 'b)     ; => "a1b"
           (concat "a" nil "b")  ; => "ab"
+          (concat "a" t)        ; => "atrue"
+          (concat '(1 2))       ; => "[object Object],[object Object]"
+          (concat '())          ; => ""
           (concat)              ; => ""
 
  -- Function: string= a b
@@ -688,25 +700,29 @@ reads as one value under ‘equal’.
 
  -- Function: string-repeat str n
      Give STR repeated N times.  A negative N gives the empty string; N
-     is cut to its integer part.  Arguments that are not a string and a
-     number are the error ‘string-repeat requires a string and a
-     number’.
+     is cut to its integer part.  Any other count of arguments, or
+     arguments that are not a string and a number, are the error
+     ‘string-repeat requires a string and a number’.
           (string-repeat "ab" 3)   ; => "ababab"
+          (string-repeat "ab" 1.5) ; => "ab"
           (string-repeat "ab" 0)   ; => ""
           (string-repeat "ab" -1)  ; => ""
           (string-repeat "ab")     ; => error "string-repeat requires a string and a number"
+          (let ((str "ab") (n 3)) (string-repeat str n))  ; => "ababab"
 
  -- Function: string-char-at str index
-     Give the character of STR at INDEX, counted from 0 by character, as
-     a string.  The empty string when there is no character there: an
-     index past the end, a negative index or one that is not an integer.
-     Arguments that are not a string and a number, or another count of
-     arguments, are the error ‘string-char-at requires string and
-     index’.
+     Give the code point of STR at INDEX, counted from 0, as a string.
+     The empty string when there is no code point there: an index past
+     the end, a negative index or one that is not an integer.  Arguments
+     that are not a string and a number, or another count of arguments,
+     are the error ‘string-char-at requires string and index’.
           (string-char-at "hello" 1)   ; => "e"
+          (let ((str "hello") (index 1)) (string-char-at str index))  ; => "e"
           (string-char-at "héllo" 1)   ; => "é"
           (string-char-at "abc" 5)     ; => ""
+          (string-char-at "abc" 1.5)   ; => ""
           (string-char-at "abc" -1)    ; => ""
+          (string-char-at "abc" "1")   ; => error "string-char-at requires string and index"
           (string-char-at "abc" 1 2)   ; => error "string-char-at requires string and index"
 
  -- Function: string-display-width str
@@ -717,69 +733,92 @@ reads as one value under ‘equal’.
           (string-display-width "ab")     ; => 2
           (string-display-width "日本")  ; => 4
           (string-display-width "😀")    ; => 2
+          (let ((str "ab")) (string-display-width str))  ; => 2
           (string-display-width 1)        ; => error "string-display-width requires a string"
+          (string-display-width "ab" "c")  ; => error "string-display-width requires a string"
 
  -- Function: string-printable-p str
-     Give ‘t’ when STR is one character that prints: a character from
-     the space on, and not the delete character.  The empty string, a
-     string of more than one character and a control character give
-     ‘nil’.  An argument that is not exactly one string is the error
-     ‘string-printable-p requires a string’.
+     Give ‘t’ when STR is exactly one code point, that code point is
+     U+0020 (the space) or after it, and it is not U+007F. Otherwise
+     give ‘nil’.  An argument that is not exactly one string is the
+     error ‘string-printable-p requires a string’.
           (string-printable-p "a")    ; => t
           (string-printable-p " ")    ; => t
+          (let ((str " ")) (string-printable-p str))  ; => t
           (string-printable-p "ab")   ; => nil
           (string-printable-p "")     ; => nil
           (string-printable-p "\n")  ; => nil
+          (string-printable-p (hex-decode "7f"))   ; => nil
+          (string-printable-p (hex-decode "c285"))  ; => t
 
  -- Function: string-toggle-case str
-     Give STR with the case of every character turned: a lower-case
-     letter becomes upper-case and an upper-case letter lower-case, as
-     JavaScript writes it.  Any other character stays as it is.  An
-     argument that is not exactly one string is the error
-     ‘string-toggle-case requires a string’.
+     Give STR with the case of every code point turned, as JavaScript
+     maps it: a code point that is its own lower-case and has another
+     upper-case gives that upper-case; every other code point gives its
+     lower-case.  A lower-case letter becomes upper-case and an
+     upper-case letter lower-case; ‘ß’ gives ‘SS’.  An argument that is
+     not exactly one string is the error ‘string-toggle-case requires a
+     string’.
           (string-toggle-case "aBc")  ; => "AbC"
+          (let ((str "aB")) (string-toggle-case str))  ; => "Ab"
+          (string-toggle-case "ß")    ; => "SS"
           (string-toggle-case "")     ; => ""
           (string-toggle-case 1)      ; => error "string-toggle-case requires a string"
 
  -- Function: char-toggle-case ch
-     Give the first character of CH with its case turned, as
-     ‘string-toggle-case’ turns a character.  The characters after the
-     first are left out, and the empty string gives the empty string.
-     An argument that is not exactly one string is the error
+     Give the first UTF-16 code unit of CH with its case turned, as
+     ‘string-toggle-case’ turns a code point.  The rest of CH is left
+     out, and the empty string gives the empty string.  A code unit is
+     half of a character written outside the basic plane: for such a
+     character the result is that half alone, not a character.  An
+     argument that is not exactly one string is the error
      ‘char-toggle-case requires a single-character string’.
           (char-toggle-case "a")   ; => "A"
+          (let ((ch "a")) (char-toggle-case ch))  ; => "A"
           (char-toggle-case "aB")  ; => "A"
+          (char-toggle-case "")    ; => ""
           (char-toggle-case 1)     ; => error "char-toggle-case requires a single-character string"
 
  -- Function: char-code str
      Give the code point of the character of STR, a number.  STR must be
-     a string of length 1: a longer string, the empty string and a
-     character written outside the basic plane (two units long) are
-     refused.  With no argument the error is ‘char-code requires exactly
-     1 argument: a 1-character string’; with an argument that is not
-     such a string, ‘char-code requires a 1-character string’.
+     a string of one UTF-16 code unit: a longer string, the empty string
+     and a character written outside the basic plane (two units long)
+     are refused.  With any count of arguments other than one the error
+     is ‘char-code requires exactly 1 argument: a 1-character string’;
+     with an argument that is not such a string, ‘char-code requires a
+     1-character string’.
           (char-code "A")   ; => 65
+          (let ((str "A")) (char-code str))  ; => 65
           (char-code "AB")  ; => error "char-code requires a 1-character string"
+          (char-code "A" 1)  ; => error "char-code requires exactly 1 argument: a 1-character string"
           (char-code)       ; => error "char-code requires exactly 1 argument: a 1-character string"
 
  -- Function: hex-encode str
      Give STR as hexadecimal digits in lower case, two by a byte of its
-     UTF-8 text.  An argument that is not exactly one string is the
-     error ‘hex-encode requires a string’.
+     UTF-8 text (a character outside the basic plane is four bytes).  An
+     argument that is not exactly one string is the error ‘hex-encode
+     requires a string’.
           (hex-encode "aé")  ; => "61c3a9"
+          (let ((str "a")) (hex-encode str))  ; => "61"
+          (hex-encode "😀")  ; => "f09f9880"
           (hex-encode "")       ; => ""
           (hex-encode 65)       ; => error "hex-encode requires a string"
 
  -- Function: hex-decode hex
-     Give the string whose UTF-8 bytes the hexadecimal digits of HEX
-     give: the text ‘hex-encode’ wrote comes back.  Only the digits ‘0’
-     to ‘9’ and ‘a’ to ‘f’ are read, and their count must be even: an
-     upper-case letter, another character or an odd count is the error
-     ‘hex-decode: invalid hex string’.  An argument that is not exactly
-     one string is the error ‘hex-decode requires a hex string’.
+     Give the string read from the bytes the hexadecimal digits of HEX
+     give, as UTF-8.  A byte-order mark at the start of the bytes is
+     consumed: it is not in the string.  Bytes that are not UTF-8 give
+     the replacement character (U+FFFD). Only the digits ‘0’ to ‘9’ and
+     ‘a’ to ‘f’ are read, and their count must be even: an upper-case
+     letter, another character or an odd count is the error ‘hex-decode:
+     invalid hex string’.  An argument that is not exactly one string is
+     the error ‘hex-decode requires a hex string’.
           (hex-decode "61c3a9")  ; => "aé"
+          (let ((hex "61")) (hex-decode hex))  ; => "a"
+          (hex-decode "efbbbf61")  ; => "a"
+          (hex-decode "ff")        ; => "�"
           (hex-decode "")        ; => ""
-          (hex-decode "ABC")     ; => error "hex-decode: invalid hex string"
+          (hex-decode "ABCD")    ; => error "hex-decode: invalid hex string"
           (hex-decode "6")       ; => error "hex-decode: invalid hex string"
           (hex-decode 61)        ; => error "hex-decode requires a hex string"
 
@@ -874,15 +913,19 @@ reads as one value under ‘equal’.
 
      When the first argument is a string that holds ‘%s’, ‘%d’ or ‘%%’
      and at least one argument follows, the message is that string with
-     ‘%s’ replaced by the next argument (a string as it is, a number,
-     the name of a symbol), ‘%d’ by the next argument rounded down (an
-     argument that is not a number gives ‘0’) and ‘%%’ by a percent
-     sign; a directive with no argument left gives nothing.  Otherwise
-     the message is every argument written as the REPL writes it, a
-     string between quotes, joined by one space.  With no argument the
-     message is ‘error’.
+     ‘%s’ replaced by the text JavaScript makes of the value the next
+     argument holds, whatever its type (a string as it is, a number, the
+     name of a symbol; a list is not written to be read), ‘%d’ by the
+     next argument rounded down (an argument that is not a number gives
+     ‘0’) and ‘%%’ by a percent sign; a directive with no argument left
+     gives nothing.  Otherwise the message is every argument written as
+     the REPL writes it, a string between quotes, joined by one space.
+     With no argument the message is ‘error’.
           (condition-case e (error "boom %s" 1) (error (m) m))  ; => "boom 1"
           (condition-case e (error "n=%d" 3.7) (error (m) m))   ; => "n=3"
+          (condition-case e (error "n=%d" -3.7) (error (m) m))  ; => "n=-4"
+          (condition-case e (error "100%%" 1) (error (m) m))    ; => "100%"
+          (condition-case e (error "%s" '(1 2)) (error (m) m))  ; => "[object Object],[object Object]"
           (condition-case e (error "a" 1 'b) (error (m) m))     ; => "\"a\" 1 b"
           (error "boom")                                       ; => error "\"boom\""
           (error)                                              ; => error "error"
@@ -994,6 +1037,7 @@ reads as one value under ‘equal’.
           (keymap-mutable-set! (hashmap) "k")                          ; => error "keymap-mutable-set! requires exactly 3 arguments: hashmap, key, value"
           (keymap-mutable-set! 1 "k" 2)                                ; => error "keymap-mutable-set! first argument must be a hashmap"
           (keymap-mutable-set! (hashmap) 1 2)                          ; => error "keymap-mutable-set! second argument must be a string key"
+          (let ((hashmap (hashmap "a" 1)) (key "b") (value 2)) (keymap-mutable-set! hashmap key value))  ; => {"a" 1 "b" 2}
 
 7.13 Variables
 ==============
@@ -1336,22 +1380,24 @@ can hold ‘display’, the text shown in place of the value, and
      editor gives for CATEGORY at LEVEL.  A candidate that is not a
      hashmap gives a hashmap with the entry ‘annotation’ alone.  The
      categories are ‘buffer’, ‘command’ and ‘file’, with the levels 0, 1
-     and 2; for any other category the value is ‘nil’.  Arguments that
-     are not a string, a list and a number are the error
-     ‘marginalia-annotate-builtin-candidates requires a category string,
-     a candidate list, and a level number’.
+     and 2; for any other category the value is ‘nil’.  Any other count
+     of arguments, or arguments that are not a string, a list and a
+     number, are the error ‘marginalia-annotate-builtin-candidates
+     requires a category string, a candidate list, and a level number’.
           (marginalia-annotate-builtin-candidates "other" (list "a") 0)  ; => nil
+          (let ((category "other") (candidates (list "a")) (level 0)) (marginalia-annotate-builtin-candidates category candidates level))  ; => nil
           (marginalia-annotate-builtin-candidates "buffer" "a" 0)  ; => error "marginalia-annotate-builtin-candidates requires a category string, a candidate list, and a level number"
 
  -- Function: minibuffer-exact-index-bulk input candidates
      Give the place, counted from 0, of the first candidate of
      CANDIDATES whose ‘value’ is exactly INPUT; ‘-1’ when there is none.
-     A candidate that is not a hashmap is passed over.  Arguments that
-     are not a string and a list are the error
-     ‘minibuffer-exact-index-bulk requires an input string and a
-     candidate list’.
+     A candidate that is not a hashmap is passed over.  Any other count
+     of arguments, or arguments that are not a string and a list, are
+     the error ‘minibuffer-exact-index-bulk requires an input string and
+     a candidate list’.
           (minibuffer-exact-index-bulk "b" (list (hashmap "value" "a") (hashmap "value" "b")))  ; => 1
           (minibuffer-exact-index-bulk "zz" (list (hashmap "value" "a")))  ; => -1
+          (let ((input "b") (candidates (list (hashmap "value" "a") (hashmap "value" "b")))) (minibuffer-exact-index-bulk input candidates))  ; => 1
           (minibuffer-exact-index-bulk "b" (list "a" "b"))  ; => -1
           (minibuffer-exact-index-bulk "b" "ab")  ; => error "minibuffer-exact-index-bulk requires an input string and a candidate list"
 
@@ -1365,12 +1411,13 @@ can hold ‘display’, the text shown in place of the value, and
      letter; a first character among ‘= ^ ~ , !’ and ‘&’ changes that
      (an exact text, the start of the text, the letters in order, the
      first letters, the candidates without it, and a match in the
-     annotation).  Arguments that are not a string and a list are the
-     error ‘orderless-filter-candidates requires an input string and a
-     candidate list’.
+     annotation).  Any other count of arguments, or arguments that are
+     not a string and a list, are the error ‘orderless-filter-candidates
+     requires an input string and a candidate list’.
           (orderless-filter-candidates "cd" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" "")))  ; => ({"value" "cd" "display" "cd" "annotation" "" "spans" ((0 2)) "annotation-spans" ()})
           (length (orderless-filter-candidates "b a" (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "ba" "display" "ba" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" ""))))  ; => 2
           (orderless-filter-candidates "a" "ab")  ; => error "orderless-filter-candidates requires an input string and a candidate list"
+          (let ((input "cd") (candidates (list (hashmap "value" "ab" "display" "ab" "annotation" "") (hashmap "value" "cd" "display" "cd" "annotation" "")))) (orderless-filter-candidates input candidates))  ; => ({"value" "cd" "display" "cd" "annotation" "" "spans" ((0 2)) "annotation-spans" ()})
 
  -- Function: vertico-rows-bulk candidates selected
      Give one hashmap for each candidate of CANDIDATES: the row the
@@ -1381,11 +1428,13 @@ can hold ‘display’, the text shown in place of the value, and
      the matched parts with the face ‘completion-match’ and the rest
      with the face ‘candidate’; then, when the candidate has an
      ‘annotation’, two spaces with the face ‘annotation’ and the
-     annotation cut the same way.  Arguments that are not a list and a
-     string are the error ‘vertico-rows-bulk requires a candidate list
-     and the selected value string’.
+     annotation cut the same way.  Any other count of arguments, or
+     arguments that are not a list and a string, are the error
+     ‘vertico-rows-bulk requires a candidate list and the selected value
+     string’.
           (vertico-rows-bulk (list (hashmap "value" "a" "display" "A") (hashmap "value" "b" "display" "B")) "b")  ; => ({"selected" nil "segments" ({"text" "A" "face" "candidate"})} {"selected" t "segments" ({"text" "B" "face" "candidate"})})
           (vertico-rows-bulk "a" "a")  ; => error "vertico-rows-bulk requires a candidate list and the selected value string"
+          (let ((candidates (list (hashmap "value" "a" "display" "A") (hashmap "value" "b" "display" "B"))) (selected "b")) (vertico-rows-bulk candidates selected))  ; => ({"selected" nil "segments" ({"text" "A" "face" "candidate"})} {"selected" t "segments" ({"text" "B" "face" "candidate"})})
 
 7.19 Promises
 =============
@@ -1411,39 +1460,47 @@ examples below are measured in the standalone.
      Call THUNK, a function of no argument, and give its value, awaited:
      a promise that the thunk returns is waited for, and an error of the
      thunk is the error of the call.  Outside an ‘async-let’ the error
-     is ‘make-promise requires async evaluation; use async-let’; an
-     argument that is not a function, ‘make-promise thunk must be a
-     function’.
+     is ‘make-promise requires async evaluation; use async-let’.  Under
+     it, any count of arguments other than one gives ‘make-promise
+     requires a thunk’, and an argument that is not a function gives
+     ‘make-promise thunk must be a function’.
           (make-promise (lambda () 7))  ; => error "make-promise requires async evaluation; use async-let"
           (async-let ((f (make-promise (lambda () 7)))) f)  ; => 7
+          (async-let ((thunk (lambda () 7))) (make-promise thunk))  ; => 7
+          (async-let ((x 1)) (make-promise))  ; => error "make-promise requires a thunk"
           (async-let ((q (make-promise (lambda () (error "in the thunk"))))) q)  ; => error "\"in the thunk\""
           (async-let ((x 1)) (make-promise 1))  ; => error "make-promise thunk must be a function"
 
  -- Function: promise-value promise
      Give the value PROMISE has resolved to.  Outside an ‘async-let’ the
-     error is ‘promise-value requires async evaluation; use async-let’;
-     an argument that is not a promise, ‘promise-value requires a
-     promise’.
+     error is ‘promise-value requires async evaluation; use async-let’.
+     Under it, any count of arguments other than one, or an argument
+     that is not a promise, gives ‘promise-value requires a promise’.
           (promise-value 1)  ; => error "promise-value requires async evaluation; use async-let"
-          (async-let ((x 1)) (promise-value x))  ; => error "promise-value requires a promise"
+          (async-let ((promise 1)) (promise-value promise))  ; => error "promise-value requires a promise"
+          (async-let ((x 1)) (promise-value))  ; => error "promise-value requires a promise"
 
  -- Function: promise-then promise callback
      Give a promise for the value of CALLBACK, called with the value
-     PROMISE resolves to.  Outside an ‘async-let’ the error is
-     ‘promise-then requires async evaluation; use async-let’; a first
-     argument that is not a promise or a second that is missing,
-     ‘promise-then requires a promise and function’; a second that is
-     not a function, ‘promise-then callback must be a function’.
+     PROMISE resolves to; an error of the callback is the error of that
+     value.  Outside an ‘async-let’ the error is ‘promise-then requires
+     async evaluation; use async-let’.  Under it, any count of arguments
+     other than two, a first argument that is not a promise or a second
+     that is missing gives ‘promise-then requires a promise and
+     function’; a second that is not a function gives ‘promise-then
+     callback must be a function’.
           (promise-then 1 2)  ; => error "promise-then requires async evaluation; use async-let"
-          (async-let ((x 1)) (promise-then x 'car))  ; => error "promise-then requires a promise and function"
+          (async-let ((promise 1) (callback 2)) (promise-then promise callback))  ; => error "promise-then requires a promise and function"
+          (async-let ((x 1)) (promise-then 1))  ; => error "promise-then requires a promise and function"
           (async-let ((x 1)) (promise-then (make-promise (lambda () 7)) 7))  ; => error "promise-then requires a promise and function"
 
  -- Function: promise-resolved-p promise
      Give ‘t’ when PROMISE has resolved and ‘nil’ when it has not.  This
      name asks for no evaluator that awaits, but it needs a promise: any
-     other argument is the error ‘promise-resolved-p requires a
-     promise’.
+     count of arguments other than one, or an argument that is not a
+     promise, is the error ‘promise-resolved-p requires a promise’.
           (promise-resolved-p 1)  ; => error "promise-resolved-p requires a promise"
+          (async-let ((promise 1)) (promise-resolved-p promise))  ; => error "promise-resolved-p requires a promise"
           (async-let ((x 1)) (promise-resolved-p (make-promise (lambda () 7))))  ; => error "promise-resolved-p requires a promise"
 
 
@@ -1635,19 +1692,28 @@ backslashes, ‘b’ reads as ‘ab’, without the backslash.  A quote written
      quotes, a list with each element written the same way, and any
      other value as ‘print’ writes it.  The ‘format’ of the standalone
      is written with it (*note the section Formatting Output: Standalone
-     Runtime.).  The standalone only: the editor does not load it.
+     Runtime.).  The standalone only: the editor does not load it.  With
+     any count of arguments other than one the error is ‘lambda expects
+     1-1 arguments, got N’, where N is the count given.
           (format--aesthetic "a b")         ; => "a b"
           (format--aesthetic '(1 "a" (2)))  ; => "(1 a (2))"
+          (let ((value "a b")) (format--aesthetic value))  ; => "a b"
           (format--aesthetic)               ; => error "lambda expects 1-1 arguments, got 0"
+          (format--aesthetic 1 2)           ; => error "lambda expects 1-1 arguments, got 2"
 
  -- Function: format--decimal value
      Give the text that ‘~d’ writes for VALUE: a number that is an
      integer, in decimal without a decimal point (‘3.0’ gives ‘3’); any
-     other value as ‘~a’ writes it.  The standalone only.
+     other value as ‘~a’ writes it.  The standalone only.  With any
+     count of arguments other than one the error is ‘lambda expects 1-1
+     arguments, got N’, where N is the count given.
           (format--decimal 3)    ; => "3"
           (format--decimal 3.0)  ; => "3"
+          (let ((value 3.0)) (format--decimal value))  ; => "3"
           (format--decimal 3.7)  ; => "3.7"
           (format--decimal "a")  ; => "a"
+          (format--decimal 3 4)  ; => error "lambda expects 1-1 arguments, got 2"
+          (format--decimal)      ; => error "lambda expects 1-1 arguments, got 0"
 
  -- Function: prin1-to-string object
      Give, as a string, the text that ‘print’ writes for OBJECT, with
@@ -1667,10 +1733,12 @@ and no ‘loaded-modules’, and its ‘apropos’ is another function.
      program has defined (a function, a variable).  The pattern is a
      text, not a regular expression; the empty string gives every name.
      An argument that is not exactly one string is the error ‘apropos
-     requires exactly 1 string argument’.  The standalone only: the
-     editor binds another ‘apropos’, a command of no argument that asks
-     for a pattern in the minibuffer.
+     requires exactly 1 string argument’.  In the standalone this is a
+     function; the editor binds another ‘apropos’, a command of no
+     argument that asks for a pattern in the minibuffer.
           (apropos "toggle-case")  ; => ("char-toggle-case" "string-toggle-case")
+          (let ((pattern "toggle-case")) (apropos pattern))  ; => ("char-toggle-case" "string-toggle-case")
+          (apropos)                ; => error "apropos requires exactly 1 string argument"
           (apropos "s.ring")       ; => ()
           (progn (defvar my-name-xyz 1) (apropos "my-name-xyz"))  ; => ("my-name-xyz")
           (apropos 1)              ; => error "apropos requires exactly 1 string argument"
@@ -1689,6 +1757,7 @@ and no ‘loaded-modules’, and its ‘apropos’ is another function.
      string’.  The standalone only.
           (doc 'car)  ; => "car\n(no docstring)"
           (doc car)   ; => "car\n(no docstring)"
+          (let ((name 'car)) (doc name))  ; => "car\n(no docstring)"
           (progn (defvar my-var 5) (doc 'my-var))  ; => "my-var: 5"
           (doc 'no-such-name-xyz)  ; => "No documentation for no-such-name-xyz"
           (doc 3)  ; => error "doc requires a symbol or string"
@@ -1696,9 +1765,10 @@ and no ‘loaded-modules’, and its ‘apropos’ is another function.
 
  -- Function: loaded-modules
      Give, as a list of symbols, the names of the modules loaded so far;
-     the empty list in a fresh interpreter.  No argument is read.  The
-     standalone only.
+     the empty list in a fresh interpreter.  No argument is read: one
+     given is ignored.  The standalone only.
           (loaded-modules)  ; => ()
+          (loaded-modules 1)  ; => ()
           (progn (defmodule m1 (export x) (defvar x 1)) (require-module "m1") (loaded-modules))  ; => (m1)
 
 10.6 Tracing, the Last Error and the Backtrace
@@ -1716,16 +1786,19 @@ alike.
      the severity, the code, the message, the place (‘-->’ followed by
      the line and the column, counted from 1) and the stack.  The
      diagnostic stays after the error was caught by ‘condition-case’.
-     ‘nil’ when the interpreter recorded none.  No argument is read.
+     ‘nil’ when the interpreter recorded none.  No argument is read: one
+     given is ignored.
           (tlisp-last-error)  ; => nil
           (condition-case e (error "caught") (error (m) nil))  ; => nil
           (tlisp-last-error)  ; => "error[TL4001]: \"caught\"\n  --> 1:20\n  stack:\n    0: error:1:20"
+          (tlisp-last-error 1)  ; => "error[TL4001]: \"caught\"\n  --> 1:20\n  stack:\n    0: error:1:20"
 
  -- Function: tlisp-last-error-json
      Give the last diagnostic as a list of pairs, each a name and its
      value as text: ‘severity’, ‘code’, ‘message’, ‘primarySpan’ (the
      place) and ‘stack’.  ‘nil’ when the interpreter recorded none.  No
      argument is read.
+          (tlisp-last-error-json)  ; => nil
           (condition-case e (error "caught") (error (m) nil))  ; => nil
           (mapcar 'car (tlisp-last-error-json))  ; => ("severity" "code" "message" "primarySpan" "stack")
 
@@ -1733,11 +1806,14 @@ alike.
      Give ‘nil’ until the interpreter has recorded an error.  Then it
      gives the stack of the latest error as the interpreter kept it in a
      snapshot: a list of one string by frame, the frame nearest the
-     error first, each with its depth, the name of the function called
-     and the place of the call -- ‘at’, then the module, or ‘<string>’
-     for a form given as text, then the line and the column, counted
-     from 1.  No argument is read.  The evaluation of this call has a
-     stack of its own, and that one is not what is read.
+     error first, each with its depth and the name of the function
+     called.  When the call has a place, the string holds ‘at’ and that
+     place: the module of the source, or else its file, or else
+     ‘<unknown>’ (‘<string>’ for a form given to the interpreter as
+     text), then the line and the column, counted from 1; a call without
+     a place ends with ‘(no source)’.  No argument is read.  The
+     evaluation of this call has a stack of its own, and that one is not
+     what is read.
           (tlisp-backtrace)  ; => nil
           (condition-case e (error "caught") (error (m) nil))  ; => nil
           (tlisp-backtrace)  ; => ("1: error at <string>:1:20")
@@ -1747,21 +1823,27 @@ alike.
      ‘nil’ when no frame runs it, which is so in the standalone.  No
      argument is read.
           (debugger-frame-id)  ; => nil
+          (debugger-frame-id 1)  ; => nil
 
  -- Function: debugger-last-report owner
      Give the latest report kept for the frame whose identifier is
-     OWNER, or ‘nil’ when there is none.  An argument that is not a
+     OWNER, or ‘nil’ when there is none.  A first argument that is not a
      string is the error ‘debugger-last-report requires the ID of a
-     frame’.
+     frame’; an argument after the first is not read.
           (debugger-last-report "no-such-frame")  ; => nil
+          (let ((owner "no-such-frame")) (debugger-last-report owner))  ; => nil
+          (debugger-last-report "no-such-frame" 1)  ; => nil
           (debugger-last-report 1)  ; => error "debugger-last-report requires the ID of a frame"
 
  -- Function: debugger-revision-text handle
      Give the text of the revision whose handle is HANDLE, as it was
      kept for the debugger, or ‘nil’ when no revision has that handle.
-     An argument that is not a string is the error
-     ‘debugger-revision-text requires the handle of a revision’.
+     A first argument that is not a string is the error
+     ‘debugger-revision-text requires the handle of a revision’; an
+     argument after the first is not read.
           (debugger-revision-text "no-such-revision")  ; => nil
+          (let ((handle "no-such-revision")) (debugger-revision-text handle))  ; => nil
+          (debugger-revision-text "no-such-revision" 1)  ; => nil
           (debugger-revision-text 1)  ; => error "debugger-revision-text requires the handle of a revision"
 
  -- Function: trace name
@@ -1769,33 +1851,41 @@ alike.
      string ‘trace enabled: NAME’.  A function is traced by its name:
      NAME is a symbol or a string, and the function need not exist.
      While a function is traced, the interpreter writes in a history of
-     its own one entry when the function is entered and one when it is
-     left: the depth and the name, the arguments at the entry and the
-     value at the leaving.  A function written in T-Lisp and a function
-     of TypeScript are traced alike.  Nothing in T-Lisp reads that
-     history on this head, which keeps the last 1000 entries: tracing
-     prints nothing and changes no value.  An argument that is not
-     exactly one symbol or string is the error ‘trace requires a symbol
-     or string name’.
+     its own: one entry when the function is entered, with the depth,
+     the name and the arguments; and one entry when it returns a value,
+     with that value (a call that ends by a tail call writes no value
+     there).  A call that ends by an error, or that leaves without
+     returning, writes no second entry.  A function written in T-Lisp
+     and a function of TypeScript are traced alike.  Nothing in T-Lisp
+     reads that history on this head, which keeps the last 1000 entries:
+     tracing prints nothing and changes no value.  Any other count of
+     arguments, or an argument that is not a symbol or a string, is the
+     error ‘trace requires a symbol or string name’.
           (trace 'abs)     ; => "trace enabled: abs"
+          (let ((name 'abs)) (trace name))  ; => "trace enabled: abs"
           (abs -1)         ; => 1
           (trace-list)     ; => ("abs")
           (trace 1)        ; => error "trace requires a symbol or string name"
 
  -- Function: untrace name
      Take NAME off the traced functions and give the string ‘trace
-     disabled: NAME’, also when NAME was not traced.  An argument that
-     is not exactly one symbol or string is the error ‘untrace requires
-     a symbol or string name’.
+     disabled: NAME’, also when NAME was not traced.  Any other count of
+     arguments, or an argument that is not a symbol or a string, is the
+     error ‘untrace requires a symbol or string name’.
           (untrace 'no-such-name)  ; => "trace disabled: no-such-name"
+          (let ((name 'no-such-name)) (untrace name))  ; => "trace disabled: no-such-name"
+          (trace 'abs)  ; => "trace enabled: abs"
+          (untrace "abs")  ; => "trace disabled: abs"
+          (trace-list)  ; => ()
           (untrace 1)  ; => error "untrace requires a symbol or string name"
 
  -- Function: trace-list
      Give the names of the traced functions, as a list of strings.  No
-     argument is read.
+     argument is read: one given is ignored.
           (trace-list)   ; => ()
           (trace 'abs)   ; => "trace enabled: abs"
           (trace-list)   ; => ("abs")
+          (trace-list 1)  ; => ("abs")
 
 
 File: tlisp.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
@@ -3136,68 +3226,68 @@ Index
  [index ]
 * Menu:
 
-* apropos:                               Standalone Runtime. (line  163)
+* apropos:                               Standalone Runtime. (line  172)
 * assertions:                            Testing Framework.  (line    6)
-* assoc:                                 Standard Library.   (line  205)
-* association list:                      Standard Library.   (line  205)
+* assoc:                                 Standard Library.   (line  213)
+* association list:                      Standard Library.   (line  213)
 * AST:                                   Editor API --- AST. (line    6)
-* async-let:                             Standard Library.   (line 1086)
-* asynchronous value:                    Standard Library.   (line 1086)
-* backtrace:                             Standalone Runtime. (line  210)
-* boundp:                                Standard Library.   (line  717)
+* async-let:                             Standard Library.   (line 1135)
+* asynchronous value:                    Standard Library.   (line 1135)
+* backtrace:                             Standalone Runtime. (line  223)
+* boundp:                                Standard Library.   (line  761)
 * browse-url:                            Editor API --- Browse URL.
                                                              (line    6)
 * buffer API:                            Editor API --- Buffer.
                                                              (line    6)
 * buffer operations:                     Editor API --- Buffer.
                                                              (line    6)
-* candidates:                            Standard Library.   (line 1015)
-* case:                                  Standard Library.   (line  875)
+* candidates:                            Standard Library.   (line 1059)
+* case:                                  Standard Library.   (line  919)
 * change:                                Editor API --- Text Editing.
                                                              (line    6)
 * clipboard:                             Editor API --- Kill Ring.
                                                              (line    6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                              (line    6)
-* code as data:                          Standard Library.   (line  813)
+* code as data:                          Standard Library.   (line  857)
 * code navigation:                       Editor API --- LSP. (line    6)
 * comments:                              Lexical Structure.  (line    6)
-* completion:                            Standard Library.   (line 1015)
-* copy-list:                             Standard Library.   (line  205)
-* count:                                 Standard Library.   (line  205)
+* completion:                            Standard Library.   (line 1059)
+* copy-list:                             Standard Library.   (line  213)
+* count:                                 Standard Library.   (line  213)
 * count prefix:                          Editor API --- Count Prefix.
                                                              (line    6)
 * cursor operations:                     Editor API --- Cursor.
                                                              (line    6)
 * data types:                            Data Types.         (line    6)
-* decf:                                  Standard Library.   (line  875)
+* decf:                                  Standard Library.   (line  919)
 * defmacro:                              Macro System.       (line    6)
 * defmodule:                             Module System.      (line    6)
 * delete:                                Editor API --- Text Editing.
                                                              (line    6)
-* diagnostic:                            Standalone Runtime. (line  210)
+* diagnostic:                            Standalone Runtime. (line  223)
 * diagnostics:                           Editor API --- LSP. (line    6)
 * directory editor:                      Editor API --- Dired.
                                                              (line    6)
 * dired:                                 Editor API --- Dired.
                                                              (line    6)
-* doc:                                   Standalone Runtime. (line  163)
+* doc:                                   Standalone Runtime. (line  172)
 * documentation:                         Editor API --- Miscellaneous.
                                                              (line    6)
-* dotimes:                               Standard Library.   (line  875)
-* ecase:                                 Standard Library.   (line  875)
+* dotimes:                               Standard Library.   (line  919)
+* ecase:                                 Standard Library.   (line  919)
 * editor mode:                           Editor API --- Modes.
                                                              (line    6)
-* error:                                 Standard Library.   (line  563)
-* eval:                                  Standard Library.   (line  813)
+* error:                                 Standard Library.   (line  602)
+* eval:                                  Standard Library.   (line  857)
 * evaluation:                            Evaluation.         (line    6)
 * features:                              Editor API --- Loading.
                                                              (line    6)
 * file operations:                       Editor API --- Files.
                                                              (line    6)
-* flet:                                  Standard Library.   (line  875)
+* flet:                                  Standard Library.   (line  919)
 * format:                                Standalone Runtime. (line   71)
-* gensym:                                Standard Library.   (line  717)
+* gensym:                                Standard Library.   (line  761)
 * GitHub remote:                         Editor API --- Browse URL.
                                                              (line    6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -3205,33 +3295,33 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                              (line    6)
 * identifiers:                           Lexical Structure.  (line    6)
-* idioms:                                Standard Library.   (line  875)
-* incf:                                  Standard Library.   (line  875)
+* idioms:                                Standard Library.   (line  919)
+* incf:                                  Standard Library.   (line  919)
 * incremental search:                    Editor API --- Search.
                                                              (line    6)
 * indentation:                           Editor API --- Indent.
                                                              (line    6)
-* intern:                                Standard Library.   (line  717)
+* intern:                                Standard Library.   (line  761)
 * introduction:                          Introduction.       (line    6)
 * key bindings:                          Editor API --- Key Bindings.
                                                              (line    6)
 * kill ring:                             Editor API --- Kill Ring.
                                                              (line    6)
-* labels:                                Standard Library.   (line  875)
+* labels:                                Standard Library.   (line  919)
 * lexical structure:                     Lexical Structure.  (line    6)
 * load:                                  Editor API --- Loading.
                                                              (line    6)
-* loaded-modules:                        Standalone Runtime. (line  163)
+* loaded-modules:                        Standalone Runtime. (line  172)
 * LSP:                                   Editor API --- LSP. (line    6)
 * macro:                                 Quasiquote System.  (line    6)
-* macroexpand:                           Standard Library.   (line  813)
+* macroexpand:                           Standard Library.   (line  857)
 * macros:                                Macro System.       (line    6)
 * major modes:                           Editor API --- Major Modes.
                                                              (line    6)
-* memq:                                  Standard Library.   (line  205)
+* memq:                                  Standard Library.   (line  213)
 * messages:                              Editor API --- Miscellaneous.
                                                              (line    6)
-* minibuffer:                            Standard Library.   (line 1015)
+* minibuffer:                            Standard Library.   (line 1059)
 * minor modes:                           Editor API --- Minor Modes.
                                                              (line    6)
 * modes:                                 Editor API --- Modes.
@@ -3251,25 +3341,25 @@ Index
                                                              (line    6)
 * plugins:                               Editor API --- Plugins.
                                                              (line    6)
-* pop:                                   Standard Library.   (line  875)
-* position:                              Standard Library.   (line  205)
+* pop:                                   Standard Library.   (line  919)
+* position:                              Standard Library.   (line  213)
 * prin1-to-string:                       Standalone Runtime. (line   71)
-* prog1:                                 Standard Library.   (line  875)
-* prog2:                                 Standard Library.   (line  875)
-* promise:                               Standard Library.   (line 1086)
+* prog1:                                 Standard Library.   (line  919)
+* prog2:                                 Standard Library.   (line  919)
+* promise:                               Standard Library.   (line 1135)
 * provide:                               Editor API --- Loading.
                                                              (line    6)
-* push:                                  Standard Library.   (line  875)
+* push:                                  Standard Library.   (line  919)
 * quasiquote:                            Quasiquote System.  (line    6)
 * query replace:                         Editor API --- Replace.
                                                              (line    6)
-* read-from-string:                      Standard Library.   (line  813)
+* read-from-string:                      Standard Library.   (line  857)
 * redo:                                  Editor API --- Undo/Redo.
                                                              (line    6)
-* reduce:                                Standard Library.   (line  875)
+* reduce:                                Standard Library.   (line  919)
 * registers:                             Editor API --- Registers.
                                                              (line    6)
-* remove:                                Standard Library.   (line  205)
+* remove:                                Standard Library.   (line  213)
 * REPL:                                  Standalone Runtime. (line    6)
 * replace:                               Editor API --- Replace.
                                                              (line    6)
@@ -3279,13 +3369,13 @@ Index
 * scripts:                               Standalone Runtime. (line    6)
 * search:                                Editor API --- Search.
                                                              (line    6)
-* signaling an error:                    Standard Library.   (line  563)
+* signaling an error:                    Standard Library.   (line  602)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
 * standalone runtime:                    Standalone Runtime. (line    6)
 * standard library:                      Standard Library.   (line    6)
-* symbols:                               Standard Library.   (line  717)
+* symbols:                               Standard Library.   (line  761)
 * syntax highlighting:                   Editor API --- Syntax.
                                                              (line    6)
 * syntax tree:                           Editor API --- AST. (line    6)
@@ -3302,7 +3392,7 @@ Index
 * tlisp command:                         Standalone Runtime. (line    6)
 * TLPA:                                  Editor API --- Plugins.
                                                              (line    6)
-* trace:                                 Standalone Runtime. (line  210)
+* trace:                                 Standalone Runtime. (line  223)
 * undo:                                  Editor API --- Undo/Redo.
                                                              (line    6)
 * unquote:                               Quasiquote System.  (line    6)
@@ -3329,43 +3419,43 @@ Node: Evaluation6289
 Node: Special Forms6878
 Node: Quasiquote System10076
 Node: Standard Library10732
-Node: Macro System65085
-Node: Tail Call Optimization65868
-Node: Standalone Runtime66550
-Node: Module System81346
-Node: Editor API --- Buffer82800
-Node: Editor API --- Cursor85990
-Node: Editor API --- Text Editing88080
-Node: Editor API --- Search89709
-Node: Editor API --- Visual91447
-Node: Editor API --- Text Objects92629
-Node: Editor API --- Kill Ring93869
-Node: Editor API --- Undo/Redo94726
-Node: Editor API --- Modes95322
-Node: Editor API --- Files96511
-Node: Editor API --- Key Bindings97443
-Node: Editor API --- Modules97809
-Node: Editor API --- Hooks98820
-Node: Editor API --- Loading99610
-Node: Editor API --- Syntax100525
-Node: Editor API --- Major Modes101464
-Node: Editor API --- Minor Modes102920
-Node: Editor API --- Plugins105143
-Node: Editor API --- Windows106112
-Node: Editor API --- Registers106907
-Node: Editor API --- LSP107706
-Node: Editor API --- Navigation109700
-Node: Editor API --- Count Prefix111926
-Node: Editor API --- Dired112379
-Node: Editor API --- Replace113098
-Node: Editor API --- Indent113918
-Node: Editor API --- Miscellaneous114543
-Node: Editor API --- AST115741
-Node: Editor API --- Clipboard118613
-Node: Editor API --- Terminal & Viewport119350
-Node: Editor API --- Browse URL120235
-Node: Testing Framework121019
-Node: Index121944
+Node: Macro System69926
+Node: Tail Call Optimization70709
+Node: Standalone Runtime71391
+Node: Module System88543
+Node: Editor API --- Buffer89997
+Node: Editor API --- Cursor93187
+Node: Editor API --- Text Editing95277
+Node: Editor API --- Search96906
+Node: Editor API --- Visual98644
+Node: Editor API --- Text Objects99826
+Node: Editor API --- Kill Ring101066
+Node: Editor API --- Undo/Redo101923
+Node: Editor API --- Modes102519
+Node: Editor API --- Files103708
+Node: Editor API --- Key Bindings104640
+Node: Editor API --- Modules105006
+Node: Editor API --- Hooks106017
+Node: Editor API --- Loading106807
+Node: Editor API --- Syntax107722
+Node: Editor API --- Major Modes108661
+Node: Editor API --- Minor Modes110117
+Node: Editor API --- Plugins112340
+Node: Editor API --- Windows113309
+Node: Editor API --- Registers114104
+Node: Editor API --- LSP114903
+Node: Editor API --- Navigation116897
+Node: Editor API --- Count Prefix119123
+Node: Editor API --- Dired119576
+Node: Editor API --- Replace120295
+Node: Editor API --- Indent121115
+Node: Editor API --- Miscellaneous121740
+Node: Editor API --- AST122938
+Node: Editor API --- Clipboard125810
+Node: Editor API --- Terminal & Viewport126547
+Node: Editor API --- Browse URL127432
+Node: Testing Framework128216
+Node: Index129141
 
 End Tag Table
 
