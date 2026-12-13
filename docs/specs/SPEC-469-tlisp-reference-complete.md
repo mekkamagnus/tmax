@@ -4,7 +4,7 @@
 evidence judged once in the chain of the end, on the rebased head: PASS). Pieces 2 to 4 are not
 begun: the issue stays open. The piece was made on the branch `docs-469`, from `main` `b24657ee`, and
 rebased on `main` `5045f684` (#406) before it landed. **Piece 2 is BUILT on the branch `docs-469-p2`**,
-made from `main` `bf7fc7ba`: 52 names of the editor API in ten families, not graded; the pieces after
+made from `main` `bf7fc7ba`: 52 names of the editor API in ten families, graded 6 of 10 at round 1 (the fix not begun); the pieces after
 it are not begun.
 Piece 1 is the whole of list B: the functions of the standalone that had no entry.
 
@@ -129,7 +129,32 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 
 ## Piece 2 — 52 names of the editor API: values, files, processes, folds, the log
 
-**State (2026-12-13):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; not graded.
+**State (2026-12-14):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; graded at round
+1, 6 of 10.  The coach of the round was read whole against the code; the fix is not begun.
+
+- **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
+  and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
+  HIGH, eight MEDIUM, one LOW), `GRADE/469/round-p2-1/grade.md`.  The coach of the round, by codex, read
+  whole against the code before any fix: `GRADE/469/round-p2-1/COACH.md`.  The claims of the grader were
+  measured in a fresh editor: `GRADE/469/probe-round-p2-1.log`.  The classes:
+  - **An event described as the end of an operation whose parts end separately** (findings 1, 2, 7, 19):
+    the sentinel of a process is called after the filters queued and a wait of at most 150 ms for the
+    pipes, not after every filter; `signal` reaches the process group, not every process started; the
+    text of `append-file` is not written as it is (a lone half of a surrogate pair becomes U+FFFD); a
+    line of the log is an entry retained, which obeys the least level and the greatest size.
+  - **Two readers described as one, or a value described before its conversion** (findings 4, 5, 6, 12,
+    13, 14): the positional and the keyword form of `log-program-run`; the options of `log-query`; the
+    boolean false and nil, which print alike; the text of `log-message`, always a string; the pairs of
+    an object; what is stringified without a check.
+  - **A failure of the operation after its checks is not named** (finding 8): five names; and three
+    sentences to narrow (`signal failed`, the message of `file-rename failed`, `Invalid regex`).
+  - **A derived position given for the true one** (finding 3): the position of a group in
+    `match-beginning` and `match-end`.
+  - **Arguments after the last one named** (finding 15): said in some entries, not in others.
+  - **A row that a wrong manual satisfies** (findings 9, 10, 11, 16, 17, 18): a required word becomes
+    optional; a keyword is invented; a setup supplies the call; a checked line that is no observation
+    passes; a wait that ran out is counted as met; an error is accepted for a symbol alone.
+  - **The folds** (finding 20): whitespace after the hashes; `fold-close-all` replaces every fold.
 
 ### What it is
 
