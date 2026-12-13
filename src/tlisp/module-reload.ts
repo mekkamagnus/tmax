@@ -63,9 +63,22 @@ export function reloadModuleSource(
   } finally {
     interpreter.stageModuleReload(enclosing);
   }
-  if (Either.isLeft(result)) return result;
+  // A reload that fails drops the staging. A function VALUE of the body that went into the editor
+  // before the failing form (a hook, a timer, a process filter) holds the staging: it is emptied here
+  // too, so that value reads the table of the module and calls the definitions of before — as such a
+  // value does after a first load that fails.
+  const drop = (): void => {
+    staging.bindings.clear();
+    staging.moduleImports = undefined;
+    staging.variableDocstrings = undefined;
+  };
+  if (Either.isLeft(result)) {
+    drop();
+    return result;
+  }
 
   if (!stage.done) {
+    drop();
     return Either.left({
       type: "EvalError",
       variant: "RuntimeError",

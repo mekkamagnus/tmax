@@ -86,7 +86,8 @@ user wants is: edit the file, load it again, use it (the word of the user, 2026-
 
 1. **The module must be in the registry**, loaded or failed. A module never loaded is
    refused (`require-module` is for it); a module that is being loaded is refused (a
-   cycle).
+   cycle), and so is a reload that the body of the module itself asks while that module
+   is being reloaded.
 2. **The text.** PATH when it is given. Else the path the module was loaded from, when
    that is a file on the disk (not `<embedded:…>`, not under `/$bunfs`). Else the first
    file of that name that the loader's own search finds on the disk, in the order of the
@@ -110,10 +111,14 @@ user wants is: edit the file, load it again, use it (the word of the user, 2026-
    the value expression is NOT evaluated and the binding stays (the rule of `defvar` in
    Emacs; P5). The docstring is written again. A name bound only above the module (a
    builtin) is defined there as at a first load.
-6. **An error** (a form of the body fails): the staging is dropped. The module keeps its
-   definitions, its exports, its path, its text and its record: the record is the SAME
-   object, the generation does not move. The error is answered with its place (the
-   file, the line and the column).
+6. **An error** (a form of the body fails, or the file does not parse): the staging is
+   dropped AND EMPTIED. The module keeps its definitions, its exports, its path, its
+   text and its record: the record is the SAME object, the generation does not move. The
+   error is answered with its place (the file, the line and the column). A function VALUE
+   of the body that went into the editor before the failing form (a hook, a timer, a
+   process filter) holds that staging: emptied, it reads and writes the table of the
+   module and calls the definitions of before, as such a value does after a first load
+   that fails.
 7. **On success the staging is FOLDED into the environment of the module**: every
    binding goes into the table of that environment, and the staging is then EMPTIED.
    The environment of the module stays the same object. So every closure of the module,
@@ -146,7 +151,9 @@ primitive** is not taken back, as at a first load that fails: a key the body bou
 failing form (`key-bind`) stays bound, and runs the definition of before by its name; a mode is
 registered again; a hook that received a function VALUE at load holds that value and the new one
 after a reload; a form outside the `defmodule` ran in the global environment. A `setq` of the body
-INSIDE the `defmodule` is not in the module after the failure (the staging held it).
+INSIDE the `defmodule` is not in the module after the failure (the staging held it). A
+`(provide "x")` of the body before the failing form stays in the features of the registry. A function
+value of the body that went into the editor stays there too, and reads the module as it was (step 6).
 
 ### With the binary
 
@@ -228,16 +235,18 @@ checks and is the list of its assertions.
 | R-3 | the first row | the defvars, a variable changed by a function, the buffers, the major mode, a key bound by the user |
 | R-4 | "R-4: a form of the body that fails …" | the place; the record of before (the same object); the signal; a file that does not read |
 | R-4 | "R-4: the limit of a reload that fails …" | the keys the body bound |
+| R-4 | "R-4: the limit of a reload that fails, for a function value of the body that went into the editor …" | the staging emptied when it is dropped (round 1, finding 3) |
+| R-4 | "R-4: a file that does not parse …" | the message of the reader and its place (round 1, finding 4) |
 | R-4 | "R-4: a module whose first load failed …" | the recovery |
 | R-5 | "R-5: the text is found by one rule …" | the path given; the path of the record; the search |
-| R-5 | "R-5: a module with no file on the disk …" | the refusal and its message; the path given |
+| R-5 | "R-5: a module with no file on the disk …" | the refusal and its message; the path given; the record registered again from a file the search cannot find (round 1, finding 2) |
 | R-5, R-9 | "R-5, R-9: a file that declares another module, or no module …" | step 3 |
 | R-6 | the first row; the last words of the row of R-10 | one line under the time; the status line; a failure with its place |
 | R-7 | "R-7: a name the new file no longer defines …" | bound, not exported |
 | R-8 | "R-8: the generation of the registry moves by one …" | the cache, the imports, a value held from before |
 | R-8 | "R-8: a function value held from the reload before …" | two reloads |
-| R-9 | "R-9: require-module does not change …"; the row of a failed first load | the pin, the refusals |
-| R-10 | "R-10: the key in a buffer of another major mode …" | the four refusals; M-x without a name; the failure |
+| R-9 | "R-9: require-module does not change …"; the row of a failed first load | the pin, the refusals (at the first load and during a reload: round 1, finding 5) |
+| R-10 | "R-10: the key in a buffer of another major mode …" | the four refusals; M-x `reload-module` by its keys, without a name (round 1, finding 4); the failure |
 | R-11 | "R-11: each of the two commands and the primitive …"; the inventories (the census H) | the docstrings |
 
 Through a real daemon: the playbook of the sweep, `tmax-use/playbooks/reload-module.yaml` (the key,
@@ -332,6 +341,9 @@ The census of each class the piece touches (the doors of the text of a module, t
 | A6 | `src/server/rpc/handlers/editing.ts` (`interpreter.execute(code)`: the `eval` request) | the door of `tmax -e`: it calls `reload-module` | R-1 "by the call the eval request of the daemon makes" |
 | A7 | `src/editor/api/eval-ops.ts` `editor-eval-tlisp` (the REPL, `SPC l l`) | the door of the prompt: it calls `reload-module` | R-1, the same row |
 | A8 | `src/tlisp/library.ts` (the library written in T-Lisp) | loaded before any name of the editor exists | none |
+| A9 | `src/editor/api/load-ops.ts` (`load`: `evalTlisp(content)` of a file) | a file evaluated by `load`: its forms outside a `defmodule` run in the global environment, and the `defmodule` of a module that is registered returns at once. Nothing is loaded again, as before this piece | none: no change (round 1, finding 1) |
+| A10 | `src/editor/mode-loader.ts` (`evalTlisp(source)` of a file) | as A9 | none: no change (round 1, finding 1) |
+| A11 | `src/tlisp/cli.ts` (`runEval`: `tlisp -e`, the profile alone) | as A9 | none: no change (round 1, finding 1) |
 
 ## B. Every branch of `defmodule` (`src/tlisp/evaluator/module-forms.ts`)
 
@@ -396,6 +408,8 @@ The row: "R-11: every name the piece adds to the callables has a docstring". The
 | G4 | `provide`, a `setq` or a `defvar` in the global environment (a form outside the `defmodule`) | as at a first load: those forms run before the staging | the limit, written in the spec |
 | G5 | `require-module` of another module inside the body | that module is loaded when it was not | as at a first load; no row |
 | G6 | a `setq` of the body INSIDE the `defmodule` | NOT in the module after a failure: the staging holds the write | R-4 (`mod406-count` is not 99) |
+| G7 | `provide` (`src/tlisp/evaluator/module-forms.ts`) | the feature is in the registry of the features, also when the reload fails after it | the limit, written in the spec (round 1, finding 3) |
+| G8 | a function VALUE of the body given to the editor before the failing form (a hook, a timer, a process filter) | the value stays in the editor; the staging it holds is EMPTIED when the staging is dropped, so it reads and writes the table of the module and calls the definitions of before | R-4, the row of the limit for a function value (round 1, finding 3) |
 
 ## H. Every test of an earlier piece that counts the names or pins a page this piece changes
 
@@ -422,16 +436,41 @@ R-13 — the record of the chain of the end, on `e8819393` (each log names this 
 - The playbook of the piece passes alone (`GRADE/406/playbook-alone-1.log`).
 
 R-12 — the red of the rows on the code before (`GRADE/406/red-1.log`, a worktree of `c57c45ac`: 0 pass,
-14 fail) and the eleven mutations (`GRADE/406/mutations-2.md`): each rule turned off in one place is seen
-by a row (the staging, the copy in the staging, the kept `defvar`, a new table, a staging kept full, the
-refusal of another name, a failure that marks the module, the record not registered again, the gate of the
-key, the name on a failure, the search before the path of the record).
+14 fail) and the mutations: the eleven of the first chain (`GRADE/406/mutations-2.md`: the staging, the
+copy in the staging, the kept `defvar`, a new table, a staging kept full, the refusal of another name, a
+failure that marks the module, the record not registered again, the gate of the key, the name on a
+failure, the search before the path of the record) and the two of the rules added after round 1
+(`GRADE/406/mutations-3.md`: a staging kept on a failure; no guard on the reload a module asks while it
+is being reloaded). Each rule turned off in one place is seen by a row. The origin of the load, named as
+the loader names it after round 1 (finding 6), is read by no row: it is the `kind` of the source of a
+diagnostic, and R-4 reads the file, the line and the column.
 
 ## The rounds
 
-Not graded yet. Round 1 begins when the lead has answered the six questions, or 12 hours after the post
-(2026-12-13, 15:50). It begins with `bun GRADE/406/make-prompt.ts 1 1` (the prompt from the template and
-the logs of the chain, `GRADE/406/round-1/prompt.template.txt`), then
-`nohup sh GRADE/406/round.sh grade 1 > GRADE/406/round-1/grade.launcher.log 2>&1 &`. The verifier is
-glm-5.4[1m] while codex is at its limit (no script names a model). The coach follows every round below 9
-(`sh GRADE/406/round.sh coach 1`).
+**Round 1 (2026-12-13, 15:55 to 16:00): 9 of 10 by glm-5.4[1m]** (`GRADE/406/round-1/grade.md`, on
+`1b2b3aa2`, the twelve hours after the post of the questions having passed without an answer). Every
+criterion R-1 to R-13 MET; six findings, all minor, none a change of the design. THE LOOP STOPS: the first
+9. The six were closed after it, each recorded here (the commit after `1b2b3aa2`):
+
+1. **The census A lacked three doors** through which the text of a file is evaluated (`load`, the mode
+   loader, `tlisp -e`): the three lines are in the census, each with the reason it needs no row.
+2. **A title claimed "that file is then the path of the record" while the row read the record of
+   before.** The row now reads the record that was registered again, from a file in a folder the search
+   never looks in, and reloads without a path: only a record that names the file finds it.
+3. **A function VALUE of a failed reload held the dropped staging**, detached from the module, and
+   `(provide …)` of the body stayed in the features. The staging is now EMPTIED when it is dropped
+   (`module-reload.ts`), so such a value reads and writes the table of the module and calls the
+   definitions of before; the row of the limit for a function value pins it, and a mutation sees it.
+   `provide` is written in the limit and in the census G.
+4. **No row for a file that does not parse, and "M-x reload-module without a name" was called by
+   eval.** The row of a file that does not parse pins the message of the reader and its place. The M-x
+   door is driven by its keys now — and it was broken: M-x calls a command with no argument, and the
+   command required NAME. The name is optional (`&optional`).
+5. **A reload asked by the body of a module while that module is being reloaded was not refused.** It is
+   refused now ("is being loaded again"), in both ways the name is given; the row of R-9 pins it, and a
+   mutation sees it.
+6. **The origin of the record's path was "core" whatever the folder.** It is named as the loader names
+   it (under the core root: `core`; elsewhere: `user`).
+
+Codex was at the limit of its account (the probe failed): the 9 is glm-5.4[1m]'s, and the closing comment
+of #406 says so. The chain of the end runs again on the final code (below).

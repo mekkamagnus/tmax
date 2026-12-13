@@ -42,7 +42,7 @@
   (log-message (if (hashmap-get result "ok") :info :error) (reload--line result))
   (hashmap-get result "ok"))
 
-(defun reload-module (name &optional path)
+(defun reload-module (&optional name path)
   "Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r."
   (interactive)
   (if name

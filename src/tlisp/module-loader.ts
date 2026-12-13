@@ -137,6 +137,10 @@ function* moduleCandidates(resolved: ResolvedLoaderOptions, moduleName: string):
   }
 }
 
+/** The origin of a load, as the loader names it: `core` under the core root, `user` elsewhere. */
+const originOf = (path: string, coreRoot: string): "core" | "user" =>
+  path.startsWith(`${coreRoot}/`) ? "core" : "user";
+
 /** Is a path one the loader can read again from the disk? Not the embedded text of the editor, and not the virtual root of a binary. */
 export const isFileOnDisk = (location: string): boolean =>
   !location.startsWith("<embedded:") && !location.startsWith("/$bunfs") && existsSync(location);
@@ -162,6 +166,12 @@ export function createModuleReloader(
 
   return (moduleName: string | undefined, path?: string): Either<EvalError, ModuleReloaded> => {
     const registry = interpreter.moduleRegistry;
+    /** Why a module cannot be loaded again now, or undefined: it is at its first load, or a reload of it is being staged (its own body asked). */
+    const underway = (name: string): string | undefined => {
+      if (registry.resolve(name)?.state === "loading") return "is being loaded";
+      if (interpreter.moduleReload?.moduleName === name) return "is being loaded again";
+      return undefined;
+    };
     if (moduleName !== undefined && !isSafeModuleName(moduleName)) {
       return Either.left(runtimeError(`Invalid module name '${moduleName}'`, { moduleName }));
     }
@@ -170,23 +180,22 @@ export function createModuleReloader(
       if (!record) {
         return Either.left(runtimeError(`Module '${moduleName}' is not loaded: require-module loads a module the first time`, { moduleName }));
       }
-      if (record.state === "loading") {
-        return Either.left(runtimeError(`Module '${moduleName}' is being loaded`, { moduleName }));
-      }
+      const why = underway(moduleName);
+      if (why) return Either.left(runtimeError(`Module '${moduleName}' ${why}`, { moduleName }));
     }
 
     let sourcePath: string;
     let origin: "core" | "user";
     if (path !== undefined) {
       sourcePath = path;
-      origin = sourcePath.startsWith(`${resolved.coreRoot}/`) ? "core" : "user";
+      origin = originOf(sourcePath, resolved.coreRoot);
     } else {
       // moduleName is given here: a module is found by its name
       const name = moduleName as string;
       const loadedFrom = registry.resolve(name)!.sourcePath;
       if (isFileOnDisk(loadedFrom)) {
         sourcePath = loadedFrom;
-        origin = "core";
+        origin = originOf(loadedFrom, resolved.coreRoot);
       } else {
         const searched: string[] = [];
         let found: ModuleCandidate | undefined;
@@ -219,9 +228,11 @@ export function createModuleReloader(
     if (moduleName !== undefined && declaredName !== moduleName) {
       return Either.left(runtimeError(`The file '${sourcePath}' declares the module '${declaredName}', not '${moduleName}': nothing was loaded`, { moduleName, declaredName, path: sourcePath }));
     }
-    if (!registry.resolve(declaredName) || registry.resolve(declaredName)!.state === "loading") {
+    if (!registry.resolve(declaredName)) {
       return Either.left(runtimeError(`Module '${declaredName}' is not loaded: require-module loads a module the first time`, { moduleName: declaredName }));
     }
+    const why = underway(declaredName);
+    if (why) return Either.left(runtimeError(`Module '${declaredName}' ${why}`, { moduleName: declaredName }));
 
     const revision = createSourceRevision({ module: declaredName, origin, location: sourcePath }, source);
     const reloaded = reloadModuleSource(interpreter, declaredName, source, revision);

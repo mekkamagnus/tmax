@@ -9,13 +9,14 @@
  */
 
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEditorFixture } from "../helpers/editor-fixture.ts";
 import { FileSystemImpl } from "../../src/core/filesystem.ts";
 import { tokenizeTerminalInput } from "../../src/frontend/render/input.ts";
 import { Either } from "../../src/utils/task-either.ts";
+import { createList, createNil } from "../../src/tlisp/values.ts";
 
 /** A T-Lisp value as a plain value: a list becomes an array, a hashmap an object, nil becomes null. */
 const plain = (value: unknown): unknown => {
@@ -97,6 +98,14 @@ async function setup() {
   };
   ev(`(require-module "${MOD}")`);
   const record = () => interp.moduleRegistry.resolve(MOD)!;
+  /** What the body of a module hands to the editor through `keep406`, a builtin (as a hook takes a function value): a
+   *  module cannot write a variable of the global environment (its chain does not reach it). */
+  const kept: unknown[] = [];
+  interp.defineBuiltin("keep406", (args) => { kept.push(args[0]); return Either.right(createNil()); });
+  const callKept = (): unknown => {
+    const answer = interp.eval(createList([kept[0] as never]));
+    return Either.isLeft(answer) ? `ERROR ${answer.left.message}` : plain(answer.right);
+  };
   /** Open the file of the module as the user does: the buffer that is current is its file, with the text of the file. */
   const open = () => fixture.editor.openFile(file);
   /** The lines of a buffer that is not the current one, read and left. */
@@ -112,7 +121,7 @@ async function setup() {
     if (savedPath === undefined) delete process.env.TLISP_PATH;
     else process.env.TLISP_PATH = savedPath;
   };
-  return { dir, file, ev, tryEv, keys, interp, record, linesOf, open, dispose: done, write: (text: string) => writeFileSync(file, text) };
+  return { dir, file, ev, tryEv, keys, interp, record, linesOf, open, kept, callKept, dispose: done, write: (text: string) => writeFileSync(file, text) };
 }
 
 const STAMP = /^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] \[(info|error)\] /;
@@ -219,6 +228,32 @@ test("R-4: the limit of a reload that fails: a key the body bound before the fai
   } finally { s.dispose(); }
 });
 
+test("R-4: the limit of a reload that fails, for a function value of the body that went into the editor before the failing form: after the failure it reads and writes the table of the module and calls the definition of before", async () => {
+  const s = await setup();
+  try {
+    // the body hands a function of its own to the editor (as a hook takes one), then fails
+    s.write(moduleText("three", "three", false,
+      `  (keep406 (lambda () (progn (setq mod406-shared (+ mod406-shared 1)) (sibling406))))\n  (defvar mod406-boom (mod406-nothing))\n`));
+    expect(plain(s.ev('(hashmap-get (module-reload "mod406") "ok")'))).toBe(false);
+    expect(s.kept.length).toBe(1);
+    // the value holds the staging that was dropped: emptied, it falls through to the module (shared 0, then 1) and to the sibling of before
+    expect([s.ev("(mod406/reader406)"), s.callKept(), s.ev("(mod406/reader406)")]).toEqual([0, ":one", 1]);
+  } finally { s.dispose(); }
+});
+
+test("R-4: a file that does not parse: an answer with the message of the reader and the place of the list it did not close (its first character), and the module as it was", async () => {
+  const s = await setup();
+  try {
+    const file = join(s.dir, "unbalanced406.tlisp");
+    writeFileSync(file, "(defmodule mod406\n  (export cmd406)\n  (defun cmd406 () (buffer-insert \"x\")\n)\n");
+    expect(plain(s.ev(`(module-reload "mod406" ${JSON.stringify(file)})`))).toEqual({
+      ok: false, name: "mod406", path: null, error: "Expected ')' to close list",
+      diagnostic: { code: "TL0001", message: "Expected ')' to close list", file, line: 1, column: 1 },
+    });
+    expect([s.ev("(mod406/sibling406)"), s.record().sourcePath]).toEqual([":one", s.file]);
+  } finally { s.dispose(); }
+});
+
 test("R-4: a module whose first load failed: a second require-module leaves it failed; reload-module loads it again, and it is loaded", async () => {
   const s = await setup();
   try {
@@ -268,15 +303,19 @@ test("R-5: a module with no file on the disk, loaded from an embedded asset or f
       const answer = plain(s.ev('(module-reload "none406")')) as { ok: boolean; error: string };
       expect([answer.ok, answer.error]).toEqual([false, `No file of module 'none406' is on the disk: it was loaded from ${loadedFrom}. Looked in: ${lookedFor.join(", ")}`]);
     }
-    // nothing changed: the module of before, under the path of before
-    expect([s.record().sourcePath, s.ev("(mod406/sibling406)")]).toEqual([s.file, ":one"]);
-    // with a path given, the file is read: the module of the binary is loaded again from it
-    const file = join(s.dir, "none406.tlisp");
+    // nothing changed: the record of none406 is the object of before, under the path of before; the module of the rows is as it was
+    expect([s.interp.moduleRegistry.resolve("none406") === record, record.sourcePath, s.ev("(mod406/sibling406)")]).toEqual([true, "/$bunfs/root/core/none406.tlisp", ":one"]);
+    // with a path given, the file is read: the module of the binary is loaded again from it. The file is in a
+    // folder the search never looks in, so only a record that names it can find it again
+    mkdirSync(join(s.dir, "sub"));
+    const file = join(s.dir, "sub", "none406.tlisp");
     writeFileSync(file, "(defmodule none406\n  (export none-fn406)\n  (defun none-fn406 () :from-disk)\n)\n");
     expect(plain(s.ev(`(module-reload "none406" ${JSON.stringify(file)})`))).toEqual({ ok: true, name: "none406", path: file });
-    expect([s.ev("(none406/none-fn406)"), record.sourcePath]).toEqual([":from-disk", "/$bunfs/root/core/none406.tlisp"]);
-    // and from then on the file is the path of the record
-    expect(plain(s.ev('(module-reload "none406")'))).toEqual({ ok: true, name: "none406", path: file });
+    const reloaded = s.interp.moduleRegistry.resolve("none406")!;
+    expect([s.ev("(none406/none-fn406)"), reloaded === record, reloaded.sourcePath]).toEqual([":from-disk", false, file]);
+    // and from then on the file is the path of the record: a reload without a path reads it, not the search
+    writeFileSync(file, "(defmodule none406\n  (export none-fn406)\n  (defun none-fn406 () :read-again)\n)\n");
+    expect([plain(s.ev('(module-reload "none406")')), s.ev("(none406/none-fn406)")]).toEqual([{ ok: true, name: "none406", path: file }, ":read-again"]);
   } finally { s.dispose(); }
 });
 
@@ -354,7 +393,7 @@ test("R-8: a function value held from the reload before calls the definition of 
   } finally { s.dispose(); }
 });
 
-test("R-9: require-module does not change: a second call loads nothing although the file changed; a module never loaded is refused; a reload asked by a module while it is being loaded is refused, and that first load ends loaded", async () => {
+test("R-9: require-module does not change: a second call loads nothing although the file changed; a module never loaded is refused; a reload asked by a module while it is being loaded is refused and that first load ends loaded; asked again while it is being loaded again, it is refused too and that reload ends well", async () => {
   const s = await setup();
   try {
     s.write(V2);
@@ -364,10 +403,14 @@ test("R-9: require-module does not change: a second call loads nothing although 
     expect(plain(s.ev('(module-reload "never406")'))).toEqual({
       ok: false, name: "never406", path: null, error: "Module 'never406' is not loaded: require-module loads a module the first time", diagnostic: null,
     });
-    // a module that asks for its own reload while it is being loaded: refused, and its first load ends well
-    writeFileSync(join(s.dir, "self406.tlisp"), "(defmodule self406\n  (export self-fn406)\n  (defvar self406-answer (module-reload \"self406\"))\n  (defun self-fn406 () (hashmap-get self406-answer \"error\"))\n)\n");
+    // a module that asks for its own reload each time its body runs, and hands the answer to the editor (keep406):
+    // in a defvar of the module the answer would be kept from the first load
+    writeFileSync(join(s.dir, "self406.tlisp"), "(defmodule self406\n  (export self-fn406)\n  (keep406 (module-reload \"self406\"))\n  (defun self-fn406 () :loaded)\n)\n");
+    // while it is being loaded: refused, and its first load ends well
     expect(s.ev('(require-module "self406")')).toBeNull();
-    expect([s.ev("(self406/self-fn406)"), s.interp.moduleRegistry.resolve("self406")!.state]).toEqual(["Module 'self406' is being loaded", "loaded"]);
+    expect([(plain(s.kept[0]) as { ok: boolean; error: string }).ok, (plain(s.kept[0]) as { error: string }).error, s.ev("(self406/self-fn406)"), s.interp.moduleRegistry.resolve("self406")!.state]).toEqual([false, "Module 'self406' is being loaded", ":loaded", "loaded"]);
+    // while it is being loaded AGAIN (its body asks during the staging): refused too, and that reload ends well
+    expect([s.ev('(reload-module "self406")'), s.kept.length, (plain(s.kept[1]) as { error: string }).error, s.interp.moduleReload]).toEqual([true, 2, "Module 'self406' is being loaded again", null]);
   } finally { s.dispose(); }
 });
 
@@ -408,7 +451,8 @@ test("R-10: the key in a buffer of another major mode, in the REPL, in a buffer 
     s.ev('(buffer-switch "test")');
     s.ev('(buffer-insert "unsaved elsewhere")');
     await s.open();
-    s.ev("(reload-module nil)");
+    s.ev('(editor-set-mode "normal")');
+    await s.keys(" ;reload-module\r");
     expect(s.ev("(mod406/sibling406)")).toBe(":two");
     // a failure of the file: the status line, and the last line of *Messages*, with the place
     s.write(BROKEN);
