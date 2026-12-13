@@ -47,13 +47,18 @@ for tmax, the extensible terminal-based text editor.
 * Editor API --- Buffer::     Buffer manipulation functions
 * Editor API --- Cursor::     Cursor position and movement
 * Editor API --- Text Editing:: Delete, yank, change, paste
+* Editor API --- Strings and Arrays::  make-string, downcase, make-vector, aref and aset
 * Editor API --- Search::     Search and replace operations
+* Editor API --- Regular Expressions::  string-match, match-string, match-beginning, match-end
 * Editor API --- Visual::     Visual selection operations
 * Editor API --- Text Objects:: Structured text objects
 * Editor API --- Kill Ring::  Clipboard history operations
 * Editor API --- Undo/Redo::  Undo and redo operations
 * Editor API --- Modes::      Editor mode operations
 * Editor API --- Files::      File system operations
+* Editor API --- JSON::       json-encode and json-read-from-string
+* Editor API --- Processes::  shell-exec, make-process, http-request and their kin
+* Editor API --- Folds::      Code folding
 * Editor API --- Key Bindings:: Key binding and command execution
 * Editor API --- Modules::    Module registry introspection
 * Editor API --- Hooks::      Hook system operations
@@ -2158,7 +2163,7 @@ File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editi
      such a key never overwrites the next character.
 
 
-File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Search,  Prev: Editor API --- Cursor,  Up: Top
+File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
 
 14 Editor API -- Text Editing
 *****************************
@@ -2224,9 +2229,122 @@ File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Sear
      Change from cursor to end of line (c$).
 
 
-File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Visual,  Prev: Editor API --- Text Editing,  Up: Top
+File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
-15 Editor API -- Search
+15 Editor API -- Strings and Arrays
+***********************************
+
+The names of this chapter make a string of one character, change the
+case of a string, and read and change a list as an array.  They are
+primitives of the editor: the editor binds them, and no standalone does.
+
+ -- Function: make-string n char
+     Give a string of N copies of CHAR.  N is rounded down to an
+     integer; a count of zero or less gives the empty string.  CHAR is a
+     string, of which the first UTF-16 code unit is taken (the empty
+     string gives a space), or a number, read as the code of a character
+     in the way of ‘String.fromCharCode’ of JavaScript (‘65’ gives ‘A’,
+     ‘9829’ gives ‘♥’); a value of another kind gives a space.
+     Arguments after the second are not read.
+
+     One argument or none is the error ‘make-string requires 2
+     arguments: n, char’; a first argument that is not a number gives
+     ‘make-string n must be a number’.
+          (make-string 3 "x")     ; => "xxx"
+          (let ((n 3) (char "x")) (make-string n char))  ; => "xxx"
+          (make-string 3 65)      ; => "AAA"
+          (make-string 3 9829)    ; => "♥♥♥"
+          (make-string 2 "é")     ; => "éé"
+          (make-string 2 "ab")    ; => "aa"
+          (make-string 2 "")      ; => "  "
+          (make-string 2 'a)      ; => "  "
+          (make-string 2.9 "x")   ; => "xx"
+          (make-string 0 "x")     ; => ""
+          (make-string -2 "x")    ; => ""
+          (make-string 2)         ; => error "make-string requires 2 arguments: n, char"
+          (make-string "a" "x")   ; => error "make-string n must be a number"
+
+ -- Function: downcase string
+     Give a copy of STRING in which every capital letter is a small one,
+     by the rules of Unicode of the engine (‘toLowerCase’ of
+     JavaScript).  Arguments after the first are not read.
+
+     No argument is the error ‘downcase requires 1 argument’; an
+     argument that is not a string gives ‘downcase requires a string’.
+          (downcase "AbC")        ; => "abc"
+          (let ((string "AbC")) (downcase string))  ; => "abc"
+          (downcase "AbC 123 ÄÖÜ Σ")  ; => "abc 123 äöü σ"
+          (downcase "")           ; => ""
+          (downcase)              ; => error "downcase requires 1 argument"
+          (downcase 5)            ; => error "downcase requires a string"
+
+ -- Function: make-vector n val
+     Give a new list of N elements, and VAL in each of them: the same
+     value every time, not a copy.  N is rounded down to an integer; a
+     count of zero or less gives the empty list.  A vector is a list in
+     T-Lisp: ‘aref’ and ‘aset’ read it as any list, and it prints as a
+     list.  Arguments after the second are not read.
+
+     One argument or none is the error ‘make-vector requires 2
+     arguments: n, val’; a first argument that is not a number gives
+     ‘make-vector n must be a number’.
+          (make-vector 3 0)       ; => (0 0 0)
+          (let ((n 3) (val 0)) (make-vector n val))  ; => (0 0 0)
+          (make-vector 2 "a")     ; => ("a" "a")
+          (make-vector 0 "a")     ; => ()
+          (make-vector -2 "a")    ; => ()
+          (make-vector 2.9 "a")   ; => ("a" "a")
+          (make-vector 2)         ; => error "make-vector requires 2 arguments: n, val"
+          (make-vector "a" 1)     ; => error "make-vector n must be a number"
+
+ -- Function: aref array n
+     Give the element of ARRAY at N, counted from 0.  A list gives the
+     element itself.  A string gives a string of one UTF-16 code unit,
+     the one at that place.  N is rounded down to an integer; an index
+     that is negative or past the end gives nil, for a list as for a
+     string.  Arguments after the second are not read.
+
+     One argument or none is the error ‘aref requires 2 arguments:
+     array, n’; a second argument that is not a number gives ‘aref index
+     must be a number’; a first argument that is neither a list nor a
+     string gives ‘aref first argument must be a list or string’.
+          (aref '(a b c) 1)       ; => b
+          (let ((array '(a b c)) (n 1)) (aref array n))  ; => b
+          (aref "abc" 1)          ; => "b"
+          (aref "é" 0)            ; => "é"
+          (aref "abc" 1.9)        ; => "b"
+          (aref '(a b c) 3)       ; => nil
+          (aref '(a b c) -1)      ; => nil
+          (aref "ab" -0.5)        ; => nil
+          (aref 5 1)              ; => error "aref first argument must be a list or string"
+          (aref '(a b c))         ; => error "aref requires 2 arguments: array, n"
+          (aref "abc" "x")        ; => error "aref index must be a number"
+
+ -- Function: aset array n val
+     Put VAL in the list ARRAY at N, counted from 0, and give VAL.  The
+     list is changed in place: every name that holds it sees the new
+     element.  N is rounded down to an integer.  A string cannot be
+     changed this way.  Arguments after the third are not read.
+
+     Fewer than three arguments is the error ‘aset requires 3 arguments:
+     array, n, val’; a second argument that is not a number gives ‘aset
+     index must be a number’; a first argument that is not a list gives
+     ‘aset first argument must be a list’; an index that is negative or
+     past the end gives ‘aset index N out of range’, where N is the
+     index.
+          (let ((array (make-vector 3 0)) (n 1) (val 7)) (aset array n val))  ; => 7
+          (let ((array (list 1 2)) (n 0) (val 9)) (aset array n val) array)   ; => (9 2)
+          (let ((v (list 1 2))) (aset v 1.9 5) v)  ; => (1 5)
+          (aset "abc" 0 "x")      ; => error "aset first argument must be a list"
+          (let ((array (list 1 2)) (n 2) (val 9)) (aset array n val))  ; => error "aset index 2 out of range"
+          (let ((array (list 1 2)) (n -1) (val 9)) (aset array n val))  ; => error "aset index -1 out of range"
+          (aset '(1 2) 0)         ; => error "aset requires 3 arguments: array, n, val"
+          (aset '(1 2) "0" 5)     ; => error "aset index must be a number"
+
+
+File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
+
+16 Editor API -- Search
 ***********************
 
  -- Function: search-forward pattern
@@ -2283,9 +2401,159 @@ File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Visual,  P
      Cancel incremental search.
 
 
-File: tlisp.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Search,  Up: Top
+File: tlisp.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
 
-16 Editor API -- Visual
+17 Editor API -- Regular Expressions
+************************************
+
+The names of this chapter search a string with a regular expression and
+read what was found.  The pattern is a regular expression of JavaScript,
+built by the engine: a group is written in parentheses ‘(a)’, an
+alternative with ‘|’, and the escapes of the engine (‘\d’, ‘\s’, ‘\b’)
+are its own; the classes of POSIX such as ‘[[:digit:]]’ are not known.
+The reader of T-Lisp unescapes a string twice: the pattern ‘\d’ is
+written ‘"\\\\d"’ in T-Lisp.
+
+   The names of this chapter are primitives of the editor: the editor
+binds them, and no standalone does.
+
+ -- Function: string-match regex string
+     Search STRING for the first place where REGEX matches, and give the
+     position of the first code unit of the match, counted from 0; give
+     nil when nothing matches.  The search is exact: a capital letter
+     does not match a small one.  The pattern is built with no flag.
+
+     The match is kept for ‘match-string’, ‘match-beginning’ and
+     ‘match-end’, until the next call of this name: each editor keeps
+     its own.  A match that fails leaves nothing kept: the three names
+     give nil after it.  Arguments after the second are not read.
+
+     Fewer than two arguments is the error ‘string-match requires 2
+     arguments: regex, string’; a first argument that is not a string
+     gives ‘string-match regex must be a string’, and a second gives
+     ‘string-match string must be a string’.  A pattern the engine
+     refuses gives ‘Invalid regex: MESSAGE’, where MESSAGE is that of
+     the engine.
+          (string-match "b+" "abbbc")  ; => 1
+          (let ((regex "a(b)c") (string "xabcx")) (string-match regex string))  ; => 1
+          (string-match "an" "banana")  ; => 1
+          (string-match "^n" "banana")  ; => nil
+          (string-match "a" "xAyA")     ; => nil
+          (string-match "(" "abc")      ; => error "Invalid regex: Invalid regular expression: missing )"
+          (string-match "b")            ; => error "string-match requires 2 arguments: regex, string"
+          (string-match 5 "abc")        ; => error "string-match regex must be a string"
+          (string-match "b" 5)          ; => error "string-match string must be a string"
+
+ -- Function: match-string n
+     Give the text of the group N of the match that ‘string-match’ kept:
+     the whole match for 0, and for 1 and up the groups in the order of
+     their opening parentheses.  Give nil when no group of that number
+     is in the pattern or took part in the match, when N is not a whole
+     number, and when no match is kept.  Arguments after the first are
+     not read.
+
+     No argument is the error ‘match-string requires at least 1
+     argument: n’; an argument that is not a number gives ‘match-string
+     n must be a number’.
+          (string-match "(a)(b)?(c)" "xac")
+          (let ((n 1) (matched (string-match "(a)(b)?(c)" "xac"))) (match-string n))  ; => "a"
+          (match-string 0)             ; => "ac"
+          (match-string 2)             ; => nil
+          (match-string 3)             ; => "c"
+          (match-string 4)             ; => nil
+          (match-string 0.9)           ; => nil
+          (string-match "z" "abc")
+          (match-string 0)             ; => nil
+          (match-string)               ; => error "match-string requires at least 1 argument: n"
+          (match-string "0")           ; => error "match-string n must be a number"
+
+ -- Function: match-beginning n
+     Give the position where the group N of the match that
+     ‘string-match’ kept begins, counted from the start of the string
+     that was searched: the whole match for 0.  Give nil when no group
+     of that number is in the pattern or took part in the match, when N
+     is not a whole number, and when no match is kept.  Arguments after
+     the first are not read.
+
+     For a group, the position is found in the text of the whole match:
+     it is the first place, at or after the summed length of the groups
+     before it, where the text of the group occurs.  That is the true
+     beginning while the whole match is the groups one after another.
+     Text written in the pattern between two groups can make it too
+     small: in the last example below the second group begins at 4 and
+     the name gives 3.
+
+     No argument is the error ‘match-beginning requires 1 argument: n’;
+     an argument that is not a number gives ‘match-beginning n must be a
+     number’.
+          (string-match "(a)(b)" "xxab yyab")
+          (let ((n 0) (matched (string-match "(a)(b)" "xxab yyab"))) (match-beginning n))  ; => 2
+          (match-beginning 1)          ; => 2
+          (match-beginning 2)          ; => 3
+          (match-beginning 3)          ; => nil
+          (string-match "z" "abc")
+          (match-beginning 0)          ; => nil
+          (string-match "(aa)xa(a)" "aaxaa")
+          (match-beginning 2)          ; => 3
+          (match-beginning)            ; => error "match-beginning requires 1 argument: n"
+          (match-beginning "0")        ; => error "match-beginning n must be a number"
+
+ -- Function: match-end n
+     Give the position just after the group N of the match that
+     ‘string-match’ kept: just after the whole match for 0.  A group
+     ends where its text ends, counting from where ‘match-beginning’
+     says it begins, with the same limit when text is written in the
+     pattern between two groups (in the last example the second group
+     ends at 5 and the name gives 4).  Give nil when no group of that
+     number is in the pattern or took part in the match, when N is not a
+     whole number, and when no match is kept.  Arguments after the first
+     are not read.
+
+     No argument is the error ‘match-end requires 1 argument: n’; an
+     argument that is not a number gives ‘match-end n must be a number’.
+          (string-match "(a)(b)" "xxab yyab")
+          (let ((n 0) (matched (string-match "(a)(b)" "xxab yyab"))) (match-end n))  ; => 4
+          (match-end 1)                ; => 3
+          (match-end 2)                ; => 4
+          (match-end 3)                ; => nil
+          (string-match "z" "abc")
+          (match-end 0)                ; => nil
+          (string-match "(aa)xa(a)" "aaxaa")
+          (match-end 2)                ; => 4
+          (match-end)                  ; => error "match-end requires 1 argument: n"
+          (match-end 1.9)              ; => nil
+
+ -- Function: replace-regexp-in-string regex replacement string
+     Give a copy of STRING in which every match of REGEX is replaced by
+     REPLACEMENT.  The pattern is built with the flag that finds every
+     occurrence.  In the replacement, ‘\1’ to ‘\9’ are the text of a
+     group, ‘&’ is the whole match, ‘\&’ is an ampersand and ‘\\’ a
+     backslash; ‘$’ is an ordinary character, and ‘\0’ is the digit 0.
+     In a string of T-Lisp a backslash of the replacement is written
+     with four, as this chapter says above.
+
+     Fewer than three arguments is the error ‘replace-regexp-in-string
+     requires 3 arguments: regex, replacement, string’; a first argument
+     that is not a string gives ‘regex must be a string’, a second
+     ‘replacement must be a string’ and a third ‘string must be a
+     string’.  A pattern the engine refuses gives ‘Invalid regex:
+     MESSAGE’, where MESSAGE is that of the engine.
+          (replace-regexp-in-string "a+" "X" "baaad")  ; => "bXd"
+          (let ((regex "(a)(b)") (replacement "\\\\1") (string "ab")) (replace-regexp-in-string regex replacement string))  ; => "a"
+          (replace-regexp-in-string "(a)(b)" "\\\\2\\\\1" "ab")  ; => "ba"
+          (replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
+          (replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
+          (replace-regexp-in-string "a" "$&" "a")      ; => "$a"
+          (replace-regexp-in-string "a" "<\\\\0>" "a")  ; => "<0>"
+          (replace-regexp-in-string "a" "" "banana")   ; => "bnn"
+          (replace-regexp-in-string "(" "x" "a")       ; => error "Invalid regex: Invalid regular expression: missing )"
+          (replace-regexp-in-string "a" "x")           ; => error "replace-regexp-in-string requires 3 arguments: regex, replacement, string"
+          (replace-regexp-in-string 5 "x" "a")         ; => error "regex must be a string"
+
+
+File: tlisp.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
+
+18 Editor API -- Visual
 ***********************
 
  -- Function: visual-enter-char-mode
@@ -2326,7 +2594,7 @@ File: tlisp.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objec
 
 File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
 
-17 Editor API -- Text Objects
+19 Editor API -- Text Objects
 *****************************
 
  -- Function: delete-inner-word
@@ -2371,7 +2639,7 @@ File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill
 
 File: tlisp.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
 
-18 Editor API -- Kill Ring
+20 Editor API -- Kill Ring
 **************************
 
  -- Function: kill-ring-save text
@@ -2404,7 +2672,7 @@ File: tlisp.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Re
 
 File: tlisp.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
 
-19 Editor API -- Undo/Redo
+21 Editor API -- Undo/Redo
 **************************
 
  -- Function: undo
@@ -2428,7 +2696,7 @@ File: tlisp.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes, 
 
 File: tlisp.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
 
-20 Editor API -- Modes
+22 Editor API -- Modes
 **********************
 
  -- Function: editor-mode
@@ -2467,9 +2735,9 @@ File: tlisp.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Pre
      Handle ‘C-x’ key prefix for window commands.
 
 
-File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Modes,  Up: Top
+File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
 
-21 Editor API -- Files
+23 Editor API -- Files
 **********************
 
  -- Function: write-file-content filename content
@@ -2502,10 +2770,722 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- Key Binding
  -- Function: read-dir path
      Read directory contents as list of file objects.
 
-
-File: tlisp.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Files,  Up: Top
+ -- Function: append-file filename content
+     Add CONTENT at the end of the file FILENAME, and make the file when
+     it is not there.  Give nil.  The text is written as it is: no
+     newline is added.  A path that begins with ‘~’ names the home
+     folder.
 
-22 Editor API -- Key Bindings
+     A count of arguments other than two is the error ‘append-file
+     requires exactly 2 arguments’; an argument that is not a string
+     gives ‘append-file requires a string for argument at position N’,
+     where N is 1 or 2.  A write that fails gives ‘append-file:
+     MESSAGE’, where MESSAGE is that of the system.
+          ;; in an empty folder:
+          (append-file "log.txt" "one\n")  ; => nil
+          (read-file-content "log.txt")    ; => "one\n"
+          (append-file "log.txt" "two\n")  ; => nil
+          (let ((filename "log.txt") (content "three\n")) (append-file filename content))  ; => nil
+          (read-file-content "log.txt")    ; => "one\ntwo\nthree\n"
+          (append-file "no-dir/x.txt" "a")  ; => error "append-file: ENOENT: no such file or directory, open 'no-dir/x.txt'"
+          (append-file "log.txt")          ; => error "append-file requires exactly 2 arguments"
+          (append-file "log.txt" "a" "b")  ; => error "append-file requires exactly 2 arguments"
+          (append-file "log.txt" 5)        ; => error "append-file requires a string for argument at position 2"
+
+ -- Function: file-realpath path
+     Give the absolute path of what PATH names, or the empty string when
+     nothing is there.  A path that begins with ‘~’ names the home
+     folder.
+
+     ‘..’ is read before a link is followed: ‘here/link/../a.txt’ names
+     the file beside the link.  The system itself, and
+     ‘file-canonical-path’, read the link first and name another file.
+
+     A count of arguments other than one is the error ‘file-realpath
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘file-realpath requires a string for argument at position 1’.
+          ;; in an empty folder:
+          (file-realpath "no-such.txt")    ; => ""
+          (let ((path "no-such.txt")) (file-realpath path))  ; => ""
+          (write-file-content "x.txt" "x")
+          (string-suffix-p "/x.txt" (file-realpath "x.txt"))  ; => t
+          (string= (file-realpath "x.txt") (file-realpath "./x.txt"))  ; => t
+          (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
+          (string-suffix-p "here/a.txt" (file-realpath "here/link/../a.txt"))  ; => t
+          (file-realpath)                  ; => error "file-realpath requires exactly 1 argument"
+          (file-realpath 5)                ; => error "file-realpath requires a string for argument at position 1"
+          (file-realpath "x.txt" "y")      ; => error "file-realpath requires exactly 1 argument"
+
+ -- Function: file-canonical-path path
+     Give the absolute path of what PATH names, as the system itself
+     resolves it: a link is followed before ‘..’ is read.  The empty
+     string when nothing is there.  A path that begins with ‘~’ names
+     the home folder.
+
+     ‘file-realpath’ reads ‘..’ first, so the two names disagree on a
+     path that goes up from a link: with ‘here/link’ a link to
+     ‘../there/nested’, ‘here/link/../a.txt’ is ‘there/a.txt’ for this
+     name, and ‘here/a.txt’ for ‘file-realpath’.
+
+     A count of arguments other than one is the error
+     ‘file-canonical-path requires exactly 1 argument’; an argument that
+     is not a string gives ‘file-canonical-path requires a string for
+     argument at position 1’.
+          ;; in an empty folder:
+          (file-canonical-path "no-such.txt")  ; => ""
+          (let ((path "no-such.txt")) (file-canonical-path path))  ; => ""
+          (write-file-content "x.txt" "x")
+          (string-suffix-p "/x.txt" (file-canonical-path "x.txt"))  ; => t
+          (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
+          (string-suffix-p "there/a.txt" (file-canonical-path "here/link/../a.txt"))  ; => t
+          (file-canonical-path)            ; => error "file-canonical-path requires exactly 1 argument"
+          (file-canonical-path 5)          ; => error "file-canonical-path requires a string for argument at position 1"
+
+ -- Function: file-entry-id path
+     Give a string that names the entry at PATH itself, without
+     following a link: ‘KIND:DEV:INO’, where KIND is ‘file’, ‘dir’ or
+     ‘symlink’ and the two numbers are the device and the inode the
+     system gives it.  Two paths that name the same entry give the same
+     string; a link and what it leads to give two.  The contents are not
+     read: a file edited in place keeps its string.  Give nil when
+     nothing is there.  A path that begins with ‘~’ names the home
+     folder.
+
+     A count of arguments other than one is the error ‘file-entry-id
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘file-entry-id requires a string for argument at position 1’.
+          ;; in an empty folder:
+          (file-entry-id "no-such.txt")    ; => nil
+          (let ((path "no-such.txt")) (file-entry-id path))  ; => nil
+          (write-file-content "notes.txt" "x")
+          (string-prefix-p "file:" (file-entry-id "notes.txt"))  ; => t
+          (string= (file-entry-id "notes.txt") (file-entry-id "./notes.txt"))  ; => t
+          (file-mkdir "sub")
+          (string-prefix-p "dir:" (file-entry-id "sub"))  ; => t
+          (file-entry-id)                  ; => error "file-entry-id requires exactly 1 argument"
+          (file-entry-id 5)                ; => error "file-entry-id requires a string for argument at position 1"
+
+ -- Function: file-glob pattern
+     Give a list of the paths under the working folder of the editor
+     (‘process-cwd’) that match PATTERN, as the glob of Bun reads it:
+     ‘*’ does not cross a folder and ‘**’ does.  Only files are listed:
+     not a folder, and not a file whose name begins with a dot.  The
+     paths are relative, in the order the system gives them, which is
+     not alphabetical.  A pattern that matches nothing gives the empty
+     list.
+
+     No argument is the error ‘file-glob requires 1 argument: pattern’;
+     an argument that is not a string gives ‘pattern must be string’.
+          ;; in an empty folder:
+          (file-glob "*.txt")              ; => ()
+          (write-file-content "notes.txt" "x")
+          (file-glob "*.txt")              ; => ("notes.txt")
+          (let ((pattern "*.md")) (file-glob pattern))  ; => ()
+          (file-glob "**/*.txt")           ; => ("notes.txt")
+          (file-glob "notes.txt")          ; => ("notes.txt")
+          (file-mkdir "sub")
+          (file-glob "*")                  ; => ("notes.txt")
+          (file-glob)                      ; => error "file-glob requires 1 argument: pattern"
+          (file-glob 5)                    ; => error "pattern must be string"
+
+ -- Function: file-rename old new
+     Give the file OLD the name NEW.  Give nil.  A file already at NEW
+     is replaced, and nothing asks.  The folder of NEW must be there.  A
+     path that begins with ‘~’ names the home folder.
+
+     Fewer than two arguments is the error ‘file-rename requires 2
+     arguments: old, new’; an argument that is not a string gives ‘both
+     arguments must be strings’.  A rename that fails gives ‘file-rename
+     failed: MESSAGE’, where MESSAGE is that of the system and names
+     both paths.
+          ;; in an empty folder:
+          (let ((old "no-such.txt") (new "new.txt")) (file-rename old new))  ; => error "file-rename failed: ENOENT: no such file or directory, rename 'no-such.txt' -> 'new.txt'"
+          (write-file-content "notes.txt" "x")
+          (file-rename "notes.txt" "renamed.txt")  ; => nil
+          (file-glob "renamed.txt")       ; => ("renamed.txt")
+          (file-glob "notes.txt")         ; => ()
+          (let ((old "renamed.txt") (new "again.txt")) (file-rename old new))  ; => nil
+          (file-glob "again.txt")         ; => ("again.txt")
+          (write-file-content "other.txt" "y")
+          (file-rename "again.txt" "other.txt")  ; => nil
+          (read-file-content "other.txt")  ; => "x"
+          (file-rename "no-such.txt" "new.txt")  ; => error "file-rename failed: ENOENT: no such file or directory, rename 'no-such.txt' -> 'new.txt'"
+          (file-rename "other.txt")       ; => error "file-rename requires 2 arguments: old, new"
+          (file-rename "other.txt" 5)     ; => error "both arguments must be strings"
+
+ -- Function: file-rmdir path
+     Remove the folder at PATH when it is empty.  Give ‘t’ when the
+     folder is gone, and ‘nil’ when it is not: the path names no folder,
+     it names a file, or the folder holds anything.  Nothing inside a
+     folder is removed.  A path that begins with ‘~’ names the home
+     folder.
+
+     A count of arguments other than one is the error ‘file-rmdir
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘file-rmdir requires a string for argument at position 1’.
+          ;; in an empty folder:
+          (file-rmdir "no-such-dir")       ; => nil
+          (let ((path "no-such-dir")) (file-rmdir path))  ; => nil
+          (file-mkdir "sub")
+          (file-rmdir "sub")               ; => t
+          (file-rmdir "sub")               ; => nil
+          (file-mkdir "full")
+          (write-file-content "full/x" "x")
+          (file-rmdir "full")              ; => nil
+          (file-exists-p "full/x")         ; => t
+          (file-rmdir)                     ; => error "file-rmdir requires exactly 1 argument"
+          (file-rmdir 5)                   ; => error "file-rmdir requires a string for argument at position 1"
+
+ -- Function: file-symlink-p path
+     Give ‘t’ when the entry at PATH is itself a link, and ‘nil’ when it
+     is a file or a folder, when nothing is there, and when it cannot be
+     read.  The link is not followed.  A path that ends with a slash
+     names what the link leads to.  A path that begins with ‘~’ names
+     the home folder.
+
+     A count of arguments other than one is the error ‘file-symlink-p
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘file-symlink-p requires a string for argument at position
+     1’.
+          ;; in an empty folder:
+          (file-symlink-p "no-such.txt")   ; => nil
+          (let ((path "no-such.txt")) (file-symlink-p path))  ; => nil
+          (write-file-content "notes.txt" "x")
+          (file-symlink-p "notes.txt")     ; => nil
+          (shell-exec "ln -s notes.txt link.txt")
+          (file-symlink-p "link.txt")      ; => t
+          (file-symlink-p "link.txt/")     ; => nil
+          (file-symlink-p)                 ; => error "file-symlink-p requires exactly 1 argument"
+          (file-symlink-p 5)               ; => error "file-symlink-p requires a string for argument at position 1"
+
+
+File: tlisp.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
+
+24 Editor API -- JSON
+*********************
+
+The names of this chapter change a value of T-Lisp into text in JSON and
+back.  They are primitives of the editor: the editor binds them, and no
+standalone does.
+
+ -- Function: json-encode value
+     Give VALUE as text in JSON. ‘nil’ gives ‘null’, ‘t’ gives ‘true’, a
+     number and a string give themselves, and a symbol gives its name.
+     A hashmap gives an object, with a key for each entry.  A list gives
+     an array, unless it is not empty and each of its elements is a pair
+     whose first element is a string: then it gives an object.  A value
+     of another kind, a function for one, gives ‘null’.
+
+     A count of arguments other than one is the error ‘json-encode
+     requires 1 argument’.
+          (json-encode nil)                ; => "null"
+          (let ((value 1.5)) (json-encode value))  ; => "1.5"
+          (json-encode t)                  ; => "true"
+          (json-encode "é")  ; => ""é""
+          (json-encode '(1 2 3))           ; => "[1,2,3]"
+          (json-encode '())                ; => "[]"
+          (json-encode '("a" "b"))  ; => "["a","b"]"
+          (json-encode '("k" red))  ; => "["k","red"]"
+          (json-encode '(("a" 1)))  ; => "{"a":1}"
+          (json-encode (hashmap "a" 1 "b" '(1 2)))  ; => "{"a":1,"b":[1,2]}"
+          (json-encode (list (list "a" 1) 2))  ; => "[["a",1],2]"
+          (json-encode 'car)               ; => ""car""
+          (json-encode car)                ; => "null"
+          (json-encode)                    ; => error "json-encode requires 1 argument"
+          (json-encode 1 2)                ; => error "json-encode requires 1 argument"
+
+ -- Function: json-read-from-string string
+     Read STRING as JSON and give its value: ‘null’ gives ‘nil’, ‘true’
+     and ‘false’ give ‘t’ and ‘nil’, a number and a string give
+     themselves, an array gives a list, and an object gives a list of
+     its pairs ‘("key" value)’, in the order of the text.  An object
+     with no member gives the empty list, which ‘json-encode’ writes as
+     an array.
+
+     Text that is not JSON gives ‘nil’ as well: the name does not tell a
+     value it could not read from the value ‘null’.
+
+     No argument is the error ‘json-read-from-string requires 1
+     argument: string’; an argument that is not a string gives ‘argument
+     must be a string’.
+          (json-read-from-string "null")  ; => nil
+          (let ((string "[1,2,3]")) (json-read-from-string string))  ; => (1 2 3)
+          (json-read-from-string "true")  ; => t
+          (json-read-from-string "1.5")   ; => 1.5
+          (json-read-from-string "{\"a\":1}")  ; => (("a" 1))
+          (json-read-from-string "{\"a\":{\"b\":[1,null]}}")  ; => (("a" (("b" (1 nil)))))
+          (json-encode (json-read-from-string "{\"a\":[1,2]}"))  ; => "{"a":[1,2]}"
+          (json-read-from-string "nope")  ; => nil
+          (json-read-from-string "[1,")   ; => nil
+          (json-read-from-string 5)       ; => error "argument must be a string"
+          (json-read-from-string)         ; => error "json-read-from-string requires 1 argument: string"
+
+
+File: tlisp.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
+
+25 Editor API -- Processes
+**************************
+
+The names of this chapter run a program and talk over the network.  They
+are primitives of the editor: the editor binds them, and no standalone
+does.
+
+25.1 Running a Program and Waiting
+==================================
+
+ -- Function: shell-exec command
+     Run COMMAND through ‘sh -c’ and wait until it has ended.  Give a
+     list of three: what the program wrote on its output, what it wrote
+     on its error output, and its exit code.  The two texts are what the
+     program wrote, decoded as UTF-8, with nothing cut: a last newline
+     is kept.
+
+     The editor does nothing else while the program runs.  A program
+     that has not ended after 30 seconds is stopped, and its exit code
+     is then 1, the code of a program that failed.  Arguments after the
+     first are not read: the folder of the program is the working folder
+     of the editor.
+
+     Each call writes a line in the buffer ‘*Shell Output’.  An exit
+     code other than 0 is written in ‘*Messages*’ as well.
+
+     No argument is the error ‘shell-exec requires 1 argument: command’;
+     an argument that is not a string gives ‘shell-exec requires a
+     string’.
+          (shell-exec "echo hi")          ; => ("hi\n" "" 0)
+          (let ((command "echo hi")) (shell-exec command))  ; => ("hi\n" "" 0)
+          (shell-exec "exit 3")           ; => ("" "" 3)
+          (shell-exec "printf ' a'; printf 'b\n' 1>&2; exit 3")  ; => (" a" "b\n" 3)
+          (shell-exec)                    ; => error "shell-exec requires 1 argument: command"
+          (shell-exec 5)                  ; => error "shell-exec requires a string"
+
+ -- Function: shell-exec-argv argv &optional cwd
+     Run the program that ARGV names and wait until it has ended.  The
+     first element is the program and the others are its arguments: no
+     shell stands between them, so a name with a space in it is one
+     argument.  Give the list of three that ‘shell-exec’ gives, with the
+     same rules for the two texts, the wait of 30 seconds and the
+     buffers of the log.
+
+     CWD, a string, is the folder the program runs in; nil, or no second
+     argument, is the working folder of the editor.  The program is
+     looked up in the ‘PATH’ of the editor.
+
+     No argument, or one that is not a list, is the error
+     ‘shell-exec-argv requires 1 argument: an argv list of strings’; an
+     element that is not a string gives ‘shell-exec-argv requires every
+     argv element to be a string’; the empty list gives ‘shell-exec-argv
+     requires a non-empty argv list’; a second argument that is neither
+     nil nor a string gives ‘shell-exec-argv cwd argument must be a
+     string’.  A program that cannot be run gives ‘shell-exec-argv
+     failed: MESSAGE’, where MESSAGE is that of the engine.
+          (shell-exec-argv '("echo" "a b" "c"))  ; => ("a b c\n" "" 0)
+          (let ((argv '("echo" "a b" "c")) (cwd nil)) (shell-exec-argv argv cwd))  ; => ("a b c\n" "" 0)
+          (shell-exec-argv '("printf" "%s" "a b"))  ; => ("a b" "" 0)
+          (shell-exec-argv '("exit"))       ; => error "shell-exec-argv failed: Executable not found in $PATH: \"exit\""
+          (shell-exec-argv '())            ; => error "shell-exec-argv requires a non-empty argv list"
+          (shell-exec-argv '(echo))        ; => error "shell-exec-argv requires every argv element to be a string"
+          (shell-exec-argv 5)              ; => error "shell-exec-argv requires 1 argument: an argv list of strings"
+          (shell-exec-argv '("pwd") 5)     ; => error "shell-exec-argv cwd argument must be a string"
+
+ -- Function: process-cwd
+     Give the working folder of the editor as an absolute path: the
+     folder a program of ‘shell-exec’ runs in, and the folder a relative
+     path of ‘file-glob’ is read from.  The arguments are not read.
+          (stringp (process-cwd))         ; => t
+          (file-exists-p (process-cwd))   ; => t
+
+25.2 A Process That Runs On
+===========================
+
+ -- Function: make-process :command command &key filter sentinel
+          stderr-filter cwd env
+     Start the program COMMAND and give its number at once: the editor
+     goes on while the program runs.  The number is not the one the
+     system gives the process.  It is 1 for the first process of an
+     editor, 2 for the second, and so on; ‘process-write’,
+     ‘process-close-stdin’ and ‘signal’ take it.  When the program has
+     ended its number is forgotten: the three names give ‘No process
+     with pid N’ for it.
+
+     COMMAND is a list, the program and its arguments with no shell
+     between them, or a string, which is run through ‘/bin/sh -c’.  The
+     input, the output and the error output of the program are joined to
+     the editor.
+
+     ‘:filter’
+          The name of a function, as a string.  It is called for each
+          piece of text the program writes on its output, as ‘(filter
+          pid text)’: one call after another, each ended before the next
+          begins.
+     ‘:stderr-filter’
+          The same for the error output of the program.
+     ‘:sentinel’
+          The name of a function.  It is called once when the program
+          has ended, after every filter: ‘(sentinel pid exit-code)’.
+          The exit code is that of the program, or 128 plus the number
+          of the signal when a signal ended it: ‘signal’ with
+          ‘"SIGTERM"’ gives 143.
+     ‘:cwd’
+          A string: the folder the program runs in.  Without it, the
+          working folder of the editor.
+     ‘:env’
+          A list of pairs ‘("KEY" "VALUE")’, added to the environment
+          the editor itself has: ‘PATH’ is still there.
+
+     Without ‘:filter’ and ‘:stderr-filter’ the text the program writes
+     is not given to T-Lisp.  Each callback is evaluated by the editor
+     at once, one after another.  A callback whose name is bound to no
+     function, or that fails, puts an error in ‘*Messages*’; the other
+     callbacks still run.
+
+     Each start and each end is a line of the buffer ‘*Async Output’,
+     followed at the end by the last of what the program wrote.  An exit
+     code other than 0 is written in ‘*Messages*’ as well.
+
+     No ‘:command’ is the error ‘make-process requires :command
+     argument’; a ‘:command’ that is neither a list nor a string gives
+     ‘:command must be a list or string’; a ‘:cwd’ that is not a string
+     gives ‘:cwd must be a string’; an ‘:env’ that is not a list gives
+     ‘:env must be a list of ("KEY" "VALUE") pairs’, one of its elements
+     that is not a pair gives ‘:env entries must be ("KEY" "VALUE")
+     pairs’, and a key or a value that is not a string gives ‘:env keys
+     and values must be strings’.  A program that cannot be started
+     gives ‘make-process failed: MESSAGE’, where MESSAGE is that of the
+     engine.  The keywords are read in pairs from the first argument on;
+     what follows a keyword without its value is not read.
+          (let ((command '("echo" "hi"))) (make-process :command command))  ; => 1
+          (make-process :command "echo hi")  ; => 2
+          (make-process)                   ; => error "make-process requires :command argument"
+          (make-process :command 5)        ; => error ":command must be a list or string"
+          (make-process :command '("no-such-command-xyz"))  ; => error "make-process failed: Executable not found in $PATH: \"no-such-command-xyz\""
+          (make-process :command "echo hi" :cwd 5)  ; => error ":cwd must be a string"
+          (make-process :command "echo hi" :env 5)  ; => error ":env must be a list of (\"KEY\" \"VALUE\") pairs"
+          (make-process :command "echo hi" :env '(("A")))  ; => error ":env entries must be (\"KEY\" \"VALUE\") pairs"
+          (make-process :command "echo hi" :env '((5 "a")))  ; => error ":env keys and values must be strings"
+          (defvar my-out "")
+          (defvar my-filter (lambda (pid text) (set! my-out (concat my-out "[" (number-to-string pid) "]" text))))
+          (defvar my-sentinel (lambda (pid code) (set! my-out (concat my-out "<" (number-to-string pid) ":" (number-to-string code) ">"))))
+          (make-process :command '("printf" "a\nb") :filter "my-filter" :sentinel "my-sentinel")  ; => 3
+          ;; when the process has ended:
+          my-out                           ; => "[3]a\nb<3:0>"
+          (make-process :command '("sh" "-c" "echo err 1>&2; exit 3") :filter "my-filter" :stderr-filter "my-filter" :sentinel "my-sentinel")  ; => 4
+          ;; when it has ended:
+          my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3>"
+          (make-process :command '("sh" "-c" "sleep 30") :sentinel "my-sentinel")  ; => 5
+          (signal 5 "SIGTERM")             ; => nil
+          ;; when it has ended:
+          my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3><5:143>"
+
+ -- Function: process-write pid data
+     Write DATA on the input of the process number PID, a process of
+     ‘make-process’.  Give nil.
+
+     Fewer than two arguments is the error ‘process-write requires 2
+     arguments: pid, data’; a first argument that is not a number gives
+     ‘pid must be a number’, and a second that is not a string gives
+     ‘data must be a string’.  No process of that number is running
+     gives ‘No process with pid N’, where N is the number: none was
+     started, or it has ended.
+          (let ((pid 1) (data "x")) (process-write pid data))  ; => error "No process with pid 1"
+          (make-process :command '("cat"))  ; => 1
+          (process-write 1 "x")           ; => nil
+          (process-close-stdin 1)         ; => nil
+          (process-write)                 ; => error "process-write requires 2 arguments: pid, data"
+          (process-write "1" "x")         ; => error "pid must be a number"
+          (process-write 1 5)             ; => error "data must be a string"
+
+ -- Function: process-close-stdin pid
+     Close the input of the process number PID.  A program that reads
+     its input until the end, ‘cat’ for one, ends then.  Give nil.
+
+     A count of arguments other than one is the error
+     ‘process-close-stdin requires 1 argument: pid’; an argument that is
+     not a number gives ‘pid must be a number’; no process of that
+     number running gives ‘No process with pid N’.
+          (let ((pid 1)) (process-close-stdin pid))  ; => error "No process with pid 1"
+          (make-process :command '("cat"))  ; => 1
+          (process-close-stdin 1)          ; => nil
+          (process-close-stdin 1)          ; => error "No process with pid 1"
+          (process-close-stdin)            ; => error "process-close-stdin requires 1 argument: pid"
+          (process-close-stdin 1 2)        ; => error "process-close-stdin requires 1 argument: pid"
+          (process-close-stdin "1")        ; => error "pid must be a number"
+
+ -- Function: signal pid signal-name
+     Send the signal SIGNAL-NAME to the process number PID and to every
+     process it started.  Give nil.  The name is the one the system uses
+     with ‘SIG’: ‘"SIGTERM"’, ‘"SIGKILL"’ or ‘"SIGINT"’; ‘"TERM"’ is not
+     accepted.
+
+     Fewer than two arguments is the error ‘signal requires 2 arguments:
+     pid, signal-name’; a first argument that is not a number gives ‘pid
+     must be a number’, and a second that is not a string gives
+     ‘signal-name must be a string’; no process of that number running
+     gives ‘No process with pid N’.  A name the engine does not know
+     gives ‘signal failed: MESSAGE’, where MESSAGE is that of the engine
+     and lists the names it knows.
+          (let ((pid 1) (signal-name "SIGTERM")) (signal pid signal-name))  ; => error "No process with pid 1"
+          (make-process :command '("sh" "-c" "sleep 30"))  ; => 1
+          (signal 1 "SIGTERM")            ; => nil
+          (signal 1 "SIGTERM")            ; => error "No process with pid 1"
+          (signal)                        ; => error "signal requires 2 arguments: pid, signal-name"
+          (signal 1 5)                    ; => error "signal-name must be a string"
+
+25.3 Requests over HTTP
+=======================
+
+ -- Function: http-request url &key method body headers filter
+     Send a request to URL and give its number at once: the editor goes
+     on while the answer comes.  The number is 1 for the first request
+     of the editor, 2 for the second, and so on; ‘http-cancel’ takes it.
+
+     ‘:method’
+          A string, ‘"GET"’ when not given.
+     ‘:body’
+          A string, the body of the request.
+     ‘:headers’
+          A list of pairs ‘("Name" "value")’.
+     ‘:filter’
+          The name of a function.  It is called for each piece of the
+          body of the answer, as ‘(filter id text)’, where TEXT is the
+          piece written in hexadecimal: ‘hex-decode’ gives it back.
+
+     When the whole answer is read, or when the request fails, the
+     function named ‘fikra-http-complete’ is called as
+     ‘(fikra-http-complete id status text)’.  STATUS is that of the
+     answer, or 0 when the request failed.  TEXT is the headers of the
+     answer written in JSON in hexadecimal, or the name and the message
+     of the error in hexadecimal.  That name is the one the primitive
+     calls: it is a function of the module ‘fikra’ of the core; the
+     example binds a function of its own under that name to show what
+     the completion gets.  A callback whose name is bound to no
+     function, or that fails, puts an error in ‘*Messages*’.  A request
+     is given up after 15 minutes.
+
+     No argument is the error ‘http-request requires at least 1
+     argument: url’; an argument that is not a string gives ‘url must be
+     a string’.  An address that no server answers is not an error of
+     the call: the completion gets the status 0.
+          ;; a server on this machine answers "hello" and a newline to each request:
+          ;; put its port in place of PORT
+          (defvar my-body "")
+          (defvar my-status nil)
+          (defvar my-http-filter (lambda (id text) (set! my-body (concat my-body (hex-decode text)))))
+          (defvar fikra-http-complete (lambda (id status text) (set! my-status status)))
+          (let ((url "http://127.0.0.1:PORT/x")) (http-request url))  ; => 1
+          ;; when the answer has come:
+          my-status                       ; => 200
+          (http-request "http://127.0.0.1:PORT/x" :method "POST" :body "b" :filter "my-http-filter")  ; => 2
+          ;; when it has come:
+          my-body                         ; => "hello\n"
+          (http-request "http://127.0.0.1:1/")  ; => 3
+          ;; and when that request has failed:
+          my-status                       ; => 0
+          (http-request)                  ; => error "http-request requires at least 1 argument: url"
+          (http-request 5)                ; => error "url must be a string"
+
+ -- Function: http-cancel request-id
+     Give up waiting for the answer of the request number REQUEST-ID.
+     Give ‘t’ when a request of that number is in flight: it is stopped,
+     and its completion gets the status 0.  A second call before the
+     request has ended gives ‘t’ again.  Give ‘nil’ when no request of
+     that number is in flight: none was made, or it has ended.  The
+     number may be given as a string of digits.
+
+     No argument is the error ‘http-cancel requires 1 argument:
+     request-id’; a number that is not a whole number gives ‘request-id
+     must be an integer’.
+          (let ((request-id 7)) (http-cancel request-id))  ; => nil
+          (http-cancel "7")               ; => nil
+          (http-cancel)                   ; => error "http-cancel requires 1 argument: request-id"
+          (http-cancel 1.5)               ; => error "request-id must be an integer"
+          ;; a server on this machine never answers a request of /slow: put its port
+          ;; in place of PORT
+          (defvar my-status nil)
+          (defvar fikra-http-complete (lambda (id status text) (set! my-status status)))
+          (http-cancel 1)                 ; => nil
+          (http-request "http://127.0.0.1:PORT/slow")  ; => 1
+          (http-cancel 1)                 ; => t
+          ;; when the request has ended:
+          my-status                       ; => 0
+          (http-cancel 1)                 ; => nil
+
+
+File: tlisp.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
+
+26 Editor API -- Folds
+**********************
+
+A fold hides the lines that follow a heading, from the heading to the
+line before the next heading.  The line numbers of this chapter are
+counted from 0.  A heading is a line that begins with one to six ‘#’ and
+a space; the number of ‘#’ is its level.  A buffer that ends with a
+newline has an empty line after it, and that line counts.
+
+   The names of this chapter are primitives of the editor: the editor
+binds them, and no standalone does.  No name of this chapter checks the
+type of its argument: give numbers where a line number or a level is
+asked for.
+
+ -- Function: find-heading-ranges
+     Give, for each heading of the current buffer, a list of three: the
+     line of the heading, the last line before the next heading of any
+     level (the last line of the buffer for the last heading), and the
+     level of the heading.  A buffer without a heading gives the empty
+     list.  The arguments are not read.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (find-heading-ranges)          ; => ((0 1 1) (2 3 2) (4 5 1))
+
+ -- Function: fold-toggle line
+     Fold the heading at LINE when it is not folded, and unfold it when
+     it is.  Give nil.  The fold covers what ‘find-heading-ranges’ gives
+     for the heading.  A line that is neither the first line of a fold
+     nor the first line of a heading changes nothing.
+
+     No argument is the error ‘fold-toggle requires a line number’.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (let ((line 0)) (fold-toggle line))  ; => nil
+          (fold-get-ranges)              ; => ((0 1))
+          (fold-toggle 2)                ; => nil
+          (fold-get-ranges)              ; => ((0 1) (2 3))
+          (fold-toggle 2)                ; => nil
+          (fold-get-ranges)              ; => ((0 1))
+          (fold-toggle 1)                ; => nil
+          (fold-get-ranges)              ; => ((0 1))
+          (fold-toggle)                  ; => error "fold-toggle requires a line number"
+
+ -- Function: fold-open line
+     Unfold the fold that begins at LINE.  Give nil.  Nothing changes
+     when no fold begins there: a line inside a fold is not unfolded by
+     its own number.
+
+     No argument is the error ‘fold-open requires a line number’.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (fold-close-all)
+          (let ((line 2)) (fold-open line))  ; => nil
+          (fold-get-ranges)              ; => ((0 1) (4 5))
+          (fold-open 3)                  ; => nil
+          (fold-get-ranges)              ; => ((0 1) (4 5))
+          (fold-open)                    ; => error "fold-open requires a line number"
+
+ -- Function: fold-close start end
+     Fold the lines from START to END, a heading or not.  Give nil.  A
+     fold that began at START is replaced; a number past the end of the
+     buffer is not checked.
+
+     Fewer than two arguments is the error ‘fold-close requires start
+     and end line numbers’.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (let ((start 1) (end 3)) (fold-close start end))  ; => nil
+          (fold-get-ranges)              ; => ((1 3))
+          (fold-close 0 1)               ; => nil
+          (fold-get-ranges)              ; => ((1 3) (0 1))
+          (fold-close 0)                 ; => error "fold-close requires start and end line numbers"
+
+ -- Function: fold-close-all
+     Fold every heading of the buffer, whatever its level.  A heading
+     inside a fold is folded too.  Give nil.  The arguments are not
+     read.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (fold-close-all)               ; => nil
+          (fold-get-ranges)              ; => ((0 1) (2 3) (4 5))
+          (fold-is-collapsed 3)          ; => nil
+          (fold-close-all 1)             ; => nil
+
+ -- Function: fold-open-all
+     Unfold every fold.  Give nil.  The arguments are not read.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (fold-close-all)
+          (fold-open-all)                ; => nil
+          (fold-get-ranges)              ; => ()
+          (fold-open-all 9)              ; => nil
+
+ -- Function: fold-by-level max-level
+     Fold every heading whose level is greater than MAX-LEVEL, and
+     unfold the others: the folds there were are all replaced.  Give
+     nil.
+
+     No argument is the error ‘fold-by-level requires a max level’.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (let ((max-level 1)) (fold-by-level max-level))  ; => nil
+          (fold-get-ranges)              ; => ((2 3))
+          (fold-close 0 1)
+          (fold-by-level 2)              ; => nil
+          (fold-get-ranges)              ; => ()
+          (fold-by-level)                ; => error "fold-by-level requires a max level"
+
+ -- Function: fold-is-collapsed line
+     Give ‘t’ when a fold begins at LINE, and ‘nil’ otherwise.  A line
+     inside a fold gives ‘nil’.
+
+     No argument is the error ‘fold-is-collapsed requires a line
+     number’.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (let ((line 0)) (fold-is-collapsed line))  ; => nil
+          (fold-close 0 1)
+          (fold-is-collapsed 0)          ; => t
+          (fold-is-collapsed 1)          ; => nil
+          (fold-is-collapsed)            ; => error "fold-is-collapsed requires a line number"
+
+ -- Function: fold-get-ranges
+     Give the folds as a list of ‘(start end)’, in the order they were
+     made.  No fold gives the empty list.  The arguments are not read.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;; ## Part
+          ;; more
+          ;; # End
+          (fold-get-ranges)              ; => ()
+          (fold-close 0 1)
+          (fold-get-ranges)              ; => ((0 1))
+          (fold-close 2 3)
+          (fold-get-ranges)              ; => ((0 1) (2 3))
+
+
+File: tlisp.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
+
+27 Editor API -- Key Bindings
 *****************************
 
  -- Function: editor-quit
@@ -2517,7 +3497,7 @@ File: tlisp.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modu
 
 File: tlisp.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
 
-23 Editor API -- Modules
+28 Editor API -- Modules
 ************************
 
 These functions expose factual module-registry information to T-Lisp.
@@ -2548,7 +3528,7 @@ They do not resolve packages themselves; loading is handled by
 
 File: tlisp.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
 
-24 Editor API -- Hooks
+29 Editor API -- Hooks
 **********************
 
  -- Function: add-hook hook-name callback
@@ -2570,7 +3550,7 @@ File: tlisp.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  P
 
 File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
 
-25 Editor API -- Loading
+30 Editor API -- Loading
 ************************
 
  -- Function: load file
@@ -2597,7 +3577,7 @@ File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  
 
 File: tlisp.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
 
-26 Editor API -- Syntax Highlighting
+31 Editor API -- Syntax Highlighting
 ************************************
 
  -- Function: syntax-set-language name
@@ -2630,7 +3610,7 @@ File: tlisp.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Mode
 
 File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
 
-27 Editor API -- Major Modes
+32 Editor API -- Major Modes
 ****************************
 
  -- Function: major-mode-register name extensions [syntax-language
@@ -2673,7 +3653,7 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
 
 File: tlisp.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
 
-28 Editor API -- Minor Modes
+33 Editor API -- Minor Modes
 ****************************
 
 Minor modes are buffer-local feature modes.  Active global minor modes
@@ -2734,7 +3714,7 @@ and ‘nil’, zero, or a negative number disables.
 
 File: tlisp.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
 
-29 Editor API -- Plugins
+34 Editor API -- Plugins
 ************************
 
  -- Function: plugin-list
@@ -2770,7 +3750,7 @@ File: tlisp.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows, 
 
 File: tlisp.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
 
-30 Editor API -- Windows
+35 Editor API -- Windows
 ************************
 
  -- Function: split-window type
@@ -2803,7 +3783,7 @@ File: tlisp.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers
 
 File: tlisp.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
 
-31 Editor API -- Registers
+36 Editor API -- Registers
 **************************
 
  -- Function: get-register name
@@ -2830,10 +3810,10 @@ File: tlisp.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  P
 
 File: tlisp.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
 
-32 Editor API -- LSP
+37 Editor API -- LSP
 ********************
 
-32.1 Diagnostics
+37.1 Diagnostics
 ================
 
  -- Function: lsp-diagnostics-list
@@ -2854,7 +3834,7 @@ File: tlisp.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  
  -- Function: lsp-diagnostics-has-errors
      Return ‘#t’ if any error-level diagnostics exist.
 
-32.2 Code Navigation
+37.2 Code Navigation
 ====================
 
 The following functions operate on the buffer's parsed AST (*note Editor
@@ -2891,10 +3871,10 @@ buffer.
 
 File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
 
-33 Editor API -- Navigation
+38 Editor API -- Navigation
 ***************************
 
-33.1 Word Navigation
+38.1 Word Navigation
 ====================
 
  -- Function: word-next
@@ -2906,7 +3886,7 @@ File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count 
  -- Function: word-end
      Move cursor to end of current word.
 
-33.2 Line Navigation
+38.2 Line Navigation
 ====================
 
  -- Function: line-first-column
@@ -2924,7 +3904,7 @@ File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count 
  -- Function: line-next
      Move cursor to next line.
 
-33.3 Jump Navigation
+38.3 Jump Navigation
 ====================
 
  -- Function: jump-to-first-line
@@ -2936,7 +3916,7 @@ File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count 
  -- Function: jump-to-line line
      Jump to LINE number.
 
-33.4 Page Navigation
+38.4 Page Navigation
 ====================
 
  -- Function: page-down
@@ -2951,7 +3931,7 @@ File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count 
  -- Function: half-page-up
      Move up half a page.
 
-33.5 Position Queries
+38.5 Position Queries
 =====================
 
 These compute a position and return it as a ‘(line column)’ list without
@@ -2975,7 +3955,7 @@ moving the cursor (nil when no target is found).
 
 File: tlisp.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
 
-34 Editor API -- Count Prefix
+39 Editor API -- Count Prefix
 *****************************
 
  -- Function: count-get
@@ -2993,7 +3973,7 @@ File: tlisp.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dire
 
 File: tlisp.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
 
-35 Editor API -- Dired
+40 Editor API -- Dired
 **********************
 
  -- Function: dired-format-listing entries
@@ -3020,7 +4000,7 @@ File: tlisp.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  P
 
 File: tlisp.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
 
-36 Editor API -- Replace
+41 Editor API -- Replace
 ************************
 
  -- Function: replace-find-matches pattern
@@ -3050,7 +4030,7 @@ File: tlisp.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  
 
 File: tlisp.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
 
-37 Editor API -- Indent
+42 Editor API -- Indent
 ***********************
 
  -- Function: indent-calculate-column text
@@ -3071,10 +4051,10 @@ File: tlisp.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellane
 
 File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
 
-38 Editor API -- Miscellaneous
+43 Editor API -- Miscellaneous
 ******************************
 
-38.1 Messages
+43.1 Messages
 =============
 
  -- Function: message args...
@@ -3084,7 +4064,135 @@ File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST
  -- Function: messages-buffer
      Return content of the ‘*Messages*’ buffer.
 
-38.2 Documentation
+ -- Function: echo args...
+     Join ARGS with a space between them, show the text in the status
+     line, and give the text.  A string is shown as it is, a number as
+     it is written, ‘t’ as ‘true’; a value of another kind, ‘nil’ for
+     one, is shown as nothing, and its spaces stay.  The text is not
+     written in the log: ‘log-message’ writes in the log as well.
+
+     No argument is the error ‘echo requires at least 1 argument’.
+          (echo "a")                     ; => "a"
+          (echo "a" "b")                 ; => "a b"
+          (echo "Saved" 3 "files")       ; => "Saved 3 files"
+          (echo t)                       ; => "true"
+          (echo "a" 1 nil t 'x)          ; => "a 1  true "
+          (echo)                         ; => error "echo requires at least 1 argument"
+
+ -- Function: log-message level text...
+     Write TEXT in the log of the editor, and give it.  With one value
+     after LEVEL the text is that value; with more, they are joined with
+     a space.  A message of the level ‘info’, ‘warn’ or ‘error’ is shown
+     in the status line as well, whether the log keeps it or not; one of
+     the level ‘debug’ is not.
+
+     LEVEL is ‘debug’, ‘info’, ‘warn’ or ‘error’, given as a symbol
+     (‘info’ or ‘:info’) or as a string; a value of another kind is read
+     as ‘info’.  A message whose level is below the least level of the
+     log (‘message-log-level’) is not written, though it is given back
+     and shown.  Each message written is a line of the buffer
+     ‘*Messages*’, ‘[time] [level] text’, as long as the log keeps it
+     (‘message-log-max’).
+
+     Fewer than two arguments is the error ‘log-message requires LEVEL
+     and TEXT’; a level that is not one of the four gives ‘Invalid log
+     level: LEVEL’.
+          (log-message 'info "hello")    ; => "hello"
+          (log-message ':warn "careful" 7)  ; => "careful 7"
+          (log-message "error" "boom")   ; => "boom"
+          (log-message 'debug "quiet")   ; => "quiet"
+          (log-message 5 "x")            ; => "x"
+          (log-message 'nope "x")        ; => error "Invalid log level: nope"
+          (log-message)                  ; => error "log-message requires LEVEL and TEXT"
+          (log-message 'info)            ; => error "log-message requires LEVEL and TEXT"
+
+ -- Function: message-log-level
+     Give the least level the log of the editor keeps, as a string:
+     ‘debug’, ‘info’, ‘warn’ or ‘error’.  It is ‘info’ in a fresh
+     editor.  The arguments are not read.
+          (message-log-level)            ; => "info"
+
+ -- Function: set-message-log-level level
+     Set the least level the log of the editor keeps, and give the level
+     as a string.  LEVEL is read as ‘log-message’ reads it; a value of
+     another kind is read as ‘info’.  The level holds for every category
+     of the log.
+
+     No argument is the error ‘requires a log level’; a level that is
+     not one of the four gives ‘Invalid log level: LEVEL’.
+          (set-message-log-level 'debug)  ; => "debug"
+          (message-log-level)            ; => "debug"
+          (let ((level "warn")) (set-message-log-level level))  ; => "warn"
+          (set-message-log-level 5)      ; => "info"
+          (set-message-log-level)        ; => error "requires a log level"
+          (set-message-log-level "nope")  ; => error "Invalid log level: nope"
+
+ -- Function: message-log-max
+     Give the greatest number of entries the log of the editor keeps,
+     every category together.  It is ‘1000’ in a fresh editor.  When
+     more are written, the oldest are dropped.  The arguments are not
+     read.
+          (message-log-max)              ; => 1000
+
+ -- Function: set-message-log-max n
+     Set the greatest number of entries the log keeps to N, and give N.
+     Zero and a negative number keep no entry: from then nothing is
+     written to the buffers of the log.  A value that is not a number is
+     read as 0.
+
+     No argument is the error ‘requires a number’.
+          (set-message-log-max 50)       ; => 50
+          (message-log-max)              ; => 50
+          (let ((n 2)) (set-message-log-max n))  ; => 2
+          (log-message 'warn "one")
+          (log-message 'warn "two")
+          (log-message 'warn "three")
+          (length (log-query :category "editor"))  ; => 2
+          (set-message-log-max -5)       ; => -5
+          (message-log-max)              ; => 0
+          (log-message 'warn "gone")
+          (messages-buffer)              ; => ""
+          (set-message-log-max)          ; => error "requires a number"
+          (set-message-log-max "x")      ; => 0
+
+ -- Function: clear-messages
+     Empty the log of the editor, every entry of every category, and
+     empty the buffer ‘*Messages*’.  Give nil.  The arguments are not
+     read.
+          (log-message 'warn "careful")
+          (clear-messages)               ; => nil
+          (messages-buffer)              ; => ""
+          (log-query)                    ; => ()
+
+ -- Function: observability-buffer category
+     Make the buffer that shows a part of the log the current buffer,
+     and give its name.  CATEGORY is a string: ‘messages’ for
+     ‘*Messages*’, ‘daemon’ for ‘*daemon*’, ‘shell’ for ‘*Shell
+     Output*’, ‘process’ for ‘*Async Output*’ and ‘test’ for ‘*Tests*’.
+     These buffers are read-only, and a fresh editor has them all.  The
+     name is given even when the buffer is not there.  ‘autosave’ is not
+     a category here.
+
+     No argument, or one that is not a string, is the error
+     ‘observability-buffer requires a category name string’; a name that
+     is not one of the five gives ‘observability-buffer: unknown
+     category CATEGORY’.
+          (observability-buffer "messages")  ; => "*Messages*"
+          (let ((category "shell")) (observability-buffer category))  ; => "*Shell Output*"
+          (buffer-current)               ; => "*Shell Output*"
+          (observability-buffer "daemon")  ; => "*daemon*"
+          (observability-buffer "process")  ; => "*Async Output*"
+          (observability-buffer "test")  ; => "*Tests*"
+          (observability-buffer "autosave")  ; => error "observability-buffer: unknown category autosave"
+          (observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
+
+ -- Function: daemon-buffer
+     Give the text of the buffer ‘*daemon*’, where the events of the
+     connections of the daemon are written; the empty string when the
+     buffer is not there.  The arguments are not read.
+          (daemon-buffer)                ; => ""
+
+43.2 Documentation
 ==================
 
  -- Function: documentation-list
@@ -3102,7 +4210,7 @@ File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST
  -- Function: documentation-by-category category
      Return documentation topics in CATEGORY.
 
-38.3 Keymap Operations
+43.3 Keymap Operations
 ======================
 
  -- Function: keymap-set keymap key command
@@ -3114,10 +4222,98 @@ File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST
  -- Function: keymap-active
      Return currently active keymap.
 
+43.4 The Log of Programs
+========================
+
+ -- Function: log-program-run category level text &optional exit
+          duration tail
+     Write an entry in the log of the editor in the way the run of a
+     program does, and give TEXT.  CATEGORY is ‘shell’, ‘process’,
+     ‘test’ or ‘autosave’.  LEVEL is a level of the log, read as
+     ‘log-message’ reads it, with ‘info’ for a value of another kind.
+     EXIT is a number, written as the exit code; DURATION a number of
+     milliseconds; TAIL the last of an output.
+
+     The entry is a line of the buffer of its category: ‘*Shell
+     Output*’, ‘*Async Output*’ or ‘*Tests*’; ‘autosave’ has no buffer.
+     An entry of the level ‘warn’ or ‘error’ is a line of ‘*Messages*’
+     as well.
+
+     The same entry can be given by keywords, read in pairs from the
+     first argument on: ‘:category’, ‘:level’, ‘:text’, ‘:exit’,
+     ‘:duration’, ‘:tail’, and ‘:pid’ and ‘:frame’, which the first form
+     cannot give.  Without ‘:category’ the category is ‘test’.
+
+     A category that is not one of the four is the error
+     ‘log-program-run: invalid category CATEGORY’; a text that is empty
+     or missing is the error ‘log-program-run requires text’.
+          (log-program-run "shell" "info" "ran ls" 0 12)  ; => "ran ls"
+          (let ((category "shell") (level "info") (text "ran ls")) (log-program-run category level text))  ; => "ran ls"
+          (length (log-query :category "shell"))  ; => 2
+          (log-program-run :category "test" :text "one" :exit 3 :duration 9 :pid 4 :frame "f")  ; => "one"
+          (length (log-query :category "test"))  ; => 1
+          (log-program-run "autosave" "info" "saved")  ; => "saved"
+          (log-program-run "nope" "info" "x")  ; => error "log-program-run: invalid category nope"
+          (log-program-run "shell")       ; => error "log-program-run requires text"
+          (log-program-run "shell" "info" "")  ; => error "log-program-run requires text"
+          (log-program-run)               ; => error "log-program-run requires text"
+
+ -- Function: log-query &key category view level last
+     Give the entries of the log of the editor, the oldest first.  Each
+     entry is a list of a name and its value: ‘"text"’, ‘"level"’,
+     ‘"category"’ and ‘"ts"’, the time in milliseconds since the epoch;
+     and, when the entry has them, ‘"exitCode"’, ‘"durationMs"’,
+     ‘"command"’ and ‘"frameId"’.
+
+     The keywords, read in pairs from the first argument on, narrow the
+     answer.  ‘:category’ takes one category alone.  ‘:view’ takes what
+     one of the buffers of the log shows: ‘messages’, ‘daemon’, ‘shell’,
+     ‘process’ or ‘test’.  ‘:level’ takes the levels from one up, read
+     as ‘log-message’ reads it.  ‘:last’, a number, takes the latest
+     entries only.  A keyword that is not one of these narrows nothing,
+     and neither does a value of another kind than the one asked for.
+     No argument is checked.
+          (let ((category "test")) (log-query :category category))  ; => ()
+          (length (log-query))           ; => 1
+          (log-program-run "shell" "info" "exit 1" 1)
+          (length (log-query :category "shell"))  ; => 1
+          (length (log-query :level "info"))  ; => 2
+          (length (log-query :view "shell"))  ; => 1
+          (length (log-query :last 1))    ; => 1
+          (length (log-query :last "1"))  ; => 2
+          (length (log-query :category "nope"))  ; => 0
+
+43.5 Time and Timers
+====================
+
+ -- Function: editor-time-now
+     Give the time of the clock of the system in milliseconds since the
+     epoch, as a number.  The arguments are not read.
+          (numberp (editor-time-now))    ; => t
+          (< 1700000000000 (editor-time-now))  ; => t
+
+ -- Function: editor-transient-timer-start
+     Start the timer of the transient layer of fikra.  From then on,
+     every 200 milliseconds, the editor evaluates the form
+     ‘(condition-case nil (progn (require-module fikra/transient)
+     (fikra/transient/fikra-transient-tick (editor-time-now))) (error ()
+     nil))’.  The module ‘fikra/transient’ is loaded at the start.  Give
+     nil, and give nil again when the timer already runs: nothing is
+     started twice.  Each editor has its own timer.  The arguments are
+     not read.  ‘editor-transient-timer-stop’ stops it.
+          (editor-transient-timer-start)  ; => nil
+          (editor-transient-timer-start)  ; => nil
+          (editor-transient-timer-stop)   ; => nil
+
+ -- Function: editor-transient-timer-stop
+     Stop the timer that ‘editor-transient-timer-start’ started.  Give
+     nil, also when no timer runs.  The arguments are not read.
+          (editor-transient-timer-stop)  ; => nil
+
 
 File: tlisp.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
 
-39 Editor API -- AST
+44 Editor API -- AST
 ********************
 
 These functions expose the buffer's parsed syntax tree (built by
@@ -3195,7 +4391,7 @@ is a hashmap with keys ‘kind’ (symbol),
 
 File: tlisp.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
 
-40 Editor API -- Clipboard
+45 Editor API -- Clipboard
 **************************
 
 Direct access to the operating-system clipboard.  This is distinct from
@@ -3217,7 +4413,7 @@ history.
 
 File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
 
-41 Editor API -- Terminal & Viewport
+46 Editor API -- Terminal & Viewport
 ************************************
 
  -- Function: terminal-height-get
@@ -3245,7 +4441,7 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
 
 File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Testing Framework,  Prev: Editor API --- Terminal & Viewport,  Up: Top
 
-42 Editor API -- Browse URL
+47 Editor API -- Browse URL
 ***************************
 
  -- Function: browse-doc-reference reference kind
@@ -3263,7 +4459,7 @@ File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Testing Framework,  P
 
 File: tlisp.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Browse URL,  Up: Top
 
-43 Testing Framework
+48 Testing Framework
 ********************
 
 T-Lisp includes a built-in testing framework for writing and running
@@ -3305,6 +4501,8 @@ Index
 * Menu:
 
 * apropos:                               Standalone Runtime. (line  172)
+* arrays:                                Editor API --- Strings and Arrays.
+                                                             (line    6)
 * assertions:                            Testing Framework.  (line    6)
 * assoc:                                 Standard Library.   (line  223)
 * association list:                      Standard Library.   (line  223)
@@ -3328,6 +4526,8 @@ Index
 * clipboard <1>:                         Editor API --- Clipboard.
                                                              (line    6)
 * code as data:                          Standard Library.   (line  872)
+* code folding:                          Editor API --- Folds.
+                                                             (line    6)
 * code navigation:                       Editor API --- LSP. (line    6)
 * comments:                              Lexical Structure.  (line    6)
 * completion:                            Standard Library.   (line 1074)
@@ -3364,6 +4564,8 @@ Index
 * file operations:                       Editor API --- Files.
                                                              (line    6)
 * flet:                                  Standard Library.   (line  934)
+* folds:                                 Editor API --- Folds.
+                                                             (line    6)
 * format:                                Standalone Runtime. (line   71)
 * gensym:                                Standard Library.   (line  776)
 * GitHub remote:                         Editor API --- Browse URL.
@@ -3381,6 +4583,8 @@ Index
                                                              (line    6)
 * intern:                                Standard Library.   (line  776)
 * introduction:                          Introduction.       (line    6)
+* JSON:                                  Editor API --- JSON.
+                                                             (line    6)
 * key bindings:                          Editor API --- Key Bindings.
                                                              (line    6)
 * kill ring:                             Editor API --- Kill Ring.
@@ -3395,6 +4599,8 @@ Index
 * macroexpand:                           Standard Library.   (line  872)
 * macros:                                Macro System.       (line    6)
 * major modes:                           Editor API --- Major Modes.
+                                                             (line    6)
+* matching:                              Editor API --- Regular Expressions.
                                                              (line    6)
 * memq:                                  Standard Library.   (line  223)
 * messages:                              Editor API --- Miscellaneous.
@@ -3422,6 +4628,8 @@ Index
 * pop:                                   Standard Library.   (line  934)
 * position:                              Standard Library.   (line  223)
 * prin1-to-string:                       Standalone Runtime. (line   71)
+* processes:                             Editor API --- Processes.
+                                                             (line    6)
 * prog1:                                 Standard Library.   (line  934)
 * prog2:                                 Standard Library.   (line  934)
 * promise:                               Standard Library.   (line 1191)
@@ -3437,6 +4645,8 @@ Index
 * reduce:                                Standard Library.   (line  934)
 * registers:                             Editor API --- Registers.
                                                              (line    6)
+* regular expressions:                   Editor API --- Regular Expressions.
+                                                             (line    6)
 * remove:                                Standard Library.   (line  223)
 * REPL:                                  Standalone Runtime. (line    6)
 * replace:                               Editor API --- Replace.
@@ -3447,12 +4657,16 @@ Index
 * scripts:                               Standalone Runtime. (line    6)
 * search:                                Editor API --- Search.
                                                              (line    6)
+* shell:                                 Editor API --- Processes.
+                                                             (line    6)
 * signaling an error:                    Standard Library.   (line  615)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
 * standalone runtime:                    Standalone Runtime. (line    6)
 * standard library:                      Standard Library.   (line    6)
+* strings:                               Editor API --- Strings and Arrays.
+                                                             (line    6)
 * symbols:                               Standard Library.   (line  776)
 * syntax highlighting:                   Editor API --- Syntax.
                                                              (line    6)
@@ -3490,50 +4704,55 @@ Index
 
 Tag Table:
 Node: Top497
-Node: Introduction3796
-Node: Lexical Structure4524
-Node: Data Types5562
-Node: Evaluation6289
-Node: Special Forms6878
-Node: Quasiquote System10076
-Node: Standard Library10732
-Node: Macro System76458
-Node: Tail Call Optimization77241
-Node: Standalone Runtime77923
-Node: Module System95408
-Node: Editor API --- Buffer96862
-Node: Editor API --- Cursor100052
-Node: Editor API --- Text Editing102142
-Node: Editor API --- Search103771
-Node: Editor API --- Visual105509
-Node: Editor API --- Text Objects106691
-Node: Editor API --- Kill Ring107931
-Node: Editor API --- Undo/Redo108788
-Node: Editor API --- Modes109384
-Node: Editor API --- Files110573
-Node: Editor API --- Key Bindings111505
-Node: Editor API --- Modules111871
-Node: Editor API --- Hooks112882
-Node: Editor API --- Loading113672
-Node: Editor API --- Syntax114587
-Node: Editor API --- Major Modes115526
-Node: Editor API --- Minor Modes116982
-Node: Editor API --- Plugins119205
-Node: Editor API --- Windows120174
-Node: Editor API --- Registers120969
-Node: Editor API --- LSP121768
-Node: Editor API --- Navigation123762
-Node: Editor API --- Count Prefix125988
-Node: Editor API --- Dired126441
-Node: Editor API --- Replace127160
-Node: Editor API --- Indent127980
-Node: Editor API --- Miscellaneous128605
-Node: Editor API --- AST129803
-Node: Editor API --- Clipboard132675
-Node: Editor API --- Terminal & Viewport133412
-Node: Editor API --- Browse URL134297
-Node: Testing Framework135081
-Node: Index136006
+Node: Introduction4174
+Node: Lexical Structure4902
+Node: Data Types5940
+Node: Evaluation6667
+Node: Special Forms7256
+Node: Quasiquote System10454
+Node: Standard Library11110
+Node: Macro System76836
+Node: Tail Call Optimization77619
+Node: Standalone Runtime78301
+Node: Module System95786
+Node: Editor API --- Buffer97240
+Node: Editor API --- Cursor100430
+Node: Editor API --- Text Editing102520
+Node: Editor API --- Strings and Arrays104161
+Node: Editor API --- Search110386
+Node: Editor API --- Regular Expressions112143
+Node: Editor API --- Visual120753
+Node: Editor API --- Text Objects121948
+Node: Editor API --- Kill Ring123188
+Node: Editor API --- Undo/Redo124045
+Node: Editor API --- Modes124641
+Node: Editor API --- Files125830
+Node: Editor API --- JSON137924
+Node: Editor API --- Processes141236
+Node: Editor API --- Folds157994
+Node: Editor API --- Key Bindings164744
+Node: Editor API --- Modules165110
+Node: Editor API --- Hooks166121
+Node: Editor API --- Loading166911
+Node: Editor API --- Syntax167826
+Node: Editor API --- Major Modes168765
+Node: Editor API --- Minor Modes170221
+Node: Editor API --- Plugins172444
+Node: Editor API --- Windows173413
+Node: Editor API --- Registers174208
+Node: Editor API --- LSP175007
+Node: Editor API --- Navigation177001
+Node: Editor API --- Count Prefix179227
+Node: Editor API --- Dired179680
+Node: Editor API --- Replace180399
+Node: Editor API --- Indent181219
+Node: Editor API --- Miscellaneous181844
+Node: Editor API --- AST194696
+Node: Editor API --- Clipboard197568
+Node: Editor API --- Terminal & Viewport198305
+Node: Editor API --- Browse URL199190
+Node: Testing Framework199974
+Node: Index200899
 
 End Tag Table
 

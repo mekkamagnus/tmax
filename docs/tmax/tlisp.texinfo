@@ -53,13 +53,18 @@ for tmax, the extensible terminal-based text editor.
 * Editor API --- Buffer::     Buffer manipulation functions
 * Editor API --- Cursor::     Cursor position and movement
 * Editor API --- Text Editing:: Delete, yank, change, paste
+* Editor API --- Strings and Arrays::  make-string, downcase, make-vector, aref and aset
 * Editor API --- Search::     Search and replace operations
+* Editor API --- Regular Expressions::  string-match, match-string, match-beginning, match-end
 * Editor API --- Visual::     Visual selection operations
 * Editor API --- Text Objects:: Structured text objects
 * Editor API --- Kill Ring::  Clipboard history operations
 * Editor API --- Undo/Redo::  Undo and redo operations
 * Editor API --- Modes::      Editor mode operations
 * Editor API --- Files::      File system operations
+* Editor API --- JSON::       json-encode and json-read-from-string
+* Editor API --- Processes::  shell-exec, make-process, http-request and their kin
+* Editor API --- Folds::      Code folding
 * Editor API --- Key Bindings:: Key binding and command execution
 * Editor API --- Modules::    Module registry introspection
 * Editor API --- Hooks::      Hook system operations
@@ -2672,6 +2677,134 @@ Change current line and @var{count}-1 lines below (cc).
 Change from cursor to end of line (c$).
 @end deffn
 
+@node Editor API --- Strings and Arrays
+@chapter Editor API --- Strings and Arrays
+
+@cindex strings
+@cindex arrays
+
+The names of this chapter make a string of one character, change the case
+of a string, and read and change a list as an array.  They are primitives
+of the editor: the editor binds them, and no standalone does.
+
+@deffn Function make-string n char
+Give a string of @var{n} copies of @var{char}.  @var{n} is rounded down to
+an integer; a count of zero or less gives the empty string.  @var{char} is
+a string, of which the first UTF-16 code unit is taken (the empty string
+gives a space), or a number, read as the code of a character in the way of
+@code{String.fromCharCode} of JavaScript (@code{65} gives @code{A},
+@code{9829} gives @code{♥}); a value of another kind gives a space.
+Arguments after the second are not read.
+
+One argument or none is the error
+@samp{make-string requires 2 arguments: n, char}; a first argument that is
+not a number gives @samp{make-string n must be a number}.
+@example
+(make-string 3 "x")     ; => "xxx"
+(let ((n 3) (char "x")) (make-string n char))  ; => "xxx"
+(make-string 3 65)      ; => "AAA"
+(make-string 3 9829)    ; => "♥♥♥"
+(make-string 2 "é")     ; => "éé"
+(make-string 2 "ab")    ; => "aa"
+(make-string 2 "")      ; => "  "
+(make-string 2 'a)      ; => "  "
+(make-string 2.9 "x")   ; => "xx"
+(make-string 0 "x")     ; => ""
+(make-string -2 "x")    ; => ""
+(make-string 2)         ; => error "make-string requires 2 arguments: n, char"
+(make-string "a" "x")   ; => error "make-string n must be a number"
+@end example
+@end deffn
+
+@deffn Function downcase string
+Give a copy of @var{string} in which every capital letter is a small one,
+by the rules of Unicode of the engine (@code{toLowerCase} of JavaScript).
+Arguments after the first are not read.
+
+No argument is the error @samp{downcase requires 1 argument}; an argument
+that is not a string gives @samp{downcase requires a string}.
+@example
+(downcase "AbC")        ; => "abc"
+(let ((string "AbC")) (downcase string))  ; => "abc"
+(downcase "AbC 123 ÄÖÜ Σ")  ; => "abc 123 äöü σ"
+(downcase "")           ; => ""
+(downcase)              ; => error "downcase requires 1 argument"
+(downcase 5)            ; => error "downcase requires a string"
+@end example
+@end deffn
+
+@deffn Function make-vector n val
+Give a new list of @var{n} elements, and @var{val} in each of them: the
+same value every time, not a copy.  @var{n} is rounded down to an integer;
+a count of zero or less gives the empty list.  A vector is a list in
+T-Lisp: @code{aref} and @code{aset} read it as any list, and it prints as
+a list.  Arguments after the second are not read.
+
+One argument or none is the error
+@samp{make-vector requires 2 arguments: n, val}; a first argument that is
+not a number gives @samp{make-vector n must be a number}.
+@example
+(make-vector 3 0)       ; => (0 0 0)
+(let ((n 3) (val 0)) (make-vector n val))  ; => (0 0 0)
+(make-vector 2 "a")     ; => ("a" "a")
+(make-vector 0 "a")     ; => ()
+(make-vector -2 "a")    ; => ()
+(make-vector 2.9 "a")   ; => ("a" "a")
+(make-vector 2)         ; => error "make-vector requires 2 arguments: n, val"
+(make-vector "a" 1)     ; => error "make-vector n must be a number"
+@end example
+@end deffn
+
+@deffn Function aref array n
+Give the element of @var{array} at @var{n}, counted from 0.  A list gives
+the element itself.  A string gives a string of one UTF-16 code unit, the
+one at that place.  @var{n} is rounded down to an integer; an index that is
+negative or past the end gives nil, for a list as for a string.  Arguments
+after the second are not read.
+
+One argument or none is the error @samp{aref requires 2 arguments: array, n};
+a second argument that is not a number gives @samp{aref index must be a
+number}; a first argument that is neither a list nor a string gives
+@samp{aref first argument must be a list or string}.
+@example
+(aref '(a b c) 1)       ; => b
+(let ((array '(a b c)) (n 1)) (aref array n))  ; => b
+(aref "abc" 1)          ; => "b"
+(aref "é" 0)            ; => "é"
+(aref "abc" 1.9)        ; => "b"
+(aref '(a b c) 3)       ; => nil
+(aref '(a b c) -1)      ; => nil
+(aref "ab" -0.5)        ; => nil
+(aref 5 1)              ; => error "aref first argument must be a list or string"
+(aref '(a b c))         ; => error "aref requires 2 arguments: array, n"
+(aref "abc" "x")        ; => error "aref index must be a number"
+@end example
+@end deffn
+
+@deffn Function aset array n val
+Put @var{val} in the list @var{array} at @var{n}, counted from 0, and give
+@var{val}.  The list is changed in place: every name that holds it sees the
+new element.  @var{n} is rounded down to an integer.  A string cannot be
+changed this way.  Arguments after the third are not read.
+
+Fewer than three arguments is the error
+@samp{aset requires 3 arguments: array, n, val}; a second argument that is
+not a number gives @samp{aset index must be a number}; a first argument
+that is not a list gives @samp{aset first argument must be a list}; an
+index that is negative or past the end gives @samp{aset index N out of
+range}, where N is the index.
+@example
+(let ((array (make-vector 3 0)) (n 1) (val 7)) (aset array n val))  ; => 7
+(let ((array (list 1 2)) (n 0) (val 9)) (aset array n val) array)   ; => (9 2)
+(let ((v (list 1 2))) (aset v 1.9 5) v)  ; => (1 5)
+(aset "abc" 0 "x")      ; => error "aset first argument must be a list"
+(let ((array (list 1 2)) (n 2) (val 9)) (aset array n val))  ; => error "aset index 2 out of range"
+(let ((array (list 1 2)) (n -1) (val 9)) (aset array n val))  ; => error "aset index -1 out of range"
+(aset '(1 2) 0)         ; => error "aset requires 3 arguments: array, n, val"
+(aset '(1 2) "0" 5)     ; => error "aset index must be a number"
+@end example
+@end deffn
+
 @node Editor API --- Search
 @chapter Editor API --- Search
 
@@ -2744,6 +2877,167 @@ Finish incremental search and move to match.
 
 @deffn Function search-incremental-cancel
 Cancel incremental search.
+@end deffn
+
+@node Editor API --- Regular Expressions
+@chapter Editor API --- Regular Expressions
+
+@cindex regular expressions
+@cindex matching
+
+The names of this chapter search a string with a regular expression and
+read what was found.  The pattern is a regular expression of JavaScript,
+built by the engine: a group is written in parentheses @code{(a)}, an
+alternative with @code{|}, and the escapes of the engine (@code{\d},
+@code{\s}, @code{\b}) are its own; the classes of POSIX such as
+@code{[[:digit:]]} are not known.  The reader of T-Lisp unescapes a string
+twice: the pattern @code{\d} is written @code{"\\\\d"} in T-Lisp.
+
+The names of this chapter are primitives of the editor: the editor binds
+them, and no standalone does.
+
+@deffn Function string-match regex string
+Search @var{string} for the first place where @var{regex} matches, and give
+the position of the first code unit of the match, counted from 0; give nil
+when nothing matches.  The search is exact: a capital letter does not match
+a small one.  The pattern is built with no flag.
+
+The match is kept for @code{match-string}, @code{match-beginning} and
+@code{match-end}, until the next call of this name: each editor keeps its
+own.  A match that fails leaves nothing kept: the three names give nil
+after it.  Arguments after the second are not read.
+
+Fewer than two arguments is the error
+@samp{string-match requires 2 arguments: regex, string}; a first argument
+that is not a string gives @samp{string-match regex must be a string}, and
+a second gives @samp{string-match string must be a string}.  A pattern the
+engine refuses gives @samp{Invalid regex: MESSAGE}, where MESSAGE is that
+of the engine.
+@example
+(string-match "b+" "abbbc")  ; => 1
+(let ((regex "a(b)c") (string "xabcx")) (string-match regex string))  ; => 1
+(string-match "an" "banana")  ; => 1
+(string-match "^n" "banana")  ; => nil
+(string-match "a" "xAyA")     ; => nil
+(string-match "(" "abc")      ; => error "Invalid regex: Invalid regular expression: missing )"
+(string-match "b")            ; => error "string-match requires 2 arguments: regex, string"
+(string-match 5 "abc")        ; => error "string-match regex must be a string"
+(string-match "b" 5)          ; => error "string-match string must be a string"
+@end example
+@end deffn
+
+@deffn Function match-string n
+Give the text of the group @var{n} of the match that @code{string-match}
+kept: the whole match for 0, and for 1 and up the groups in the order of
+their opening parentheses.  Give nil when no group of that number is in
+the pattern or took part in the match, when @var{n} is not a whole number,
+and when no match is kept.  Arguments after the first are not read.
+
+No argument is the error @samp{match-string requires at least 1 argument: n};
+an argument that is not a number gives @samp{match-string n must be a
+number}.
+@example
+(string-match "(a)(b)?(c)" "xac")
+(let ((n 1) (matched (string-match "(a)(b)?(c)" "xac"))) (match-string n))  ; => "a"
+(match-string 0)             ; => "ac"
+(match-string 2)             ; => nil
+(match-string 3)             ; => "c"
+(match-string 4)             ; => nil
+(match-string 0.9)           ; => nil
+(string-match "z" "abc")
+(match-string 0)             ; => nil
+(match-string)               ; => error "match-string requires at least 1 argument: n"
+(match-string "0")           ; => error "match-string n must be a number"
+@end example
+@end deffn
+
+@deffn Function match-beginning n
+Give the position where the group @var{n} of the match that
+@code{string-match} kept begins, counted from the start of the string that
+was searched: the whole match for 0.  Give nil when no group of that number
+is in the pattern or took part in the match, when @var{n} is not a whole
+number, and when no match is kept.  Arguments after the first are not read.
+
+For a group, the position is found in the text of the whole match: it is
+the first place, at or after the summed length of the groups before it,
+where the text of the group occurs.  That is the true beginning while the
+whole match is the groups one after another.  Text written in the pattern
+between two groups can make it too small: in the last example below the
+second group begins at 4 and the name gives 3.
+
+No argument is the error
+@samp{match-beginning requires 1 argument: n}; an argument that is not a
+number gives @samp{match-beginning n must be a number}.
+@example
+(string-match "(a)(b)" "xxab yyab")
+(let ((n 0) (matched (string-match "(a)(b)" "xxab yyab"))) (match-beginning n))  ; => 2
+(match-beginning 1)          ; => 2
+(match-beginning 2)          ; => 3
+(match-beginning 3)          ; => nil
+(string-match "z" "abc")
+(match-beginning 0)          ; => nil
+(string-match "(aa)xa(a)" "aaxaa")
+(match-beginning 2)          ; => 3
+(match-beginning)            ; => error "match-beginning requires 1 argument: n"
+(match-beginning "0")        ; => error "match-beginning n must be a number"
+@end example
+@end deffn
+
+@deffn Function match-end n
+Give the position just after the group @var{n} of the match that
+@code{string-match} kept: just after the whole match for 0.  A group ends
+where its text ends, counting from where @code{match-beginning} says it
+begins, with the same limit when text is written in the pattern between two
+groups (in the last example the second group ends at 5 and the name gives
+4).  Give nil when no group of that number is in the pattern or took part
+in the match, when @var{n} is not a whole number, and when no match is
+kept.  Arguments after the first are not read.
+
+No argument is the error @samp{match-end requires 1 argument: n}; an
+argument that is not a number gives @samp{match-end n must be a number}.
+@example
+(string-match "(a)(b)" "xxab yyab")
+(let ((n 0) (matched (string-match "(a)(b)" "xxab yyab"))) (match-end n))  ; => 4
+(match-end 1)                ; => 3
+(match-end 2)                ; => 4
+(match-end 3)                ; => nil
+(string-match "z" "abc")
+(match-end 0)                ; => nil
+(string-match "(aa)xa(a)" "aaxaa")
+(match-end 2)                ; => 4
+(match-end)                  ; => error "match-end requires 1 argument: n"
+(match-end 1.9)              ; => nil
+@end example
+@end deffn
+
+@deffn Function replace-regexp-in-string regex replacement string
+Give a copy of @var{string} in which every match of @var{regex} is replaced
+by @var{replacement}.  The pattern is built with the flag that finds every
+occurrence.  In the replacement, @code{\1} to @code{\9} are the text of a
+group, @code{&} is the whole match, @code{\&} is an ampersand and
+@code{\\} a backslash; @code{$} is an ordinary character, and @code{\0} is
+the digit 0.  In a string of T-Lisp a backslash of the replacement is
+written with four, as this chapter says above.
+
+Fewer than three arguments is the error
+@samp{replace-regexp-in-string requires 3 arguments: regex, replacement, string};
+a first argument that is not a string gives @samp{regex must be a string},
+a second @samp{replacement must be a string} and a third
+@samp{string must be a string}.  A pattern the engine refuses gives
+@samp{Invalid regex: MESSAGE}, where MESSAGE is that of the engine.
+@example
+(replace-regexp-in-string "a+" "X" "baaad")  ; => "bXd"
+(let ((regex "(a)(b)") (replacement "\\\\1") (string "ab")) (replace-regexp-in-string regex replacement string))  ; => "a"
+(replace-regexp-in-string "(a)(b)" "\\\\2\\\\1" "ab")  ; => "ba"
+(replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
+(replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
+(replace-regexp-in-string "a" "$&" "a")      ; => "$a"
+(replace-regexp-in-string "a" "<\\\\0>" "a")  ; => "<0>"
+(replace-regexp-in-string "a" "" "banana")   ; => "bnn"
+(replace-regexp-in-string "(" "x" "a")       ; => error "Invalid regex: Invalid regular expression: missing )"
+(replace-regexp-in-string "a" "x")           ; => error "replace-regexp-in-string requires 3 arguments: regex, replacement, string"
+(replace-regexp-in-string 5 "x" "a")         ; => error "regex must be a string"
+@end example
 @end deffn
 
 @node Editor API --- Visual
@@ -3021,6 +3315,792 @@ Create directory at @var{path}.
 
 @deffn Function read-dir path
 Read directory contents as list of file objects.
+@end deffn
+
+@deffn Function append-file filename content
+Add @var{content} at the end of the file @var{filename}, and make the file
+when it is not there.  Give nil.  The text is written as it is: no newline
+is added.  A path that begins with @code{~} names the home folder.
+
+A count of arguments other than two is the error
+@samp{append-file requires exactly 2 arguments}; an argument that is not a
+string gives @samp{append-file requires a string for argument at position
+N}, where N is 1 or 2.  A write that fails gives @samp{append-file:
+MESSAGE}, where MESSAGE is that of the system.
+@example
+;; in an empty folder:
+(append-file "log.txt" "one\n")  ; => nil
+(read-file-content "log.txt")    ; => "one\n"
+(append-file "log.txt" "two\n")  ; => nil
+(let ((filename "log.txt") (content "three\n")) (append-file filename content))  ; => nil
+(read-file-content "log.txt")    ; => "one\ntwo\nthree\n"
+(append-file "no-dir/x.txt" "a")  ; => error "append-file: ENOENT: no such file or directory, open 'no-dir/x.txt'"
+(append-file "log.txt")          ; => error "append-file requires exactly 2 arguments"
+(append-file "log.txt" "a" "b")  ; => error "append-file requires exactly 2 arguments"
+(append-file "log.txt" 5)        ; => error "append-file requires a string for argument at position 2"
+@end example
+@end deffn
+
+@deffn Function file-realpath path
+Give the absolute path of what @var{path} names, or the empty string when
+nothing is there.  A path that begins with @code{~} names the home folder.
+
+@code{..} is read before a link is followed: @code{here/link/../a.txt}
+names the file beside the link.  The system itself, and
+@code{file-canonical-path}, read the link first and name another file.
+
+A count of arguments other than one is the error
+@samp{file-realpath requires exactly 1 argument}; an argument that is not a
+string gives @samp{file-realpath requires a string for argument at position
+1}.
+@example
+;; in an empty folder:
+(file-realpath "no-such.txt")    ; => ""
+(let ((path "no-such.txt")) (file-realpath path))  ; => ""
+(write-file-content "x.txt" "x")
+(string-suffix-p "/x.txt" (file-realpath "x.txt"))  ; => t
+(string= (file-realpath "x.txt") (file-realpath "./x.txt"))  ; => t
+(shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
+(string-suffix-p "here/a.txt" (file-realpath "here/link/../a.txt"))  ; => t
+(file-realpath)                  ; => error "file-realpath requires exactly 1 argument"
+(file-realpath 5)                ; => error "file-realpath requires a string for argument at position 1"
+(file-realpath "x.txt" "y")      ; => error "file-realpath requires exactly 1 argument"
+@end example
+@end deffn
+
+@deffn Function file-canonical-path path
+Give the absolute path of what @var{path} names, as the system itself
+resolves it: a link is followed before @code{..} is read.  The empty string
+when nothing is there.  A path that begins with @code{~} names the home
+folder.
+
+@code{file-realpath} reads @code{..} first, so the two names disagree on a
+path that goes up from a link: with @code{here/link} a link to
+@code{../there/nested}, @code{here/link/../a.txt} is @code{there/a.txt}
+for this name, and @code{here/a.txt} for @code{file-realpath}.
+
+A count of arguments other than one is the error
+@samp{file-canonical-path requires exactly 1 argument}; an argument that
+is not a string gives
+@samp{file-canonical-path requires a string for argument at position 1}.
+@example
+;; in an empty folder:
+(file-canonical-path "no-such.txt")  ; => ""
+(let ((path "no-such.txt")) (file-canonical-path path))  ; => ""
+(write-file-content "x.txt" "x")
+(string-suffix-p "/x.txt" (file-canonical-path "x.txt"))  ; => t
+(shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
+(string-suffix-p "there/a.txt" (file-canonical-path "here/link/../a.txt"))  ; => t
+(file-canonical-path)            ; => error "file-canonical-path requires exactly 1 argument"
+(file-canonical-path 5)          ; => error "file-canonical-path requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function file-entry-id path
+Give a string that names the entry at @var{path} itself, without following
+a link: @code{KIND:DEV:INO}, where KIND is @code{file}, @code{dir} or
+@code{symlink} and the two numbers are the device and the inode the system
+gives it.  Two paths that name the same entry give the same string; a link
+and what it leads to give two.  The contents are not read: a file edited in
+place keeps its string.  Give nil when nothing is there.  A path that
+begins with @code{~} names the home folder.
+
+A count of arguments other than one is the error
+@samp{file-entry-id requires exactly 1 argument}; an argument that is not a
+string gives @samp{file-entry-id requires a string for argument at position
+1}.
+@example
+;; in an empty folder:
+(file-entry-id "no-such.txt")    ; => nil
+(let ((path "no-such.txt")) (file-entry-id path))  ; => nil
+(write-file-content "notes.txt" "x")
+(string-prefix-p "file:" (file-entry-id "notes.txt"))  ; => t
+(string= (file-entry-id "notes.txt") (file-entry-id "./notes.txt"))  ; => t
+(file-mkdir "sub")
+(string-prefix-p "dir:" (file-entry-id "sub"))  ; => t
+(file-entry-id)                  ; => error "file-entry-id requires exactly 1 argument"
+(file-entry-id 5)                ; => error "file-entry-id requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function file-glob pattern
+Give a list of the paths under the working folder of the editor
+(@code{process-cwd}) that match @var{pattern}, as the glob of Bun reads
+it: @code{*} does not cross a folder and @code{**} does.  Only files are
+listed: not a folder, and not a file whose name begins with a dot.  The
+paths are relative, in the order the system gives them, which is not
+alphabetical.  A pattern that matches nothing gives the empty list.
+
+No argument is the error @samp{file-glob requires 1 argument: pattern}; an
+argument that is not a string gives @samp{pattern must be string}.
+@example
+;; in an empty folder:
+(file-glob "*.txt")              ; => ()
+(write-file-content "notes.txt" "x")
+(file-glob "*.txt")              ; => ("notes.txt")
+(let ((pattern "*.md")) (file-glob pattern))  ; => ()
+(file-glob "**/*.txt")           ; => ("notes.txt")
+(file-glob "notes.txt")          ; => ("notes.txt")
+(file-mkdir "sub")
+(file-glob "*")                  ; => ("notes.txt")
+(file-glob)                      ; => error "file-glob requires 1 argument: pattern"
+(file-glob 5)                    ; => error "pattern must be string"
+@end example
+@end deffn
+
+@deffn Function file-rename old new
+Give the file @var{old} the name @var{new}.  Give nil.  A file already at
+@var{new} is replaced, and nothing asks.  The folder of @var{new} must be
+there.  A path that begins with @code{~} names the home folder.
+
+Fewer than two arguments is the error
+@samp{file-rename requires 2 arguments: old, new}; an argument that is not
+a string gives @samp{both arguments must be strings}.  A rename that fails
+gives @samp{file-rename failed: MESSAGE}, where MESSAGE is that of the
+system and names both paths.
+@example
+;; in an empty folder:
+(let ((old "no-such.txt") (new "new.txt")) (file-rename old new))  ; => error "file-rename failed: ENOENT: no such file or directory, rename 'no-such.txt' -> 'new.txt'"
+(write-file-content "notes.txt" "x")
+(file-rename "notes.txt" "renamed.txt")  ; => nil
+(file-glob "renamed.txt")       ; => ("renamed.txt")
+(file-glob "notes.txt")         ; => ()
+(let ((old "renamed.txt") (new "again.txt")) (file-rename old new))  ; => nil
+(file-glob "again.txt")         ; => ("again.txt")
+(write-file-content "other.txt" "y")
+(file-rename "again.txt" "other.txt")  ; => nil
+(read-file-content "other.txt")  ; => "x"
+(file-rename "no-such.txt" "new.txt")  ; => error "file-rename failed: ENOENT: no such file or directory, rename 'no-such.txt' -> 'new.txt'"
+(file-rename "other.txt")       ; => error "file-rename requires 2 arguments: old, new"
+(file-rename "other.txt" 5)     ; => error "both arguments must be strings"
+@end example
+@end deffn
+
+@deffn Function file-rmdir path
+Remove the folder at @var{path} when it is empty.  Give @code{t} when the
+folder is gone, and @code{nil} when it is not: the path names no folder,
+it names a file, or the folder holds anything.  Nothing inside a folder is
+removed.  A path that begins with @code{~} names the home folder.
+
+A count of arguments other than one is the error
+@samp{file-rmdir requires exactly 1 argument}; an argument that is not a
+string gives @samp{file-rmdir requires a string for argument at position
+1}.
+@example
+;; in an empty folder:
+(file-rmdir "no-such-dir")       ; => nil
+(let ((path "no-such-dir")) (file-rmdir path))  ; => nil
+(file-mkdir "sub")
+(file-rmdir "sub")               ; => t
+(file-rmdir "sub")               ; => nil
+(file-mkdir "full")
+(write-file-content "full/x" "x")
+(file-rmdir "full")              ; => nil
+(file-exists-p "full/x")         ; => t
+(file-rmdir)                     ; => error "file-rmdir requires exactly 1 argument"
+(file-rmdir 5)                   ; => error "file-rmdir requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function file-symlink-p path
+Give @code{t} when the entry at @var{path} is itself a link, and @code{nil}
+when it is a file or a folder, when nothing is there, and when it cannot be
+read.  The link is not followed.  A path that ends with a slash names what
+the link leads to.  A path that begins with @code{~} names the home folder.
+
+A count of arguments other than one is the error
+@samp{file-symlink-p requires exactly 1 argument}; an argument that is not
+a string gives @samp{file-symlink-p requires a string for argument at
+position 1}.
+@example
+;; in an empty folder:
+(file-symlink-p "no-such.txt")   ; => nil
+(let ((path "no-such.txt")) (file-symlink-p path))  ; => nil
+(write-file-content "notes.txt" "x")
+(file-symlink-p "notes.txt")     ; => nil
+(shell-exec "ln -s notes.txt link.txt")
+(file-symlink-p "link.txt")      ; => t
+(file-symlink-p "link.txt/")     ; => nil
+(file-symlink-p)                 ; => error "file-symlink-p requires exactly 1 argument"
+(file-symlink-p 5)               ; => error "file-symlink-p requires a string for argument at position 1"
+@end example
+@end deffn
+
+@node Editor API --- JSON
+@chapter Editor API --- JSON
+
+@cindex JSON
+
+The names of this chapter change a value of T-Lisp into text in JSON and
+back.  They are primitives of the editor: the editor binds them, and no
+standalone does.
+
+@deffn Function json-encode value
+Give @var{value} as text in JSON.  @code{nil} gives @code{null}, @code{t}
+gives @code{true}, a number and a string give themselves, and a symbol
+gives its name.  A hashmap gives an object, with a key for each entry.  A
+list gives an array, unless it is not empty and each of its elements is a
+pair whose first element is a string: then it gives an object.  A value of
+another kind, a function for one, gives @code{null}.
+
+A count of arguments other than one is the error
+@samp{json-encode requires 1 argument}.
+@example
+(json-encode nil)                ; => "null"
+(let ((value 1.5)) (json-encode value))  ; => "1.5"
+(json-encode t)                  ; => "true"
+(json-encode "é")  ; => ""é""
+(json-encode '(1 2 3))           ; => "[1,2,3]"
+(json-encode '())                ; => "[]"
+(json-encode '("a" "b"))  ; => "["a","b"]"
+(json-encode '("k" red))  ; => "["k","red"]"
+(json-encode '(("a" 1)))  ; => "@{"a":1@}"
+(json-encode (hashmap "a" 1 "b" '(1 2)))  ; => "@{"a":1,"b":[1,2]@}"
+(json-encode (list (list "a" 1) 2))  ; => "[["a",1],2]"
+(json-encode 'car)               ; => ""car""
+(json-encode car)                ; => "null"
+(json-encode)                    ; => error "json-encode requires 1 argument"
+(json-encode 1 2)                ; => error "json-encode requires 1 argument"
+@end example
+@end deffn
+
+@deffn Function json-read-from-string string
+Read @var{string} as JSON and give its value: @code{null} gives
+@code{nil}, @code{true} and @code{false} give @code{t} and @code{nil}, a
+number and a string give themselves, an array gives a list, and an object
+gives a list of its pairs @code{("key" value)}, in the order of the text.
+An object with no member gives the empty list, which @code{json-encode}
+writes as an array.
+
+Text that is not JSON gives @code{nil} as well: the name does not tell a
+value it could not read from the value @code{null}.
+
+No argument is the error
+@samp{json-read-from-string requires 1 argument: string}; an argument that
+is not a string gives @samp{argument must be a string}.
+@example
+(json-read-from-string "null")  ; => nil
+(let ((string "[1,2,3]")) (json-read-from-string string))  ; => (1 2 3)
+(json-read-from-string "true")  ; => t
+(json-read-from-string "1.5")   ; => 1.5
+(json-read-from-string "@{\"a\":1@}")  ; => (("a" 1))
+(json-read-from-string "@{\"a\":@{\"b\":[1,null]@}@}")  ; => (("a" (("b" (1 nil)))))
+(json-encode (json-read-from-string "@{\"a\":[1,2]@}"))  ; => "@{"a":[1,2]@}"
+(json-read-from-string "nope")  ; => nil
+(json-read-from-string "[1,")   ; => nil
+(json-read-from-string 5)       ; => error "argument must be a string"
+(json-read-from-string)         ; => error "json-read-from-string requires 1 argument: string"
+@end example
+@end deffn
+
+@node Editor API --- Processes
+@chapter Editor API --- Processes
+
+@cindex processes
+@cindex shell
+
+The names of this chapter run a program and talk over the network.  They
+are primitives of the editor: the editor binds them, and no standalone
+does.
+
+@section Running a Program and Waiting
+
+@deffn Function shell-exec command
+Run @var{command} through @code{sh -c} and wait until it has ended.  Give a
+list of three: what the program wrote on its output, what it wrote on its
+error output, and its exit code.  The two texts are what the program wrote,
+decoded as UTF-8, with nothing cut: a last newline is kept.
+
+The editor does nothing else while the program runs.  A program that has
+not ended after 30 seconds is stopped, and its exit code is then 1, the
+code of a program that failed.  Arguments after the first are not read:
+the folder of the program is the working folder of the editor.
+
+Each call writes a line in the buffer @code{*Shell Output}.  An exit code
+other than 0 is written in @code{*Messages*} as well.
+
+No argument is the error @samp{shell-exec requires 1 argument: command}; an
+argument that is not a string gives @samp{shell-exec requires a string}.
+@example
+(shell-exec "echo hi")          ; => ("hi\n" "" 0)
+(let ((command "echo hi")) (shell-exec command))  ; => ("hi\n" "" 0)
+(shell-exec "exit 3")           ; => ("" "" 3)
+(shell-exec "printf ' a'; printf 'b\n' 1>&2; exit 3")  ; => (" a" "b\n" 3)
+(shell-exec)                    ; => error "shell-exec requires 1 argument: command"
+(shell-exec 5)                  ; => error "shell-exec requires a string"
+@end example
+@end deffn
+
+@deffn Function shell-exec-argv argv &optional cwd
+Run the program that @var{argv} names and wait until it has ended.  The
+first element is the program and the others are its arguments: no shell
+stands between them, so a name with a space in it is one argument.  Give
+the list of three that @code{shell-exec} gives, with the same rules for the
+two texts, the wait of 30 seconds and the buffers of the log.
+
+@var{cwd}, a string, is the folder the program runs in; nil, or no second
+argument, is the working folder of the editor.  The program is looked up
+in the @code{PATH} of the editor.
+
+No argument, or one that is not a list, is the error
+@samp{shell-exec-argv requires 1 argument: an argv list of strings}; an
+element that is not a string gives
+@samp{shell-exec-argv requires every argv element to be a string}; the
+empty list gives @samp{shell-exec-argv requires a non-empty argv list}; a
+second argument that is neither nil nor a string gives
+@samp{shell-exec-argv cwd argument must be a string}.  A program that
+cannot be run gives @samp{shell-exec-argv failed: MESSAGE}, where MESSAGE
+is that of the engine.
+@example
+(shell-exec-argv '("echo" "a b" "c"))  ; => ("a b c\n" "" 0)
+(let ((argv '("echo" "a b" "c")) (cwd nil)) (shell-exec-argv argv cwd))  ; => ("a b c\n" "" 0)
+(shell-exec-argv '("printf" "%s" "a b"))  ; => ("a b" "" 0)
+(shell-exec-argv '("exit"))       ; => error "shell-exec-argv failed: Executable not found in $PATH: \"exit\""
+(shell-exec-argv '())            ; => error "shell-exec-argv requires a non-empty argv list"
+(shell-exec-argv '(echo))        ; => error "shell-exec-argv requires every argv element to be a string"
+(shell-exec-argv 5)              ; => error "shell-exec-argv requires 1 argument: an argv list of strings"
+(shell-exec-argv '("pwd") 5)     ; => error "shell-exec-argv cwd argument must be a string"
+@end example
+@end deffn
+
+@deffn Function process-cwd
+Give the working folder of the editor as an absolute path: the folder a
+program of @code{shell-exec} runs in, and the folder a relative path of
+@code{file-glob} is read from.  The arguments are not read.
+@example
+(stringp (process-cwd))         ; => t
+(file-exists-p (process-cwd))   ; => t
+@end example
+@end deffn
+
+@section A Process That Runs On
+
+@deffn Function make-process :command command &key filter sentinel stderr-filter cwd env
+Start the program @var{command} and give its number at once: the editor
+goes on while the program runs.  The number is not the one the system
+gives the process.  It is 1 for the first process of an editor, 2 for the
+second, and so on; @code{process-write}, @code{process-close-stdin} and
+@code{signal} take it.  When the program has ended its number is
+forgotten: the three names give @samp{No process with pid N} for it.
+
+@var{command} is a list, the program and its arguments with no shell
+between them, or a string, which is run through @code{/bin/sh -c}.  The
+input, the output and the error output of the program are joined to the
+editor.
+
+@table @code
+@item :filter
+The name of a function, as a string.  It is called for each piece of text
+the program writes on its output, as @code{(filter pid text)}: one call
+after another, each ended before the next begins.
+@item :stderr-filter
+The same for the error output of the program.
+@item :sentinel
+The name of a function.  It is called once when the program has ended,
+after every filter: @code{(sentinel pid exit-code)}.  The exit code is
+that of the program, or 128 plus the number of the signal when a signal
+ended it: @code{signal} with @code{"SIGTERM"} gives 143.
+@item :cwd
+A string: the folder the program runs in.  Without it, the working folder
+of the editor.
+@item :env
+A list of pairs @code{("KEY" "VALUE")}, added to the environment the editor
+itself has: @code{PATH} is still there.
+@end table
+
+Without @code{:filter} and @code{:stderr-filter} the text the program
+writes is not given to T-Lisp.  Each callback is evaluated by the editor
+at once, one after another.  A callback whose name is bound to no function,
+or that fails, puts an error in @code{*Messages*}; the other callbacks
+still run.
+
+Each start and each end is a line of the buffer @code{*Async Output},
+followed at the end by the last of what the program wrote.  An exit code
+other than 0 is written in @code{*Messages*} as well.
+
+No @code{:command} is the error
+@samp{make-process requires :command argument}; a @code{:command} that is
+neither a list nor a string gives @samp{:command must be a list or string};
+a @code{:cwd} that is not a string gives @samp{:cwd must be a string}; an
+@code{:env} that is not a list gives
+@samp{:env must be a list of ("KEY" "VALUE") pairs}, one of its elements
+that is not a pair gives
+@samp{:env entries must be ("KEY" "VALUE") pairs}, and a key or a value
+that is not a string gives @samp{:env keys and values must be strings}.
+A program that cannot be started gives @samp{make-process failed:
+MESSAGE}, where MESSAGE is that of the engine.  The keywords are read in
+pairs from the first argument on; what follows a keyword without its value
+is not read.
+@example
+(let ((command '("echo" "hi"))) (make-process :command command))  ; => 1
+(make-process :command "echo hi")  ; => 2
+(make-process)                   ; => error "make-process requires :command argument"
+(make-process :command 5)        ; => error ":command must be a list or string"
+(make-process :command '("no-such-command-xyz"))  ; => error "make-process failed: Executable not found in $PATH: \"no-such-command-xyz\""
+(make-process :command "echo hi" :cwd 5)  ; => error ":cwd must be a string"
+(make-process :command "echo hi" :env 5)  ; => error ":env must be a list of (\"KEY\" \"VALUE\") pairs"
+(make-process :command "echo hi" :env '(("A")))  ; => error ":env entries must be (\"KEY\" \"VALUE\") pairs"
+(make-process :command "echo hi" :env '((5 "a")))  ; => error ":env keys and values must be strings"
+@end example
+@example
+(defvar my-out "")
+(defvar my-filter (lambda (pid text) (set! my-out (concat my-out "[" (number-to-string pid) "]" text))))
+(defvar my-sentinel (lambda (pid code) (set! my-out (concat my-out "<" (number-to-string pid) ":" (number-to-string code) ">"))))
+(make-process :command '("printf" "a\nb") :filter "my-filter" :sentinel "my-sentinel")  ; => 3
+;; when the process has ended:
+my-out                           ; => "[3]a\nb<3:0>"
+(make-process :command '("sh" "-c" "echo err 1>&2; exit 3") :filter "my-filter" :stderr-filter "my-filter" :sentinel "my-sentinel")  ; => 4
+;; when it has ended:
+my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3>"
+(make-process :command '("sh" "-c" "sleep 30") :sentinel "my-sentinel")  ; => 5
+(signal 5 "SIGTERM")             ; => nil
+;; when it has ended:
+my-out                           ; => "[3]a\nb<3:0>[4]err\n<4:3><5:143>"
+@end example
+@end deffn
+
+@deffn Function process-write pid data
+Write @var{data} on the input of the process number @var{pid}, a process of
+@code{make-process}.  Give nil.
+
+Fewer than two arguments is the error
+@samp{process-write requires 2 arguments: pid, data}; a first argument that
+is not a number gives @samp{pid must be a number}, and a second that is not
+a string gives @samp{data must be a string}.  No process of that number is
+running gives @samp{No process with pid N}, where N is the number: none was
+started, or it has ended.
+@example
+(let ((pid 1) (data "x")) (process-write pid data))  ; => error "No process with pid 1"
+(make-process :command '("cat"))  ; => 1
+(process-write 1 "x")           ; => nil
+(process-close-stdin 1)         ; => nil
+(process-write)                 ; => error "process-write requires 2 arguments: pid, data"
+(process-write "1" "x")         ; => error "pid must be a number"
+(process-write 1 5)             ; => error "data must be a string"
+@end example
+@end deffn
+
+@deffn Function process-close-stdin pid
+Close the input of the process number @var{pid}.  A program that reads its
+input until the end, @code{cat} for one, ends then.  Give nil.
+
+A count of arguments other than one is the error
+@samp{process-close-stdin requires 1 argument: pid}; an argument that is
+not a number gives @samp{pid must be a number}; no process of that number
+running gives @samp{No process with pid N}.
+@example
+(let ((pid 1)) (process-close-stdin pid))  ; => error "No process with pid 1"
+(make-process :command '("cat"))  ; => 1
+(process-close-stdin 1)          ; => nil
+(process-close-stdin 1)          ; => error "No process with pid 1"
+(process-close-stdin)            ; => error "process-close-stdin requires 1 argument: pid"
+(process-close-stdin 1 2)        ; => error "process-close-stdin requires 1 argument: pid"
+(process-close-stdin "1")        ; => error "pid must be a number"
+@end example
+@end deffn
+
+@deffn Function signal pid signal-name
+Send the signal @var{signal-name} to the process number @var{pid} and to
+every process it started.  Give nil.  The name is the one the system uses
+with @code{SIG}: @code{"SIGTERM"}, @code{"SIGKILL"} or @code{"SIGINT"};
+@code{"TERM"} is not accepted.
+
+Fewer than two arguments is the error
+@samp{signal requires 2 arguments: pid, signal-name}; a first argument that
+is not a number gives @samp{pid must be a number}, and a second that is not
+a string gives @samp{signal-name must be a string}; no process of that
+number running gives @samp{No process with pid N}.  A name the engine does
+not know gives @samp{signal failed: MESSAGE}, where MESSAGE is that of the
+engine and lists the names it knows.
+@example
+(let ((pid 1) (signal-name "SIGTERM")) (signal pid signal-name))  ; => error "No process with pid 1"
+(make-process :command '("sh" "-c" "sleep 30"))  ; => 1
+(signal 1 "SIGTERM")            ; => nil
+(signal 1 "SIGTERM")            ; => error "No process with pid 1"
+(signal)                        ; => error "signal requires 2 arguments: pid, signal-name"
+(signal 1 5)                    ; => error "signal-name must be a string"
+@end example
+@end deffn
+
+@section Requests over HTTP
+
+@deffn Function http-request url &key method body headers filter
+Send a request to @var{url} and give its number at once: the editor goes on
+while the answer comes.  The number is 1 for the first request of the
+editor, 2 for the second, and so on; @code{http-cancel} takes it.
+
+@table @code
+@item :method
+A string, @code{"GET"} when not given.
+@item :body
+A string, the body of the request.
+@item :headers
+A list of pairs @code{("Name" "value")}.
+@item :filter
+The name of a function.  It is called for each piece of the body of the
+answer, as @code{(filter id text)}, where @var{text} is the piece written
+in hexadecimal: @code{hex-decode} gives it back.
+@end table
+
+When the whole answer is read, or when the request fails, the function
+named @code{fikra-http-complete} is called as
+@code{(fikra-http-complete id status text)}.  @var{status} is that of the
+answer, or 0 when the request failed.  @var{text} is the headers of the
+answer written in JSON in hexadecimal, or the name and the message of the
+error in hexadecimal.  That name is the one the primitive calls: it is a
+function of the module @code{fikra} of the core; the example binds a
+function of its own under that name to show what the completion gets.  A
+callback whose name is bound to no function, or that fails, puts an error
+in @code{*Messages*}.  A request is given up after 15 minutes.
+
+No argument is the error @samp{http-request requires at least 1 argument:
+url}; an argument that is not a string gives @samp{url must be a string}.
+An address that no server answers is not an error of the call: the
+completion gets the status 0.
+@example
+;; a server on this machine answers "hello" and a newline to each request:
+;; put its port in place of PORT
+(defvar my-body "")
+(defvar my-status nil)
+(defvar my-http-filter (lambda (id text) (set! my-body (concat my-body (hex-decode text)))))
+(defvar fikra-http-complete (lambda (id status text) (set! my-status status)))
+(let ((url "http://127.0.0.1:PORT/x")) (http-request url))  ; => 1
+;; when the answer has come:
+my-status                       ; => 200
+(http-request "http://127.0.0.1:PORT/x" :method "POST" :body "b" :filter "my-http-filter")  ; => 2
+;; when it has come:
+my-body                         ; => "hello\n"
+(http-request "http://127.0.0.1:1/")  ; => 3
+;; and when that request has failed:
+my-status                       ; => 0
+(http-request)                  ; => error "http-request requires at least 1 argument: url"
+(http-request 5)                ; => error "url must be a string"
+@end example
+@end deffn
+
+@deffn Function http-cancel request-id
+Give up waiting for the answer of the request number @var{request-id}.
+Give @code{t} when a request of that number is in flight: it is stopped,
+and its completion gets the status 0.  A second call before the request
+has ended gives @code{t} again.  Give @code{nil} when no request of that
+number is in flight: none was made, or it has ended.  The number may be
+given as a string of digits.
+
+No argument is the error @samp{http-cancel requires 1 argument:
+request-id}; a number that is not a whole number gives
+@samp{request-id must be an integer}.
+@example
+(let ((request-id 7)) (http-cancel request-id))  ; => nil
+(http-cancel "7")               ; => nil
+(http-cancel)                   ; => error "http-cancel requires 1 argument: request-id"
+(http-cancel 1.5)               ; => error "request-id must be an integer"
+@end example
+@example
+;; a server on this machine never answers a request of /slow: put its port
+;; in place of PORT
+(defvar my-status nil)
+(defvar fikra-http-complete (lambda (id status text) (set! my-status status)))
+(http-cancel 1)                 ; => nil
+(http-request "http://127.0.0.1:PORT/slow")  ; => 1
+(http-cancel 1)                 ; => t
+;; when the request has ended:
+my-status                       ; => 0
+(http-cancel 1)                 ; => nil
+@end example
+@end deffn
+
+@node Editor API --- Folds
+@chapter Editor API --- Folds
+
+@cindex folds
+@cindex code folding
+
+A fold hides the lines that follow a heading, from the heading to the line
+before the next heading.  The line numbers of this chapter are counted from
+0.  A heading is a line that begins with one to six @code{#} and a space;
+the number of @code{#} is its level.  A buffer that ends with a newline has
+an empty line after it, and that line counts.
+
+The names of this chapter are primitives of the editor: the editor binds
+them, and no standalone does.  No name of this chapter checks the type of
+its argument: give numbers where a line number or a level is asked for.
+
+@deffn Function find-heading-ranges
+Give, for each heading of the current buffer, a list of three: the line of
+the heading, the last line before the next heading of any level (the last
+line of the buffer for the last heading), and the level of the heading.  A
+buffer without a heading gives the empty list.  The arguments are not read.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(find-heading-ranges)          ; => ((0 1 1) (2 3 2) (4 5 1))
+@end example
+@end deffn
+
+@deffn Function fold-toggle line
+Fold the heading at @var{line} when it is not folded, and unfold it when it
+is.  Give nil.  The fold covers what @code{find-heading-ranges} gives for
+the heading.  A line that is neither the first line of a fold nor the first
+line of a heading changes nothing.
+
+No argument is the error @samp{fold-toggle requires a line number}.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(let ((line 0)) (fold-toggle line))  ; => nil
+(fold-get-ranges)              ; => ((0 1))
+(fold-toggle 2)                ; => nil
+(fold-get-ranges)              ; => ((0 1) (2 3))
+(fold-toggle 2)                ; => nil
+(fold-get-ranges)              ; => ((0 1))
+(fold-toggle 1)                ; => nil
+(fold-get-ranges)              ; => ((0 1))
+(fold-toggle)                  ; => error "fold-toggle requires a line number"
+@end example
+@end deffn
+
+@deffn Function fold-open line
+Unfold the fold that begins at @var{line}.  Give nil.  Nothing changes
+when no fold begins there: a line inside a fold is not unfolded by its own
+number.
+
+No argument is the error @samp{fold-open requires a line number}.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(fold-close-all)
+(let ((line 2)) (fold-open line))  ; => nil
+(fold-get-ranges)              ; => ((0 1) (4 5))
+(fold-open 3)                  ; => nil
+(fold-get-ranges)              ; => ((0 1) (4 5))
+(fold-open)                    ; => error "fold-open requires a line number"
+@end example
+@end deffn
+
+@deffn Function fold-close start end
+Fold the lines from @var{start} to @var{end}, a heading or not.  Give nil.
+A fold that began at @var{start} is replaced; a number past the end of the
+buffer is not checked.
+
+Fewer than two arguments is the error @samp{fold-close requires start and
+end line numbers}.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(let ((start 1) (end 3)) (fold-close start end))  ; => nil
+(fold-get-ranges)              ; => ((1 3))
+(fold-close 0 1)               ; => nil
+(fold-get-ranges)              ; => ((1 3) (0 1))
+(fold-close 0)                 ; => error "fold-close requires start and end line numbers"
+@end example
+@end deffn
+
+@deffn Function fold-close-all
+Fold every heading of the buffer, whatever its level.  A heading inside a
+fold is folded too.  Give nil.  The arguments are not read.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(fold-close-all)               ; => nil
+(fold-get-ranges)              ; => ((0 1) (2 3) (4 5))
+(fold-is-collapsed 3)          ; => nil
+(fold-close-all 1)             ; => nil
+@end example
+@end deffn
+
+@deffn Function fold-open-all
+Unfold every fold.  Give nil.  The arguments are not read.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(fold-close-all)
+(fold-open-all)                ; => nil
+(fold-get-ranges)              ; => ()
+(fold-open-all 9)              ; => nil
+@end example
+@end deffn
+
+@deffn Function fold-by-level max-level
+Fold every heading whose level is greater than @var{max-level}, and unfold
+the others: the folds there were are all replaced.  Give nil.
+
+No argument is the error @samp{fold-by-level requires a max level}.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(let ((max-level 1)) (fold-by-level max-level))  ; => nil
+(fold-get-ranges)              ; => ((2 3))
+(fold-close 0 1)
+(fold-by-level 2)              ; => nil
+(fold-get-ranges)              ; => ()
+(fold-by-level)                ; => error "fold-by-level requires a max level"
+@end example
+@end deffn
+
+@deffn Function fold-is-collapsed line
+Give @code{t} when a fold begins at @var{line}, and @code{nil} otherwise.
+A line inside a fold gives @code{nil}.
+
+No argument is the error @samp{fold-is-collapsed requires a line number}.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(let ((line 0)) (fold-is-collapsed line))  ; => nil
+(fold-close 0 1)
+(fold-is-collapsed 0)          ; => t
+(fold-is-collapsed 1)          ; => nil
+(fold-is-collapsed)            ; => error "fold-is-collapsed requires a line number"
+@end example
+@end deffn
+
+@deffn Function fold-get-ranges
+Give the folds as a list of @code{(start end)}, in the order they were
+made.  No fold gives the empty list.  The arguments are not read.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;; ## Part
+;; more
+;; # End
+(fold-get-ranges)              ; => ()
+(fold-close 0 1)
+(fold-get-ranges)              ; => ((0 1))
+(fold-close 2 3)
+(fold-get-ranges)              ; => ((0 1) (2 3))
+@end example
 @end deffn
 
 @node Editor API --- Key Bindings
@@ -3708,6 +4788,159 @@ Display @var{args} in status line and log to @code{*Messages*} buffer.
 Return content of the @code{*Messages*} buffer.
 @end deffn
 
+@deffn Function echo args...
+Join @var{args} with a space between them, show the text in the status
+line, and give the text.  A string is shown as it is, a number as it is
+written, @code{t} as @code{true}; a value of another kind, @code{nil} for
+one, is shown as nothing, and its spaces stay.  The text is not written in
+the log: @code{log-message} writes in the log as well.
+
+No argument is the error @samp{echo requires at least 1 argument}.
+@example
+(echo "a")                     ; => "a"
+(echo "a" "b")                 ; => "a b"
+(echo "Saved" 3 "files")       ; => "Saved 3 files"
+(echo t)                       ; => "true"
+(echo "a" 1 nil t 'x)          ; => "a 1  true "
+(echo)                         ; => error "echo requires at least 1 argument"
+@end example
+@end deffn
+
+@deffn Function log-message level text...
+Write @var{text} in the log of the editor, and give it.  With one value
+after @var{level} the text is that value; with more, they are joined with a
+space.  A message of the level @code{info}, @code{warn} or @code{error} is
+shown in the status line as well, whether the log keeps it or not; one of
+the level @code{debug} is not.
+
+@var{level} is @code{debug}, @code{info}, @code{warn} or @code{error},
+given as a symbol (@code{info} or @code{:info}) or as a string; a value of
+another kind is read as @code{info}.  A message whose level is below the
+least level of the log (@code{message-log-level}) is not written, though
+it is given back and shown.  Each message written is a line of the buffer
+@code{*Messages*}, @code{[time] [level] text}, as long as the log keeps it
+(@code{message-log-max}).
+
+Fewer than two arguments is the error @samp{log-message requires LEVEL and
+TEXT}; a level that is not one of the four gives
+@samp{Invalid log level: LEVEL}.
+@example
+(log-message 'info "hello")    ; => "hello"
+(log-message ':warn "careful" 7)  ; => "careful 7"
+(log-message "error" "boom")   ; => "boom"
+(log-message 'debug "quiet")   ; => "quiet"
+(log-message 5 "x")            ; => "x"
+(log-message 'nope "x")        ; => error "Invalid log level: nope"
+(log-message)                  ; => error "log-message requires LEVEL and TEXT"
+(log-message 'info)            ; => error "log-message requires LEVEL and TEXT"
+@end example
+@end deffn
+
+@deffn Function message-log-level
+Give the least level the log of the editor keeps, as a string:
+@code{debug}, @code{info}, @code{warn} or @code{error}.  It is
+@code{info} in a fresh editor.  The arguments are not read.
+@example
+(message-log-level)            ; => "info"
+@end example
+@end deffn
+
+@deffn Function set-message-log-level level
+Set the least level the log of the editor keeps, and give the level as a
+string.  @var{level} is read as @code{log-message} reads it; a value of
+another kind is read as @code{info}.  The level holds for every category of
+the log.
+
+No argument is the error @samp{requires a log level}; a level that is not
+one of the four gives @samp{Invalid log level: LEVEL}.
+@example
+(set-message-log-level 'debug)  ; => "debug"
+(message-log-level)            ; => "debug"
+(let ((level "warn")) (set-message-log-level level))  ; => "warn"
+(set-message-log-level 5)      ; => "info"
+(set-message-log-level)        ; => error "requires a log level"
+(set-message-log-level "nope")  ; => error "Invalid log level: nope"
+@end example
+@end deffn
+
+@deffn Function message-log-max
+Give the greatest number of entries the log of the editor keeps, every
+category together.  It is @code{1000} in a fresh editor.  When more are
+written, the oldest are dropped.  The arguments are not read.
+@example
+(message-log-max)              ; => 1000
+@end example
+@end deffn
+
+@deffn Function set-message-log-max n
+Set the greatest number of entries the log keeps to @var{n}, and give
+@var{n}.  Zero and a negative number keep no entry: from then nothing is
+written to the buffers of the log.  A value that is not a number is read as
+0.
+
+No argument is the error @samp{requires a number}.
+@example
+(set-message-log-max 50)       ; => 50
+(message-log-max)              ; => 50
+(let ((n 2)) (set-message-log-max n))  ; => 2
+(log-message 'warn "one")
+(log-message 'warn "two")
+(log-message 'warn "three")
+(length (log-query :category "editor"))  ; => 2
+(set-message-log-max -5)       ; => -5
+(message-log-max)              ; => 0
+(log-message 'warn "gone")
+(messages-buffer)              ; => ""
+(set-message-log-max)          ; => error "requires a number"
+(set-message-log-max "x")      ; => 0
+@end example
+@end deffn
+
+@deffn Function clear-messages
+Empty the log of the editor, every entry of every category, and empty the
+buffer @code{*Messages*}.  Give nil.  The arguments are not read.
+@example
+(log-message 'warn "careful")
+(clear-messages)               ; => nil
+(messages-buffer)              ; => ""
+(log-query)                    ; => ()
+@end example
+@end deffn
+
+@deffn Function observability-buffer category
+Make the buffer that shows a part of the log the current buffer, and give
+its name.  @var{category} is a string: @code{messages} for
+@code{*Messages*}, @code{daemon} for @code{*daemon*}, @code{shell} for
+@code{*Shell Output*}, @code{process} for @code{*Async Output*} and
+@code{test} for @code{*Tests*}.  These buffers are read-only, and a fresh
+editor has them all.  The name is given even when the buffer is not there.
+@code{autosave} is not a category here.
+
+No argument, or one that is not a string, is the error
+@samp{observability-buffer requires a category name string}; a name that is
+not one of the five gives @samp{observability-buffer: unknown category
+CATEGORY}.
+@example
+(observability-buffer "messages")  ; => "*Messages*"
+(let ((category "shell")) (observability-buffer category))  ; => "*Shell Output*"
+(buffer-current)               ; => "*Shell Output*"
+(observability-buffer "daemon")  ; => "*daemon*"
+(observability-buffer "process")  ; => "*Async Output*"
+(observability-buffer "test")  ; => "*Tests*"
+(observability-buffer "autosave")  ; => error "observability-buffer: unknown category autosave"
+(observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
+@end example
+@end deffn
+
+@deffn Function daemon-buffer
+Give the text of the buffer @code{*daemon*}, where the events of the
+connections of the daemon are written; the empty string when the buffer is
+not there.  The arguments are not read.
+@example
+(daemon-buffer)                ; => ""
+@end example
+@end deffn
+
 @section Documentation
 
 @deffn Function documentation-list
@@ -3742,6 +4975,107 @@ Return list of all bound keys in @var{keymap}.
 
 @deffn Function keymap-active
 Return currently active keymap.
+@end deffn
+
+@section The Log of Programs
+
+@deffn Function log-program-run category level text &optional exit duration tail
+Write an entry in the log of the editor in the way the run of a program
+does, and give @var{text}.  @var{category} is @code{shell}, @code{process},
+@code{test} or @code{autosave}.  @var{level} is a level of the log, read as
+@code{log-message} reads it, with @code{info} for a value of another kind.
+@var{exit} is a number, written as the exit code; @var{duration} a number
+of milliseconds; @var{tail} the last of an output.
+
+The entry is a line of the buffer of its category: @code{*Shell Output*},
+@code{*Async Output*} or @code{*Tests*}; @code{autosave} has no buffer.  An
+entry of the level @code{warn} or @code{error} is a line of
+@code{*Messages*} as well.
+
+The same entry can be given by keywords, read in pairs from the first
+argument on: @code{:category}, @code{:level}, @code{:text}, @code{:exit},
+@code{:duration}, @code{:tail}, and @code{:pid} and @code{:frame}, which
+the first form cannot give.  Without @code{:category} the category is
+@code{test}.
+
+A category that is not one of the four is the error
+@samp{log-program-run: invalid category CATEGORY}; a text that is empty or
+missing is the error @samp{log-program-run requires text}.
+@example
+(log-program-run "shell" "info" "ran ls" 0 12)  ; => "ran ls"
+(let ((category "shell") (level "info") (text "ran ls")) (log-program-run category level text))  ; => "ran ls"
+(length (log-query :category "shell"))  ; => 2
+(log-program-run :category "test" :text "one" :exit 3 :duration 9 :pid 4 :frame "f")  ; => "one"
+(length (log-query :category "test"))  ; => 1
+(log-program-run "autosave" "info" "saved")  ; => "saved"
+(log-program-run "nope" "info" "x")  ; => error "log-program-run: invalid category nope"
+(log-program-run "shell")       ; => error "log-program-run requires text"
+(log-program-run "shell" "info" "")  ; => error "log-program-run requires text"
+(log-program-run)               ; => error "log-program-run requires text"
+@end example
+@end deffn
+
+@deffn Function log-query &key category view level last
+Give the entries of the log of the editor, the oldest first.  Each entry is
+a list of a name and its value: @code{"text"}, @code{"level"},
+@code{"category"} and @code{"ts"}, the time in milliseconds since the
+epoch; and, when the entry has them, @code{"exitCode"},
+@code{"durationMs"}, @code{"command"} and @code{"frameId"}.
+
+The keywords, read in pairs from the first argument on, narrow the answer.
+@code{:category} takes one category alone.  @code{:view} takes what one of
+the buffers of the log shows: @code{messages}, @code{daemon},
+@code{shell}, @code{process} or @code{test}.  @code{:level} takes the
+levels from one up, read as @code{log-message} reads it.  @code{:last}, a
+number, takes the latest entries only.  A keyword that is not one of these
+narrows nothing, and neither does a value of another kind than the one
+asked for.  No argument is checked.
+@example
+(let ((category "test")) (log-query :category category))  ; => ()
+(length (log-query))           ; => 1
+(log-program-run "shell" "info" "exit 1" 1)
+(length (log-query :category "shell"))  ; => 1
+(length (log-query :level "info"))  ; => 2
+(length (log-query :view "shell"))  ; => 1
+(length (log-query :last 1))    ; => 1
+(length (log-query :last "1"))  ; => 2
+(length (log-query :category "nope"))  ; => 0
+@end example
+@end deffn
+
+@section Time and Timers
+
+@deffn Function editor-time-now
+Give the time of the clock of the system in milliseconds since the epoch,
+as a number.  The arguments are not read.
+@example
+(numberp (editor-time-now))    ; => t
+(< 1700000000000 (editor-time-now))  ; => t
+@end example
+@end deffn
+
+@deffn Function editor-transient-timer-start
+Start the timer of the transient layer of fikra.  From then on, every 200
+milliseconds, the editor evaluates the form
+@code{(condition-case nil (progn (require-module fikra/transient)
+(fikra/transient/fikra-transient-tick (editor-time-now))) (error () nil))}.
+The module @code{fikra/transient} is loaded at the start.  Give nil, and
+give nil again when the timer already runs: nothing is started twice.  Each
+editor has its own timer.  The arguments are not read.
+@code{editor-transient-timer-stop} stops it.
+@example
+(editor-transient-timer-start)  ; => nil
+(editor-transient-timer-start)  ; => nil
+(editor-transient-timer-stop)   ; => nil
+@end example
+@end deffn
+
+@deffn Function editor-transient-timer-stop
+Stop the timer that @code{editor-transient-timer-start} started.  Give nil,
+also when no timer runs.  The arguments are not read.
+@example
+(editor-transient-timer-stop)  ; => nil
+@end example
 @end deffn
 
 @node Editor API --- AST

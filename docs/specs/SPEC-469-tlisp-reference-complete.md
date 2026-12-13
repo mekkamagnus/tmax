@@ -3,7 +3,9 @@
 **Status:** PIECE 1 LANDED 2026-12-13 (9 of 10 at grading round 5 by glm-5.4[1m]; the criteria of the
 evidence judged once in the chain of the end, on the rebased head: PASS). Pieces 2 to 4 are not
 begun: the issue stays open. The piece was made on the branch `docs-469`, from `main` `b24657ee`, and
-rebased on `main` `5045f684` (#406) before it landed.
+rebased on `main` `5045f684` (#406) before it landed. **Piece 2 is BUILT on the branch `docs-469-p2`**,
+made from `main` `bf7fc7ba`: 52 names of the editor API in ten families, not graded; the pieces after
+it are not begun.
 Piece 1 is the whole of list B: the functions of the standalone that had no entry.
 
 - **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
@@ -125,6 +127,117 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
   `test/integration/binary-info-332.test.ts`, which asks only that the file exists in a built binary
   and was not run.
 
+## Piece 2 — 52 names of the editor API: values, files, processes, folds, the log
+
+**State (2026-12-13):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; not graded.
+
+### What it is
+
+The reader who needs this family most, after the functions of the standalone, is the one who writes
+a command of their own: a pattern to read, a file to write, a program to run, a message to log.  On
+`main` `bf7fc7ba` the editor API has 467 names (`api-names-static.txt`; #406 added `module-reload`)
+and 187 have no entry.  The piece takes 52 of them, in ten families:
+
+| Family | Names | Where |
+|---|---|---|
+| Strings and arrays | `make-string`, `downcase`, `make-vector`, `aref`, `aset` | a new chapter |
+| Regular expressions | `string-match`, `match-string`, `match-beginning`, `match-end`, `replace-regexp-in-string` | a new chapter |
+| JSON | `json-encode`, `json-read-from-string` | a new chapter |
+| Files | `append-file`, `file-canonical-path`, `file-entry-id`, `file-glob`, `file-realpath`, `file-rename`, `file-rmdir`, `file-symlink-p` | the chapter Files |
+| Processes | `shell-exec`, `shell-exec-argv`, `make-process`, `process-write`, `process-close-stdin`, `signal`, `process-cwd` | a new chapter |
+| Requests over HTTP | `http-request`, `http-cancel` | a section of that chapter |
+| Folds | `find-heading-ranges`, `fold-toggle`, `fold-open`, `fold-close`, `fold-close-all`, `fold-open-all`, `fold-by-level`, `fold-is-collapsed`, `fold-get-ranges` | a new chapter |
+| Time and timers | `editor-time-now`, `editor-transient-timer-start`, `editor-transient-timer-stop` | a new section of Miscellaneous |
+| Messages | `echo`, `log-message`, `message-log-level`, `set-message-log-level`, `message-log-max`, `set-message-log-max`, `clear-messages`, `observability-buffer`, `daemon-buffer` | the section Messages |
+| The log of programs | `log-program-run`, `log-query` | a new section of Miscellaneous |
+
+The 135 names that stay are those of the buffers, the modes, the undo, the confirmations, the
+minibuffer, the text objects, the words, the comments, the snippets, dired, the faces, comint, the
+shell, the cache, and the rest.  The family cut of each of the pieces to come is read from the code
+at its start: three pieces at about fifty names, not the two the table of "The pieces" first counted.
+
+### The census
+
+One line by member is in `GRADE/469/census.md` (made by `GRADE/469/census.test.ts`, which reads the
+code, and `GRADE/469/census-2.py`): the name, the file and the line that define it, the calls
+written in the core (518) and in the tests (117).  The list is the code's own.  The behaviour of
+each name was measured before a word was written, in a fresh editor under `executeAsync` (the path
+a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to `probe-piece-2i.log`.
+
+### What the piece changes beside the entries
+
+- The reference has 537 entries: the 485 of `main` and the 52 of the piece.  Five chapters are new
+  (Strings and Arrays, Regular Expressions, JSON, Processes, Folds), each with its line in the menu
+  of the top; two sections are new in Miscellaneous (The Log of Programs; Time and Timers).
+- The reader of a line of an example accepts a form that is a symbol alone (`my-out  ; => "a"`).
+  Rows 1 to 6 are as they were: no line of piece 1 is a symbol alone.
+- No line of the new text holds the word that four rows of earlier pieces count in the manual (nine
+  lines on `main`, nine here): the callbacks of the examples are bound by a lambda that `defvar`
+  holds (Open 11).
+
+### What the shape of piece 1 becomes here
+
+- **The examples run in the editor**, under the evaluator of a key binding, which waits for what a
+  function gives back as a promise (the names of the files answer a promise there).
+- **The line names the arguments as the code reads them**: required words; then `&optional` words;
+  then `&key` words, each written `:name name` in a call; a required word may carry its keyword in
+  the line (`make-process :command command`); a last word `name...` takes what is left.
+- **A checked line may read what the lines before it changed** (a variable, the ranges of the folds,
+  the text of a buffer): it comes after a checked line of its block that calls the name (Open 9).
+- **The setups an entry states are made by the row**: an empty folder (eight names of Files: the
+  working folder of the row is a fresh one); the lines of a buffer (nine names of Folds: the first
+  comment of the examples names them); a server on this machine (`http-request`, `http-cancel`: the
+  text `127.0.0.1:PORT` of their examples is replaced by the port of a server the row starts).
+- **What ends by itself later is waited for**: after a line that starts a process, closes its input
+  or signals it, until each process has exited; after a line that makes or stops a request, until
+  the request has reached its completion; at most 3 seconds for a line.
+- **Errors whose text is the engine's or the system's** are spelled as measured on this head (Bun
+  1.4.5, macOS), and the entry says whose text it is (Open 10).  A string that holds quotes prints
+  them as they are (`valueToString`): `json-encode` gives `"{"a":1}"`.
+
+### Facts measured for the text (the logs under `GRADE/469/`)
+
+- The callbacks of `make-process` and the completion of `http-request` are evaluated by the editor
+  at once, synchronously (`ctx.evalTlisp` is `executeCommand`).
+- `shell-exec` reads one argument: a second is not read, where `shell-command` and `shell-exec-argv`
+  take a folder.  A program stopped at 30 seconds gives the exit code 1.
+- `signal` takes the name with `SIG` (`"SIGTERM"`); `"TERM"` is the error of the engine.  A process
+  ended by `SIGTERM` gives its sentinel 143.
+- `http-request` calls the function named `fikra-http-complete` with the id, the status and a text
+  in hexadecimal; a request that fails gives the status 0.  `http-cancel` gives `t` again before the
+  request has ended, and `nil` after.
+- The position of a group: `match-beginning` and `match-end` find it in the text of the whole match;
+  text written in the pattern between two groups makes it too small (`(aa)xa(a)` on `aaxaa`: 3 and
+  4 for a group that runs from 4 to 5).
+- `file-glob` lists files only, without the names that begin with a dot, in the order of the folder.
+- `file-realpath` reads `..` before a link is followed; `file-canonical-path` follows the link
+  first, as the system does (`realpathSync.native`).
+- `json-read-from-string` gives `nil` for text that is not JSON, as for `null`.
+- The log of the editor is one: `set-message-log-level`, `set-message-log-max` and `clear-messages`
+  act on every category.  With a maximum of 0 nothing is written any more.
+- The ticks of `editor-transient-timer-start`: in a fresh editor the first reaches
+  `editor-time-now` once and those after do not reach it in 1.1 seconds (`probe-piece-2e.log`).
+
+### Criteria of piece 2
+
+| Id | Criterion | Where it is checked |
+|---|---|---|
+| M-12 | Every name of the piece is a name of the editor API on this head and has exactly one entry of the kind Function. | `test/unit/tlisp-reference-469.test.ts`, row 7 |
+| M-13 | The piece is those 52 names and no others, and none of piece 1. | row 7 |
+| M-14 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `&key`, a keyword on a required word, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. The roles of the arguments are read against the code by the grader. | row 8; the grader reads the code |
+| M-15 | Each entry says what the name gives, for every kind of argument it accepts. | row 9 (the value of each example); the grader reads the code |
+| M-16 | Each entry says its errors, when it has some, by their message: those of its own checks, those of a function it calls, and those of the engine or the system, named as such; and it says when an argument is not read or not checked. A name that cannot fail says nothing of errors. | row 9; the grader reads the code |
+| M-17 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a checked line of its block that calls the name. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them. | row 9 |
+| M-18 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 10 |
+| M-19 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 9 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/`. | the grader reads the code beside each entry |
+| M-20 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 11; the chain of the end compares the committed file with a build |
+| M-21 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/red-30.log`; the mutation runs under `GRADE/469/` |
+| M-22 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | `GRADE/469/typecheck-*-37.log`, `GRADE/469/green-35.log`, `GRADE/469/per-file/37/`; the chain of the end |
+| M-23 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
+
+M-20, M-21 and M-22 ask for the record of a run: they are named in the prompt of every round and
+judged once, in the chain of the end.
+
 ## Goal
 
 `docs/tmax/tlisp.texinfo` (the T-Lisp Language and API Reference) says in its introduction that it
@@ -167,9 +280,12 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 | Piece | The family | Names | State |
 |---|---|---:|---|
 | 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | in work |
-| 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | about 50 | not begun |
+| 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | in work |
 | 3 | Buffers, files, modes, the undo, confirmations | about 50 | not begun |
 | 4 | Text objects, words, comments, snippets, dired, faces, comint, the shell, and the rest; the row over every name of list A closes the list | about 50 | not begun |
+
+135 names of list A stay after piece 2 (`GRADE/469/population-30.log`): three pieces at about fifty,
+by the family cut read from the code at the start of each.
 
 ## Piece 1 — the functions of the standalone (list B whole)
 
@@ -296,7 +412,8 @@ judged once, in the chain of the end.
 ## Open (proposals, until the user decides; a point here is no finding)
 
 Each point is written today as its first option (A). The questions are put to the user before
-round 1 (`GRADE/469/QUESTIONS.md`); an answer that chooses another option changes the text.
+round 1 (`GRADE/469/QUESTIONS.md`); an answer that chooses another option changes the text.  The points 7 to 11
+of piece 2 were put to the user before round 1 of that piece (`GRADE/469/QUESTIONS-piece-2.md`).
 
 1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
    value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
@@ -331,8 +448,56 @@ round 1 (`GRADE/469/QUESTIONS.md`); an answer that chooses another option change
    exists"; it needs the list of what exists. (A) A name exists when the editor API, the standalone,
    the table of the special forms or the global environment of the editor with its core loaded has
    it; the seven are named in this spec as the names of a module. (B) The seven entries are removed.
+7. **The examples of the names that leave the editor.** Eleven names of piece 2 run a program, reach
+    the network or change what is on the disk: `make-process`, `process-write`,
+    `process-close-stdin`, `signal`, `shell-exec`, `shell-exec-argv`, `http-request`, `http-cancel`,
+    `append-file`, `file-rename` and `file-rmdir`. (A, written) Each has an example a reader can type
+    that needs nothing but an empty folder and programs every POSIX system has (`echo`, `printf`,
+    `cat`, `sh`, `sleep`, `ln`, `mkdir`); the row runs the eight names of Files in a private empty
+    folder. (B) No example for those names: the prose alone, with what was measured under
+    `GRADE/469/`.
+8. **The port of a request in an example.** `http-request` and `http-cancel`. (A, written) Their
+    examples hold the text `127.0.0.1:PORT`, which the reader replaces by the port of a server of
+    their own; the row starts one on this machine. (B) No example of a request that is answered: only
+    the request that fails and the errors of the call.
+9. **A line that reads what an earlier line changed.** The rule of piece 1 is that every checked line
+    calls the name of its entry. (A, written) For piece 2 a checked line may read a variable, the
+    ranges of the folds or the text of a buffer, when it comes after a checked line of its block that
+    calls the name: piece 1 keeps its rule. (B) No such line in any piece: an effect is said in prose
+    alone.
+10. **An error whose text is the engine's or the system's.** (A, written) The entry spells the text
+    measured on this head (`Invalid regex: Invalid regular expression: missing )`,
+    `Executable not found in $PATH: "exit"`, `ENOENT: no such file or directory, rename 'a' -> 'b'`)
+    and says whose text it is. (B) The entry names it as MESSAGE only and never spells it.
+11. **How the examples bind a callback.** Four rows of earlier pieces count the lines of the manual
+    that hold the word that defines a function the common way (nine). (A, written) The examples of
+    `make-process`, `http-request` and `http-cancel` bind their callbacks with a lambda that `defvar`
+    holds. (B) Those four rows are rewritten under a new issue, and the examples bind a callback the
+    common way.
+
 
 ## Out of this issue
 
+Found while the text of piece 2 was measured; the entries say what the code does on this head, and
+these are for the lead:
+
+- `http-request` gives its completion to a function of a fixed name, `fikra-http-complete`, which is
+  a function of a module of the core: an editor that has not loaded it puts `Undefined symbol` in
+  `*Messages*` for each request that ends, and a config cannot choose its completion.
+- `match-beginning` and `match-end` give a position that is too small for a group when the pattern has
+  text between two groups: `(aa)xa(a)` on `aaxaa` gives 3 and 4 for a group that runs from 4 to 5.
+- The timer of `editor-transient-timer-start`: in a fresh editor its first tick reaches
+  `editor-time-now` once and the ticks after do not reach it (`GRADE/469/probe-piece-2e.log`).  Why
+  was not read: the tick runs under `condition-case`, which says nothing.
+- `shell-exec` does not read a second argument, where `shell-command` and `shell-exec-argv` take the
+  folder of the program.
+- `file-glob` gives the empty list for a pattern its glob cannot read (`[`), where its code prepares
+  the error `file-glob failed: MESSAGE`.
+- No name of the folds checks the type of its argument: `(fold-close "a" "b")` adds a range of two
+  not-a-numbers to the folds of the editor.
+- `set-message-log-level`, `set-message-log-max` and `clear-messages` act on every category of the
+  log of the editor, under names that speak of messages.
+- `file-rename` replaces a file that is already at the new name, and nothing asks: the primitive,
+  where the command `rename-file` of the core refuses a destination that is taken (#387, ADR-0332).
 - The 1,316 names the modules of the core export: #472, a decision of the user.
 - The manual of the editor (`tmax.texinfo`): #470 and #471.
