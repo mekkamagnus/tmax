@@ -297,6 +297,9 @@ the local time, and none is added for this.
    SAME text as before is evaluated under the spans of the first path. A form that fails
    in it names the first path. The rule of the interpreter (`src/tlisp/interpreter.ts`), not
    of this piece.
+4. The six questions for the user, above. The twelve hours after the post passed at 15:50 on
+   2026-12-13 without an answer: no answer is no decision. Each point stays built as its first
+   option and stays here until the user decides.
 
 ## Seen, not of #406 (to tell the lead)
 
