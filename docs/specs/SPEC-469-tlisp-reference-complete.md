@@ -1,6 +1,9 @@
 # SPEC-469 — The T-Lisp reference is complete (#469)
 
-**Status:** PIECE 1 AT 9 (2026-12-13, round 5, glm-5.4[1m]); the chain of the end in work. The branch is `docs-469`, from `main` `b24657ee`.
+**Status:** PIECE 1 LANDED 2026-12-13 (9 of 10 at grading round 5 by glm-5.4[1m]; the criteria of the
+evidence judged once in the chain of the end, on the rebased head: PASS). Pieces 2 to 4 are not
+begun: the issue stays open. The piece was made on the branch `docs-469`, from `main` `b24657ee`, and
+rebased on `main` `5045f684` (#406) before it landed.
 Piece 1 is the whole of list B: the functions of the standalone that had no entry.
 
 - **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
@@ -98,6 +101,29 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
   (`GRADE/469/probe-round-5.log`: the same message in the standalone and in the editor). The grader
   named also `truncate-display` (an entry outside this piece) as a member of "a number described by
   named cases", for the list of the next piece.
+
+**The chain of the end (2026-12-13).** Twice, because `main` moved while the piece was graded:
+- On `3494041f` (on `main` `b24657ee`), 16:38 to 16:55, behind the gate: the full unit suite once
+  (8171 pass, 1 todo, 17 fail; 8189 tests in 433 files; 687 s) and the sweep once (61 passed, 2
+  failed). The criteria of the evidence were read once by glm-5.4[1m] (`GRADE/469/end/piece-1.md`,
+  of the tab): PASS.
+- `main` had moved (#406 landed): the piece was rebased on `5045f684` without conflict. On
+  `ca84ee5c`, 17:07 to 17:30, behind the gate: the mutations (32 of 32 killed), the tests that read a
+  manual (14 files, 14 pass), the four typechecks (0 errors), the full unit suite once more (8188
+  pass, 1 todo, 16 fail; 8205 tests in 434 files; 679 s) and the sweep once more (62 passed, 2
+  failed). The criteria of the evidence were read once more by glm-5.4[1m]
+  (`GRADE/469/end/piece-1-ca84ee5c.md`): PASS.
+- The 16 failures of the unit suite on `ca84ee5c` are, by name, failures of `main` `b24657ee` (the
+  record of the landing of #393 names eighteen: the sixteen known, a row of #374 that takes the date
+  in UTC, and a row of #290 that passes alone); the rows of #374 and #290 pass here. On `3494041f`
+  one row more failed: "THE PROOF (M10)" of #426, a real terminal of 80 by 24, which waited 70 s for
+  a frame; its file passes alone (2 of 2, 7.7 s) and after the test of the piece in one process
+  (8 of 8), and it passes in the run on `ca84ee5c`.
+- The 2 failures of the sweep are eval-27 and eval-47, the two known on `main`.
+- Two files that name `tlisp.info` are not among the tests run file by file: `info-round2` and
+  `info-keyboard` (they run in the full suite and are not among its failures), and
+  `test/integration/binary-info-332.test.ts`, which asks only that the file exists in a built binary
+  and was not run.
 
 ## Goal
 
