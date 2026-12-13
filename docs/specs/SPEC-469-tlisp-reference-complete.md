@@ -130,8 +130,8 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 ## Piece 2 — 52 names of the editor API: values, files, processes, folds, the log
 
 **State (2026-12-14):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; graded at round
-1, 6 of 10; FIXED after the coach of round 1, which was read whole against the code: the text by class,
-the examples, and rows 8 and 9 written again.  Round 2 is next.
+1, 6 of 10; FIXED after the coach of round 1 (commits `9a553356` and `3d2195b2`); graded at round 2,
+7 of 10; the coach of round 2 was read whole against the code.  The fix of round 2 is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -216,6 +216,49 @@ the examples, and rows 8 and 9 written again.  Round 2 is next.
     symbol alone asked for an error, a last start that never ends, a due wait that reaches its limit,
     the marker of the buffer not first, a reader the entry does not name, a keyword of the second form
     unused, a boundary call taken out, the bare call of the clock never run.
+- **Round 2 (2026-12-14, 06:59 to 07:03): 7 of 10 by codex, on `3d2195b2`.**  M-12, M-13, M-18 and M-23 met;
+  M-20, M-21 and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Nineteen findings
+  (seven HIGH, ten MEDIUM, two LOW), `GRADE/469/round-p2-2/grade.md`; of the twenty of round 1, ten CLOSED
+  and ten PARTLY.  The coach of the round (codex) was read whole against the code
+  (`GRADE/469/round-p2-2/COACH.md`, 773 lines); the claims of the grader were measured in a fresh editor
+  (`GRADE/469/probe-round-p2-2.log`): they hold.  The class the fix of round 1 left open: evidence that is
+  NECESSARY for a claim was taken as SUFFICIENT for it (a call exists; a count of arguments succeeds; a
+  reader is named; an assignment is written; a completion was called with a number; a condition holds in
+  the end).  The findings:
+  - **Row 8** (1, 2, 8, 9): the bare call of a line is an error example, so all its arguments can be taken
+    away; a fixed form can be turned into `...`; the optional words can be exchanged or renamed; a keyword
+    without its value counts as a use.
+  - **Row 9** (3, 4, 10, 11, 19): a reader named by an EARLIER entry of the node is inherited; a
+    completion can be called in advance; the limit of a wait is looked at after the condition; a process
+    and a request have two number spaces and a control is read by number alone; an expected error opens
+    the permission of an observation, and an assignment is counted without having run; the placeholder of
+    the port is not tied to the address the request is given.
+  - **The text** (5, 6, 7, 12 to 18): `file-rmdir` and `file-symlink-p` give the Boolean false, not nil;
+    the filter of `http-request` gets text decoded as UTF-8 and written in hexadecimal, not the bytes (and
+    a last incomplete sequence is lost); `json-encode` loses the key `"__proto__"` (so do `:env` and
+    `:headers`); a fractional greatest size of the log keeps more entries than its whole part; the buffers
+    of the log are a last rendering and can show an entry that was dropped (`clear-messages` replaces
+    `*Messages*` alone); the last output is on the entry of the exit alone, and not when it is whitespace;
+    `make-string` and `make-vector` can fail after their checks; text between two groups does not always
+    make a position too small; an empty name of a callback disables it; the error of the text of
+    `log-program-run` is of the positional form alone.
+- **The plan of the fix of round 2 (the coach, read against the code).**
+  - Row 8: the bare call must SUCCEED; the one named form of a line with optional words binds ALL of them,
+    in order, and the probe without its last required word drops the optional words too; a line that ends
+    with `...` must take one literal more as one more value (its answer changes); a keyword counts only as
+    a complete pair, at its offset; the header says what the row cannot see (the roles of words changed
+    together in the line and the form).
+  - Row 9: a reader is named by the entry itself or by the introduction of its chapter (no earlier entry);
+    a path a reader reads is a path of an earlier line of the block; the permission of an observation is
+    opened by a checked call that gives its VALUE, and a symbol read is one an executed line wrote after
+    that; a request has ended when its completion was called after its start AND it is gone from the
+    requests in flight; the exit of a process is read in the entry of the log by its structure, and its
+    number is gone by the error that says so; a work is known by its KIND and its number, a control is of
+    its kind (a cancellation that gives `t` alone controls a request), and a continuation planned must
+    have run; a due wait has a deadline, looked at after the condition; the placeholder of the port is
+    counted in the address a request is given, and the address that reaches the function holds none.
+  - The text: nine sentences narrowed or completed, and one error added by name (`make-string`,
+    `make-vector`), each with a checked line where one can be measured.
 
 ### What it is
 
@@ -296,9 +339,11 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 - `http-request` calls the function named `fikra-http-complete` with the id, the status and a text
   in hexadecimal; a request that fails gives the status 0.  `http-cancel` gives `t` again before the
   request has ended, and `nil` after.
-- The position of a group: `match-beginning` and `match-end` find it in the text of the whole match;
-  text written in the pattern between two groups makes it too small (`(aa)xa(a)` on `aaxaa`: 3 and
-  4 for a group that runs from 4 to 5).
+- The position of a group: `match-beginning` and `match-end` calculate it by a search in the text of
+  the whole match; when the search finds the text of the group before the group that captured it, the
+  position is too small (`(aa)xa(a)` on `aaxaa`: 3 and 4 for a group that runs from 4 to 5).  Text
+  written in the pattern between two groups does not always do so (`(a)x(b)` on `axb` gives 2 and 3;
+  `probe-round-p2-2.log`).
 - `file-glob` lists files only, without the names that begin with a dot, in the order of the folder.
 - `file-realpath` reads `..` before a link is followed; `file-canonical-path` follows the link
   first, as the system does (`realpathSync.native`).
