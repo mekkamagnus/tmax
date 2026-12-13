@@ -346,19 +346,21 @@ const numberOf = (value: unknown): number | undefined => (typeof value === "numb
 
 /**
  * Put a counting wrapper on the binding of NAME: from now on every call of the name is counted and goes on to the
- * function.  AFTER, when given, is called with the answer of the function and its arguments after each call.
+ * function.  AFTER, when given, is called with the answer of the function and its arguments after a call that
+ * returns (a function that throws has been counted, and AFTER is not called).
  */
 function observeWith(interpreter: Interpreter, name: string, after?: (answer: unknown, args: TLispValue[]) => void): { count(): number; original: TLispFunction } {
   const original = interpreter.globalEnv.lookup(name) as TLispFunction;
   if (original?.type !== "function") throw new Error(`${name} is not bound to a function`);
   let calls = 0;
-  const seen = (answer: unknown, args: TLispValue[]): void => { calls++; after?.(answer, args); };
+  // the call is counted BEFORE the function runs: a function can throw (a function of the standalone throws its validation error)
+  const seen = (args: TLispValue[]): void => { calls++; };
   const wrapped = {
     ...original,
-    value: (args: TLispValue[]) => { const answer = original.value(args); seen(answer, args); return answer; },
+    value: (args: TLispValue[]) => { seen(args); const answer = original.value(args); after?.(answer, args); return answer; },
     // a function written in T-Lisp is run through its body, not through `value`
-    ...(original.bodyEval ? { bodyEval: (args: TLispValue[]) => { const answer = original.bodyEval!(args); seen(answer, args); return answer; } } : {}),
-    ...(original.asyncValue ? { asyncValue: async (args: TLispValue[], context: unknown) => { const answer = await (original.asyncValue as (a: TLispValue[], c: unknown) => Promise<unknown>)(args, context); seen(answer, args); return answer; } } : {}),
+    ...(original.bodyEval ? { bodyEval: (args: TLispValue[]) => { seen(args); const answer = original.bodyEval!(args); after?.(answer, args); return answer; } } : {}),
+    ...(original.asyncValue ? { asyncValue: async (args: TLispValue[], context: unknown) => { seen(args); const answer = await (original.asyncValue as (a: TLispValue[], c: unknown) => Promise<unknown>)(args, context); after?.(answer, args); return answer; } } : {}),
   } as TLispFunction;
   interpreter.globalEnv.define(name, wrapped as TLispValue);
   return { count: () => calls, original };
