@@ -237,13 +237,18 @@ describe("#318/#319 — the wire: segment + revision through the REAL helper", (
     const state = editor.getEditorState();
     const withSeg = { ...state, viewportTop: 0, transientSegment: "| pondering · 3 chunks · 4s" };
     const wireSeg = editorStateToJson(withSeg, 22, 100);
-    expect(wireSeg.visibleLines!.length).toBe(23); // rows + the reserved row
-    const client = jsonToEditorState(wireSeg);
-    const formerBottom = client.currentBuffer!.getLine(22);
-    expect(String((formerBottom as { right?: unknown }).right ?? formerBottom)).toContain("line-22");
-    // Control: WITHOUT the segment the wire stays at the 22-row window.
     const wirePlain = editorStateToJson({ ...state, viewportTop: 0 }, 22, 100);
-    expect(wirePlain.visibleLines!.length).toBe(22);
+    // #449: the window begins where the window of a client begins. The buffer-insert left the cursor on the last
+    // line (30) and the top the editor keeps at 0, so the window is the lines 8 to 30 — 23 rows, the buffer area
+    // of a client — and the reserved row is one row more. (Before #449 the window was the 22 lines from 0, and
+    // the cursor was not on the wire.)
+    expect({ seg: wireSeg.visibleLines!.length, plain: wirePlain.visibleLines!.length, tops: [wireSeg.viewportTop, wirePlain.viewportTop] })
+      .toEqual({ seg: 24, plain: 23, tops: [8, 8] }); // the window + the reserved row
+    // Under the spinner the buffer area of a client is one row shorter (22 rows): its window is the lines 9 to 30,
+    // and every line of it is on the wire.
+    const client = jsonToEditorState(wireSeg);
+    const line = (n: number) => String((client.currentBuffer!.getLine(n) as { right?: unknown }).right);
+    expect({ first: line(9), aboveTheLast: line(29), last: line(30) }).toEqual({ first: "line-9", aboveTheLast: "line-29", last: "" });
   });
 
   test("the reservation survives word wrap (codex r5: the wrap walk must not swallow the extra row)", () => {

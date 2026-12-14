@@ -84,7 +84,9 @@ describe("daemon render-state serialization", () => {
 
     const roundTrip = jsonToEditorState(editorStateToJson(state));
 
-    expect(roundTrip.viewportTop).toBe(5);
+    // #449: the wire says where the WINDOW begins, which is found from the cursor. The cursor is
+    // on line 0, above the top of 5 the editor keeps, so the window begins with its line.
+    expect(roundTrip.viewportTop).toBe(0);
     expect(roundTrip.viewportLeft).toBe(40);
   });
 

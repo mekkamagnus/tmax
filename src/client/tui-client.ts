@@ -22,6 +22,7 @@ import { makeWikiLinkResolver } from "../syntax/wiki-link-faces.ts";
 import type { HighlightSpan } from "../core/contracts/editor.ts";
 import { Either } from "../utils/task-either.ts";
 import { repaintSnapshot, shouldRepaint, spinnerRowReserved } from "./repaint-decision.ts";
+import { sendInOrder } from "./input-order.ts";
 import { runReconnectLadder, withAttemptDeadline, fitBanner, type LadderHandle } from "./reconnect.ts";
 
 function enterAltScreen() {
@@ -406,55 +407,66 @@ Requires a running tmax daemon. Start one with:
 
   let pendingInput = "";
 
-  process.stdin.on("data", async (chunk: string) => {
-    try {
-      const tokens = tokenizeTerminalInput(chunk, pendingInput);
-      pendingInput = tokens.pending;
-      // Under the banner the client is deaf — to the START of an escape sequence too.
-      // Kept, it was completed by bytes typed after the recovery into one key that
-      // began under the banner (grading round 2).
-      if (reconnecting() || disconnected) pendingInput = "";
-      for (const key of tokens.keys) {
-        // Daemon gone: quit LOCALLY on q / Esc (no round-trip to a dead socket).
-        // BUG-36 / #54.
-        if (disconnected) {
-          if (key === "q" || key === "\x1b") {
-            cleanup();
-            process.exit(0);
+  // The chunks of the terminal are sent one after the other (`sendInOrder`): the keys of a chunk that arrives
+  // while an earlier one is still being sent wait for it. Each chunk had a loop of its own, and a second chunk —
+  // Enter written while a name was still being sent — overtook the rest of the name: the daemon opened the page
+  // of the prompt on Enter and the keys that were left of the name fell into the page (#449).
+  let sending: Promise<void> = Promise.resolve();
+
+  process.stdin.on("data", (chunk: string) => {
+    // Read when the chunk arrives, not when its turn comes: a chunk that came while the client was deaf to keys
+    // keeps none, whatever is true when it is sent.
+    const arrivedUnderTheBanner = reconnecting() || disconnected;
+    sending = sendInOrder(sending, async () => {
+      try {
+        const tokens = tokenizeTerminalInput(chunk, pendingInput);
+        pendingInput = tokens.pending;
+        // Under the banner the client is deaf — to the START of an escape sequence too.
+        // Kept, it was completed by bytes typed after the recovery into one key that
+        // began under the banner (grading round 2).
+        if (arrivedUnderTheBanner) pendingInput = "";
+        for (const key of tokens.keys) {
+          // Daemon gone: quit LOCALLY on q / Esc (no round-trip to a dead socket).
+          // BUG-36 / #54.
+          if (disconnected) {
+            if (key === "q" || key === "\x1b") {
+              cleanup();
+              process.exit(0);
+            }
+            continue;
           }
-          continue;
-        }
-        // #301: reconnecting — q/Esc cancels the ladder immediately; every
-        // other key is banner-swallowed (keystrokes queue NOTHING — no
-        // lost-input illusion; the user is a passenger during reconnect).
-        if (reconnecting()) {
-          if (key === "q" || key === "\x1b") {
-            giveUp(DISCONNECTED_STATUS);
-          } else {
-            showState(lastState, "reconnecting…");
+          // #301: reconnecting — q/Esc cancels the ladder immediately; every
+          // other key is banner-swallowed (keystrokes queue NOTHING — no
+          // lost-input illusion; the user is a passenger during reconnect).
+          if (reconnecting()) {
+            if (key === "q" || key === "\x1b") {
+              giveUp(DISCONNECTED_STATUS);
+            } else {
+              showState(lastState, "reconnecting…");
+            }
+            continue;
           }
-          continue;
+          const state = await remote.handleKey(key);
+          lastState = state;
+          render(state);
+          await remote.sendEvent("render", { terminalSize: getDims() });
         }
-        const state = await remote.handleKey(key);
-        lastState = state;
-        render(state);
-        await remote.sendEvent("render", { terminalSize: getDims() });
+      } catch (error) {
+        if (error instanceof Error && error.message === "EDITOR_QUIT_SIGNAL") {
+          cleanup();
+          process.exit(0);
+        }
+        if (!remote.isConnected) {
+          // A keypress hit the dead socket before the poll noticed — start
+          // the reconnect ladder (or stay bannered if already retrying).
+          // BUG-36 / #54 lineage; #301 adds the ladder. BUG-36 / #54.
+          if (!reconnecting() && !disconnected) startReconnect();
+        } else {
+          await remote.sendEvent("error", { message: String(error), phase: "keypress" }).catch(() => undefined);
+          render({ ...remote.getEditorState(), statusMessage: `Error: ${String(error)}` } as EditorState);
+        }
       }
-    } catch (error) {
-      if (error instanceof Error && error.message === "EDITOR_QUIT_SIGNAL") {
-        cleanup();
-        process.exit(0);
-      }
-      if (!remote.isConnected) {
-        // A keypress hit the dead socket before the poll noticed — start
-        // the reconnect ladder (or stay bannered if already retrying).
-        // BUG-36 / #54 lineage; #301 adds the ladder. BUG-36 / #54.
-        if (!reconnecting() && !disconnected) startReconnect();
-      } else {
-        await remote.sendEvent("error", { message: String(error), phase: "keypress" }).catch(() => undefined);
-        render({ ...remote.getEditorState(), statusMessage: `Error: ${String(error)}` } as EditorState);
-      }
-    }
+    });
   });
 
   // Handle terminal resize. During an outage, and after the client has given up, the redraw

@@ -1,6 +1,7 @@
 import { TextBufferImpl } from "../core/buffer.ts";
 import { wikiDisplayActive, transformWikiLine } from "../frontend/render/wiki-display.ts";
-import { wordWrapActive } from "../frontend/render/buffer-lines.ts";
+import { getWrappedViewportTop, wordWrapActive } from "../frontend/render/buffer-lines.ts";
+import { getVisibleViewportTop } from "../core/viewport.ts";
 import type { EditorState, Tab, Window } from "../core/contracts/editor.ts";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
 import { Either } from "../utils/task-either.ts";
@@ -156,14 +157,41 @@ export function markTransientServed(
   try { interp.execute(expr); } catch { /* never fatal */ }
 }
 
+/**
+ * The line the window on the wire begins with (#449): the line a client's window begins at.
+ *
+ * `state.viewportTop` is not that place. A command that moves the cursor leaves it where it was
+ * (the reducer of `SetCursorPosition` touches the cursor only), and every renderer finds the top
+ * it draws from on the fly: the cursor is clamped into the window, and under wrap the top
+ * advances until the rows of the cursor line fit. A window that began at `state.viewportTop`
+ * then carried lines a client no longer drew, and the rows near the cursor were not on the wire:
+ * after `G` the screen of a client was blank, and `40j` in a plain buffer left its lower rows
+ * blank.
+ *
+ * So the window begins at the top the renderer computes (`getWrappedViewportTop`: what the
+ * capture and a client both call) for the buffer area of a client, which is one row taller than
+ * `rows`: the row of its message is the last row of the area. From that line a client finds the
+ * same top again, so its frame is the frame of the capture. A smaller area (a minibuffer, a tab
+ * bar, a spinner) begins lower, never above it.
+ *
+ * Without the width of the terminal nothing can be said of the rows of a line: the logical clamp.
+ */
+export function wireWindowTop(state: EditorState, rows: number, renderWidth?: number): number {
+  if (!state.currentBuffer) return Math.max(0, state.viewportTop);
+  const height = rows + 1;
+  return renderWidth && renderWidth > 24
+    ? getWrappedViewportTop(state, height, renderWidth)
+    : getVisibleViewportTop(state, height);
+}
+
 export function editorStateToJson(
   state: EditorState,
   renderHeight: number = DEFAULT_RENDER_HEIGHT,
   renderWidth?: number,
 ): SerializedEditorState {
   const buffer = state.currentBuffer;
-  const viewportTop = Math.max(0, state.viewportTop);
   const rows = Math.max(1, Math.floor(renderHeight));
+  const viewportTop = wireWindowTop(state, rows, renderWidth);
 
   // WRAP EXPANSION (2026-11-20 live catch): the client re-renders the wire
   // window with word wrap — one logical line can occupy MULTIPLE screen
@@ -232,6 +260,11 @@ export function editorStateToJson(
       }
       neededRows = Math.max(rows, i);
     }
+  } else if (buffer) {
+    // No wrap (#449): the window runs through the line of the cursor. A client follows the cursor
+    // to the last row of its window, so the cursor can be `rows` lines below the line the window
+    // begins with.
+    neededRows = Math.max(rows, state.cursorPosition.line - viewportTop + 1);
   }
   // #318 (codex r4/r5): the client RESERVES the spinner row from its
   // buffer (spinnerRowReserved) and may then advance its effective
@@ -263,7 +296,8 @@ export function editorStateToJson(
     cursorPosition: state.cursorPosition,
     mode: state.mode,
     statusMessage: state.statusMessage,
-    viewportTop: state.viewportTop,
+    // #449: the line `visibleLines` begins with, NOT the top the editor keeps (see `wireWindowTop`).
+    viewportTop,
     viewportLeft: state.viewportLeft,
     // #231: transient goggles flash spans — the TUI client merges these into
     // its render and re-renders when flash presence changes (200 ms poll).

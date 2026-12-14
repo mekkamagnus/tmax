@@ -27,6 +27,7 @@ import type {
   SaveFileParams, SaveFileResult,
 } from "../types.ts";
 import { editorStateToJson, renderHeightForTerminalSize, withTransientRevision } from "../../serialize.ts";
+import { editorTerminalOfFrame } from "../../frame-terminal.ts";
 import { Either } from "../../../utils/task-either.ts";
 import { runInScope } from "../../../tlisp/evaluation-scope.ts";
 import type { EvalError } from "../../../error/types.ts";
@@ -73,10 +74,13 @@ export function createEditingHandlers(ctx: ServerContext): {
     const workspaceOverride = ctx.isWorkspaceOverride(frame, params?.workspaceId);
     const previousWorkspaceId = ctx.getActiveWorkspaceId();
     const previousFrameId = ctx.getActiveFrameId();
+    // #449: for the time of the command, the terminal of the editor is the terminal of the frame
+    const restoreTerminal = editorTerminalOfFrame(ctx.editor, frame && ctx.frameObservability.get(frame.id)?.terminalSize);
     try {
       await ctx.activateFrameWorkspace(frame, params?.workspaceId);
       return await body(frame, workspaceOverride);
     } finally {
+      restoreTerminal();
       await ctx.restoreWorkspaceAfterOverride(workspaceOverride, previousWorkspaceId, previousFrameId);
     }
   }
@@ -243,6 +247,9 @@ export function createEditingHandlers(ctx: ServerContext): {
         const workspaceOverride = ctx.isWorkspaceOverride(frame, params?.workspaceId);
         const previousWorkspaceId = ctx.getActiveWorkspaceId();
         const previousFrameId = ctx.getActiveFrameId();
+        // #449: for the time of the key, the terminal of the editor is the terminal of the frame
+        const frameTermSize = ctx.frameObservability.get(frameId)?.terminalSize;
+        const restoreTerminal = editorTerminalOfFrame(ctx.editor, frameTermSize);
         try {
           ctx.setActiveFrameId(frameId);
           await ctx.activateFrameWorkspace(frame, params?.workspaceId);
@@ -254,7 +261,6 @@ export function createEditingHandlers(ctx: ServerContext): {
           ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
           // Viewport-only wire (issue #46): embed only the rows the frame's
           // terminal can show, derived from its recorded terminalSize.
-          const frameTermSize = ctx.frameObservability.get(frameId)?.terminalSize;
           const renderHeight = renderHeightForTerminalSize(frameTermSize);
           if (workspaceOverride) {
             ctx.syncEditorToAllFrames();
@@ -263,6 +269,7 @@ export function createEditingHandlers(ctx: ServerContext): {
           ctx.syncEditorToFrame(frame);
           return editorStateToJson(withTransientRevision(ctx.frameToEditorState(frame), ctx.editor.tlispInterpreter), renderHeight, frameTermSize?.width);
         } finally {
+          restoreTerminal();
           await ctx.restoreWorkspaceAfterOverride(workspaceOverride, previousWorkspaceId, previousFrameId);
         }
       }

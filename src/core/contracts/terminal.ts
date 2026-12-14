@@ -21,6 +21,13 @@ export interface TerminalIO {
   /** Get terminal dimensions. */
   getSize(): TerminalSize;
 
+  /**
+   * Make `getSize()` answer `size` until this is called with `null` again: the terminal stands in for the terminal
+   * of a frame while a command of that frame runs (the editor of a daemon has no terminal of its own). Optional:
+   * a terminal that cannot stand in keeps its own size.
+   */
+  setSizeOverride?(size: TerminalSize | null): void;
+
   /** Clear the terminal. */
   clear(): Promise<void>;
 

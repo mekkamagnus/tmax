@@ -198,13 +198,26 @@ describe("#321 capture matrix — blank tails on large buffers", () => {
     }
   });
 
-  test("FIX: the no-frame default path is the documented 22-row fallback (fails only past 24 rows)", () => {
+  test("FIX: the no-frame default path carries the tail at every size; the rows a taller client has under it are the filler", () => {
     // Structural: without a frame's terminalSize the daemon cannot know a
-    // taller client — the default serves -e/no-frame RPC callers only.
-    // 24-row terminals work; 30+ rows lose the tail (known, documented).
+    // taller client — the default serves -e/no-frame RPC callers only, in
+    // 22 rows. Before #449 the window began at the top the editor keeps and
+    // stopped 22 lines later, so a client taller than 24 rows lost the cursor
+    // line and its tail (this row said so: it passed only under 24 rows). The
+    // window now begins where a client's window begins, found from the cursor.
     for (const [rows, cols] of DIMS) {
       const r = runCase(generateLines(120, "prose"), false, rows, cols, "default");
-      expect(r.pass).toBe(rows <= 24);
+      const area = r.frame.slice(0, r.frame.length - 1); // the buffer area: every row but the status line
+      const tailRow = area.findIndex((l) => l.includes("TAIL-MARKER-120"));
+      expect({ rows, tailRow: tailRow > 0, blankBeforeTheTail: area.slice(0, tailRow).filter((l) => l.trim() === "").length })
+        .toEqual({ rows, tailRow: true, blankBeforeTheTail: 0 });
+      // measured (2026-12-14): the tail is on the row 21 at 24 rows and on the row 22 at 30 and at 40; under it
+      // 1, 6 and 15 rows, each the filler of the end of the buffer
+      const under = area.slice(tailRow + 1);
+      const MEASURED: Record<number, [number, number]> = { 24: [21, 1], 30: [22, 6], 40: [22, 16] }; // [the row of the tail, the rows under it]
+      const [rowOfTheTail, rowsUnder] = MEASURED[rows]!;
+      expect({ rows, tailRow, under: under.length, filler: under.every((l) => /^~\s*$/.test(l)) })
+        .toEqual({ rows, tailRow: rowOfTheTail, under: rowsUnder, filler: true });
     }
   });
 });

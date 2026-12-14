@@ -57,6 +57,11 @@ When a key arrives with a `frameId`, the daemon syncs that frame's state to the 
 - **`keypress` with frameId** syncs frame→editor before, editor→frame after. This is correct — the key needs the frame's view.
 - **`keypress` without frameId** operates directly on editor, then syncs editor→all frames.
 
+Two more rules, from the help pages read through a real client (#449):
+
+- **The keys of a frame keep their order.** The terminal gives its keys in chunks and a chunk can arrive while an earlier one is still being sent (a name written in one write and Enter right after). The TUI client sends its chunks one after the other (`sendInOrder`, `src/client/input-order.ts`); the daemon answers the requests of a connection one after the other. A loop of its own per chunk let Enter overtake the rest of a name: the prompt was accepted and the keys that were left fell into the page it opened.
+- **For the time of a command of a frame, the terminal of the editor is the terminal of that frame** (`editorTerminalOfFrame`, `src/server/frame-terminal.ts`), in every path that runs a command in the scope of a frame (the keypress handler and `withWorkspaceOverride`). The editor of a daemon has no terminal of its own: it answers 80 by 24. `terminal-width-get`, `terminal-height-get` and `terminal-size` are read by scrolls (`z l`, `z z`, the pages of `C-f`) and by the layout of a split. After the command the editor answers for itself again; work a command starts of its own (a timer, the filter of a process) runs outside that time.
+
 ## Socket Ownership
 
 Each socket path has exactly one owner. The daemon acquires ownership before binding:

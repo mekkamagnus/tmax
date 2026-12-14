@@ -783,15 +783,24 @@ export const TerminalUtils = {
  */
 export class TerminalIOImpl implements TerminalIO {
   private engine: TerminalEngine;
+  private sizeOverride: TerminalSize | null = null;
 
   constructor(developmentMode = false) {
     this.engine = new TerminalEngine(developmentMode);
   }
 
   /**
+   * Stand in for the terminal of a frame, or stop standing in (`null`)
+   */
+  setSizeOverride(size: TerminalSize | null): void {
+    this.sizeOverride = size;
+  }
+
+  /**
    * Get terminal dimensions
    */
   getSize(): TerminalSize {
+    if (this.sizeOverride) return { ...this.sizeOverride };
     const result = this.engine.getSize();
     if (Either.isLeft(result)) {
       throw result.left;

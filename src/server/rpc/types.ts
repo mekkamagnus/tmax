@@ -194,9 +194,11 @@ export type SerializedTab = Omit<Tab, "buffer">;
  *
  * Issue #46 — viewport-only wire form. The full buffer text is NEVER
  * serialized. Instead the wire carries:
- *  - `visibleLines`: the rows currently in the viewport (`viewportTop ..
- *    viewportTop + renderHeight`), so a 2 MB file costs ~22 short strings per
- *    keystroke instead of ~2.5 MB.
+ *  - `visibleLines`: the rows a client's window shows, beginning at the wire's
+ *    `viewportTop` (#449: where the window of a client begins, found from the
+ *    cursor and not from the top the editor keeps; see `wireWindowTop` in
+ *    `serialize.ts`), so a 2 MB file costs a few short strings per keystroke
+ *    instead of ~2.5 MB.
  *  - `totalLines`: line count of the backing buffer (gutter width / scroll
  *    indicator) — one number, not the whole file.
  *  - `bufferRevision`: monotonic counter the client compares to its last value
