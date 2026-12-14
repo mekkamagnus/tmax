@@ -88,6 +88,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 - **X-2** the sweep of tmax-use, once, behind the gate. Judged in the chain of the end.
 - **X-3** `typecheck:src`, `typecheck:test` and `typecheck` exit 0 on the head. MET at `11f39dff`.
 - **X-4** the focused files at the head, one at a time: 30 files, 491 pass, 0 fail; and the two tests `main` added that read the descriptions: `format-434` (27), `tlisp-reference-469` (11). MET at `11f39dff`.
+- **X-4b** the broader check after the rebase, with the first options built: the 234 files that read a page, a description, the wire, a client or a server, one at a time (2026-12-14, the tree of `e769f61d`) — 4727 pass, 12 fail in 10 files. Two rows pinned the size of the window and are read again in `058288a5` (`reconnect-ladder`: 49 rows served; `search-face-422` S-7: the matches of 13 rows), each file green alone after. The other eight files fail on `main` `fbee7efa` itself, with the same rows (below). MET at `058288a5`.
 - **X-5** no run touched the sockets of the user. MET: every run of this repair under a private socket, home and temp folder; `/tmp/tmax-501` was empty and last changed on 2026-12-10 before the runs and after them.
 
 ## The census of each class (a search of the code at `11f39dff`)
@@ -105,7 +106,9 @@ Each criterion is checked by the rows named beside it. The state is the one read
 11. **Handlers of the input of a terminal** — the TUI client: one (`process.stdin.on("data")`); the embedded frontend has its own, serialized since #195 (`dispatchSerialized`, `src/steep/input.ts`).
 12. **Tests through a real client** — five describes: `help-scroll-449` (two rows), `help-search-451`, `mode-page-445`, `client-input-order`, `frame-terminal-size`.
 
-## Baseline failures (proved on the unchanged base `3d76ccf5`; not chased)
+## Baseline failures (not chased)
+
+Proved on the unchanged base `3d76ccf5`; and on `main` `fbee7efa` itself, on 2026-12-14 in a detached worktree since removed, for: `save-chain`, `stop-embedded`, `wq-save-gate`, `editor-fixture-isolation`, `helpful-rich-help`, `save-as-mode-detect`, `tmax-use/client`, `tmax-use/instance`, `chore44-baseline-inventory` — each with the rows named here.
 
 - `confirmation-mediate` 8 rows (#210); `markdown-module-boundaries` 2 (AC11.1, AC11.2; confirmed by the user).
 - `helpful-rich-help` 1; `save-as-mode-detect` 1; `editor-fixture-isolation` 1; `tmax-use/client` 1.
