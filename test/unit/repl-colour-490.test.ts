@@ -403,9 +403,9 @@ describe("SPEC-490 C-6: the draft", () => {
       await keys("\x1b");
       await keys("A");
       await keys("\x1b[A");
-      expect([text().endsWith("TLISP> missing-c490"), languages(ev), faces(ev)]).toEqual([true, ...before]);
+      expect([String(text()).endsWith("TLISP> missing-c490"), languages(ev), faces(ev)]).toEqual([true, ...before]);
       await keys("\x1b[A");
-      expect([text().endsWith("TLISP> (defun c490 (n)\n  (* n\n     2)) ; twice"), languages(ev), faces(ev)]).toEqual([true, ...before]);
+      expect([String(text()).endsWith("TLISP> (defun c490 (n)\n  (* n\n     2)) ; twice"), languages(ev), faces(ev)]).toEqual([true, ...before]);
       // back to the draft, then Enter: the print declares the entry
       await keys("\x1bn");
       await keys("\x1bn");
