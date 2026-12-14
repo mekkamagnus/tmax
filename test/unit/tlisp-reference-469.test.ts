@@ -149,6 +149,26 @@
  * - Row 10: where each name works: the editor binds it to a function, the standalone binds it not, and
  *   its entry stands under a node of the Editor API.
  * - Row 11: `tlisp.info` names each function of the piece once.
+ *
+ * PIECE 3 — buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations
+ * (`PIECE_3`, 39 names).  Its five rows (12 to 16) are the five rows of piece 2 run once more, by `rowsOfAPiece`:
+ * one implementation, the same assertions, on the names and the setups of piece 3, under titles of its own (the
+ * mutations of piece 2 find their rows by words of the titles of piece 2).  What is its own:
+ * - Row 12: 39 names, each with ONE entry of the kind Function; none of piece 1 or of piece 2 (a digest).
+ * - Rows 13 and 14: as rows 8 and 9.  No name of the piece starts a process or a request, reads a pair of
+ *   keywords or has a second form: `starts`, `controls` and `secondForm` are empty.  Nine names read the lines of
+ *   a buffer their first comment names (`withABuffer`); four give a value that is not the same from one editor to
+ *   the next (`notAFixedValue`: the number of buffers, the identity of a buffer, the folder of the installation).
+ * - The service of the confirmations is ONE for the process (`OF_THE_CONFIRMATION_SERVICE`): it is put back to
+ *   its start before each editor the rows make for one of its eight names and after the entry.  Two comments of
+ *   the examples stand for what a reader has, and the row makes what they name, at their line, after the lines
+ *   before ran: `;; a request of the source "S" waits, scope "SC", kind "K", detail "D":` (a token made by the
+ *   service, and a request that waits: the row FAILS when the request is refused, for its source has no handler
+ *   or its token was taken), and `;; a token of the source "S", scope "SC", is bound to NAME:` (a token made and
+ *   bound to NAME).  A token is made by the service itself: through its name it needs a scope of fikra that is
+ *   live, which a fresh editor has not.  The row cannot see that the request was made with the token the comment
+ *   stands for beyond its scope, nor which handler answered.
+ * - Rows 15 and 16: as rows 10 and 11.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -158,6 +178,7 @@ import { join } from "node:path";
 import { createEditorFixture, createTestAPIContext } from "../helpers/editor-fixture.ts";
 import { createEditorAPI } from "../../src/editor/tlisp-api.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
+import { confirmationService } from "../../src/editor/api/confirmation-service.ts";
 import type { EvalContext, TLispFunction, TLispValue } from "../../src/tlisp/types.ts";
 import { createList, valueToString } from "../../src/tlisp/values.ts";
 import { Either } from "../../src/utils/task-either.ts";
@@ -613,16 +634,89 @@ const PIECE_2 = [
 ];
 /** The sha256 of the sorted names of piece 2 joined by a newline (`GRADE/469/population-2.ts`: names of the editor API without an entry on main bf7fc7ba). */
 const PIECE_2_ON_MAIN = "c19765e0193b9a9570a69a6c0cba7946175ae788b0262883c1d21946b2dc1ef3";
-/** The names whose value is not the same from one call to the next: the clock, the working folder. */
-const NOT_A_FIXED_VALUE = ["editor-time-now", "process-cwd"];
-/** The names whose examples are typed in an empty folder: the row makes one and makes it the working folder. */
-const IN_AN_EMPTY_FOLDER = ["append-file", "file-canonical-path", "file-entry-id", "file-glob", "file-realpath", "file-rename", "file-rmdir", "file-symlink-p"];
-/** The names whose examples read the lines of a buffer the entry names in its first comment. */
-const WITH_A_BUFFER = ["find-heading-ranges", "fold-toggle", "fold-open", "fold-close", "fold-close-all", "fold-open-all", "fold-by-level", "fold-is-collapsed", "fold-get-ranges"];
-/** The names whose examples may hold the placeholder of the port. */
-const WITH_A_SERVER = ["http-request", "http-cancel"];
-/** The names whose examples start the timer of the editor: the row stops it when the entry is done. */
-const WITH_THE_TIMER = ["editor-transient-timer-start"];
+/** What the rows of a piece of the editor API need to know of it: its names, and the setups its entries state. */
+interface Piece {
+  /** Its names, in the order of the manual. */
+  names: string[];
+  /** The sha256 of the sorted names joined by a newline: the names the editor API had no entry for on main `main`. */
+  onMain: string;
+  /** The commit of main on which the names were read without an entry. */
+  main: string;
+  /** The title of the block of its five rows. */
+  title: string;
+  /** The titles of its five rows, in their order: the piece, the line, the examples, where the names work, the .info. */
+  titles: { one: string; line: string; ex: string; where: string; info: string };
+  /** The names whose value is not the same from one call to the next: the clock, the working folder. */
+  notAFixedValue: string[];
+  /** The names whose examples are typed in an empty folder: the row makes one and makes it the working folder. */
+  inAnEmptyFolder: string[];
+  /** The names whose examples read the lines of a buffer the entry names in its first comment. */
+  withABuffer: string[];
+  /** The names whose examples may hold the placeholder of the port. */
+  withAServer: string[];
+  /** The names whose examples start the timer of the editor: the row stops it when the entry is done. */
+  withTheTimer: string[];
+  /** The names whose entry documents a second form of call by keywords, apart from the words of its line: the name, then the keywords of that form. */
+  secondForm: Record<string, string[]>;
+  /** The names that start work the editor goes on with, known by the number a successful start returns. */
+  starts: string[];
+  /** The names that end or stop work that was started, by its number. */
+  controls: string[];
+}
+
+/** Piece 2 as its rows read it: its five titles and its five lists as they were written. */
+const PIECE_2_PIECE: Piece = {
+  names: PIECE_2, onMain: PIECE_2_ON_MAIN, main: "bf7fc7ba",
+  title: "#469 — the T-Lisp reference: piece 2, the names of the editor API",
+  titles: {
+    one: "the piece is 52 names of the editor API, and each has one entry",
+    line: "the line of an entry agrees with its named form and with the calls the row makes of it",
+    ex: "every checked line gives what the entry says, calls its name or observes an earlier result, and the entry waits for what it starts",
+    where: "each name is bound in the editor, not in the standalone, and stands under a node of the Editor API",
+    info: "tlisp.info names each function of piece 2 once",
+  },
+  notAFixedValue: ["editor-time-now", "process-cwd"],
+  inAnEmptyFolder: ["append-file", "file-canonical-path", "file-entry-id", "file-glob", "file-realpath", "file-rename", "file-rmdir", "file-symlink-p"],
+  withABuffer: ["find-heading-ranges", "fold-toggle", "fold-open", "fold-close", "fold-close-all", "fold-open-all", "fold-by-level", "fold-is-collapsed", "fold-get-ranges"],
+  withAServer: ["http-request", "http-cancel"],
+  withTheTimer: ["editor-transient-timer-start"],
+  secondForm: { "log-program-run": ["category", "level", "text", "exit", "duration", "tail", "pid", "frame"] },
+  starts: ["make-process", "http-request"],
+  controls: ["signal", "process-close-stdin", "http-cancel"],
+};
+
+/** Piece 3: 39 names of the editor API that had no entry on main fbee7efa, in the order of the manual: buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations. */
+const PIECE_3 = [
+  "buffer-get-line", "buffer-count", "buffer-read-only-p", "buffer-fixed-lines", "buffer-id", "buffer-id-name", "buffer-append", "buffer-append-to", "buffer-set-fixed-lines", "buffer-rename", "buffer-kill", "buffer-bury", "buffer-switch-silent",
+  "undo-begin", "undo-commit", "undo-visit-end", "undo-history-forget",
+  "client-launch-dir", "tmax-root", "tmax-mcp-bridge-path",
+  "major-mode-description", "major-mode-doc", "default-major-mode-get", "set-default-major-mode", "enable-local-variables-p", "set-enable-local-variables", "major-mode-magic", "magic-mode-add", "magic-mode-rules",
+  "minor-mode-keymap", "minor-mode-set-lighter",
+  "confirmation-token-mint", "confirmation-handler-register", "confirmation-pending", "confirmation-resolve", "confirmation-cancel", "confirmation-token-revoke", "confirmation-resolver-kind", "confirmation-set-resolve-policy",
+];
+/** The sha256 of the sorted names of piece 3 joined by a newline (`GRADE/469/population-3.ts`: names of the editor API without an entry on main fbee7efa, in the five families of the piece). */
+const PIECE_3_ON_MAIN = "0cee3fed08db364ed5d80e7cc9e3240801263b98752da8d9325a406a5575b3a0";
+/** Piece 3 as its rows read it. */
+const PIECE_3_PIECE: Piece = {
+  names: PIECE_3, onMain: PIECE_3_ON_MAIN, main: "fbee7efa",
+  title: "#469 — the T-Lisp reference: piece 3, buffers, the undo, modes, confirmations, where tmax is installed",
+  titles: {
+    one: "the piece is 39 names of the editor API, and each has one entry",
+    line: "the line of an entry matches its named form and the calls the row makes of it",
+    ex: "every checked line gives what the entry says, calls its own name or reads an earlier result, and what it starts has ended",
+    where: "each name is bound in the editor, not in the standalone, and is under a node of the Editor API",
+    info: "tlisp.info names each function of piece 3 once",
+  },
+  notAFixedValue: ["buffer-count", "buffer-id", "tmax-root", "tmax-mcp-bridge-path"],
+  inAnEmptyFolder: [],
+  withABuffer: ["buffer-get-line", "buffer-fixed-lines", "buffer-append", "buffer-append-to", "buffer-set-fixed-lines", "undo-begin", "undo-commit", "undo-visit-end", "undo-history-forget"],
+  withAServer: [],
+  withTheTimer: [],
+  secondForm: {},
+  starts: [],
+  controls: [],
+};
+
 /** How long the row waits for what ends by itself, at most, after one line. */
 const SETTLE_MS = 3000;
 /** The comment that names the lines of the buffer of an entry; the comments after it, one by line, are its lines. */
@@ -666,12 +760,14 @@ function callsOf(node: Node | undefined, name: string): Node[][] {
   return [...(node[0] === name ? [node] : []), ...node.flatMap((item) => callsOf(item, name))];
 }
 
-/** The names whose entry documents a second form of call by keywords, apart from the words of its line: the name, then the keywords of that form. */
-const SECOND_FORM: Record<string, string[]> = { "log-program-run": ["category", "level", "text", "exit", "duration", "tail", "pid", "frame"] };
-/** The names that start work the editor goes on with, known by the number a successful start returns. */
-const STARTS = ["make-process", "http-request"];
-/** The names that end or stop work that was started, by its number. */
-const CONTROLS = ["signal", "process-close-stdin", "http-cancel"];
+/** The names of the confirmations.  The service they read is ONE for the process: it is put back to its start before each editor the row makes for one of them and after the entry, and what an example leaves behind (a handler, a policy) goes with it. */
+const OF_THE_CONFIRMATION_SERVICE = ["confirmation-cancel", "confirmation-handler-register", "confirmation-pending", "confirmation-resolve", "confirmation-resolver-kind", "confirmation-set-resolve-policy", "confirmation-token-mint", "confirmation-token-revoke"];
+/** Put the service of the confirmations back to its start: no handler, no token, no request that waits, no timer, the kind of the resolver `unknown` and the policy `interactive-only`. */
+const resetTheService = (): void => { confirmationService.sweepAll(); confirmationService.reset(); };
+/** A comment of the examples that stands for a request the reader has: its source, its scope, its kind and its detail. */
+const REQUEST_MARKER = /^;; a request of the source "([^"]*)" waits, scope "([^"]*)", kind "([^"]*)", detail "([^"]*)":$/;
+/** A comment of the examples that stands for a token the reader has, bound to a name: its source, its scope and the name. */
+const TOKEN_MARKER = /^;; a token of the source "([^"]*)", scope "([^"]*)", is bound to ([a-z][a-zA-Z0-9-]*):$/;
 /** The comment of the examples that says they are typed in an empty folder. */
 const EMPTY_FOLDER_MARKER = ";; in an empty folder:";
 /** A name as the line of an entry writes it. */
@@ -794,6 +890,9 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
   const home = process.cwd();
   const folder = empty ? mkdtempSync(join(tmpdir(), "tlisp-reference-469-")) : null;
   if (folder) process.chdir(folder);
+  // the service of the confirmations is one for the process: each probe of one of its names starts from its start
+  const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
+  if (ofTheService) resetTheService();
   try {
     const editor = await freshEditorWith(content);
     try {
@@ -801,6 +900,7 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
       return await run({ interpreter: editor.interpreter, calls, evaluate: (form) => evaluateInEditor(editor.interpreter, form) });
     } finally {
       await editor.dispose();
+      if (ofTheService) resetTheService();
     }
   } finally {
     if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
@@ -1098,39 +1198,40 @@ function positionalOf(form: string, name: string): { count: number; keys: boolea
   return { count: at < 0 ? top.length - 1 : at, keys: at >= 0 };
 }
 
-describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", () => {
-  test("the piece is 52 names of the editor API, and each has one entry", () => {
+/** The five rows of a piece of the names of the editor API, run once by piece: rows 7 to 11 for piece 2, 12 to 16 for piece 3. */
+const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
+  test(piece.titles.one, () => {
     const api = createEditorAPI(createTestAPIContext());
-    expect(PIECE_2.filter((name) => !api.has(name)), "names of the piece that are not names of the editor API on this head").toEqual([]);
-    expect(new Set(PIECE_2).size, "a name written twice in the piece").toBe(PIECE_2.length);
-    expect(PIECE_2.filter((name) => PIECE_1.includes(name)), "a name of the piece that is in piece 1").toEqual([]);
-    // the identity of the piece, not only its size: another name of the editor API in the place of one of the 52 fails
-    expect({ names: PIECE_2.length, digest: createHash("sha256").update([...PIECE_2].sort().join("\n")).digest("hex") }, "the names of the piece against those of main bf7fc7ba").toEqual({ names: 52, digest: PIECE_2_ON_MAIN });
-    expect([...NOT_A_FIXED_VALUE, ...IN_AN_EMPTY_FOLDER, ...WITH_A_BUFFER, ...WITH_A_SERVER, ...WITH_THE_TIMER, ...STARTS, ...CONTROLS, ...Object.keys(SECOND_FORM)].filter((name) => !PIECE_2.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
-    expect(STARTS.filter((name) => CONTROLS.includes(name)), "a name that starts work and controls it").toEqual([]);
-    expect(WITH_THE_TIMER.filter((name) => [...NOT_A_FIXED_VALUE, ...IN_AN_EMPTY_FOLDER, ...WITH_A_BUFFER, ...WITH_A_SERVER, ...STARTS, ...CONTROLS].includes(name)), "a name of the timer and of a setup or a wait").toEqual([]);
-    const wrong = PIECE_2.filter((name) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== "Function");
+    expect(piece.names.filter((name) => !api.has(name)), "names of the piece that are not names of the editor API on this head").toEqual([]);
+    expect(new Set(piece.names).size, "a name written twice in the piece").toBe(piece.names.length);
+    expect(piece.names.filter((name) => PIECE_1.includes(name)), "a name of the piece that is in piece 1").toEqual([]);
+    // the identity of the piece, not only its size: another name of the editor API in the place of one of its names fails
+    expect({ names: piece.names.length, digest: createHash("sha256").update([...piece.names].sort().join("\n")).digest("hex") }, "the names of the piece against those of main " + piece.main).toEqual({ names: piece.names.length, digest: piece.onMain });
+    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.starts, ...piece.controls, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
+    expect(piece.starts.filter((name) => piece.controls.includes(name)), "a name that starts work and controls it").toEqual([]);
+    expect(piece.withTheTimer.filter((name) => [...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.starts, ...piece.controls].includes(name)), "a name of the timer and of a setup or a wait").toEqual([]);
+    const wrong = piece.names.filter((name) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== "Function");
     expect(wrong, "names of the piece without exactly one entry of the kind Function").toEqual([]);
   });
 
-  test("the line of an entry agrees with its named form and with the calls the row makes of it", async () => {
+  test(piece.titles.line, async () => {
     const failures: string[] = [];
-    for (const name of PIECE_2) {
+    for (const name of piece.names) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
       const line = readLine2(entry);
       if ("malformed" in line) { failures.push(line.malformed); continue; }
       const checked = entry.exampleLines.map(parseExampleLine).filter(isParsed).filter(isChecked);
       // the buffer the entry names, when it names one; a call that needs it is made in an editor that holds it
-      const content = WITH_A_BUFFER.includes(name) ? bufferOf(entry) ?? "one\n" : "one\n";
-      const empty = IN_AN_EMPTY_FOLDER.includes(name);
+      const content = piece.withABuffer.includes(name) ? bufferOf(entry) ?? "one\n" : "one\n";
+      const empty = piece.inAnEmptyFolder.includes(name);
       // the keywords are not read from the text here: a keyword counts when the function RECEIVED it, which is seen when the lines run (the row of the examples)
       const words = [...line.required.map((word) => (word.keyword ? `:${word.name} ` : "") + word.name), ...line.optional];
       if (words.length === 0 && line.keys.length === 0 && line.rest === null) {
         // a line without arguments: its bare call, which SUCCEEDS (an error example proves no calling form)
         const bare = checked.find(({ form, error }) => !error && sameNodes(readNode(form), [name]));
         const inside = bare ? undefined : checked.find(({ form }) => { const calls = callsOf(readNode(form), name); return calls.length === 1 && calls[0]!.length === 1; });
-        if (!bare && (!NOT_A_FIXED_VALUE.includes(name) || !inside)) { failures.push(`${name}: no successful checked line is the bare call (${name})`); continue; }
+        if (!bare && (!piece.notAFixedValue.includes(name) || !inside)) { failures.push(`${name}: no successful checked line is the bare call (${name})`); continue; }
         // the checked form is run for what it gives; a bare call inside one is run apart, for the function it reaches
         const checkedForm = await literally(name, (bare ?? inside)!.form, content, empty);
         if (!checkedForm.invoked) failures.push(`${name}: the form ${(bare ?? inside)!.form} does not reach the function`);
@@ -1139,7 +1240,7 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         if (!plain.invoked || plain.isLeft) failures.push(`${name}: the bare call (${name}) does not reach the function, or is an error: ${JSON.stringify(plain.text)}`);
         const more = await literally(name, `(${name} 1)`, content, empty);
         if (!more.invoked) failures.push(`${name}: with one argument more the function is not reached: ${JSON.stringify(more.text)}`);
-        else if (!more.isLeft && !NOT_A_FIXED_VALUE.includes(name) && (plain.isLeft || more.text !== plain.text)) failures.push(`${name}: with one argument more it gives ${JSON.stringify(more.text)}, neither an error nor what the bare call gives`);
+        else if (!more.isLeft && !piece.notAFixedValue.includes(name) && (plain.isLeft || more.text !== plain.text)) failures.push(`${name}: with one argument more it gives ${JSON.stringify(more.text)}, neither an error nor what the bare call gives`);
         continue;
       }
       const witness = witness2(entry, line, checked);
@@ -1187,7 +1288,7 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
       for (let p = 0; line.optional.length > 0 && p <= line.optional.length; p++) {
         const count = line.required.length + p;
         // for a name with a second form, the boundary is a call whose first argument is a string literal: a string is what makes the code read the positional form
-        const at = checked.findIndex((parsed) => { const given = positionalOf(parsed.form, name); const first = (readNode(parsed.form) as Node[])[1]; return !parsed.error && given !== null && given.count === count && !given.keys && (SECOND_FORM[name] === undefined || (typeof first === "string" && first.startsWith('"'))); });
+        const at = checked.findIndex((parsed) => { const given = positionalOf(parsed.form, name); const first = (readNode(parsed.form) as Node[])[1]; return !parsed.error && given !== null && given.count === count && !given.keys && (piece.secondForm[name] === undefined || (typeof first === "string" && first.startsWith('"'))); });
         if (at < 0) { failures.push(`${name}: no successful checked line is a call with its ${line.required.length} required words and ${p} of its ${line.optional.length} optional words`); continue; }
         const form = checked[at]!.form;
         const full = await literally(name, form, content, empty);
@@ -1202,19 +1303,19 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
   }, 300_000);
 
 
-  test("every checked line gives what the entry says, calls its name or observes an earlier result, and the entry waits for what it starts", async () => {
+  test(piece.titles.ex, async () => {
     const failures: string[] = [];
-    for (const name of PIECE_2) {
+    for (const name of piece.names) {
       const entry = entryNamed(name)[0];
       if (!entry) { failures.push(`${name}: no entry`); continue; }
       // an entry has at least one block of examples, and each block has a checked line that calls the name
       if (entry.exampleBlocks.length === 0 || entry.exampleBlocks.some((block) => !block.map(parseExampleLine).filter(isParsed).filter(isChecked).some((parsed) => callOf(readNode(parsed.form), name)))) failures.push(`${name}: ${entry.exampleBlocks.length === 0 ? "no block of examples" : "a block of examples with no checked line that calls the name"}`);
       // the setups the entry states are said in its examples
       const texts = entry.exampleLines.map((raw) => texinfo(raw).trim());
-      if (IN_AN_EMPTY_FOLDER.includes(name) && !texts.includes(EMPTY_FOLDER_MARKER)) failures.push(`${name}: no comment of its examples is "${EMPTY_FOLDER_MARKER}"`);
-      if (WITH_A_BUFFER.includes(name) && texts.find((text) => text.startsWith(";;")) !== BUFFER_MARKER) failures.push(`${name}: the first comment of its examples is not "${BUFFER_MARKER}"`);
+      if (piece.inAnEmptyFolder.includes(name) && !texts.includes(EMPTY_FOLDER_MARKER)) failures.push(`${name}: no comment of its examples is "${EMPTY_FOLDER_MARKER}"`);
+      if (piece.withABuffer.includes(name) && texts.find((text) => text.startsWith(";;")) !== BUFFER_MARKER) failures.push(`${name}: the first comment of its examples is not "${BUFFER_MARKER}"`);
       const occurrences = entry.block.split(PORT_TEXT).length - 1;
-      if (WITH_A_SERVER.includes(name)) {
+      if (piece.withAServer.includes(name)) {
         // the port of the example is a placeholder, and it is counted in the address a request is given: a string in the place of the address, or the value bound to its name there.  A comment, the prose or another argument counts for nothing.
         let addresses = 0;
         for (const raw of entry.exampleLines) {
@@ -1227,8 +1328,8 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         }
         if (addresses === 0) failures.push(`${name}: no request of its examples is given the address ${PORT_TEXT}`);
         else if (addresses !== occurrences) failures.push(`${name}: its entry holds ${PORT_TEXT} ${occurrences} times, and ${addresses} of them are the address of a request of its examples`);
-        if (SOURCE.split(PORT_TEXT).length - 1 !== ENTRIES.filter((other) => WITH_A_SERVER.includes(other.name)).reduce((sum, other) => sum + other.block.split(PORT_TEXT).length - 1, 0)) failures.push(`${PORT_TEXT} is in the source outside the entries of ${WITH_A_SERVER.join(", ")}`);
-      } else if (occurrences > 0) failures.push(`${name}: its examples hold ${PORT_TEXT}, and the row starts a server for ${WITH_A_SERVER.join(", ")} alone`);
+        if (SOURCE.split(PORT_TEXT).length - 1 !== ENTRIES.filter((other) => piece.withAServer.includes(other.name)).reduce((sum, other) => sum + other.block.split(PORT_TEXT).length - 1, 0)) failures.push(`${PORT_TEXT} is in the source outside the entries of ${piece.withAServer.join(", ")}`);
+      } else if (occurrences > 0) failures.push(`${name}: its examples hold ${PORT_TEXT}, and the row starts a server for ${piece.withAServer.join(", ")} alone`);
       // an observation, by its form: a checked line that does not call the name reads a reader the entry or its introduction names, and a path or a name that an earlier line of the block names
       const readers = readersOf(oneLine(scopeOf(entry)));
       for (const block of entry.exampleBlocks) {
@@ -1241,15 +1342,18 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         }
       }
       const home = process.cwd();
-      const folder = IN_AN_EMPTY_FOLDER.includes(name) ? mkdtempSync(join(tmpdir(), "tlisp-reference-469-")) : null;
+      const folder = piece.inAnEmptyFolder.includes(name) ? mkdtempSync(join(tmpdir(), "tlisp-reference-469-")) : null;
       let server: ReturnType<typeof Bun.serve> | null = null;
       let editor: { interpreter: Interpreter; dispose(): Promise<void> } | null = null;
+      // the service of the confirmations is one for the process: the entry starts from its start, and what it leaves goes after it
+      const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
       try {
         // the server answers "hello" and a newline to each request but one of /slow, which it never answers
-        if (WITH_A_SERVER.includes(name)) server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => (new URL(request.url).pathname === "/slow" ? new Promise<Response>(() => {}) : new Response("hello\n")) });
+        if (piece.withAServer.includes(name)) server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => (new URL(request.url).pathname === "/slow" ? new Promise<Response>(() => {}) : new Response("hello\n")) });
         if (folder) process.chdir(folder);
-        const content = WITH_A_BUFFER.includes(name) ? bufferOf(entry) ?? "" : "one\n";
-        if (WITH_A_BUFFER.includes(name) && content === "") failures.push(`${name}: the first comment of its examples does not name the lines of the buffer ("${BUFFER_MARKER}")`);
+        if (ofTheService) resetTheService();
+        const content = piece.withABuffer.includes(name) ? bufferOf(entry) ?? "" : "one\n";
+        if (piece.withABuffer.includes(name) && content === "") failures.push(`${name}: the first comment of its examples does not name the lines of the buffer ("${BUFFER_MARKER}")`);
         editor = await freshEditorWith(content);
         const interpreter = editor.interpreter;
         // the line of the examples that runs, for all that is recorded under it
@@ -1285,14 +1389,14 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
             if (tag(answer) !== "Right" || value?.type === "promise" || (value?.type === "boolean" && value.value === false)) return;
             made.push({ at: clock++, paths: PATHS_OF[watched]!.flatMap((at) => (typeof args[at]?.value === "string" ? [String(args[at]!.value)] : [])) });
           };
-          if (STARTS.includes(watched)) return (answer, args) => {
+          if (piece.starts.includes(watched)) return (answer, args) => {
             const n = numberIn(valueOf(answer));
             if (tag(answer) !== "Right" || n === undefined) return;
             if (watched === "http-request" && typeof args[0]?.value === "string" && args[0].value.includes(PORT_TEXT)) failures.push(`${name}: a request is given the address ${JSON.stringify(args[0].value)}: the placeholder reached the function`);
             if (watched === "http-request" && typeof args[0]?.value === "string" && args[0].value.startsWith(`http://127.0.0.1:${server?.port}/`)) addressed = true;
             work.push({ kind: watched === "make-process" ? "process" : "request", n, line, continued: false, controlled: false, due: false, deadline: 0, done: false, failed: false, called: false });
           };
-          if (CONTROLS.includes(watched)) return (answer, args) => {
+          if (piece.controls.includes(watched)) return (answer, args) => {
             // a control is of its kind: signal and process-close-stdin control a process; http-cancel controls a request when it gives t alone
             const n = numberIn(args[0]);
             const right = valueOf(answer);
@@ -1307,7 +1411,7 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         // the first call of the name in the line that runs opens the events of that line; a call in a checked line hands on the arguments that reached the function
         const first = (args: TLispValue[]): void => { current = clock++; if (opened < 0) opened = current; if (checking) received.push(args); };
         const afterOf = (watched: string): ((answer: unknown, args: TLispValue[]) => void) | undefined => (watched !== name ? answerOf(watched) : (answer, args) => { answerOf(name)?.(answer, args); if (openedOk < 0 && tag(answer) === "Right") openedOk = current; });
-        for (const watched of [name, ...STARTS, ...CONTROLS, ...Object.keys(PATHS_OF)]) if (!watches.has(watched)) watches.set(watched, observeWith(interpreter, watched, afterOf(watched), watched === name ? first : undefined));
+        for (const watched of [name, ...piece.starts, ...piece.controls, ...Object.keys(PATHS_OF)]) if (!watches.has(watched)) watches.set(watched, observeWith(interpreter, watched, afterOf(watched), watched === name ? first : undefined));
         const calls = watches.get(name)!.count;
         const completion = completionCounter(interpreter, (n) => { for (const item of work) if (item.kind === "request" && item.n === n) item.called = true; });
         /** The answer of the function itself (not the wrapper) called with one number. */
@@ -1336,6 +1440,31 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
           let calledAt = -1;
           let calledEvent = -1;
           for (const [position, raw] of block.entries()) {
+            // a comment that stands for a request the reader has: the row makes it, by the service itself, after the lines before it ran
+            const request = texinfo(raw).trim().match(REQUEST_MARKER);
+            if (request && ofTheService) {
+              const [, source, scope, kind, detail] = request as RegExpMatchArray & [string, string, string, string, string];
+              // a token is made by the service itself: through the name it needs a scope of fikra that is live, which a fresh editor has not
+              const token = confirmationService.mintToken(source!, scope!);
+              if (token === null) failures.push(`${name}: ${raw.trim()}  ; the scope ${scope} has a token already, so the row makes no request`);
+              else {
+                // the request waits for a decision; the call of its handler is made at once, by the evaluator of the editor
+                void confirmationService.mediate({ source: source!, token, kind: kind!, detail: detail! }).catch(() => undefined);
+                // the call of the handler is made while the request is taken: the next line reads what it wrote
+                await sleep(20);
+                if (!confirmationService.pendingList().some((pending) => pending.scope === scope)) failures.push(`${name}: ${raw.trim()}  ; the row made the request, and it does not wait: its source has no handler, or its token was refused`);
+              }
+              continue;
+            }
+            // a comment that stands for a token the reader has: the row makes one and binds it to the name
+            const held = texinfo(raw).trim().match(TOKEN_MARKER);
+            if (held && ofTheService) {
+              const [, source, scope, bound] = held as RegExpMatchArray & [string, string, string, string];
+              const token = confirmationService.mintToken(source!, scope!);
+              if (token === null) failures.push(`${name}: ${raw.trim()}  ; the scope ${scope} has a token already, so the row binds none to ${bound}`);
+              else await evaluateInEditor(interpreter, `(defvar ${bound} ${JSON.stringify(token)})`);
+              continue;
+            }
             const parsed = parseExampleLine(server ? raw.split(PORT_TEXT).join(`127.0.0.1:${server.port}`) : raw);
             if (!parsed) continue;
             if ("malformed" in parsed) { failures.push(`${name}: ${raw.trim()}  ; ${parsed.malformed}`); continue; }
@@ -1398,7 +1527,7 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         const signature = readLine2(entry);
         if (!("malformed" in signature)) {
           const declaredHere = [...signature.keys, ...signature.required.filter((word) => word.keyword).map((word) => word.name)];
-          const declaredThere = SECOND_FORM[name] ?? [];
+          const declaredThere = piece.secondForm[name] ?? [];
           const here = new Set<string>();
           const there = new Set<string>();
           for (const args of received) {
@@ -1419,11 +1548,12 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         if (server && !addressed) failures.push(`${name}: no request of its examples reached the function with the address of the server of the row`);
       } finally {
         if (editor) {
-          if (WITH_THE_TIMER.includes(name)) {
+          if (piece.withTheTimer.includes(name)) {
             const stopped = await evaluateInEditor(editor.interpreter, "(editor-transient-timer-stop)");
             if (stopped.isLeft) failures.push(`${name}: the timer of the editor is not stopped: ${JSON.stringify(stopped.text)}`);
           }
           await editor.dispose();
+          if (ofTheService) resetTheService();
         }
         server?.stop(true);
         if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
@@ -1431,12 +1561,12 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
     }
     expect(failures).toEqual([]);
   }, 300_000);
-  test("each name is bound in the editor, not in the standalone, and stands under a node of the Editor API", async () => {
+  test(piece.titles.where, async () => {
     const failures: string[] = [];
     const alone = standalone();
     const editor = await freshEditor();
     try {
-      for (const name of PIECE_2) {
+      for (const name of piece.names) {
         if (alone.globalEnv.lookup(name) !== undefined) failures.push(`${name}: the standalone binds it`);
         if (editor.interpreter.globalEnv.lookup(name)?.type !== "function") failures.push(`${name}: the editor does not bind it to a function`);
         const at = ENTRIES.findIndex((entry) => entry.name === name);
@@ -1449,10 +1579,12 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
     expect(failures).toEqual([]);
   });
 
-  test("tlisp.info names each function of piece 2 once", () => {
+  test(piece.titles.info, () => {
     // an entry begins a line of the .info: ` -- Function: NAME`, then its arguments
     const lineOf = (name: string): RegExp => new RegExp(`^ -- Function: ${escaped(name)}( |$)`, "m");
-    const counts = PIECE_2.map((name) => [name, INFO.split("\n").filter((line) => lineOf(name).test(line)).length] as const);
+    const counts = piece.names.map((name) => [name, INFO.split("\n").filter((line) => lineOf(name).test(line)).length] as const);
     expect(counts.filter(([, count]) => count !== 1)).toEqual([]);
   });
 });
+rowsOfAPiece(PIECE_2_PIECE);
+rowsOfAPiece(PIECE_3_PIECE);
