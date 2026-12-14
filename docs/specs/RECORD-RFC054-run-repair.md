@@ -116,3 +116,5 @@ The criteria marked `(record)` in the spec are judged from these lines. The head
 - X-1: 6 rows that pass alone at the head failed in the full run, not 7 as the line of the suite says (that count left "Core Binding Files Loading" out of the 23 twice): #426 real path (two), #428 real path (two), fikra-replay, remote-editor.
 - X-2: the sweep of the head ran 352.87 s (62 passed, 2 failed); 10.84 s, the number the correction above gave, is the CONTROL on `main` (0 passed, 2 failed, 10.84 s). The sweep of the head is `GRADE/r054/sweep-end.log`; the control is `GRADE/r054/sweep-on-main.log`.
 
+**The fourth read of the evidence (2026-12-15 at 07:41, glm-5.4[1m]; `GRADE/r054/end/end4.md`): the two numbers corrected, the six criteria MET, no gap: `EVIDENCE: PASS`.** The four reads were made by the same reader, glm-5.4[1m] (codex at its usage limit until 2026-12-19 13:25).
+
