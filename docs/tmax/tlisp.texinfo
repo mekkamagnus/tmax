@@ -2937,7 +2937,6 @@ argument at position 1}.
 (let ((name "four")) (buffer-kill name))  ; => "four"
 (buffer-current)               ; => "three"
 ;; a buffer made under the name of the buffer shown leaves no buffer shown:
-;; a buffer made under the name of the buffer shown leaves no buffer shown:
 (buffer-create "three")
 (buffer-kill nil)              ; => error "buffer-kill: current buffer not in buffer map"
 (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
@@ -2951,10 +2950,10 @@ argument at position 1}.
 Put the buffer named @var{name} last in the order of recency of the editor,
 and give @var{name}.  The argument is one: @code{nil} names the buffer
 shown.  The recency number of the buffer becomes one less than that of every
-other buffer.  @code{previous-buffer} goes to the buffer used less recently
+other buffer.  @code{previous-buffer} goes to the buffer used more recently
 and, from the most recent, to the last: it reaches the buried buffer at once
 from the buffer used most recently, and last from any other.
-@code{next-buffer} goes to the buffer used more recently and, from the buried
+@code{next-buffer} goes to the buffer used less recently and, from the buried
 buffer, to the most recent.  Both go through the buffers whose name has no
 star at its ends only: a buffer with stars is reached by neither, buried or
 not.  The buffer shown does not change.  The buffer shown is read with
@@ -2962,9 +2961,9 @@ not.  The buffer shown does not change.  The buffer shown is read with
 
 A name that is no buffer gives @samp{buffer-bury: buffer "NAME" not found},
 where NAME is the name given.  A call without argument or with more than one
-is the error @samp{buffer-bury requires exactly 1 argument}; an argument that
-is not a string gives @samp{buffer-bury requires a string for argument at
-position 1}.  When no buffer is shown, as after
+is the error @samp{buffer-bury requires exactly 1 argument}; an argument
+that is neither a string nor nil gives @samp{buffer-bury requires a string
+for argument at position 1}.  When no buffer is shown, as after
 @code{buffer-create} under the name of the buffer shown, @code{nil} names no
 buffer: the error is @samp{buffer-bury: current buffer not in buffer map}.
 @example
@@ -5369,6 +5368,8 @@ name given.
 (major-mode-register "my-mode" '())
 (major-mode-description "my-mode")  ; => ""
 (major-mode-doc "my-mode" "Mode of ours")  ; => "Mode of ours"
+;; the description of text is put back, as a fresh editor holds it:
+(major-mode-doc "text" "Plain text")
 (major-mode-doc "no-such-mode" "Mine")  ; => error "major-mode-doc: mode 'no-such-mode' is not registered"
 (major-mode-doc "my-mode")  ; => error "major-mode-doc requires exactly 2 arguments"
 (major-mode-doc "my-mode" "Mine" 1)  ; => error "major-mode-doc requires exactly 2 arguments"
@@ -5539,6 +5540,7 @@ argument at position 2}.
 @example
 (magic-mode-add "^MINE " "text")  ; => "text"
 (let ((regexp "^MY ") (mode "text")) (magic-mode-add regexp mode))  ; => "text"
+;; in an editor that has just started, whose three rules are those of html and xml:
 (magic-mode-rules)  ; => (("^MINE " "text") ("^MY " "text") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
 (magic-mode-add "^MY " "text")
 (length (magic-mode-rules))  ; => 5
@@ -5669,6 +5671,8 @@ where NAME is the name given.
 (minor-mode-lighter "my-minor")  ; => " Mine"
 (minor-mode-register "my-minor" "Mine")
 (minor-mode-lighter "my-minor")  ; => "my-minor"
+;; the lighter of line-numbers is put back, as a fresh editor holds it:
+(minor-mode-set-lighter "line-numbers" "Ln")
 (minor-mode-set-lighter "no-such-mode" "X")  ; => error "minor-mode-set-lighter: no minor mode named 'no-such-mode'"
 (minor-mode-set-lighter)  ; => error "minor-mode-set-lighter requires exactly 2 arguments"
 (minor-mode-set-lighter "my-minor" "X" 1)  ; => error "minor-mode-set-lighter requires exactly 2 arguments"
