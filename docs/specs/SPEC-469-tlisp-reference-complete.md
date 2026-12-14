@@ -137,7 +137,8 @@ read whole against the code; graded at round 5, 8 of 10, the third 8 in a row; t
 on (2026-12-14, for this piece); FIXED after the coach of round 5, which was read whole against the code; graded at round 6, 8 of 10 by glm-5.4[1m] (codex answered its probe with its limit:
 the round ran from its start with the separate headless session, as the rule of 2026-12-10 says; two graders are
 not one scale); FIXED after the coach of round 6 (glm, by the same rule), which was read whole against the code; graded at round 7, 8 of 10 (codex, its probe answered); FIXED after the coach of
-round 7, which was read whole against the code.  Round 8 is next.
+round 7, which was read whole against the code; graded at round 8, 9 of 10 by glm-5.4[1m] (codex was at its limit): the bar.  The
+chain of the end follows.  The issue stays open: 135 names of list A remain, in three pieces.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -477,7 +478,32 @@ round 7, which was read whole against the code.  Round 8 is next.
     `:view` of `log-query`.
   - **The fence:** four mutations for the classes of round 7 (P76: `downcase &key locale` with a call; P77: a
     lambda of two parameters; P78: a nearer binding of a `let*`; P79: the two spellings of a tab), and
-    twenty-eight that depended on the logic changed (`GRADE/469/mutations-p2-fix120.log`).
+    twenty-eight that depended on the logic changed (`GRADE/469/mutations-p2-fix120.log`, `mutations-p2-fix121.log`
+    for P79 again, whose spelling was corrected: four backslashes in the manual reach the runtime as a backslash
+    and a `t`, one as a tab).
+- **Round 8 (2026-12-14, 19:35 to 19:45): 9 of 10 by glm-5.4[1m], on `33250e7e`: the bar.**  Codex answered its
+  probe with its limit, and the round ran from its start with the separate headless session, as the rule says.
+  **No finding to uphold: no HIGH, no MEDIUM, no LOW.**  M-12 to M-19 and M-23 met (M-15, M-16 and M-19 on what
+  it read: it names the slices it left, whose text is byte-identical to the head round 7 read whole); M-20 to
+  M-22 deferred to the chain of the end.  The six findings of round 7 CLOSED; the twelve of round 5 CLOSED; the
+  six of rounds 2 to 4 CLOSED; the ten of round 1 STILL CLOSED.  `GRADE/469/round-p2-8/grade.md` (132 lines).
+  One observation of the grader, not a finding, answered here: the three lines of the escaped dollar in
+  `replace-regexp-in-string` carry six backslashes in the manual where the probes carry five; the reader decodes
+  twice (`tokenizer.ts`, then `parser.ts`), so the two spellings give one string, and row 9 is green on the
+  manual's.
+- **The chain of the end (2026-12-14):** the evidence of `33250e7e` is under tag 66
+  (`GRADE/469/evidence-p2-66.launcher.log`: 79 of 79 and 32 of 32 mutations; 11 rows; 14 files; four
+  typechecks).  The committed `.info` of `33250e7e` is the build of its committed source, byte for byte
+  (`GRADE/469/info-build-130.log`, measured on the head itself).  The full unit suite once and the sweep once,
+  behind the gate: the full unit suite under tag 130 (`GRADE/469/chain-end-130.launcher.log`,
+  `full-unit-130.log`: 8193 pass, 1 todo, 16 fail, 8210 tests across 434 files; the sixteen are those of the landing
+  of piece 1, by name, and no other: `GRADE/469/fails-on-33250e7e.txt` against `fails-on-ca84ee5c.txt`); the chain
+  stopped before its sweep because the gate was closed (another tab's test, a load above 10), and the sweep ran
+  alone behind the gate under tag 131 (`GRADE/469/sweep-once-131.launcher.log`, `sweep-131.log`: 62 passed,
+  2 failed; the two are `eval-27` and `eval-47`, the two known on main, and the same two as at the landing of
+  piece 1).
+  The one read of M-20, M-21 and M-22: `GRADE/469/end/prompt-piece-2-33250e7e.txt`, its answer
+  `GRADE/469/end/piece-2-33250e7e.md`.  Main did not move: no rebase.
 
 ### What it is
 
