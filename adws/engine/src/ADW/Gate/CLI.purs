@@ -194,7 +194,7 @@ child c = case uncons c.command of
     endedAt <- nowMs
     -- The receipt is the result, whoever reads it: an owner or the next one.
     receiptText <- case c.usageFile of
-      Nothing -> pure (TaskReceipt.encodeReceipt { pid, exitCode: code, startedAt, endedAt, tokens: unknownTokens, cached: unknownTokens, credits: unknownCredits, costSource: "", model: "" })
+      Nothing -> pure (TaskReceipt.encodeReceipt { pid, exitCode: code, startedAt, endedAt, tokens: unknownTokens, cached: unknownTokens, credits: unknownCredits, costSource: "", model: "", stopped: "" })
       Just u -> do
         there <- pathExists u
         text <-
@@ -205,6 +205,8 @@ child c = case uncons c.command of
               { pid, exitCode: code, startedAt, endedAt
               , tokens: usageField false text, cached: usageField true text
               , credits: usageCredits text, costSource: usageText "costSource" text, model: usageText "model" text
+              -- why the usage is a lower bound, when the command says so (a job stopped at its limit of tokens in flight)
+              , stopped: usageText "stopped" text
               }
           )
     writeAtomic c.receipt receiptText

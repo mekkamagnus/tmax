@@ -17,6 +17,8 @@ module ADW.Job.Report
   ( Report
   , Events
   , Change(..)
+  , Usage
+  , sameSeeing
   , blank
   , observe
   , End
@@ -33,7 +35,8 @@ import Prelude
 import Data.Argonaut.Core (Json, toObject, toArray)
 import Data.Array (all, elem, filter, foldl, length, mapMaybe)
 import Data.Either (Either(..), note)
-import Data.Int (toNumber)
+import Data.Int (floor, toNumber)
+import Data.Number (log)
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Traversable (traverse)
 import Data.String.Common (split)
@@ -69,15 +72,29 @@ type Report =
   , provider :: { pid :: Int, state :: String, exitCode :: Int, signal :: String, startedAt :: Number, exitedAt :: Number }
   , deadlineAt :: Number -- below 0: none
   , endedByDeadline :: Boolean
+  , stoppedBy :: String -- "" while nothing ended the command; "token-limit" once its limit of tokens did
   , output :: { bytes :: Int, errorBytes :: Int, firstAt :: Number }
   , events :: Maybe Events -- Nothing: the provider reports no events while it runs
+  , usage :: Maybe Usage -- Nothing: the provider is not metered while it runs
+  }
+
+-- What the provider reported of its usage while it runs (RFC-056, the limit of tokens in
+-- flight). TOKENS is a LOWER BOUND: what was counted of the messages that came whole; a
+-- turn in flight, and a message whose usage could not be read, are not in it.
+type Usage =
+  { tokens :: Int
+  , messages :: Int -- the messages whose usage was counted
+  , unmetered :: Int -- the messages whose usage could not be read
+  , limit :: Int -- the limit that ends the job; 0: metered and never stopped for its tokens
   }
 
 -- What changed between two looks, for whoever reports the job as it goes.
 data Change
   = FirstOutput Number -- the provider wrote its first byte, at
   | NewKind String Int -- the first event of a kind; how many events so far
-  | ProviderOver Int Boolean Number -- the provider ended: its exit code, whether the deadline ended it, when
+  | ProviderOver Int Boolean Number -- the provider ended: its exit code, whether its deadline ended it, when
+  | UsageAt Int Int -- the usage the provider reported reached a mark: its tokens so far (a lower bound), its limit
+  | StoppedAtLimit Int -- the provider was told to end: it passed its limit of tokens (its tokens so far)
 
 derive instance eqChange :: Eq Change
 
@@ -85,10 +102,13 @@ instance showChange :: Show Change where
   show (FirstOutput at) = "(FirstOutput " <> show at <> ")"
   show (NewKind kind n) = "(NewKind " <> show kind <> " " <> show n <> ")"
   show (ProviderOver code byDeadline at) = "(ProviderOver " <> show code <> " " <> show byDeadline <> " " <> show at <> ")"
+  show (UsageAt tokens limit) = "(UsageAt " <> show tokens <> " " <> show limit <> ")"
+  show (StoppedAtLimit tokens) = "(StoppedAtLimit " <> show tokens <> ")"
 
 -- The report as it stands before the first look. EVENTS says the provider reports events
 -- while it runs.
-blank :: { stage :: String, role :: String, model :: String, worktree :: String, stagePid :: Int, startedAt :: Number, deadlineMs :: Int, events :: Boolean } -> Report
+-- LIMITTOKENS is below 0 when the provider is not metered while it runs.
+blank :: { stage :: String, role :: String, model :: String, worktree :: String, stagePid :: Int, startedAt :: Number, deadlineMs :: Int, events :: Boolean, limitTokens :: Int } -> Report
 blank a =
   { v: 1
   , stage: a.stage
@@ -102,10 +122,15 @@ blank a =
   , provider: { pid: 0, state: "running", exitCode: -1, signal: "", startedAt: -1.0, exitedAt: -1.0 }
   , deadlineAt: if a.deadlineMs > 0 then a.startedAt + toNumber a.deadlineMs else -1.0
   , endedByDeadline: false
+  , stoppedBy: ""
   , output: { bytes: 0, errorBytes: 0, firstAt: -1.0 }
   , events:
       if a.events then
         Just { count: 0, byKind: [], firstAt: -1.0, lastAt: -1.0, lastKind: "", rejected: 0 }
+      else Nothing
+  , usage:
+      if a.limitTokens >= 0 then
+        Just { tokens: 0, messages: 0, unmetered: 0, limit: a.limitTokens }
       else Nothing
   }
 
@@ -126,7 +151,31 @@ observe r o =
       , provider = provider'
       , output = { bytes: o.outBytes, errorBytes: o.errBytes, firstAt: firstOut }
       , events = map (\e -> foldl (countAt o.at) e (map eventOf o.lines)) r.events
+      , stoppedBy = o.stoppedBy
+      -- the tokens said never go down: a message is counted once
+      , usage = map (\u -> u { tokens = max u.tokens o.tokens, messages = o.messages, unmetered = o.unmetered }) r.usage
       }
+
+-- Whether two reports say the same thing but for the moment of their look: the provider, its
+-- output, its events, its usage in flight and what ended the command.
+sameSeeing :: Report -> Report -> Boolean
+sameSeeing a b =
+  a.provider.pid == b.provider.pid && a.provider.state == b.provider.state && a.provider.exitCode == b.provider.exitCode
+    && a.provider.signal == b.provider.signal && a.provider.startedAt == b.provider.startedAt && a.provider.exitedAt == b.provider.exitedAt
+    && a.output.bytes == b.output.bytes && a.output.errorBytes == b.output.errorBytes && a.output.firstAt == b.output.firstAt
+    && a.stoppedBy == b.stoppedBy
+    && all identity
+      ( case a.events, b.events of
+          Nothing, Nothing -> [ true ]
+          Just x, Just y -> [ x.count == y.count, x.rejected == y.rejected, all (\k -> any (\l -> l.kind == k.kind && l.n == k.n) y.byKind) x.byKind ]
+          _, _ -> [ false ]
+      )
+    && all identity
+      ( case a.usage, b.usage of
+          Nothing, Nothing -> [ true ]
+          Just x, Just y -> [ x.tokens == y.tokens, x.messages == y.messages, x.unmetered == y.unmetered, x.limit == y.limit ]
+          _, _ -> [ false ]
+      )
 
 -- How a provider ended, as the host gives it at the last look.
 type End =
@@ -135,6 +184,7 @@ type End =
   , exitCode :: Int
   , signal :: String
   , byDeadline :: Boolean
+  , stoppedBy :: String -- "" | token-limit
   }
 
 -- The report as it stands (the last look is already in it) once the provider is over, or
@@ -144,6 +194,7 @@ over r e =
   r
     { state = "over"
     , endedByDeadline = e.byDeadline
+    , stoppedBy = e.stoppedBy
     , provider =
         r.provider
           { pid = e.pid
@@ -216,7 +267,23 @@ changes before now =
           Just e, Just b -> mapMaybe (\k -> if any (\x -> x.kind == k.kind) b.byKind then Nothing else Just (NewKind k.kind e.count)) e.byKind
           _, _ -> []
       )
+    -- The usage said as it grows: at its first message, then at each tenth of the limit (with
+    -- no limit: at each doubling of what was said).
+    <> ( case now.usage, before.usage of
+          Just n, Just b
+            | b.tokens == 0 && n.tokens > 0 -> [ UsageAt n.tokens n.limit ]
+            | n.tokens > b.tokens && markOf n.tokens n.limit > markOf b.tokens b.limit -> [ UsageAt n.tokens n.limit ]
+            | otherwise -> []
+          _, _ -> []
+      )
+    <> (if now.stoppedBy == "token-limit" && before.stoppedBy /= "token-limit" then [ StoppedAtLimit (fromMaybe 0 (map (_.tokens) now.usage)) ] else [])
     <> (if before.provider.state == "running" && now.provider.state /= "running" then [ ProviderOver now.provider.exitCode now.endedByDeadline now.provider.exitedAt ] else [])
+
+-- The mark a usage has reached: each tenth of the limit; with no limit (0), each doubling.
+markOf :: Int -> Int -> Int
+markOf tokens limit
+  | limit <= 0 = if tokens <= 0 then 0 else floor (log (toNumber (max 1 tokens)) / log 2.0)
+  | otherwise = min 10 ((max 0 tokens * 10 + limit - 1) / limit)
 
 -- -- -- the file
 
@@ -255,11 +322,22 @@ encodeReport r =
           }
         , { k: "deadlineAt", v: jNum r.deadlineAt }
         , { k: "endedByDeadline", v: jBool r.endedByDeadline }
+        , { k: "stoppedBy", v: jStr r.stoppedBy }
         , { k: "output", v: enc [ { k: "bytes", v: jInt r.output.bytes }, { k: "errorBytes", v: jInt r.output.errorBytes }, { k: "firstAt", v: jNum r.output.firstAt } ] }
         , { k: "events", v: fromMaybe jNull (map encodeEvents r.events) }
-        , { k: "privacy", v: jStr "pids, times, sizes and the KINDS of the events of the provider: no prompt, no answer, no text of its output" }
+        , { k: "usage", v: fromMaybe jNull (map encodeUsage r.usage) }
+        , { k: "privacy", v: jStr "pids, times, sizes and the KINDS of the events of the provider, and the COUNTS of its usage: no prompt, no answer, no text of its output" }
         ]
     )
+
+encodeUsage :: Usage -> Json
+encodeUsage u =
+  enc
+    [ { k: "tokens", v: jInt u.tokens }
+    , { k: "messages", v: jInt u.messages }
+    , { k: "unmetered", v: jInt u.unmetered }
+    , { k: "limit", v: jInt u.limit }
+    ]
 
 -- The report as written. Refused when it is not one.
 decodeReport :: String -> Either String Report
@@ -299,12 +377,27 @@ decodeReport text = do
       lastKind <- decStr "lastKind" e
       rejected <- decInt "rejected" e
       pure (Just { count: count', byKind, firstAt: firstAt', lastAt, lastKind, rejected })
+  -- A report of before the limit of tokens in flight has no `usage` and no `stoppedBy`.
+  usage <- case lookup "usage" o >>= toObject of
+    Nothing -> Right Nothing
+    Just u -> do
+      tokens <- decInt "tokens" u
+      messages <- decInt "messages" u
+      unmetered <- decInt "unmetered" u
+      limit <- decInt "limit" u
+      pure (Just { tokens, messages, unmetered, limit })
+  let
+    stoppedBy = case decStr "stoppedBy" o of
+      Right s -> s
+      Left _ -> ""
   pure
     { v, stage, role, model, worktree, stagePid, startedAt, at, state
     , provider: { pid, state: pstate, exitCode, signal, startedAt: pStarted, exitedAt: pExited }
     , deadlineAt, endedByDeadline
+    , stoppedBy
     , output: { bytes, errorBytes, firstAt }
     , events
+    , usage
     }
   where
   kindOf j = do

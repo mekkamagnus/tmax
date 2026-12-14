@@ -135,8 +135,9 @@ describe("RFC-056: the status of a flow while the job of its step is open", () =
 
     test("the job that passes the allowance of tokens is said so as it settles — with what is over — and the status says OVER; the reservation of the attempt is kept in the JSON of the status of the task", async () => {
       const b = box();
-      // an allowance of 600 tokens: the 650 the stand-in reports pass it
-      const r = await runFlow(b, ["--tokens", "600", "--estimate-tokens", "100"]);
+      // An allowance of 600 tokens: the 650 the stand-in reports pass it — at its END: with `--no-token-limit` its
+      // usage is known then only. (Held in flight, the job is stopped at 600: `adw-inflight-limit.test.ts`.)
+      const r = await runFlow(b, ["--tokens", "600", "--estimate-tokens", "100", "--no-token-limit"]);
       expect(r.code).toBe(0); // the recipe has one step: the flow ends; the task is at its limit for what would come
       const settled = r.out.split("\n").find((l) => l.startsWith("research.1 ended with exit code"))!;
       expect(settled).toContain("; it passed its reservation of 100 tokens by 550 (6.5 times it)");

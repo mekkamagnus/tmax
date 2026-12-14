@@ -68,6 +68,12 @@ type Observation =
   , outBytes :: Int
   , errBytes :: Int
   , lines :: Array String -- what its standard output gained since the tick before (none when it is not an event stream)
+  , tokens :: Int -- what the provider reported of its usage while it runs: a lower bound (0 when it is not metered)
+  , outputTokens :: Int -- the output tokens among them
+  , cacheRead :: Int -- the cached tokens among them (read from the cache)
+  , messages :: Int -- the messages of the provider whose usage was counted
+  , unmetered :: Int -- the messages of the provider whose usage could not be read
+  , stoppedBy :: String -- "" while nothing ended the command; "token-limit" once its limit of tokens did
   }
 
 -- Runs a command to its end without waiting on it blocked: its input is given, its
@@ -75,9 +81,12 @@ type Observation =
 -- (in milliseconds; 0 for none) ends it, and the exit codes are 124 (the deadline), 127
 -- (not found), 126 (could not start otherwise) and 129 (a signal). While it runs
 -- `observe` is called at every tick with what the host sees, and `done` once with the exit
--- code. EVENTS says the standard output is a stream of events, one a line.
+-- code. EVENTS says the standard output is a stream of events, one a line. LIMITTOKENS
+-- (0: none) meters the provider while it runs and ends it at its limit with the exit code
+-- 125: of each line of the type `assistant` the id of its message and the counts of its
+-- usage are kept, nothing else (ADW.Host.js says how).
 foreign import runObserved
-  :: String -> String -> String -> String -> Array String -> String -> Int -> Boolean -> Int
+  :: String -> String -> String -> String -> Array String -> String -> Int -> Boolean -> Int -> Int
   -> (Observation -> Effect Unit) -> (Int -> Effect Unit) -> Effect Unit
 
 -- Asks a server of JSON-RPC on its input and output: `hello` at once, `rest` after the

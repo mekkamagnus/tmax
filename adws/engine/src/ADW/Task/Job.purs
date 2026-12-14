@@ -3,6 +3,7 @@
 --
 --   task job --id <id> --request <id> --route codex-first|glm-auto --role build|review
 --            --prompt <file> --out <new folder> --cwd <folder>  (and the five flags of a delegation)
+--            [--max-tokens <n>]
 --
 -- The order never changes:
 --   1. a request the ledger KNOWS is never selected again: its job and its budget are
@@ -17,6 +18,21 @@
 -- A role the job does not support, or a quota that cannot be read, refuses the job under
 -- NO provider: it fails closed. In the shadow of a new job the route is decided (a
 -- codex-first shadow reads the quota), and nothing is written and nothing is started.
+--
+-- The limit of tokens IN FLIGHT (RFC-056, 2026-12-14): a job of GLM is asked for the usage
+-- it reports while it runs and is ended when that usage reaches a limit. The limit is
+-- what the job may use: the tokens that remain of the allowance of the task (its reported
+-- usage takes the place of its estimate when it settles), or --max-tokens when that is
+-- smaller (0: not given). --no-token-limit asks for NO limit in flight and no stream: the
+-- CLI is asked for its one answer, as before (the job controls tell it so to this module:
+-- --max-tokens below 0). A task with no allowance of tokens gives no limit unless
+-- --max-tokens is given. A job ended at its limit settles with the usage reported up to
+-- then (a lower bound): nothing more is launched in the task when no allowance is left —
+-- the gate holds the next request (`limit-tokens`), as it always did. The usage is a
+-- saying of the provider: the turn in flight is not in it when the job is stopped, so the
+-- limit is not a hard cap (a job can pass it by the tokens of one turn). A job of Codex is
+-- not metered while it runs: its stream was not read as one that reports a usage that can
+-- be trusted; it is bounded by its deadline, and what it reports at its end is charged.
 module ADW.Task.Job
   ( Args
   , job
@@ -26,7 +42,7 @@ import Prelude
 
 import Data.Array ((:), concat, elem, filter, nub)
 import Data.Either (Either(..), either)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Data.String.Common (joinWith, split)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
@@ -37,8 +53,8 @@ import Node.Process (setExitCode)
 import ADW.Document (documentsIn, stampFile)
 import ADW.Host (askServer, listTracked, listUntracked, nowMs)
 import ADW.Route (Role(..), Route(..), Selection, choose, hello, replyIds, rest, roleOf, routeOf, sandboxOf)
-import ADW.Task.Decide (Request)
-import ADW.Task.Ledger (findAttempt)
+import ADW.Task.Decide (Request, used)
+import ADW.Task.Ledger (findAttempt, unknownTokens)
 import ADW.Task.Run (Ctx, dispatch, readLedger, refused, takeAttempt)
 import ADW.Workspace (readRelationships, recordArtifact, releaseAttemptIn)
 
@@ -54,6 +70,7 @@ type Args =
   , codex :: String -- the executable that is Codex (`codex`, or one file: the tests)
   , glm :: String -- the executable that is the Claude CLI for GLM (`claude`, or one file)
   , stamp :: Boolean -- stamp the RFC, ADR, spec, BUG and CHORE documents the job made (not with --no-stamp)
+  , maxTokens :: Int -- the limit of tokens in flight at the most; 0: the tokens that remain of the allowance of the task; below 0: none (--no-token-limit)
   }
 
 -- The arguments are checked before anything is read or written.
@@ -138,9 +155,22 @@ jobOf ctx request a shadow after = case check a of
             , note = selection.why
             }
 
+      -- What the job may use, in tokens, while it runs (said before the reservation: the
+      -- estimate of the request is not yet among what is used).
+      limit <- inFlightLimit ctx a.maxTokens
+      let
+        limitSaid = case limit, selection.provider of
+          Just l, "glm" ->
+            "the job is bounded in flight: it ends when its provider reports " <> show l.n <> " tokens ("
+              <> (if l.fromFlag then "--max-tokens" else "the tokens that remain of the allowance of the task")
+              <> ") — a saying of the provider: the turn in flight is not in it"
+          _, "glm" ->
+            if a.maxTokens < 0 then "no limit of tokens in flight: none was asked (--max-tokens below 0); the provider answers once, at its end"
+            else "no limit of tokens in flight: the task has no allowance of tokens, and --max-tokens is 0"
+          _, _ -> "no limit of tokens in flight for codex: its usage is known at its end only (the job is bounded by its deadline), and what it reports then is charged"
       if shadow then do
-        out <- dispatch ctx r true (stageCommand ctx a ok.role selection)
-        finish out { said = selection.why : out.said }
+        out <- dispatch ctx r true (stageCommand ctx a ok.role selection limit)
+        finish out { said = [ selection.why, limitSaid ] <> out.said }
       else do
         -- The attempt of the stage is taken before the reservation (the job keeps its
         -- private folder under it when no folder is given), and is given back when nothing
@@ -165,7 +195,7 @@ jobOf ctx request a shadow after = case check a of
               beforeE <-
                 if ctx.run /= "" && a.stamp && ok.role == Build then documentsNow a.cwd
                 else pure (Right [])
-              out <- dispatch ctx r' false (stageCommand ctx a { out = folder } ok.role selection)
+              out <- dispatch ctx r' false (stageCommand ctx a { out = folder } ok.role selection limit)
               _ <-
                 if out.launches == 0 then case dir of
                   Just d -> releaseAttemptIn ctx.stages r'.stage d
@@ -174,14 +204,40 @@ jobOf ctx request a shadow after = case check a of
               marked <-
                 if out.launches == 1 && out.code == 0 && ctx.run /= "" && a.stamp && ok.role == Build then stampMade ctx a.cwd beforeE
                 else pure []
-              finish out { said = selection.why : out.said <> marked }
+              finish out { said = [ selection.why, limitSaid ] <> out.said <> marked }
 
--- The command of the request: the stage of the provider selected, with the model reserved.
-stageCommand :: Ctx -> Args -> Role -> Selection -> Array String
-stageCommand ctx a role selection =
+-- The limit of tokens in flight of a new job, and whether it comes from --max-tokens:
+-- nothing for a task without an allowance of tokens (unless --max-tokens is given);
+-- otherwise the smaller of --max-tokens (0: not given) and the tokens that remain of the
+-- allowance. Nothing remains: the limit is 1 — the job is not launched at all, the gate
+-- holds it (`limit-tokens`), and the limit is said only in the shadow.
+inFlightLimit :: Ctx -> Int -> Effect (Maybe { n :: Int, fromFlag :: Boolean })
+inFlightLimit ctx given
+  | given < 0 = pure Nothing
+  | otherwise = do
+  tE <- readLedger ctx
+  pure
+    ( case tE of
+        Left _ -> byFlag
+        Right t ->
+          let
+            remaining = t.tokens - (used t).tokens
+          in
+            if t.tokens == unknownTokens then byFlag
+            else if t.tokens <= 0 then Nothing
+            else if given > 0 then Just { n: min given (max 1 remaining), fromFlag: true }
+            else Just { n: max 1 remaining, fromFlag: false }
+    )
+  where
+  byFlag = if given > 0 then Just { n: given, fromFlag: true } else Nothing
+
+-- The command of the request: the stage of the provider selected, with the model reserved
+-- and, for GLM, its limit of tokens in flight (LIMIT nothing: none).
+stageCommand :: Ctx -> Args -> Role -> Selection -> Maybe { n :: Int, fromFlag :: Boolean } -> Array String
+stageCommand ctx a role selection limit =
   [ ctx.exec, ctx.script, selection.provider, "--prompt", a.prompt, "--out", a.out, "--cwd", a.cwd, "--model", selection.model ]
     <> [ "--deadline-ms", show a.deadlineMs ]
-    <> (if selection.provider == "glm" then [ "--provider", a.glm ] <> (if role == Review then [ "--review" ] else []) else [ "--sandbox", sandboxOf role, "--provider", a.codex ])
+    <> (if selection.provider == "glm" then [ "--provider", a.glm ] <> (if role == Review then [ "--review" ] else []) <> maybe [] (\l -> [ "--max-tokens", show l.n ]) limit else [ "--sandbox", sandboxOf role, "--provider", a.codex ])
 
 roleName :: Role -> String
 roleName Build = "build"

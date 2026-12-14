@@ -139,7 +139,9 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
     expect(cmd(["flow", "preview", "--recipe", "bugfix", "--check-verify", "true"]).err).toContain("no --input");
   });
 
-  test("a run goes from its start to its end in a worktree of its own; the source is as it was; every step is a reservation with a receipt", () => {
+  // Two whole runs, six jobs of a model: each writes the lines of its stream 60 ms apart, and under a load
+  // the five seconds of Bun are not enough (2026-12-14: 5009 ms once, under a load of 25).
+  test("a run goes from its start to its end in a worktree of its own; the source is as it was; every step is a reservation with a receipt", 120000, () => {
     const s = source();
     const before = { head: git(s.src, ["rev-parse", "HEAD"]), status: git(s.src, ["status", "--porcelain"]), commits: git(s.src, ["rev-list", "--all"]) };
     const { box: b, r } = startWith(s, INPUT);

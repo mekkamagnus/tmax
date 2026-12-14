@@ -85,6 +85,10 @@ function box(): Box {
 
 const GLM = ["--route", "glm-auto", "--glm", FAKE_CLAUDE];
 const CODEX = ["--route", "codex-first", "--codex", FAKE_CODEX];
+/** The ONE answer at the end (print mode): with `--no-token-limit` the CLI of GLM is asked for its one object, as before.
+ *  The default, when the task has an allowance of tokens, is the stream with a limit of tokens in flight: the last test of
+ *  GLM here and `test/unit/adw-inflight-limit.test.ts`. */
+const PRINT = ["--no-token-limit"];
 const ids = (b: Box): string[] => [b.ws, b.run];
 const ENV = { FAKE_CLAUDE_SCENARIO: "slow", FAKE_CLAUDE_REPORTS: "glm-5.4", FAKE_CLAUDE_SLOW_MS: "600", FAKE_CODEX_QUOTA: "ok", FAKE_CODEX_SLOW_MS: "500" };
 /** A run of `bugfix` in the box: three jobs of a model and one check. */
@@ -121,7 +125,7 @@ function noSecret(b: Box, r: Run, what: string): void {
 describe("adw live: the reporting of a job of a model while its provider runs", () => {
   test("a job of GLM: its start is said while the provider runs, then its first output and its end; the standard output is as it was; the report and the journal hold no text", () => {
     const b = box();
-    const r = started(b, GLM);
+    const r = started(b, GLM, PRINT);
     expect([r.code, r.out]).toEqual([0, expect.stringContaining("is DONE: 4 of 4 steps")]);
     // The standard output: the protocol of before, line for line, in its order, and not one line of the report.
     expect(r.out).not.toContain("live:");
@@ -135,7 +139,7 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
       const lines = liveLines(r, request);
       expect([3, 4].includes(lines.length)).toBe(true); // the start, the first output when a look saw it apart, the end
       const role = request === "fix.1" ? "build" : "review";
-      expect(lines[0]).toMatch(new RegExp("^live: `" + request + "` \\d\\d:\\d\\d:\\d\\d: the provider is pid \\d+ \\(glm, glm-5\\.4; role " + role + "\\), started \\d\\d:\\d\\d:\\d\\d in " + b.real + "\\.adw-aaaaaaaa; its deadline is \\d\\d:\\d\\d:\\d\\d \\(20 min after the stage began it\\) — a living pid says nothing of its progress; the provider reports no events while it runs \\(one answer at its end\\)$"));
+      expect(lines[0]).toMatch(new RegExp("^live: `" + request + "` \\d\\d:\\d\\d:\\d\\d: the provider is pid \\d+ \\(glm, glm-5\\.4; role " + role + "\\), started \\d\\d:\\d\\d:\\d\\d in " + b.real + "\\.adw-aaaaaaaa; its deadline is \\d\\d:\\d\\d:\\d\\d \\(20 min after the stage began it\\) — a living pid says nothing of its progress; the provider reports no events and no usage while it runs \\(one answer at its end\\)$"));
       expect(lines[1]).toMatch(new RegExp("^live: `" + request + "` \\d\\d:\\d\\d:\\d\\d: the provider wrote its first output, " + DUR + " after its start$"));
       if (lines.length === 4) expect(lines[2]).toMatch(new RegExp("^live: `" + request + "` \\d\\d:\\d\\d:\\d\\d: the provider wrote its first output, " + DUR + " after its start$"));
       expect(lines.at(-1)).toMatch(new RegExp("^live: `" + request + "` \\d\\d:\\d\\d:\\d\\d: the provider ended with exit code 0 after " + DUR + "$"));
@@ -155,7 +159,8 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     const j = journal(b);
     expect(j.map((e) => e.request + " " + e.event)).toEqual(["research.1 started", "research.1 first-output", "research.1 over", "fix.1 started", "fix.1 first-output", "fix.1 over", "review.1 started", "review.1 first-output", "review.1 over"]);
     expect(Object.keys(j[0]!).sort()).toEqual(["at", "deadlineAt", "event", "events", "model", "providerPid", "providerStartedAt", "request", "role", "stage", "stagePid", "worktree"]);
-    expect(Object.keys(j[2]!).sort()).toEqual(["at", "byDeadline", "bytes", "event", "exitCode", "firstOutputAt", "request", "signal"]);
+    expect(Object.keys(j[2]!).sort()).toEqual(["at", "byDeadline", "bytes", "event", "exitCode", "firstOutputAt", "request", "signal", "stoppedBy"]);
+    expect([j[2]!.stoppedBy, j[2]!.byDeadline]).toEqual(["", false]); // it ended by itself: neither its deadline nor a limit of tokens ended it
     noSecret(b, r, "a job of GLM");
     // Over: the status says so, and knows nothing open.
     const done = JSON.parse(status(b, ["--json"]).out);
@@ -167,7 +172,7 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
   test("the status while the provider runs: the role, the model, the worktree, the pid of the provider, its age and its deadline; after the end, the exit code", async () => {
     const b = box();
     const flow = Bun.spawn({
-      cmd: ["bun", BUNDLE, "flow", "start", "--repo", b.src, "--agents-dir", b.agents, "--recipe", "research", "--input", "the count is one short", "--calls", "3", "--time-ms", "7200000", "--tokens", "100000", "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--by", "coordinator", ...GLM],
+      cmd: ["bun", BUNDLE, "flow", "start", "--repo", b.src, "--agents-dir", b.agents, "--recipe", "research", "--input", "the count is one short", "--calls", "3", "--time-ms", "7200000", "--tokens", "100000", "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--by", "coordinator", ...GLM, ...PRINT],
       cwd: ROOT,
       stdout: "pipe",
       stderr: "pipe",
@@ -209,7 +214,7 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     expect([r.code, r.out]).toEqual([0, expect.stringContaining("is DONE: 4 of 4 steps")]);
     const lines = liveLines(r, "research.1");
     expect([7, 8].includes(lines.length)).toBe(true); // the start, five kinds, the end, and the first output when a look saw it apart
-    expect(lines[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(codex, gpt-fake; role review\), started \d\d:\d\d:\d\d in .*; its deadline is \d\d:\d\d:\d\d \(2 min after the stage began it\) — a living pid says nothing of its progress$/);
+    expect(lines[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(codex, gpt-fake; role review\), started \d\d:\d\d:\d\d in .*; its deadline is \d\d:\d\d:\d\d \(2 min after the stage began it\) — a living pid says nothing of its progress; its usage is known at its end only \(the provider reports none while it runs\)$/);
     // Each kind is named once, in the order it first came; the count never goes back.
     const kinds = lines.slice(1, -1).filter((l) => l.includes("first event of the kind"));
     expect(kinds.map(kindOf)).toEqual(["thread.started", "turn.started", "item.completed:command_execution", "item.completed:agent_message", "turn.completed"]);
@@ -243,13 +248,59 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     noSecret(b, r, "twenty kinds");
   }, 60_000);
 
+  test("with an allowance of tokens a job of GLM runs in the STREAM by default: its start says how it is bounded, its usage is said as the provider reports it (a lower bound: in the lines, the status and the journal), and its end is as before", async () => {
+    const b = box();
+    // The stand-in writes the messages of its stream 60 ms apart (two carry a usage: 360 and 290 tokens), then its answer after 2.5 s.
+    const flow = Bun.spawn({
+      cmd: ["bun", BUNDLE, "flow", "start", "--repo", b.src, "--agents-dir", b.agents, "--recipe", "research", "--input", "the count is one short", "--calls", "3", "--time-ms", "7200000", "--tokens", "100000", "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--by", "coordinator", ...GLM],
+      cwd: ROOT, stdout: "pipe", stderr: "pipe",
+      env: { ...process.env, ...GIT, ADW_TEST_HOOKS: "1", ADW_TEST_IDS: ids(b).join(","), ADW_LIVE_STILL_MS: "300", FAKE_CLAUDE_SCENARIO: "slow", FAKE_CLAUDE_REPORTS: "glm-5.4", FAKE_CLAUDE_SLOW_MS: "2500" },
+    });
+    // The report appears when the stage starts its provider; the messages come in the first 200 ms, the answer not before 2.5 s.
+    let tries = 0;
+    while (!existsSync(reportFile(b)) && tries < 400 && flow.exitCode === null) { await Bun.sleep(25); tries++; }
+    await Bun.sleep(900);
+    const seen = status(b);
+    const asJson = JSON.parse(status(b, ["--json"]).out);
+    const flowOut = (await new Response(flow.stderr).text()) + (await new Response(flow.stdout).text());
+    expect(await flow.exited).toBe(0);
+
+    // The start: what was asked of the provider — the stream, and the limit (what remains of the allowance: 100000 tokens)
+    const lines = liveLines({ ...seen, err: flowOut }, "research.1");
+    expect(lines[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(glm, glm-5\.4; role review\), started \d\d:\d\d:\d\d in .*\.adw-aaaaaaaa; its deadline is \d\d:\d\d:\d\d \(20 min after the stage began it\) — a living pid says nothing of its progress; its usage is counted as the provider reports it \(a lower bound\), and the job ends at 100000 tokens$/);
+    // The usage, as it comes: said when it is first seen (a line and a record), never as more than what came whole
+    const said = lines.filter((l) => l.includes(": the provider reports at least "));
+    expect(said.length).toBeGreaterThanOrEqual(1);
+    expect(said[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider reports at least (360|650) tokens so far \(0 % of its limit of 100000\) — what came whole is counted; the turn in flight is not$/);
+    const j = journal(b).filter((e) => e.request === "research.1");
+    const usage = j.filter((e) => e.event === "usage");
+    expect(usage.length).toBe(said.length);
+    expect(usage.map((e) => e.tokensSoFar).every((n) => n === 360 || n === 650)).toBe(true);
+    expect(usage.every((e) => e.limit === 100000)).toBe(true);
+    expect(usage.map((e) => e.tokensSoFar)).toEqual([...usage.map((e) => e.tokensSoFar)].sort((x, y) => x - y)); // never back
+    expect(j[0]!.event).toBe("started");
+    // The status while the provider runs: the same count, as a lower bound, and what it is of its limit
+    expect(seen.out).toContain("  it reports at least 650 tokens so far (0 % of its limit of 100000) — what came whole is counted; the turn in flight is not");
+    expect(asJson.live).toMatchObject({ request: "research.1", state: "running", stoppedBy: "", usage: { tokensSoFar: 650, messages: 2, unmetered: 0, limit: 100000 } });
+    // While nothing changes: the state again (the hook of a test makes the minute short), with the usage said again
+    for (const line of lines.filter((l) => l.includes(": the provider is still running, "))) {
+      expect(line).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is still running, (under 1 s|[0-9]+ s) after its start; it has written \d+ bytes so far and \d+ event\(s\); it reports at least 650 tokens so far \(0 % of its limit\) — a living pid says nothing of its progress; its deadline is \d\d:\d\d:\d\d \(in (19|1[45]) min( \d+ s)?\)$/);
+    }
+    // The end: as before — the exit code in the line and in the status; the record says what ended it (neither of the two)
+    expect(lines.at(-1)).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider ended with exit code 0 after [0-9]+ s$/);
+    expect(j.at(-1)).toMatchObject({ event: "over", exitCode: 0, byDeadline: false, stoppedBy: "" });
+    expect(status(b).out).toContain("1. research  ok  research.1  exit 0");
+    expect(flowOut).toContain("it reported 650 tokens"); // the usage of the answer: the one of before
+    noSecret(b, { ...seen, err: seen.err + flowOut }, "the stream by default");
+  }, 60_000);
+
   test("the deadline ends a provider: said so, in the line, in the report, in the record; the exit code is the one of before", () => {
     const b = box();
     // The stand-in writes a warning after 600 ms and answers after 1200: the deadline ends it between.
-    const r = started(b, GLM, ["--deadline-ms", "700"]);
+    const r = started(b, GLM, [...PRINT, "--deadline-ms", "700"]);
     expect([r.code, r.out]).toEqual([1, expect.stringContaining("BLOCKED at step 1 of 4: `research` failed (exit code 124)")]);
     const lines = liveLines(r, "research.1");
-    expect(lines[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(glm, glm-5\.4; role review\), started \d\d:\d\d:\d\d in .*; its deadline is \d\d:\d\d:\d\d \(under 1 s after the stage began it\) — a living pid says nothing of its progress; the provider reports no events while it runs \(one answer at its end\)$/);
+    expect(lines[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(glm, glm-5\.4; role review\), started \d\d:\d\d:\d\d in .*; its deadline is \d\d:\d\d:\d\d \(under 1 s after the stage began it\) — a living pid says nothing of its progress; the provider reports no events and no usage while it runs \(one answer at its end\)$/);
     expect(lines.at(-1)).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider ended with exit code 124 after under 1 s — its deadline ended it \(SIGTERM\)$/);
     const rep = report(b);
     expect([rep.state, rep.endedByDeadline, rep.provider.state, rep.provider.exitCode, rep.provider.signal, rep.deadlineAt - rep.startedAt]).toEqual(["over", true, "exited", 124, "SIGTERM", 700]);
@@ -321,7 +372,7 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
   test("a job that runs long and writes nothing is not left in silence: each minute its state is said again — still running, how long, how much written; a state, never a proof of progress", () => {
     const b = box();
     // The hook of a test makes the minute short (ADW_LIVE_STILL_MS); the stand-in takes 1.5 s and writes at its end.
-    const r = started(b, GLM, [], { ADW_LIVE_STILL_MS: "300", FAKE_CLAUDE_SLOW_MS: "1500" });
+    const r = started(b, GLM, PRINT, { ADW_LIVE_STILL_MS: "300", FAKE_CLAUDE_SLOW_MS: "1500" });
     expect(r.code).toBe(0);
     const still = liveLines(r, "research.1").filter((l) => l.includes(": the provider is still running, "));
     expect(still.length).toBeGreaterThanOrEqual(2); // said again while nothing changes
@@ -341,7 +392,7 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
 
   test("by default nothing is said again inside a minute: a short job says its start and its end only", () => {
     const b = box();
-    const r = started(b, GLM, [], { FAKE_CLAUDE_SLOW_MS: "2500" }); // ADW_TEST_HOOKS is set by the ids of the run, ADW_LIVE_STILL_MS is not
+    const r = started(b, GLM, PRINT, { FAKE_CLAUDE_SLOW_MS: "2500" }); // ADW_TEST_HOOKS is set by the ids of the run, ADW_LIVE_STILL_MS is not
     expect(r.code).toBe(0);
     expect(liveLines(r, "research.1").some((l) => l.includes("is still running"))).toBe(false);
     expect(journal(b).some((e) => e.event === "still")).toBe(false);

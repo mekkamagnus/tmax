@@ -90,6 +90,7 @@ type Receipt =
   , credits :: Number
   , costSource :: String -- who says what the credits are: a receipt, a report, nobody ("")
   , model :: String -- the model the usage names; empty when it names none
+  , stopped :: String -- why its usage is a lower bound: "token-limit" (the job was stopped at its limit of tokens in flight); "" when it is a whole one
   }
 
 -- The files of a task of the old layout: at the root of the folder of the workspace.
@@ -243,6 +244,7 @@ encodeReceipt r = compact
           <> (if r.credits >= 0.0 then [ { k: "credits", v: jNum r.credits } ] else [])
           <> (if r.costSource /= "" then [ { k: "costSource", v: jStr r.costSource } ] else [])
           <> (if r.model /= "" then [ { k: "model", v: jStr r.model } ] else [])
+          <> (if r.stopped /= "" then [ { k: "stopped", v: jStr r.stopped } ] else [])
       )
   ) <> "\n"
 
@@ -263,7 +265,7 @@ readReceipt text = do
   tokens <- count "tokens" o
   cached <- count "cached" o
   credits <- creditsOf o
-  pure { pid, exitCode, startedAt, endedAt, tokens, cached, credits, costSource: word "costSource", model: word "model" }
+  pure { pid, exitCode, startedAt, endedAt, tokens, cached, credits, costSource: word "costSource", model: word "model", stopped: word "stopped" }
   where
   -- A count the receipt does not carry is unknown. A count below zero is a receipt
   -- that cannot be read: it settles nothing, and the reservation stays open.
@@ -656,8 +658,8 @@ waitWith live wrapper spawnedAt ctx request = loop Live.unseen 0
 
           overAllowance = usedBefore - (if reserved >= 0 then reserved else 0) + receipt.tokens - allowance
 
-          -- a ratio to one decimal, rounded: 650 for 600 is `1.1`, not `1.0`
-          times n d = show (toNumber (round (toNumber n * 10.0 / toNumber d)) / 10.0)
+          -- a ratio rounded to one decimal: 650 for 600 is `1.1`, not `1.0`; a whole one has no decimal
+          times n d = tenths (round (toNumber n * 10.0 / toNumber d))
         rE <- record ctx 16 (\t -> pure (Right (stampSettled ctx t request (blank { seq = t.seqOf + 1, kind = "settled", request = request, exitCode = receipt.exitCode
           , timeMs = timeMs, tokens = receipt.tokens, cached = receipt.cached, credits = receipt.credits, costSource = receipt.costSource
           , model = receipt.model, how = "receipt" }))))
@@ -678,7 +680,12 @@ waitWith live wrapper spawnedAt ctx request = loop Live.unseen 0
             , said:
                 [ request <> " ended with exit code " <> show receipt.exitCode <> " after " <> show timeMs <> " ms; "
                     <> (if receipt.tokens == unknownTokens then "its tokens are unknown (it reported none)"
-                        else "it reported " <> show receipt.tokens <> " tokens")
+                        else if receipt.stopped == "" then "it reported " <> show receipt.tokens <> " tokens"
+                        else
+                          -- A usage that is not the whole of what the job used: said so, where the number is read.
+                          "it reported at least " <> show receipt.tokens <> " tokens ("
+                            <> (if receipt.stopped == "token-limit" then "it was stopped at its limit of tokens in flight: a lower bound" else "stopped: " <> receipt.stopped)
+                            <> ")")
                     <> "; "
                     <> (if receipt.credits == unknownCredits then "its cost is unknown (none was supplied)"
                         else "its cost is " <> show receipt.credits <> " USD, by " <> costBy receipt.costSource
@@ -695,6 +702,9 @@ waitWith live wrapper spawnedAt ctx request = loop Live.unseen 0
                     <> (if receipt.exitCode == 0 then "" else "; what the command printed is in " <> logPath ctx request)
                 ]
             }
+
+  -- A ratio given in tenths, as it reads: 60 is `6` and 11 is `1.1`.
+  tenths t = if mod t 10 == 0 then show (t / 10) else show (t / 10) <> "." <> show (mod t 10)
 
   hold reason =
     record ctx 16 (\t -> pure (Right (blank { seq = t.seqOf + 1, kind = "held", request = request, rule = "unknown-outcome", reason = reason })))

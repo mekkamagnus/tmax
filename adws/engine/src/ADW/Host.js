@@ -113,7 +113,21 @@ export const getEnv = (name) => () => {
 // what is not given is lost on purpose (an output that floods is not a report).
 // The lines are read through a descriptor of the caller's own: the one the command
 // writes with is left where it is.
-export const runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => (events) => (everyMs) => (observe) => (done) => () => {
+//
+// LIMITTOKENS (0: none) meters the provider while it runs and ends it at its limit. The
+// CLI of the provider in the format `stream-json` writes one JSON object a line; an
+// object of type `assistant` carries, in its message, the usage of one call of the
+// model. Of such a line the host keeps THREE NUMBERS AND AN ID, nothing else: the id of
+// the message (a message that comes in several lines is counted once), and the counts
+// of its `usage` object — found as the LAST `"usage":{` of the line and read as a small
+// object of its own, so a line of any length is metered without being kept. A line of
+// the assistant type whose usage cannot be read is counted as unmetered: the tokens
+// said are then a lower bound. The tokens said are the sum over the messages counted of
+// input, cache creation, cache read and output tokens. When they reach LIMITTOKENS the
+// command is told to end (SIGTERM, SIGKILL five seconds later) and the exit code is
+// 125. What the provider reports of its usage WHILE it runs is its own saying: the
+// answer at its end stays the authority on the usage of the whole job.
+export const runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => (events) => (limitTokens) => (everyMs) => (observe) => (done) => () => {
   fs.mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
   const out = fs.openSync(outPath, "wx", 0o600);
   let err;
@@ -147,44 +161,145 @@ export const runObserved = (outPath) => (errPath) => (input) => (command) => (ar
   let offset = 0; // what was read of the standard output so far
   let partial = "";
   let over = false;
+  let stoppedBy = ""; // "" | token-limit
+  let grace = null; // the five seconds given to a command stopped at the limit
+  let tokens = 0; // what the provider reported of its usage while it runs
+  let outputTokens = 0; // the output tokens among them
+  let cacheRead = 0; // the cached tokens among them (read from the cache; created ones are input)
+  let messages = 0; // the messages counted
+  let unmetered = 0; // the lines of the assistant type whose usage could not be read
+  const ids = new Set(); // the ids of the messages counted
 
-  const look = () => {
-    let outBytes = 0;
-    let errBytes = 0;
+  // The usage object of one line of the stream: the last `"usage":{` of the line, read as
+  // an object of its own (at most 2 kB), when it holds the counts; null otherwise.
+  const usageOf = (line) => {
+    const at = line.lastIndexOf('"usage":{');
+    if (at < 0) return null;
+    const from = at + '"usage":'.length;
+    let depth = 0;
+    let inString = false;
+    for (let i = from; i < line.length && i < from + 2048; i++) {
+      const c = line[i];
+      if (inString) {
+        if (c === "\\") i++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === "{") depth++;
+      else if (c === "}") {
+        depth--;
+        if (depth === 0) {
+          try {
+            const u = JSON.parse(line.slice(from, i + 1));
+            return typeof u.input_tokens === "number" ? u : null;
+          } catch (e) {
+            return null;
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  // One line of the stream metered: its id, when it has one, says whether it was counted.
+  const meter = (line) => {
+    const id = /"id":"([^"]{1,200})"/.exec(line.slice(0, 4096))?.[1];
+    if (id && ids.has(id)) return;
+    if (id) ids.add(id);
+    const u = usageOf(line);
+    if (!u) {
+      unmetered++;
+      return;
+    }
+    messages++;
+    tokens += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
+    outputTokens += u.output_tokens || 0;
+    cacheRead += u.cache_read_input_tokens || 0;
+  };
+
+  // Reads what the standard output gained and meters it. Called at each tick, and — when a
+  // limit is to be held — ten times as often: a usage that reaches the limit between two
+  // reports is not left to the next one (a job of a second would pass its limit whole).
+  // The lines read by the ticks of the meter, kept for the next look (which reports the
+  // events): bounded, and never the text of a line beyond 2 kB.
+  const held = [];
+  const read = () => {
     const lines = [];
     try {
-      outBytes = fs.fstatSync(out).size;
-      errBytes = fs.fstatSync(err).size;
-      if (events && outBytes > offset) {
-        const take = Math.min(outBytes - offset, 262144);
+      const outBytes = fs.fstatSync(out).size;
+      if ((events || limitTokens > 0) && outBytes > offset) {
+        const take = Math.min(outBytes - offset, limitTokens > 0 ? 4194304 : 262144);
         const buf = Buffer.alloc(take);
         const n = fs.readSync(reader, buf, 0, take, offset);
         offset += n;
-        if (partial.length > 65536) partial = ""; // a line without an end that grows: not kept
+        if (partial.length > 65536 && limitTokens <= 0) partial = ""; // a line without an end that grows: not kept
         partial += buf.toString("utf8", 0, n);
         const pieces = partial.split("\n");
         partial = pieces.pop();
-        for (const piece of pieces) if (lines.length < 200) lines.push(piece.slice(0, 2048));
+        if (partial.length > 8388608) {
+          // a line without an end that grows past what is held (8 MB): it is not metered
+          partial = "";
+          if (limitTokens > 0) unmetered++;
+        }
+        for (const piece of pieces) {
+          if (lines.length < 200) lines.push(piece.slice(0, 2048));
+          if (events && held.length < 2000) held.push(piece.slice(0, 2048));
+          if (limitTokens > 0 && piece.startsWith('{"type":"assistant"')) meter(piece);
+        }
       }
     } catch (e) {
       // a file that cannot be looked at now is looked at at the next tick
     }
+    return lines;
+  };
+
+  // The limit of tokens ends the command as the deadline does: it is told to end, and made to
+  // five seconds later if it does not.
+  const stopAtLimit = () => {
+    if (limitTokens <= 0 || over || stoppedBy !== "" || notStarted !== null || ended !== null) return;
+    if (tokens < limitTokens) return;
+    stoppedBy = "token-limit";
+    child.kill("SIGTERM");
+    // Five seconds of grace; the timer holds nobody here once the command ended.
+    grace = setTimeout(() => { if (!over && ended === null) child.kill("SIGKILL"); }, 5000);
+    if (grace.unref) grace.unref();
+  };
+
+  const look = () => {
+    read();
+    // What the ticks of the meter read since the look before is reported with this one.
+    const lines = held.splice(0, held.length);
+    let outBytes = 0;
+    let errBytes = 0;
+    try {
+      outBytes = fs.fstatSync(out).size;
+      errBytes = fs.fstatSync(err).size;
+    } catch (e) {
+      // a file that cannot be looked at now is looked at at the next tick
+    }
     const running = notStarted === null && ended === null;
-    observe({ at: Date.now(), pid, running, exitCode: running ? -1 : (ended ?? notStarted ?? 129), signal, byDeadline, outBytes, errBytes, lines })();
+    observe({ at: Date.now(), pid, running, exitCode: running ? -1 : (ended ?? notStarted ?? 129), signal, byDeadline, stoppedBy, tokens, outputTokens, cacheRead, messages, unmetered, outBytes, errBytes, lines })();
+    stopAtLimit();
   };
 
   const finish = (code) => {
     if (over) return;
     over = true;
     clearInterval(timer);
+    if (meterTick) clearInterval(meterTick);
+    if (grace) clearTimeout(grace);
     clearTimeout(killer);
     look();
     close();
-    done(code)();
+    done(stoppedBy === "token-limit" ? 125 : code)();
   };
   // The deadline ends the command, not its tree: it is told to end, and waited for as any other end.
   const killer = deadlineMs > 0 ? setTimeout(() => { byDeadline = true; child.kill("SIGTERM"); }, deadlineMs) : null;
   const timer = setInterval(() => { if (!over) look(); }, everyMs);
+  // The meter runs on its own, ten times a second, when a limit is held: a look a second
+  // is a report, not a guard.
+  // With a limit held, every look is a tenth of a second: the report of the job then says its
+  // usage as it grows (ADW.Job.Live writes the file again only when what it says changed).
+  const meterTick = limitTokens > 0 && everyMs > 100 ? setInterval(() => { if (!over) look(); }, 100) : null;
   child.stdin.on("error", () => {});
   child.stdin.end(input);
   child.on("error", (e) => {

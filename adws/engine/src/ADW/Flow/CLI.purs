@@ -5,6 +5,7 @@
 --   flow preview [--recipe <name>] [--input <text>] [--spec <path>] [--check-<name> "<command>"]… [--base <rev>] [--repo <folder>]
 --   flow preview --id <workspace> [--run <run>] --shadow     what would be decided for each step left; nothing is written or started
 --   flow start   the flags of preview, and --route codex-first|glm-auto, --calls <n> --time-ms <n> [--tokens <n>] [--by <who>]
+--                [--max-tokens <n> | --no-token-limit] (the limit of tokens in flight of a job of GLM)
 --                [--issue <n>]… [--id <workspace>] [--run <run>] [--codex <exe>] [--glm <exe>]
 --   flow resume  --id <workspace> [--run <run>] [--retry]
 --   flow status  --id <workspace> [--run <run>] [--json]
@@ -74,6 +75,10 @@ usage =
     <> "                       --criterion \"<id>: <the criterion>\" (one or more) and --check-final \"<command>\"\n"
     <> "  --repo <folder>      the source checkout the worktree is made from (default: this folder; it is read, never written)\n"
     <> "  --base <rev>         the commit the worktree starts from (default HEAD): a full id, a short id, a branch\n"
+    <> "  --max-tokens <n>     the limit of tokens in flight of a job of GLM (default: the tokens that remain of the\n"
+    <> "                       allowance of the task; said by its provider as it runs — a lower bound, not a hard cap);\n"
+    <> "                       give it again at a resume\n"
+    <> "  --no-token-limit     no limit of tokens in flight: the CLI of GLM answers once, at its end, as before\n"
     <> "  --docs               after the steps, the documentation of what the run changed: an impact is read, the\n"
     <> "                       documentation is written, and only documents may differ from the verified candidate;\n"
     <> "                       needs --check-docs \"<command>\" (its validation, once)\n"
@@ -104,6 +109,7 @@ valueFlags =
   , "--estimate-tokens"
   , "--deadline-ms"
   , "--quota-deadline-ms"
+  , "--max-tokens"
   , "--now-ms"
   , "--codex"
   , "--glm"
@@ -122,10 +128,11 @@ type Given =
   , retry :: Boolean
   , graded :: Boolean
   , docs :: Boolean
+  , noTokenLimit :: Boolean
   }
 
 takeFlags :: Array String -> Given
-takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: false }
+takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: false, noTokenLimit: false }
   where
   go g rest = case uncons rest of
     Nothing -> g
@@ -137,6 +144,7 @@ takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: fa
         else if head == "--retry" then go g { retry = true } tail
         else if head == "--graded" then go g { graded = true } tail
         else if head == "--docs" then go g { docs = true } tail
+        else if head == "--no-token-limit" then go g { noTokenLimit = true } tail
         else go g { words = g.words <> [ head ] } tail
 
 -- The value of a flag, or its default.
@@ -224,7 +232,12 @@ flow words' = case uncons words' of
           error ("adw-flow: " <> why)
           error usage
           setExitCode 2
-        Right flags -> case head of
+        -- `--no-token-limit` has no value: it is kept as a flag of its own once the others are read.
+        Right parsed ->
+          let
+          flags = if g.noTokenLimit then parsed <> [ { k: "--no-token-limit", v: "" } ] else parsed
+          in
+          case head of
           "recipes" -> listRecipes
           "preview" ->
             -- A preview is of one thing: a recipe as it would run (`--recipe`), or the shadow
@@ -759,6 +772,7 @@ argsOf flags fl wt role prompt =
   , cwd: wt.path
   , deadlineMs: fi "deadline-ms" 1200000 flags
   , quotaDeadlineMs: fi "quota-deadline-ms" 20000 flags
+  , maxTokens: if on "--no-token-limit" flags then -1 else fi "max-tokens" 0 flags
   , nowMs: fromMaybe (-1.0) (Number.fromString (f "now-ms" "" flags))
   -- The executables the run was started with. One named on this command line replaces
   -- its own, on purpose: a resume never swaps them for others by forgetting them.
@@ -1132,6 +1146,7 @@ liveSaid now head a r file =
       | not running =
           "  the provider ended at " <> Live.clock r.provider.exitedAt <> " with exit code " <> show r.provider.exitCode
             <> (if r.endedByDeadline then " (its deadline ended it)" else "")
+            <> (if r.stoppedBy == "token-limit" then " (its limit of tokens ended it)" else "")
             <> (if r.provider.signal == "" then "" else " (" <> r.provider.signal <> ")")
             <> ", " <> Live.howLong (r.provider.exitedAt - r.provider.startedAt) <> " after its start; its receipt is not settled yet"
       | age > 5000.0 =
@@ -1157,9 +1172,27 @@ liveSaid now head a r file =
               <> rejected e
     rejected e = if e.rejected > 0 then "; " <> show e.rejected <> " line(s) were not an event and were dropped" else ""
 
+    -- What the provider reported of its usage while it runs (RFC-056, the limit of tokens in flight): a lower bound.
+    usageLine = case r.usage of
+      Nothing -> "  its usage is known at its end only (the provider reports none while it runs)"
+      Just u
+        | u.tokens <= 0 -> "  no usage reported yet (it is counted as the provider reports it; " <> limitOf u <> ")"
+        | otherwise ->
+            "  it reports at least " <> show u.tokens <> " tokens so far"
+              <> (if u.limit > 0 then " (" <> show (Live.percentOf u.tokens u.limit) <> " % of its limit of " <> show u.limit <> ")" else "")
+              <> (if r.stoppedBy == "token-limit" then " — PASSED ITS LIMIT: the provider was told to end" else "")
+              <> (if u.unmetered > 0 then "; " <> show u.unmetered <> " message(s) whose usage could not be read" else "")
+              <> " — what came whole is counted; the turn in flight is not"
+
+    limitOf u = if u.limit > 0 then "it ends at " <> show u.limit <> " tokens" else "no limit"
+
+    usageJson = case r.usage of
+      Nothing -> jNull
+      Just u -> enc [ { k: "tokensSoFar", v: jInt u.tokens }, { k: "messages", v: jInt u.messages }, { k: "unmetered", v: jInt u.unmetered }, { k: "limit", v: jInt u.limit } ]
+
     lastLine = "  the report holds " <> Live.privacyNote <> ": " <> file <> " (private)"
   in
-    { lines: [ head, "  " <> Live.clock r.startedAt <> ": the stage started (pid " <> show r.stagePid <> ")", asked, providerLine, outputLine, eventsLine, lastLine ]
+    { lines: [ head, "  " <> Live.clock r.startedAt <> ": the stage started (pid " <> show r.stagePid <> ")", asked, providerLine, outputLine, eventsLine, usageLine, lastLine ]
     , json: enc
         ( [ { k: "request", v: jStr a.request }
           , { k: "state", v: jStr r.provider.state }
@@ -1173,6 +1206,8 @@ liveSaid now head a r file =
           , { k: "exitCode", v: jInt r.provider.exitCode }
           , { k: "endedByDeadline", v: jBool r.endedByDeadline }
           , { k: "outputBytes", v: jInt r.output.bytes }
+          , { k: "stoppedBy", v: jStr r.stoppedBy }
+          , { k: "usage", v: usageJson }
           ] <> case r.events of
               Nothing -> [ { k: "events", v: jNull } ]
               Just e -> [ { k: "events", v: enc [ { k: "count", v: jInt e.count }, { k: "lastKind", v: jStr e.lastKind }, { k: "lastAt", v: jNum e.lastAt }, { k: "rejected", v: jInt e.rejected } ] } ]
@@ -1206,9 +1241,12 @@ overReservationOf a
       " (" <> ratio a.tokens a.reservedTokens <> " times its reservation of " <> show a.reservedTokens <> ")"
   | otherwise = ""
 
--- A ratio as `275.9` or `6.5`: one decimal at the most, rounded (650 for 600 is `1.1`, not `1.0`).
+-- A ratio as `275.9`, `6.5` or `6`: one decimal at the most, rounded (650 for 600 is `1.1`, not `1.0`).
 ratio :: Int -> Int -> String
-ratio n d = show (toNumber (round (toNumber n * 10.0 / toNumber d)) / 10.0)
+ratio n d = tenths (round (toNumber n * 10.0 / toNumber d))
+  where
+  -- a ratio given in tenths, as it reads: 60 is `6` and 11 is `1.1`
+  tenths t = if mod t 10 == 0 then show (t / 10) else show (t / 10) <> "." <> show (mod t 10)
 
 -- The budget of the task of the run, as its ledger stands (RFC-056, 2026-12-14): what was
 -- allowed, what is used (settled and reserved), and whether an allowance is passed. The
