@@ -29,6 +29,7 @@ import { executeTlisp } from "../helpers/editor-fixture.ts";
 import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
+import { computeWhichKeyPopup } from "../../src/frontend/render/which-key-overlay.ts";
 
 const A = { width: 100, height: 30 };
 const B = { width: 60, height: 18 };
@@ -244,5 +245,20 @@ describe("through a real client of 100 columns by 30 rows: a command of the fram
     } finally {
       await other.stop();
     }
+  }, 120_000);
+
+  test("the popup of which-key, drawn by a timer of the key, is laid out for the frame — 100 columns and 26 rows, not 80 and 20", async () => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    await start(editor);
+    client!.write("g"); // the prefix g: the popup is computed in a timer of the key
+    const until = Date.now() + 10_000;
+    while (!editor.getModel().whichKeyPopup && Date.now() < until) await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    const { whichKeyPrefix: prefix, whichKeyBindings: bindings, whichKeyPopup: popup } = editor.getModel();
+    const label = "g — goto";
+    const forTheFrame = JSON.stringify(computeWhichKeyPopup(bindings ?? [], prefix ?? "", COLS, ROWS - 4, label));
+    const forTheEditor = JSON.stringify(computeWhichKeyPopup(bindings ?? [], prefix ?? "", 80, 20, label));
+    // the two layouts differ (the witness: the commands of g are short, so 98 columns hold more of them in a row than 78): the popup is the one of the frame
+    expect({ prefix, popup: JSON.stringify(popup), differsFromTheEditor: forTheEditor !== forTheFrame, afterTheKey: text(editor, "(terminal-width-get)") })
+      .toEqual({ prefix: "g", popup: forTheFrame, differsFromTheEditor: true, afterTheKey: "80" });
   }, 120_000);
 });
