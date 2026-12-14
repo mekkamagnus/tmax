@@ -62,7 +62,7 @@
  *   names each argument once: required words, then `&optional` words, then `&key` words (a section a marker
  *   opens is not empty), and a last word `name...` takes what is left.  A required word may carry its keyword
  *   in the line (`make-process :command command`), and a call then spells it `:command command`: a bare word
- *   stands for a bare required word alone.  The entry holds ONE checked line whose form is
+ *   stands for a bare required word alone.  The entry holds a checked named form, whose form is
  *   `(let ((a ...) (b ...)) (name a b))`: the words of its line in its order, each bound by name in the same
  *   form, in that order; a line with optional words has them ALL in that form (a binding the call does not use
  *   sets something up: a match), and so is a PREFIX of the keywords of an `&key` section, from the first on,
@@ -76,7 +76,9 @@
  *   function reached.  With one literal more it is an error or gives the same answer; a line that ends with
  *   `name...` must take it as one more value for the rest word, and its answer changes.  For `r` required and
  *   `k` optional words, a checked line is a call of the name with `r`, `r+1`, ... `r+k` positional words, and
- *   gives what it says in a fresh editor (a count error is no evidence that an optional word is accepted).
+ *   gives what it says in a fresh editor (a count error is no evidence that an optional word is accepted);
+ *   for a name with a second form that call begins with a string literal.  What a function DOES with the
+ *   arguments the probes hand it, the grader reads in the code.
  *   The keywords are not read from the text here: the row of the examples reads the keyword pairs that REACHED
  *   the function in calls of the checked lines, and compares them with the line, form by form (`SECOND_FORM`).
  *   A line
@@ -87,9 +89,10 @@
  *   in both; the grader reads the roles against the code.  The row cannot see the roles of words changed
  *   together in the line and the form, whether a word the line names is accepted and never read, nor whether
  *   an accepted value with no measured effect is read: the grader compares those with the code.
- * - Row 9: EVERY example gives what the entry says, in every block, in a fresh editor, and what a line starts
- *   has ended when the entry is done.  Every checked line calls the name of the entry (observed), except an
- *   OBSERVATION: a line that reads what the lines before it changed and is asked for a value, never an error.
+ * - Row 9: every checked line gives what the entry says, in a fresh editor for each entry, and what a line starts
+ *   has ended when the entry is done.  Each checked line calls the name of the entry (observed) or OBSERVES an
+ *   earlier result: a line that reads what the lines before it changed and is asked for a value, never an error
+ *   (a constant alone, `t` or `nil`, reads nothing and is no observation).
  *   The permission to observe is opened by a checked line of its block that calls the name and gives the VALUE
  *   it was asked for (an expected error opens nothing).  An observation is a symbol alone, or a call of a
  *   reader, or `length` of one.  A reader is a name that the entry itself, or the introduction of its chapter
@@ -101,19 +104,23 @@
  *   that opens the permission is the first call of the name in its line that GAVE a value: one that failed inside
  *   a line that succeeds opens nothing.  A reader of files (`READS_A_PATH`) that is given a string reads a path:
  *   it must be one an earlier line of the block MADE after that call, by an operation that COMPLETED with
- *   success, with that path for its argument (`PATHS_OF`); an error, the Boolean false, a promise not settled, a
- *   failed call, a comment, an expectation or a content makes none.  Each keyword the line names was received in
+ *   success, with that path for its argument (`PATHS_OF`): the path is the string the reader is given, or the
+ *   value of the name it is given, read when the line runs; an error, the Boolean false, a promise (no example
+ *   of the piece makes a path under `async-let`), a failed call, a comment, an expectation or a content makes
+ *   none; the Boolean true makes one.  Each keyword the line names was received in
  *   the place of a key by a call of the checked lines in the FORM of the line, and each keyword of the second
  *   form of the entry (`SECOND_FORM`) was received in that form, which the code selects when the first argument
- *   is not a string: the arguments are read two by two from the offset of the first pair, as the code reads them,
- *   and each keyword received is named for its form.  A keyword written in a branch that never ran reaches no
+ *   is not a string, by the VALUE of its first argument: a string makes the code read the positional form,
+ *   which reads no pair.  The arguments are read two by two from the offset of the first pair, as the code reads
+ *   them (`PAIRS_AFTER_A_STRING`: a call rejected before its reader of pairs supplies none), and each keyword
+ *   received is named for its form.  A keyword written in a branch that never ran reaches no
  *   function.  The setups an entry states, which the row
  *   makes and reads in the examples: the lines of its buffer (`WITH_A_BUFFER`: the FIRST comment of its
  *   examples names them); an empty folder (`IN_AN_EMPTY_FOLDER`: a comment of its examples says so, and the
  *   working folder of the row is a fresh one); a server on this machine (`http-request` and `http-cancel`: the
  *   text `127.0.0.1:PORT` stands in the entry, in its examples or in its prose, it is the ADDRESS a request is
  *   given, as a string literal in that place or as the literal bound to the name that stands there by the nearest
- *   binding of the enclosing `let` (each binding its own); at least one request is given it, and at least one
+ *   binding of the enclosing `let`, or beyond a parameter of a function (each binding its own); at least one request is given it, and at least one
  *   request REACHES the function with the address of the server of the row.  The address that reaches the function
  *   holds none; the port is that of a server
  *   the row starts, and the text is nowhere else in the source).  A wait is asked by the work a line STARTS,
@@ -860,6 +867,12 @@ function readersOf(text: string): Set<string> {
 function addressesHolding(node: Node | undefined, bound: ReadonlyMap<string, symbol>, used: Set<symbol>): number {
   if (!isList(node) || node[0] === "quote") return 0;
   const holds = (item: Node | undefined): boolean => typeof item === "string" && item.startsWith("\"") && item.includes(PORT_TEXT);
+  if (node[0] === "lambda") {
+    // a parameter of a function is a binding too: it hides an outer binding of its name in the body
+    const inner = new Map(bound);
+    if (isList(node[1])) for (const parameter of node[1]) inner.delete(String(parameter));
+    return node.slice(2).reduce((sum, item) => sum + addressesHolding(item, inner, used), 0);
+  }
   if (node[0] === "let" || node[0] === "let*") {
     const bindings = node[1];
     if (!isList(bindings)) return 0;
@@ -893,18 +906,18 @@ function stringsRead(parsed: Checked): string[] {
   const form: Node = readNode(parsed.form);
   const read = isList(form) && form[0] === "length" && form.length === 2 ? form[1] : form;
   if (!isList(read) || !READS_A_PATH.includes(String(read[0]))) return [];
+  // every argument of a reader of files is a path: a string (as the line writes it, with its quotes) or a name
   const strings: string[] = [];
-  read.slice(1).forEach((argument, at, given) => {
-    const previous: Node = at > 0 ? given[at - 1]! : "";
-    // the value of a keyword is the choice of the reader: not a path
-    if (typeof previous === "string" && previous.startsWith(":")) return;
+  for (const argument of read.slice(1)) {
     const value = isList(argument) && argument[0] === "quote" ? argument[1] : argument;
-    if (typeof value === "string" && value.startsWith('"')) strings.push(value);
-  });
+    if (typeof value === "string") strings.push(value);
+  }
   return strings;
 }
 
 /** The calls that make a path, and the arguments that are their paths.  A path an observation reads is one of these, made by a call that succeeded. */
+/** The names whose reader of keyword pairs the code reaches only after a first argument that is a string. */
+const PAIRS_AFTER_A_STRING = ["http-request"];
 const PATHS_OF: Record<string, number[]> = { "write-file-content": [0], "append-file": [0], "file-copy": [0, 1], "file-mkdir": [0], "file-remove": [0], "file-rename": [0, 1], "file-rmdir": [0] };
 
 /**
@@ -1038,6 +1051,7 @@ function completionCounter(interpreter: Interpreter, seen?: (n: number) => void)
 function positionalOf(form: string, name: string): { count: number; keys: boolean } | null {
   const top = readNode(form);
   if (!isList(top) || top[0] !== name) return null;
+  // a keyword written alone is no positional word (a quoted one can be the VALUE of one: the level of log-message)
   const at = top.slice(1).findIndex((item) => typeof item === "string" && item.startsWith(":"));
   return { count: at < 0 ? top.length - 1 : at, keys: at >= 0 };
 }
@@ -1130,7 +1144,8 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
       // the boundaries of the optional words: a successful checked line is a call with r, r+1, ... r+k positional words
       for (let p = 0; line.optional.length > 0 && p <= line.optional.length; p++) {
         const count = line.required.length + p;
-        const at = checked.findIndex((parsed) => { const given = positionalOf(parsed.form, name); return !parsed.error && given !== null && given.count === count && !given.keys; });
+        // for a name with a second form, the boundary is a call whose first argument is a string literal: a string is what makes the code read the positional form
+        const at = checked.findIndex((parsed) => { const given = positionalOf(parsed.form, name); const first = (readNode(parsed.form) as Node[])[1]; return !parsed.error && given !== null && given.count === count && !given.keys && (SECOND_FORM[name] === undefined || (typeof first === "string" && first.startsWith('"'))); });
         if (at < 0) { failures.push(`${name}: no successful checked line is a call with its ${line.required.length} required words and ${p} of its ${line.optional.length} optional words`); continue; }
         const form = checked[at]!.form;
         const full = await literally(name, form, content, empty);
@@ -1145,7 +1160,7 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
   }, 300_000);
 
 
-  test("every example gives what the entry says, in a fresh editor, calls the name of its entry, and waits for what it starts", async () => {
+  test("every checked line gives what the entry says, calls its name or observes an earlier result, and the entry waits for what it starts", async () => {
     const failures: string[] = [];
     for (const name of PIECE_2) {
       const entry = entryNamed(name)[0];
@@ -1178,7 +1193,7 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         for (const raw of block) {
           const parsed = parseExampleLine(raw);
           if (parsed && isChecked(parsed) && !callOf(readNode(parsed.form), name)) {
-            const why = parsed.error ? "an observation is asked for as an error" : observationFailure(parsed, readers);
+            const why = parsed.error ? "an observation is asked for as an error" : ["t", "nil"].includes(parsed.form) ? "it is a constant, and reads nothing that a line changed" : observationFailure(parsed, readers);
             if (why) failures.push(`${name}: ${raw.trim()}  ; ${why}`);
           }
         }
@@ -1223,9 +1238,9 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         const numberIn = (value: unknown): number | undefined => numberOf((value as { value?: unknown } | undefined)?.value);
         const answerOf = (watched: string): ((answer: unknown, args: TLispValue[]) => void) | undefined => {
           if (PATHS_OF[watched]) return (answer, args) => {
-            // a call that failed makes no path: an error, the Boolean false (a folder not removed, a file not copied), a promise not yet settled
+            // a call that failed makes no path: an error, or the Boolean false (a folder not removed, a file not copied).  The Boolean true is a success.  A promise makes none here: no example of the piece makes a path under async-let
             const value = valueOf(answer);
-            if (tag(answer) !== "Right" || value?.type === "boolean" || value?.type === "promise") return;
+            if (tag(answer) !== "Right" || value?.type === "promise" || (value?.type === "boolean" && value.value === false)) return;
             made.push({ at: clock++, paths: PATHS_OF[watched]!.flatMap((at) => (typeof args[at]?.value === "string" ? [String(args[at]!.value)] : [])) });
           };
           if (STARTS.includes(watched)) return (answer, args) => {
@@ -1299,7 +1314,9 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
               if (callOf(readNode(parsed.form), name)) {
                 if (!invoked) failures.push(`${name}: ${raw.trim()}  ; the name of the entry is not called`);
                 // the permission to observe is opened by a call that gives its VALUE: an expected error is no success.  Its event is that of the first call of the name in the line
-                else if (!wrong && !parsed.error && calledAt < 0) { calledAt = line; calledEvent = openedOk; }
+                else if (!wrong && !parsed.error && calledAt < 0 && openedOk >= 0) { calledAt = line; calledEvent = openedOk; }
+                // a call that failed inside a line that succeeds opens nothing
+                else if (!wrong && !parsed.error && calledAt < 0) failures.push(`${name}: ${raw.trim()}  ; the name is called in it and no call of the name gives a value: the line opens no permission to observe`);
               } else if (calledAt < 0) failures.push(`${name}: ${raw.trim()}  ; a checked line that does not call the name comes after no successful checked call of its block that calls the name`);
               else if (!wrong) {
                 // a symbol it reads was written after the call that opened the permission, in the order of the events (a write BEFORE that call on the same line is none; a write of a callback while the line is waited for is one)
@@ -1307,8 +1324,13 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
                 for (const symbol of unwritten(parsed.form, written)) failures.push(`${name}: ${raw.trim()}  ; it reads the symbol ${symbol}, which no line of this block wrote after its first successful call of the name`);
                 // a string it reads is a path an earlier line made after that call: a call that succeeded with that path for its argument (a failed call, a comment, an expectation or a content makes none)
                 const paths = new Set(made.filter((path) => path.at > calledEvent).flatMap((path) => path.paths));
-                // the string as the line writes it carries its quotes: the path is what stands between them
-                for (const path of stringsRead(parsed)) if (!paths.has(manualEscapes(path.slice(1, -1)))) failures.push(`${name}: ${raw.trim()}  ; it reads the path ${path}, which no line of this block made after its first successful call of the name`);
+                // a string as the line writes it carries its quotes: the path is what stands between them; a name gives the value it holds when the line runs
+                for (const given of stringsRead(parsed)) {
+                  const held: TLispValue | undefined = given.startsWith('"') ? { type: "string", value: manualEscapes(given.slice(1, -1)) } : await valueInEditor(interpreter, given);
+                  const path = held?.type === "string" ? String(held.value) : undefined;
+                  if (path === undefined) failures.push(`${name}: ${raw.trim()}  ; it reads ${given} as a path, and the row cannot establish what it names`);
+                  else if (!paths.has(path)) failures.push(`${name}: ${raw.trim()}  ; it reads the path ${path}, which no line of this block made after its first successful call of the name`);
+                }
               }
             } else if (outcome.isLeft) failures.push(`${name}: ${raw.trim()}  ; a form of the example fails: ${JSON.stringify(outcome.text)}`);
             // what this line started is continued by a later line of its block, or falls due now; what it controlled falls due now
@@ -1339,8 +1361,13 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
           const here = new Set<string>();
           const there = new Set<string>();
           for (const args of received) {
+            // a first argument that is a string makes the code read the positional form, which reads NO pair, however many arguments stand after its words; any other first argument makes it read the second form, from its first argument
             const other = declaredThere.length > 0 && args[0]?.type !== "string";
-            for (const key of keywordsReceived(other ? 0 : bare, args)) (other ? there : here).add(key);
+            // the pairs of the line's form stand after all its positional words
+            const from = bare + (signature.rest === null ? signature.optional.length : args.length);
+            if (other) { for (const key of keywordsReceived(0, args)) there.add(key); }
+            // the pair reader of http-request is reached only after a first argument that is a string: a call rejected before it supplies no pair
+            else if (!(PAIRS_AFTER_A_STRING.includes(name) && args[0]?.type !== "string")) { for (const key of keywordsReceived(from, args)) here.add(key); }
           }
           for (const key of declaredHere) if (!here.has(key)) failures.push(`${name}: its line names the keyword :${key}, and no call of its checked lines receives it in the form of its line`);
           for (const key of here) if (!declaredHere.includes(key)) failures.push(`${name}: a call of its checked lines receives the keyword :${key} in the form of its line, which its line does not name`);

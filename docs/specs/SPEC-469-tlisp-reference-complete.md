@@ -133,7 +133,9 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 1, 6 of 10; FIXED after the coach of round 1 (commits `9a553356` and `3d2195b2`); graded at round 2,
 7 of 10; FIXED after the coach of round 2; graded at round 3, 8 of 10; FIXED after the coach of round 3,
 which was read whole against the code; graded at round 4, 8 of 10; FIXED after the coach of round 4, which was
-read whole against the code.  Round 5 is next (a third 8 in a row is STUCK, by the rule of the order).
+read whole against the code; graded at round 5, 8 of 10, the third 8 in a row; the user chose that the rounds go
+on (2026-12-14, for this piece); FIXED after the coach of round 5, which was read whole against the code.  Round 6
+is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -369,6 +371,44 @@ read whole against the code.  Round 5 is next (a third 8 in a row is STUCK, by t
   - **The fence:** five mutations for the classes of round 4, P62 to P66, and the fifteen that depended on the
     logic changed, each killed (`GRADE/469/mutations-p2-fix91.log`: 21 of 21); the whole file 11 of 11
     (`green-92.log`); `tlisp.info` is the build of its source (`makeinfo-92.log`).
+- **Round 5 (2026-12-14, 12:45 to 12:49): 8 of 10 by codex, on `79ac0fed`: the third 8 in a row.**  M-12, M-13,
+  M-16, M-18 and M-23 met; M-20 to M-22 deferred to the chain of the end; M-14, M-15, M-17 and M-19 not met.
+  Twelve findings (three HIGH, six MEDIUM, three LOW), `GRADE/469/round-p2-5/grade.md`; of the eleven of round 4,
+  nine CLOSED and two PARTLY (2, 5).  By the rule of the order a grade that comes three rounds in a row is stuck;
+  by the rule of the user of 2026-11-30 a stuck grade is asked: **the user chose, for this piece, that the rounds
+  go on** (no comment on the issue, the next row waits).  The claims of the grader were measured in a fresh editor
+  for the three about the text (`GRADE/469/probe-round-p2-5.log`): they hold.  The coach of the round (codex,
+  `GRADE/469/round-p2-5/COACH.md`, 706 lines) was read whole against the code and found none wrong.  The class:
+  evidence of one of four stages taken for another (what the example says, what the function received, what it
+  completed, what the example then read).  The findings:
+  - **The text** (7, 8, 9): `file-entry-id` of a link to a folder with a slash at its end, and nil for every
+    failure of `lstat`; `log-query :level "constructor"` keeps entries (a property that every object has); the
+    replacement is translated and the engine reads the result in its turn (a backslash before another character is
+    dropped; a dollar a backslash preceded; a reference of two digits).
+  - **Row 8** (2): a quoted keyword counted as a positional word made a boundary of `log-program-run`.
+  - **Row 9** (1, 3, 4, 5, 6, 10, 11): keywords written after the positional words of a call; a line whose only
+    call of the name fails inside `condition-case` opened the permission (a defect the fix of round 4 added); the
+    success of an operation that makes a path discarded the Boolean true too (another); a path through a
+    variable; a keyword credited by a call rejected before its reader of pairs; `t` and `nil` alone as
+    observations; a parameter of a function hiding a binding.
+  - **The title of row 9** (12) promised a call of the name on every example.
+- **The fix of round 5 (2026-12-14): by class.**
+  - **The text:** `file-entry-id` (four checked lines: a link to a folder, with and without a slash, and a path
+    that is not there); `log-query` (a block of five checked lines), and the level of `log-program-run`; the two
+    stages of the replacement (five checked lines, the spelling of the probe).
+  - **Row 8:** for a name with a second form, a boundary is a call whose first argument is a string literal.
+  - **Row 9:** a positional call of a name with a second form reads no pair, however many arguments stand after
+    its words; the pair reader of `http-request` is reached only after a first argument that is a string
+    (`PAIRS_AFTER_A_STRING`); the permission is opened only by a call that gave a value (`openedOk`), and a line
+    whose call of the name gives none is said; the path is the string the reader is given or the value of the name
+    it is given, read when the line runs; the Boolean true makes a path; a constant alone is no observation; a
+    parameter of a function hides a binding.  The title of row 9 says that a checked line calls its name or
+    observes an earlier result (`EX` of `mutations-2.ts` changed with it); the header says what each row leaves to
+    the grader.
+  - **The fence:** seven mutations for the classes of round 5, P67 to P73 (the counterexamples of the grader),
+    and twenty-one that depended on the logic changed, each killed (`GRADE/469/mutations-p2-fix101.log`: 28 of 28);
+    the whole file 11 of 11 (`green-102.log`); the four typechecks clean (`typecheck-*-102.log`); `tlisp.info` is
+    the build of its source (`makeinfo-102.log`).
 
 ### What it is
 

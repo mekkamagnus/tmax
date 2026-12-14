@@ -3038,13 +3038,18 @@ argument that is not a number gives @samp{match-end n must be a number}.
 @deffn Function replace-regexp-in-string regex replacement string
 Give a copy of @var{string} in which every match of @var{regex} is replaced
 by @var{replacement}.  The pattern is built with the flag that finds every
-occurrence.  In the replacement, @code{\1} to @code{\9} are read by the
-engine as @code{$1} to @code{$9}: for one digit, a group that took part
-gives its text, a group that took no part gives the empty text, and a
-group that is not in the pattern leaves the dollar sign and the digit as
-they stand.  @code{&} is the whole match, @code{\&} is an ampersand and
-@code{\\} a backslash; @code{$} is an ordinary character, and @code{\0} is
-the digit 0.  In a string of T-Lisp a backslash of the replacement is
+occurrence.  The replacement is translated for the engine of JavaScript,
+which reads the result in its turn.  In the translation a backslash before
+a digit from 1 to 9 becomes a dollar sign and that digit; before another
+character the backslash is dropped and the character stays (@code{\&} is
+an ampersand and @code{\0} the digit 0).  An ampersand alone gives the
+whole match, and a dollar alone is written twice, so that the engine takes
+it as it stands.  The engine then reads the result: a dollar and one digit
+give the text of that group when it took part, the empty text when the
+group took no part, and the dollar and the digit as they stand when the
+group is not in the pattern.  A dollar that a backslash preceded, followed
+by a digit, is read as a group as well; and a digit after a reference can
+make a reference of two digits.  In a string of T-Lisp a backslash of the replacement is
 written with four, as this chapter says above.  Arguments after the third
 are not read.
 
@@ -3061,6 +3066,11 @@ MESSAGE is that of the engine.
 (replace-regexp-in-string "(a)(b)" "\\\\2\\\\1" "ab")  ; => "ba"
 (replace-regexp-in-string "a" "\\\\1" "abc")      ; => "$1bc"
 (replace-regexp-in-string "(z)?a" "\\\\1" "abc")  ; => "bc"
+(replace-regexp-in-string "(a)" "\\\\q" "a")  ; => "q"
+(replace-regexp-in-string "(a)" "\\\\\$" "a")  ; => "$"
+(replace-regexp-in-string "(a)" "\\\\\$1" "a")  ; => "a"
+(replace-regexp-in-string "(a)" "\\\\12" "a")  ; => "a2"
+(replace-regexp-in-string "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)" "\\\\12" "abcdefghijkl")  ; => "l"
 (replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
 (replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
 (replace-regexp-in-string "a" "$&" "a")      ; => "$a"
@@ -3445,9 +3455,12 @@ is not a string gives
 Give a string that names the entry at @var{path} itself, without following
 a link: @code{KIND:DEV:INO}, where KIND is @code{file}, @code{dir} or
 @code{symlink} and the two numbers are the device and the inode the system
-gives it.  Two paths that name the same entry give the same string; a link
-and what it leads to give two.  The contents are not read: a file edited in
-place keeps its string.  Give nil when nothing is there.  A path that
+gives it.  Two paths that name the same entry give the same string.  The
+entry is read with @code{lstat}: a link to a folder, named without a slash
+at its end, gives the identity of the link, and with a slash that of the
+folder; a link so named and what it leads to give two.  The contents are
+not read: a file edited in place keeps its string.  Give nil when
+@code{lstat} fails: nothing is there, or it cannot be read.  A path that
 begins with @code{~} names the home folder.
 
 A count of arguments other than one is the error
@@ -3463,6 +3476,11 @@ string gives @samp{file-entry-id requires a string for argument at position
 (string= (file-entry-id "notes.txt") (file-entry-id "./notes.txt"))  ; => t
 (file-mkdir "sub")
 (string-prefix-p "dir:" (file-entry-id "sub"))  ; => t
+(shell-exec "ln -s sub link")
+(string-prefix-p "symlink:" (file-entry-id "link"))  ; => t
+(string-prefix-p "dir:" (file-entry-id "link/"))  ; => t
+(string= (file-entry-id "link") (file-entry-id "sub"))  ; => nil
+(file-entry-id "no-such/file")  ; => nil
 (file-entry-id)                  ; => error "file-entry-id requires exactly 1 argument"
 (file-entry-id 5)                ; => error "file-entry-id requires a string for argument at position 1"
 @end example
@@ -5238,8 +5256,8 @@ give.  A keyword that is not one of these, and a final unpaired argument,
 are ignored.  The text is then the @code{:text} that was given, as a
 string.
 
-Neither form checks the level against the four levels of the log: an
-unknown level is written as it is given.
+Neither form checks the level against the four levels of the log: a level
+that is not one of them is written as it is given.
 
 The entry is logged in its category, and belongs to a view: an entry
 retained is rendered, when the view is rendered again, as a line of its
@@ -5294,8 +5312,11 @@ selects the entries that belong to one view of the log (@code{messages},
 precedence over @code{:category}; otherwise a @code{:category} that is not
 empty selects that category alone.  The two, and @code{:level}, are
 converted to strings; a first colon is removed from the level.  A
-@code{:level} that is not empty keeps the entries at or above it: an
-unknown level keeps none.  A numeric @code{:last} keeps the latest entries
+@code{:level} that is not empty keeps the entries at or above it, by the
+order @code{debug}, @code{info}, @code{warn}, @code{error} of a table of
+the engine: a name that is no level, as @code{"nope"}, keeps none; a name
+that is a property every object has, as @code{"constructor"}, can keep an
+entry logged at that same name.  A numeric @code{:last} keeps the latest entries
 only, as @code{slice(-n)} of JavaScript does when @var{n} is less than
 their number; 0 keeps them all.  A @code{:last} of another kind is
 ignored.  No argument is checked.
@@ -5311,6 +5332,15 @@ ignored.  No argument is checked.
 (length (log-query :last "1"))  ; => 2
 (length (log-query :category "nope"))  ; => 0
 (length (log-query :level "nope"))  ; => 0
+@end example
+@example
+(clear-messages)
+(log-program-run "shell" "constructor" "odd")
+(length (log-query :level "constructor"))  ; => 1
+(length (log-query :level "__proto__"))    ; => 1
+(length (log-query :level "toString"))     ; => 0
+(length (log-query))                       ; => 1
+(length (log-query :level "nope"))         ; => 0
 @end example
 @end deffn
 
