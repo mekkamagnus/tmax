@@ -22,12 +22,12 @@ Each criterion is checked by the rows named beside it and keeps the ID it was gi
 ### D. The text of a description (#447, RFC-054 3.4 and M3) — `test/unit/description-rules-447.test.ts`
 
 - **D-1 R2** is held on every description a page can show: no name of a spec, an RFC, an issue, an audit or a decision (each reference is a comment above its definition). Open only in the 11 files of fikra, a subsystem whose work is parked: 42 lines, held by a ratchet. Rows "D5 R2 …" (two).
-- **D-2 R3** is held everywhere: no line says where a command is bound, or that M-x finds it — the 26 descriptions corrected, and for each the key is on the page, or in the description, or M-x lists the command. Rows "D2 …" (four).
+- **D-2 R3** is held everywhere: no line says where a command is bound, or that M-x finds it — the 30 lines of the table `SAID` corrected (26 of 2026-12-14 and four of round 1, which said M-x finds them in other words), and for each the key is on the page, or in the description, or M-x lists the command; the lines that speak of a binding in another sense or of M-x itself are named in `R3_SPEAKS_OF`. Rows "D2 …" (four) and "D5 R3 in the files …".
 - **D-3 R6** is held on every module and on every mode: one spelling of a key, that of the key handler — the 13 descriptions and the 5 mode docs, and the key still runs the command where the description says. Rows "D3 …" (two).
-- **D-4 R4** is held everywhere: no file of TypeScript, no sync stub, no known limitation. Row "D5 R4 …".
+- **D-4 R4** is held everywhere: no file of TypeScript, no sync stub, no known limitation, no name of a helper a module keeps to itself. Row "D5 R4 …".
 - **D-5 R5** is held on every command: no value returned, unless a person uses the value (the commands named with their reason in the row). Row "D5 R5 …".
 - **D-6 R1**, a first check: every command has a first sentence and it begins with an act; no act is kept for nothing. Row "D5 R1 …". The sense of each sentence is a reader's (Open, O-14).
-- **D-7** the test reads every description: the table of the documentation, the functions the list of M-x is built from, the functions of the loaded modules (exported or not), the variables and the major modes. Row D1.
+- **D-7** the test reads every description: the table of the documentation, the functions the list of M-x is built from, the functions of the loaded modules (exported or not), the macros, the definitions of a module the editor does not load at start (read from the file; fikra apart), the variables and the major modes. Row D1.
 
 ### F. The faces on the pages (#446, RFC-054 3.3 and M4)
 
@@ -57,8 +57,8 @@ Each criterion is checked by the rows named beside it and keeps the ID it was gi
 
 ### Z. The terminal of a frame (found through #449)
 
-- **Z-1** the terminal of the core can stand in for the terminal of a frame; a terminal that cannot is left alone. Rows `frame-terminal-size` (the first four).
-- **Z-2** through a real client of 100 by 30: `z l` scrolls 50 columns, `z z` centres for 30 rows, an evaluation asked for by a frame sees 100 by 30; after the command the editor answers for its own terminal. Rows `frame-terminal-size` (the three through a real client).
+- **Z-1** the terminal of the core can stand in for the terminal of a frame, and the size is the one of the command that asks: it holds across what the command awaits, while a command of another frame runs, and the work the command starts keeps it; a terminal that cannot stand in is left alone. Rows `frame-terminal-size` (the first six).
+- **Z-2** through real clients: on a client of 100 by 30, `z l` scrolls 50 columns, `z z` centres for 30 rows and an evaluation asked for by its frame sees 100 by 30; two clients of 100 by 30 and of 60 by 18 on one editor each scroll by half the width of their own frame; the popup of which-key is laid out for the frame of the key; after each command the editor answers for its own terminal. Rows `frame-terminal-size` (the 5 through real clients).
 
 ### P. The other pages (#450, RFC-054 3.6 and M10)
 
@@ -67,7 +67,7 @@ Each criterion is checked by the rows named beside it and keeps the ID it was gi
 
 ### S. The search in a help page (#451, RFC-054 3.7 and M8)
 
-- **S-1** `/` asks for a word and keeps the rows that hold it, on the page of a mode, of apropos and of apropos-documentation; the titles stay. Rows `help-search-451` (16).
+- **S-1** `/` asks for a word and keeps the rows that hold it, on the page of a mode, of apropos and of apropos-documentation; the titles stay. Rows `help-search-451` (17).
 - **S-2** `/` with no word shows every row; Escape at the prompt leaves the search with every row on the page. Rows `help-search-451`.
 - **S-3** `v` keeps its two uses. Rows `help-search-451`, `variable-page-425`.
 - **S-4 (M8)** through a real client. The describe "the real path" of `help-search-451`.
@@ -88,20 +88,20 @@ Each criterion is checked by the rows named beside it and keeps the ID it was gi
 - **X-4b (record)** the broader check after the rebase, with the first options built: the 234 files that read a page, a description, the wire, a client or a server, one at a time.
 - **X-5 (record)** no run touched the sockets of the user.
 
-## The census of each class (a search of the code at `11f39dff`)
+## The census of each class (a search of the code at `11f39dff`, read again after round 1 at `eefd3d9d` for the classes 1, 2, 3, 9 and 12)
 
-1. **Descriptions by rule** — 1455 docstrings, read by the row D4: R2 1 (the exemption named), R3 0, R4 0, R5 64 (15 in the scope held, counted), R6 0; in the files of fikra, outside the scope held, 42 lines in 11 files.
-2. **Modules whose every description holds R2** — the 39 of `R2_DONE` in the rule test; 7 descriptions corrected name by name (`R2_CORRECTED`); one exemption (`browse--issue-pattern`).
-3. **Descriptions that said where a command is bound** — the 26 of the table `SAID`: where each key is found now.
+1. **Descriptions by rule** — 1587 docstrings (1455 at `11f39dff`; 132 more of the macros and of the modules not loaded at start, read since round 1), read by the row D4: R2 1 (the exemption named), R3 0 (after the words of `R3_SPEAKS_OF` are left out), R4 0, R5 297 (64 in the scope held, counted), R6 0; in the files of fikra, outside the scope held, 42 lines in 11 files.
+2. **Modules whose every description holds R2** — the 44 entries of `R2_DONE` in the rule test (the four kinds of description and 40 modules; 41 and 37 on 2026-12-14, where the census said 39 by an error of count, found in round 1); 13 descriptions corrected name by name (`R2_CORRECTED`); one exemption (`browse--issue-pattern`).
+3. **Descriptions that said where a command is bound, or that M-x finds it** — the 30 of the table `SAID` (26 of 2026-12-14, four of round 1): where each key is found now; the four commands of trt in a module not loaded at start are corrected and held by the row of the files.
 4. **Keys spelled as Emacs does** — the tables `CORRECTED` of rows D3: 13 descriptions, 5 mode docs.
 5. **Faces** — `FACE_STYLES` in `src/syntax/faces.ts`: eight names, six of this RFC (the five faces and the face of a link) beside `help-path` and `help-count` of #423; two primitives (`face-set-style`, `face-style`).
 6. **Pages that set the faces of a kind** — `help-set-mode-faces`, `help-set-key-page-faces`, `help-set-apropos-faces`, `help-set-prose-faces` (the page of a function, of a variable, of a macro).
 7. **Builders of the window on the wire** — six: `keypress` with a frame (two paths), `keypress` without a frame (two), `render-state` with and without a frame.
 8. **Readers of the top of the window on the wire** — `ViewportBuffer` (`jsonToEditorState`), the client (`getVisibleViewportTop`, `getWrappedViewportTop` in `src/client/tui-client.ts`), `repaint-decision.ts`.
-9. **Readers of the size of the terminal** — `editor.ts` (the primitive `terminal-size`; the ops of windows; the switch of a buffer), `tlisp-api.ts` (`terminal-height-get`, `terminal-width-get`), `motions.tlisp` (eight uses, in eight commands: `scroll-cursor-center`, `scroll-cursor-bottom`, `scroll-column-left`, `scroll-column-right`, `scroll-cursor-end`, `vim-window-middle`, `vim-window-bottom`, `vim-scroll-line-up`).
+9. **Readers of the size of the terminal** — `editor.ts` (the primitive `terminal-size`; the ops of windows; the switch of a buffer), `tlisp-api.ts` (`terminal-height-get`, `terminal-width-get`), `motions.tlisp` (eight uses, in eight commands: `scroll-cursor-center`, `scroll-cursor-bottom`, `scroll-column-left`, `scroll-column-right`, `scroll-cursor-end`, `vim-window-middle`, `vim-window-bottom`, `vim-scroll-line-up`); `src/editor/handlers/normal-handler.ts` (two: the popup of which-key, computed in a timer of the key — the timer keeps the size of the frame of that key; found in round 1).
 10. **Paths that run a command in the scope of a frame** — `keypress` (the branch of a frame) and the four handlers under `withWorkspaceOverride`: `open`, `eval`, `insert`, `command`. `save-file` and `query` are not under it: they run no command of T-Lisp.
 11. **Handlers of the input of a terminal** — the TUI client: one (`process.stdin.on("data")`); the embedded frontend has its own, serialized since #195 (`dispatchSerialized`, `src/steep/input.ts`).
-12. **Tests through a real client** — five describes: `help-scroll-449` (two rows), `help-search-451`, `mode-page-445`, `client-input-order`, `frame-terminal-size`.
+12. **Tests through a real client** — five describes: `help-scroll-449` (two rows), `help-search-451`, `mode-page-445`, `client-input-order`, `frame-terminal-size` (5 rows since round 1; three before).
 
 ## Baseline failures (not chased)
 
@@ -150,3 +150,4 @@ What was found and belongs to another piece: one line by point.
 - The record of the run: `RECORD-RFC054-run-repair.md` — the questions for the user 1, the pieces of the branch, the runs before round 1, the rounds, the findings and the evidence of the end.
 - The order of the tab: `RFC054-RUN-ORDER.md` (not committed).
 - The evidence (logs, verdicts, coaches): `GRADE/r054/` (not committed).
+- **O-21 (asks) The price of the order of the chunks** (`src/client/input-order.ts`, K-1): a chunk now waits for the round trip of every key of the chunks before it; each key already waited the round trip of the key before it, and what is new is that no chunk is sent beside another, so keys held down on a slow daemon queue. Found in round 1 (LOW). (a) Leave: the order of the keys is what a person types; (b) the render of a key is not awaited while a chunk waits. Recommended: (a). State: open (built as (a)).
