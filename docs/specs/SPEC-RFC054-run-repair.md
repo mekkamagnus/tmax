@@ -8,6 +8,13 @@
 
 A person who opens a help page of tmax reads it: its descriptions are written for the one who presses the key, a key, a mode, a description and a note are told apart, no word is lost at the edge of the window, and the page a real client shows is the page the capture shows.
 
+## Decisions of the user
+
+One line by decision: the date, the label the user chose (quoted), the place where it was said. A decision never leaves this file, and nothing is written here that the user did not decide.
+
+- 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, at about 01:55). The nine points under Open that ask — O-1, O-2, O-3, O-4, O-5, O-6, O-12, O-16, O-20 — are each decided as its option (a); each carries its DECIDED line at its point. O-16 and O-20 are "a piece apart": they change nothing in this piece.
+- 2026-12-15: "Let's implement R2" (dialog). A spec that is graded has two files: this one and the record `RECORD-RFC054-run-repair.md` beside it (`rules/specs.md`).
+
 ## What the branch holds
 
 Three commits on `main`, each verified at its own tree (its tests, `typecheck:src` and `typecheck:test`):
@@ -38,7 +45,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 - **F-2** each kind of page sets them: the page of a mode, of a function, of a key, of apropos (`help-set-kind-faces`). Rows `help-faces-446`.
 - **F-3** the lines of a definition a page shows have no face of a kind. Rows `help-faces-446`, `help-capture-446`.
 - **F-4 (M4)** a capture in HTML: every range that has a face is on the page with the style of its face; a theme is on the page. Rows `help-capture-446` (9).
-- **F-5 (O-12, first option)** on the page of a variable the name of the variable has the face of a mode, on its title and on the line of its value. Rows `help-faces-446` ("O-12 …"), `help-page-faces` (F1-10).
+- **F-5 (O-12)** on the page of a variable the name of the variable has the face of a mode, on its title and on the line of its value. Rows `help-faces-446` ("O-12 …"), `help-page-faces` (F1-10).
 
 ### T. The text at the edges of a window (#449, RFC-054 3.5 and M5)
 
@@ -65,7 +72,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 
 ### P. The other pages (#450, RFC-054 3.6 and M10)
 
-- **P-1 (M10, half)** the module is said once on the page of a function, in the line of its signature. Rows `function-page-once-rfc054` (two), `help-page-faces`, `definition-source-426`.
+- **P-1 (M10, the module)** the module is said once on the page of a function, in the line of its signature. Rows `function-page-once-rfc054` (two), `help-page-faces`, `definition-source-426`.
 - **P-2** a recorded page is tested by asserting its new content and keeping the comparison for all that did not change (`test/helpers/help-pages-rfc054.ts`). Rows `help-text-424` (28), `special-forms-428` (21), `variable-page-425` (32).
 
 ### S. The search in a help page (#451, RFC-054 3.7 and M8)
@@ -74,7 +81,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 - **S-2** `/` with no word shows every row; Escape at the prompt leaves the search with every row on the page. Rows `help-search-451`.
 - **S-3** `v` keeps its two uses. Rows `help-search-451`, `variable-page-425`.
 - **S-4 (M8)** through a real client. The describe "the real path" of `help-search-451`.
-- **S-5 (O-6, first option)** Escape on a filtered page shows every row and stays in the help buffer; a second Escape leaves the help. Row `help-search-451` ("O-6 Escape …").
+- **S-5 (O-6)** Escape on a filtered page shows every row and stays in the help buffer; a second Escape leaves the help. Row `help-search-451` ("O-6 Escape …").
 
 ### R. Through a real client (the rows that need one)
 
@@ -119,24 +126,31 @@ Proved on the unchanged base `3d76ccf5`; and on `main` `fbee7efa` itself, on 202
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "Asks" marks a point whose answer changes what the code or the text must be: it is put to the user before round 1 (`RFC054: QUESTIONS FOR THE USER 1`, 2026-12-14 21:52 CST). While the answer waits, each of them is BUILT AS ITS FIRST OPTION on this branch; if the user chooses otherwise, what was built is put back. Built so: O-1 and O-2 (`wire-window-449`: the frame of a client is the frame of the capture on every row; the filler of a short buffer), O-3 and O-4 (the rows M7 and M10 of the RFC), O-5 (nothing to change), O-6 (`help-escape`, a row in `help-search-451`), O-12 (a row in `help-faces-446`, `help-page-faces`). Not built here, by their own first option: O-16 and O-20 (a piece apart).
+A point under Open is not a finding. "Asks" marks a point whose answer changes what the code or the text must be. The nine points that ask were put to the user before round 1 and are DECIDED on 2026-12-15 ("All nine (a)"): each carries its DECIDED line, and the code and the text are what was decided. They are listed in the prompt of every round as decided, not as findings. The other points are proposals; leave (or what each says) is recommended for each. The history of the questions (`RFC054: QUESTIONS FOR THE USER 1`, posted 2026-12-14 21:52 CST) is in the record file.
 
-- **O-1 (asks) The row of the message of a client is not on the wire.** The wire carries `renderHeight` rows and the buffer area of a client is one row taller, so that row is empty where no message covers it; a cursor on the last row of the window stands on it. (a) The wire carries that row too, as the capture draws it; (b) leave it. Recommended: (a).
-- **O-2 (asks) The rows past the end of a short buffer** are numbered and empty on a client, where the capture draws the filler `~` (`ViewportBuffer` counts the rows of the wire as lines). (a) Count the lines of the buffer; (b) leave it. Recommended: (a).
-- **O-3 (asks) M7 and the bindings** (the decision stands from SPEC-445): the page of a mode has 237 lines against the 80 proposed. (a) Keep every key that acts on the page and set the measure of M7 to what the page is; (b) hide the keys of the state behind the count (`v` shows them) and keep under 80; (c) fold each list. Recommended: (a): D7 names the state and D1 says only the keys that act.
-- **O-4 (asks) The docstring twice on the page of a function** (M10, half open): under the title and in the definition shown, which SPEC-426 gives whole. (a) Keep the definition whole and record M10 met for the module; (b) leave the docstring out of the definition (RFC-054 3.6) and amend SPEC-426; (c) fold it in the definition. Recommended: (a).
-- **O-5 (asks) The page when the window changes its width.** Today the buffer keeps its text and each window lays it out; 3.5 proposes to write the page again. (a) Keep; (b) write it again. Recommended: (a).
-- **O-6 (asks) Escape on a page that is filtered** leaves the help; 3.7 says it leaves the search and shows every row. (a) Show every row first, then leave on a second Escape; (b) leave the help. Recommended: (a).
+- **O-1 (asks, DECIDED) The row of the message of a client is not on the wire.** The wire carries `renderHeight` rows and the buffer area of a client is one row taller, so that row is empty where no message covers it; a cursor on the last row of the window stands on it. (a) The wire carries that row too, as the capture draws it; (b) leave it. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the wire carries the row of the message of a client too, as the capture draws it.
+- **O-2 (asks, DECIDED) The rows past the end of a short buffer** are numbered and empty on a client, where the capture draws the filler `~` (`ViewportBuffer` counts the rows of the wire as lines). (a) Count the lines of the buffer; (b) leave it. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the rows past the end of a short buffer are counted as lines of the buffer, so that a client draws the filler `~`.
+- **O-3 (asks, DECIDED) M7 and the bindings** (the decision stands from SPEC-445): the page of a mode has 237 lines against the 80 proposed. (a) Keep every key that acts on the page and set the measure of M7 to what the page is; (b) hide the keys of the state behind the count (`v` shows them) and keep under 80; (c) fold each list. Recommended: (a): D7 names the state and D1 says only the keys that act. DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the page of a mode keeps every key that acts on it; the measure of M7 is set to what the page is.
+- **O-4 (asks, DECIDED) The docstring twice on the page of a function** (M10, the module): under the title and in the definition shown, which SPEC-426 gives whole. (a) Keep the definition whole and record M10 met for the module; (b) leave the docstring out of the definition (RFC-054 3.6) and amend SPEC-426; (c) fold it in the definition. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the definition stays whole on the page of a function; M10 is recorded as met for the module.
+- **O-5 (asks, DECIDED) The page when the window changes its width.** Today the buffer keeps its text and each window lays it out; 3.5 proposes to write the page again. (a) Keep; (b) write it again. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the page keeps its text when the window changes its width (today's behaviour).
+- **O-6 (asks, DECIDED) Escape on a page that is filtered** leaves the help; 3.7 says it leaves the search and shows every row. (a) Show every row first, then leave on a second Escape; (b) leave the help. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): Escape on a page that is filtered shows every row first; a second Escape leaves.
 - **O-7** The list of M-x is not a page of the help: not searched, no face of a key. Leave (recommended).
 - **O-8** A page of a function is not searched: its lines of definition are counted when the page is composed. Leave (recommended).
 - **O-9** #444: the readers of a documentation it covers are neither named nor checked. A piece apart (recommended).
 - **O-10** The default colour of each face: the proposals of 3.3. Keep (recommended).
 - **O-11** The order of a list of keys: the proposal of 3.1. Keep (recommended).
-- **O-12 (asks)** The page of a variable has no face of a key or of a mode. (a) The name of the variable takes the face of a mode; (b) leave. Recommended: (a).
+- **O-12 (asks, DECIDED)** The page of a variable has no face of a key or of a mode. (a) The name of the variable takes the face of a mode; (b) leave. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the name of a variable takes the face of a mode on its page.
 - **O-13** A name in brackets quoted inside a description is painted like a link while Enter does not follow it. Leave (recommended).
 - **O-14** R1: the sense of each first sentence is a reader's; two commands have no description (#419, decision 9). A reader in a piece apart (recommended).
 - **O-15** R2 stays open in the 11 files of fikra. Parked with its ratchet (recommended).
-- **O-16 (asks)** Three messages to a person name an issue (two refusals of a hunk of stagehand-diff, one status of grep). (a) Correct them in a piece apart; (b) leave. Recommended: (a).
+- **O-16 (asks, DECIDED)** Three messages to a person name an issue (two refusals of a hunk of stagehand-diff, one status of grep). (a) Correct them in a piece apart; (b) leave. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): the three messages that name an issue are corrected in a piece apart (not in this one).
 - **O-17** Where piece 3 stands against the pieces of #430. Before the next piece (recommended).
 - **O-18, O-19** The states beyond normal (SPEC-445) and the names of keys of SPEC-448. As those specs record (recommended).
-- **O-20 (asks)** The wrapper of the unit suite lists `test/unit/` one level deep and not `test/integration/`: 45 files of the tree are not in `bun run test:unit`. (a) A chore apart lists them; (b) leave. Recommended: (a).
+- **O-20 (asks, DECIDED)** The wrapper of the unit suite lists `test/unit/` one level deep and not `test/integration/`: 45 files of the tree are not in `bun run test:unit`. (a) A chore apart lists them; (b) leave. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): a chore apart lists the 45 test files that `bun run test:unit` does not run (not in this one).
+
+## Out of this piece
+
+What was found and belongs to another piece: one line by point.
+
+- O-16 (DECIDED 2026-12-15): the three messages to a person that name an issue are corrected in a piece apart.
+- O-20 (DECIDED 2026-12-15): a chore apart lists the 45 test files that `bun run test:unit` does not run.
