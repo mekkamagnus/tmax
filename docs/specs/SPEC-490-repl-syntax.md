@@ -56,9 +56,10 @@ the second answer of 04:48 has it, which took the recommendation of Q-4).
    again, and the function reads it whole, from line 0, each time the mode is set in it. A buffer
    that has its ranges keeps them: at each print only the entry printed is declared and gets its
    faces, and the whole transcript is never asked again.
-   The colour comes back at the next `tlisp-repl`, the next Enter at the prompt, and at `A` or
-   `o` (`tlisp-repl-resume`). A buffer reached only by a switch to its name is plain until
-   then: no hook of the editor runs when a buffer is selected (Q-5).
+   The colour comes back at the next `tlisp-repl`, at `A` or `o` (`tlisp-repl-resume`), at a
+   recall at the prompt (Up, Down, M-p and M-n, which resume), at the next Enter at the prompt, and
+   at the next print from a file (`SPC l l`). A buffer reached only by a switch to its name is
+   plain until then: no hook of the editor runs when a buffer is selected (Q-5).
 4. **The lines of a form are found with the reader, never by reading `=> ` at the start of a
    line.** The reader is `tlisp-form-complete-p`. It is asked of each prefix by whole lines of the
    entry, from the column after its prompt: the first prefix that is a whole form ends on the last
@@ -71,9 +72,13 @@ An entry is: a line that begins with the prompt, the lines of its form, then its
 for a value, one or two for an error). The lines of the output are found after the form, never
 before it.
 
-**Limits, written so that a change is seen.** An input of several forms on several lines is one
-entry: its range covers its first form (Q-6). A form is read again from its own first line, as
-every declared range is (SPEC-423, 4.1): nothing is primed from the entry before.
+**Limits, written so that a change is seen.** The reader answers the FIRST whole form of an
+input. An input of several forms is one entry whose range covers its first form (Q-6), and the
+lines of an entry after that first whole form are declared nowhere, whatever they hold: a second
+form, or a line of comment. A line of an input that begins with the text of the prompt is an
+entry of its own, at its print and after the buffer is made again. A form is read again from its
+own first line, as every declared range is (SPEC-423, 4.1): nothing is primed from the entry
+before.
 
 ## Criteria
 
@@ -92,7 +97,7 @@ on a line of an output: nothing is coloured on `main`).
 | C-4 | Every line of the output of an error has the face `error`: the line that begins with `Error: ` and the line `   at …` after it. The face is one line of `FACE_STYLES`, red `#e06c75`; `buffer-set-face` accepts it and an unknown face is still refused. The capture and the terminal client draw those lines red, each cell of the line. | `C-4 …`; the face in `test/unit/faces.test.ts` |
 | C-5 | The colour changes no text and no row of ADR-0334: `buffer-text`, `buffer-line`, `buffer-fixed-lines`, the prefix of the prompt, the modified flag and the undo history are the same with the ranges and without. | `C-5 …`; the rows of `tlisp-repl-393.test.ts`, `fixed-lines-393.test.ts` and of the REPL in `reload-module-406.test.ts` pass unchanged |
 | C-6 | The function moves nothing: after it the cursor is where it was, the editor mode is the same, and an unfinished draft at the prompt is as it was, declared nowhere, while every entry before it is declared. | `C-6 …` |
-| C-7 | The lines of a form are found by the reader: a form whose second line begins with `=> ` and one whose second line begins with the text of the prompt have both their lines in one range; a form that is not a program (`)`, `(a))`) has its range. An input of two forms on two lines has a range over its first line and none over its second. | `C-7 …` |
+| C-7 | The lines of a form are found by the reader: a form whose second line begins with `=> ` (at its first cell, or after its spaces) has both its lines in one range; a form that is not a program (`)`, `(a))`) has its range. An input of two forms on two lines has a range over its first line and none over its second. A line of comment typed after a whole form is declared nowhere, before and after the buffer is made again. A line of an input that begins with the text of the prompt is an entry of its own, with the same ranges at its print and after the buffer is made again. | `C-7 …` |
 | C-8 | Made again: a buffer killed and reopened by `tlisp-repl`, and one brought back by a workspace, has at its next selection by the mode the same `buffer-languages` and `buffer-faces` as before. Run again with nothing new, the function adds no range: after several prints in a transcript of 500 lines the buffer has two faces and one language by entry, one more face for an error with a place, and one for the prompt of the draft. | `C-8 …` |
 | C-9 | What a print costs: an Enter that evaluates a form of one line at the prompt of a transcript of 249 entries declares that entry, asks the reader for that entry only (the gate of Enter once, the entry once), and sets the faces of that entry and of the new prompt only (two). The whole transcript again would be 249 asks and 747 calls; the entry read where it is takes 0.1 to 0.2 ms (the record, M3). | `C-9 …` |
 | C-10 | A key answers in time. At the prompt of a transcript of 500 lines, through the real client, a key typed has a median under 80 ms and nine of ten under 200 ms. `(record)` | an entry of the record file, judged once at the end: the script of step a on the final head, behind the gate |
@@ -141,9 +146,10 @@ text: it is put to the user before round 1.
   colour"; it replaces point 3 of the first answer where they differ.
 - **Q-5 (asks)** A buffer brought back by a workspace and reached by a switch to its name only
   shows no colour until a command of the mode runs: no hook of the editor runs at the selection of
-  a buffer. (a) leave: the colour comes at the next `tlisp-repl`, `A`, `o` or Enter; (b) a hook at
-  the selection of a buffer, a primitive of TypeScript: another piece. Recommended: (a). State:
-  open (the lead).
+  a buffer. (a) leave: the colour comes at the next `tlisp-repl`, `A`, `o`, a recall at the prompt,
+  Enter or a print from a file; (b) a hook at the selection of a buffer, a primitive of TypeScript:
+  another piece. Recommended: (a). State: open, the user's (put at 04:50 on 2026-12-15; built as
+  (a) until the user answers or twelve hours pass).
 - **Q-6** An input of several forms on several lines: its range covers its first form. The REPL
   evaluates both and prints one value (M3). Recommended: leave; C-7 writes it as a row. State: open.
 

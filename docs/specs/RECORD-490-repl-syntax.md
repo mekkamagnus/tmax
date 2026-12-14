@@ -11,7 +11,11 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | no round yet | |
+| F-1 | 1 | C-6 | MEDIUM | The row of the unfinished draft types it after prints, where the function never runs: it holds for an implementation that declares the draft too. The criterion's case is the made-again buffer read with an unfinished draft at its prompt (it comes back with `q`). | fixed `937f61bd`, to be closed by the grader |
+| F-2 | 1 | C-5 | LOW | The modified flag and the undo history are not told apart by their rows: the print ends with both reset after the colour, and the paths with no reset (reopen, workspace, the mode by hand) check neither. | fixed `937f61bd`, to be closed by the grader |
+| F-3 | 1 | C-1, C-7 | LOW | A limit of the family of Q-6 is in the code, in no Limit of the spec and in no row: the lines of an entry after its first whole prefix (a line of comment after a whole form; a line that begins with the prompt). | fixed `937f61bd`, to be closed by the grader |
+| F-4 | 1 | C-11 | LOW | The manual says the colours are made each time the buffer is made again, and not that it waits for a key of the mode (Q-5), nor the limit of Q-6. | fixed `937f61bd`, to be closed by the grader |
+| F-5 | 1 | C-3, C-8 | LOW | Two titles say more than their assertions tell apart: "at A, at tlisp-repl and at Enter" (Enter is pressed after A); the print from a file is the first print, into a REPL that has no colour yet. | fixed `937f61bd`, to be closed by the grader |
 
 ## Measured before round 1
 
@@ -89,7 +93,38 @@ source. The folder is `GRADE/490/look/` (not committed).
   its first cell (C-7), and the mode set by hand on a buffer that has no colour (C-6). The evidence is made again
   on the head that holds them.
 
-## Round 1 — not begun
+## Round 1 — 2026-12-15
+
+- **Head:** `633823b8`. **Grader:** glm-5.4[1m] (codex at its limit: its probe answered with the usage limit).
+- **Verdict:** C-1 to C-9 MET; C-11 MET; C-10 and C-12 DEFERRED. `GRADE: 7/10`. Five findings (one MEDIUM,
+  four LOW), `GRADE/490/round-1/grade.md`. What it attacked and found holding: the print that comes first on
+  a made-again buffer; `buffer-set-languages` given the whole list with the new ranges appended; the three
+  logs of the evidence on the head.
+- **Coach:** glm-5.4[1m], read whole against the code before any fix (its whole answer is
+  `GRADE/490/round-1/COACH.md`; the lines of the table above are its lines):
+  - F-1, C-6, MEDIUM, `repl-colour-490.test.ts:320`, `tlisp-repl.tlisp:49-56`: the path of the row stops at the
+    guard; write the row of the buffer made again under the draft. Member: the row of the workspace does not say
+    that the buffer comes back plain.
+  - F-2, C-5, LOW, `repl-colour-490.test.ts:293`, `:307`, `tlisp-repl.tlisp:224-226`: a guard read after a reset;
+    read the flag and press `u` in the row of the mode set by hand. No other member.
+  - F-3, C-1 and C-7, LOW, `tlisp-repl.tlisp:80-85`, `SPEC-490:74-75`: a limit of the code in no Limit and no row;
+    a sentence in the Limits and a row for the line of comment. Members: the manual `:237`; the line that begins
+    with the prompt (the coach: a sentence, no row, under Q-6).
+  - F-4, C-11, LOW, `tlisp.texinfo:242-244`: a sentence on the remaking wider than its callers; replace it, with
+    the doors and the limit. Members: the list of the doors in the spec (design 3) and under Q-5.
+  - F-5, C-3 and C-8, LOW, `repl-colour-490.test.ts:215`, `:417`, `:475`: titles wider than their assertions;
+    the Enter with no key of the mode before it, a print from a file into a REPL that has its colour, the title
+    of the row of the manual. Member: the word `error` met by the noun (`:483`).
+- **Classes:** (1) a row that asserts a state the function never ran on, read also from a title (F-1, F-5);
+  (2) a guard read after another line of the same command reset what it reads (F-2); (3) a limit of the code
+  that neither the Limits nor a row say, and a sentence wider than the code (F-3, F-4).
+- **Fix:** `937f61bd` (the code and the rows) and `58e65cc3` (the manual). By class: (1) five rows written or made
+  true; (2) the row of the mode set by hand reads the flag and `u`; (3) the sentence of the manual, the Limits,
+  the doors. One departure from the coach: the line of an input that begins with the text of the prompt is
+  closed in the code, not left as a limit (a limit there made C-8 false for that input). The new rows found two
+  defects of the tab's own: a prompt painted twice by a whole read, and the marker of a value without its face
+  after a line of comment; both closed in `937f61bd`. The spec is changed in a commit of its own.
+- **Tokens (bytes / 4):** prompt 1411, spec 4076, verdict 1490, coach 2707.
 
 ## Evidence (written once, at the end)
 
