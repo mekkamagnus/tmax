@@ -1,0 +1,501 @@
+# RECORD-469 — the record of the run of the T-Lisp reference complete (#469)
+
+The history of the rounds of `SPEC-469-tlisp-reference-complete.md`. One line is added after each round; nothing
+that is written is reworded. A correction is a new line that says what it corrects. This file is never read whole
+in a round: a round reads the spec, the section of the round before, and the table of findings. Rule:
+`rules/specs.md`.
+
+The rounds of pieces 1 and 2 and the evidence of their chains of the end were MOVED here from the spec on
+2026-12-15, in one commit that changed no word. They stand as they stood there: the findings of a round are in
+the bullet of the round, by class; the whole answers of the graders and of the coaches, and the logs, are under
+`GRADE/469/` (not committed). From round 1 of piece 3 on, each round is written here alone.
+
+## Piece 1 — the history of the rounds
+
+- **Round 1 (2026-12-13, 14:27 to 14:29): 6 of 10 by codex** (its CLI 0.177.4 answered its probe).
+  M-1 and M-11 met; M-8, M-9 and M-10 deferred to the chain of the end; M-2 to M-7 not met.
+  Seventeen findings (eight HIGH, nine MEDIUM), `GRADE/469/round-1/grade.md`; the coach of the
+  round, read whole against the code before any fix: `GRADE/469/round-1/COACH.md`. The classes:
+  - **A sentence of an entry wider than the code** (findings 2, 3, 8, 9, 10, 13, 14): `char-toggle-case`
+    reads one UTF-16 code unit, not a character; `trace` writes no entry at the leaving of a call that
+    ends by an error; `hex-decode` consumes a byte-order mark and replaces bytes that are not UTF-8;
+    `equal` compares texts, so two functions can be equal; `string-printable-p` lets the C1 controls
+    through; `tlisp-backtrace` can write `<unknown>` and `(no source)`; the `%s` of `error` takes a
+    value of any type. Each sentence now says what the code does.
+  - **An error an entry is silent about, or names for one instance only** (findings 1, 11, 12): the
+    count of arguments (`make-promise`, `format--decimal`, `format--aesthetic`, `char-code`,
+    `promise-resolved-p`, `string-repeat`, the two promises and the four names of the completion), the
+    first error of the predicate of `stable-sort`, the error of the callback of `promise-then`. Each
+    is named by its message.
+  - **A row that a wrong manual satisfied** (findings 4, 5, 6, 7, 16, 17): the error branch of an
+    example accepted a value that printed like the message; the line of an entry was read for two
+    names only; a checked example had to contain the name, not to call it; the entry of `apropos` was
+    not read for what it said of the editor, and "the same implementation" was the text of the
+    function; an indented checked line was read as a setup line; a name dropped from the list of the
+    piece was no longer checked. The rows were written again (M-2, M-5, M-6 above).
+  - **The prose that no example measures** (finding 15): the two claims the grader named are examples
+    now (`(concat '(1 2))`, `(string-char-at "abc" 1.5)`); who reads the rest is written under M-7.
+- **Round 2 (2026-12-13, 15:07 to 15:11): 7 of 10 by codex.** M-1 and M-11 met; M-8, M-9 and M-10
+  deferred to the chain of the end; M-2 to M-7 not met. Of the seventeen findings of round 1 the
+  grader closes twelve and names the member left in five. Fourteen findings (six HIGH, seven MEDIUM,
+  one LOW), `GRADE/469/round-2/grade.md`; the coach, read whole against the code before any fix:
+  `GRADE/469/round-2/COACH.md`. The classes:
+  - **An argument that the library resolves before it checks its type** (findings 1, 2, 4 of M-4): a
+    thunk, a callback or a predicate can be a function or the name of one; a name bound to no function
+    gives `Undefined function: NAME`. The entries of `make-promise`, `promise-then` and `stable-sort`
+    say so, with their examples.
+  - **A record drawn full in one example and described as if every record were so** (finding 5, with
+    6, 7, 8): the text of a diagnostic and its pairs hold three fields always and the others when the
+    diagnostic holds them; the four names of the completion read a missing field as the empty string,
+    fall back to a literal text on a regular expression that is not valid, and annotate from the
+    `metadata` of the candidate (the three annotators are described, with a deterministic example).
+  - **A promise that is rejected** (finding 9): `promise-value` gives its error; `promise-then` gives
+    a promise rejected with it and does not call the callback.
+  - **Rows that a wrong manual still satisfied** (findings 3, 4, 10, 11, 12, 13, 14): the extra
+    argument of the probe of arity was a symbol not bound, so the probe could fail before the
+    function was called; a line could become `...`; the row read two words of an entry and let any
+    other sentence about the editor stand; only the last example of an entry was compared in the
+    editor; the expectation of an example was read twice; one checked line that called the name was
+    enough for an entry; the count of the piece could be kept with another name in the place of one.
+    The rows were written again (M-2, M-5, M-6 below): the probe uses a literal and requires that the
+    function be reached; the two rest headings are named; the sentence of `apropos` on the editor is
+    pinned and no other entry speaks of the editor; every line of the examples is compared in the
+    editor; a line is read once at each layer; every checked line that gives a value calls the name;
+    the digest of the names of the piece is pinned.
+- **Round 3 (2026-12-13, 15:47 to 15:50): 8 of 10 by glm-5.4[1m]** (the probe of codex answered
+  with its limit: "try again at 6:08 PM"). Every criterion met: M-1 to M-7 and M-11; M-8, M-9 and
+  M-10 deferred to the chain of the end. The fourteen findings of round 2 are closed. Five findings
+  (one MEDIUM, four LOW), `GRADE/469/round-3/grade.md`; the coach: `GRADE/469/round-3/COACH.md`.
+  - **A line that holds an expectation and is read as a line without one** (finding 1): a comment
+    between the form and `; =>`, or `; =>` with no space after it. The reader now takes nothing else
+    after a form: a line is a form alone, or a form, `; => ` and its expectation; anything else is
+    malformed.
+  - **An error named in prose without its message** (finding 2): `keymap-mutable-set!` names its two
+    errors by their message in its prose.
+  - **A promise waited for, told by one of its two ends** (finding 3): `make-promise` says that an
+    error of a promise the thunk returns is the error of the call, with two examples.
+  - **A row that asks less of a line that asks for an error** (finding 4): every checked line must
+    call the name of the entry, for a function of TypeScript and for one written in T-Lisp alike.
+  - **A header and a title wider than the row** (finding 5): the header of the test and the title of
+    row 3 say what the rows assert. And one sentence the grader met in its attack: `apropos` sorts
+    by code unit, not alphabetically.
+- **Round 4 (2026-12-13, 16:05 to 16:11): 8 of 10 by glm-5.4[1m]** (codex at its limit again). The
+  five findings of round 3 are closed. M-3 not met for one sentence; the other criteria met or
+  deferred. Five findings (one MEDIUM, four LOW), `GRADE/469/round-4/grade.md`; the coach:
+  `GRADE/469/round-4/COACH.md`. The classes:
+  - **A state of a value named by a word that two branches of the code set** (finding 1):
+    `promise-resolved-p` gives `t` for a promise that has settled, resolved or rejected (the flag is
+    set at the rejection as at the resolution: `GRADE/469/probe-round-4.log`, read from TypeScript,
+    since no form of T-Lisp hands it a promise).
+  - **What may come back from a function the name calls, and where else a promise is awaited**
+    (findings 2 and 3): a promise that the callback of `promise-then` returns is waited for; a
+    promise given to `list`, to `cons` or to a hashmap is awaited as any argument is.
+  - **A number described by named cases** (finding 4): the levels of `command`, every number.
+  - **The limit of a number on the side the engine guards** (finding 5): `string-repeat` with a
+    count too large gives an error whose message is the engine's (`Out of memory` on this head,
+    measured).
+- **Round 5 (2026-12-13, 16:31 to 16:35): 9 of 10 by glm-5.4[1m]** (codex at its limit again).
+  Every criterion met: M-1 to M-7 and M-11; M-8, M-9 and M-10 deferred to the chain of the end. The
+  five findings of round 4 are closed. One LOW finding, `GRADE/469/round-5/grade.md`: a
+  `metadata` that is there and is not a hashmap gives an error of the engine that the entry of
+  `marginalia-annotate-builtin-candidates` did not name. The loop stops at the first 9; the finding
+  was closed after it and is recorded here: the entry names the error and shows it
+  (`GRADE/469/probe-round-5.log`: the same message in the standalone and in the editor). The grader
+  named also `truncate-display` (an entry outside this piece) as a member of "a number described by
+  named cases", for the list of the next piece.
+
+**The chain of the end (2026-12-13).** Twice, because `main` moved while the piece was graded:
+- On `3494041f` (on `main` `b24657ee`), 16:38 to 16:55, behind the gate: the full unit suite once
+  (8171 pass, 1 todo, 17 fail; 8189 tests in 433 files; 687 s) and the sweep once (61 passed, 2
+  failed). The criteria of the evidence were read once by glm-5.4[1m] (`GRADE/469/end/piece-1.md`,
+  of the tab): PASS.
+- `main` had moved (#406 landed): the piece was rebased on `5045f684` without conflict. On
+  `ca84ee5c`, 17:07 to 17:30, behind the gate: the mutations (32 of 32 killed), the tests that read a
+  manual (14 files, 14 pass), the four typechecks (0 errors), the full unit suite once more (8188
+  pass, 1 todo, 16 fail; 8205 tests in 434 files; 679 s) and the sweep once more (62 passed, 2
+  failed). The criteria of the evidence were read once more by glm-5.4[1m]
+  (`GRADE/469/end/piece-1-ca84ee5c.md`): PASS.
+- The 16 failures of the unit suite on `ca84ee5c` are, by name, failures of `main` `b24657ee` (the
+  record of the landing of #393 names eighteen: the sixteen known, a row of #374 that takes the date
+  in UTC, and a row of #290 that passes alone); the rows of #374 and #290 pass here. On `3494041f`
+  one row more failed: "THE PROOF (M10)" of #426, a real terminal of 80 by 24, which waited 70 s for
+  a frame; its file passes alone (2 of 2, 7.7 s) and after the test of the piece in one process
+  (8 of 8), and it passes in the run on `ca84ee5c`.
+- The 2 failures of the sweep are eval-27 and eval-47, the two known on `main`.
+- Two files that name `tlisp.info` are not among the tests run file by file: `info-round2` and
+  `info-keyboard` (they run in the full suite and are not among its failures), and
+  `test/integration/binary-info-332.test.ts`, which asks only that the file exists in a built binary
+  and was not run.
+
+## Piece 2 — the history of the rounds
+
+- **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
+  and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
+  HIGH, eight MEDIUM, one LOW), `GRADE/469/round-p2-1/grade.md`.  The coach of the round, by codex, read
+  whole against the code before any fix: `GRADE/469/round-p2-1/COACH.md`.  The claims of the grader were
+  measured in a fresh editor: `GRADE/469/probe-round-p2-1.log`.  The classes:
+  - **An event described as the end of an operation whose parts end separately** (findings 1, 2, 7, 19):
+    the sentinel of a process is called after the filters queued and a wait of at most 150 ms for the
+    pipes, not after every filter; `signal` reaches the process group, not every process started; the
+    text of `append-file` is not written as it is (a lone half of a surrogate pair becomes U+FFFD); a
+    line of the log is an entry retained, which obeys the least level and the greatest size.
+  - **Two readers described as one, or a value described before its conversion** (findings 4, 5, 6, 12,
+    13, 14): the positional and the keyword form of `log-program-run`; the options of `log-query`; the
+    boolean false and nil, which print alike; the text of `log-message`, always a string; the pairs of
+    an object; what is stringified without a check.
+  - **A failure of the operation after its checks is not named** (finding 8): five names; and three
+    sentences to narrow (`signal failed`, the message of `file-rename failed`, `Invalid regex`).
+  - **A derived position given for the true one** (finding 3): the position of a group in
+    `match-beginning` and `match-end`.
+  - **Arguments after the last one named** (finding 15): said in some entries, not in others.
+  - **A row that a wrong manual satisfies** (findings 9, 10, 11, 16, 17, 18): a required word becomes
+    optional; a keyword is invented; a setup supplies the call; a checked line that is no observation
+    passes; a wait that ran out is counted as met; an error is accepted for a symbol alone.
+  - **The folds** (finding 20): whitespace after the hashes; `fold-close-all` replaces every fold.
+- **The fix of round 1 (2026-12-14): the whole class, in one change.**
+  - **The text of the entries.**
+    - One account of the lifetime of a process, in the chapter and in the three entries that act on a
+      number: the sentinel is called after the filters queued before it, once the editor has waited at
+      most 150 ms for the pipes; a filter can still be called after the sentinel; the number is kept
+      through the call of the sentinel.  `signal` reaches the process group, then the process alone.
+    - The position of a group in `match-beginning` and `match-end` is calculated, with the calculation
+      once and its two counterexamples (`"()"` on `""`; `"((a))"` on `"a"`).
+    - The positional form and the keyword form of `log-program-run` are read apart, and neither checks
+      the level; `log-query` narrows in the order of its code, and a value is converted, not ignored;
+      the Boolean false and nil are named apart; the text of `log-message` is always a string; the pairs
+      of an object: a repeated key keeps its last value, and the keys that are array indexes come first.
+    - What is converted without a check is said beside its argument (`make-process`, `http-request`,
+      `http-cancel`, the folds, `:cwd`, `:env`); the text of a file and of a program at its boundaries
+      (a lone surrogate half, a byte sequence that is not UTF-8).
+    - The failures after the checks are named: `file-glob failed`, `shell-exec failed`, `process-write
+      failed`, `process-close-stdin failed`, `json-encode failed`, `signal failed`; three sentences are
+      narrowed (`file-rename`, `Invalid regex`, the name of `cat` ending).
+    - The arguments after the last one named are said entry by entry, and the keywords read in pairs in
+      the four entries that read them.  The log is told once in Messages; the folds say whitespace after
+      the hashes, that `fold-close-all` replaces every fold, and the Boolean false of `fold-is-collapsed`.
+  - **The examples.**  Each result the text names now and that can be measured is a checked line (the
+    two counterexamples of a group; JSON `false` against `null` through `json-encode` and `echo`; the
+    order of the keys of an object; a lone surrogate in `append-file`; the calls of `log-program-run`
+    with one and three optional words; a symbol level; `:headers`; the conversions of `http-cancel` and
+    of the folder of `shell-exec-argv`; a fold that is not a heading fold under `fold-close-all`).  The
+    seven checked lines that were actions are lines of setup or of cleanup.  Two forms bind a rest word
+    by name (`echo`, `log-message`).
+  - **Row 8.**  The line is read strictly: each name once, a section a marker opens is not empty, a
+    required keyword and its word agree, a rest word is last and has a name.  A required keyword is
+    spelled `:word word` in the one form; a bare word stands for a bare required word alone.  The
+    bindings of that form establish their values apart from the call, each a success and none a call of
+    the name; the call is observed alone with those values.  A successful checked line is a call at
+    each boundary of the optional words (`r`, `r+1`, ... `r+k`).  Each keyword the line names is in a
+    checked call, and each keyword a checked call uses is named by the line or by the second form of
+    the entry (`SECOND_FORM`).  Every probe runs in a fresh editor and, where the entry needs it, a
+    fresh empty folder.
+  - **Row 9.**  A checked line that does not call the name is an observation: it comes after a
+    SUCCESSFUL checked line of its block that calls the name, is asked for a value, and reads a symbol
+    that a line before it assigned, or a reader the entry names in a sentence that reads (or `length`
+    of one).  A symbol alone asked for an error is refused by the reader of a line.  The three setups
+    are read in the examples: the marker of the buffer is the FIRST comment, the empty folder is a
+    comment, the placeholder of the port stands inside a call of `http-request`.  A wait is asked by
+    the work a line starts, known by the number its successful start returns: the exit of a process is
+    an entry the log keeps and its number gone from the table of the editor (after the sentinel); the
+    end of a request is the call of its completion with its number.  A start that a later line of its
+    block controls, by the same number written as a literal, waits at that line; any other waits at
+    once.  A due wait that reaches its limit fails the row, and so does work outstanding at the end.
+    A rejected start waits for nothing.  The stop of the timer must succeed.
+  - **Measured for it, in a fresh editor:** `GRADE/469/probe-fix-p2-1.log` (the counterexamples, the
+    log, the conversions, the folds, the exit of a process and its number), `probe-fix-p2-1b.log` (how
+    a value reaches the call of a probe), `probe-fix-p2-1d.log` (bytes that are not UTF-8).
+  - **The fence:** 17 mutations for the gaps the round showed, P23 to P39 of
+    `GRADE/469/mutations-2.ts`, each killed (`mutations-p2-fix50.log`, `mutations-p2-fix51.log`,
+    `mutations-p2-fix53.log`): a due wait taken as ended, a required word turned optional, an optional
+    word invented, a keyword missing and a keyword invented, a rest word bound under another name, a
+    call of the name in a binding, an unrelated observation, an observation asked for as an error, a
+    symbol alone asked for an error, a last start that never ends, a due wait that reaches its limit,
+    the marker of the buffer not first, a reader the entry does not name, a keyword of the second form
+    unused, a boundary call taken out, the bare call of the clock never run.
+- **Round 2 (2026-12-14, 06:59 to 07:03): 7 of 10 by codex, on `3d2195b2`.**  M-12, M-13, M-18 and M-23 met;
+  M-20, M-21 and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Nineteen findings
+  (seven HIGH, ten MEDIUM, two LOW), `GRADE/469/round-p2-2/grade.md`; of the twenty of round 1, ten CLOSED
+  and ten PARTLY.  The coach of the round (codex) was read whole against the code
+  (`GRADE/469/round-p2-2/COACH.md`, 773 lines); the claims of the grader were measured in a fresh editor
+  (`GRADE/469/probe-round-p2-2.log`): they hold.  The class the fix of round 1 left open: evidence that is
+  NECESSARY for a claim was taken as SUFFICIENT for it (a call exists; a count of arguments succeeds; a
+  reader is named; an assignment is written; a completion was called with a number; a condition holds in
+  the end).  The findings:
+  - **Row 8** (1, 2, 8, 9): the bare call of a line is an error example, so all its arguments can be taken
+    away; a fixed form can be turned into `...`; the optional words can be exchanged or renamed; a keyword
+    without its value counts as a use.
+  - **Row 9** (3, 4, 10, 11, 19): a reader named by an EARLIER entry of the node is inherited; a
+    completion can be called in advance; the limit of a wait is looked at after the condition; a process
+    and a request have two number spaces and a control is read by number alone; an expected error opens
+    the permission of an observation, and an assignment is counted without having run; the placeholder of
+    the port is not tied to the address the request is given.
+  - **The text** (5, 6, 7, 12 to 18): `file-rmdir` and `file-symlink-p` give the Boolean false, not nil;
+    the filter of `http-request` gets text decoded as UTF-8 and written in hexadecimal, not the bytes (and
+    a last incomplete sequence is lost); `json-encode` loses the key `"__proto__"` (so do `:env` and
+    `:headers`); a fractional greatest size of the log keeps more entries than its whole part; the buffers
+    of the log are a last rendering and can show an entry that was dropped (`clear-messages` replaces
+    `*Messages*` alone); the last output is on the entry of the exit alone, and not when it is whitespace;
+    `make-string` and `make-vector` can fail after their checks; text between two groups does not always
+    make a position too small; an empty name of a callback disables it; the error of the text of
+    `log-program-run` is of the positional form alone.
+- **The plan of the fix of round 2 (the coach, read against the code).**
+  - Row 8: the bare call must SUCCEED; the one named form of a line with optional words binds ALL of them,
+    in order, and the probe without its last required word drops the optional words too; a line that ends
+    with `...` must take one literal more as one more value (its answer changes); a keyword counts only as
+    a complete pair, at its offset; the header says what the row cannot see (the roles of words changed
+    together in the line and the form).
+  - Row 9: a reader is named by the entry itself or by the introduction of its chapter (no earlier entry);
+    a path a reader reads is a path of an earlier line of the block; the permission of an observation is
+    opened by a checked call that gives its VALUE, and a symbol read is one an executed line wrote after
+    that; a request has ended when its completion was called after its start AND it is gone from the
+    requests in flight; the exit of a process is read in the entry of the log by its structure, and its
+    number is gone by the error that says so; a work is known by its KIND and its number, a control is of
+    its kind (a cancellation that gives `t` alone controls a request), and a continuation planned must
+    have run; a due wait has a deadline, looked at after the condition; the placeholder of the port is
+    counted in the address a request is given, and the address that reaches the function holds none.
+  - The text: nine sentences narrowed or completed, and one error added by name (`make-string`,
+    `make-vector`), each with a checked line where one can be measured.
+- **The fix of round 2 (2026-12-14): the plan above, carried out.**
+  - **The text:** `file-rmdir` and `file-symlink-p` give the Boolean false, and `json-encode` of it is a
+    checked line in each, and in `fold-is-collapsed` (measured: of every nil of the examples, these three
+    alone are the Boolean, `probe-round-p2-2b.log`); the filters of `make-process` decode UTF-8 apart and
+    flush at the end, the filter of `http-request` does not flush (measured: `61ff62` gives
+    `61efbfbd62`, `61c3` gives `61`); the key `"__proto__"` in `json-encode`, `:env` and `:headers`; the
+    log told once in Messages (a fractional limit kept as it is; a buffer is its last rendering;
+    `clear-messages` replaces `*Messages*` alone) and ten sentences that leaned on the old account; the
+    last output on the entry of the exit alone, and not when it is whitespace, nor when a filter took
+    the text; the errors of the engine for a count `make-string` and `make-vector` cannot make; the
+    position of a group (the search can find the same text before the group that captured it); an empty
+    name of a callback disables it; `command` and `frameId` of `log-query` when present and not empty;
+    the error of the text of `log-program-run` in its two forms; the one form of `log-program-run` with
+    its six words.
+  - **Row 8** and **row 9**, as the plan says.
+  - **The fence:** 12 mutations for the classes of round 2, P40 to P51, each killed
+    (`GRADE/469/mutations-p2-fix60.log`); the whole file 11 of 11 (`green-74.log`).
+- **Round 3 (2026-12-14, 08:42 to 08:46): 8 of 10 by codex, on `044a16f2`.**  M-12, M-13, M-18 and M-23 met;
+  M-20, M-21 and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Fourteen findings
+  (four HIGH, eight MEDIUM, two LOW), `GRADE/469/round-p2-3/grade.md`; of the nineteen of round 2, fourteen
+  CLOSED and five PARTLY (9, 11, 15, 16, 19); the ten of round 1 closed in round 2 are still closed.  The
+  coach of the round (codex) was read whole against the code (`GRADE/469/round-p2-3/COACH.md`, 823 lines);
+  the claims of the grader were measured in a fresh editor (`GRADE/469/probe-round-p2-3.log`,
+  `probe-round-p2-3b.log`; and two sentences of the fix before its commit, `probe-round-p2-3c.log`,
+  `probe-round-p2-3d.log`): they hold, and the coach found none wrong.  The class the fix of round 2 left
+  open: the evidence belonged to the wrong EVENT, the wrong ARGUMENT or the wrong OBJECT (a keyword had a
+  partner at the right offset, and the partner was another expression; an assignment ran, and it ran before
+  the call; a call was counted, and the call reached the function without the context of the evaluation; a
+  path was written in an earlier line, and no operation had made it).  And two sentences a fix ADDED were
+  false.  The findings:
+  - **The text** (1, 3, 9, 10, 11, 12, 14): the entry of the exit of `make-process` carries the output a
+    filter took (added by the fix of round 2); `file-realpath` reads `..` first in an ordinary call alone;
+    `http-cancel` gives `t` from inside the completion of a request whose status was given already; a write
+    the log does not keep is followed by a rendering of its buffers that is empty; a number that is not
+    finite gives `null`; a category that is a property of every object of JavaScript is no error; "the last
+    two examples" named one.
+  - **Row 8** (2, 5, 6): a required keyword became optional (`make-process &key command ...`); the named
+    form handed another value than its namesake (`(log-query :category "shell")`); a keyword was credited
+    to a call in a branch that is never taken.
+  - **Row 9** (3, 4, 7, 8, 13): the observer of a name called the function without the context of the
+    evaluation; an observation read a path that a failed call or a comment named; a write on the same line
+    BEFORE the call that opens the permission counted; a text of an exit could be written by an example, and
+    the question of the row (`process-close-stdin` of the number) gave nil and ENDED a process waiting for
+    its input; the placeholder of the port was counted as at least one address.
+- **The fix of round 3 (2026-12-14): by class.**
+  - **The text:** the entry of the exit carries the output, whether a filter took it or not; `file-realpath`
+    and `file-canonical-path` differ in an ordinary call alone, and are one under `async-let` (checked:
+    `(async-let () (file-realpath "no-such/../x.txt"))` gives the empty string where the ordinary call gives
+    the path, and through the link both names give `there/a.txt`); the number of a request is held through the call of its completion, and a cancellation made
+    from there gives `t` (checked in a third block of `http-cancel`: the status 200 and `t`); a message or a
+    program the log does not keep renders its buffers again, with nothing to show, and setting the greatest
+    number does not (`log-message`: not retained, not "not written"); a number that is not finite gives
+    `null` (checked: `"1e400"` read gives `Infinity`, and written gives `null`); the lookup of the five
+    categories finds a property of every object as well (checked: `"__proto__"` gives `"[object Object]"`);
+    the reference of `match-beginning` names its pattern.
+  - **Row 8:** its title says what it establishes (its named form and the calls the row makes); a keyword of
+    an `&key` section is bound in the named form as `:name name`, and its value there is the word it names;
+    a line with `&key` succeeds with its required words ALONE, so a required keyword cannot become optional.
+    The keywords are no longer read from the text of the checked lines.
+  - **Row 9:** the observer hands on the context of the evaluation as it came; the keyword pairs that REACHED
+    the function in the checked lines are compared with the line, in both directions; the order of a call,
+    a write and a path made is one order of events, and a symbol counts when it was written AFTER the call
+    that opened the permission; a path read is one a call that succeeded made with it for its argument
+    (`PATHS_OF`); a process whose exit is in the log and whose number the question of the row still finds
+    fails the work at once; each occurrence of the placeholder of the port is the address of a request, by
+    the nearest binding of the enclosing `let`.  The header says what the row still leaves to the grader.
+  - **The fence:** ten mutations for the classes of round 3, P52 to P61, each killed; the five mutations of
+    keywords (P26, P27, P37, P44, P45) and P60 name the row that has the reason to fail now
+    (`GRADE/469/mutations-p2-fix80.log`, `mutations-p2-fix81.log`); the whole file 11 of 11 (`green-83.log`);
+    `tlisp.info` is the build of its source (`makeinfo-83.log`).
+- **Round 4 (2026-12-14, 10:47 to 10:51): 8 of 10 by codex, on `2b26f1ae`.**  M-12, M-13, M-16, M-18 and M-23
+  met; M-20 to M-22 deferred to the chain of the end; M-14, M-15, M-17 and M-19 not met.  Eleven findings (three
+  HIGH, five MEDIUM, three LOW), `GRADE/469/round-p2-4/grade.md`; of the fourteen of round 3, ten CLOSED and four
+  PARTLY (4, 10, 12, 13).  The coach of the round (codex) was read whole against the code
+  (`GRADE/469/round-p2-4/COACH.md`, 647 lines); the claims of the grader were measured in a fresh editor
+  (`GRADE/469/probe-round-p2-4.log`, `-4b.log`, `-4c.log`): they hold, and the coach found none wrong.  The
+  class the fix of round 3 left open: the evidence was credited to a claim without establishing that it belonged
+  to the particular form, operation, binding or result the claim named.  And TWO sentences that fix ADDED were
+  wider than what had been measured (its findings 1 and 6; the coach: write each new sentence beside the code
+  and the measurement, and find the words that widen it).  The findings:
+  - **The text** (1, 6, 7, 8, 10): a message the log does not keep renders `*Messages*` alone, and a program
+    `*Messages*` and the buffer of its category (the sentence of round 3 said "the buffers of the log"); the
+    value of `observability-buffer "__proto__"` prints as `[object Object]` and is not that text (a sentence and
+    a checked line of round 3); in `replace-regexp-in-string` a group that is not in the pattern leaves `$1` as
+    written, and a group that took no part gives the empty text; the match kept by `string-match` stays after a
+    call that is an error; "the two names disagree" had no condition.
+  - **Row 8** (2, 11): `&key pid frame` could be appended to the positional line of `log-program-run`; the header
+    promised all the keywords of the named form.
+  - **Row 9** (3, 4, 5, 9): an operation that fails with the Boolean false was recorded as a path made; the pairs
+    of keywords were read from the first keyword on; a nearer binding that held no placeholder did not hide the
+    outer one; a placeholder in the prose of an HTTP entry passed.
+- **The fix of round 4 (2026-12-14): by class.**
+  - **The text:** which buffers a message and a program render again, said once in Messages; the value of
+    `observability-buffer "__proto__"`, and a checked line by `string=` (nil); the two results of a numbered
+    reference of the replacement, with two checked lines; the match kept after an error, with a block of four
+    checked observations in `string-match`; "the two names can disagree".
+  - **Row 8:** the call with its required words alone is asked of every line with `&key`; the header says that
+    the named form may supply a prefix of the keywords.
+  - **Row 9:** a path is made by an operation that COMPLETED with success (an error, the Boolean false and a
+    promise make none); the permission to observe is opened by the first call of the name that GAVE a value;
+    the path rule stands for a reader of files (`READS_A_PATH`); the keywords are read two arguments by two
+    from the offset of the code, and compared FORM BY FORM (the line's form, and the second form that the code
+    selects when the first argument is not a string); each binding of an address is its own (a nearer binding
+    hides an outer one); every placeholder of an entry is an address of a request, in its prose too, and at
+    least one request reaches the function with the address of the server.
+  - **The fence:** five mutations for the classes of round 4, P62 to P66, and the fifteen that depended on the
+    logic changed, each killed (`GRADE/469/mutations-p2-fix91.log`: 21 of 21); the whole file 11 of 11
+    (`green-92.log`); `tlisp.info` is the build of its source (`makeinfo-92.log`).
+- **Round 5 (2026-12-14, 12:45 to 12:49): 8 of 10 by codex, on `79ac0fed`: the third 8 in a row.**  M-12, M-13,
+  M-16, M-18 and M-23 met; M-20 to M-22 deferred to the chain of the end; M-14, M-15, M-17 and M-19 not met.
+  Twelve findings (three HIGH, six MEDIUM, three LOW), `GRADE/469/round-p2-5/grade.md`; of the eleven of round 4,
+  nine CLOSED and two PARTLY (2, 5).  By the rule of the order a grade that comes three rounds in a row is stuck;
+  by the rule of the user of 2026-11-30 a stuck grade is asked: **the user chose, for this piece, that the rounds
+  go on** (no comment on the issue, the next row waits).  The claims of the grader were measured in a fresh editor
+  for the three about the text (`GRADE/469/probe-round-p2-5.log`): they hold.  The coach of the round (codex,
+  `GRADE/469/round-p2-5/COACH.md`, 706 lines) was read whole against the code and found none wrong.  The class:
+  evidence of one of four stages taken for another (what the example says, what the function received, what it
+  completed, what the example then read).  The findings:
+  - **The text** (7, 8, 9): `file-entry-id` of a link to a folder with a slash at its end, and nil for every
+    failure of `lstat`; `log-query :level "constructor"` keeps entries (a property that every object has); the
+    replacement is translated and the engine reads the result in its turn (a backslash before another character is
+    dropped; a dollar a backslash preceded; a reference of two digits).
+  - **Row 8** (2): a quoted keyword counted as a positional word made a boundary of `log-program-run`.
+  - **Row 9** (1, 3, 4, 5, 6, 10, 11): keywords written after the positional words of a call; a line whose only
+    call of the name fails inside `condition-case` opened the permission (a defect the fix of round 4 added); the
+    success of an operation that makes a path discarded the Boolean true too (another); a path through a
+    variable; a keyword credited by a call rejected before its reader of pairs; `t` and `nil` alone as
+    observations; a parameter of a function hiding a binding.
+  - **The title of row 9** (12) promised a call of the name on every example.
+- **The fix of round 5 (2026-12-14): by class.**
+  - **The text:** `file-entry-id` (four checked lines: a link to a folder, with and without a slash, and a path
+    that is not there); `log-query` (a block of five checked lines), and the level of `log-program-run`; the two
+    stages of the replacement (five checked lines, the spelling of the probe).
+  - **Row 8:** for a name with a second form, a boundary is a call whose first argument is a string literal.
+  - **Row 9:** a positional call of a name with a second form reads no pair, however many arguments stand after
+    its words; the pair reader of `http-request` is reached only after a first argument that is a string
+    (`PAIRS_AFTER_A_STRING`); the permission is opened only by a call that gave a value (`openedOk`), and a line
+    whose call of the name gives none is said; the path is the string the reader is given or the value of the name
+    it is given, read when the line runs; the Boolean true makes a path; a constant alone is no observation; a
+    parameter of a function hides a binding.  The title of row 9 says that a checked line calls its name or
+    observes an earlier result (`EX` of `mutations-2.ts` changed with it); the header says what each row leaves to
+    the grader.
+  - **The fence:** seven mutations for the classes of round 5, P67 to P73 (the counterexamples of the grader),
+    and twenty-one that depended on the logic changed, each killed (`GRADE/469/mutations-p2-fix101.log`: 28 of 28);
+    the whole file 11 of 11 (`green-102.log`); the four typechecks clean (`typecheck-*-102.log`); `tlisp.info` is
+    the build of its source (`makeinfo-102.log`).
+- **Round 6 (2026-12-14, 15:10 to 15:16): 8 of 10 by glm-5.4[1m], on `38d6083b`: NO finding HIGH.**  M-12, M-13,
+  M-15, M-16, M-17, M-18 and M-23 met (M-15 and M-19 on what it read: it names the slices of the code it left);
+  M-20 to M-22 deferred to the chain of the end; M-14 not met for one reason alone.  Three findings (one MEDIUM,
+  two LOW), `GRADE/469/round-p2-6/grade.md`; of the twelve of round 5, nine CLOSED and three PARTLY (1, 2, 11).
+  The grader ends: "I see nothing that would keep the next head from 9."  The claims were measured in a fresh
+  editor (`GRADE/469/probe-round-p2-6.log`, `-6b.log`): the two about the rows hold; of the one about the text, a
+  grave accent and a quote hold and an AMPERSAND does not (`\$&` gives `$&` as written).  The coach of the round
+  (`GRADE/469/round-p2-6/COACH.md`, 134 lines) was read whole against the code and corrects the grader on that
+  third; it judges that none of the three would be read as HIGH by a grader who reads every slice.  The findings:
+  - **Row 9** (1, MEDIUM): a positional call of `log-program-run` was still read for pairs after its six words, so
+    a false `&key` on its line passed with the pairs there (and the same offset failed a TRUE line whose example
+    gave a pair there: the mirror the coach names).
+  - **Row 9** (2, LOW): a parameter of `lambda` hid a binding; one of `defun`, `defmacro`, `dolist` or
+    `condition-case` did not.
+  - **The text** (3, LOW): `replace-regexp-in-string` said nothing of a backslash that ends the replacement, nor
+    of an escaped dollar before a grave accent, a quote or an ampersand.
+- **The fix of round 6 (2026-12-14): by class.**
+  - **Row 9:** in the positional form of a name with a second form the code reads no pair at all (`from` is the
+    length of the call); `BINDS_AT` names every form of the language that binds a name in a body (`lambda`,
+    `defun`, `defmacro`, `dolist`, `condition-case`) and `async-let` stands beside `let`; the header says that a
+    binding made by the expansion of a macro is not seen.
+  - **The text:** the sentence of the escaped dollar completed (a grave accent: the text before the match; a
+    quote: the text after it; an ampersand: as written) and a backslash that ends the replacement stays; four
+    checked lines in the spelling of the probes.
+  - **The fence:** two mutations, the counterexamples of the grader (P74: the pairs after the six words; P75: a
+    `defun` that hides the address), and sixteen that depended on the logic changed
+    (`GRADE/469/mutations-p2-fix110.log`).  `check-anchors.py` verifies now the outer anchor of two nested
+    changes too (it did not, and let P74 stand on a line that is not in the manual until the run was due).
+- **Round 7 (2026-12-14, 17:10 to 17:14): 8 of 10 by codex (its probe answered), on `6716d950`.**  M-12, M-13,
+  M-16, M-18, M-19 and M-23 met; M-20 to M-22 deferred to the chain of the end; M-14, M-15 and M-17 not met.
+  Six findings (four MEDIUM, two LOW), `GRADE/469/round-p2-7/grade.md`; of the three of round 6, two CLOSED and
+  one PARTLY (2: the fix of round 6 regressed multi-parameter functions, and took the scopes of
+  `condition-case` wrongly).  The claims were measured in a fresh editor for the three that can be measured
+  (`GRADE/469/probe-round-p2-7.log`): a path that cannot be resolved (a link that leads to itself) gives the
+  empty string for both names, ordinary and under `async-let`; an entry of the category `autosave` belongs to
+  the view `messages` (and to no view `autosave`) and is rendered in `*Messages*`; the two spellings of a tab
+  reach the runtime as two different strings.  Findings 1 to 3 verified in the code of the row.  The coach of
+  the round (codex, `GRADE/469/round-p2-7/COACH.md`, 385 lines) was read whole against the code and found none
+  wrong; it names one more member the grader did not: the initializers of a `let` were never walked.  The
+  findings:
+  - **Row 9** (1): a function with no reader of pairs is credited a pair (`downcase &key locale` passes with a
+    call that carries it).
+  - **Row 9** (2): a later parameter of a function does not hide an outer binding of its name.
+  - **Row 9** (3): `condition-case` takes its scopes wrongly: the variable is deleted from the protected form
+    (which the code runs in the original environment), the NAME of a handler is deleted, and the bodies of the
+    clauses are skipped.
+  - **Row 9** (4): a path literal is decoded by the decoder of expected output, which decodes neither `\t` nor
+    what the reader of T-Lisp decodes, so two runtime filenames can be credited as one.
+  - **The text** (5): `file-realpath` and `file-canonical-path` said the empty string was for absence alone.
+  - **The text** (6): no entry said that an entry of the category `autosave` belongs to the view `messages`.
+- **The fix of round 7 (2026-12-14): by class.**
+  - **Row 9:** the pair reader is the code's (`PAIR_READERS`: make-process from 0, log-query from 0,
+    http-request from 1 when the first argument is a string, and the second form of `log-program-run` from 0
+    when it is not; every other name reads no pair, however its line is written); every binding form is walked
+    by the environments the code gives its parts (`parameterNamesOf` for the parameter lists of a function,
+    with `&optional` and `&rest`; the variable of a `dolist` hides in the body alone and its list expression is
+    walked where the form stands; the protected form of a `condition-case` in the original environment, and the
+    variable and the parameters of a clause hide in the clause; the initializers of a `let` and an `async-let`
+    are walked in the enclosing bindings and those of a `let*` in the bindings before them); a path literal is
+    read as the reader of T-Lisp reads it (`valueInEditor` on the literal, no `manualEscapes`).
+  - **The text:** the empty string when the path cannot be resolved, in both entries (a checked line each: a
+    link that leads to itself); the entries of `autosave` belong to the view `messages`, said in
+    `log-program-run` (a checked block: cleared, run, and the three counts of the probe) and named under
+    `:view` of `log-query`.
+  - **The fence:** four mutations for the classes of round 7 (P76: `downcase &key locale` with a call; P77: a
+    lambda of two parameters; P78: a nearer binding of a `let*`; P79: the two spellings of a tab), and
+    twenty-eight that depended on the logic changed (`GRADE/469/mutations-p2-fix120.log`, `mutations-p2-fix121.log`
+    for P79 again, whose spelling was corrected: four backslashes in the manual reach the runtime as a backslash
+    and a `t`, one as a tab).
+- **Round 8 (2026-12-14, 19:35 to 19:45): 9 of 10 by glm-5.4[1m], on `33250e7e`: the bar.**  Codex answered its
+  probe with its limit, and the round ran from its start with the separate headless session, as the rule says.
+  **No finding to uphold: no HIGH, no MEDIUM, no LOW.**  M-12 to M-19 and M-23 met (M-15, M-16 and M-19 on what
+  it read: it names the slices it left, whose text is byte-identical to the head round 7 read whole); M-20 to
+  M-22 deferred to the chain of the end.  The six findings of round 7 CLOSED; the twelve of round 5 CLOSED; the
+  six of rounds 2 to 4 CLOSED; the ten of round 1 STILL CLOSED.  `GRADE/469/round-p2-8/grade.md` (132 lines).
+  One observation of the grader, not a finding, answered here: the three lines of the escaped dollar in
+  `replace-regexp-in-string` carry six backslashes in the manual where the probes carry five; the reader decodes
+  twice (`tokenizer.ts`, then `parser.ts`), so the two spellings give one string, and row 9 is green on the
+  manual's.
+- **The chain of the end (2026-12-14):** the evidence of `33250e7e` is under tag 66
+  (`GRADE/469/evidence-p2-66.launcher.log`: 79 of 79 and 32 of 32 mutations; 11 rows; 14 files; four
+  typechecks).  The committed `.info` of `33250e7e` is the build of its committed source, byte for byte
+  (`GRADE/469/info-build-130.log`, measured on the head itself).  The full unit suite once and the sweep once,
+  behind the gate: the full unit suite under tag 130 (`GRADE/469/chain-end-130.launcher.log`,
+  `full-unit-130.log`: 8193 pass, 1 todo, 16 fail, 8210 tests across 434 files; the sixteen are those of the landing
+  of piece 1, by name, and no other: `GRADE/469/fails-on-33250e7e.txt` against `fails-on-ca84ee5c.txt`); the chain
+  stopped before its sweep because the gate was closed (another tab's test, a load above 10), and the sweep ran
+  alone behind the gate under tag 131 (`GRADE/469/sweep-once-131.launcher.log`, `sweep-131.log`: 62 passed,
+  2 failed; the two are `eval-27` and `eval-47`, the two known on main, and the same two as at the landing of
+  piece 1).
+  The one read of M-20, M-21 and M-22: `GRADE/469/end/prompt-piece-2-33250e7e.txt`, its answer
+  `GRADE/469/end/piece-2-33250e7e.md` (glm-5.4[1m]): **M-20 PASS, M-21 PASS, M-22 PASS; `EVIDENCE: PASS`.**  Its
+  reader named three limits, kept here as it wrote them: the byte comparison of M-20 rested on one sentence of a
+  script that was not in the tree (the script is now `GRADE/469/info-build.sh`, and `info-build-132.log` on
+  `2c9cdad4` prints the exit code of `cmp`: 0); the red on main was made with the test at its first commit
+  (`51878a02`), and no log runs the test of the head against the manual of main (rows 7 and 11, which are
+  structural, fail there: mutation P1 and P2); the removal and the wrong saying are shown on some entries, not on
+  each of the 52.  Main did not move: no rebase.
