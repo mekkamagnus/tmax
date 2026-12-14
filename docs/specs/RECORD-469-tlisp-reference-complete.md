@@ -516,12 +516,16 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | 3-8 | 2 | M-31 | HIGH | `buffer-kill`: the entry said that the buffer shown does not change when another buffer is removed; it changes when it is not the buffer used most recently among those left (`src/editor/editor.ts:4065-4110`) | fixed `2c9ed26c`, closed round 3 |
 | 3-9 | 2 | M-28 | LOW | `buffer-set-fixed-lines`: the grader said nil as the third argument is read as none; measured: it is the error the entry names | no change: the claim does not hold (round 2; the grader agreed in round 3) |
 | 3-10 | 2 | M-31 | LOW | `buffer-bury`: the two sentences on `previous-buffer` and `next-buffer` held for a buffer without stars only (`src/tlisp/core/commands/buffers.tlisp:35-41`) | fixed `2c9ed26c`, closed round 3 |
-| 3-11 | 3 | M-31 | HIGH | `buffer-bury`: the entry said that `previous-buffer` goes to the buffer used less recently and `next-buffer` to the one used more recently: the code does the opposite at each step (`src/tlisp/core/commands/buffers.tlisp:147-163`); written so by the fix of round 1, contrary to its own measure | fixed `86b75878`, not graded |
-| 3-12 | 3 | M-28 | LOW | `buffer-bury`: "an argument that is not a string" was narrower than the code: nil names the buffer shown | fixed `86b75878`, not graded |
-| 3-13 | 3 | M-28 | LOW | `buffer-get-line`, `buffer-fixed-lines`, `buffer-append`, `buffer-set-fixed-lines`: said to give `No current buffer` when no buffer is shown | no change: the claim does not hold (measured: they still act on the buffer the editor held) |
-| 3-14 | 3 | M-29 | LOW | `magic-mode-add`: its counts hold only in an editor that has just started, which the entry did not say (the class of 3-4 in its other member) | fixed `86b75878`, not graded |
-| 3-15 | 3 | M-29 | LOW | `minor-mode-set-lighter`, `major-mode-doc`: their examples changed a mode of the core and did not put it back | fixed `86b75878`, not graded |
-| 3-16 | 3 | M-29 | LOW | `buffer-kill`: a comment of its example printed twice | fixed `86b75878`, not graded |
+| 3-11 | 3 | M-31 | HIGH | `buffer-bury`: the entry said that `previous-buffer` goes to the buffer used less recently and `next-buffer` to the one used more recently: the code does the opposite at each step (`src/tlisp/core/commands/buffers.tlisp:147-163`); written so by the fix of round 1, contrary to its own measure | fixed `86b75878`, closed round 4 |
+| 3-12 | 3 | M-28 | LOW | `buffer-bury`: "an argument that is not a string" was narrower than the code: nil names the buffer shown | fixed `86b75878`, closed round 4 |
+| 3-13 | 3 | M-28 | LOW | `buffer-get-line`, `buffer-fixed-lines`, `buffer-append`, `buffer-set-fixed-lines`: said to give `No current buffer` when no buffer is shown | no change: the claim does not hold (measured: they still act on the buffer the editor held; the grader agreed in round 4) |
+| 3-14 | 3 | M-29 | LOW | `magic-mode-add`: its counts hold only in an editor that has just started, which the entry did not say (the class of 3-4 in its other member) | fixed `86b75878`, closed round 4 |
+| 3-15 | 3 | M-29 | LOW | `minor-mode-set-lighter`, `major-mode-doc`: their examples changed a mode of the core and did not put it back | fixed `86b75878`, closed round 4 |
+| 3-17 | 4 | M-31 | LOW | `undo-begin`: a sentence could be read as folding an edit begun in another buffer into the visit (`src/editor/api/undo-redo-ops.ts:151-153`) | fixed `7f5d38a0`, closed after the 9 |
+| 3-18 | 4 | M-29 | LOW | `buffer-bury`, `buffer-switch-silent`: the first comment of their examples was true only from its third line on | fixed `7f5d38a0`, closed after the 9 |
+| 3-19 | 4 | M-28 | LOW | `buffer-append`, `buffer-append-to`, `buffer-set-fixed-lines`: "MESSAGE is the text of the buffer": it is the message of the buffer (`src/core/buffer.ts:319-325`, `370-372`) | fixed `7f5d38a0`, closed after the 9 |
+| 3-20 | 4 | M-31 | LOW | `major-mode-magic`, `magic-mode-add`: no sentence said that no name removes a rule | fixed `7f5d38a0`, closed after the 9 |
+| 3-16 | 3 | M-29 | LOW | `buffer-kill`: a comment of its example printed twice | fixed `86b75878`, closed round 4 |
 
 ## Piece 3 — the rounds
 
@@ -563,4 +567,13 @@ One line by finding. A finding that is fixed stays here with the round that clos
 - **A correction of the prompt of round 2:** it named the probes of round 2 where it meant those of round 1 (a replace-all of the tab); the grader did not rely on it. The prompt of round 3 numbers the points under Open 8 to 12 where the spec numbers them 7, 9, 10, 11 and 12: the grader read them by content.
 - **After the fix:** the whole test file 16 of 16 (`GRADE/469/piece-3/green-40-p3.log`); the four typechecks, zero errors (`GRADE/469/typecheck-*-p3-41.log`); `tlisp.info` rebuilt in the commit.
 - **Tokens (bytes / 4):** prompt 5,225; spec 13,546; verdict 2,276; coach 0.
+
+### Round 4 — 2026-12-15 (03:26 to 03:30): the bar
+
+- **Head:** `c3a1ef9f`. **Grader:** glm-5.4[1m] (codex answered its probe with its limit). A FOURTH round, an exception for this piece alone: the word of the user of 2026-12-15 at about 03:23 after the cap ("08: go with your recommendation", MANUALS-ORDER.md, word 14).
+- **Verdict:** M-24 MET; M-25 MET; M-26 MET; M-27 MET; M-28 MET; M-29 MET; M-30 MET; M-31 MET; M-32 MET (record); M-33 MET (record); M-34 MET (record); M-35 MET. `GRADE: 9/10`. The whole answer: `GRADE/469/round-p3-4/grade.md` (85 lines). No HIGH and no MEDIUM. Of the six findings of round 3: five CLOSED, 3-13 does not hold (the grader agrees). No finding of rounds 1 and 2 reopened. Four findings, all LOW (3-17 to 3-20). `OUT OF THIS PIECE`: none.
+- **Coach:** none: the loop stops at the first 9.
+- **The four LOW, closed after the 9** (as the LOW of the 9 of piece 1 was), measured first (`GRADE/469/piece-3/probe-after-9.log`), in `7f5d38a0` (`GRADE/469/piece-3/fix-after-9.py`): an edit begun in another buffer is dropped (`undo-begin`); the first comment of two examples; MESSAGE is the message of the buffer, not its text (three entries); no name removes a magic rule (two entries).
+- **After the fix:** the whole test file 16 of 16 (`GRADE/469/piece-3/green-50-p3.log`); the four typechecks, zero errors (`GRADE/469/typecheck-*-p3-51.log`); `tlisp.info` rebuilt in the commit. These four lines were not graded again.
+- **Tokens (bytes / 4):** prompt 5,461; spec 13,703; verdict 2,144; coach 0.
 
