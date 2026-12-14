@@ -18,8 +18,9 @@
         (minor-mode-set "truncate-lines" (> arg 0))
         (minor-mode-set "truncate-lines" nil)))))
 
+;; #334.
 (defun global-truncate-lines-mode (&optional (arg nil arg-supplied-p))
-  "Toggle truncate-lines mode globally. Mutually exclusive with visual-line (#334)."
+  "Toggle truncate-lines mode globally. Mutually exclusive with visual-line."
   (interactive)
   (if (not arg-supplied-p)
     (progn

@@ -471,6 +471,8 @@ test("R-11: each of the two commands and the primitive has a row in the callable
     expect(mine.map(({ name, interactive }) => [name, interactive])).toEqual([["module-reload", false], ["reload-module", true], ["reload-module-of-file", true]]);
     expect(mine.find(({ name }) => name === "module-reload")!.documentation).toContain("A defvar keeps its value");
     expect(mine.find(({ name }) => name === "reload-module")!.documentation).toContain("Without PATH, from the file the module was loaded from");
-    expect(mine.find(({ name }) => name === "reload-module-of-file")!.documentation).toContain("Bound to SPC l r");
+    // RFC-054 (#447, R3): the description no longer says where the command is bound; the page of the command shows the key
+    expect(mine.find(({ name }) => name === "reload-module-of-file")!.documentation).toContain("in a buffer whose major mode is lisp");
+    expect(mine.find(({ name }) => name === "reload-module-of-file")!.documentation).not.toMatch(/Bound to/);
   } finally { s.dispose(); }
 });

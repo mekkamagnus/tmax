@@ -547,8 +547,9 @@ char AFTER the boundary. Returns nil if none."
     (column-after-chars (buffer-line (cursor-line)) (cursor-column) 1)
     (column-before-chars (buffer-line (cursor-line)) (cursor-column) 1)))
 
+;; #333.
 (defun cursor-move-visible (dir)
-  "Move one display-VISIBLE character in direction DIR per vim-count step (#333)."
+  "Move one display-VISIBLE character in direction DIR per vim-count step."
   (let ((n (vim-count-consume 1)))
     (let ((i 0))
       (while (< i n)

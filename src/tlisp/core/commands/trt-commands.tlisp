@@ -1,7 +1,8 @@
 ;; trt-commands.tlisp --- user-facing trt commands invocable via M-x (SPEC-049 demo support).
 
+;; SPEC-055.
 (defun trt--emit-run-log (label)
-  "SPEC-055: emit a structured test-run entry into *Tests* from the current
+  "Emit a structured test-run entry into *Tests* from the current
 result store. Mirrors to *Messages* on warn/error. LABEL is a prefix like
 \"trt:\" or the test name for single runs. Called by every trt-run-* command.
 Uses POSITIONAL args to log-program-run because T-Lisp's reader treats bare

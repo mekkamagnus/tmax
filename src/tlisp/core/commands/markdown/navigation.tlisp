@@ -138,7 +138,7 @@
     (message "Folded headings deeper than level %d" level)))
 
 (defun markdown-visibility-cycle ()
-  "TAB cycle: collapsed -> subheadings visible -> fully expanded."
+  "Tab cycle: collapsed -> subheadings visible -> fully expanded."
   (interactive)
   (let* ((line (cursor-line))
          (text (buffer-get-line line)))

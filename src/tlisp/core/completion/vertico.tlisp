@@ -73,9 +73,10 @@
           (nth selected matches)
           nil)))))
 
+;; BUG-80, #187.
 (defun vertico-publish ()
   "Publish the current vertical completion render view.
-Rows are built in bulk by the vertico-rows-bulk builtin (BUG-80/#187) — the
+Rows are built in bulk by the vertico-rows-bulk builtin — the
 per-row functions below stay as the reference implementation — because the
 per-row mapcar (name-dispatched sort + recursive segments) cost ~9ms per
 keystroke."

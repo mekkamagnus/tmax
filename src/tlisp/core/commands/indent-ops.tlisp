@@ -20,8 +20,9 @@
   "Set the shiftwidth to N spaces (for testing or init.tlisp configuration)."
   (set! vim-shiftwidth n))
 
+;; #151.
 (defun reindent-buffer ()
-  "Re-apply the active major mode's indent rules to every line (#151).
+  "Re-apply the active major mode's indent rules to every line.
 Loops top-to-bottom calling (indent-apply-line N) (the engine now both
 calculates and APPLIES the target column). Per-line errors are swallowed."
   (interactive)

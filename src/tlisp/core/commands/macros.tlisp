@@ -37,10 +37,11 @@ and by (vim-reset-pending)."
     (set! vim-macro-play-pending nil)
     nil))
 
+;; The next key is read by macro-dispatch-record.
 (defun macro-handle-q ()
   "Top-level binding for the q key.
 If recording: stop and save. Otherwise enter macro-record-pending and wait
-for the next key (handled by macro-dispatch-record in normal-handler.ts)."
+for the next key."
   (if (macro-record-active)
     (progn
       (let ((register (macro-record-register)))
@@ -78,11 +79,12 @@ register letter (or @ for replay-last)."
     (string= key "6") (string= key "7") (string= key "8")
     (string= key "9")))
 
+;; SPEC-044 (the MUST: q then Escape still quits).
 (defun macro-dispatch-record (key)
   "Resolve a pending q<reg> command. KEY is the second key press.
 - Register letter (a-z, 0-9): start recording into that register.
-- Escape / C-g: cancel pending and quit the editor (matches SPEC-044 MUST:
-  q<Esc> still quits, preserving the prior top-level q binding semantics).
+- Escape / C-g: cancel pending and quit the editor (by a decision:
+  q then Escape still quits, preserving the prior top-level q binding semantics).
 - Anything else: cancel pending. The user pressed q followed by something
   that isn't a register; treat as abandoned input."
   (cond

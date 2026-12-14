@@ -167,10 +167,11 @@ motion count after it has been captured."
           (editor-set-status (concat (concat operator key) " text-object"))
           t)))))
 
+;; SPEC-069, phase 2.
 (defun vim-operator-apply-text-object (class-char)
   "Apply the stashed operator to a text-object class.
 CLASS-CHAR is the vim text-object identifier: w for word, \" ' ( ) { } [ ]
-< > for paired delimiters, t for tag. SPEC-069 Phase 2: instead of a
+< > for paired delimiters, t for tag. Instead of a
 hardcoded cond over combo strings, the region is computed once via
 text-object-region (which reuses the same find* helpers as the legacy
 delete/change functions) and handed to vim-apply-region — so d/c behave
@@ -461,8 +462,9 @@ register mirroring; this performs only the mutation + cursor/mode."
     (vim-apply-line operator sl el)
     (vim-apply-char operator sl sc el ec)))
 
+;; SPEC-069 (the driver of the fallback).
 (defun vim-operator-apply-motion (operator motion count)
-  "SPEC-069 fallback driver: run MOTION, derive its region, apply OPERATOR.
+  "Fallback driver: run MOTION, derive its region, apply OPERATOR.
 Returns t when MOTION is supported (region found), nil otherwise so the caller
 can report \"Unsupported operator\"."
   (let ((region (vim-motion-region motion count)))
@@ -627,6 +629,7 @@ operator begins."
         (editor-set-status "Register prefix cancelled")
         t))))
 
+;; SPEC-044, phase 2.4.
 (defun vim-maybe-apply-register ()
   "If vim-pending-register is set, mirror the unnamed register's contents
 into it (so \"ayy writes to a, \"Ayy appends because set-register detects
@@ -636,7 +639,7 @@ mutations complete. Yank is the only operator that meaningfully writes a
 register, but invoking this after every operator is harmless and keeps
 the stash lifecycle uniform.
 
-SPEC-044 Phase 2.4: for + or * registers, also push the text to the OS
+For + or * registers, also push the text to the OS
 clipboard via the clipboard-set primitive (no-op if tool unavailable)."
   (if vim-pending-register
     (let ((register vim-pending-register))

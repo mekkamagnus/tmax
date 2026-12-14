@@ -64,10 +64,11 @@
     (if (null alist) (list)
       (cons (car alist) (vim-jump-truncate-after (- index 1) (cdr alist))))))
 
+;; SPEC-044, phase 4.F.
 (defun vim-jump-record ()
   "Push current cursor onto the jumplist and advance the pointer.
 Call BEFORE performing a jump so the pre-jump position is preserved.
-SPEC-044 Phase 4.F — when the list exceeds vim-jump-cap, the oldest
+When the list exceeds vim-jump-cap, the oldest
 entries drop and the pointer is clamped to the new max index."
   (let ((entry (list (cursor-line) (cursor-column))))
     (let ((trimmed (vim-jump-truncate-after vim-jump-pointer vim-jumplist)))

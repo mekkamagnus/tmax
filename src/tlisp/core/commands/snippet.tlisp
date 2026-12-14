@@ -62,9 +62,10 @@ Returns t if a field was found, nil if all fields are done."
   "Exit snippet field navigation."
   (snippet-exit-internal))
 
+;; SPEC-101, phase 4 (secondary).
 (defun snippet-update-mirrors ()
   "Update mirror fields for the current field.
-Currently a no-op stub — mirror live-update is Phase 4 secondary work (SPEC-101).
+Currently it does nothing: the live update of the mirrors is still to be built.
 Mirror positions are tracked by SnippetManager but not synced back to the buffer
 because buffer positions shift with every keystroke and the immutable buffer model
 makes tracking shifts complex. This is a documented limitation."

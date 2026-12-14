@@ -208,7 +208,7 @@ fold-aware variant, navigation math uses the complete set)."
   (if (hashmap-get stagehand-folded section-name) t nil))
 
 (defun stagehand-status-fold-toggle ()
-  "TAB at a header: toggle the section's fold (persisted by name)."
+  "Tab at a header: toggle the section's fold (persisted by name)."
   (let ((row (stagehand-row-at-cursor)))
     (if (stagehand-header-row-p row)
       (let ((name (stagehand-section-name-of row)))
@@ -260,7 +260,7 @@ stay — they are the unfold affordance)."
 
 (defun stagehand-visible-pairs ()
   "The ((display path) ...) pairs behind `stagehand-visible-rows' —
-position here is RET's row identity."
+position here is Enter's row identity."
   (stagehand-blocks-of (stagehand-current-sections) t))
 
 (defun stagehand-place-cursor ()
@@ -307,10 +307,10 @@ position here is RET's row identity."
 
 ;; ── actions ─────────────────────────────────────────────────────────
 (defun stagehand-status-open-file ()
-  "RET on a file row: open the file at the repo root (the grep-hit
+  "Enter on a file row: open the file at the repo root (the grep-hit
 landing pattern). Row identity is POSITIONAL — the visible-pairs slot
 under the cursor carries the PARSED path, so display text (renames,
-escaped newlines, ' (from ' literals) can never redirect RET."
+escaped newlines, ' (from ' literals) can never redirect Enter."
   (let* ((idx (stagehand-current-index))
          (pairs (stagehand-visible-pairs))
          (pair (if (and (>= idx 0) (< idx (length pairs))) (nth idx pairs) nil))
@@ -445,9 +445,10 @@ the buffer is untouched."
         (concat "Stagehand-Diff: " title)
         side stagehand-root paths))))
 
+;; #307 (the pattern).
 (defun stagehand-status-quit ()
   "q — close the buffer. buffer-kill's Editor path picks the
-recency-correct survivor (the #307 pattern) — no manual restore."
+recency-correct survivor — no manual restore."
   (buffer-kill (stagehand-status-buffer-name)))
 
 (defun stagehand-status-refresh ()
@@ -460,15 +461,16 @@ cursor's row is synced BEFORE the re-render so j/k position survives)."
     (editor-set-status "Stagehand: no status to refresh")))
 
 ;; ── the entry point ────────────────────────────────────────────────
+;; #298 (a daemon works from the folder of its client).
 (defun stagehand-detect-root ()
   "The GIT repository root for the current file / client launch dir /
 cwd (`rev-parse --show-toplevel`), or nil outside a repository. NOT
 the generic project-detect-root: porcelain paths are relative to the
 REPO root, so a nested package.json marker must not win (a monorepo
-package would mis-join every RET path), and a marker-only directory
+package would mis-join every returned path), and a marker-only directory
 with no .git must report 'not in a repository', not a git failure.
 Fileless buffers fall back to the CLIENT's launch dir (a daemon's
-process cwd is NOT the user's repo — #298), then '.'."
+process cwd is NOT the user's repo), then '.'."
   (let* ((start (or (stagehand-dir-of (buffer-filename))
                     (client-launch-dir)
                     "."))
@@ -683,7 +685,7 @@ arg; the quoting is the apostrophe-escape pattern)."
 ;; global dispatch. The per-section MUTATION keys (s/u/d, c c on file
 ;; rows) arrive with #287/#288 and bind into this keymap — absent here.
 (major-mode-register "stagehand-status" '() nil)
-(major-mode-doc "stagehand-status" "Stagehand git status — TAB folds a section, n/p navigate (wrap), g refreshes (fold state survives), RET opens the file at point, q closes")
+(major-mode-doc "stagehand-status" "Stagehand git status — Tab folds a section, n/p navigate (wrap), g refreshes (fold state survives), Enter opens the file at point, q closes")
 (key-bind "SPC g" "(stagehand/status/stagehand-status)" "normal")
 
 (defun stagehand-ensure-keymap ()

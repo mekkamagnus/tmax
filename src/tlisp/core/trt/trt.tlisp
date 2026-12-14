@@ -126,9 +126,10 @@ the full structured result (stats + per-test detail) via trt-results."
 ;; ── Result accessors (the AI-observable contract) ────────────────────
 ;; These read the TS result store. Neither performs I/O; both return data an agent can inspect
 ;; without scraping stdout. SPEC-049 acceptance criterion #3.
+;; SPEC-049 has the shape of the results.
 (defun trt-results ()
   "Return the structured results of the last run as T-Lisp data: an alist of stats plus a per-test
-list. See SPEC-049 for the shape."
+list."
   (trt-results-ts))
 
 (defun trt-results-json ()

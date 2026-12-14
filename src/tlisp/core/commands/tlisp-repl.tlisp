@@ -35,7 +35,7 @@
 (defun tlisp-repl--end () (length (buffer-line (tlisp-repl--last))))
 
 (defun tlisp-repl-resume ()
-  "Go to the prompt of the REPL in the insert mode, the cursor at its end. Bound to A and to o in the REPL; tlisp-repl calls it."
+  "Go to the prompt of the REPL in the insert mode, the cursor at its end; tlisp-repl calls it."
   (editor-set-mode "insert")
   (cursor-move (tlisp-repl--last) (tlisp-repl--end)))
 
@@ -49,7 +49,7 @@
   (tlisp-repl-resume))
 
 (defun tlisp-repl-quit ()
-  "Leave the REPL for the buffer tlisp-repl was called from, the cursor where it was there. Bound to q in the REPL."
+  "Leave the REPL for the buffer tlisp-repl was called from, the cursor where it was there."
   (setq tlisp-repl--saved (list (buffer-text) (buffer-fixed-lines)))
   (funcall "bury-buffer-and-switch" tlisp-repl--name tlisp-repl--return tlisp-repl--position))
 
@@ -60,7 +60,7 @@
                     (tlisp-repl--last) (tlisp-repl--end)))
 
 (defun tlisp-repl-recall (delta)
-  "Put at the prompt the input DELTA steps away in the history of the REPL, in place of the draft, and go to the end of the prompt. Bound to M-p (1) and to M-n (-1)."
+  "Put at the prompt the input DELTA steps away in the history of the REPL, in place of the draft, and go to the end of the prompt."
   (let ((next (+ tlisp-repl--index delta)))
     (when (and (>= next -1) (< next (length tlisp-repl--history)))
       (when (= tlisp-repl--index -1)
@@ -77,7 +77,7 @@
       (tlisp-repl-resume))))
 
 (defun tlisp-repl-arrow (delta)
-  "On the last line of the REPL recall the input before (DELTA 1) or the input after (DELTA -1); on an earlier line of a draft of several lines move the cursor one line down or up. Bound to Up and to Down in the REPL."
+  "On the last line of the REPL recall the input before (DELTA 1) or the input after (DELTA -1); on an earlier line of a draft of several lines move the cursor one line down or up."
   (if (= (cursor-line) (tlisp-repl--last))
       (tlisp-repl-recall delta)
     (cursor-move (- (cursor-line) delta) (cursor-column))))
@@ -122,7 +122,7 @@
 ;; it again after: the visit of the typing is closed and the next one begins
 ;; at the new prompt (the mode entered while it is open already begins none).
 (defun tlisp-repl-enter ()
-  "Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not. Bound to Enter in the REPL."
+  "Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not."
   (let ((form (tlisp-repl--input)))
     (if (tlisp-form-complete-p form)
         (progn
@@ -139,7 +139,7 @@
 (defvar tlisp-repl--not-lisp "SPC l l evaluates the form at the cursor of a T-Lisp buffer: the major mode of this buffer is not lisp")
 
 (defun tlisp-repl-eval-at-point ()
-  "Evaluate the enclosing top-level form and show its result in *tlisp-repl*. Bound to SPC l l, in a buffer whose major mode is lisp and not in the REPL."
+  "Evaluate the enclosing top-level form and show its result in *tlisp-repl*, in a buffer whose major mode is lisp and not in the REPL."
   (interactive)
   (if (string= (buffer-current) tlisp-repl--name)
       (editor-set-status tlisp-repl--in-repl)

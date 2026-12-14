@@ -29,7 +29,7 @@
 ;; markdown-scan-tags, find-heading-ranges) resolve via the unique-export fallback.
 
 (defun markdown-skip-front-matter ()
-  "Return the line number after YAML front matter, or 0 if none."
+  "Give the line number after YAML front matter, or 0 if none."
   (interactive)
   (if (and (> (buffer-line-count) 0) (string= (buffer-get-line 0) "---"))
       (let ((i 1)
@@ -297,11 +297,12 @@ link preceded by another link on the same line is undetectable."
 (defvar markdown-resolve-heading nil)
 (defvar markdown-resolve-target nil)
 
+;; verify-gate #185, gap 1.
 (defun markdown-note-rank (name target)
   "Similarity score of NAME for a dangling TARGET: 2 substring, 1 prefix, 0 else.
 Uses string-contains-p (a plain substring test) — NEVER string-match-spans-all
 on the target: that compiles it as a JS RegExp, so a metacharacter target
-([[note(v2]]) errors and a dotted one mis-matches (verify-gate #185 gap 1)."
+([[note(v2]]) errors and a dotted one mis-matches."
   (if (string-contains-p target name)
     2
     (if (string-prefix-p target name) 1 0)))
@@ -346,11 +347,12 @@ first path — the scan is sorted) match, not an arbitrary last one."
       (set! i (+ i 1)))
     out))
 
+;; SPEC-116, Task 2.
 (defun markdown-rank-note-names (names target)
   "Rank note NAMES by similarity to TARGET: substring matches first, then
 prefix matches, then the rest — each bucket preserving the input's
 alphabetical order (the vault scan returns sorted names). Pure: sets no
-prompt state, unit-testable standalone (SPEC-116 Task 2)."
+prompt state."
   (let ((b0 (markdown-bucket-names names target 0))
         (b1 (markdown-bucket-names names target 1))
         (b2 (markdown-bucket-names names target 2)))
@@ -370,9 +372,10 @@ machinery hashmap-sets spans on candidates, so raw strings are not valid)."
       "spans" (list)
       "metadata" (hashmap "path" (if path path "")))))
 
+;; SPEC-116's table of resolution; SPEC-120's finder.
 (defun markdown-note-create-candidate (target)
-  "The explicit create candidate. Listed FIRST in SPEC-116's resolve table
-(the gx follow-or-create prompt); listed LAST in SPEC-120's finder (where
+  "The explicit create candidate. Listed FIRST in the prompt that follows or
+creates a link (the gx prompt); listed LAST in the finder of [[ (where
 Enter-on-non-exact must pick the fuzzy best match). Creation is never
 inferred from a non-match — typos cannot mint junk notes."
   (hashmap
@@ -390,8 +393,9 @@ inferred from a non-match — typos cannot mint junk notes."
       (set! i (+ i 1)))
     (reverse out)))
 
+;; SPEC-116.
 (defun markdown-note-completion-table (input action)
-  "Completion table for the follow-or-create prompt (SPEC-116).
+  "Completion table for the follow-or-create prompt.
 Candidates: the explicit + Create entry first, then the vault notes ranked
 by similarity to the dangling target (substring > prefix > alphabetical)."
   (if (string= action "metadata")
@@ -420,16 +424,18 @@ by similarity to the dangling target (substring > prefix > alphabetical)."
             (set! search-text (substring search-text (match-end 0)))))))
     result))
 
+;; RFC-026: a layer of completion at the point.
 (defun markdown-resolve-prepare (target heading)
   "Prime the resolve state for TARGET (vault scan + heading to replay).
-Split out of markdown-resolve-or-create so a future completion-at-point
-layer (RFC-026) — and tests — can drive the dispatch without the prompt."
+Split out of markdown-resolve-or-create so a completion at the point —
+and tests — can drive the dispatch without the prompt."
   (set! markdown-resolve-notes (markdown-vault-notes))
   (set! markdown-resolve-heading heading)
   (set! markdown-resolve-target target))
 
+;; SPEC-116.
 (defun markdown-resolve-or-create (target heading)
-  "Prompt to resolve a dangling wiki-link TARGET (SPEC-116).
+  "Prompt to resolve a dangling wiki-link TARGET.
 Existing notes ranked by similarity + an explicit + Create candidate.
 HEADING (#sec / #^block suffix) is replayed on the opened note."
   (markdown-resolve-prepare target heading)
@@ -444,14 +450,15 @@ HEADING (#sec / #^block suffix) is replayed on the opened note."
   "Minibuffer accept handler: dispatch the prompt CHOICE."
   (markdown-resolve-dispatch markdown-resolve-target choice))
 
+;; SPEC-120; verify-gate #185, gap 2; SPEC-121.
 (defun markdown-write-note-template (name)
-  "Write note NAME.md from the blank template (no open) — SPEC-120 split out
+  "Write note NAME.md from the blank template (no open), split out
 of markdown-create-note-for so completion-at-point can create WITHOUT
 yanking the user out of the note they are writing. mkdirs the FULL dirname
 (recursive) — [[sub/new-note]] with a missing sub/ must create it, not fail
-silently (verify-gate #185 gap 2). Returns the written path.
+silently. Returns the written path.
 
-SPEC-121: (a) the PATH uses the kebab-case slug while the template/H1 keeps
+Two rules of the name: (a) the PATH uses the kebab-case slug while the template/H1 keeps
 the TYPED name (markdown-slugify-note-names toggles this off for verbatim);
 (b) NEVER overwrites — an existing file is returned untouched (dedup: the
 caller links to it; silently clobbering an existing note was a pre-existing
@@ -474,12 +481,14 @@ data-loss hazard slug collisions would have made worse)."
         (write-file-content path content)
         path))))
 
+;; SPEC-116.
 (defun markdown-create-note-for (name)
-  "Create a new note NAME.md from the blank template and open it (SPEC-116)."
+  "Create a new note NAME.md from the blank template and open it."
   (let ((path (markdown-write-note-template name)))
     (find-file-open path)
     (message "Created note: %s" path)))
 
+;; SPEC-121.
 (defun markdown-resolve-dispatch (target choice)
   "Dispatch a follow-or-create CHOICE for dangling TARGET — the unit-testable
 core (no prompt; call markdown-resolve-prepare first). '+ Create: TARGET'
@@ -487,7 +496,7 @@ creates from template + opens; an existing note name opens it AND rewrites
 the [[...]] at point to the canonical name (the dedup payoff). Replays the
 #heading suffix on open.
 
-SPEC-121: the CREATE branch rewrites the [[...]] at point to a portable
+The CREATE branch rewrites the [[...]] at point to a portable
 markdown link [<target>](<slug>.md#heading) BEFORE opening the new note
 (with markdown-slugify-note-names off, the legacy wiki rewrite stands)."
   (if (string= choice (hashmap-get (markdown-note-create-candidate target) "value"))
@@ -530,9 +539,10 @@ markdown link [<target>](<slug>.md#heading) BEFORE opening the new note
 ;; verbatim wiki-link behavior).
 (defvar markdown-slugify-note-names t)
 
+;; SPEC-121; the pattern of preparation of ADR-0168 (a setter the module exports).
 (defun markdown-slugify-set (value)
-  "Set the SPEC-121 slugify toggle (module defvars are not set!-able from
-outside — exported setter, the ADR-0168 prepare pattern)."
+  "Set the slugify toggle: the variables of a module cannot be set from
+outside, so the module gives this setter."
   (set! markdown-slugify-note-names value))
 
 (defun note-slug-segment (segment)
@@ -545,8 +555,9 @@ dashes trimmed; empty result falls back to the raw segment."
       (string-trim segment)
       slug)))
 
+;; SPEC-121.
 (defun markdown-note-slug (name)
-  "Kebab-case slug for a note NAME (SPEC-121). Path separators are
+  "Kebab-case slug for a note NAME. Path separators are
 PRESERVED — each segment slugs independently (sub/New Idea →
 sub/new-idea). Already-clean names pass through byte-identical
 (2026-08-08 stays 2026-08-08); an all-punctuation segment falls back to its
@@ -579,10 +590,11 @@ The cursor sits right after the just-typed second [ — record it."
   (set! markdown-complete-line (cursor-line))
   (set! markdown-complete-col (cursor-column)))
 
+;; the state of the gx prompt of SPEC-116.
 (defun markdown-complete-path (name)
   "Vault path for note NAME from the FINDER's scan (markdown-complete-notes).
-Deliberately does NOT read markdown-resolve-notes (SPEC-116's gx-prompt
-state) — cross-priming the two defvar sets gave stale path annotations."
+Deliberately does NOT read markdown-resolve-notes (the state of the prompt
+that follows or creates a link) — reading both gave stale path annotations."
   (let ((result nil) (i 0) (notes markdown-complete-notes))
     (while (and (< i (length notes)) (not result))
       (if (string= (markdown-note-name (nth i notes)) name)
@@ -608,14 +620,15 @@ state) — cross-priming the two defvar sets gave stale path annotations."
       (set! i (+ i 1)))
     (reverse out)))
 
+;; SPEC-120; the philosophy of SPEC-116.
 (defun markdown-complete-table (input action)
-  "Completion table for the [[ finder (SPEC-120): EVERY vault note first,
+  "Completion table for the [[ finder: EVERY vault note first,
 then '+ Create: <input>' LAST — and only when INPUT is non-blank.
 Ordering matters: Enter on a non-exact input accepts the FIRST listed
 candidate, so notes-first means a typo ('goal') completes to the fuzzy
 best match ('goals'), and + Create takes a deliberate Down — or, for a
 genuinely-new name, is the ONLY match left, so plain Enter creates.
-(SPEC-116's 'typos cannot mint junk notes' philosophy preserved.)
+('Typos cannot mint junk notes' is preserved.)
 No re-ranking: the minibuffer's input filtering is the fuzzy match —
 the input IS the query."
   (if (string= action "metadata")
@@ -636,22 +649,24 @@ the input IS the query."
         (substring path (length dir))
         path))))
 
+;; SPEC-121; the transform of SPEC-119.
 (defun markdown-complete-link-text (name target)
-  "The link text for a completed finder choice (SPEC-121): with slugging on,
+  "The link text for a completed finder choice: with slugging on,
   a portable markdown link [<name>](<target>) — the display compacts it to
-  the text (SPEC-119 transform); with slugging off, the legacy wiki form
+  the text (a transform of the display); with slugging off, the legacy wiki form
   <name>]]."
   (if markdown-slugify-note-names
     (concat "[" name "](" target ")")
     (concat name "]]")))
 
+;; SPEC-121.
 (defun markdown-complete-accept (choice)
   "Accept handler: complete the [[ at the recorded position, in place.
 Existing note → a link to the SCANNED vault path; '+ Create: X' → a link to
 the slug filename, plus the note file written from template WITHOUT opening
 it (creating must not yank the user out of the note being written; the file
 EXISTS by the next render, so the fresh link renders RESOLVED immediately).
-SPEC-121: the typed [[ is REPLACED by a portable markdown link
+The typed [[ is REPLACED by a portable markdown link
 [<name>](<target>.md) — markdown-slugify-note-names off restores the legacy
 wiki form. Cursor lands after the link, back in insert mode."
   (let* ((create (string-prefix-p "+ Create: " choice))
@@ -702,8 +717,9 @@ wiki form. Cursor lands after the link, back in insert mode."
       (message "Linked: %s" name))
     (editor-set-mode "insert")))
 
+;; SPEC-120.
 (defun markdown-complete-at-point ()
-  "Open the fuzzy vault-note finder for the [[ just typed (SPEC-120).
+  "Open the fuzzy vault-note finder for the [[ just typed.
 Called by insert-char on the second consecutive [ in a markdown buffer."
   (markdown-complete-prepare)
   ;; require-match t: Enter only accepts a listed candidate — the
@@ -779,8 +795,9 @@ Bug #6: unlinked mentions. Returns a message listing matching texts."
 ;; from outside — the ADR-0168 pattern).
 (defvar markdown-journal-dir "daily")
 
+;; #271.
 (defun markdown-journal-dir-set (dir)
-  "Set the journal directory (#271). \".\" or \"\" = flat (cwd-relative)."
+  "Set the journal directory. \".\" or \"\" = flat (cwd-relative)."
   (set! markdown-journal-dir dir))
 
 (defun markdown-journal-path (date-str)
@@ -789,8 +806,9 @@ Bug #6: unlinked mentions. Returns a message listing matching texts."
     (concat date-str ".md")
     (concat markdown-journal-dir "/" date-str ".md")))
 
+;; #278.
 (defun markdown-daily-note-init (path date-str)
-  "Persist a fresh daily note at PATH for DATE-STR without opening it (#278
+  "Persist a fresh daily note at PATH for DATE-STR without opening it (the daily
 capture shares this with markdown-daily-note). mkdirs the dirname, writes the
 daily template (~/.config/tmax/templates/daily.md wins, built-in fallback),
 returns PATH."
@@ -829,10 +847,12 @@ markdown-new-from-template after loading a template file."
       (set! s (replace-regexp-in-string "{{title}}" title s))
       s)))
 
+;; The template is chosen by the keys pressed before because read-string is a sync
+;; stub (SPEC note, audit P2.6).
 (defun markdown-new-from-template (&optional (template "blank" template-supplied-p))
   "Create a new note from a template.
-SPEC note (audit P2.6): read-string is a sync stub, so the template name is
-passed via the prefix key: , N for blank, , N d for daily, , N m for meeting.
+The template is chosen by the keys pressed before: , N makes a blank note,
+, N d a daily note and , N m a meeting note.
 Reads ~/.config/tmax/templates/<name>.md if present, else falls back to
 built-in templates. Substitutes {{date}} and {{title}}."
   (interactive)

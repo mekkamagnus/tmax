@@ -60,11 +60,10 @@ Caller must have switched to the target buffer first."
   "Show all lines matching PATTERN in a `*Occur*` listing buffer.
 Each matching line is prefixed with its 1-indexed source line number
 (e.g. `  12: const foo = ...`). The first line is a header naming the
-source buffer and pattern, with the match count. Press RET on a match
+source buffer and pattern, with the match count. Press Enter on a match
 line (see `occur-jump`) to pop back to that line in the source buffer.
 Calling `occur` again with a new pattern refreshes the same `*Occur*`
-buffer in place. An empty PATTERN reuses the last search pattern. Bound
-to `SPC s o`."
+buffer in place. An empty PATTERN reuses the last search pattern."
   (interactive)
   (let ((pat pattern)
         (source (buffer-current)))
@@ -132,8 +131,7 @@ Reads the 1-indexed `<digits>:` prefix on the current `*Occur*` line,
 switches to the recorded source buffer, and moves the cursor to that
 line via `jump-to-line`. No-ops (without error) when not in the
 `*Occur*` buffer or when the current line has no line-number prefix,
-so the binding is safe to leave on RET in other buffers. Bound to RET
-(guarded by the buffer-current check)."
+so it is safe to run in other buffers (guarded by the buffer-current check)."
   (interactive)
   (if (not (string= (buffer-current) (occur-buffer-name)))
     nil
@@ -164,7 +162,7 @@ so the binding is safe to leave on RET in other buffers. Bound to RET
 ;; pattern.
 (defun occur-prompt ()
   "Prompt for a pattern in the minibuffer and run `occur` on it.
-Pre-seeds the minibuffer with the last search pattern. Bound to SPC s o."
+Pre-seeds the minibuffer with the last search pattern."
   (interactive)
   (let ((initial (search-pattern-get)))
     (completing-read

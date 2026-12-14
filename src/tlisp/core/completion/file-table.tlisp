@@ -43,8 +43,9 @@ Nothing is folded: the filesystem gives a path its meaning."
       (concat (file-realpath "~") (substring dir 1)))
     (t (file-join (process-cwd) dir))))
 
+;; #374.
 (defun file-expand-path (path dir)
-  "PATH made absolute against DIR (#374). The empty PATH stays empty. A
+  "PATH made absolute against DIR. The empty PATH stays empty. A
 PATH that starts with / is returned as typed. A PATH that starts with ~
 is returned as typed too (the primitives expand ~ themselves): what ~
 does is not changed here. Any other PATH is joined to DIR AS TYPED:
@@ -66,8 +67,9 @@ has no such flag."
       (car (cdr plist))
       (file-stat-directory-p (cdr (cdr plist))))))
 
+;; #374.
 (defun buffer-default-directory ()
-  "The directory of the current buffer (#374, the Emacs default-directory):
+  "The directory of the current buffer (the Emacs default-directory):
 the folder of its file when the buffer has one, else the process working
 directory. A buffer whose file IS a directory (the dired listing) has that
 directory. A file name without a slash (\"notes.md\") has the working
@@ -97,11 +99,12 @@ and a slash, as in Emacs (Find file: /tmp/x/a/)."
 
 ;; ── the completion table ──────────────────────────────────────────────
 
+;; #374.
 (defun file-completion-split-path (input)
   "Split INPUT into directory and filename-prefix parts. \"dir\" is the
 directory as typed (nil when INPUT has no slash) and \"abs-dir\" the
 directory that is read: the typed one, made absolute against the directory
-of the current buffer (#374). An input without a slash reads that
+of the current buffer. An input without a slash reads that
 directory, no longer \".\"."
   (if (= (length input) 0)
     (hashmap "dir" nil "abs-dir" (buffer-default-directory) "prefix" "")
@@ -152,9 +155,10 @@ so a selected candidate puts an absolute path in the input."
           (lambda (entry) (file-entry-matches-p prefix entry))
           entries)))))
 
+;; #374.
 (defun file-completion-table (input action)
   "Completion table for filesystem entries, read from the directory of the
-current buffer (#374)."
+current buffer."
   (if (string= action "metadata")
     (hashmap "category" "file")
     (let ((split (file-completion-split-path input)))

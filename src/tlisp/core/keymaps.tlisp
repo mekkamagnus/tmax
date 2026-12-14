@@ -59,8 +59,9 @@
 ;; earliest-first, and cons prepends — so the accumulated list already has
 ;; LATER-activated innermost (the normative precedence). Modes without a
 ;; registered keymap name or with unresolvable names are skipped.
+;; #206.
 (defun minor-mode-levels ()
-  "The levels of the minor modes that are on and have a keymap (#206), innermost
+  "The levels of the minor modes that are on and have a keymap, innermost
 first, each as (\"minor\" NAME KMAP): NAME is the mode and KMAP its keymap. A
 mode with no keymap name, or whose name resolves to no keymap, is left out."
   (let ((result (list)))
@@ -122,8 +123,9 @@ must not carry a stale parent."
 first with outer maps reachable via the parent field."
   (keymap-link-chain (keymap-chain)))
 
+;; #206.
 (defun keymap-ref (kmap key)
-  "Look up KEY in KMAP's bindings, walking the parent chain (#206):
+  "Look up KEY in KMAP's bindings, walking the parent chain:
 innermost level wins, outer levels are fallback."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
@@ -138,9 +140,10 @@ innermost level wins, outer levels are fallback."
             (keymap-ref parent key)
             nil))))))
 
+;; #206 (the chain).
 (defun keymap-ref-own (kmap key)
   "KEY as bound by KMAP ITSELF — its own bindings, not a parent's
-(#206 chain). nil when KMAP does not bind KEY."
+(the chain). nil when KMAP does not bind KEY."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
     (let ((bindings (hashmap-get kmap "bindings")))
@@ -158,9 +161,10 @@ entry for it; nil otherwise."
         (hashmapp (keymap-walk-prefix pt (string-split key " ")))
         nil))))
 
+;; #206 (the chain).
 (defun keymap-inner-maps ()
   "The levels INNER to the editor-mode keymap, innermost first: the
-buffer-local keymap, then the active minor-mode keymaps (#206 chain)."
+buffer-local keymap, then the active minor-mode keymaps (the chain)."
   (mapcar (lambda (level) (nth 2 level)) (keymap-inner-levels)))
 
 (defun keymap-inner-levels ()
@@ -193,16 +197,17 @@ keymap-prefix-p)."
             (list (nth 0 level) (nth 1 level) "prefix")
             (keymap-first-level (cdr levels) key)))))))
 
+;; #368. Since #445 no key handler calls it. The tests of #206, #286 and #368 pin this function.
 (defun keymap-inner-lookup (key)
-  "What the levels INNER to the editor-mode keymap say about KEY (#368).
+  "What the levels INNER to the editor-mode keymap say about KEY.
 They are walked innermost first and the FIRST map that knows KEY
 decides: its COMMAND when that map has a complete binding for KEY, the
 marker \"..prefix..\" when it has a prefix entry for KEY (the next key
 must be waited for), nil when no inner map knows KEY. A complete binding
-wins over a prefix in the same map (the rule of keymap-prefix-p). Since
-#445 no handler calls this function: the normal handler asks
+wins over a prefix in the same map (the rule of keymap-prefix-p). No
+key handler calls this function: the normal handler asks
 key-binding-resolve, which asks the same levels in the same order
-(keymap-first-level). The tests of #206, #286 and #368 pin this function."
+(keymap-first-level)."
   (keymap-inner-lookup-maps (keymap-inner-maps) key))
 
 (defun keymap-inner-lookup-maps (kmaps key)
@@ -216,10 +221,11 @@ key-binding-resolve, which asks the same levels in the same order
           "..prefix.."
           (keymap-inner-lookup-maps (cdr kmaps) key))))))
 
+;; #206 (the chain).
 (defun keymap-ref-inner (key)
   "KEY as bound by a level INNER to the editor-mode keymap — the
 buffer-local keymap, then the active minor-mode keymaps, innermost
-first — or nil when none of them has a COMPLETE binding for KEY (#206
+first — or nil when none of them has a COMPLETE binding for KEY (the
 chain). See keymap-inner-lookup for prefixes."
   (let ((found (keymap-inner-lookup key)))
     (if (and found (string= found "..prefix.."))
@@ -262,13 +268,14 @@ page of the mode and a program ask without PRESS and change nothing."
     (if press (current-keymap) nil)
     nil))
 
+;; #445 (RFC-054, 3.2): the one function the handler and the page ask. #448: a key is asked under the name the handler gives it.
 (defun key-binding-resolve (key &optional press)
   "What a press of KEY reaches in the buffer that is current, with the editor
-in its normal state, nothing pending and no macro being recorded (#445;
-RFC-054, 3.2): the ONE function the normal handler and the page of the mode
-ask. KEY is asked under the name the key handler gives it (key-handler-name,
-#448): asked for a second spelling (`RET', `<Tab>'), the function answers for
-the name of the handler (`Enter', `Tab'), as for a press of that key; the
+in its normal state, nothing pending and no macro being recorded: the ONE
+function the normal handler and the page of the mode ask. KEY is asked under
+the name the key handler gives it (key-handler-name): asked for a second
+spelling (`RET', `<Tab>'), the function answers for the name of the handler
+(`Enter', `Tab'), as for a press of that key; the
 space bar alone keeps its name of one space, which the handler asks. A name
 that no press gives (`gt': two keys spelled as one) answers nil. What the
 function answers for a name is in key-binding-resolve-named.
@@ -289,11 +296,11 @@ PRESS is t when the normal handler dispatches a press of KEY: it is handed on."
         (key-binding-resolve-named name press))
       nil)))
 
+;; #445 (RFC-054, 3.2): the one function the handler and the page ask.
 (defun key-binding-resolve-named (key &optional press)
   "What a press of KEY reaches in the buffer that is current, with the editor
-in its normal state, nothing pending and no macro being recorded (#445;
-RFC-054, 3.2): the ONE function the normal handler and the page of the mode
-ask. In another state of the editor it answers nil for every key: the other
+in its normal state, nothing pending and no macro being recorded: the ONE
+function the normal handler and the page of the mode ask. In another state of the editor it answers nil for every key: the other
 states have their own dispatch, which this function does not read. The answer
 is (WHERE NAME KIND ACTION): WHERE is \"buffer\" (the keymap of the buffer),
 \"minor\" (a minor mode), \"major\" (the major mode) or \"state\" (the state of
@@ -379,9 +386,10 @@ one key."
                   (list "state" (editor-mode) "command" here)
                   (if wide (list "major" major "command" wide) nil))))))))
 
+;; #448.
 (defun keymap-key-prefixes (key)
   "The beginnings of KEY that are shorter than KEY and that the key handler
-names (#448): (\"SPC h f\") gives (\"SPC\" \"SPC h\"). A key that holds a
+names: (\"SPC h f\") gives (\"SPC\" \"SPC h\"). A key that holds a
 space inside it (an escape sequence, \"M-[1 $p\") is cut by its spaces here;
 a cut the handler cannot name is no beginning: that key alone has none, and
 in a sequence the cut is left out and the whole key stays one beginning. The
@@ -405,10 +413,11 @@ bindings), and those of the table of the key mappings."
     (append (apply 'append (mapcar keys-of (keymap-chain)))
             (mapcar (lambda (row) (nth 0 row)) (key-bindings)))))
 
+;; #448.
 (defun keymap-all-keys ()
   "Every key a level of the lookup holds (keymap-bound-keys) and every beginning
 of those keys that the handler names, each spelled as the key handler names it
-(key-handler-name; #448) and once: what the page of the mode asks key-binding-resolve over, to
+(key-handler-name) and once: what the page of the mode asks key-binding-resolve over, to
 list what acts in a buffer. Two spellings of one key are one (`RET' and
 `Enter', `<Tab>' and `Tab'); the space bar and the leader `SPC' are one key,
 `SPC'. A name that no press gives is left out (`gt': two keys spelled as one)."
@@ -465,15 +474,16 @@ create nested prefix entries in prefix-table."
           (keymap-walk-prefix sub (cdr parts))
           nil)))))
 
+;; #206, refined by #286; #206's first rule was: a prefix at any level makes the key a prefix.
 (defun keymap-prefix-p (kmap key)
   "Return t if KEY is a prefix at the innermost chain level that knows
-KEY at all (#206, refined by #286): walk innermost-first; the first
+KEY at all: walk innermost-first; the first
 level with EITHER a full binding or a prefix entry for KEY decides — a
 buffer-local FULL binding shadows an outer level's prefix (the Emacs
 rule), while a partial sequence that is a prefix at the deciding level
-still waits for the next key. (#206's original any-level-prefix rule
-made a local full binding of an outer-prefixed key — e.g. `g` in a
-special buffer — unreachable.)"
+still waits for the next key. (An earlier rule, where a prefix at any
+level made the key a prefix, made a local full binding of an
+outer-prefixed key — e.g. `g` in a special buffer — unreachable.)"
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
     (let* ((pt (hashmap-get kmap "prefix-table"))
@@ -492,8 +502,9 @@ special buffer — unreachable.)"
                (keymap-prefix-p parent key)
                nil)))))))
 
+;; #206.
 (defun keymap-bindings-list (kmap)
-  "Return all bindings in KMAP as ((key command) ...). Chain-aware (#206):
+  "Return all bindings in KMAP as ((key command) ...). Chain-aware:
 ancestor bindings are included; on key collision the INNERMOST level wins."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
@@ -532,11 +543,12 @@ ancestor bindings are included; on key collision the INNERMOST level wins."
               (setq out (cons entry out)))))))
     (reverse out)))
 
+;; #206, #448.
 (defun keymap-prefix-bindings (kmap prefix)
   "Return sub-bindings for PREFIX as ((full-key command) ...), merged across
-the parent chain (#206 — which-key shows candidates from every level,
+the parent chain (which-key shows candidates from every level,
 deduped, innermost winning). Intermediate prefixes show as \"..prefix..\".
-The last key of each is spelled as the key handler names it (#448); a
+The last key of each is spelled as the key handler names it; a
 candidate whose last key no press gives a name to is left out."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil
@@ -586,9 +598,10 @@ candidate whose last key no press gives a name to is left out."
                       (list (list full v)))))
                 keys)))))
 
+;; #206.
 (defun keymap-all-bindings (kmap)
   "Return all bindings in KMAP, including from prefix-tables, as
-((key command) ...). Chain-aware (#206): ancestors included, innermost wins
+((key command) ...). Chain-aware: ancestors included, innermost wins
 on collision."
   (if (or (null kmap) (not (hashmapp kmap)))
     nil

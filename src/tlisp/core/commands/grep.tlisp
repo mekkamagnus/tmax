@@ -415,7 +415,7 @@ and flipped it read-only).")
     (if (and (>= i 0) (< i (length grep-hits))) i nil)))
 
 (defun grep-ret ()
-  "RET — open the hit at point (file at line/col; both clamps)."
+  "Enter — open the hit at point (file at line/col; both clamps)."
   (let ((i (grep-hit-at-cursor)))
     (cond
       ((null i) (editor-set-status "grep: no hit on this line"))
@@ -559,7 +559,7 @@ form returns nil; callers poll the ids they need)."
 
 ;; ── mode + keymap registration ──────────────────────────────────────
 (major-mode-register "grep" '() nil)
-(major-mode-doc "grep" "grep results — RET opens the hit, n/p navigate (wrap), g re-runs, q closes")
+(major-mode-doc "grep" "grep results — Enter opens the hit, n/p navigate (wrap), g re-runs, q closes")
 
 (defun grep-ensure-keymap ()
   (let ((kmap (editor/keymaps/buffer-keymap (grep-buffer-name))))
@@ -612,8 +612,9 @@ defvars are not setq-able from outside — the module boundary)."
   (setq grep-rg-malformed malformed)
   t)
 
+;; #309.
 (defvar grep-backend "auto"
-  "The search backend: auto | rg | grep (#309).")
+  "The search backend: auto | rg | grep.")
 (defvar grep-rg-detected nil
   "The cached auto-detection result (t/nil; per session).")
 (defvar grep-rg-detection-done nil
@@ -882,10 +883,11 @@ status, gate r1: done/no-matches used to drop it)."
 (defun grep-butlast (lines)
   (reverse (cdr (reverse lines))))
 
+;; grep-rg-run kills the prior process BEFORE spawning: the kill-first rule covers
+;; new searches and g-reruns through one choke point.
 (defun grep-search (pattern &optional (scope "."))
-  "The search entry (SPC s s / M-x): run the backend. grep-rg-run
-itself kills the prior process BEFORE spawning (the kill-first rule
-covers new searches AND g-reruns through one choke point)."
+  "Search the files for PATTERN with the backend and show the hits in the
+grep buffer; a new search ends the one that ran before it."
   (interactive)
   (grep-rg-run pattern scope))
 

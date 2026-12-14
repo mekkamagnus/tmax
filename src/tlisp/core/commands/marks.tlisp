@@ -96,10 +96,11 @@
         ((string= action "jump-exact")  (vim-mark-jump char t))
         (t nil)))))
 
+;; SPEC-044, phase 4.C.
 (defun vim-mark-set-special (name line col)
   "Set a special mark (e.g. \"'<\", \"'[\", \".\") at LINE/COL.
 Used by edit, visual, and insert commands to track last-change and
-selection positions per SPEC-044 Phase 4.C."
+selection positions."
   (let ((entry (list name line col)))
     (set! vim-marks (cons entry (vim-mark-remove-assoc name vim-marks))))
   t)

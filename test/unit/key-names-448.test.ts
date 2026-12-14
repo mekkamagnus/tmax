@@ -321,7 +321,9 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(rows(modePage(ed)).filter((row) => /t448-/.test(row.rest)).map((row) => `${row.key} ${row.rest.split(/\s{2,}/)[0]}`)).toEqual(["C-i [t448-ci]", "Enter [t448-enter]"]);
     ed = await open("markdown");
     expect(command(rows(modePage(ed)), "Tab")).toEqual(["[markdown-tab]"]);
-  });
+    // (measured 2026-12-14: about 6.5 s — five editors started, five pages of a mode and the name of each of their
+    // rows; the default of 5 s of Bun ends it first. The code before RFC-054 took as long: 8.5 s with the start.)
+  }, 30_000);
 
   test("A6 the space bar: one row, SPC, a prefix; a press of it runs editor-handle-space and begins the sequence", async () => {
     ed = await open("fundamental");
@@ -549,12 +551,20 @@ describe("SPEC-448: one spelling for each key on a help page, through a real cli
     // Tab moves the cursor to a reference of the page: the name in brackets at the cursor
     const tabbed = await press("\t", "the cursor on a reference", (f) => cursor(f)[1] > 1);
     const [line, column] = cursor(tabbed);
-    const rowText = lines(tabbed)[line - 1] ?? "";
-    // the reference of that row nearest the cursor (the column of the mode line counts the gutter)
-    const reference = [...rowText.matchAll(/\[([^\]]+)\]/g)]
+    // The page wraps in its window (RFC-054, 3.5): a long line of the buffer is on more rows of the screen than
+    // one, so the line of the cursor is found by the number in the gutter, with the rows of its wrap after it
+    // (the mark `~`), and its text is put together again; a column of the buffer is then an index of that text.
+    const rows = tabbed.text.split("\n");
+    const at = rows.findIndex((row) => new RegExp(`^ *${line} *│`).test(row));
+    expect(at, `no row of the screen has the number ${line} in its gutter`).toBeGreaterThanOrEqual(0);
+    const rowText = [rows[at]!.replace(/^ *\d+ *│/, "")];
+    for (let i = at + 1; /^ *~ *│/.test(rows[i] ?? ""); i++) rowText.push(rows[i]!.replace(/^ *~ *│/, ""));
+    const text = rowText.join("");
+    // the reference of that line nearest the cursor (the column of the mode line counts the gutter)
+    const reference = [...text.matchAll(/\[([^\]]+)\]/g)]
       .map((m) => [Math.abs(m.index! - (column - 1)), m[1]!] as [number, string])
       .sort((a, b) => a[0] - b[0])[0]?.[1];
-    expect(reference, `the cursor is on line ${line}, column ${column}: ${rowText}`).toMatch(/^[a-zA-Z0-9/?+\-=*]+$/);
+    expect(reference, `the cursor is on line ${line}, column ${column}: ${text.trimEnd()}`).toMatch(/^[a-zA-Z0-9/?+\-=*]+$/);
     // Enter opens the page of that command
     const opened = await press("\r", "the page of the command opened by Enter", (f) => lines(f)[0]!.startsWith("Function: "));
     expect(lines(opened)[0]).toBe(`Function: ${reference}`);

@@ -100,7 +100,7 @@
               (markdown-open-anchor (concat "#" fragment)))))))
 
 (defun markdown-link-at-point ()
-  "Return the URL under cursor or nil. BUG-76: like BUG-74's
+  "Give the URL under cursor or nil. BUG-76: like BUG-74's
 markdown-wiki-link-at-point, match offsets are relative to the (truncated)
 search text, so a line with several links needs a cumulative offset — the
 first-match-only version returned nil whenever the cursor sat on any link

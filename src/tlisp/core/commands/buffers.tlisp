@@ -32,9 +32,10 @@
   (mapcar "buffer-detail-name"
     (stable-sort "buffer-detail-more-recent-p" (buffer-list-details))))
 
+;; SPEC-087.
 (defun buffer-recency-rotation ()
   "Live NON-SPECIAL buffer names in recency (most-recent-first) order.
-The rotation source for `next-buffer' / `previous-buffer' (SPEC-087):
+The rotation source for `next-buffer' / `previous-buffer':
 `buffer-recency-list' includes special buffers (*scratch*, *Messages*, …),
 but the cycle must visit only file buffers, so filter them out (mirrors
 `buffer-rotation-list''s filter over `buffer-list')."
@@ -54,9 +55,10 @@ e.g. *scratch*, *Messages*, *daemon*."
   (and (string-prefix-p "*" name)
        (string-suffix-p "*" name)))
 
+;; SPEC-087.
 (defun buffer-rotation-list ()
   "Live non-special buffers in stable buffer-list (insertion) order.
-SUPERSEDED for `next-buffer' / `previous-buffer' by SPEC-087 (those now cycle
+SUPERSEDED for `next-buffer' / `previous-buffer' by the rotation in recency order (those now cycle
 `buffer-recency-list' via `buffer-switch-silent'). Kept here for any external
 caller of the stable insertion-order list; do not delete (CLAUDE.md §3).
 Historically: `buffer-switch' bumps recency on every call, so a recency-sorted
@@ -126,12 +128,12 @@ list recomputed each call would ping-pong between the two most-recent buffers
       (find-file-open fn)
       (message "Buffer has no associated file"))))
 
+;; SPEC-087.
 (defun next-buffer ()
   "Switch to the next-most-recent buffer, wrapping past the most-recent.
 Cycles non-special buffers in RECENCY order (most-recent-first; the same
 order `buffer-completion-table' uses) via `buffer-switch-silent', so the
-rotation does not perturb the recency order it is iterating over (SPEC-087).
-Bound to SPC x n."
+rotation does not perturb the recency order it is iterating over."
   (interactive)
   (let* ((list (buffer-recency-rotation))
          (len (length list)))
@@ -144,10 +146,11 @@ Bound to SPC x n."
              (next (mod (+ base 1) len)))
         (buffer-switch-silent (nth next list))))))
 
+;; SPEC-087.
 (defun previous-buffer ()
   "Switch to the previous-most-recent buffer, wrapping past the least-recent.
 Cycles non-special buffers in RECENCY order (most-recent-first) in the
-less-recent direction via `buffer-switch-silent' (SPEC-087). Bound to SPC x p."
+less-recent direction via `buffer-switch-silent'."
   (interactive)
   (let* ((list (buffer-recency-rotation))
          (len (length list)))
@@ -221,8 +224,8 @@ proceeds). On \"no\" (or anything else), kill without saving."
 NAME defaults to the current buffer. When the buffer is modified, opens a
 yes/no completing-read prompt; \"yes\" saves then kills, \"no\" kills without
 saving. Unmodified buffers are killed immediately. After the kill the current
-buffer switches to the next survivor (or *scratch*). M-x discoverable via this
-docstring. Note: the command-line :bd/:bdelete path is wired in command-line.tlisp."
+buffer switches to the next survivor (or *scratch*).
+Note: the command-line :bd/:bdelete path is wired in command-line.tlisp."
   (interactive)
   (let ((target (or name (buffer-current))))
     (unless target
@@ -257,7 +260,7 @@ docstring. Note: the command-line :bd/:bdelete path is wired in command-line.tli
   "Rename the CURRENT buffer to NEW-NAME (display name only, not save-as).
 The buffer's associated file (buffer-filename) is unchanged — a later
 save-buffer still writes the original path. NEW-NAME must be non-empty and
-not already used by another buffer. M-x discoverable via this docstring."
+not already used by another buffer."
   (interactive)
   (let ((renamed (buffer-rename new-name)))
     (message (concat "Renamed to " renamed))
@@ -279,9 +282,9 @@ the entered name (unless empty, in which case it aborts silently)."
     (rename-buffer new-name)))
 
 (defun rename-buffer-interactive ()
-  "Prompt for a new name and rename the current buffer to it (SPC x r).
+  "Prompt for a new name and rename the current buffer to it.
 Opens a minibuffer; the entered name is applied on Enter. The rename is a
-display-name change only (buffer-filename is preserved). M-x discoverable."
+display-name change only (buffer-filename is preserved)."
   (interactive)
   (setq rename-buffer-pending t)
   (read-from-minibuffer
@@ -297,8 +300,7 @@ NAME defaults to the current buffer. The buffer's recency is set below all
 others, so switch-buffer / next-buffer no longer prefer it. Only the order
 changes: the buffer shown in the editor is not changed, and when the buried
 buffer is the one shown it stays on screen. To leave a buffer, use its quit
-command (q in *Help*, *Info*, *Man*, *Dired*) or bury-buffer-and-switch.
-M-x discoverable via this docstring."
+command (q in *Help*, *Info*, *Man*, *Dired*) or bury-buffer-and-switch."
   (interactive)
   (let ((target (or name (buffer-current))))
     (unless target
@@ -308,9 +310,10 @@ M-x discoverable via this docstring."
       (message (concat "Buried " buried))
       buried)))
 
+;; #375.
 (defun bury-buffer-and-switch (name return-id position)
   "Bury buffer NAME and show the buffer with the identity RETURN-ID in
-its place (the Emacs quit-window, #375). RETURN-ID is what buffer-id gave
+its place (as quit-window does in Emacs). RETURN-ID is what buffer-id gave
 for the buffer that was shown when NAME was opened. buffer-id-name gives
 that buffer's name NOW (it may have been renamed meanwhile), or nil when
 that buffer was killed: then *scratch* is shown — never a later buffer

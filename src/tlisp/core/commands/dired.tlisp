@@ -29,7 +29,7 @@
 ;; that was current when dired was opened.
 
 (major-mode-register "dired" '() nil '() '())
-(major-mode-doc "dired" "Directory editor (RFC-041 #360 phase 1): vim-motion file management over a read-only listing. j and k move, l or Enter opens, h goes up, q leaves; d marks an entry for deletion, u unmarks, x shows the plan (y asks the question: yes deletes, Enter on the empty input cancels), g reads the directory again, + makes a directory, R renames, C copies. A mark belongs to the entry: when the entry is replaced under the same name, the mark is dropped by the next g (x refuses the replacement) — mark the replacement again to delete it.")
+(major-mode-doc "dired" "Directory editor: vim-motion file management over a read-only listing. j and k move, l or Enter opens, h goes up, q leaves; d marks an entry for deletion, u unmarks, x shows the plan (y asks the question: yes deletes, Enter on the empty input cancels), g reads the directory again, + makes a directory, R renames, C copies. A mark belongs to the entry: when the entry is replaced under the same name, the mark is dropped by the next g (x refuses the replacement) — mark the replacement again to delete it.")
 
 (defvar dired-return-buffer nil
   "The buffer to restore on q (set when dired opens from another buffer).")
@@ -50,9 +50,10 @@ whose current identity no longer matches. Marks are entry identity —
 never line numbers, never display text.")
 (defvar dired-refreshing nil "Flag: dired-render is called from dired-refresh, which prunes and re-applies mark records.")
 
+;; #341.
 (defun dired-with-writable (thunk)
   "Call THUNK with the read-only flag of the current buffer lifted, and
-put the flag back afterwards (#341). The dired primitives ask the
+put the flag back afterwards. The dired primitives ask the
 read-only question like every primitive that changes the current buffer,
 and the listing is read-only: so the dired commands lift the flag around
 their own writes, and nothing else can write a read-only buffer through them."
@@ -144,18 +145,18 @@ rows (coach r7 finding 1). nil when DIR cannot be read."
 
 ;; ── entry point ───────────────────────────────────────────────────────
 
+;; RFC-041 (#360, phase 1); #374, the user's decision on F9.
 (defun dired (&optional path)
-  "Open a directory listing (RFC-041 #360 phase 1).
-With PATH, list it as it is given (#374, the user's decision on F9: a
-relative path passed by code counts from the process working folder;
-what the user types on the command line is resolved by the command
-line). Without one, list the directory of the current buffer: the folder of its file (a bare file name lives in
+  "Open a directory listing.
+With PATH, list it as it is given: a relative path passed by code
+counts from the process working folder; what the user types on the
+command line is resolved by the command line. Without one, list the directory of the current buffer: the folder of its file (a bare file name lives in
 the process cwd), or the process working directory when the buffer has
 no file.
 The target is made canonical by the SYSTEM (file-canonical-path): a
 link is followed before `..` is taken, so a path that goes through a
 link and `..` lists the folder it names (file-realpath folds `..` by
-hand and listed another folder — #374). / stays /.
+hand and listed another folder). / stays /.
 The listing buffer is read-only with dired-mode active; q returns to
 the previous buffer."
   (interactive)
@@ -175,11 +176,12 @@ the previous buffer."
       (dired-plist-get st 'isDirectory)
       nil)))
 
+;; coach round 7, finding 3; #374.
 (defun dired-render (dir)
   "Build and install the listing for DIR in the *Dired* buffer.
 Returns t on success; on an unreadable directory the old listing is
-left intact and the failure is messaged (coach r7 finding 3). DIR is
-made canonical by file-canonical-path (#374: the system resolves it). Marks do
+left intact and the failure is messaged. DIR is
+made canonical by file-canonical-path (the system resolves it). Marks do
 not cross directories — but they are cleared only AFTER a different
 directory's listing installs (round 12 fix 2): a FAILED navigation
 keeps the listing, the D indicators, and the mark records exactly as
@@ -222,7 +224,7 @@ they were."
   (line-previous 1))
 
 (defun dired-open-entry ()
-  "Go into the thing under the cursor (l / RET / o). The entry's type
+  "Go into the thing under the cursor (l / Enter / o). The entry's type
 is read from the DISK at this moment (round 13 fix): the listing's
 directory suffix may be stale — a listed file may have become a
 folder, and a listed folder may have become a file. A missing entry
@@ -305,10 +307,11 @@ list in T-Lisp and every dolist over the marks must keep working."
       (dired-records-remove (cdr records) name)
       (cons (car records) (dired-records-remove (cdr records) name)))))
 
+;; #376.
 (defun dired-destructive-p (path)
   "Refuse the protected trees: /, $HOME, and the process working
 directory. The rule lives in ONE place, the file-ops family's guard
-(#376: it compares the entry's identity too, so a link followed by `..`
+(it compares the entry's identity too, so a link followed by `..`
 that names a protected tree is refused). A dired entry cannot be such
 a path — it is one name under the listed folder, and `..` is refused
 before this — but the rule is not kept in two copies."
@@ -406,11 +409,12 @@ and its captured type; populated directories explicitly recursive."
 (defvar dired-plan-buffer-name "*Dired-Delete-Plan*"
   "The read-only plan-review buffer opened by x (round 14).")
 
+;; HELP2, the user's decision 1.
 (defun dired-show-delete-plan (plan)
   "Open the read-only plan buffer: one line per entry, then two
 instruction lines. The user scrolls it with the normal motions; y asks
 the SHORT question; q cancels (n cancels too), and Escape cancels as q
-does (HELP2, the user's decision 1: with nothing pending, the normal
+does (with nothing pending, the normal
 handler lets a buffer's own keymap bind Escape). The status line is cleared here, so
 the plan does not show the message of an earlier command."
   (buffer-create dired-plan-buffer-name)
@@ -460,6 +464,7 @@ show the message of an earlier command."
   (funcall "switch-to-buffer" "*Dired*")
   (message "Deletion cancelled — nothing deleted, the marks are kept"))
 
+;; HELP2, the user's decision 7; #372.
 (defun dired-execute-ask ()
   "The SHORT question after the plan was reviewed (y in the plan
 buffer). It says what to type, and it is short enough that the question
@@ -468,9 +473,8 @@ prompt+input to one terminal line — the long names live in the plan
 buffer, never here). Only the exact word \"yes\" authorizes; any other
 answer is refused with a message that says so.
 
-The question opens with an EMPTY input, as in Emacs yes-or-no-p (HELP2,
-the user's decision 7, #372): Enter on the empty input cancels, and the
-user types yes to confirm. Before, the answer `no` was already typed in
+The question opens with an EMPTY input, as in Emacs yes-or-no-p:
+Enter on the empty input cancels, and the user types yes to confirm. Before, the answer `no` was already typed in
 it, and typing y gave `noy`."
   (read-from-minibuffer
     (concat "Delete " (number-to-string (length dired-pending-deletions)) " shown entries? Type yes: ")
@@ -563,8 +567,9 @@ nothing and says that the full word was needed."
 
 ;; ── file operations (delegate to the file-ops family) ─────────────────
 
+;; #359 (the mkdir command).
 (defun dired-create-directory ()
-  "Create a directory inside the listed one (+ — the #359 mkdir
+  "Create a directory inside the listed one (+ — the mkdir
 command, prefilled with the listing's directory)."
   (interactive)
   (completing-read
@@ -576,16 +581,18 @@ command, prefilled with the listing's directory)."
     "mkdir-history"
     "dired-mkdir-accept"))
 
+;; #359; coach round 7, finding 3; #374.
 (defun dired-mkdir-accept (path)
-  "mkdir accept: run the #359 worker, refresh, then show the RESULT
-(the refresh must not overwrite it — coach r7 finding 3). PATH was typed
-by the user: a relative name counts from the LISTED folder (#374)."
+  "mkdir accept: run the mkdir worker, refresh, then show the RESULT
+(the refresh must not overwrite it). PATH was typed
+by the user: a relative name counts from the LISTED folder."
   (let ((res (funcall "mkdir-do" (funcall "file-expand-path" path (buffer-default-directory)))))
     (if (string= (buffer-current) "*Dired*") (dired-refresh) t)
     (message (if (stringp res) res "mkdir: done"))))
 
+;; #361 (the flow of rename-file).
 (defun dired-rename-entry ()
-  "Rename the entry under the cursor (R — the #361 rename-file flow,
+  "Rename the entry under the cursor (R — the rename-file flow,
 source filled in, destination prompted, then refresh)."
   (interactive)
   (let ((src (dired-current-path)))
@@ -600,13 +607,14 @@ source filled in, destination prompted, then refresh)."
       "rename-file-history"
       "dired-rename-accept")))
 
+;; #374.
 (defun dired-rename-accept (dest)
   "Destination accept: the SOURCE is revalidated by identity (coach
 r11) — a missing or replaced source refuses without touching the
 destination. Dangling links remain renameable (their lstat identity is
 a string). A destination that already exists is REFUSED (safety
 pass): renameSync would silently overwrite it. A relative destination
-counts from the LISTED folder (#374): it is made absolute FIRST, so the
+counts from the LISTED folder: it is made absolute FIRST, so the
 exists check and the rename read the same path."
   (let ((src dired-rename-source)
         (id dired-rename-source-id)
@@ -628,8 +636,9 @@ exists check and the rename read the same path."
         (dired-after-file-op
           (funcall "rename-file-do" src target (lambda () (dired-refresh))))))))
 
+;; #361 (the flow of copy-file).
 (defun dired-copy-entry ()
-  "Copy the entry under the cursor (C — the #361 copy-file flow,
+  "Copy the entry under the cursor (C — the copy-file flow,
 source filled in, destination prompted, then refresh)."
   (interactive)
   (let ((src (dired-current-path)))
@@ -645,13 +654,14 @@ source filled in, destination prompted, then refresh)."
       "copy-file-history"
       "dired-copy-accept")))
 
+;; #374.
 (defun dired-copy-accept (dest)
   "Destination accept: the SOURCE is revalidated by identity (coach
 r11) — link AND referent (round 12 fix 1); a missing or replaced
 source refuses without creating the destination. A destination that
 already exists is REFUSED (safety pass): copyFileSync would silently
-overwrite it. A relative destination counts from the LISTED folder
-(#374): it is made absolute FIRST, so the exists check and the copy read
+overwrite it. A relative destination counts from the LISTED folder:
+it is made absolute FIRST, so the exists check and the copy read
 the same path."
   (let ((src dired-copy-source)
         (id dired-copy-source-id)
@@ -676,9 +686,10 @@ the same path."
 
 ;; ── refresh ───────────────────────────────────────────────────────────
 
+;; #387.
 (defun dired-after-file-op (res)
   "What dired does with what rename-file-do or copy-file-do answered
-(#387: an outcome, read with file-ops-outcome). The listing is refreshed
+(an outcome, read with file-ops-outcome). The listing is refreshed
 once the work is DONE, and only then: by the function given to the
 command when it asked first (the answer calls it), here and now when
 the command ran at once. Nothing is refreshed while the question is

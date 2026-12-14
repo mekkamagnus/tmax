@@ -29,12 +29,13 @@ Swallows the 'no indent rules' error to match the previous TS try/catch."
     (indent-apply-line (cursor-line))
     (error (e) nil)))
 
+;; #229 (the table stays aligned); #149 (the indent only with electric-indent-mode, on at startup).
 (defun post-newline-hook ()
   "Run indent-apply-line (guarded) and, in Markdown mode, list continuation
-plus table realign (#229: the table around point stays aligned when Enter
+plus table realign (the table around point stays aligned when Enter
 splits a row). Called by the insert handler immediately after (insert-newline).
-#149: indent-apply-line runs only when electric-indent-mode is active (it is
-globally enabled at startup, preserving the pre-#149 always-auto-indent behavior)."
+indent-apply-line runs only when electric-indent-mode is active (it is
+globally enabled at startup, so a line is indented as before)."
   (if (minor-mode-active-p "electric-indent")
       (post-newline--indent-current-line)
       nil)

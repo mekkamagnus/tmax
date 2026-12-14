@@ -17,20 +17,21 @@
 ;; tree removal behind an explicit confirm — ADR-0168 state machines, because
 ;; completing-read is async and only the last live session survives).
 
+;; Before #374 a buffer without a file prefilled "~/". A review of it, round 1, finding 4: no double slash at the root.
 (defun file-ops-default-dir ()
   "Prefill for file-ops prompts: the directory of the current buffer with a
-trailing slash (#374) — the folder of its file, or the process working
-directory when the buffer has no file (before #374 that case was \"~/\").
-A root file's directory is already \"/\" — no double slash (codex r1
-finding 4)."
+trailing slash — the folder of its file, or the process working
+directory when the buffer has no file.
+A root file's directory is already \"/\" — no double slash."
   (funcall "file-prompt-initial"))
 
+;; HELP2, the user's decision 7: the destructive confirms open with an empty input.
 (defun file-ops-yes-no-table (input action)
   "Completion table offering yes/no for file-ops confirmation prompts.
 \"no\" is the FIRST candidate — Enter on empty input selects it and
 CANCELS; \"yes\" must be typed. (Not what the destructive confirms use
 today: delete-file, delete-directory and dired's x are free-form prompts
-that open with an EMPTY input — HELP2, the user's decision 7 — where
+that open with an EMPTY input, where
 Enter on the empty input cancels.)"
   (if (string= action "metadata")
     (hashmap "category" "plain")
@@ -40,8 +41,9 @@ Enter on the empty input cancels.)"
 
 ;; ── mkdir (#359) ──────────────────────────────────────────────────────
 
+;; #359.
 (defun mkdir (&optional path)
-  "Create a directory, creating parents as needed (#359).
+  "Create a directory, creating parents as needed.
 Prompts via minibuffer when called without a path; the prompt is
 prefilled with the current file's directory when a file is visited.
 ~ expands to $HOME inside the primitive. An existing directory is
@@ -58,12 +60,12 @@ reported, not treated as an error."
       "mkdir-history"
       "mkdir-accept")))
 
+;; #374, the user's decision on F9: only a path the user types is resolved against the directory of the buffer.
 (defun file-ops-typed-path (path)
   "A path the USER typed at a prompt, made absolute against the directory
-of the current buffer (#374). Only what the user types is resolved (the
-user's decision on F9): a relative path passed by CODE counts from the
-process working folder, as it always did. Joined as typed — nothing is
-folded (file-expand-path)."
+of the current buffer. Only what the user types is resolved: a relative
+path passed by CODE counts from the process working folder, as it always
+did. Joined as typed — nothing is folded (file-expand-path)."
   (funcall "file-expand-path" path (funcall "buffer-default-directory")))
 
 (defun mkdir-accept (path)
@@ -71,13 +73,14 @@ folded (file-expand-path)."
 counts from the directory of the current buffer."
   (mkdir-do (file-ops-typed-path path)))
 
+;; #374: the rule of the relative path. #359 gave file-mkdir honest returns.
 (defun mkdir-do (path)
   "Create PATH (recursive) and report on the status line.
-A relative PATH counts from the process working folder (#374: a path
+A relative PATH counts from the process working folder (a path
 passed by code is not resolved against the buffer's directory; the
-prompt's accept does that). file-mkdir returns t on success and nil on failure (#359 gave the
-primitive honest returns); an existing path short-circuits with its own
-message before the call."
+prompt's accept does that). file-mkdir returns t on success and nil on
+failure; an existing path short-circuits with its own message before
+the call."
   (let ((target path))
     (cond
       ((string= target "")
@@ -125,29 +128,32 @@ message before the call."
 ;; (An answer handler receives only the answer: a secret token could not
 ;; reach it through that argument. The dispatch is the authorization.)
 
+;; #387.
 (defvar file-ops-pending nil
-  "The confirm of this module opened last and not yet taken (#387):
+  "The confirm of this module opened last and not yet taken:
   (number of its opening, name of its answer handler, a hashmap of what
   it promises, the follow-up or nil). PRIVATE to this module. The
   follow-up is a function VALUE, not a name: this module does not see
   dired's functions. Replaced when a confirm of this module is opened,
   gone once taken.")
 
+;; #387. HELP2, the user's decision 7: the question opens with an empty input.
 (defun file-ops-open-confirm (prompt handler promised after)
-  "Open a free-form confirm whose answer handler is HANDLER (a name)
-(#387). PROMISED is a hashmap of what the question promises; AFTER, when
+  "Open a free-form confirm whose answer handler is HANDLER (a name).
+PROMISED is a hashmap of what the question promises; AFTER, when
 given, is a function to call once the confirmed work is done. Both are
 kept in the private record of this module, bound to the opening just
 made. The question opens with an EMPTY input: Enter on the empty input
-cancels (HELP2, the user's decision 7). Only the exact word \"yes\" is an
+cancels. Only the exact word \"yes\" is an
 answer that does anything. Answers the number of the opening."
   (read-from-minibuffer prompt "" "file-ops-history" handler)
   (setq file-ops-pending (list (minibuffer-opening) handler promised after))
   (minibuffer-opening))
 
+;; #387.
 (defun file-ops-take-question (handler)
   "The private record of the confirm of this module that is being
-ANSWERED right now, when its answer handler is HANDLER (#387); what the
+ANSWERED right now, when its answer handler is HANDLER; what the
 question promised is read from it (file-ops-promised). nil when no
 confirm of this module is being answered, when the opening being answered
 is not the record's, or when the record is another handler's. Taken ONCE:
@@ -170,15 +176,18 @@ it belongs to, which is still waiting for its own answer."
       record
       nil)))
 
+;; #387.
 (defun file-ops-promised (record name)
-  "What the confirm RECORD promised under NAME (#387)."
+  "What the confirm RECORD promised under NAME."
   (hashmap-get (car (cdr (cdr record))) name))
 
+;; #387.
 (defun file-ops-followup (record)
-  "The follow-up the caller gave for the confirm RECORD (#387), or nil."
+  "The follow-up the caller gave for the confirm RECORD, or nil."
   (car (cdr (cdr (cdr record)))))
+;; #361.
 (defun delete-file (&optional path)
-  "Delete a FILE after an explicit yes/no confirm (#361).
+  "Delete a FILE after an explicit yes/no confirm.
 Prompts for the file (prefilled with the current file's directory),
 then asks for confirmation before deleting. ~ expands to $HOME."
   (interactive)
@@ -198,14 +207,15 @@ then asks for confirmation before deleting. ~ expands to $HOME."
 by the user, so it counts from the directory of the current buffer."
   (delete-file-confirm (file-ops-typed-path path)))
 
+;; A review of the module, round 3: the canonical guard of delete-directory here too; round 10: a prompt that is free-form. HELP2, the user's decision 7: the question opens with an empty input.
 (defun delete-file-confirm (path)
   "Open the literal confirm for deleting PATH — unless PATH resolves
-to a protected tree (coach r3: the same canonical guard
+to a protected tree (the same canonical guard
 delete-directory applies, so a symlink to $HOME or the cwd is refused
-here too, before any prompt). Coach r10: the prompt is FREE-FORM
+here too, before any prompt). The prompt is FREE-FORM
 (read-from-minibuffer) — only the exact string \"yes\" authorizes;
 completion must not turn \"y\" into \"yes\". The question opens with an
-EMPTY input, as in Emacs yes-or-no-p (HELP2, the user's decision 7):
+EMPTY input, as in Emacs yes-or-no-p:
 Enter on the empty input cancels."
   (if (file-ops-destructive-p path)
     (message (concat "delete-file: refusing to delete protected path " path))
@@ -216,8 +226,9 @@ Enter on the empty input cancels."
         (hashmap "file-ops-path" path)
         nil))))
 
+;; #387.
 (defun delete-file-do (answer)
-  "Confirm accept handler (#387): on \"yes\", delete the path the
+  "Confirm accept handler: on \"yes\", delete the path the
 QUESTION named — and only when that question is being answered (Enter on
 it: file-ops-take-question). Called by hand, or after its question was
 cancelled or replaced, it refuses and deletes nothing."
@@ -228,10 +239,11 @@ cancelled or replaced, it refuses and deletes nothing."
         (delete-file-confirmed (file-ops-promised question "file-ops-path"))
         (message "Cancelled")))))
 
+;; #361 fixed the swallowed failures of file-remove.
 (defun delete-file-confirmed (path)
   "Delete PATH, which the answered question named.
-file-remove returns an honest boolean (#361 fixed the swallowed
-failures); directories fail here with a visible message —
+file-remove returns an honest boolean; directories fail here with a
+visible message —
 delete-directory is the directory command."
   (cond
         ((file-ops-destructive-p path)
@@ -279,8 +291,9 @@ delete-directory is the directory command."
 ;; asked first, at once when the command ran at once — never while the
 ;; question is open, and never after a refusal.
 
+;; #387.
 (defun file-ops-outcome (result)
-  "The outcome in what rename-file-do or copy-file-do answered (#387):
+  "The outcome in what rename-file-do or copy-file-do answered:
   \"file-ops-asked\", \"file-ops-ran\" or \"file-ops-refused\"; nil for
   any other value. An outcome is a list of EXACTLY two strings: the
   outcome and what was said."
@@ -292,21 +305,24 @@ delete-directory is the directory command."
     (car result)
     nil))
 
+;; #387.
 (defun file-ops-said (result)
-  "What the status line was told for the outcome RESULT (#387): the
+  "What the status line was told for the outcome RESULT: the
   string that came with it, or RESULT itself when it is not an outcome."
   (if (file-ops-outcome result)
     (car (cdr result))
     result))
 
+;; #387.
 (defun file-ops-answer (outcome said)
-  "Say SAID on the status line and answer it as the OUTCOME (#387)."
+  "Say SAID on the status line and answer it as the OUTCOME."
   (message said)
   (list outcome said))
 
+;; #387.
 (defun file-ops-open-question ()
   "The number of the opening of the confirm of this module that is open
-  RIGHT NOW (#387), or nil when none is: the last confirm of this module
+  RIGHT NOW, or nil when none is: the last confirm of this module
   is asked for the number of the question that is open, and answers only
   when it is its own."
   (let ((number (minibuffer-opening)))
@@ -314,9 +330,10 @@ delete-directory is the directory command."
       number
       nil)))
 
+;; #387: the warning for a protected source.
 (defun file-ops-protected-name (path)
   "WHICH of the three protected trees PATH is, for the warning of
-rename-file and copy-file (#387): \"the root folder\", \"the home
+rename-file and copy-file: \"the root folder\", \"the home
 folder\" or \"the working folder\"; nil for any other path. Judged as
 file-ops-destructive-p judges it — by identity first, then by
 file-realpath — so the two never disagree."
@@ -342,8 +359,9 @@ file-realpath — so the two never disagree."
         (t
           nil)))))
 
+;; The warnings are those of #387.
 (defun file-ops-command-name (verb)
-  "The name of the command a warning of #387 belongs to."
+  "The name of the command a warning for a protected source belongs to."
   (if (string= verb "rename") "rename-file" "copy-file"))
 
 (defun file-ops-same-entry-p (path id)
@@ -352,9 +370,10 @@ nothing is there or ID was never read."
   (let ((now (file-entry-id path)))
     (and (stringp now) (stringp id) (string= now id))))
 
+;; #387, the coach of round 8.
 (defun file-ops-dest-at-opening (dest)
-  "The destination DEST bound to the place it names NOW (#387, the
-coach of round 8). A relative DEST counts from the process working
+  "The destination DEST bound to the place it names NOW.
+A relative DEST counts from the process working
 folder of the moment the warning opens — the folder the refusals read it
 in — and stays that place whatever the working folder becomes while the
 question is open. A DEST under ~ is left as given (no T-Lisp function
@@ -364,8 +383,9 @@ cannot come to mean another place than the one the warning named. The
 warning shows DEST as given."
   (funcall "file-expand-path" dest (process-cwd)))
 
+;; #387, the coach of round 9.
 (defun file-ops-dest-parent (dest)
-  "The folder DEST's last component lies in (#387, the coach of round 9):
+  "The folder DEST's last component lies in:
   DEST without its last component, trailing slashes dropped first (the
   root stays the root). nil when DEST has no slash. It is never
   computed as DEST/..: the last component need not exist."
@@ -374,12 +394,13 @@ warning shows DEST as given."
       "/"
       (funcall "file-default-dir-name" p))))
 
+;; #387; the rule of #372: the question opens empty.
 (defun file-ops-ask-protected-source (verb source dest after)
-  "Open the warning for a protected SOURCE (#387). AFTER, when given,
+  "Open the warning for a protected SOURCE. AFTER, when given,
 is a function to call once \"yes\" has done its work. It names the folder
 and what will happen — moved or copied, and where — and only the exact
 word \"yes\" carries it out; anything else, and Enter on the empty
-input, cancels (the rule of #372: the question opens EMPTY). Answers the
+input, cancels: the question opens EMPTY. Answers the
 outcome \"file-ops-asked\" with what the status line is told meanwhile.
 What \"yes\" may do is kept in the private record of the question: the
 entry named, the folder that entry denotes (the system goes through
@@ -405,8 +426,9 @@ lay in THEN (file-ops-dest-parent)."
   (file-ops-answer "file-ops-asked"
       (concat (file-ops-command-name verb) ": waiting for a confirmation")))
 
+;; #387.
 (defun file-ops-protected-answer (answer)
-  "The answer to the warning of #387 — and only when THAT warning is
+  "The answer to the warning for a protected source — and only when THAT warning is
 being answered (Enter on it: file-ops-take-question); called by hand, or
 after its question was cancelled or replaced, it refuses. \"yes\"
 carries out what the warning said and only that, checked against the
@@ -471,8 +493,9 @@ folder is not seen, and the check and the move are two steps, not one."
                   t)
                 (file-ops-answer "file-ops-ran" said))))))))))
 
+;; #361.
 (defun rename-file (&optional source)
-  "Rename (move) a file (#361). Prompts for the source, then for the
+  "Rename (move) a file. Prompts for the source, then for the
 destination. ~ expands to $HOME in both."
   (interactive)
   (if source
@@ -509,11 +532,12 @@ typed by the user, so it counts from the directory of the current buffer."
     (setq rename-file-pending-source nil)
     (rename-file-do source (file-ops-typed-path dest))))
 
+;; #387: the warning for a protected source. #374: the rule of the relative path.
 (defun rename-file-do (source dest &optional after)
   "Rename SOURCE to DEST and report — unless the source is a protected
-folder: then a warning is shown and only \"yes\" carries it out
-(#387). A relative SOURCE or DEST counts from the process working
-folder (#374: a path passed by code is not resolved against the
+folder: then a warning is shown and only \"yes\" carries it out.
+A relative SOURCE or DEST counts from the process working
+folder (a path passed by code is not resolved against the
 buffer's directory; the prompts' accepts do that). The refusals come
 first, so a command that is refused anyway does not ask. AFTER, when
 given, is a function called once a confirmed rename has done its work.
@@ -537,8 +561,9 @@ Answers an outcome (file-ops-outcome): asked, ran, or refused."
     (t
       (file-ops-answer "file-ops-ran" (rename-file-run source dest)))))
 
+;; #387: the question is rename-file-do's.
 (defun rename-file-run (source dest)
-  "Rename SOURCE to DEST and report, without asking (#387: the question
+  "Rename SOURCE to DEST and report, without asking (the question
 is rename-file-do's). file-rename signals errors (EACCES, missing
 source, existing destination); the condition-case turns them into a
 visible status-line message."
@@ -554,8 +579,9 @@ visible status-line message."
 (defvar copy-file-pending-source nil
   "The source awaiting copy-file's destination prompt (ADR-0168).")
 
+;; #361.
 (defun copy-file (&optional source)
-  "Copy a file (#361). Prompts for the source, then for the
+  "Copy a file. Prompts for the source, then for the
 destination. ~ expands to $HOME in both."
   (interactive)
   (if source
@@ -592,14 +618,15 @@ typed by the user, so it counts from the directory of the current buffer."
     (setq copy-file-pending-source nil)
     (copy-file-do source (file-ops-typed-path dest))))
 
+;; #387: the warning for a protected source. #361: the honest boolean of file-copy. #374: the rule of the relative path.
 (defun copy-file-do (source dest &optional after)
   "Copy SOURCE to DEST and report — unless the source is a protected
-folder: then a warning is shown and only \"yes\" carries it out
-(#387). file-copy returns an honest boolean (#361 fixed the swallowed
-sync-path failures). A relative SOURCE or DEST counts from the process
-working folder (#374: a path passed by code is not resolved against the
-buffer's directory; the prompts' accepts do that). The refusals come
-first, so a command that is refused anyway does not ask. AFTER, when
+folder: then a warning is shown and only \"yes\" carries it out.
+file-copy returns an honest boolean. A relative SOURCE or DEST counts
+from the process working folder (a path passed by code is not resolved
+against the buffer's directory; the prompts' accepts do that). The
+refusals come first, so a command that is refused anyway does not ask.
+AFTER, when
 given, is a function called once a confirmed copy has done its work;
 Answers an outcome (file-ops-outcome): asked, ran, or refused."
   (cond
@@ -617,10 +644,11 @@ Answers an outcome (file-ops-outcome): asked, ran, or refused."
     (t
       (file-ops-answer "file-ops-ran" (copy-file-run source dest)))))
 
+;; #387: the question is copy-file-do's. #361: the honest boolean. #369: a destination inside the source is refused.
 (defun copy-file-run (source dest)
-  "Copy SOURCE to DEST, without asking (#387: the question is
+  "Copy SOURCE to DEST, without asking (the question is
 copy-file-do's). Answers what there is to say: file-copy returns an
-honest boolean (#361 fixed the swallowed sync-path failures). #369:
+honest boolean.
 file-copy refuses a destination inside the source with an error; the
 condition-case turns it, and any other failure, into what is said (the
 pattern of rename-file-do), so a confirmed copy answers and does not
@@ -655,22 +683,25 @@ and equal. A missing identity (nil) never equals anything."
     nil
     (string= a b)))
 
+;; #376, grading round 1.
 (defun file-ops-denoted-id (path)
   "The identity of the folder PATH DENOTES — that of `PATH/.`. When
 PATH is a link, the system goes through it: a link that names a
 folder, `..` after a link, a folder whose own path is a link. (lstat
-of PATH alone gives a LINK's identity — grading round 1 of #376.)
+of PATH alone gives a LINK's identity.)
 nil when nothing is there."
   (file-entry-id (concat path "/.")))
 
+;; #387.
 (defun file-ops-same-denoted (id)
-  "The identity ID when it is a string (#387): what file-ops-same-entry-p
+  "The identity ID when it is a string: what file-ops-same-entry-p
 compares PATH/. against. A missing identity (nil) must not be turned
 into a path."
   (if (stringp id) id ""))
 
+;; #376.
 (defun file-ops-protected-by-id-p (path)
-  "Whether PATH is one of the three protected trees BY IDENTITY (#376):
+  "Whether PATH is one of the three protected trees BY IDENTITY:
 the folder it denotes has the kind, device and inode of /, ~ or the
 process working directory. lstat lets the SYSTEM resolve the path, so
 `..` after a link is the parent of the link's target: a/link-home/..
@@ -685,21 +716,22 @@ path as a.) nil for an empty path or one that denotes nothing."
           (file-ops-id-equal id (file-ops-denoted-id "~"))
           (file-ops-id-equal id (file-ops-denoted-id (process-cwd))))))))
 
+;; #361: the three trees and the comparison by file-realpath. #376: the comparison by identity. A review of #361, round 1, finding 1: the guard only.
 (defun file-ops-destructive-p (path)
-  "Refuse the three protected trees (#361): /, $HOME, and the process
-working directory. Two comparisons; either is enough (#376). (1) The
+  "Refuse the three protected trees: /, $HOME, and the process
+working directory. Two comparisons; either is enough. (1) The
 folder the path denotes, by identity (file-ops-protected-by-id-p):
 catches a link followed by `..`, a link that names a protected tree
 itself, and a protected tree whose own path is a link. (2)
-file-realpath, the comparison of #361, kept as it was. GUARD ONLY —
-callers must never pass the resolved form on as the operand (codex r1
-finding 1)."
+file-realpath, the first comparison, kept as it was. GUARD ONLY —
+callers must never pass the resolved form on as the operand."
   (or
     (file-ops-protected-by-id-p path)
     (file-ops-protected-by-realpath-p path)))
 
+;; #361.
 (defun file-ops-protected-by-realpath-p (path)
-  "The comparison of #361: file-realpath of PATH against /, ~ and the
+  "The first comparison: file-realpath of PATH against /, ~ and the
 process working directory."
   (let ((real (file-realpath path)))
     ;; Coach r3: compare the RESOLVED operand against resolved forms —
@@ -731,11 +763,12 @@ file-stat returns. nil when the key is absent."
       (file-ops-plist-get st 'isDirectory)
       nil)))
 
+;; #361. RFC-041, 3.4: every deletion confirms, an empty directory included (a review of it, round 2, finding 2).
 (defun delete-directory (&optional path)
-  "Delete a directory (#361). EVERY deletion confirms first through
-the minibuffer (RFC-041 §3.4 — empty directories included, codex r2
-finding 2): the prompt states what will be removed. Refuses /, $HOME,
-and the process working directory. ~ expands to $HOME. A SYMLINK
+  "Delete a directory. EVERY deletion confirms first through
+the minibuffer, empty directories included: the prompt states what
+will be removed. Refuses /, $HOME, and the process working directory.
+~ expands to $HOME. A SYMLINK
 operand — with or without a trailing slash — removes the LINK itself,
 never its target tree."
   (interactive)
@@ -755,16 +788,17 @@ never its target tree."
 by the user, so it counts from the directory of the current buffer."
   (delete-directory-check (file-ops-typed-path path)))
 
+;; A review of #361: round 2, findings 1 and 2; round 1, finding 3. #374: the rule of the relative path.
 (defun delete-directory-check (path)
   "Guard PATH, then open the confirm stating what will be removed.
 The OPERAND is the user's path with trailing separators stripped
-(codex r2 finding 1 — a slashed symlink operand must not resolve into
+(a slashed symlink operand must not resolve into
 its target); realpath forms feed only the safety guard. Every case
-confirms (r2 finding 2): symlink, empty directory, or tree. A
-non-directory operand reports visibly instead of crashing on read-dir
-(r1 finding 3). A relative PATH counts from the process working folder
-(#374: a path passed by code is not resolved against the buffer's
-directory; the prompt's accept does that)."
+confirms: symlink, empty directory, or tree. A
+non-directory operand reports visibly instead of crashing on read-dir.
+A relative PATH counts from the process working folder (a path passed
+by code is not resolved against the buffer's directory; the prompt's
+accept does that)."
   (let ((p (file-ops-strip-trailing-slashes path)))
     (cond
       ((string= p "")
@@ -792,24 +826,26 @@ directory; the prompt's accept does that)."
                   (number-to-string (length entries)) " entries)? ")))
             (message (concat "delete-directory: cannot read " p))))))))
 
+;; ADR-0168, coach round 10: a free-form input. A review of #361, round 2, finding 2: the confirmed kind. HELP2, the user's decision 7: the question opens with an empty input. #387: file-ops-open-confirm.
 (defun delete-directory-open-confirm (path kind prompt)
-  "Open the literal confirm for PATH of KIND (ADR-0168; coach r10:
-free-form input — only the exact string \"yes\" authorizes; completion
+  "Open the literal confirm for PATH of KIND (free-form
+input — only the exact string \"yes\" authorizes; completion
 must not turn \"y\" into \"yes\"). KIND is what the confirm promises to
 remove — \"symlink\", \"empty\" or \"tree\" — and the removal primitive is
-chosen from the CONFIRMED kind, never re-derived (codex r2 finding 2).
-The question opens with an EMPTY input, as in Emacs yes-or-no-p (HELP2,
-the user's decision 7): Enter on the empty input cancels. What the question
-promises is kept in the private record of this module (#387:
-file-ops-open-confirm)."
+chosen from the CONFIRMED kind, never re-derived.
+The question opens with an EMPTY input, as in Emacs yes-or-no-p:
+Enter on the empty input cancels. What the question
+promises is kept in the private record of this module
+(file-ops-open-confirm)."
   (file-ops-open-confirm
     (concat prompt "Type yes to confirm: ")
     "delete-directory-confirm-accept"
     (hashmap "file-ops-path" path "file-ops-kind" kind)
     nil))
 
+;; #387.
 (defun delete-directory-confirm-accept (answer)
-  "Confirm accept handler (#387): on \"yes\", remove the path and the
+  "Confirm accept handler: on \"yes\", remove the path and the
 kind the QUESTION named — and only when that question is being answered
 (Enter on it: file-ops-take-question). Called by hand, or after its question
 was cancelled or replaced, it refuses and removes nothing."

@@ -193,8 +193,9 @@ one more level."
 
 ;; ── the rows and their text ──────────────────────────────────────────
 
+;; RFC-043, item 11.
 (defun debugger-classify (frame)
-  "user, editor, builtin or unknown (RFC-043, item 11). A function defined in
+  "user, editor, builtin or unknown. A function defined in
 an embedded module or on a core path is an editor frame, one defined under a
 user root is a user frame, a native builtin is a builtin frame, and a function
 with no definition or one defined in a string is an unknown frame. An
@@ -391,7 +392,7 @@ buffer is current and read-only after, with the cursor on the first line."
 
 (major-mode-register "backtrace" '() nil)
 (major-mode-doc "backtrace"
-  "Error report — j/k move, RET opens the location in a second window, TAB shows arguments and locals, q closes")
+  "Error report — j/k move, Enter opens the location in a second window, Tab shows arguments and locals, q closes")
 
 (defun debugger-ensure-keymap (name)
   "The buffer-local keymap of backtrace-mode for the buffer NAME. It is the
@@ -429,18 +430,18 @@ normal-mode bindings of the same keys."
       (debugger-index-of-key key (cdr entries) (+ index 1)))))
 
 (defun backtrace-next ()
-  "Move to the next line of the error report. Bound to j in backtrace-mode."
+  "Move to the next line of the error report (the key j)."
   (interactive)
   (cursor-move (+ (cursor-line) 1) 0))
 
 (defun backtrace-prev ()
-  "Move to the previous line of the error report. Bound to k in backtrace-mode."
+  "Move to the previous line of the error report (the key k)."
   (interactive)
   (cursor-move (- (cursor-line) 1) 0))
 
 (defun backtrace-enter ()
   "Open the location under the cursor in the error report: the failure on the
-first line, the call location of a frame row. Bound to Enter."
+first line, the call location of a frame row (the key Enter)."
   (interactive)
   (let ((owner (debugger-current-owner)))
     (when owner
@@ -462,7 +463,7 @@ first line, the call location of a frame row. Bound to Enter."
 (defun backtrace-toggle ()
   "On a frame row, show its arguments one per line, its local variables of
 the snapshot and one more level of a short value; on a folded row, show the
-editor frames. Tab again folds them. Bound to Tab."
+editor frames. Tab again folds them."
   (interactive)
   (let ((owner (debugger-current-owner)))
     (when owner
@@ -478,8 +479,8 @@ editor frames. Tab again folds them. Bound to Tab."
 
 (defun backtrace-quit ()
   "Close the error report and the source window it opened, and put back the
-buffer and the point its window had. The report and the buffer stay, for
-debugger-last-error. Bound to q."
+buffer and the point its window had (the key q). The report and the buffer
+stay, for debugger-last-error."
   (interactive)
   (let ((owner (debugger-current-owner)))
     (when owner
@@ -501,12 +502,13 @@ debugger-last-error. Bound to q."
 
 ;; ── opening the report ───────────────────────────────────────────────
 
+;; the windows of each frame: RFC-043, section 5.12.
 (defun debugger-open (owner)
   "Show the report buffer of OWNER in the current window, the way *Help* is
 shown (describe-to-help). The buffer and the point of that window are kept
 for q. Windows belong to the workspace today, so the report opens in the
 window that is current when the error is reported: a window of the frame that
-ran the command waits on the per-frame windows of RFC-043 section 5.12."
+ran the command is a thing still to build."
   (let ((name (debugger-buffer-name owner)))
     (debugger-put owner "prev-buffer" (buffer-current))
     (debugger-put owner "prev-line" (cursor-line))
@@ -559,15 +561,17 @@ is edited there; the buffer being edited is not touched."
           (hashmap-get location "line")
           (hashmap-get location "column"))))
 
+;; RFC-043, section 5.8.
 (defun debugger-identity (report)
   "What makes a report the same error as another: the code, the message and
-the failure location (RFC-043 section 5.8)."
+the failure location."
   (list (hashmap-get report "code")
         (hashmap-get report "message")
         (debugger-location-identity (hashmap-get report "failure"))))
 
+;; RFC-043, section 5.8.
 (defun debugger-on-error (report)
-  "The hook of the error report (RFC-043 section 5.8). TypeScript calls it
+  "The hook of the error report. The editor calls it
 with the report of an error T-Lisp did not handle, for the owner that ran the
 command. A new error opens the report buffer. The same error counts on the
 first line while the report is shown, and only sets the status line after q.

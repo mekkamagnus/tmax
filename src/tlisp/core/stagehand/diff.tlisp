@@ -361,8 +361,9 @@ the n-first y/n."
   "The view generation the pending discard was opened against (a
 stale y must not discard ANOTHER view's hunk — valve r3).")
 
+;; #287 (the lesson: n first).
 (defun stagehand-diff-table (input action)
-  "n FIRST (the #287 lesson: a bare Enter must CANCEL)."
+  "n FIRST (a bare Enter must CANCEL)."
   (if (string= action "metadata")
     (hashmap "category" "plain")
     (list
@@ -615,8 +616,9 @@ failure message's first line possible)."
   (let ((l (car (string-split (concat (or s "") "\n") "\n"))))
     (if (and l (> (length l) 0)) l "")))
 
+;; the contract of #289.
 (defun stagehand-diff-refresh-view ()
-  "Re-render in place on the SAME side (the #289 contract; the
+  "Re-render in place on the SAME side (as the first render did; the
 refresh-and-retry hint's action — bound to g). Returns t on
 success, nil when the underlying git diff failed (the sentinel
 then does NOT overwrite 'refresh failed' with 'hunk applied' —

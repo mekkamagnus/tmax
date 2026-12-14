@@ -65,12 +65,12 @@ trade places while focus stays on the same slot."
   (interactive)
   (window-rotate))
 
+;; SPEC-084. SPEC-067: the key is C-w = (not C-x).
 (defun balance-windows ()
   "Equalize window heights and widths across all windows.
 Horizontal splits (top/bottom panes) get equal row heights; vertical
 splits (left/right panes) get equal column widths. No-op when only one
-window exists. SPEC-084. SPEC-067: bound under the C-w window prefix
-(C-w =), not C-x."
+window exists."
   (interactive)
   (window-balance))
 

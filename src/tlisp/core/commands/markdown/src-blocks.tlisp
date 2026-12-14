@@ -50,8 +50,9 @@
     "c" "c"
     "cpp" "cpp"))
 
+;; RFC-037 §2.3.
 (defun markdown-src-mode-for-language (lang)
-  "Major mode name for fence language LANG; fundamental when unmapped (RFC-037 §2.3)."
+  "Major mode name for fence language LANG; fundamental when unmapped."
   (let ((mode (hashmap-get markdown-src-mode-map lang)))
     (if mode mode "fundamental")))
 
@@ -98,8 +99,9 @@
       (string= (substring trimmed 0 3) "```")
       nil)))
 
+;; From the audit of #335: #335 audit.
 (defun markdown-src-fence-len (line)
-  "Length of LINE's backtick run (0 when LINE is not a fence). #335 audit: a ```` outer fence containing ``` inner lines must pair with its OWN length — shorter inner fences are content."
+  "Length of LINE's backtick run (0 when LINE is not a fence). A ```` outer fence containing ``` inner lines must pair with its OWN length — shorter inner fences are content."
   (let ((trimmed (string-trim line)))
     (if (markdown-src-fence-p trimmed)
       (let ((i 0) (n (length trimmed)))
@@ -117,8 +119,11 @@
       ""
       (nth 0 (string-split info " ")))))
 
+;; RFC-037, 2.1: the shape of the hashmap.
+;; RFC-037 §2.1.
 (defun markdown-src-block-at-point ()
-  "The fenced block at point as a hashmap (start end fence-len language content-start content-end), or nil (RFC-037 §2.1)."
+  "Give the fenced block at point as a hashmap (start end fence-len language
+content-start content-end), or nil outside a block."
   (interactive)
   (let ((total (buffer-line-count))
         (cur (cursor-line))
@@ -177,24 +182,30 @@
   "Name of the live *Src-Edit:* buffer.")
 (defvar markdown-src-edit-start 0
   "Opening fence line of the block under edit.")
+;; From the audit of #335: #335 audit.
 (defvar markdown-src-edit-fence-text ""
-  "The opening fence line's exact text at OPEN (#335 audit): commits validate/relocate the block by this identity when the buffer changed.")
+  "The opening fence line's exact text at OPEN: commits validate/relocate the block by this identity when the buffer changed.")
+;; From the audit of #335: #335 audit r5.
 (defvar markdown-src-edit-buffer-lines 0
-  "The target buffer's line count at OPEN (#335 audit r5): ANY insertion or deletion changes it, so for ambiguous twins a preserved count is the precondition for claiming continuity — a shifted twin always arrives with a changed count.")
+  "The target buffer's line count at OPEN: ANY insertion or deletion changes it, so for ambiguous twins a preserved count is the precondition for claiming continuity — a shifted twin always arrives with a changed count.")
+;; From the audit of #335: #335 audit r4.
 (defvar markdown-src-edit-pre-line ""
-  "The line immediately ABOVE the opening fence at OPEN (#335 audit r4): with ambiguous twins, positional continuity alone is spoofable by a deletion that shifts the twin onto the recorded line — the neighborhood must match too.")
+  "The line immediately ABOVE the opening fence at OPEN: with ambiguous twins, positional continuity alone is spoofable by a deletion that shifts the twin onto the recorded line — the neighborhood must match too.")
 (defvar markdown-src-edit-pre-exists nil
   "t when the block had a line above it at open (start > 0).")
+;; From the audit of #335: #335 audit r4.
 (defvar markdown-src-edit-post-line ""
-  "The line immediately BELOW the closing fence at OPEN (#335 audit r4).")
+  "The line immediately BELOW the closing fence at OPEN.")
 (defvar markdown-src-edit-post-exists nil
   "t when the block had a line below it at open (end < line count - 1).")
+;; From the audit of #335: #335 audit r3.
 (defvar markdown-src-edit-ambiguous-at-open nil
-  "t when OTHER byte-identical blocks existed at OPEN (#335 audit r3): identity was never unique, so once positional continuity is lost the commit must ABORT rather than guess among twins.")
+  "t when OTHER byte-identical blocks existed at OPEN: identity was never unique, so once positional continuity is lost the commit must ABORT rather than guess among twins.")
 (defvar markdown-src-edit-abort-reason ""
   "Why the last locate returned nil: "gone" (no candidate) or "ambiguous" (identity not establishable).")
+;; From the audit of #335: #335 audit r2.
 (defvar markdown-src-edit-content-full ""
-  "The ORIGINAL block content at OPEN (#335 audit r2): a relocation candidate's content must EQUAL it — first-line/line-count anchors are spoofable by twin blocks and coincidental edits; full equality is the strongest position-free identity available (fully-identical twins remain indistinguishable in principle and resolve to the nearest candidate).")
+  "The ORIGINAL block content at OPEN: a relocation candidate's content must EQUAL it — first-line/line-count anchors are spoofable by twin blocks and coincidental edits; full equality is the strongest position-free identity available (fully-identical twins remain indistinguishable in principle and resolve to the nearest candidate).")
 (defvar markdown-src-edit-content-start 0)
 (defvar markdown-src-edit-content-end 0)
 (defvar markdown-src-edit-return-mode "normal"
@@ -238,8 +249,9 @@
       t)
     nil))
 
+;; RFC-037.
 (defun markdown-edit-src ()
-  "Open the fenced block at point in a *Src-Edit:<lang>* buffer with the language's major mode (RFC-037)."
+  "Open the fenced block at point in a *Src-Edit:<lang>* buffer with the language's major mode."
   (interactive)
   (let ((block (markdown-src-block-at-point)))
     (if (not block)
@@ -315,8 +327,9 @@
       (set! i (+ i 1)))
     (reverse out)))
 
+;; From the audit of #335: #335 audit r4/r5.
 (defun markdown-edit-src-anchors-match-p (cand-start cand-end)
-  "t when continuity is established for an AMBIGUOUS block (#335 audit r4/r5): the buffer's TOTAL line count is unchanged since open (any insertion or deletion — including every shift that could move a twin onto the recorded line — changes it) AND the neighborhood lines above/below the block are unchanged."
+  "t when continuity is established for an AMBIGUOUS block: the buffer's TOTAL line count is unchanged since open (any insertion or deletion — including every shift that could move a twin onto the recorded line — changes it) AND the neighborhood lines above/below the block are unchanged."
   (let ((count-ok (= (buffer-line-count) markdown-src-edit-buffer-lines))
         (pre-ok (if markdown-src-edit-pre-exists
                   (if (> cand-start 0)
@@ -330,8 +343,9 @@
                    (= cand-end (- (buffer-line-count) 1)))))
     (if count-ok (if pre-ok post-ok nil) nil)))
 
+;; From the audit of #335: #335 audit r3.
 (defun markdown-edit-src-locate ()
-  "Resolve the pending block's identity (#335 audit r3) — NEVER a proximity guess: (1) the candidate AT the recorded start line wins (positional continuity); (2) otherwise the unique candidate, and ONLY when identity was unique at open (no byte-identical twins existed); (3) otherwise nil with the reason in markdown-src-edit-abort-reason (gone | ambiguous) — the commit aborts with recovery."
+  "Resolve the pending block's identity — NEVER a proximity guess: (1) the candidate AT the recorded start line wins (positional continuity); (2) otherwise the unique candidate, and ONLY when identity was unique at open (no byte-identical twins existed); (3) otherwise nil with the reason in markdown-src-edit-abort-reason (gone | ambiguous) — the commit aborts with recovery."
   (let ((cands (markdown-edit-src-candidates))
         (start markdown-src-edit-start))
     (set! markdown-src-edit-abort-reason "")
@@ -375,8 +389,9 @@
                   (if (> (length cands) 0) "ambiguous" "gone")))
           nil)))))
 
+;; From the audit of #335: #335 audit r2/r3.
 (defun markdown-edit-src-content-matches-p (cstart cend)
-  "t when the block content at [CSTART..CEND] EQUALS the recorded open-time content (#335 audit r2/r3). Full equality: a twin block with any differing line is rejected; a pairing that ran past a removed closing fence swallows intervening prose and is rejected; a directly-edited target block is rejected (the edit recovers via *Messages*)."
+  "t when the block content at [CSTART..CEND] EQUALS the recorded open-time content. Full equality: a twin block with any differing line is rejected; a pairing that ran past a removed closing fence swallows intervening prose and is rejected; a directly-edited target block is rejected (the edit recovers via *Messages*)."
   (string= (markdown-edit-src-join-lines cstart cend) markdown-src-edit-content-full))
 
 (defun markdown-edit-src-join-lines (cstart cend)
@@ -387,8 +402,9 @@
       (set! i (+ i 1)))
     (string-join "\n" (reverse lines))))
 
+;; From the audit of #335: RFC-037 §2.4, #335 audit.
 (defun markdown-edit-src-commit ()
-  "Write the edit buffer's text back between the block's fences, kill the edit buffer, and return to the fence line (RFC-037 §2.4). The block is re-located by its recorded fence text first (#335 audit): edits that shifted or removed the block can never write to stale line numbers."
+  "Write the edit buffer's text back between the block's fences, kill the edit buffer, and return to the fence line. The block is re-located by its recorded fence text first: edits that shifted or removed the block can never write to stale line numbers."
   (interactive)
   (if (not markdown-src-edit-target)
     (editor-set-status "no source edit in progress")
@@ -412,7 +428,7 @@
       (set! markdown-src-edit-target nil)
       (set! markdown-src-edit-buffer nil)
       (switch-to-buffer target)
-      ;; Stale-line guard (#335 audit): re-locate the block by fence text.
+      ;; Stale-line guard: re-locate the block by fence text.
       (let ((block (markdown-edit-src-locate)))
         (if (not block)
           (progn
@@ -442,8 +458,9 @@
             (editor-set-mode return-mode)
             (message "src block updated")))))))
 
+;; RFC-037 §2.4.
 (defun markdown-edit-src-abort ()
-  "Discard the source edit; the markdown buffer is untouched (RFC-037 §2.4)."
+  "Discard the source edit; the markdown buffer is untouched."
   (interactive)
   (if (not markdown-src-edit-target)
     (editor-set-status "no source edit in progress")

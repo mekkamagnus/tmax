@@ -43,15 +43,17 @@
         (+ (- selection maximum) 1)
         scroll))))
 
+;; #236.
 (defun minibuffer-exact-selection-index (input matches)
-  "Index of the candidate whose value equals INPUT, else -1 (#236).
+  "Index of the candidate whose value equals INPUT, else -1.
 Bulk-scanned by the minibuffer-exact-index-bulk builtin; identical result to
 the recursive reference below — which stays the semantic spec — but in one TS
 loop instead of one interpreter round-trip per candidate (~6µs each)."
   (minibuffer-exact-index-bulk input matches))
 
+;; #236.
 (defun minibuffer-exact-selection-index-recursive (input matches index)
-  "Reference implementation for minibuffer-exact-selection-index (#236)."
+  "Reference implementation for minibuffer-exact-selection-index."
   (if (null matches)
     -1
     (if (string= input (hashmap-get (car matches) "value"))
@@ -142,17 +144,19 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
 ;; the opening being answered out, once). A prompt opened by hand cannot
 ;; have the number of an opening that went before it.
 
+;; #387.
 (defvar minibuffer-generation 0
-  "How many questions the minibuffer has opened (#387). The opening in
+  "How many questions the minibuffer has opened. The opening in
 progress has this number.")
 
+;; #387.
 (defvar minibuffer-opened nil
-  "The number of the opening whose question is open right now (#387), or
+  "The number of the opening whose question is open right now, or
 nil before the first one.")
 
+;; #387.
 (defvar minibuffer-answered nil
-  "The number of the opening whose answer is being dispatched RIGHT NOW
-(#387). It exists for that one call only: `minibuffer-accept` sets it
+  "The number of the opening whose answer is being dispatched RIGHT NOW. It exists for that one call only: `minibuffer-accept` sets it
 inside an unwind-protect whose cleanup clears it, so it is nil after the
 call on EVERY exit — when the accept function returns, when it signals an
 error, when it throws (a return-from), when it is the editor's quit
@@ -162,16 +166,18 @@ would be lost. The cleanup of unwind-protect runs and the error goes on
 as it is.) A dispatch that failed before a confirm's handler took its
 number leaves nothing a later call can use.")
 
+;; #387.
 (defun minibuffer-opening ()
-  "The number of the opening whose question is open RIGHT NOW (#387), or
+  "The number of the opening whose question is open RIGHT NOW, or
 nil when no question is open."
   (if (minibuffer-state-get)
     minibuffer-opened
     nil))
 
+;; #387.
 (defun minibuffer-take-answer ()
-  "The number of the opening whose answer is being dispatched right now
-(#387), handed out ONCE: nil when no answer is being dispatched. An
+  "The number of the opening whose answer is being dispatched right now,
+handed out ONCE: nil when no answer is being dispatched. An
 accept function that keeps pending work compares it with the number of
 its own opening; a handler called by hand gets nil."
   (let ((number minibuffer-answered))

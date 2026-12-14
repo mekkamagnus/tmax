@@ -20,25 +20,27 @@
     "annotation" ""
     "metadata" details))
 
+;; #249; #148.
 (defun command-detail-interactive-p (details)
   "Return non-nil for commands exposed through the interactive M-x source.
 callable-command-details restricts the table to declared-interactive command
-candidates (#249; the key-bound arm is gone — Emacs parity); this predicate
+candidates (a function is a command when it declared interactive, as in Emacs); this predicate
 is the secondary guard: it requires the exposed \"interactive\" flag
 (defense in depth) and excludes test-infrastructure commands (trt-*,
-should-*) which must never appear in M-x (#148)."
+should-*) which must never appear in M-x."
   (let ((name (hashmap-get details "name")))
     (and (hashmap-get details "interactive")
          (not (or (string-prefix-p "trt-" name)
                   (string-prefix-p "should-" name))))))
 
+;; BUG-78; it took ~280 ms then and ~8 ms after #234 (#238); SPEC-115.
 (defun command-completion-refresh ()
-  "Refresh the M-x candidate snapshot, caching across the session (BUG-78).
+  "Refresh the M-x candidate snapshot, cached across the session.
 The candidate-build (callable-command-details + filter + mapcar) only changes
 when a module loads, so it is cached and recomputed only when
-module-registry-generation bumps. It was ~280ms at BUG-78 time and is ~8ms
-post-#234 (#238 re-profile), so the cache is a cheap win, not a latency fix.
-Sources only M-x command candidates (interactive-only, SPEC-115) and strips
+module-registry-generation bumps. The build takes about 8 ms, so the cache
+is a cheap win, not a fix of a latency.
+Takes the commands only (those that declared interactive) and strips
 test-infrastructure names."
   (let ((gen (module-registry-generation)))
     (if (and command-completion-cache (= gen command-completion-cache-gen))
@@ -85,11 +87,12 @@ test-infrastructure names."
       (editor-set-status "Unbound key: ;"))))
 )
 
+;; #247; the clearing of spacePressed of #125.
 (defun clear-leader-indicator ()
-  "Clear the transient SPC- leader indicator if it is still showing (#247).
+  "Clear the transient SPC- leader indicator if it is still showing.
 editor-handle-space sets status \"SPC-\"; the indicator must die when the
 leader sequence resolves (normal-handler calls this from both lookup
-branches, mirroring the #125 spacePressed clearing) instead of staying in
+branches) instead of staying in
 the status message and resurfacing after an M-x/switch-buffer minibuffer
 closes. Guarded to the bare indicator: a real status message set in the
 meantime (an async command's feedback landing between keystrokes) must win."

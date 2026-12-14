@@ -263,8 +263,9 @@
       (t
        (message "Nothing to do at point")))))
 
+;; SPEC-117: the first version never matched, and dropped the text of the task.
 (defun markdown-toggle-checkbox ()
-  "Toggle checkbox state on current line. SPEC-117: the old version never
+  "Toggle checkbox state on current line. The old version never
 matched (its regex used \\s- where \\s+ was meant) and its
 delete-line+insert flow dropped the task text after the marker. Groupless
 detection + substring surgery now (empirical note: a multi-char class
@@ -330,7 +331,7 @@ If previous line was an empty list item, clears it instead."
                      t)))
                 (t nil)))))))
 (defun markdown-current-subtree-range ()
-  "Return (start end level) for the heading at cursor-line, or nil.
+  "Give (start end level) for the heading at cursor-line, or nil.
 The end includes all child sections."
   (interactive)
   (let ((ranges (find-heading-ranges))

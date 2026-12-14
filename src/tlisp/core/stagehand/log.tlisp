@@ -29,13 +29,14 @@
 ;; is GIT's call — no preflight, no force. q closes (recency).
 
 (major-mode-register "stagehand-log" '() nil)
-(major-mode-doc "stagehand-log" "Stagehand log — n/p commits, RET show, b checkout, c cherry-pick, r revert, g re-run, q close")
+(major-mode-doc "stagehand-log" "Stagehand log — n/p commits, Enter shows, b checkout, c cherry-pick, r revert, g re-run, q close")
 (major-mode-register "stagehand-show" '() nil)
 (major-mode-doc "stagehand-show" "Stagehand show — n/p walk commits, q back to the log")
 
+;; #307 (the guard).
 (defvar stagehand-log-generation 0
   "The active log run's generation (g re-runs bump it; stale filters
-drop their chunks — the #307 guard).")
+drop their chunks).")
 (defvar stagehand-log-pid-gen (hashmap)
   "pid → generation (the fikra-claude-processes pattern).")
 (defvar stagehand-log-shas (list)
@@ -309,8 +310,9 @@ occupies a buffer row, so nav line math must count them all.")
   (buffer-kill (stagehand-log-buffer-name)))
 
 ;; ── the show view ───────────────────────────────────────────────────
+;; #289 (the grammar of the faces).
 (defun stagehand-log-show ()
-  "RET — show the commit at point in *Stagehand-Show*, faced by #289's
+  "Enter — show the commit at point in *Stagehand-Show*, faced by its
 grammar; n/p walk the log's commits; q returns to the log."
   (let* ((sha (stagehand-log-line-is-commit (cursor-line))))
     (if sha
@@ -389,8 +391,9 @@ remotes; no ref → detached at the sha) behind an n-first y/n confirm."
 (defvar stagehand-checkout-sha nil
   "The sha awaiting the checkout y/n answer.")
 
+;; #287 (the lesson: n first).
 (defun stagehand-log-checkout-table (input action)
-  "n FIRST (the #287 lesson: the minibuffer preselects the first
+  "n FIRST (the minibuffer preselects the first
 candidate — a bare Enter must CANCEL, never confirm a mutation)."
   (if (string= action "metadata")
     (hashmap "category" "plain")
@@ -431,9 +434,10 @@ candidate — a bare Enter must CANCEL, never confirm a mutation)."
 (defvar stagehand-pick-pending nil
   "The (op sha) list awaiting the y/n answer (op: cherry-pick|revert).")
 
+;; #287's lesson.
 (defun stagehand-log-pick-op (op)
   "c/r — cherry-pick or revert the commit at point behind an n-first
-y/n confirm (#287's lesson: a bare Enter cancels)."
+y/n confirm (a bare Enter cancels)."
   (let ((sha (stagehand-log-line-is-commit (cursor-line))))
     (if sha
       (progn

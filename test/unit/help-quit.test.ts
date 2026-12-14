@@ -402,7 +402,9 @@ describe("#375: the docstrings say what the functions do", () => {
     const ed = await createStartedEditor("");
     for (const name of ["help-bury", "info-bury", "man-quit"]) {
       const doc = docstring(ed, name);
-      expect(doc, name).toMatch(/[Rr]eturn/);
+      // RFC-054, #447 (R5): the sentence "Returns the buried name." is gone from the three; what the page says of the
+      // earlier buffer is "show the buffer that was shown", so that is what the row reads (the old pattern was met by the sentence of the value)
+      expect(doc.replace(/\s+/g, " "), name).toMatch(/show the buffer that was shown/);
       expect(doc, name).toMatch(/[Bb]ury/);
     }
   });

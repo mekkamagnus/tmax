@@ -345,7 +345,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'browse-url-at-point',
     category: 'browse',
     signature: '(browse-url-at-point) → hashmap',
-    description: 'Detect the URL at the cursor and open it via browse-url. Recognizes bare URLs (https?://...), markdown inline links [text](url), angle-bracket URLs <url>, RFC-NNN/SPEC-NNN docs references, and #NNN GitHub issues. Same-line detection only in MVP. Bound to g X in normal mode.',
+    description: 'Detect the URL at the cursor and open it via browse-url. Recognizes bare URLs (https?://...), markdown inline links [text](url), angle-bracket URLs <url>, RFC-NNN/SPEC-NNN docs references, and #NNN GitHub issues. Same-line detection only in MVP.',
     examples: [
       'Place cursor on a URL, press gX',
       ';; returns whatever browse-url returns (success or structured error)',
@@ -433,7 +433,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'comment-dwim',
     category: 'editing',
     signature: '(comment-dwim)',
-    description: 'Toggle the comment prefix on the current line, or comment/uncomment the active visual region. With a region: comments every selected line, or un-comments them when all are already commented. Bound to M-;.',
+    description: 'Toggle the comment prefix on the current line, or comment/uncomment the active visual region. With a region: comments every selected line, or un-comments them when all are already commented.',
     examples: ['(comment-dwim)'],
     related: ['comment-region', 'uncomment-region'],
     type: 'function'
@@ -461,7 +461,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'eval-expression',
     category: 'eval',
     signature: '(eval-expression)',
-    description: 'Read a T-Lisp form from the minibuffer (prompt "Eval: ") and evaluate it in the live interpreter, echoing the result or error to *Messages* and the status line. Bound to M-:.',
+    description: 'Read a T-Lisp form from the minibuffer (prompt "Eval: ") and evaluate it in the live interpreter, echoing the result or error to *Messages* and the status line.',
     examples: ['(eval-expression)'],
     related: ['eval-last-sexp', 'eval-buffer', 'editor-eval-tlisp'],
     type: 'function'
@@ -470,7 +470,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'eval-last-sexp',
     category: 'eval',
     signature: '(eval-last-sexp)',
-    description: 'Evaluate the balanced T-Lisp sexp immediately before point (current-line backward paren scan) and echo the result. Reports "No sexp before point" when none. Bound to SPC e e.',
+    description: 'Evaluate the balanced T-Lisp sexp immediately before point (current-line backward paren scan) and echo the result. Reports "No sexp before point" when none.',
     examples: ['(eval-last-sexp)'],
     related: ['eval-expression', 'eval-buffer'],
     type: 'function'
@@ -479,7 +479,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'eval-buffer',
     category: 'eval',
     signature: '(eval-buffer)',
-    description: 'Evaluate the entire current buffer as a T-Lisp program; side effects become live. Logs a summary line naming the buffer. Bound to SPC e b.',
+    description: 'Evaluate the entire current buffer as a T-Lisp program; side effects become live. Logs a summary line naming the buffer.',
     examples: ['(eval-buffer)'],
     related: ['eval-expression', 'eval-last-sexp'],
     type: 'function'
@@ -565,7 +565,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'transpose-chars',
     category: 'editing',
     signature: '(transpose-chars)',
-    description: 'Transpose the character at point with the one before it, advancing point. At column 0 (not first line) transposes the last char of the previous line with the first char of the current line (Emacs C-t). Bound to C-t.',
+    description: 'Transpose the character at point with the one before it, advancing point. At column 0 (not first line) transposes the last char of the previous line with the first char of the current line (Emacs C-t).',
     examples: ['(transpose-chars)'],
     related: ['upcase-word', 'downcase-word', 'capitalize-word'],
     type: 'function'
@@ -574,7 +574,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'upcase-word',
     category: 'editing',
     signature: '(upcase-word)',
-    description: 'Uppercase the word at point (or the next word forward when point is not on a word char). Point lands after the transformed word. Bound to M-u.',
+    description: 'Uppercase the word at point (or the next word forward when point is not on a word char). Point lands after the transformed word.',
     examples: ['(upcase-word)'],
     related: ['downcase-word', 'capitalize-word', 'transpose-chars'],
     type: 'function'
@@ -583,7 +583,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'downcase-word',
     category: 'editing',
     signature: '(downcase-word)',
-    description: 'Lowercase the word at point (or the next word forward when point is not on a word char). Point lands after the transformed word. Bound to M-l.',
+    description: 'Lowercase the word at point (or the next word forward when point is not on a word char). Point lands after the transformed word.',
     examples: ['(downcase-word)'],
     related: ['upcase-word', 'capitalize-word', 'transpose-chars'],
     type: 'function'
@@ -592,7 +592,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'capitalize-word',
     category: 'editing',
     signature: '(capitalize-word)',
-    description: 'Capitalize the word at point: uppercase the first letter, lowercase the rest (Emacs M-c). Point lands after the transformed word. Bound to M-c.',
+    description: 'Capitalize the word at point: uppercase the first letter, lowercase the rest (Emacs M-c). Point lands after the transformed word.',
     examples: ['(capitalize-word)'],
     related: ['upcase-word', 'downcase-word', 'transpose-chars'],
     type: 'function'
@@ -602,7 +602,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'occur',
     category: 'search',
     signature: '(occur pattern)',
-    description: 'Build a navigable *Occur* buffer listing every line matching PATTERN (literal substring), with line numbers. Press RET on a match line to jump back to the source buffer.',
+    description: 'Build a navigable *Occur* buffer listing every line matching PATTERN (literal substring), with line numbers. Press Enter on a match line to jump back to the source buffer.',
     examples: ['(occur "TODO")'],
     related: ['occur-jump', 'occur-prompt', 'search-find-all-matches'],
     type: 'function'
@@ -620,7 +620,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'occur-prompt',
     category: 'search',
     signature: '(occur-prompt)',
-    description: 'Prompt for a search pattern via the minibuffer and build the *Occur* listing. Bound to SPC s o.',
+    description: 'Prompt for a search pattern via the minibuffer and build the *Occur* listing.',
     examples: ['(occur-prompt)'],
     related: ['occur', 'occur-jump'],
     type: 'function'
@@ -630,7 +630,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'describe-function',
     category: 'help',
     signature: '(describe-function name)',
-    description: 'Show the signature, docstring, and source of the named T-Lisp function in *Help*. Appends a formatted Documentation block when the documentation DB has a static entry. Bound to SPC h f.',
+    description: 'Show the signature, docstring, and source of the named T-Lisp function in *Help*. Appends a formatted Documentation block when the documentation DB has a static entry.',
     examples: ['(describe-function "buffer-save")'],
     related: ['describe-mode', 'describe-variable', 'describe-key'],
     type: 'function'
@@ -639,7 +639,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'describe-mode',
     category: 'help',
     signature: '(describe-mode &optional mode)',
-    description: 'Show the current buffer major mode, editor minor mode, and active key bindings (with per-key docstrings) in *Help*. Bound to SPC h m.',
+    description: 'Show the current buffer major mode, editor minor mode, and active key bindings (with per-key docstrings) in *Help*.',
     examples: ['(describe-mode)'],
     related: ['describe-function', 'describe-variable', 'describe-key'],
     type: 'function'
@@ -648,7 +648,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'describe-variable',
     category: 'help',
     signature: '(describe-variable name)',
-    description: 'Show the value and documentation of the named T-Lisp variable in *Help*. Reports "NAME is not defined" for unbound names. Bound to SPC h v.',
+    description: 'Show the value and documentation of the named T-Lisp variable in *Help*. Reports "NAME is not defined" for unbound names.',
     examples: ['(describe-variable "kill-ring-max")'],
     related: ['describe-function', 'describe-mode', 'describe-key'],
     type: 'function'
@@ -657,7 +657,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'describe-key',
     category: 'help',
     signature: '(describe-key key &optional mode)',
-    description: 'Show the command, mode, and docstring bound to KEY in *Help*. Bound to SPC h k.',
+    description: 'Show the command, mode, and docstring bound to KEY in *Help*.',
     examples: ['(describe-key "j")'],
     related: ['describe-function', 'describe-mode', 'describe-variable'],
     type: 'function'
@@ -667,7 +667,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'balance-windows',
     category: 'window',
     signature: '(balance-windows)',
-    description: 'Equalize window heights (horizontal splits) or widths (vertical splits) across the window list. No-op when only one window exists. Bound to C-w =.',
+    description: 'Equalize window heights (horizontal splits) or widths (vertical splits) across the window list. No-op when only one window exists.',
     examples: ['(balance-windows)'],
     related: ['split-window', 'window-resize-height', 'window-resize-width'],
     type: 'function'
@@ -802,7 +802,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'yank-pop',
     category: 'editing',
     signature: '(yank-pop)',
-    description: 'Replace the text pasted last with the next entry of the kill ring; each call takes the next entry, around the ring. Answers the text pasted, or an empty string when nothing was pasted. Refuses a read-only buffer. Takes no argument.',
+    description: 'Replace the text pasted last with the next entry of the kill ring; each call takes the next entry, around the ring. Refuses a read-only buffer. Takes no argument.',
     examples: [
       '(yank-pop)'
     ],

@@ -7,7 +7,8 @@
 
 (defvar *active-terminal* nil
   "ID of the currently active terminal (nil when in editor mode).
-Set by shell-start; cleared by shell-exit. Read by terminal-handler.ts.")
+Set by shell-start; cleared by shell-exit. The handler of the keys of the
+editor reads it to route them to the PTY.")
 
 (defun shell-start ()
   "Start a terminal (M-x shell). Creates a PTY, enters terminal mode.
@@ -26,10 +27,11 @@ Keys go to the PTY. Press C-\\ to return to the editor."
     (message "")
     nil)
 
+;; #201 (boundp was not a builtin then).
 (defun shell-active-terminal-id ()
-  "The active terminal id (nil when not in terminal mode) — TS-side hook for
-the render/resize wiring (#201). shell.tlisp owns the defvar; boundp was not
-a builtin at #201, so TS calls this instead of reading the variable."
+  "The active terminal id (nil when not in terminal mode), for the code that
+renders and resizes the terminal. The variable lives in the module of the
+shell, and the editor calls this function instead of reading it."
   *active-terminal*)
 
 (defun shell-mode-active-p ()

@@ -3,9 +3,10 @@
 
 ;; edit-commands.tlisp -- Single-key Vim edit commands composed in T-Lisp
 
+;; #452.
 (defun vim-take-char (count)
-  "Delete COUNT characters at point into the unnamed register (#452: without
-the bookends of the undo; vim-delete-char and vim-change-char own them)."
+  "Delete COUNT characters at point into the unnamed register, without
+the bookends of the undo (vim-delete-char and vim-change-char own them)."
   (progn
     (let ((deleted (buffer-delete count)))
       (progn
@@ -23,8 +24,9 @@ the bookends of the undo; vim-delete-char and vim-change-char own them)."
     (vim-record-change "x" count)
     t))
 
+;; #452.
 (defun vim-change-char (count)
-  "Vim cl: delete COUNT characters and enter insert mode. #452: the edit is
+  "Vim cl: delete COUNT characters and enter insert mode. The edit is
 begun here and closed when the insert mode is left: the change and what is
 typed after it are one edit, as in Vim."
   (progn
@@ -43,8 +45,9 @@ typed after it are one edit, as in Vim."
     (vim-record-change "D" 1)
     t))
 
+;; #452.
 (defun vim-change-to-line-end ()
-  "Vim C: delete to end of current line and enter insert mode. #452: the edit
+  "Vim C: delete to end of current line and enter insert mode. The edit
 is begun here and closed when the insert mode is left: the change and what is
 typed after it are one edit, as in Vim."
   (progn
@@ -59,6 +62,7 @@ typed after it are one edit, as in Vim."
     (yank-to-line-end)
     t))
 
+;; SPEC-044, phase 2.4.
 (defun vim-paste-after (count)
   "Vim p: paste after cursor COUNT times. If a register prefix is active
 (the user typed \"x before p), temporarily swap the unnamed register with
@@ -66,7 +70,7 @@ the named register's contents so the paste reads from the right place,
 then restore. vim-consume-pending-register clears the stash; it lives in
 operators.tlisp because vim-pending-register is module-scoped there.
 
-SPEC-044 Phase 2.4: for + or * registers, pull from the OS clipboard
+For + or * registers, pull from the OS clipboard
 (clipboard-get primitive) instead of the in-memory register."
   (progn
     (undo-begin)
@@ -92,8 +96,9 @@ SPEC-044 Phase 2.4: for + or * registers, pull from the OS clipboard
     (vim-record-change "p" count)
     t))
 
+;; #231.
 (defun vim-flash-pasted (text count)
-  "Flash the pasted extent from the cursor (#231): COUNT copies of TEXT's
+  "Flash the pasted extent from the cursor: COUNT copies of TEXT's
 first line (count-prefixed paste 3p inserts 3 copies). Cursor sits on the
 first pasted character after paste-after/paste-before."
   (let ((width (* (length (nth 0 (string-split text "\n"))) count)))
@@ -148,8 +153,9 @@ register-prefix swap-and-restore logic."
                 (vim-record-change "J" 1)
                 t))))))))
 
+;; #452.
 (defun visual-change ()
-  "Delete visual selection and enter insert mode. #452: the edit is begun
+  "Delete visual selection and enter insert mode. The edit is begun
 here and closed when the insert mode is left: the change and what is typed
 after it are one edit, as in Vim."
   (progn
@@ -158,8 +164,9 @@ after it are one edit, as in Vim."
     (editor-set-mode "insert")
     t))
 
+;; #230.
 (defun vim-visual-paste-block (top left source)
-  "Re-insert SOURCE as a block at TOP/LEFT, one segment per line (#230).
+  "Re-insert SOURCE as a block at TOP/LEFT, one segment per line.
 Short lines pad with spaces to the block column; segments past the buffer
 end append as new lines (inserted at the END of the last line so no
 out-of-bounds position ever aborts the paste mid-way). Leaves the cursor
@@ -183,8 +190,9 @@ position moves the cursor on every insert)."
                 (concat "\n" (make-string left 32) (nth i segs))))))
       (set! i (+ i 1)))))
 
+;; #230.
 (defun vim-visual-paste ()
-  "Vim visual p/P (#230): replace the visual selection with the unnamed
+  "Vim visual p/P: replace the visual selection with the unnamed
 register (or a pending \"x register prefix; +/* read the OS clipboard).
 Vim swap — visual-delete leaves the replaced selection in the unnamed
 register. Exits to normal mode; cursor on the last pasted character
@@ -266,9 +274,10 @@ block's top-left (blockwise). P === p in visual mode."
     (visual-swap-endpoints)
     t))
 
+;; #231, #232.
 (defun vim-visual-yank-flash ()
-  "Visual y with goggles flash (#231): flash what was copied. The selection
-end is INCLUSIVE (#232) — flash it exactly."
+  "Visual y with goggles flash: flash what was copied. The selection
+end is INCLUSIVE — flash it exactly."
   (let ((sel (visual-get-selection)))
     (visual-yank)
     (if sel
@@ -276,8 +285,9 @@ end is INCLUSIVE (#232) — flash it exactly."
         (flash-region (nth 0 sel) (nth 1 sel) (nth 2 sel) (nth 3 sel)))
     t))
 
+;; #231, #452.
 (defun vim-visual-delete-flash ()
-  "Visual delete with goggles flash (#231): flash the cut site. #452: the
+  "Visual delete with goggles flash: flash the cut site. The
 delete is one edit of the history of the undo."
   (let ((sel (visual-get-selection)))
     (undo-begin)

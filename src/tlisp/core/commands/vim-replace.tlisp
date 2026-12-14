@@ -33,8 +33,9 @@ vim-replace-apply via the handler's pending-state route."
     t))
 
 ;; Exported for the replay of r (repeat.tlisp calls it by name).
+;; #381.
 (defun vim-replace-count-chars (line from to)
-  "How many characters (#381: whole units) stand from column FROM up to
+  "How many characters (whole units) stand from column FROM up to
 column TO of LINE."
   (let ((n 0))
     (let ((col from))
@@ -46,7 +47,7 @@ column TO of LINE."
 (defun vim-replace-apply (key)
   "Apply r{char}: replace COUNT characters at cursor with KEY. Cursor lands on
 the last replaced char. Cancel on Escape/C-g. Clamp COUNT to the remaining
-characters on the line. r<Enter> splits the line (vim semantics)."
+characters on the line. r then Enter splits the line (vim semantics)."
   (let ((requested-count vim-replace-char-count))
     (vim-replace-reset)
     (if (or (string= key "Escape") (string= key "C-g"))
@@ -99,9 +100,10 @@ char is one replacement, the bookend closes on Escape."
     (editor-set-mode "replace")
     t))
 
+;; #381.
 (defun vim-replace-mode-insert-char (ch)
   "Handle one printable char in R mode. Overwrite the WHOLE character at the
-cursor (#381) and advance past it; at EOL it appends. A key that completes
+cursor and advance past it; at EOL it appends. A key that completes
 the character before the cursor — a combining mark, a joiner, an emoji
 modifier, the second flag of a pair — is added to it and overwrites nothing."
   (let ((line (cursor-line)))

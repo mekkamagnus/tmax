@@ -22,7 +22,7 @@
   "Transpose the character at point with the one before it, advancing point.
 At the start of a line (and not on the first line) transposes the last
 character of the previous line with the first character of the current line
-(Emacs C-t behavior). No-op on a buffer too short to transpose. Bound to C-t."
+(Emacs C-t behavior). No-op on a buffer too short to transpose."
   (interactive)
   (ts-transpose-chars))
 
@@ -30,21 +30,21 @@ character of the previous line with the first character of the current line
   "Capitalize the word at point: uppercase the first letter, lowercase the rest.
 If point is not on a word character, operates on the next word forward
 (Emacs M-c semantics). Point lands after the transformed word so repeated
-M-c calls walk forward word by word. Bound to M-c."
+M-c calls walk forward word by word."
   (interactive)
   (ts-capitalize-word))
 
 (defun upcase-word ()
   "Uppercase the word at point.
 If point is not on a word character, operates on the next word forward
-(Emacs M-u semantics). Point lands after the transformed word. Bound to M-u."
+(Emacs M-u semantics). Point lands after the transformed word."
   (interactive)
   (ts-upcase-word))
 
 (defun downcase-word ()
   "Lowercase the word at point.
 If point is not on a word character, operates on the next word forward
-(Emacs M-l semantics). Point lands after the transformed word. Bound to M-l."
+(Emacs M-l semantics). Point lands after the transformed word."
   (interactive)
   (ts-downcase-word))
 

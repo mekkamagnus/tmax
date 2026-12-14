@@ -5,9 +5,10 @@
 
 ;; find-file.tlisp — find-file command composed from primitives
 
+;; #374.
 (defun find-file (&optional path)
   "Open a file into a buffer. Prompts via minibuffer when called without a
-path; the prompt starts in the directory of the current buffer (#374)."
+path; the prompt starts in the directory of the current buffer."
   (interactive)
   (if path
     (find-file-open path)
@@ -20,15 +21,17 @@ path; the prompt starts in the directory of the current buffer (#374)."
       "find-file-history"
       "find-file-accept")))
 
+;; #374.
 (defun find-file-accept (path)
   "Minibuffer accept handler: open the chosen PATH. It was typed by the
 user, so a relative path is made absolute against the directory of the
-current buffer first (#374): the buffer name and :w are unambiguous."
+current buffer first: the buffer name and :w are unambiguous."
   (find-file-open (funcall "file-expand-path" path (funcall "buffer-default-directory"))))
 
+;; #374, the user's decision on F9.
 (defun find-file-open (path)
-  "Open PATH into a buffer, as PATH is given (#374, the user's decision
-on F9: only what the user types is resolved against the directory of the
+  "Open PATH into a buffer, as PATH is given: only what the user types
+is resolved against the directory of the
 current buffer — the prompts' accepts do that). A relative PATH passed
 by code counts from the process working folder, as it always did."
   (let ((content (read-file-content path)))
@@ -73,10 +76,11 @@ reversible: (buffer-set-read-only nil) re-enables editing."
       "find-file-read-only-accept"))
   (buffer-set-read-only t))
 
+;; #374.
 (defun find-file-read-only-accept (path)
   "Minibuffer accept handler for find-file-read-only: open PATH
 read-only. It was typed by the user, so a relative path is made absolute
-against the directory of the current buffer first (#374)."
+against the directory of the current buffer first."
   (find-file-open (funcall "file-expand-path" path (funcall "buffer-default-directory")))
   (buffer-set-read-only t))
 
@@ -102,14 +106,16 @@ buffers or change the current buffer's filename."
       "find-file-history"
       "insert-file-accept")))
 
+;; #374.
 (defun insert-file-accept (path)
   "Minibuffer accept handler: insert PATH. It was typed by the user, so a
 relative path is made absolute against the directory of the current
-buffer first (#374)."
+buffer first."
   (insert-file-do (funcall "file-expand-path" path (funcall "buffer-default-directory"))))
 
+;; #374.
 (defun insert-file-do (path)
-  "Read PATH — as it is given (#374: a path passed by code counts from the
+  "Read PATH — as it is given (a path passed by code counts from the
 process working folder) — and insert its contents at point in the
 current buffer. Messages 'no such file' when PATH is missing or not
 valid UTF-8 and leaves the buffer unchanged."

@@ -53,7 +53,7 @@
     (reload-module-of-file)))
 
 (defun reload-module-of-file ()
-  "Load the module of the file of this buffer again into the running editor, from the file as it is saved. Bound to SPC l r, in a buffer whose major mode is lisp. A buffer of another mode, a buffer without a file and a buffer with changes that are not saved are refused, and the status line says why. A failure of the file is written to *Messages* with its place."
+  "Load the module of the file of this buffer again into the running editor, from the file as it is saved, in a buffer whose major mode is lisp. A buffer of another mode, a buffer without a file and a buffer with changes that are not saved are refused, and the status line says why. A failure of the file is written to *Messages* with its place."
   (interactive)
   (cond ((not (string= (major-mode-get) "lisp")) (editor-set-status reload--not-lisp))
         ((not (reload--file)) (editor-set-status reload--no-file))

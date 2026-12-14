@@ -12,18 +12,21 @@
 (defvar tab-width 4
   "Number of columns per tab stop (vim tabstop).")
 
+;; #144.
 (defun set-expand-tabs (flag)
-  "Enable/disable expandtab (#144). Non-nil FLAG makes Tab insert spaces."
+  "Enable/disable expandtab. Non-nil FLAG makes Tab insert spaces."
   (interactive)
   (setq expand-tabs flag))
 
+;; #144.
 (defun set-tab-width (n)
-  "Set the tab stop width in columns (#144, vim tabstop)."
+  "Set the tab stop width in columns (the vim tabstop)."
   (interactive)
   (setq tab-width n))
 
+;; #149.
 (defun electric-pair--close-for (key)
-  "Return the matching close delimiter for an open KEY, else nil (#149)."
+  "Return the matching close delimiter for an open KEY, else nil."
   (cond
     ((string= key "(") ")")
     ((string= key "[") "]")
@@ -32,8 +35,9 @@
     ((string= key "'") "'")
     (t nil)))
 
+;; #149.
 (defun insert-char (key)
-  "Insert KEY at point, honoring overwrite-mode and electric-pair-mode (#149).
+  "Insert KEY at point, honoring overwrite-mode and electric-pair-mode.
 Defaults to a plain buffer-insert when both modes are off (the common case), so
 default insert behavior is unchanged. overwrite-mode replaces the next char
 when the cursor is before EOL; electric-pair-mode inserts the matching close
@@ -84,8 +88,9 @@ delimiter and leaves the cursor between."
     (buffer-insert "\n")
     t))
 
+;; #144 (expand-tabs), #153 (indent-tabs-mode).
 (defun insert-tab ()
-  "Insert a tab at point (#144 expand-tabs, #153 indent-tabs-mode).
+  "Insert a tab at point.
 indent-tabs-mode (per-buffer, minor-mode) takes precedence when active → literal
 \\t; otherwise the global expand-tabs behavior (spaces when non-nil). Default
 (indent-tabs off, expand-tabs nil) is unchanged."
@@ -117,9 +122,10 @@ indent-tabs-mode (per-buffer, minor-mode) takes precedence when active → liter
             t))
         (t t)))))
 
+;; #381.
 (defun insert-append ()
   "Vim a: enter insert mode after the cursor — after the WHOLE character
-there (#381: an emoji is several UTF-16 code units)."
+there (an emoji is several UTF-16 code units)."
   (progn
     (cursor-move (cursor-line) (column-after-chars (buffer-line (cursor-line)) (cursor-column) 1))
     (editor-set-mode "insert")
@@ -139,9 +145,10 @@ there (#381: an emoji is several UTF-16 code units)."
     (editor-set-mode "insert")
     t))
 
+;; #452.
 (defun open-line-below ()
-  "Vim o: open a blank line below current line and enter insert mode. #452:
-the edit is begun here and closed when the insert mode is left: the line and
+  "Vim o: open a blank line below current line and enter insert mode. The edit
+is begun here and closed when the insert mode is left: the line and
 what is typed on it are one edit, as in Vim."
   (let ((line (cursor-line)))
     (progn
@@ -151,9 +158,10 @@ what is typed on it are one edit, as in Vim."
       (editor-set-mode "insert")
       t)))
 
+;; #452.
 (defun open-line-above ()
-  "Vim O: open a blank line above current line and enter insert mode. #452:
-the edit is begun here and closed when the insert mode is left: the line and
+  "Vim O: open a blank line above current line and enter insert mode. The edit
+is begun here and closed when the insert mode is left: the line and
 what is typed on it are one edit, as in Vim."
   (let ((line (cursor-line)))
     (progn
@@ -165,8 +173,9 @@ what is typed on it are one edit, as in Vim."
       t)))
 )
 
+;; #143.
 (defun insert-delete-to-bol ()
-  "Delete from cursor to beginning of line (vim insert C-u, #143)."
+  "Delete from cursor to beginning of line (vim insert C-u)."
   (let ((col (cursor-column)))
     (if (> col 0)
       (buffer-delete-range (cursor-line) 0 (cursor-line) col))))
