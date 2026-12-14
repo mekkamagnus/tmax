@@ -7,9 +7,9 @@
  * "From module: M" that said it a second time is gone (2026-12-14). A page whose signature does not say the module
  * (a function the table of the documentation describes and no module holds) keeps its line.
  *
- * OPEN, named below: the docstring once. The definition the page shows under the title Source is the whole defining
- * form as it was written (SPEC-426), and so it carries its copy of the docstring. To leave that copy out is to change
- * what SPEC-426 guarantees and the tests that hold it; the choice is for the user.
+ * DECIDED on 2026-12-15 (the user: "All nine (a)"; O-4 of SPEC-RFC054-run-repair.md): the definition the page shows
+ * under the title Source is the whole defining form as it was written (SPEC-426), and so it carries its copy of the
+ * docstring. M10 is met for the module; the copy in the definition is by that decision, and the row below pins it.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -57,7 +57,7 @@ describe("RFC-054, M10: a repeat on the page of a function", () => {
     } finally { fixture.dispose(); }
   });
 
-  test("M10 the docstring is under the title once, whole; and OPEN: its copy is in the definition the page shows (the choice of SPEC-426)", async () => {
+  test("M10 the docstring is under the title once, whole; and DECIDED on 2026-12-15 (O-4): its copy is in the definition the page shows (SPEC-426)", async () => {
     const fixture: EditorFixture = await createEditorFixture({ initialContent: "" });
     const ed = fixture.editor;
     try {
@@ -69,7 +69,7 @@ describe("RFC-054, M10: a repeat on the page of a function", () => {
       // under the title: once, whole
       expect(page.startsWith(`Function: ${name}\n\n`)).toBe(true);
       expect({ underTheTitle: page.slice(page.indexOf(firstLine), page.indexOf(firstLine) + docstring.length) === docstring, whole: page.includes(docstring) }).toEqual({ underTheTitle: true, whole: true });
-      // OPEN (M10): the definition under the title Source is the whole defining form as it was written (SPEC-426), with
+      // DECIDED on 2026-12-15 (O-4): the definition under the title Source is the whole defining form as it was written (SPEC-426), with
       // the copy of its docstring: the first line of the docstring is on the page twice
       expect(count(page, firstLine)).toBe(2);
     } finally { fixture.dispose(); }
