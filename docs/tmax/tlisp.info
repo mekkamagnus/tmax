@@ -2488,7 +2488,8 @@ binds them, and no standalone does.
      can find the same text before the group that captured it: in the
      example of ‘"(aa)xa(a)"’ below the second group begins at 4 and the
      name gives 3.  A search that fails gives the beginning of the whole
-     match minus one: the last two examples.
+     match minus one: so for the second group of ‘"((a))"’ on ‘"a"’
+     below.
 
      No argument is the error ‘match-beginning requires 1 argument: n’;
      an argument that is not a number gives ‘match-beginning n must be a
@@ -2815,9 +2816,12 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
      nothing is there.  A path that begins with ‘~’ names the home
      folder.
 
-     ‘..’ is read before a link is followed: ‘here/link/../a.txt’ names
-     the file beside the link.  The system itself, and
-     ‘file-canonical-path’, read the link first and name another file.
+     In an ordinary call, ‘..’ is read before a link is followed:
+     ‘here/link/../a.txt’ names the file beside the link.  The system
+     itself, and ‘file-canonical-path’, read the link first and name
+     another file.  Under ‘async-let’ this name and
+     ‘file-canonical-path’ make the same call of the system, which reads
+     the link first: the two names are one there.
 
      A count of arguments other than one is the error ‘file-realpath
      requires exactly 1 argument’; an argument that is not a string
@@ -2828,8 +2832,11 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (write-file-content "x.txt" "x")
           (string-suffix-p "/x.txt" (file-realpath "x.txt"))  ; => t
           (string= (file-realpath "x.txt") (file-realpath "./x.txt"))  ; => t
+          (string-suffix-p "/x.txt" (file-realpath "no-such/../x.txt"))  ; => t
+          (async-let () (file-realpath "no-such/../x.txt"))  ; => ""
           (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
           (string-suffix-p "here/a.txt" (file-realpath "here/link/../a.txt"))  ; => t
+          (string-suffix-p "there/a.txt" (async-let () (file-realpath "here/link/../a.txt")))  ; => t
           (file-realpath)                  ; => error "file-realpath requires exactly 1 argument"
           (file-realpath 5)                ; => error "file-realpath requires a string for argument at position 1"
           (file-realpath "x.txt" "y")      ; => error "file-realpath requires exactly 1 argument"
@@ -2840,10 +2847,12 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
      string when nothing is there.  A path that begins with ‘~’ names
      the home folder.
 
-     ‘file-realpath’ reads ‘..’ first, so the two names disagree on a
-     path that goes up from a link: with ‘here/link’ a link to
-     ‘../there/nested’, ‘here/link/../a.txt’ is ‘there/a.txt’ for this
-     name, and ‘here/a.txt’ for ‘file-realpath’.
+     In an ordinary call ‘file-realpath’ reads ‘..’ first, so the two
+     names disagree on a path that goes up from a link: with ‘here/link’
+     a link to ‘../there/nested’, ‘here/link/../a.txt’ is ‘there/a.txt’
+     for this name, and ‘here/a.txt’ for ‘file-realpath’.  Under
+     ‘async-let’ the two names are one: both make the call of the system
+     that reads the link first.
 
      A count of arguments other than one is the error
      ‘file-canonical-path requires exactly 1 argument’; an argument that
@@ -2998,16 +3007,17 @@ below say which of the two a name gives or takes.
 
  -- Function: json-encode value
      Give VALUE as text in JSON. ‘nil’ gives ‘null’, the Boolean true
-     (‘t’) gives ‘true’ and the Boolean false gives ‘false’; a number
-     and a string give themselves.  A symbol gives its name, except that
-     a symbol whose name is ‘t’ or ‘nil’ gives ‘true’ or ‘false’.  A
-     hashmap gives an object, with a member for each entry.  A list
-     gives an array, unless it is not empty and each of its elements is
-     a pair whose first element is a string: then it gives an object, in
-     which two pairs with the same key keep the last.  Both build an
-     ordinary object of JavaScript: the key ‘"__proto__"’ does not
-     become a member of the result.  A value of another kind, a function
-     for one, gives ‘null’.
+     (‘t’) gives ‘true’ and the Boolean false gives ‘false’; a finite
+     number and a string give themselves, and a number that is not
+     finite gives ‘null’.  A symbol gives its name, except that a symbol
+     whose name is ‘t’ or ‘nil’ gives ‘true’ or ‘false’.  A hashmap
+     gives an object, with a member for each entry.  A list gives an
+     array, unless it is not empty and each of its elements is a pair
+     whose first element is a string: then it gives an object, in which
+     two pairs with the same key keep the last.  Both build an ordinary
+     object of JavaScript: the key ‘"__proto__"’ does not become a
+     member of the result.  A value of another kind, a function for one,
+     gives ‘null’.
 
      A count of arguments other than one is the error ‘json-encode
      requires 1 argument’.  A failure to convert the value gives
@@ -3016,6 +3026,7 @@ below say which of the two a name gives or takes.
           (let ((value 1.5)) (json-encode value))  ; => "1.5"
           (json-encode t)                  ; => "true"
           (json-encode (json-read-from-string "false"))  ; => "false"
+          (json-encode (json-read-from-string "1e400"))  ; => "null"
           (json-encode "é")  ; => ""é""
           (json-encode '(1 2 3))           ; => "[1,2,3]"
           (json-encode '())                ; => "[]"
@@ -3032,15 +3043,16 @@ below say which of the two a name gives or takes.
 
  -- Function: json-read-from-string string
      Read STRING as JSON and give its value: ‘null’ gives ‘nil’, ‘true’
-     and ‘false’ give the two Booleans, a number and a string give
-     themselves, and an array gives a list.  An object gives a list of
-     its pairs ‘("key" value)’: one pair for each key left after
-     parsing.  A repeated key keeps its last value.  A key that is an
-     array index in JavaScript (‘"2"’, ‘"10"’) comes first, in
-     increasing order; the other keys follow in the order of their first
-     appearance.  An object with no member gives the empty list, which
-     ‘json-encode’ writes as an array.  Arguments after the first are
-     not read.
+     and ‘false’ give the two Booleans, a JSON number gives the number
+     the engine reads (an exponent large enough gives infinity, as for
+     ‘"1e400"’), a string gives itself, and an array gives a list.  An
+     object gives a list of its pairs ‘("key" value)’: one pair for each
+     key left after parsing.  A repeated key keeps its last value.  A
+     key that is an array index in JavaScript (‘"2"’, ‘"10"’) comes
+     first, in increasing order; the other keys follow in the order of
+     their first appearance.  An object with no member gives the empty
+     list, which ‘json-encode’ writes as an array.  Arguments after the
+     first are not read.
 
      Text that is not JSON gives ‘nil’ as well: the name does not tell a
      value it could not read from the value ‘null’.
@@ -3055,6 +3067,7 @@ below say which of the two a name gives or takes.
           (json-encode (json-read-from-string "false"))  ; => "false"
           (echo (json-read-from-string "false"))  ; => "false"
           (json-read-from-string "1.5")   ; => 1.5
+          (json-read-from-string "1e400")  ; => Infinity
           (json-read-from-string "{\"a\":1}")  ; => (("a" 1))
           (json-read-from-string "{\"b\":1,\"a\":2}")  ; => (("b" 1) ("a" 2))
           (json-read-from-string "{\"10\":1,\"2\":2,\"a\":3}")  ; => (("2" 2) ("10" 1) ("a" 3))
@@ -3223,7 +3236,7 @@ process with pid N’ for it, where N is the number.
      and each end at the level ‘info’, or ‘error’ for an exit code other
      than 0.  The entry of a start has no output.  The entry of an end
      carries the last of the output and of the error output received by
-     then (none when a filter took the text).  The buffer ‘*Async
+     then, whether a filter took the text or not.  The buffer ‘*Async
      Output*’ is the rendering of the view ‘process’ of the log, made
      again when one of its entries is written: an entry is followed by
      its output when that has something other than whitespace.  An entry
@@ -3332,6 +3345,9 @@ process with pid N’ for it, where N is the number.
      Send a request to URL and give its number at once: the editor goes
      on while the answer comes.  The number is 1 for the first request
      of the editor, 2 for the second, and so on; ‘http-cancel’ takes it.
+     The editor holds the number until the call of ‘fikra-http-complete’
+     has returned: a request whose completion is running is still in
+     flight.
 
      ‘:method’
           A string, ‘"GET"’ when not given.  A value of another kind is
@@ -3394,13 +3410,17 @@ process with pid N’ for it, where N is the number.
 
  -- Function: http-cancel request-id
      Give up waiting for the answer of the request number REQUEST-ID.
-     Give ‘t’ when a request of that number is in flight: it is stopped,
-     and its completion gets the status 0.  A second call before the
-     request has ended gives ‘t’ again.  Give ‘nil’ when no request of
-     that number is in flight: none was made, or it has ended.  A number
-     is taken as given; another value is converted by
-     ‘Number(String(value))’ of JavaScript: ‘"7"’ is read as 7, and
-     ‘"1.0"’ as 1.  Arguments after the first are not read.
+     Give ‘t’ when the editor still holds a request of that number, and
+     ask for it to be stopped: a request that fails because it was
+     stopped gives its completion the status 0.  A second call before
+     the request has ended gives ‘t’ again.  The number is held through
+     the call of the completion: a cancellation made from that call
+     gives ‘t’, though the completion has its status already.  Give
+     ‘nil’ when the editor holds no request of that number: none was
+     made, or its completion has returned.  A number is taken as given;
+     another value is converted by ‘Number(String(value))’ of
+     JavaScript: ‘"7"’ is read as 7, and ‘"1.0"’ as 1.  Arguments after
+     the first are not read.
 
      No argument is the error ‘http-cancel requires 1 argument:
      request-id’; a number that is not a whole number gives ‘request-id
@@ -3421,6 +3441,15 @@ process with pid N’ for it, where N is the number.
           ;; when the request has ended:
           my-status                       ; => 0
           (http-cancel 1)                 ; => nil
+          ;; the number is held through the call of the completion: a cancellation
+          ;; made from there gives t, and the completion keeps its status
+          (defvar my-seen nil)
+          (defvar fikra-http-complete (lambda (id status text) (set! my-status status) (set! my-seen (http-cancel id))))
+          (http-cancel 1)                 ; => nil
+          (http-request "http://127.0.0.1:PORT/x")
+          ;; when the answer has come:
+          my-status                       ; => 200
+          my-seen                         ; => t
 
 
 File: tlisp.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
@@ -4191,9 +4220,11 @@ more entries than the limit are written, the oldest are dropped.
    ‘log-query’ reads the entries kept now.  A buffer of the log holds
 the text of its last rendering: a write does not render every buffer
 again, and a buffer can still show an entry that was dropped.  Each
-buffer is rendered again when an entry of its view is written.
-‘clear-messages’ empties the log and replaces the text of ‘*Messages*’
-alone.
+buffer is rendered again when an entry of its view is written, and when
+a message or a program is logged that the log does not keep: that
+rendering has no new line, and with no entries to show it is empty.
+Setting the greatest number does not render a buffer.  ‘clear-messages’
+empties the log and replaces the text of ‘*Messages*’ alone.
 
  -- Function: message args...
      Display ARGS in status line and log to ‘*Messages*’ buffer.
@@ -4232,10 +4263,10 @@ alone.
      (‘info’ or ‘:info’) or as a string; a value of another kind is read
      as ‘info’.  The colon is removed from a symbol alone: the string
      ‘":info"’ is not a level.  A message whose level is below the least
-     level of the log (‘message-log-level’) is not written, though it is
-     given back, and shown when its level is not ‘debug’.  Each message
-     kept is a line, ‘[time] [level] text’, of the next rendering of the
-     buffer ‘*Messages*’, as long as the log keeps it
+     level of the log (‘message-log-level’) is not retained, though it
+     is given back, and shown when its level is not ‘debug’.  Each
+     message kept is a line, ‘[time] [level] text’, of the next
+     rendering of the buffer ‘*Messages*’, as long as the log keeps it
      (‘message-log-max’).
 
      Fewer than two arguments is the error ‘log-message requires LEVEL
@@ -4287,11 +4318,13 @@ alone.
      the number given back is N, and the limit read afterwards with
      ‘message-log-max’ can be another, as the examples show.  A
      fractional number is kept as it is, and more entries than its whole
-     part can be kept.  Zero and a negative number keep no entry: from
-     then no entry is retained, and the buffers of the log keep the text
-     of their last rendering.  A value that is not a number is read as
-     0.  Arguments after the first are not read.  The entries are read
-     with ‘log-query’ and the buffer with ‘messages-buffer’.
+     part can be kept.  Zero and a negative number leave the log with no
+     entry and the limit 0: from then no entry is retained.  The call
+     itself leaves the text of the buffers of the log as it was; the
+     next message or program logged renders them again, with nothing to
+     show.  A value that is not a number is read as 0.  Arguments after
+     the first are not read.  The entries are read with ‘log-query’ and
+     the buffer with ‘messages-buffer’.
 
      No argument is the error ‘requires a number’.
           (set-message-log-max 50)       ; => 50
@@ -4326,21 +4359,24 @@ alone.
           (log-query)                    ; => ()
 
  -- Function: observability-buffer category
-     Make the buffer that shows a part of the log the current buffer,
-     and give its name.  CATEGORY is a string: ‘messages’ for
-     ‘*Messages*’, ‘daemon’ for ‘*daemon*’, ‘shell’ for ‘*Shell
-     Output*’, ‘process’ for ‘*Async Output*’ and ‘test’ for ‘*Tests*’.
-     These buffers are read-only, and a fresh editor has them all.  The
-     buffer is not rendered again by this call: it holds the text of its
-     last rendering.  The name is given even when the buffer is not
-     there.  ‘autosave’ is not a category here.  Arguments after the
-     first are not read.  The current buffer is read with
-     ‘buffer-current’.
+     For one of the five categories, make the buffer that shows a part
+     of the log the current buffer, and give its name.  CATEGORY is a
+     string: ‘messages’ for ‘*Messages*’, ‘daemon’ for ‘*daemon*’,
+     ‘shell’ for ‘*Shell Output*’, ‘process’ for ‘*Async Output*’ and
+     ‘test’ for ‘*Tests*’.  These buffers are read-only, and a fresh
+     editor has them all.  The buffer is not rendered again by this
+     call: it holds the text of its last rendering.  The name is given
+     even when the buffer is not there.  ‘autosave’ is not a category
+     here.  Arguments after the first are not read.  The current buffer
+     is read with ‘buffer-current’.
 
      No argument, or one that is not a string, is the error
-     ‘observability-buffer requires a category name string’; a name that
-     is not one of the five gives ‘observability-buffer: unknown
-     category CATEGORY’.
+     ‘observability-buffer requires a category name string’; a name for
+     which the lookup of the five gives no value gives
+     ‘observability-buffer: unknown category CATEGORY’.  That lookup
+     finds a property that every object of JavaScript has as well:
+     ‘"__proto__"’ gives ‘"[object Object]"’, and the current buffer is
+     not changed.
           (observability-buffer "messages")  ; => "*Messages*"
           (let ((category "shell")) (observability-buffer category))  ; => "*Shell Output*"
           (buffer-current)               ; => "*Shell Output*"
@@ -4348,6 +4384,7 @@ alone.
           (observability-buffer "process")  ; => "*Async Output*"
           (observability-buffer "test")  ; => "*Tests*"
           (observability-buffer "autosave")  ; => error "observability-buffer: unknown category autosave"
+          (observability-buffer "__proto__")  ; => "[object Object]"
           (observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
 
  -- Function: daemon-buffer
@@ -4926,38 +4963,38 @@ Node: Editor API --- Text Editing102520
 Node: Editor API --- Strings and Arrays104161
 Node: Editor API --- Search110657
 Node: Editor API --- Regular Expressions112414
-Node: Editor API --- Visual121542
-Node: Editor API --- Text Objects122737
-Node: Editor API --- Kill Ring123977
-Node: Editor API --- Undo/Redo124834
-Node: Editor API --- Modes125430
-Node: Editor API --- Files126619
-Node: Editor API --- JSON139545
-Node: Editor API --- Processes144352
-Node: Editor API --- Folds165593
-Node: Editor API --- Key Bindings173046
-Node: Editor API --- Modules173412
-Node: Editor API --- Hooks174423
-Node: Editor API --- Loading175213
-Node: Editor API --- Syntax176128
-Node: Editor API --- Major Modes177067
-Node: Editor API --- Minor Modes178523
-Node: Editor API --- Plugins180746
-Node: Editor API --- Windows181715
-Node: Editor API --- Registers182510
-Node: Editor API --- LSP183309
-Node: Editor API --- Navigation185303
-Node: Editor API --- Count Prefix187529
-Node: Editor API --- Dired187982
-Node: Editor API --- Replace188701
-Node: Editor API --- Indent189521
-Node: Editor API --- Miscellaneous190146
-Node: Editor API --- AST208265
-Node: Editor API --- Clipboard211137
-Node: Editor API --- Terminal & Viewport211874
-Node: Editor API --- Browse URL212759
-Node: Testing Framework213543
-Node: Index214468
+Node: Editor API --- Visual121585
+Node: Editor API --- Text Objects122780
+Node: Editor API --- Kill Ring124020
+Node: Editor API --- Undo/Redo124877
+Node: Editor API --- Modes125473
+Node: Editor API --- Files126662
+Node: Editor API --- JSON140165
+Node: Editor API --- Processes145262
+Node: Editor API --- Folds167473
+Node: Editor API --- Key Bindings174926
+Node: Editor API --- Modules175292
+Node: Editor API --- Hooks176303
+Node: Editor API --- Loading177093
+Node: Editor API --- Syntax178008
+Node: Editor API --- Major Modes178947
+Node: Editor API --- Minor Modes180403
+Node: Editor API --- Plugins182626
+Node: Editor API --- Windows183595
+Node: Editor API --- Registers184390
+Node: Editor API --- LSP185189
+Node: Editor API --- Navigation187183
+Node: Editor API --- Count Prefix189409
+Node: Editor API --- Dired189862
+Node: Editor API --- Replace190581
+Node: Editor API --- Indent191401
+Node: Editor API --- Miscellaneous192026
+Node: Editor API --- AST210765
+Node: Editor API --- Clipboard213637
+Node: Editor API --- Terminal & Viewport214374
+Node: Editor API --- Browse URL215259
+Node: Testing Framework216043
+Node: Index216968
 
 End Tag Table
 

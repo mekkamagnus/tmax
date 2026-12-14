@@ -131,7 +131,8 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 
 **State (2026-12-14):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; graded at round
 1, 6 of 10; FIXED after the coach of round 1 (commits `9a553356` and `3d2195b2`); graded at round 2,
-7 of 10; FIXED after the coach of round 2, which was read whole against the code.  Round 3 is next.
+7 of 10; FIXED after the coach of round 2; graded at round 3, 8 of 10; FIXED after the coach of round 3,
+which was read whole against the code.  Round 4 is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -276,6 +277,59 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
   - **Row 8** and **row 9**, as the plan says.
   - **The fence:** 12 mutations for the classes of round 2, P40 to P51, each killed
     (`GRADE/469/mutations-p2-fix60.log`); the whole file 11 of 11 (`green-74.log`).
+- **Round 3 (2026-12-14, 08:42 to 08:46): 8 of 10 by codex, on `044a16f2`.**  M-12, M-13, M-18 and M-23 met;
+  M-20, M-21 and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Fourteen findings
+  (four HIGH, eight MEDIUM, two LOW), `GRADE/469/round-p2-3/grade.md`; of the nineteen of round 2, fourteen
+  CLOSED and five PARTLY (9, 11, 15, 16, 19); the ten of round 1 closed in round 2 are still closed.  The
+  coach of the round (codex) was read whole against the code (`GRADE/469/round-p2-3/COACH.md`, 823 lines);
+  the claims of the grader were measured in a fresh editor (`GRADE/469/probe-round-p2-3.log`,
+  `probe-round-p2-3b.log`; and two sentences of the fix before its commit, `probe-round-p2-3c.log`,
+  `probe-round-p2-3d.log`): they hold, and the coach found none wrong.  The class the fix of round 2 left
+  open: the evidence belonged to the wrong EVENT, the wrong ARGUMENT or the wrong OBJECT (a keyword had a
+  partner at the right offset, and the partner was another expression; an assignment ran, and it ran before
+  the call; a call was counted, and the call reached the function without the context of the evaluation; a
+  path was written in an earlier line, and no operation had made it).  And two sentences a fix ADDED were
+  false.  The findings:
+  - **The text** (1, 3, 9, 10, 11, 12, 14): the entry of the exit of `make-process` carries the output a
+    filter took (added by the fix of round 2); `file-realpath` reads `..` first in an ordinary call alone;
+    `http-cancel` gives `t` from inside the completion of a request whose status was given already; a write
+    the log does not keep is followed by a rendering of its buffers that is empty; a number that is not
+    finite gives `null`; a category that is a property of every object of JavaScript is no error; "the last
+    two examples" named one.
+  - **Row 8** (2, 5, 6): a required keyword became optional (`make-process &key command ...`); the named
+    form handed another value than its namesake (`(log-query :category "shell")`); a keyword was credited
+    to a call in a branch that is never taken.
+  - **Row 9** (3, 4, 7, 8, 13): the observer of a name called the function without the context of the
+    evaluation; an observation read a path that a failed call or a comment named; a write on the same line
+    BEFORE the call that opens the permission counted; a text of an exit could be written by an example, and
+    the question of the row (`process-close-stdin` of the number) gave nil and ENDED a process waiting for
+    its input; the placeholder of the port was counted as at least one address.
+- **The fix of round 3 (2026-12-14): by class.**
+  - **The text:** the entry of the exit carries the output, whether a filter took it or not; `file-realpath`
+    and `file-canonical-path` differ in an ordinary call alone, and are one under `async-let` (checked:
+    `(async-let () (file-realpath "no-such/../x.txt"))` gives the empty string where the ordinary call gives
+    the path, and through the link both names give `there/a.txt`); the number of a request is held through the call of its completion, and a cancellation made
+    from there gives `t` (checked in a third block of `http-cancel`: the status 200 and `t`); a message or a
+    program the log does not keep renders its buffers again, with nothing to show, and setting the greatest
+    number does not (`log-message`: not retained, not "not written"); a number that is not finite gives
+    `null` (checked: `"1e400"` read gives `Infinity`, and written gives `null`); the lookup of the five
+    categories finds a property of every object as well (checked: `"__proto__"` gives `"[object Object]"`);
+    the reference of `match-beginning` names its pattern.
+  - **Row 8:** its title says what it establishes (its named form and the calls the row makes); a keyword of
+    an `&key` section is bound in the named form as `:name name`, and its value there is the word it names;
+    a line with `&key` succeeds with its required words ALONE, so a required keyword cannot become optional.
+    The keywords are no longer read from the text of the checked lines.
+  - **Row 9:** the observer hands on the context of the evaluation as it came; the keyword pairs that REACHED
+    the function in the checked lines are compared with the line, in both directions; the order of a call,
+    a write and a path made is one order of events, and a symbol counts when it was written AFTER the call
+    that opened the permission; a path read is one a call that succeeded made with it for its argument
+    (`PATHS_OF`); a process whose exit is in the log and whose number the question of the row still finds
+    fails the work at once; each occurrence of the placeholder of the port is the address of a request, by
+    the nearest binding of the enclosing `let`.  The header says what the row still leaves to the grader.
+  - **The fence:** ten mutations for the classes of round 3, P52 to P61, each killed; the five mutations of
+    keywords (P26, P27, P37, P44, P45) and P60 name the row that has the reason to fail now
+    (`GRADE/469/mutations-p2-fix80.log`, `mutations-p2-fix81.log`); the whole file 11 of 11 (`green-83.log`);
+    `tlisp.info` is the build of its source (`makeinfo-83.log`).
 
 ### What it is
 
@@ -324,7 +378,8 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 ### What the shape of piece 1 becomes here
 
 - **The examples run in the editor**, under the evaluator of a key binding, which waits for what a
-  function gives back as a promise (the names of the files answer a promise there).
+  function gives back as a promise (the names of the files answer a promise there).  That evaluator does not
+  by itself put a call in the asynchronous mode: `async-let` does.
 - **The line names the arguments as the code reads them**: required words; then `&optional` words;
   then `&key` words, each written `:name name` in a call; a required word may carry its keyword in
   the line (`make-process :command command`); a last word `name...` takes what is left.
@@ -354,19 +409,22 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 - `signal` takes the name with `SIG` (`"SIGTERM"`); `"TERM"` is the error of the engine.  A process
   ended by `SIGTERM` gives its sentinel 143.
 - `http-request` calls the function named `fikra-http-complete` with the id, the status and a text
-  in hexadecimal; a request that fails gives the status 0.  `http-cancel` gives `t` again before the
-  request has ended, and `nil` after.
+  in hexadecimal; a request that fails gives the status 0.  The number of a request is held through the
+  call of its completion: `http-cancel` gives `t` again until that call has returned, and `nil` after
+  (also from inside that call: `probe-round-p2-3.log`).
 - The position of a group: `match-beginning` and `match-end` calculate it by a search in the text of
   the whole match; when the search finds the text of the group before the group that captured it, the
   position is too small (`(aa)xa(a)` on `aaxaa`: 3 and 4 for a group that runs from 4 to 5).  Text
   written in the pattern between two groups does not always do so (`(a)x(b)` on `axb` gives 2 and 3;
   `probe-round-p2-2.log`).
 - `file-glob` lists files only, without the names that begin with a dot, in the order of the folder.
-- `file-realpath` reads `..` before a link is followed; `file-canonical-path` follows the link
-  first, as the system does (`realpathSync.native`).
+- In an ordinary call `file-realpath` reads `..` before a link is followed; `file-canonical-path` follows
+  the link first, as the system does (`realpathSync.native`).  Under `async-let` both names call
+  `fs.promises.realpath`, which reads the link first (`probe-round-p2-3.log`).
 - `json-read-from-string` gives `nil` for text that is not JSON, as for `null`.
 - The log of the editor is one: `set-message-log-level`, `set-message-log-max` and `clear-messages`
-  act on every category.  With a maximum of 0 nothing is written any more.
+  act on every category.  With a maximum of 0 no entry is retained; the call that sets it leaves the
+  buffers as they were, and the next message logged renders them again, empty (`probe-round-p2-3.log`).
 - The ticks of `editor-transient-timer-start`: in a fresh editor the first reaches
   `editor-time-now` once and those after do not reach it in 1.1 seconds (`probe-piece-2e.log`).
 

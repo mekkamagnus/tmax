@@ -2970,7 +2970,8 @@ whole match.  That is the true beginning while the whole match is the
 groups one after another.  The search can find the same text before the
 group that captured it: in the example of @code{"(aa)xa(a)"} below the
 second group begins at 4 and the name gives 3.  A search that fails gives
-the beginning of the whole match minus one: the last two examples.
+the beginning of the whole match minus one: so for the second group of @code{"((a))"} on
+@code{"a"} below.
 
 No argument is the error
 @samp{match-beginning requires 1 argument: n}; an argument that is not a
@@ -3365,9 +3366,12 @@ MESSAGE}, where MESSAGE is that of the system.
 Give the absolute path of what @var{path} names, or the empty string when
 nothing is there.  A path that begins with @code{~} names the home folder.
 
-@code{..} is read before a link is followed: @code{here/link/../a.txt}
-names the file beside the link.  The system itself, and
-@code{file-canonical-path}, read the link first and name another file.
+In an ordinary call, @code{..} is read before a link is followed:
+@code{here/link/../a.txt} names the file beside the link.  The system
+itself, and @code{file-canonical-path}, read the link first and name
+another file.  Under @code{async-let} this name and
+@code{file-canonical-path} make the same call of the system, which reads the
+link first: the two names are one there.
 
 A count of arguments other than one is the error
 @samp{file-realpath requires exactly 1 argument}; an argument that is not a
@@ -3380,8 +3384,11 @@ string gives @samp{file-realpath requires a string for argument at position
 (write-file-content "x.txt" "x")
 (string-suffix-p "/x.txt" (file-realpath "x.txt"))  ; => t
 (string= (file-realpath "x.txt") (file-realpath "./x.txt"))  ; => t
+(string-suffix-p "/x.txt" (file-realpath "no-such/../x.txt"))  ; => t
+(async-let () (file-realpath "no-such/../x.txt"))  ; => ""
 (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
 (string-suffix-p "here/a.txt" (file-realpath "here/link/../a.txt"))  ; => t
+(string-suffix-p "there/a.txt" (async-let () (file-realpath "here/link/../a.txt")))  ; => t
 (file-realpath)                  ; => error "file-realpath requires exactly 1 argument"
 (file-realpath 5)                ; => error "file-realpath requires a string for argument at position 1"
 (file-realpath "x.txt" "y")      ; => error "file-realpath requires exactly 1 argument"
@@ -3394,10 +3401,12 @@ resolves it: a link is followed before @code{..} is read.  The empty string
 when nothing is there.  A path that begins with @code{~} names the home
 folder.
 
-@code{file-realpath} reads @code{..} first, so the two names disagree on a
-path that goes up from a link: with @code{here/link} a link to
-@code{../there/nested}, @code{here/link/../a.txt} is @code{there/a.txt}
-for this name, and @code{here/a.txt} for @code{file-realpath}.
+In an ordinary call @code{file-realpath} reads @code{..} first, so the two
+names disagree on a path that goes up from a link: with @code{here/link} a
+link to @code{../there/nested}, @code{here/link/../a.txt} is
+@code{there/a.txt} for this name, and @code{here/a.txt} for
+@code{file-realpath}.  Under @code{async-let} the two names are one: both
+make the call of the system that reads the link first.
 
 A count of arguments other than one is the error
 @samp{file-canonical-path requires exactly 1 argument}; an argument that
@@ -3571,7 +3580,8 @@ values.  JSON @code{false} gives the Boolean, and JSON @code{null} gives
 @deffn Function json-encode value
 Give @var{value} as text in JSON.  @code{nil} gives @code{null}, the
 Boolean true (@code{t}) gives @code{true} and the Boolean false gives
-@code{false}; a number and a string give themselves.  A symbol gives its
+@code{false}; a finite number and a string give themselves, and a number
+that is not finite gives @code{null}.  A symbol gives its
 name, except that a symbol whose name is @code{t} or @code{nil} gives
 @code{true} or @code{false}.  A hashmap gives an object, with a member for
 each entry.  A list gives an array, unless it is not empty and each of its
@@ -3590,6 +3600,7 @@ engine.
 (let ((value 1.5)) (json-encode value))  ; => "1.5"
 (json-encode t)                  ; => "true"
 (json-encode (json-read-from-string "false"))  ; => "false"
+(json-encode (json-read-from-string "1e400"))  ; => "null"
 (json-encode "é")  ; => ""é""
 (json-encode '(1 2 3))           ; => "[1,2,3]"
 (json-encode '())                ; => "[]"
@@ -3608,8 +3619,10 @@ engine.
 
 @deffn Function json-read-from-string string
 Read @var{string} as JSON and give its value: @code{null} gives
-@code{nil}, @code{true} and @code{false} give the two Booleans, a number
-and a string give themselves, and an array gives a list.  An object gives a
+@code{nil}, @code{true} and @code{false} give the two Booleans, a JSON
+number gives the number the engine reads (an exponent large enough gives
+infinity, as for @code{"1e400"}), a string gives itself, and an array
+gives a list.  An object gives a
 list of its pairs @code{("key" value)}: one pair for each key left after
 parsing.  A repeated key keeps its last value.  A key that is an array
 index in JavaScript (@code{"2"}, @code{"10"}) comes first, in increasing
@@ -3631,6 +3644,7 @@ is not a string gives @samp{argument must be a string}.
 (json-encode (json-read-from-string "false"))  ; => "false"
 (echo (json-read-from-string "false"))  ; => "false"
 (json-read-from-string "1.5")   ; => 1.5
+(json-read-from-string "1e400")  ; => Infinity
 (json-read-from-string "@{\"a\":1@}")  ; => (("a" 1))
 (json-read-from-string "@{\"b\":1,\"a\":2@}")  ; => (("b" 1) ("a" 2))
 (json-read-from-string "@{\"10\":1,\"2\":2,\"a\":3@}")  ; => (("2" 2) ("10" 1) ("a" 3))
@@ -3807,7 +3821,7 @@ Each start is logged at the level @code{info} in the category
 @code{process}, and each end at the level @code{info}, or @code{error}
 for an exit code other than 0.  The entry of a start has no output.  The
 entry of an end carries the last of the output and of the error output
-received by then (none when a filter took the text).  The buffer
+received by then, whether a filter took the text or not.  The buffer
 @code{*Async Output*} is the rendering of
 the view @code{process} of the log, made again when one of its entries is
 written: an entry is followed by its output when that has something other
@@ -3928,7 +3942,9 @@ its message lists the names it knows.
 @deffn Function http-request url &key method body headers filter
 Send a request to @var{url} and give its number at once: the editor goes on
 while the answer comes.  The number is 1 for the first request of the
-editor, 2 for the second, and so on; @code{http-cancel} takes it.
+editor, 2 for the second, and so on; @code{http-cancel} takes it.  The
+editor holds the number until the call of @code{fikra-http-complete} has
+returned: a request whose completion is running is still in flight.
 
 @table @code
 @item :method
@@ -3993,10 +4009,14 @@ my-status                       ; => 0
 
 @deffn Function http-cancel request-id
 Give up waiting for the answer of the request number @var{request-id}.
-Give @code{t} when a request of that number is in flight: it is stopped,
-and its completion gets the status 0.  A second call before the request
-has ended gives @code{t} again.  Give @code{nil} when no request of that
-number is in flight: none was made, or it has ended.  A number is taken as
+Give @code{t} when the editor still holds a request of that number, and
+ask for it to be stopped: a request that fails because it was stopped gives
+its completion the status 0.  A second call before the request has ended
+gives @code{t} again.  The number is held through the call of the
+completion: a cancellation made from that call gives @code{t}, though the
+completion has its status already.  Give @code{nil} when the editor holds
+no request of that number: none was made, or its completion has returned.
+A number is taken as
 given; another value is converted by @code{Number(String(value))} of
 JavaScript: @code{"7"} is read as 7, and @code{"1.0"} as 1.  Arguments
 after the first are not read.
@@ -4023,6 +4043,17 @@ request-id}; a number that is not a whole number gives
 ;; when the request has ended:
 my-status                       ; => 0
 (http-cancel 1)                 ; => nil
+@end example
+@example
+;; the number is held through the call of the completion: a cancellation
+;; made from there gives t, and the completion keeps its status
+(defvar my-seen nil)
+(defvar fikra-http-complete (lambda (id status text) (set! my-status status) (set! my-seen (http-cancel id))))
+(http-cancel 1)                 ; => nil
+(http-request "http://127.0.0.1:PORT/x")
+;; when the answer has come:
+my-status                       ; => 200
+my-seen                         ; => t
 @end example
 @end deffn
 
@@ -4916,8 +4947,11 @@ than the limit are written, the oldest are dropped.
 @code{log-query} reads the entries kept now.  A buffer of the log holds the
 text of its last rendering: a write does not render every buffer again,
 and a buffer can still show an entry that was dropped.  Each buffer is
-rendered again when an entry of its view is written.  @code{clear-messages}
-empties the log and replaces the text of @code{*Messages*} alone.
+rendered again when an entry of its view is written, and when a message or
+a program is logged that the log does not keep: that rendering has no new
+line, and with no entries to show it is empty.  Setting the greatest number
+does not render a buffer.  @code{clear-messages} empties the log and
+replaces the text of @code{*Messages*} alone.
 
 @deffn Function message args...
 Display @var{args} in status line and log to @code{*Messages*} buffer.
@@ -4963,7 +4997,7 @@ or not; one of the level @code{debug} is not.
 given as a symbol (@code{info} or @code{:info}) or as a string; a value of
 another kind is read as @code{info}.  The colon is removed from a symbol
 alone: the string @code{":info"} is not a level.  A message whose level is
-below the least level of the log (@code{message-log-level}) is not written,
+below the least level of the log (@code{message-log-level}) is not retained,
 though it is given back, and shown when its level is not @code{debug}.
 Each message kept is a line, @code{[time] [level] text}, of the next
 rendering of the buffer @code{*Messages*}, as long as the log keeps it
@@ -5030,9 +5064,11 @@ Set the greatest number of entries the log keeps to @var{n}, and give
 @var{n}: the number given back is @var{n}, and the limit read afterwards
 with @code{message-log-max} can be another, as the examples show.  A
 fractional number is kept as it is, and more entries than its whole part
-can be kept.  Zero and a negative number keep no entry: from then no entry
-is retained, and the buffers of the log keep the text of their last
-rendering.  A value that is not a number is read as 0.
+can be kept.  Zero and a negative number leave the log with no entry and
+the limit 0: from then no entry is retained.  The call itself leaves the
+text of the buffers of the log as it was; the next message or program
+logged renders them again, with nothing to show.  A value that is not a
+number is read as 0.
 Arguments after the first are not read.  The entries are read with
 @code{log-query} and the buffer with @code{messages-buffer}.
 
@@ -5075,8 +5111,8 @@ with @code{log-query}.
 @end deffn
 
 @deffn Function observability-buffer category
-Make the buffer that shows a part of the log the current buffer, and give
-its name.  @var{category} is a string: @code{messages} for
+For one of the five categories, make the buffer that shows a part of the
+log the current buffer, and give its name.  @var{category} is a string: @code{messages} for
 @code{*Messages*}, @code{daemon} for @code{*daemon*}, @code{shell} for
 @code{*Shell Output*}, @code{process} for @code{*Async Output*} and
 @code{test} for @code{*Tests*}.  These buffers are read-only, and a fresh
@@ -5087,9 +5123,12 @@ buffer is not there.
 read.  The current buffer is read with @code{buffer-current}.
 
 No argument, or one that is not a string, is the error
-@samp{observability-buffer requires a category name string}; a name that is
-not one of the five gives @samp{observability-buffer: unknown category
-CATEGORY}.
+@samp{observability-buffer requires a category name string}; a name for
+which the lookup of the five gives no value gives
+@samp{observability-buffer: unknown category CATEGORY}.  That lookup finds
+a property that every object of JavaScript has as well:
+@code{"__proto__"} gives @code{"[object Object]"}, and the current buffer
+is not changed.
 @example
 (observability-buffer "messages")  ; => "*Messages*"
 (let ((category "shell")) (observability-buffer category))  ; => "*Shell Output*"
@@ -5098,6 +5137,7 @@ CATEGORY}.
 (observability-buffer "process")  ; => "*Async Output*"
 (observability-buffer "test")  ; => "*Tests*"
 (observability-buffer "autosave")  ; => error "observability-buffer: unknown category autosave"
+(observability-buffer "__proto__")  ; => "[object Object]"
 (observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
 @end example
 @end deffn
