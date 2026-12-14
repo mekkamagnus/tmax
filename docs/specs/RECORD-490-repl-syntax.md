@@ -152,6 +152,11 @@ source. The folder is `GRADE/490/look/` (not committed).
   changed: the tab had a rule in the reader in mind for F-6, and gave it up on the argument of the coach,
   read against the reader. The spec is changed in a commit of its own.
 - **Tokens (bytes / 4):** prompt 2131, spec 4273, verdict 904, coach 2494.
+- **Correction, before round 3:** the commit of the rows (`623b492b`) carried two type errors of the test file
+  (TS2571 in the row of the draft): the tab committed the rows without running the typecheck of the tests
+  after them. The builder of the prompt refused the evidence (`typecheck-r3.log`), as it should. The two
+  types are repaired in `c13c9851` (`typecheck-test-r3.log`: 0 errors); the evidence of round 3 is made again on
+  `c13c9851`.
 
 ## Evidence (written once, at the end)
 
