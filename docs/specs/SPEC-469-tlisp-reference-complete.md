@@ -274,8 +274,8 @@ editor (`ALL LINES GIVE WHAT THEY SAY`); the parent read each block and ran the 
 | M-30 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 15 |
 | M-31 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 14 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/piece-3/`. | the grader reads the code beside each entry |
 | M-32 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. `(record)` | row 16; the chain of the end compares the committed file with a build (`GRADE/469/info-build.sh`) |
-| M-33 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. `(record)` | `GRADE/469/piece-3/red-3.log` (red on `fbee7efa`: 5 of 16 fail, the eleven of pieces 1 and 2 pass); the mutations of the fence on the head (not yet run) |
-| M-34 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. `(record)` | the chain of the end (not yet run) |
+| M-33 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. `(record)` | `GRADE/469/piece-3/red-3.log` (red on `fbee7efa`: 5 of 16 fail, the eleven of pieces 1 and 2 pass); the mutations of the fence on the head, and the rest of the evidence: the section "Evidence — piece 3" of the record file |
+| M-34 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. `(record)` | the section "Evidence — piece 3" of the record file |
 | M-35 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
 
 M-32, M-33 and M-34 are marked `(record)`: they ask for the record of a run, are named in the prompt of every
