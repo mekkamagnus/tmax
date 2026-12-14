@@ -310,8 +310,9 @@ describe("SPEC-428 S-1: describe-form-data for a special form — its kind and i
 
 describe("SPEC-428 S-2: the text of the manual", () => {
   test("S-2 the manual has an entry for 21 of the 33 forms and none for 12; the twelve of the node Special Forms have one (M6)", () => {
-    // 50: the 45 of before and the five chapters #469 piece 2 adds (Strings and Arrays, Regular Expressions, JSON, Processes, Folds)
-    expect(MANUAL_READ.nodes).toBe(50);
+    // 51: the 45 of before, the five chapters #469 piece 2 adds (Strings and Arrays, Regular Expressions, JSON, Processes, Folds),
+    // and the one #469 piece 3 adds (Confirmations)
+    expect(MANUAL_READ.nodes).toBe(51);
     expect(WITH_ENTRY.length).toBe(21);
     expect(WITHOUT_ENTRY.sort()).toEqual(["and", "assert-type", "async-let", "condition-case", "dolist", "let*", "or", "return-from", "unless", "unwind-protect", "when", "while"]);
     const specialForms = Object.entries(MANUAL_READ.entries).filter(([, entry]) => entry.node === "Special Forms").map(([name]) => name);
