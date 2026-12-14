@@ -110,16 +110,18 @@ describe("daemon render-state serialization", () => {
 
     const json = editorStateToJson(state, 5);
 
-    // Only the 5 viewport rows are on the wire — not 500.
-    expect(json.visibleLines).toHaveLength(5);
+    // Only the rows of the window are on the wire — not 500: the 5 asked for and the row of the message of a
+    // client (#449, O-1), whose buffer area is one row taller.
+    expect(json.visibleLines).toHaveLength(6);
     expect(json.visibleLines[0]).toBe("line 100");
     expect(json.visibleLines[4]).toBe("line 104");
+    expect(json.visibleLines[5]).toBe("line 105");
     expect(json.totalLines).toBe(500);
     expect(typeof json.bufferRevision).toBe("number");
 
     // Out-of-range lines the renderer asks for come back as "".
     const roundTrip = jsonToEditorState(json);
-    expect(content(roundTrip.currentBuffer)).toBe("line 100\nline 101\nline 102\nline 103\nline 104");
+    expect(content(roundTrip.currentBuffer)).toBe("line 100\nline 101\nline 102\nline 103\nline 104\nline 105");
     const line = roundTrip.currentBuffer!.getLine(0);
     expect(line?._tag === "Right" && line.right).toBe("");
     const farLine = roundTrip.currentBuffer!.getLine(400);
@@ -152,7 +154,7 @@ describe("daemon render-state serialization", () => {
     expect(ins?._tag).toBe("Left");
   });
 
-  test("default render height embeds DEFAULT_RENDER_HEIGHT rows", () => {
+  test("default render height embeds DEFAULT_RENDER_HEIGHT rows and the row of the message of a client", () => {
     const buffer = TextBufferImpl.create(Array.from({ length: 100 }, (_, i) => `l${i}`).join("\n"));
     const state = {
       currentBuffer: buffer,
@@ -169,6 +171,6 @@ describe("daemon render-state serialization", () => {
       currentTabIndex: 0,
     } satisfies EditorState;
 
-    expect(editorStateToJson(state).visibleLines).toHaveLength(DEFAULT_RENDER_HEIGHT);
+    expect(editorStateToJson(state).visibleLines).toHaveLength(DEFAULT_RENDER_HEIGHT + 1);
   });
 });

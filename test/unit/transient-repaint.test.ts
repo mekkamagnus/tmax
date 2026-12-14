@@ -259,7 +259,7 @@ describe("#318/#319 — the wire: segment + revision through the REAL helper", (
     // window is correctly larger; pin the minimal case).
     const wrapped = { ...state, viewportTop: 0, cursorPosition: { line: 0, column: 0 }, config: { ...state.config, wordWrap: true }, activeMinorModes: ["visual-line"], transientSegment: "| pondering · 3 chunks · 4s" };
     const wireWrap = editorStateToJson(wrapped, 22, 100);
-    expect(wireWrap.visibleLines!.length).toBe(23);
+    expect(wireWrap.visibleLines!.length).toBe(24); // the 22 rows, the row of the message of a client (#449, O-1) and the reserved row
     // And genuinely-wrapping long lines: the wrapped window + the +1.
     e(editor, `(buffer-insert "${("x".repeat(200) + "\\n").repeat(5)}")`);
     const state2 = editor.getEditorState();

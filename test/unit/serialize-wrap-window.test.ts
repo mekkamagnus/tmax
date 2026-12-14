@@ -37,7 +37,7 @@ describe("wrap-aware serialization", () => {
     expect(json.visibleLines.every((l) => typeof l === "string")).toBe(true);
   });
 
-  test("wrap off: window stays at the row count", () => {
+  test("wrap off: window stays at the row count and the row of the message of a client", () => {
     const buf = TextBufferImpl.create(Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n"));
     const state = {
       currentBuffer: buf as any,
@@ -46,6 +46,7 @@ describe("wrap-aware serialization", () => {
       config: { theme: "dark", tabSize: 2, autoSave: false, keyBindings: {}, maxUndoLevels: 100, showLineNumbers: true, relativeLineNumbers: false, wordWrap: false },
       commandLine: "", mxCommand: "", currentFilename: "chat",
     } as unknown as EditorState;
-    expect(editorStateToJson(state, 24, 100).visibleLines.length).toBe(24);
+    // #449 (O-1): the 24 rows and the row of the message of a client, whose buffer area is one row taller
+    expect(editorStateToJson(state, 24, 100).visibleLines.length).toBe(25);
   });
 });

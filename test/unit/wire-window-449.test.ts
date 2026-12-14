@@ -12,10 +12,9 @@
  * for row, for the text. The states are built as the editor leaves them (the top it keeps at 0 after a command
  * moved the cursor) and as a buffer switch leaves them (the cursor inside the window it keeps).
  *
- * One row of the buffer area of a client is NOT read here: its last row, the row the client writes a message on.
- * The wire carries `renderHeight` rows when the cursor is inside the window and the area of a client is one row
- * taller, so that row is empty on a client when no message covers it (seen on 2026-12-14, recorded in RFC-054
- * with the other rows the wire leaves; it is not the scrolling this file is about).
+ * Every row of the buffer area of a client is read, its last row too: the row the client writes a message on is
+ * the last row of the window on the wire (#449, O-1). And the rows past the end of a short buffer are the filler
+ * of the end of the buffer on a client, as in the capture (#449, O-2).
  */
 
 import { describe, expect, test } from "bun:test";
@@ -76,10 +75,8 @@ function stateOf(lines: string[], wrap: boolean, cursorLine: number, storedTop: 
  */
 function frames(state: EditorState, cols: number, rows: number, path: "frame" | "default" = "frame") {
   const wire = path === "frame" ? editorStateToJson(state, rows - 2, cols) : editorStateToJson(state);
-  const read = (s: EditorState): string[] => {
-    const frame = captureFrame(s, cols, rows).map(plainText);
-    return [...frame.slice(0, rows - 2), frame[frame.length - 1]!];
-  };
+  // every row of the frame: the buffer area, its last row included, and the status line
+  const read = (s: EditorState): string[] => captureFrame(s, cols, rows).map(plainText);
   return { wire, client: read(jsonToEditorState(wire)), capture: read(state) };
 }
 
@@ -101,7 +98,14 @@ describe("#449 (M5): the window on the wire begins where the window of a client 
     const lines = content("short", 300);
     const inside = stateOf(lines, false, 110, 100);
     const wire = editorStateToJson(inside, 28, 100);
-    expect({ top: wire.viewportTop, first: wire.visibleLines[0], rows: wire.visibleLines.length }).toEqual({ top: 100, first: "line 100 of the buffer", rows: 28 });
+    expect({ top: wire.viewportTop, first: wire.visibleLines[0], rows: wire.visibleLines.length }).toEqual({ top: 100, first: "line 100 of the buffer", rows: 29 }); // the 28 rows and the row of the message (O-1)
+  });
+
+  test("O-1: with the cursor inside the window the editor keeps, the wire carries the row of the message of a client too", () => {
+    const lines = content("short", 300);
+    const wire = editorStateToJson(stateOf(lines, false, 110, 100), 28, 100);
+    // the buffer area of a client of 30 rows has 29 rows: the lines 100 to 128
+    expect({ top: wire.viewportTop, rows: wire.visibleLines.length, last: wire.visibleLines.at(-1) }).toEqual({ top: 100, rows: 29, last: "line 128 of the buffer" });
   });
 
   test("wireWindowTop: the cursor above the window the editor keeps begins the window with its line", () => {
@@ -132,6 +136,8 @@ describe("#449 (M5): the window on the wire begins where the window of a client 
   test("without wrap the window runs through the line of the cursor", () => {
     const lines = content("short", 300);
     const wire = editorStateToJson(stateOf(lines, false, 299, 0), 28, 100);
+    // measured (2026-12-14): the lines 271 to 299 are 29 rows, the buffer area of a client; the row of the
+    // message adds none here, the cursor being on the last line of the buffer
     expect({ top: wire.viewportTop, rows: wire.visibleLines.length, last: wire.visibleLines.at(-1) }).toEqual({ top: 271, rows: 29, last: "L299 LAST-LINE-300 end of buffer" });
   });
 
@@ -140,7 +146,7 @@ describe("#449 (M5): the window on the wire begins where the window of a client 
       for (const wrap of [false, true]) {
         for (const cursor of [0, 1, 30, 199, 299]) {
           const wire = editorStateToJson(stateOf(content(kind, 300), wrap, cursor, 0), 28, 80);
-          expect({ kind, wrap, cursor, rows: wire.visibleLines.length <= 6 * 28 + 2 }).toEqual({ kind, wrap, cursor, rows: true });
+          expect({ kind, wrap, cursor, rows: wire.visibleLines.length <= 6 * 28 + 3 }).toEqual({ kind, wrap, cursor, rows: true });
         }
       }
     }
@@ -203,6 +209,26 @@ describe("#449 (M5): the window on the wire begins where the window of a client 
     }
     expect(DEFAULT_RENDER_HEIGHT).toBe(22);
   });
+
+  test("O-2: a short buffer — the rows past its end are the filler of the end of the buffer on a client, as in the capture", () => {
+    for (const wrap of [false, true]) {
+      for (const n of [1, 2, 30, 60]) {
+        for (const cursor of [0, n - 1]) {
+          for (const [cols, rows] of [[100, 30], [80, 24]] as const) {
+            const state = stateOf(content("prose", n), wrap, cursor, 0);
+            const { client, capture } = frames(state, cols, rows);
+            // the wire knows the lines of the buffer, not the rows it carries
+            const count = jsonToEditorState(editorStateToJson(state, rows - 2, cols)).currentBuffer!.getLineCount();
+            expect(count?._tag === "Right" ? count.right : count).toBe(n);
+            // the frame of a client is the frame of the capture, the last row of the buffer area included (O-1)
+            // and the filler of the end of the buffer included (O-2)
+            expect({ n, wrap, cursor, rows, wrong: differing(client, capture) }).toEqual({ n, wrap, cursor, rows, wrong: [] });
+            if (n <= 2) expect(client.some((row) => /~ ~/.test(row))).toBe(true); // the filler is on the screen of a client
+          }
+        }
+      }
+    }
+  });
 });
 
 describe("#449 (M5): on a real editor, the frame a client draws after keys that move the cursor", () => {
@@ -239,7 +265,7 @@ describe("#449 (M5): on a real editor, the frame a client draws after keys that 
     await ed.handleKey("G");
     expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop }).toEqual({ cursor: count - 1, topTheEditorKeeps: 0 });
     const { wire, client, capture } = frames(ed.getState(), 100, 30);
-    expect({ wrong: differing(client, capture), top: wire.viewportTop, rows: wire.visibleLines.length <= 6 * 28 + 2 }).toEqual({ wrong: [], top: expect.any(Number), rows: true });
+    expect({ wrong: differing(client, capture), top: wire.viewportTop, rows: wire.visibleLines.length <= 6 * 28 + 3 }).toEqual({ wrong: [], top: expect.any(Number), rows: true });
     // the last row of the page and the row above it are on the screen; a row of the page that wraps is found by
     // the first words of its row
     const all = frameOf(ed, 100, 30);

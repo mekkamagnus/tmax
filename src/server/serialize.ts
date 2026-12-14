@@ -192,6 +192,10 @@ export function editorStateToJson(
   const buffer = state.currentBuffer;
   const rows = Math.max(1, Math.floor(renderHeight));
   const viewportTop = wireWindowTop(state, rows, renderWidth);
+  // #449 (O-1): the buffer area of a client is one row taller than `rows`. Its last row is the row of the
+  // message of the client, and where no message covers it a client draws the line of the buffer there, as the
+  // capture does. The window carries that row too.
+  const area = rows + 1;
 
   // WRAP EXPANSION (2026-11-20 live catch): the client re-renders the wire
   // window with word wrap — one logical line can occupy MULTIPLE screen
@@ -217,7 +221,7 @@ export function editorStateToJson(
     // guarantee the cursor line plus forward screen slack on the wire.
     if (!renderWidth || renderWidth <= 24) {
       neededRows = Math.min(
-        Math.max(rows, cursorLine - viewportTop + 1 + rows),
+        Math.max(area, cursorLine - viewportTop + 1 + rows),
         rows * 6, // same wire bound as the estimated walk
       );
     } else {
@@ -248,7 +252,7 @@ export function editorStateToJson(
         }
         return text;
       };
-      while ((wrappedRows < rows
+      while ((wrappedRows < area
               || viewportTop + i <= cursorLine + 1
               || postCursorRows < rows)
              && i < rowLimit) {
@@ -258,13 +262,13 @@ export function editorStateToJson(
         if (viewportTop + i >= cursorLine) postCursorRows += w;
         i++;
       }
-      neededRows = Math.max(rows, i);
+      neededRows = Math.max(area, i);
     }
   } else if (buffer) {
     // No wrap (#449): the window runs through the line of the cursor. A client follows the cursor
     // to the last row of its window, so the cursor can be `rows` lines below the line the window
     // begins with.
-    neededRows = Math.max(rows, state.cursorPosition.line - viewportTop + 1);
+    neededRows = Math.max(area, state.cursorPosition.line - viewportTop + 1);
   }
   // #318 (codex r4/r5): the client RESERVES the spinner row from its
   // buffer (spinnerRowReserved) and may then advance its effective
@@ -393,7 +397,10 @@ class ViewportBuffer implements TextBuffer {
   constructor(visibleLines: string[], viewportTop: number, totalLines: number) {
     this.rows = visibleLines;
     this.top = Math.max(0, viewportTop);
-    this.count = Math.max(totalLines, visibleLines.length);
+    // #449 (O-2): the lines of the buffer, never the rows of the wire. A window that runs past the end of a
+    // short buffer carries empty rows; counted as lines they made the client draw numbered empty rows where the
+    // capture draws the filler of the end of the buffer.
+    this.count = totalLines;
   }
 
   getContent(): Either<string, string> {
