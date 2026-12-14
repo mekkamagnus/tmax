@@ -1,4 +1,5 @@
-This is tlisp.info, produced by makeinfo version 7.3 from tlisp.texinfo.
+This is merged.info, produced by makeinfo version 7.3 from
+tlisp.texinfo.
 
 This manual is the T-Lisp Language and API Reference for tmax (version
 0.2.0).
@@ -12,7 +13,7 @@ This manual is the T-Lisp Language and API Reference for tmax (version
      no Back-Cover Texts.
 
 
-File: tlisp.info,  Node: Top,  Next: Introduction,  Up: (dir)
+File: merged.info,  Node: Top,  Next: Introduction,  Up: (dir)
 
 T-Lisp Reference
 ****************
@@ -85,7 +86,7 @@ for tmax, the extensible terminal-based text editor.
 * Index::                     Function and concept index
 
 
-File: tlisp.info,  Node: Introduction,  Next: Lexical Structure,  Prev: Top,  Up: Top
+File: merged.info,  Node: Introduction,  Next: Lexical Structure,  Prev: Top,  Up: Top
 
 1 Introduction
 **************
@@ -104,7 +105,7 @@ comprehensive API.
    • *Testing framework* -- built-in test definitions and assertions
 
 
-File: tlisp.info,  Node: Lexical Structure,  Next: Data Types,  Prev: Introduction,  Up: Top
+File: merged.info,  Node: Lexical Structure,  Next: Data Types,  Prev: Introduction,  Up: Top
 
 2 Lexical Structure
 *******************
@@ -154,7 +155,7 @@ Double-quoted with escape sequences:
      Unquote-splice -- splice list elements within quasiquote
 
 
-File: tlisp.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure,  Up: Top
+File: merged.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure,  Up: Top
 
 3 Data Types
 ************
@@ -187,7 +188,7 @@ File: tlisp.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure
      Created with ‘defmacro’
 
 
-File: tlisp.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  Up: Top
+File: merged.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  Up: Top
 
 4 Evaluation
 ************
@@ -204,8 +205,30 @@ File: tlisp.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  U
      (if (> x 0) x 0)  ; special form
      (let ((x 10)) x)   ; special form => 10
 
+4.1 The REPL of the Editor
+==========================
+
+The command ‘tlisp-repl’ opens the buffer ‘*tlisp-repl*’ in the window,
+the cursor at its prompt.  A form typed at the prompt is evaluated by
+‘Enter’; ‘C-j’ adds a line to a form of several lines.  Each entry of
+the transcript is the line of the prompt with the form, then what the
+evaluation printed, then the next prompt:
+
+     TLISP> (+ 1 2)
+     => 3
+     TLISP> (undefined-example)
+     Error: Undefined symbol: undefined-example
+     TLISP>
+
+   A form has the colours of a ‘.tlisp’ buffer, and only the form: a
+value and an error are plain text.  The prompt ‘TLISP>’ and the marker
+‘=>’ of a value are blue: the face ‘help-link’ of ‘buffer-set-face’.
+Every line an error prints is red: the face ‘error’.  The colours are
+made from the text of the buffer each time the buffer is made again, so
+a transcript that comes back keeps them.
+
 
-File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
+File: merged.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
 
 5 Special Forms
 ***************
@@ -291,7 +314,7 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
           (set! tab-width 2)
 
 
-File: tlisp.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
+File: merged.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
 
 6 Quasiquote System
 *******************
@@ -311,7 +334,7 @@ File: tlisp.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Spec
             `(before ,@nums after))  ; => (before 1 2 3 after)
 
 
-File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquote System,  Up: Top
+File: merged.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquote System,  Up: Top
 
 7 Standard Library
 ******************
@@ -1585,7 +1608,7 @@ examples below are measured in the standalone.
           (async-let ((x 1)) (promise-resolved-p (make-promise (lambda () 7))))  ; => error "promise-resolved-p requires a promise"
 
 
-File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
+File: merged.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
 
 8 Macro System
 **************
@@ -1609,7 +1632,7 @@ arguments and produce new code to be evaluated.
      expansions
 
 
-File: tlisp.info,  Node: Tail Call Optimization,  Next: Standalone Runtime,  Prev: Macro System,  Up: Top
+File: merged.info,  Node: Tail Call Optimization,  Next: Standalone Runtime,  Prev: Macro System,  Up: Top
 
 9 Tail Call Optimization
 ************************
@@ -1633,7 +1656,7 @@ does.
 the result of the ‘if’ expression in the else branch.
 
 
-File: tlisp.info,  Node: Standalone Runtime,  Next: Module System,  Prev: Tail Call Optimization,  Up: Top
+File: merged.info,  Node: Standalone Runtime,  Next: Module System,  Prev: Tail Call Optimization,  Up: Top
 
 10 Standalone Runtime
 *********************
@@ -1972,7 +1995,7 @@ bind them alike.
           (trace-list 1)  ; => ("abs")
 
 
-File: tlisp.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
+File: merged.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
 
 11 Module System
 ****************
@@ -2023,7 +2046,7 @@ standalone runtime, ‘loaded-modules’, ‘doc’, and ‘apropos’ provide b
 discovery helpers.
 
 
-File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  Prev: Module System,  Up: Top
+File: merged.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  Prev: Module System,  Up: Top
 
 12 Editor API -- Buffer
 ***********************
@@ -2562,7 +2585,7 @@ shows it.
           (buffer-switch-silent "three" "a.txt")  ; => error "buffer-switch-silent requires exactly 1 argument"
 
 
-File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
+File: merged.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
 
 13 Editor API -- Cursor
 ***********************
@@ -2609,7 +2632,7 @@ File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editi
      such a key never overwrites the next character.
 
 
-File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
+File: merged.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
 
 14 Editor API -- Text Editing
 *****************************
@@ -2675,7 +2698,7 @@ File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Stri
      Change from cursor to end of line (c$).
 
 
-File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
+File: merged.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
 15 Editor API -- Strings and Arrays
 ***********************************
@@ -2792,7 +2815,7 @@ primitives of the editor: the editor binds them, and no standalone does.
           (aset '(1 2) "0" 5)     ; => error "aset index must be a number"
 
 
-File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
+File: merged.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
 
 16 Editor API -- Search
 ***********************
@@ -2851,7 +2874,7 @@ File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Ex
      Cancel incremental search.
 
 
-File: tlisp.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
+File: merged.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
 
 17 Editor API -- Regular Expressions
 ************************************
@@ -3046,7 +3069,7 @@ binds them, and no standalone does.
           (replace-regexp-in-string 5 "x" "a")         ; => error "regex must be a string"
 
 
-File: tlisp.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
+File: merged.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
 
 18 Editor API -- Visual
 ***********************
@@ -3087,7 +3110,7 @@ File: tlisp.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objec
      start-col end-line end-col mode)’.  Errors when not in visual mode.
 
 
-File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
+File: merged.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
 
 19 Editor API -- Text Objects
 *****************************
@@ -3132,7 +3155,7 @@ File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill
      Delete HTML/XML tag content (dit).
 
 
-File: tlisp.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
+File: merged.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
 
 20 Editor API -- Kill Ring
 **************************
@@ -3165,7 +3188,7 @@ File: tlisp.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Re
      Reset yank-pop state.
 
 
-File: tlisp.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
+File: merged.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
 
 21 Editor API -- Undo/Redo
 **************************
@@ -3480,7 +3503,7 @@ the status line.
           (undo-history-forget nil)       ; => error "undo-history-forget requires 0 arguments"
 
 
-File: tlisp.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
+File: merged.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
 
 22 Editor API -- Modes
 **********************
@@ -3521,7 +3544,7 @@ File: tlisp.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Pre
      Handle ‘C-x’ key prefix for window commands.
 
 
-File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
+File: merged.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
 
 23 Editor API -- Files
 **********************
@@ -3814,7 +3837,7 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (string-suffix-p "/tmax-mcp-confirmation.ts" (tmax-mcp-bridge-path))  ; => t
 
 
-File: tlisp.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
+File: merged.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
 
 24 Editor API -- JSON
 *********************
@@ -3902,7 +3925,7 @@ below say which of the two a name gives or takes.
           (json-read-from-string)         ; => error "json-read-from-string requires 1 argument: string"
 
 
-File: tlisp.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
+File: merged.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
 
 25 Editor API -- Processes
 **************************
@@ -4274,7 +4297,7 @@ process with pid N’ for it, where N is the number.
           my-seen                         ; => t
 
 
-File: tlisp.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
+File: merged.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
 
 26 Editor API -- Folds
 **********************
@@ -4457,7 +4480,7 @@ the last one named are ignored.  The folds are read with
           (fold-get-ranges)              ; => ((0 1) (2 3))
 
 
-File: tlisp.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
+File: merged.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
 
 27 Editor API -- Key Bindings
 *****************************
@@ -4469,7 +4492,7 @@ File: tlisp.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modu
      Execute the current command line content as a command.
 
 
-File: tlisp.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
+File: merged.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
 
 28 Editor API -- Modules
 ************************
@@ -4500,7 +4523,7 @@ They do not resolve packages themselves; loading is handled by
      nil.
 
 
-File: tlisp.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
+File: merged.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
 
 29 Editor API -- Hooks
 **********************
@@ -4522,7 +4545,7 @@ File: tlisp.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  P
      values such as ‘#<lambda>’ rather than raw object strings.
 
 
-File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
+File: merged.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
 
 30 Editor API -- Loading
 ************************
@@ -4549,7 +4572,7 @@ File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  
      only when evaluation provides the requested feature.
 
 
-File: tlisp.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
+File: merged.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
 
 31 Editor API -- Syntax Highlighting
 ************************************
@@ -4582,7 +4605,7 @@ File: tlisp.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Mode
      Return highlight spans for line LINENUM.
 
 
-File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
+File: merged.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
 
 32 Editor API -- Major Modes
 ****************************
@@ -4862,7 +4885,7 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      Run hooks for major mode NAME.
 
 
-File: tlisp.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
+File: merged.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
 
 33 Editor API -- Minor Modes
 ****************************
@@ -4981,7 +5004,7 @@ and ‘nil’, zero, or a negative number disables.
      Return active global minor mode names.
 
 
-File: tlisp.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
+File: merged.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
 
 34 Editor API -- Plugins
 ************************
@@ -5017,7 +5040,7 @@ File: tlisp.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows, 
      Clear all plugin submissions.
 
 
-File: tlisp.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
+File: merged.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
 
 35 Editor API -- Windows
 ************************
@@ -5050,7 +5073,7 @@ File: tlisp.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers
      Resize current window width by DELTA.
 
 
-File: tlisp.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
+File: merged.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
 
 36 Editor API -- Registers
 **************************
@@ -5077,7 +5100,7 @@ File: tlisp.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  P
      Paste content from register NAME.
 
 
-File: tlisp.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
+File: merged.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
 
 37 Editor API -- LSP
 ********************
@@ -5138,7 +5161,7 @@ buffer.
      hashmaps, or nil.
 
 
-File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
+File: merged.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
 
 38 Editor API -- Navigation
 ***************************
@@ -5222,7 +5245,7 @@ moving the cursor (nil when no target is found).
      as a paragraph boundary.  Returns ‘(line column)’.
 
 
-File: tlisp.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
+File: merged.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
 
 39 Editor API -- Count Prefix
 *****************************
@@ -5240,7 +5263,7 @@ File: tlisp.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dire
      Return ‘#t’ if count prefix is active.
 
 
-File: tlisp.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
+File: merged.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
 
 40 Editor API -- Dired
 **********************
@@ -5267,7 +5290,7 @@ File: tlisp.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  P
      Refresh dired buffer contents.
 
 
-File: tlisp.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
+File: merged.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
 
 41 Editor API -- Replace
 ************************
@@ -5297,7 +5320,7 @@ File: tlisp.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  
      Show current replacement match.
 
 
-File: tlisp.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
+File: merged.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
 
 42 Editor API -- Indent
 ***********************
@@ -5318,7 +5341,7 @@ File: tlisp.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellane
      Apply auto-indentation to lines from START to END.
 
 
-File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
+File: merged.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
 
 43 Editor API -- Miscellaneous
 ******************************
@@ -5691,7 +5714,7 @@ section Messages tells of.
           (editor-transient-timer-stop)  ; => nil
 
 
-File: tlisp.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
+File: merged.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
 
 44 Editor API -- AST
 ********************
@@ -5769,7 +5792,7 @@ is a hashmap with keys ‘kind’ (symbol),
      available.
 
 
-File: tlisp.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
+File: merged.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
 
 45 Editor API -- Clipboard
 **************************
@@ -5791,7 +5814,7 @@ history.
      error when no clipboard tool is available.
 
 
-File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
+File: merged.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
 
 46 Editor API -- Terminal & Viewport
 ************************************
@@ -5819,7 +5842,7 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      the new value.
 
 
-File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
+File: merged.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
 
 47 Editor API -- Browse URL
 ***************************
@@ -5837,7 +5860,7 @@ File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confir
      ‘(ok nil error details)’.
 
 
-File: tlisp.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
+File: merged.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
 
 48 Editor API -- Confirmations
 ******************************
@@ -6110,7 +6133,7 @@ first.
           (confirmation-set-resolve-policy "permissive" 1)  ; => error "confirmation-set-resolve-policy requires exactly 1 argument"
 
 
-File: tlisp.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
+File: merged.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
 
 49 Testing Framework
 ********************
@@ -6145,7 +6168,7 @@ tests.
      Assert that FORM raises an error when evaluated.
 
 
-File: tlisp.info,  Node: Index,  Prev: Testing Framework,  Up: Top
+File: merged.info,  Node: Index,  Prev: Testing Framework,  Up: Top
 
 Index
 *****
@@ -6216,6 +6239,7 @@ Index
 * error:                                 Standard Library.   (line  615)
 * eval:                                  Standard Library.   (line  872)
 * evaluation:                            Evaluation.         (line    6)
+* evaluation, interactive:               Evaluation.         (line   21)
 * features:                              Editor API --- Loading.
                                                              (line    6)
 * file operations:                       Editor API --- Files.
@@ -6306,6 +6330,7 @@ Index
                                                              (line    6)
 * remove:                                Standard Library.   (line  223)
 * REPL:                                  Standalone Runtime. (line    6)
+* REPL, in the editor:                   Evaluation.         (line   21)
 * replace:                               Editor API --- Replace.
                                                              (line    6)
 * require:                               Editor API --- Loading.
@@ -6360,57 +6385,57 @@ Index
 
 
 Tag Table:
-Node: Top497
-Node: Introduction4289
-Node: Lexical Structure5017
-Node: Data Types6055
-Node: Evaluation6782
-Node: Special Forms7371
-Node: Quasiquote System10569
-Node: Standard Library11225
-Node: Macro System76951
-Node: Tail Call Optimization77734
-Node: Standalone Runtime78416
-Node: Module System95901
-Node: Editor API --- Buffer97355
-Node: Editor API --- Cursor126650
-Node: Editor API --- Text Editing128740
-Node: Editor API --- Strings and Arrays130381
-Node: Editor API --- Search136877
-Node: Editor API --- Regular Expressions138634
-Node: Editor API --- Visual150047
-Node: Editor API --- Text Objects151242
-Node: Editor API --- Kill Ring152482
-Node: Editor API --- Undo/Redo153339
-Node: Editor API --- Modes168137
-Node: Editor API --- Files169326
-Node: Editor API --- JSON185662
-Node: Editor API --- Processes190759
-Node: Editor API --- Folds212970
-Node: Editor API --- Key Bindings220423
-Node: Editor API --- Modules220789
-Node: Editor API --- Hooks221800
-Node: Editor API --- Loading222590
-Node: Editor API --- Syntax223505
-Node: Editor API --- Major Modes224444
-Node: Editor API --- Minor Modes240624
-Node: Editor API --- Plugins246735
-Node: Editor API --- Windows247704
-Node: Editor API --- Registers248499
-Node: Editor API --- LSP249298
-Node: Editor API --- Navigation251292
-Node: Editor API --- Count Prefix253518
-Node: Editor API --- Dired253971
-Node: Editor API --- Replace254690
-Node: Editor API --- Indent255510
-Node: Editor API --- Miscellaneous256135
-Node: Editor API --- AST276302
-Node: Editor API --- Clipboard279174
-Node: Editor API --- Terminal & Viewport279911
-Node: Editor API --- Browse URL280796
-Node: Editor API --- Confirmations281591
-Node: Testing Framework298859
-Node: Index299787
+Node: Top498
+Node: Introduction4291
+Node: Lexical Structure5020
+Node: Data Types6059
+Node: Evaluation6787
+Node: Special Forms8313
+Node: Quasiquote System11512
+Node: Standard Library12169
+Node: Macro System77896
+Node: Tail Call Optimization78680
+Node: Standalone Runtime79363
+Node: Module System96849
+Node: Editor API --- Buffer98304
+Node: Editor API --- Cursor127600
+Node: Editor API --- Text Editing129691
+Node: Editor API --- Strings and Arrays131333
+Node: Editor API --- Search137830
+Node: Editor API --- Regular Expressions139588
+Node: Editor API --- Visual151002
+Node: Editor API --- Text Objects152198
+Node: Editor API --- Kill Ring153439
+Node: Editor API --- Undo/Redo154297
+Node: Editor API --- Modes169096
+Node: Editor API --- Files170286
+Node: Editor API --- JSON186623
+Node: Editor API --- Processes191721
+Node: Editor API --- Folds213933
+Node: Editor API --- Key Bindings221387
+Node: Editor API --- Modules221754
+Node: Editor API --- Hooks222766
+Node: Editor API --- Loading223557
+Node: Editor API --- Syntax224473
+Node: Editor API --- Major Modes225413
+Node: Editor API --- Minor Modes241594
+Node: Editor API --- Plugins247706
+Node: Editor API --- Windows248676
+Node: Editor API --- Registers249472
+Node: Editor API --- LSP250272
+Node: Editor API --- Navigation252267
+Node: Editor API --- Count Prefix254494
+Node: Editor API --- Dired254948
+Node: Editor API --- Replace255668
+Node: Editor API --- Indent256489
+Node: Editor API --- Miscellaneous257115
+Node: Editor API --- AST277283
+Node: Editor API --- Clipboard280156
+Node: Editor API --- Terminal & Viewport280894
+Node: Editor API --- Browse URL281780
+Node: Editor API --- Confirmations282576
+Node: Testing Framework299845
+Node: Index300774
 
 End Tag Table
 
