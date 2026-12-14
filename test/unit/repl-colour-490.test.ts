@@ -193,6 +193,11 @@ describe("SPEC-490 C-2: a value and an error are not tokenized", () => {
         for (const n of [1, 5, 9, 11]) for (let c = 3; c < String(ev(`(buffer-line ${n})`)).length; c++) expect({ n, c, codes: codesAt(shown[n]!, c) }).toEqual({ n, c, codes: [] });
         // line 7 `Error: Undefined symbol: missing-c490`: the cells may have the face of an error, and no token (490 is a number for the tokenizer)
         for (let c = 0; c < String(ev("(buffer-line 7)")).length; c++) expect(codesAt(shown[7]!, c).filter((code) => TOKENS.includes(code))).toEqual([]);
+        // the error that prints its place: line 5 holds two numbers and a path, and no cell of lines 4 and 5 has a token
+        const placed = await withPlacedError(rows);
+        try {
+          for (const n of [4, 5]) for (let c = 0; c < String(placed.ev(`(buffer-line ${n})`)).length; c++) expect({ n, c, codes: codesAt(placed.shown[n]!, c).filter((code) => TOKENS.includes(code)) }).toEqual({ n, c, codes: [] });
+        } finally { placed.dispose(); }
       } finally { dispose(); }
     });
   }
@@ -294,6 +299,16 @@ describe("SPEC-490 C-4: the lines of an error are red", () => {
 
 const line2 = (ev: Ev, n: number): number => String(ev(`(buffer-line ${n})`)).length;
 
+/** A REPL whose last entry is an error that prints its place: a function of a file, called at the prompt (lines 4 and 5). */
+async function withPlacedError(rows: (editor: Editor, file: string | undefined, width: number, height: number) => string[]) {
+  const file = await fileBuffer();
+  await file.keys(" ll");
+  await file.keys(" ;tlisp-repl\r(c490 1)\r");
+  const expected = "TLISP> (defun c490 (n)\n  (+ n missing-c490))\n=> c490\nTLISP> (c490 1)\nError: Undefined symbol: missing-c490\n   at /tmp/c490.tlisp:2:8\nTLISP> ";
+  expect([file.text(), file.ev("(buffer-line 4)"), file.ev("(buffer-line 5)")]).toEqual([expected, "Error: Undefined symbol: missing-c490", "   at /tmp/c490.tlisp:2:8"]);
+  return { ...file, shown: rows(file.editor, undefined, 90, 12) };
+}
+
 describe("SPEC-490 C-4: the lines of an error are red in the two renderers", () => {
   for (const [renderer, rows] of RENDERERS) {
     test(`C-4 ${renderer}: every cell of the lines of an error is red, with no token under it`, async () => {
@@ -303,6 +318,11 @@ describe("SPEC-490 C-4: the lines of an error are red in the two renderers", () 
         expect(text()).toBe(FIVE_TEXT);
         const shown = rows(editor, undefined, 90, 12);
         for (let c = 0; c < String(ev("(buffer-line 7)")).length; c++) expect({ c, codes: codesAt(shown[7]!, c) }).toEqual({ c, codes: [RED] });
+        // an error that prints its place: the line Error: (4) and the line of its place (5), each cell red
+        const placed = await withPlacedError(rows);
+        try {
+          for (const n of [4, 5]) for (let c = 0; c < String(placed.ev(`(buffer-line ${n})`)).length; c++) expect({ n, c, codes: codesAt(placed.shown[n]!, c) }).toEqual({ n, c, codes: [RED] });
+        } finally { placed.dispose(); }
       } finally { dispose(); }
     });
   }
@@ -366,6 +386,35 @@ describe("SPEC-490 C-6: the function moves nothing", () => {
         [LISP(0, 0), LISP(2, 4), LISP(6, 6)],
         [[0, 0, 0, 7, "help-link"], [1, 0, 1, 3, "help-link"], [2, 0, 2, 7, "help-link"], [5, 0, 5, 3, "help-link"],
           [6, 0, 6, 7, "help-link"], [7, 0, 7, String(ev("(buffer-line 7)")).length, "error"], [8, 0, 8, 7, "help-link"]],
+      ]);
+    } finally { dispose(); }
+  });
+});
+
+describe("SPEC-490 C-6: the draft", () => {
+  test("C-6 a whole form typed at the prompt, and the forms a recall puts there, are declared nowhere until the print: the ranges are those of the transcript, and the print adds its own", async () => {
+    const { ev, keys, text, dispose } = await repl();
+    try {
+      for (const form of FIVE) await keys(form + "\r");
+      const before = [languages(ev), faces(ev)];
+      await keys("(+ 1 2)");
+      expect([text(), languages(ev), faces(ev)]).toEqual([FIVE_TEXT + "(+ 1 2)", ...before]);
+      // the normal mode, back to the prompt, and two recalls: each puts another input of the history at the prompt
+      await keys("\x1b");
+      await keys("A");
+      await keys("\x1b[A");
+      expect([text().endsWith("TLISP> missing-c490"), languages(ev), faces(ev)]).toEqual([true, ...before]);
+      await keys("\x1b[A");
+      expect([text().endsWith("TLISP> (defun c490 (n)\n  (* n\n     2)) ; twice"), languages(ev), faces(ev)]).toEqual([true, ...before]);
+      // back to the draft, then Enter: the print declares the entry
+      await keys("\x1bn");
+      await keys("\x1bn");
+      expect([text(), languages(ev), faces(ev)]).toEqual([FIVE_TEXT + "(+ 1 2)", ...before]);
+      await keys("\r");
+      expect([text(), languages(ev), faces(ev)]).toEqual([
+        FIVE_TEXT + "(+ 1 2)\n=> 3\nTLISP> ",
+        [...(before[0] as unknown[]), LISP(8, 8)],
+        [...(before[1] as unknown[]), [9, 0, 9, 3, "help-link"], [10, 0, 10, 7, "help-link"]].sort((a: unknown, b: unknown) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
       ]);
     } finally { dispose(); }
   });
@@ -451,6 +500,25 @@ describe("SPEC-490 C-7: the lines of a form are found with the reader", () => {
       expect(once).toEqual([
         [LISP(0, 0), LISP(1, 1)],
         [[0, 0, 0, 7, "help-link"], [1, 0, 1, 7, "help-link"], [2, 0, 2, "Error: Undefined symbol: c490-undefined-a".length, "error"], [3, 0, 3, 7, "help-link"]],
+      ]);
+      await keys("\x1b");
+      await keys("q");
+      ev('(buffer-kill "*tlisp-repl*")');
+      ev("(tlisp-repl)");
+      expect([text(), languages(ev), faces(ev)]).toEqual([expected, ...once]);
+    } finally { dispose(); }
+  });
+
+  test("C-2 the limit: a line of an input that begins with the text of the prompt and holds only a comment is read as an entry of its own, and the reader goes on from it into the print: the line of the error is declared in lisp and has no face, before and after the buffer is made again", async () => {
+    const { ev, keys, text, dispose } = await repl();
+    try {
+      await keys("(+ 1 2)\nTLISP> ; note\r");
+      const expected = "TLISP> (+ 1 2)\nTLISP> ; note\nError: Undefined symbol: TLISP>\nTLISP> ";
+      expect(text()).toBe(expected);
+      const once = [languages(ev), faces(ev)];
+      expect(once).toEqual([
+        [LISP(0, 0), LISP(1, 2)],
+        [[0, 0, 0, 7, "help-link"], [1, 0, 1, 7, "help-link"], [3, 0, 3, 7, "help-link"]],
       ]);
       await keys("\x1b");
       await keys("q");

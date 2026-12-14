@@ -118,7 +118,8 @@
           (tlisp-repl--paint-outputs (cdr entries) (nth 0 (car entries)))))))
 
 ;; The prompt of every entry but the one at LINE, the first of a print (-1 for a whole read: then
-;; every one). A line of an input that begins with the text of the prompt is an entry of its own;
+;; every one). A line of an input that begins with the text of the prompt is an entry of its own
+;; when a whole form is on it by itself;
 ;; it has the face from its print too, so a buffer has the same ranges before and after it is made
 ;; again. The entry at LINE has the face already: it was the draft, or a print from a file painted it.
 (defun tlisp-repl--paint-prompts-after (entries line)
