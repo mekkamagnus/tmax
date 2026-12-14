@@ -85,7 +85,7 @@ Each criterion is checked by the rows named beside it and keeps the ID it was gi
 - **X-1 (record)** the full unit suite, once, behind the gate. Judged in the chain of the end.
 - **X-2 (record)** the sweep of tmax-use, once, behind the gate. Judged in the chain of the end.
 - **X-3 (record)** `typecheck:src`, `typecheck:test` and `typecheck` exit 0 on the head.
-- **X-4 (record)** the focused files at the head, one at a time: 30 files, 491 pass, 0 fail; and the two tests `main` added that read the descriptions: `format-434` (27), `tlisp-reference-469` (11).
+- **X-4 (record)** the focused files at the head, one at a time: the 30 files the criteria name, 469 pass, 0 fail — `format-434` (27) and `tlisp-reference-469` (11), the two tests `main` added that read the descriptions, among them. (Until 2026-12-15 the line said "30 files, 491 pass": that number had no log kept; see the record.)
 - **X-4b (record)** the broader check after the rebase, with the first options built: the 234 files that read a page, a description, the wire, a client or a server, one at a time.
 - **X-5 (record)** no run touched the sockets of the user.
 
