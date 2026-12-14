@@ -1,0 +1,93 @@
+# RECORD-490 — the record of the run of the REPL buffer gets its colours (#490)
+
+The history of the rounds of `SPEC-490-repl-syntax.md`. One line is added after each round; nothing
+that is written is reworded. A correction is a new line that says what it corrects. This file is
+never read whole in a round: a round reads the spec, the section of the round before, and the
+table of findings. Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| | | | | no round yet | |
+
+## Measured before round 1
+
+Every number is from the head `8f5e4e74` (`main` at the start of the branch), with no change of the
+source. The folder is `GRADE/490/look/` (not committed).
+
+- **M1, step a** (`LOOK.md`, `report.txt`, `look-5.log`). As it is, every row of the REPL is one run
+  with no code. `(syntax-set-language "lisp")` typed at the prompt, and the mode registered with
+  the language `lisp` and the REPL opened again: the screen does not change. A key at the prompt of
+  a transcript of 500 lines through the real client, 64 keys in two rounds: without a language
+  median 31.6 ms, nine of ten under 49 ms; the fixed lines declared in one range, median 71.3 ms,
+  under 194 ms.
+- **M2, the reader** (`reader-report.txt`, `reader-3.log`; `reader.test.ts`). `buffer-top-level-form-at-point`
+  answers the form and its place at the column after each prompt when the whole buffer is a
+  program. With an unfinished draft at the prompt (`TLISP> (+ 1`) it answers `ok` nil for EVERY
+  prompt; after `)` was typed once ("Error: Unexpected closing parenthesis at line 1") for every
+  prompt for good. A walk of 499 lines with it, one call by prompt: 864 to 1664 ms by round.
+- **M3, the function written in a probe** (`walk-report.txt`; `walk-2.log`, `walk-4.log`,
+  `walk-6.log`; `walk.test.ts`, nothing of the source changed). With `tlisp-form-complete-p` asked
+  of each prefix by whole lines, the ranges are right on: a form of one line and one of several
+  lines; an unfinished draft at the prompt; `)` and `(a))` in the transcript; a form whose second
+  line begins with `=> ` and one whose second line begins with the text of the prompt; an error
+  with a line `   at …`. The cursor and the editor mode are the same before and after. After `q`
+  and `tlisp-repl` the ranges are still there (the buffer was not made again). An input of two
+  forms on two lines defines both and prints one value; its range covers the first line only.
+  - The entries of 499 lines read: 9 to 44 ms.
+  - The function whole (the read, the languages, 747 faces one call each): 38 to 60 ms on an idle
+    machine (`walk-4`, `walk-6`); 119 to 314 ms in `walk-2`, a run made while the machine was
+    loaded.
+  - One entry read where it is, and three faces set: 0.1 to 0.2 ms.
+- **M4, the key through the real client** (`walk-2.log`, the test J; 501 lines, 250 languages and
+  501 faces; 96 keys by state, three rounds): no range, median 31.7 ms, nine of ten under 55.4 ms;
+  the fixed lines in one range, median 35.5 ms, under 83.6 ms; the ranges of the design, median
+  47.0 ms, under 95.5 ms. The capture of the last state (`walk-J.capture.ansi`): the prompt and
+  the marker blue, the form with its tokens, the value plain.
+- **M5, step c: the rows shown red on `main`** (`red-on-main-5.log`; `test/unit/repl-colour-490.test.ts`).
+  26 rows: 22 fail, each on the assertion of its criterion; 4 hold on `main` by nature (the two
+  guards of C-5 and the two rows of C-2 in the renderers). Three earlier runs (`red-on-main-1` to `-4`) had
+  rows red for a reason of the test, not of the defect: a name not taken from the fixture, a window too short
+  for the transcript, a line counted wrong twice; each was repaired before it was called red. On `main` one
+  Enter at 249 entries asks the reader once (the gate of Enter) and sets no face. `typecheck:test`: 0 errors
+  on the file (`typecheck-test-2.log`; the first run had three type errors of the test, `-1`).
+
+- **M6, step e: the change in place** (`green-1.log` to `green-5.log`). `green-5`: the 26 rows, 25 pass
+  (C-11 waited for the manual, written after). Between `green-1` (15 pass) and `green-5` the rows were
+  repaired seven times for a reason of the TEST, not of the change: the rows from a file opened the REPL
+  before `SPC l l`; a form of several lines was compared as if each of its lines began with the prompt; the
+  faces expected left the error out; the block cursor stood on a compared line; the transcript after a
+  fourth entry was counted wrong; "no other cell is blue" is false on a screen where an operator of the
+  theme has the colour of the face. ONE defect of the change was found on the way (`debug-colour-1.log`,
+  `debug-colour-2.log`): the outputs were painted over the entries in the order of the transcript while the
+  list the painter wants has the last entry first, so an error took for its end the line the entry BEFORE
+  it begins at. One Enter at 249 entries asks the reader twice and sets two faces (`C-9 on this head`).
+
+- **M7, step e, the rest of the change.** The manual: the section "The REPL of the Editor" in the chapter
+  Evaluation of `docs/tmax/tlisp.texinfo`, its `.info` built by `make info` (texinfo 7.3; the only other lines
+  of the `.info` that moved are the table of the places of the nodes). `faces.test.ts`, the row `F1-2`: five
+  faces. The lead's second answer (04:48): Q-4 DECIDED as its first option; Q-5 put to the user alone
+  (`COLOR: QUESTIONS FOR THE USER 1`, posted 04:50).
+
+- **M8, step e, the checks on the tree before the commits** (the logs name `8f5e4e74`, the base: the changes
+  were not committed). The 26 files that can see the change, one at a time (`rows-e1.log`): the 26 rows of the
+  piece pass; 23 other files pass. `fixed-lines-393.test.ts` had no end in the cap of 240 s there and passes
+  alone in 230 s, 39 rows (`alone-fixed-tree.log`: no hang, a file that takes four minutes). Two rows of
+  `chore44-baseline-inventory.test.ts` fail (markdown names and the method surface of the editor): the same two
+  fail with the source of `HEAD` in place of the source of the piece (`alone-chore44-on-main.log`): failures of
+  `main`. The four typechecks: 0 errors (`typecheck-1.log`).
+
+## Round 1 — not begun
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines.
+
+- **Full unit suite:** —
+- **Sweep:** —
+- **Mutations:** —
+- **Typechecks:** —
+- **Landing:** —
