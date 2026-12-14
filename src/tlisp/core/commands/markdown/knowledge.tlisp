@@ -157,11 +157,11 @@
 
 ;;; ── Wiki-links and Zettelkasten ───────────────────────────────────────
 
+;; BUG-74: match offsets are relative to the truncated search-text, so track a cumulative offset and
+;; compare against ABSOLUTE positions — without it, any link preceded by another link on the same line is
+;; undetectable.
 (defun markdown-wiki-link-at-point ()
-  "Find [[target]] at cursor position. Return target or nil.
-BUG-74: match offsets are relative to the truncated search-text, so track a
-cumulative offset and compare against ABSOLUTE positions — without it, any
-link preceded by another link on the same line is undetectable."
+  "Find [[target]] at cursor position. Return target or nil."
   (interactive)
   (let* ((line (buffer-get-line (cursor-line)))
          (col (cursor-column))

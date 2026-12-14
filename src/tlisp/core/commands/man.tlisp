@@ -103,7 +103,7 @@ page onto man-history. Returns the buffer name, or nil if the page is missing."
 
 (defun man (&optional topic)
   "Render a man page in *Man* (man-mode). With TOPIC, render it directly; with
-none, prompt (defaulting to the word at point). M-x / :man discoverable."
+none, prompt (defaulting to the word at point)."
   (interactive)
   (if topic
     (man-run topic)

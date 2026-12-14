@@ -2048,8 +2048,7 @@ Takes its pattern as one argument. Accept-function for `helpgrep'."
 
 (defun helpgrep ()
   "Prompt for a regex and full-text search the tmax + T-Lisp manuals.
-Distinct from apropos (live symbol metadata) — this searches the WRITTEN prose.
-M-x / :helpgrep discoverable via this docstring."
+Distinct from apropos (live symbol metadata) — this searches the WRITTEN prose."
   (interactive)
   (read-from-minibuffer "Helpgrep (regex): " "" "helpgrep-history" "helpgrep-run"))
 
@@ -2373,7 +2372,7 @@ info-manuals, \"tmax\" or \"tlisp\" — open that manual; with none, the tmax
 manual. Opened from inside *Info*, it is a navigation (the node shown is
 kept in the history); opened from another buffer, it starts a visit with
 an empty history. An unknown name, or a manual whose file is not
-installed, gives a message and opens nothing. M-x / :info discoverable."
+installed, gives a message and opens nothing."
   (interactive)
   (let ((name (if manual manual "tmax")))
     (cond

@@ -27,7 +27,7 @@
 ;; with "type" truncated, back-reference or opaque.
 
 (defvar debugger-last-owner nil
-  "The owner of the last report the hook received. M-x debugger-last-error
+  "The owner of the last report the hook received. `debugger-last-error'
 opens the report of the frame that runs it (`debugger-frame-id`); this is
 used only when no frame is known, as in a test.")
 
@@ -224,7 +224,7 @@ location is in a user root or in a string that was evaluated. The other
 errors are the editor's own: its refusals (Buffer is read-only) and the
 defects of its modules. The report buffer opens by itself for the errors
 of the user's code only. For the others the status line is the one the
-command set, and M-x debugger-last-error opens the report."
+command set, and `debugger-last-error' opens the report."
   (let ((failure (hashmap-get report "failure")))
     (or (and failure
              (member (hashmap-get failure "origin") (list "user" "string")))

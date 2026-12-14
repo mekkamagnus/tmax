@@ -11,7 +11,7 @@ Set by shell-start; cleared by shell-exit. The handler of the keys of the
 editor reads it to route them to the PTY.")
 
 (defun shell-start ()
-  "Start a terminal (M-x shell). Creates a PTY, enters terminal mode.
+  "Start a terminal. Creates a PTY, enters terminal mode.
 Keys go to the PTY. Press C-\\ to return to the editor."
   (interactive)
   (let ((term-id (shell)))

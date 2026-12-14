@@ -96,9 +96,10 @@
 (defun orderless-filter-candidate (components candidate)
   (orderless-match-components components candidate (list) (list)))
 
+;; BUG-79: one builtin call matches every candidate × component.
 (defun orderless-filter (input candidates)
   "Filter CANDIDATES by all space-separated INPUT components.
-Bulk-matched by the orderless-filter-candidates builtin (BUG-79): identical
+Bulk-matched by the orderless-filter-candidates builtin: identical
 component semantics to the per-candidate functions above — which stay as the
 reference implementation — but in one call instead of one interpreter
 round-trip per candidate × component (~250ms per M-x keystroke before)."

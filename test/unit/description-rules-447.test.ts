@@ -6,30 +6,40 @@
  *
  * What is read: the editor — the table of the documentation, the docstring of every function the list
  * of M-x is built from, the docstring of every function of a loaded module, exported or not (a page of
- * a function shows it too), the docstring of every variable that has a page, and the docstring of the
- * major modes of the help. The names of the functions of the modules come from their files, because no
+ * a function shows it too), the docstring of every macro (a page of a macro is made from it), the
+ * docstring of every variable that has a page, the docstring of the major modes of the help, and the
+ * docstring of every definition of a module the editor does not load at start, read from its file (fikra apart). A
+ * minor mode has no docstring of its own: the page of a mode shows the first sentence of the docstring
+ * of its function (`NAME-mode`), which is read like any other. The names of the functions of the modules come from their files, because no
  * primitive lists the functions a module does not export; the text is the text of the editor. The
  * docstrings of the user (init.tlisp) are read the same way: the test says which one breaks a rule and
  * changes none.
  *
  * What is held and what is open:
- * - R3 is HELD everywhere (2026-12-14): the 25 descriptions of the other modules that said where their
- *   command is bound, or that M-x finds it, were corrected with the module of the help.
- *   After the rebase on main (2026-12-14): #406 had landed a 26th, in the module of the reload; it is corrected
- *   too, and `load` is among the acts a reader accepted (the two commands of #406 begin with it).
+ * - R3 is HELD everywhere (2026-12-14): the descriptions of the other modules that said where their
+ *   command is bound, or that M-x finds it, were corrected with the module of the help (the table `SAID`
+ *   names each and where its key is found now; #406 landed one more, corrected at the rebase). Round 1 of
+ *   the repair of RFC-054 (2026-12-15) found the pattern too narrow: it knew "Bound to" and "M-x
+ *   discoverable" only. It knows "is bound to", every "M-x ... discoverable" and "M-x NAME" now; the lines
+ *   that speak of a binding in another sense or of M-x itself are named in `R3_SPEAKS_OF`, and the
+ *   descriptions that said M-x finds them in the other words are corrected, in the editor and in the files.
  * - R6 is HELD everywhere (2026-12-14): the 13 descriptions and the 5 mode docs of the other modules that
  *   spelled a key as Emacs does (RET, TAB, <Esc>, <Enter>) say it as the key handler names it.
- * - R4 is HELD everywhere (2026-12-14, the first batch of a reader): the 4 descriptions that named a file
+ * - R4 is HELD everywhere (2026-12-14, the first batch of a reader): the descriptions that named a file
  *   of TypeScript, a sync stub or a known limitation were corrected; the note for the one who maintains the
- *   module is a comment above the definition now.
- * - R5 is HELD on every command: no description says what the command returns, but for the 4 commands a
- *   person also calls from T-Lisp for what they give (named in the row with the reason). The rule lets a
+ *   module is a comment above its definition now. The pattern knows "only in MVP" and the name of a helper
+ *   a module keeps to itself (NAME--name) since round 1 of the repair of RFC-054 (2026-12-15).
+ * - R5 is HELD on every command: no description says what the command returns, but for the commands a
+ *   person also calls from T-Lisp for what they give (named in `VALUE_USED` with the reason; round 1 of
+ *   the repair of RFC-054 taught the pattern give, return, yield and answer, and named ten more). The rule lets a
  *   person use a value: the functions of the editor and the helpers of its modules are counted, not corrected.
  * - R1 has a first check: every command has a first sentence, and it begins with an act (the words a
  *   reader accepted are listed in the row); two commands have no description at all (#419, decision 9).
  * - R2 is HELD everywhere (2026-12-14, module by module: 224 descriptions were corrected, each reference it
  *   carried is a comment above its definition), but for one description whose example is itself a reference
- *   to an issue (named in the row with the reason).
+ *   to an issue (named in the row with the reason). Round 1 of the repair of RFC-054 (2026-12-15) found
+ *   six that named an issue or a decision record by its prefix (BUG-74, BUG-76, BUG-79, ADR-0168): the
+ *   pattern knows every prefix now, and the six are corrected.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -39,7 +49,7 @@ import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { listDocumentation } from "../../src/editor/api/documentation.ts";
 
-type Where = "the table of the documentation" | "a function of the editor" | "a variable of the editor" | "the docstring of a major mode";
+type Where = "the table of the documentation" | "a function of the editor" | "a macro of the editor" | "a module not loaded at start" | "a variable of the editor" | "the docstring of a major mode";
 /** What a description describes. `command`: a function that declared interactive, or a command of TypeScript:
  *  a person presses a key, or takes it from M-x. `function`: anything else a person calls from T-Lisp (the
  *  table, the globals, a function a module exports under a name without `--`). `helper`: a function a
@@ -53,11 +63,11 @@ const MODULE_OF_THE_HELP = "editor/commands/describe";
 const NONE = "No documentation available";
 /** The patterns of RFC-054, section 8, and the second spellings of a key (SPEC-448). */
 const RULES: Record<Rule, RegExp> = {
-  R2: /SPEC-[0-9]|RFC-0[0-9]+|#[0-9]{2,}|audit P|decision [0-9]|HELP2/, // a name of a spec, an RFC, an issue, an audit or a decision
-  R3: /\bBound\s+to\b|M-x\s+discoverable/, // a line that says where a command is bound, or that M-x finds it (on one line or two)
-  R4: /\b[\w-]+\.ts\b|sync stub|Known limitation/, // screening: a file of TypeScript, a note for a developer
-  R5: /\bReturns\b|\breturns\b(?!\s*(?:to\b|[.;]))|Answers the/, // a value the command returns ("q returns to the log", "q returns." say no value)
-  R6: /(?<![A-Za-z-])(?:RET|TAB)\b|<(?:Tab|Enter|SPC|Esc|Escape)>/, // a second spelling of a key (S-TAB is the name of the handler)
+  R2: /(?:SPEC|RFC|BUG|ADR|CHORE|ISSUE|GH)-[0-9]+|#[0-9]{2,}|audit P|decision [0-9]|HELP2/, // a name of a spec, an RFC, an issue, a decision record or an audit: by its prefix (SPEC-, RFC-, BUG-, ADR-) or by its number (#12)
+  R3: /\b[Bb]ound\s+to\b|\bM-x\b[^\n]*\bdiscoverable\b|\bM-x\s*:?[\s(]*[a-z][\w-]*\b/, // a line that says where a command is bound, or that M-x finds it ("Bound to SPC x", "is bound to nothing", "M-x / :name discoverable", "Invocable via M-x: name", "(M-x shell)")
+  R4: /\b[\w-]+\.ts\b|sync stub|[Kk]nown limitations?|\bonly in (?:the )?MVP\b|\b[a-z][a-z0-9]*--[a-z0-9-]+\b/, // screening: a file of TypeScript, a note for a developer (a known limitation), the name of a helper a module keeps to itself (NAME--name)
+  R5: /\b(?:[Rr]eturns?|[Gg]ives?|[Yy]ields?|[Aa]nswers?)\b(?!\s*(?:to\b|[.;]))(?!\s+(?:an?\s+)?message\b)/, // a value the command returns: returns, gives, yields, answers ("q returns to the log", "q returns.", "gives a message" say no value)
+  R6: /(?<![A-Za-z<>-])(?:RET|TAB|Esc)\b|<(?:Tab|Enter|SPC|Esc|Escape)>/, // a second spelling of a key (S-TAB is the name of the handler)
 };
 /** The text of a docstring without the names it quotes between a backquote and a quote: a sentence
  *  that speaks OF a name (`RET', `<Tab>') spells it to say what it is. */
@@ -93,7 +103,57 @@ function moduleFunctionNames(): string[] {
   return [...names];
 }
 
-/** Every docstring a help page can show, read from the editor. */
+/** The names of the macros the sources of the editor define: every `.tlisp` under `src/tlisp` and the library of
+ * T-Lisp written in TypeScript (`library.ts`), each once. A macro has a page (RFC-052, 6.5). */
+function macroNames(): string[] {
+  const names = new Set<string>();
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".tlisp") || entry.name === "library.ts") for (const match of readFileSync(path, "utf8").matchAll(/^\s*\(defmacro\s+([^\s()]+)/gm)) names.add(match[1]!);
+    }
+  };
+  walk(join(import.meta.dir, "..", "..", "src", "tlisp"));
+  return [...names];
+}
+
+/** The docstrings of the definitions of the files of the modules the editor does not load at start (fikra apart,
+ * parked with its ratchet): the first string after the parameters of a `defun` or a `defmacro`. A definition whose
+ * body does not begin with a string has none here. A string that spans two lines is no docstring of this dialect. */
+function fileDocstrings(): { name: string; text: string }[] {
+  const out: { name: string; text: string }[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) { if (entry.name !== "fikra") walk(path); }
+      else if (entry.name.endsWith(".tlisp")) {
+        const src = outsideComments(readFileSync(path, "utf8"));
+        for (const m of src.matchAll(/\((?:defun|defmacro)\s+([^\s()]+)\s*/g)) {
+          let i = m.index! + m[0].length;
+          if (src[i] === "(") { // the list of the parameters, closed at its own parenthesis
+            let depth = 0;
+            for (; i < src.length; i++) {
+              if (src[i] === "(") depth++;
+              else if (src[i] === ")" && --depth === 0) { i++; break; }
+            }
+          }
+          else { while (i < src.length && !/\s/.test(src[i]!)) i++; }
+          while (i < src.length && /\s/.test(src[i]!)) i++;
+          if (src[i] !== '"') continue;
+          let j = i + 1;
+          while (j < src.length && src[j] !== '"') j += src[j] === "\\" ? 2 : 1;
+          const text = src.slice(i + 1, j).replace(/\\(["\\])/g, "$1");
+          if (!text.includes("\n")) out.push({ name: m[1]!, text });
+        }
+      }
+    }
+  };
+  walk(join(import.meta.dir, "..", "..", "src", "tlisp", "core"));
+  return out;
+}
+
+/** Every docstring a help page can show, read from the editor and from the files of the modules it does not load at start. */
 function everyDocstring(ed: Editor): Doc[] {
   const out: Doc[] = listDocumentation().map((entry) => ({ where: "the table of the documentation" as Where, name: entry.name, text: entry.description }));
   const listed = new Set<string>();
@@ -115,6 +175,18 @@ function everyDocstring(ed: Editor): Doc[] {
     const { docstring: text, module } = data as { docstring?: unknown; module?: unknown };
     if (typeof text === "string" && text !== NONE) out.push({ where: "a function of the editor", name, text, module: typeof module === "string" ? module : undefined });
   }
+  // A macro: its page is made from what `describe-form-data` answers, and that holds its docstring (RFC-052,
+  // 6.5; `help-form-text`). A macro of a module that is not loaded answers nil, and is not read (as the functions above).
+  for (const name of macroNames()) {
+    const form = ev(ed, `(describe-form-data ${JSON.stringify(name)})`) as { kind?: unknown; text?: unknown; module?: unknown } | null;
+    if (form === null || typeof form !== "object" || form.kind !== "macro") continue;
+    if (typeof form.text === "string" && form.text !== NONE) out.push({ where: "a macro of the editor", name, text: form.text, module: typeof form.module === "string" ? form.module : undefined });
+  }
+  // A module the editor does not load at start (the commands and the runner of trt): once it is loaded, the page of
+  // one of its functions shows the docstring of its file. That docstring is read from the file: the first string after
+  // the parameters of the definition. A name the editor answered for is not read twice.
+  const read = new Set(out.map((doc) => doc.name));
+  for (const { name, text } of fileDocstrings()) if (!read.has(name) && text !== NONE) out.push({ where: "a module not loaded at start", name, text });
   for (const name of ev(ed, "(describe-variables-list)") as string[]) {
     const text = ev(ed, `(hashmap-get (describe-variable-data ${JSON.stringify(name)}) "docstring")`);
     if (typeof text === "string") out.push({ where: "a variable of the editor", name, text });
@@ -137,7 +209,7 @@ beforeAll(async () => {
   for (const doc of all) {
     doc.kind = doc.where === "the docstring of a major mode" ? "mode"
       : commands.has(doc.name) ? "command"
-      : doc.where === "the table of the documentation" || (doc.where === "a function of the editor" && exported.has(doc.name) && !doc.name.includes("--")) ? "function"
+      : doc.where === "the table of the documentation" || ((doc.where === "a function of the editor" || doc.where === "a macro of the editor") && exported.has(doc.name) && !doc.name.includes("--")) ? "function"
       : "helper";
   }
 });
@@ -145,6 +217,59 @@ const kind = (doc: Doc): Kind => doc.kind ?? "helper";
 afterAll(() => { fixture?.dispose(); fixture = undefined; });
 
 /** The descriptions that break RULE, in the scope this change holds: the table and the module of the help. */
+/** The text of a T-Lisp file outside its comments (a string may hold a semicolon). */
+const outsideComments = (text: string): string => {
+  let out = ""; let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (inString) {
+      if (c === "\\") { out += text.slice(i, i + 2); i++; continue; }
+      if (c === '"') inString = false;
+      out += c;
+    } else if (c === '"') { inString = true; out += c; }
+    else if (c === ";") { while (i < text.length && text[i] !== "\n") i++; }
+    else out += c;
+  }
+  return out;
+};
+const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith(".tlisp") ? [join(dir, entry.name)] : []);
+/** Every line of every T-Lisp file of the sources, outside its comments, with its file and its number. */
+const LINES_OF_THE_MODULES = walk(join(import.meta.dir, "..", "..", "src", "tlisp")).flatMap((path) => outsideComments(readFileSync(path, "utf8")).split("\n").map((line, n) => ({ path, n: n + 1, line })));
+/** What the editor answers to a person, not a description: outside the rule. */
+const MESSAGES = ["grep backend pending (#309)", "grep fallback pending #309", "rename hunks: use file-level ops (#287)", "copy hunks: use file-level ops (#287)"];
+const isFikra = (path: string): boolean => path.includes(`${join("src", "tlisp", "core", "fikra")}${path.includes("\\") ? "\\" : "/"}`);
+
+/** A match of R3 that says NOT where a command is found: a binding in another sense (a key, a symbol, a variable,
+ * a record), or a sentence that speaks OF M-x. Each phrase must still be found in a description or in a line of
+ * the modules (the two rows of R3 say so): the list cannot go stale. */
+const R3_SPEAKS_OF: [string, string][] = [
+  ["bound to a key sequence", "what `key-binding` answers"],
+  ["bound to the head of FORM", "the macro at the head of a form"],
+  ["bound to its head", "the macro at the head of a form"],
+  ["is bound to its name", "whether a function is bound"],
+  ["is bound to a callable function", "whether a name is bound (trt)"],
+  ["bound to SYMBOL", "the function of a symbol"],
+  ["bound to KEY in *Help*", "what the page of a key shows"],
+  ["is bound to nothing", "a key bound to nothing"],
+  ["bound to g)", "the action of a hint, bound to a key of the stagehand"],
+  ["bound to the opening", "a record bound to a question"],
+  ["bound to the place it names", "a destination bound to a place"],
+  ["bound to 0", "a variable bound to a counter"],
+  ["bound to a function", "a name bound to a function"],
+  ["bound to the value it has", "a variable bound to its last value"],
+  ["is bound to no macro", "whether the head of a form is a macro"],
+  ["M-x candidate", "the candidates of M-x"],
+  ["M-x source", "the source of the commands of M-x"],
+  ["M-x only", "when M-x runs"],
+  ["M-x command", "what a helper is not, or the commands a person took"],
+  ["M-x keystroke", "the cost of a completion at each key of M-x"],
+  ["M-x apropos | M-x helpgrep", "a hint of the command line that names two commands"],
+  ["M-x (command palette)", "the row of the key SPC ; on the page of the mode of M-x"],
+];
+/** The lines of a text that break R3 and say where a command is found. */
+const r3LinesLeft = (text: string): string[] => unquoted(text).split("\n").filter((line) => RULES.R3.test(line) && !R3_SPEAKS_OF.some(([phrase]) => line.includes(phrase)));
+const r3Left = (docs: Doc[] = all): Doc[] => docs.filter((doc) => r3LinesLeft(doc.text).length > 0);
+
 const held = (doc: Doc): boolean => doc.where === "the table of the documentation" || doc.where === "the docstring of a major mode" || doc.module === MODULE_OF_THE_HELP;
 const broken = (rule: Rule, docs: Doc[] = all): Doc[] => docs.filter((doc) => RULES[rule].test(unquoted(doc.text)));
 const named = (docs: Doc[]): string[] => docs.map((doc) => `${doc.where} ${doc.name}`);
@@ -156,6 +281,17 @@ describe("#447: every docstring a help page can show is read", () => {
     expect(count("a function of the editor")).toBeGreaterThan(1000);
     expect(count("a variable of the editor")).toBeGreaterThan(50);
     expect(count("the docstring of a major mode")).toBeGreaterThan(2); // every mode that has one, among them the help (below)
+    // a module the editor does not load at start: the commands of trt are read from their file
+    expect(all.some((doc) => doc.where === "a module not loaded at start" && doc.name === "trt-run-tests")).toBe(true);
+    // the macros are read, with the docstring their page is made from (push, pop, incf and decf among those of the library written in TypeScript)
+    const macros = all.filter((doc) => doc.where === "a macro of the editor").map((doc) => doc.name);
+    expect({ read: macros.length, library: ["push", "pop", "incf", "decf"].every((name) => macros.includes(name)) }).toEqual({ read: expect.any(Number), library: true });
+    expect(macros.length).toBeGreaterThanOrEqual(4);
+    // a minor mode has no docstring of its own: the page of a mode shows the first sentence of the docstring of its
+    // function (`NAME-mode`, `help-minor-mode-lines`). Each one is read.
+    const modes = ev(fixture!.editor, "(minor-mode-list-all)") as string[];
+    expect(modes.length).toBeGreaterThan(0);
+    expect(modes.filter((mode) => !all.some((doc) => doc.name === `${mode}-mode`)).sort()).toEqual([]);
     // the witnesses of the scope: the module of the help is among the functions, and its pages are read
     expect(all.some((doc) => doc.module === MODULE_OF_THE_HELP && doc.name === "help-follow")).toBe(true);
     expect(all.some((doc) => doc.where === "the docstring of a major mode" && doc.name === "help")).toBe(true);
@@ -166,7 +302,7 @@ describe("#447: every docstring a help page can show is read", () => {
 
 describe("#447: R3 — no line says where a command is bound, or that M-x finds it (the page shows the key)", () => {
   test("D2 R3 is held on the table of the documentation and on the module of the help", () => {
-    expect(named(broken("R3").filter(held))).toEqual([]);
+    expect(named(r3Left().filter(held))).toEqual([]);
   });
 
   test("D2 the page shows what the lines that were removed said: the keys of a command are on its page", async () => {
@@ -184,28 +320,35 @@ describe("#447: R3 — no line says where a command is bound, or that M-x finds 
 
   test("D2 R3 is held on every module of the editor: no description a page can show says where its command is bound, or that M-x finds it", () => {
     // the page shows the keys of a command under its own title (the row above); the 25 descriptions that said it,
-    // in the modules of the buffers, of the case, of the debugger, of occur, of the save and of the REPL, were corrected
-    expect(named(broken("R3"))).toEqual([]);
+    // in the modules of the buffers, of the case, of the debugger, of occur, of the save and of the REPL, were corrected;
+    // and the 7 that said M-x finds them in other words than the pattern of before knew (round 1 of the repair of RFC-054)
+    expect(named(r3Left())).toEqual([]);
+    // a phrase of the list that no description holds any more would hide a line that breaks R3: none
+    expect(R3_SPEAKS_OF.filter(([phrase]) => !all.some((doc) => doc.text.includes(phrase)) && !LINES_OF_THE_MODULES.some((row) => row.line.includes(phrase))).map(([phrase]) => phrase)).toEqual([]);
   });
 
-  test("D2 where a person finds what the 26 lines said: the keys are on the page, or in the description, or M-x lists the command", async () => {
-    /** The keys each line named, and where they are found now. `page`: under the title of the keys on the page of
-     * the function. `description`: a key of the keymap of the buffer of the error report, which the page of a
-     * function does not show; the description says it. `M-x`: the command declared interactive. `nowhere`: the
-     * line named a key that is bound to no command. */
-    const SAID: [string, string[] | "M-x" | "nowhere", "page" | "description" | "M-x" | "nowhere"][] = [
-      ["backtrace-enter", ["Enter"], "description"], ["backtrace-next", ["j"], "description"], ["backtrace-prev", ["k"], "description"],
-      ["backtrace-quit", ["q"], "description"], ["backtrace-toggle", ["Tab"], "description"],
-      ["bury-buffer", "M-x", "M-x"], ["kill-buffer", "M-x", "M-x"], ["rename-buffer", "M-x", "M-x"], ["save-some-buffers", "M-x", "M-x"],
-      ["capitalize-word", ["M-c"], "page"], ["downcase-word", ["M-l"], "page"], ["upcase-word", ["M-u"], "page"], ["transpose-chars", ["C-t"], "page"],
-      ["next-buffer", ["SPC x n"], "page"], ["previous-buffer", ["SPC x p"], "page"], ["rename-buffer-interactive", ["SPC x r"], "page"],
-      ["occur-prompt", ["SPC s o"], "page"], ["occur-jump", ["Enter"], "page"],
-      ["tlisp-repl-arrow", ["Up", "Down"], "page"], ["tlisp-repl-enter", ["Enter"], "page"], ["tlisp-repl-eval-at-point", ["SPC l l"], "page"],
-      ["tlisp-repl-quit", ["q"], "page"], ["tlisp-repl-recall", ["M-p", "M-n"], "page"], ["tlisp-repl-resume", ["A", "o"], "page"],
-      ["reload-module-of-file", ["SPC l r"], "page"], // landed on main with #406 after the rules: corrected at the rebase (2026-12-14)
-      ["write-file", "nowhere", "nowhere"],
-    ];
-    expect(SAID.map(([name]) => name).sort()).toEqual(["backtrace-enter", "backtrace-next", "backtrace-prev", "backtrace-quit", "backtrace-toggle", "bury-buffer", "capitalize-word", "downcase-word", "kill-buffer", "next-buffer", "occur-jump", "occur-prompt", "previous-buffer", "reload-module-of-file", "rename-buffer", "rename-buffer-interactive", "save-some-buffers", "tlisp-repl-arrow", "tlisp-repl-enter", "tlisp-repl-eval-at-point", "tlisp-repl-quit", "tlisp-repl-recall", "tlisp-repl-resume", "transpose-chars", "upcase-word", "write-file"]); // the 25 the census named before they were corrected
+  /** The keys each line named, and where they are found now. `page`: under the title of the keys on the page of
+   * the function. `description`: a key of the keymap of the buffer of the error report, which the page of a
+   * function does not show; the description says it. `M-x`: the command declared interactive. `nowhere`: the
+   * line named a key that is bound to no command. */
+  const SAID: [string, string[] | "M-x" | "nowhere", "page" | "description" | "M-x" | "nowhere"][] = [
+    ["backtrace-enter", ["Enter"], "description"], ["backtrace-next", ["j"], "description"], ["backtrace-prev", ["k"], "description"],
+    ["backtrace-quit", ["q"], "description"], ["backtrace-toggle", ["Tab"], "description"],
+    ["bury-buffer", "M-x", "M-x"], ["kill-buffer", "M-x", "M-x"], ["rename-buffer", "M-x", "M-x"], ["save-some-buffers", "M-x", "M-x"],
+    ["capitalize-word", ["M-c"], "page"], ["downcase-word", ["M-l"], "page"], ["upcase-word", ["M-u"], "page"], ["transpose-chars", ["C-t"], "page"],
+    ["next-buffer", ["SPC x n"], "page"], ["previous-buffer", ["SPC x p"], "page"], ["rename-buffer-interactive", ["SPC x r"], "page"],
+    ["occur-prompt", ["SPC s o"], "page"], ["occur-jump", ["Enter"], "page"],
+    ["tlisp-repl-arrow", ["Up", "Down"], "page"], ["tlisp-repl-enter", ["Enter"], "page"], ["tlisp-repl-eval-at-point", ["SPC l l"], "page"],
+    ["tlisp-repl-quit", ["q"], "page"], ["tlisp-repl-recall", ["M-p", "M-n"], "page"], ["tlisp-repl-resume", ["A", "o"], "page"],
+    ["reload-module-of-file", ["SPC l r"], "page"], // landed on main with #406 after the rules: corrected at the rebase (2026-12-14)
+    ["write-file", "nowhere", "nowhere"],
+    // round 1 of the repair of RFC-054 (2026-12-15): "M-x / :helpgrep discoverable via this docstring", "M-x / :info discoverable",
+    // "M-x / :man discoverable", "Start a terminal (M-x shell)": each is a command, and M-x lists it
+    ["helpgrep", "M-x", "M-x"], ["info", "M-x", "M-x"], ["man", "M-x", "M-x"], ["shell-start", "M-x", "M-x"],
+  ];
+  test(`D2 where a person finds what the ${SAID.length} lines said: the keys are on the page, or in the description, or M-x lists the command`, async () => {
+    expect(new Set(SAID.map(([name]) => name)).size).toBe(SAID.length); // a command is named once
+    expect(SAID.length).toBe(30); // the 26 of the census of 2026-12-14 and the four of round 1 of the repair of RFC-054
     const fixture = await createEditorFixture({ initialContent: "" });
     const ed = fixture.editor;
     try {
@@ -312,13 +455,15 @@ describe("#447: R6 — one spelling of a key inside a description, the one of th
 describe("#447 (M3): the patterns are run on every docstring and their matches are kept", () => {
   test("D4 a count for screening, by rule and by scope — not a count of violations", () => {
     const census = (Object.keys(RULES) as Rule[]).map((rule) => {
-      const docs = broken(rule);
+      const docs = rule === "R3" ? r3Left() : broken(rule);
       return { rule, everywhere: docs.length, inTheScopeHeld: docs.filter(held).length };
     });
     console.log(`#447 — the patterns on ${all.length} docstrings: ${JSON.stringify(census)}`);
-    for (const rule of ["R3", "R4", "R6"] as Rule[]) console.log(`#447 — ${rule}: ${broken(rule).length} docstrings: ${broken(rule).map((doc) => doc.name).join(", ")}`);
+    /** The words of a docstring around what a rule matched: what the screening line shows. */
+    const around = (rule: Rule, doc: Doc): string => { const m = RULES[rule].exec(unquoted(doc.text)); const at = m?.index ?? 0; return `${doc.name} [${doc.text.slice(Math.max(0, at - 30), at).replace(/\s+/g, " ")}|${doc.text.slice(at, at + 45).replace(/\s+/g, " ")}]`; };
+    for (const rule of ["R3", "R4", "R6"] as Rule[]) console.log(`#447 — ${rule}: ${(rule === "R3" ? r3Left() : broken(rule)).length} docstrings: ${(rule === "R3" ? r3Left() : broken(rule)).map((doc) => around(rule, doc)).join("; ")}`);
     // R3 and R6 are held everywhere
-    for (const rule of ["R3", "R6"] as Rule[]) expect({ rule, row: census.find((row) => row.rule === rule) }).toEqual({ rule, row: { rule, everywhere: 0, inTheScopeHeld: 0 } });
+    for (const rule of ["R3", "R6"] as Rule[]) expect({ rule, row: census.find((row) => row.rule === rule) }).toEqual({ rule, row: { rule, everywhere: 0, inTheScopeHeld: 0 } }); // R3 after its list of the words that speak of a binding or of M-x
   });
 
   test("D4 each pattern matches what it is written for: a description that breaks a rule is caught by that rule and no other", async () => {
@@ -341,19 +486,27 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
     } finally { fixture.dispose(); }
   });
 
-  test("D5 R4 is held everywhere: no description names a file of TypeScript, a sync stub or a known limitation", () => {
+  test("D5 R4 is held everywhere: no description names a file of TypeScript, a sync stub, a known limitation or a helper a module keeps to itself", () => {
     // what each said and says; the note for the one who maintains the module is a comment above the definition now
-    const CORRECTED: [string, string, string][] = [
+    /** [name, what it said, what it says now, the source corrected when the name has two descriptions]: a name
+     * read from two sources (the table of the documentation and its module) has two texts; the sentence corrected is
+     * in the one source, and no text of the name still says what it said. */
+    const CORRECTED: [string, string, string, Where?][] = [
       ["macro-handle-q", "(handled by macro-dispatch-record in normal-handler.ts)", "and wait for the next key."],
       ["markdown-export-dispatch", "read-string is a sync stub", "Say in the status how to export a markdown file"],
       ["markdown-new-from-template", "SPEC note (audit P2.6): read-string is a sync stub", "The template is chosen by the keys pressed before"],
       ["help-first-sentence", "the rule of the sentence commands, delete-ops.ts", "the rule of the sentence commands of the editor"],
       ["*active-terminal*", "Read by terminal-handler.ts", "The handler of the keys of the editor reads it"],
+      // round 1 of the repair of RFC-054 (2026-12-15)
+      ["browse-url-at-point", "Same-line detection only in MVP.", "Detect the URL at the cursor and open it via browse-url.", "the table of the documentation"],
+      ["trt--elapsed-ms", "(a prior trt--now-ms value)", "(a time in milliseconds, read before)"], // a module the editor does not load at start: read from its file
     ];
     expect(named(broken("R4"))).toEqual([]);
-    for (const [name, was, now] of CORRECTED) {
-      const flat = all.filter((doc) => doc.name === name).map((doc) => doc.text.replace(/\s+/g, " "));
-      expect({ name, read: flat.length, said: flat.every((text) => text.includes(now)), stillSays: flat.some((text) => text.includes(was)) }).toEqual({ name, read: flat.length, said: true, stillSays: false });
+    for (const [name, was, now, source] of CORRECTED) {
+      const docs = all.filter((doc) => doc.name === name && (source === undefined || doc.where === source));
+      const flat = docs.map((doc) => doc.text.replace(/\s+/g, " "));
+      const everyText = all.filter((doc) => doc.name === name).map((doc) => doc.text.replace(/\s+/g, " "));
+      expect({ name, read: flat.length, said: flat.every((text) => text.includes(now)), stillSays: everyText.some((text) => text.includes(was)) }).toEqual({ name, read: flat.length, said: true, stillSays: false });
       expect(flat.length).toBeGreaterThan(0);
     }
   });
@@ -364,6 +517,17 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
       ["markdown-find-code-block", "a function of the markdown mode: (start end lang), or nil"],
       ["project-root", "the root of the project, for a configuration that reads it"],
       ["replace-string", "the number of replacements, for a configuration that counts them"],
+      // functions of the markdown mode: their commands call them for what they give (round 1 of the repair of RFC-054)
+      ["markdown-link-at-point", "the URL at the cursor, or nil: the commands of the links call it"],
+      ["markdown-wiki-link-at-point", "the target of a wiki link, or nil: the commands of the links and of the knowledge call it"],
+      ["markdown-current-subtree-range", "(start end level) of the heading at the cursor, or nil: the commands of the subtree call it"],
+      ["markdown-skip-front-matter", "the line after the front matter, or 0: the command that inserts a note calls it"],
+      ["markdown-src-block-at-point", "the fenced block at the cursor, or nil: the commands of a block call it"],
+      ["markdown-embed-target-at-point", "the target of an embedded link, or nil: a command of the links calls it"],
+      ["markdown-scan-tags", "the (line col tag) rows of the tags of the buffer: three commands of the navigation call it"],
+      ["markdown-scan-wiki-links", "the (line col target) rows of the links of the buffer: two commands of the knowledge call it"],
+      ["markdown-wiki-link-range-at-point", "(line start-col end-col) of the range at the cursor, or nil: two commands of the knowledge call it"],
+      ["reload-module", "t when the module is loaded again: a configuration calls it as a function (#406)"],
     ];
     expect(broken("R5").filter((doc) => kind(doc) === "command").map((doc) => doc.name).sort()).toEqual(VALUE_USED.map(([name]) => name).sort());
     for (const [name] of VALUE_USED) expect(all.some((doc) => doc.name === name && kind(doc) === "command")).toBe(true);
@@ -378,11 +542,12 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
     try {
     /** The commands without a description: a function of TypeScript shadows the definition of T-Lisp that has one (#419, decision 9). */
     const NO_DESCRIPTION = ["split-window-below", "split-window-right"];
+    /** Their definition of T-Lisp, read from its file (a module not loaded at start), has one: `split` is an act (round 1 of the repair of RFC-054). */
     /** The first words a reader accepted, each by its work in the sentence: a verb of the act; an adverb or
      * the words before the verb (where, when, how); a key, then what it does. A word that is not here fails
      * the row: the reader adds it, or the description is corrected. Each is the first word of a command today. */
     const ACTS = `move open toggle prompt switch save show insert give evaluate start find repeat navigate
-      create close rename read align detect search go leave follow focus delete uppercase lowercase replace
+      create close rename read align detect search go leave follow focus delete split uppercase lowercase replace
       copy in jump export set quit display remove demote transpose capitalize equalize undo redo discard
       comment kill render execute scan tab cycle scroll handle prepend strip build from on bury file capture
       carry mark stop describe indent re-indent ask clear prime increase context-aware write fold generate
@@ -405,7 +570,9 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
   });
 
   /** The descriptions corrected for R2, name by name. */
-  const R2_CORRECTED = ["macro-handle-q", "markdown-export-dispatch", "markdown-new-from-template", "markdown-src-block-at-point", "grep-search", "help-first-sentence", "info-bury"];
+  const R2_CORRECTED = ["macro-handle-q", "markdown-export-dispatch", "markdown-new-from-template", "markdown-src-block-at-point", "grep-search", "help-first-sentence", "info-bury",
+    // round 1 of the repair of RFC-054: a reference named by its prefix (BUG-74, BUG-76, BUG-79, ADR-0168)
+    "markdown-link-at-point", "markdown-wiki-link-at-point", "marginalia-annotate-candidates", "orderless-filter", "rename-file-pending-source", "copy-file-pending-source"];
   /** The modules and the kinds of description whose every description holds R2 (a batch each; the references a
    * description carried are comments above its definition). */
   const R2_DONE = [
@@ -418,6 +585,7 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
     "editor/modes/truncate-lines", "editor/commands/macros", "editor/commands/markdown/formatting", "editor/commands/post-newline",
     "editor/commands/indent-ops", "editor/commands/shell", "editor/commands/snippet", "editor/completion/vertico", "editor/commands/jumplist",
     "editor/commands/marks", "editor/commands/repeat", "editor/commands/man", "editor/commands/grep",
+    "editor/commands/markdown/links", "editor/completion/marginalia", "editor/completion/orderless",
   ];
   /** A match of the pattern that is no reference: the description shows the syntax of what it describes. */
   const R2_EXEMPT: [string, string][] = [
@@ -428,26 +596,7 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
   const R2_OPEN_MAX = 0;
 
   test("D5 R2 in the files of the modules the editor does not load at start: no line outside a comment names a reference, but in fikra (open, named)", () => {
-    /** The text of a T-Lisp file outside its comments (a string may hold a semicolon). */
-    const outsideComments = (text: string): string => {
-      let out = ""; let inString = false;
-      for (let i = 0; i < text.length; i++) {
-        const c = text[i]!;
-        if (inString) {
-          if (c === "\\") { out += text.slice(i, i + 2); i++; continue; }
-          if (c === '"') inString = false;
-          out += c;
-        } else if (c === '"') { inString = true; out += c; }
-        else if (c === ";") { while (i < text.length && text[i] !== "\n") i++; }
-        else out += c;
-      }
-      return out;
-    };
-    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith(".tlisp") ? [join(dir, entry.name)] : []);
-    const linesOf = walk(join(import.meta.dir, "..", "..", "src", "tlisp")).flatMap((path) => outsideComments(readFileSync(path, "utf8")).split("\n").map((line, n) => ({ path, n: n + 1, line })).filter((row) => RULES.R2.test(row.line)));
-    /** What the editor answers to a person, not a description: outside the rule. */
-    const MESSAGES = ["grep backend pending (#309)", "grep fallback pending #309", "rename hunks: use file-level ops (#287)", "copy hunks: use file-level ops (#287)"];
-    const isFikra = (path: string): boolean => path.includes(`${join("src", "tlisp", "core", "fikra")}${path.includes("\\") ? "\\" : "/"}`);
+    const linesOf = LINES_OF_THE_MODULES.filter((row) => RULES.R2.test(row.line));
     const described = linesOf.filter((row) => !isFikra(row.path) && !MESSAGES.some((message) => row.line.includes(message)));
     // one line is left, and it is the description the row above exempts
     expect(described.length).toBe(1);
@@ -457,6 +606,12 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
     console.log(`#447 — R2 in the files of fikra, open: ${fikra.length} lines in ${new Set(fikra.map((row) => row.path)).size} files`);
     expect(fikra.length).toBeGreaterThan(0);
     expect(fikra.length).toBeLessThanOrEqual(46); // the most: a change of fikra lowers it or leaves it
+  });
+
+  test("D5 R3 in the files of the modules the editor does not load at start: no line outside a comment says where a command is bound, or that M-x finds it", () => {
+    // a module the editor does not load at start has no description in the editor (the commands of trt): its lines are read in its file
+    const lines = LINES_OF_THE_MODULES.filter((row) => !isFikra(row.path) && RULES.R3.test(row.line) && !R3_SPEAKS_OF.some(([phrase]) => row.line.includes(phrase)));
+    expect(lines.map((row) => `${row.path}:${row.n}: ${row.line.trim().slice(0, 90)}`)).toEqual([]);
   });
 
   test("D5 R2 is held on every description a page can show, but for the one named with its reason", () => {

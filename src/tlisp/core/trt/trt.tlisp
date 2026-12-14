@@ -68,7 +68,7 @@ in trt--names. Called by the deftest macro expansion; also public so programmati
   (trt-now-ms))
 
 (defun trt--elapsed-ms (start)
-  "Milliseconds elapsed since START (a prior trt--now-ms value)."
+  "Milliseconds elapsed since START (a time in milliseconds, read before)."
   (- (trt-now-ms) start))
 
 ;; ── deftest macro ─────────────────────────────────────────────────────

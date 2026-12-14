@@ -24,7 +24,7 @@ Uses POSITIONAL args to log-program-run because T-Lisp's reader treats bare
                            ""))))))
 
 (defun trt-run-tests ()
-  "Run the trt test suite and report to *Messages*. Invocable via M-x: trt-run-tests."
+  "Run the trt test suite and report to *Messages*."
   (condition-case err
     (progn
       (trt-reset)
@@ -47,8 +47,7 @@ Uses POSITIONAL args to log-program-run because T-Lisp's reader treats bare
     (error (e) (message (string-append "trt error: " e)))))
 
 (defun trt-run-failing ()
-  "Re-run only the tests that failed in the last run. The core TDD red-green loop accelerator.
-Invocable via M-x: trt-run-failing."
+  "Re-run only the tests that failed in the last run. The core TDD red-green loop accelerator."
   (condition-case err
     (let ((names (trt-failed-names)))
       (if (= (length names) 0)
@@ -69,7 +68,7 @@ Invocable via M-x: trt-run-failing."
 
 (defun trt-find-test (name)
   "Report the file and line where the test NAME is defined, searching test/tlisp/*.test.tlisp.
-Invocable via M-x: trt-find-test. Reports a precise source pointer to *Messages*."
+Reports a precise source pointer to *Messages*."
   (condition-case err
     (let ((found nil)
           (target (string-append "(deftest " name)))
@@ -87,7 +86,7 @@ Invocable via M-x: trt-find-test. Reports a precise source pointer to *Messages*
     (error (e) (message (string-append "trt error: " e)))))
 
 (defun trt-run-test (name)
-  "Run a single named test and report its result to *Messages*. Invocable via M-x: trt-run-test."
+  "Run a single named test and report its result to *Messages*."
   (condition-case err
     (progn
       (trt-reset-store)

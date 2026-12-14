@@ -272,7 +272,7 @@ not already used by another buffer."
 ;; read-from-minibuffer (a free-form completing-read over an empty table).
 (defvar rename-buffer-pending nil
   "Flag set by rename-buffer-interactive so rename-buffer-apply knows it is
-servicing a prompted rename rather than a direct M-x rename-buffer call.")
+servicing a prompted rename rather than a direct call of `rename-buffer'.")
 
 (defun rename-buffer-apply (new-name)
   "Minibuffer accept handler for the prompted rename. Performs the rename with

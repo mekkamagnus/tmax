@@ -68,10 +68,11 @@
       (hashmap-set candidate "annotation" (funcall annotator candidate))
       (hashmap-set candidate "annotation" ""))))
 
+;; BUG-79: the three built-in categories bulk-annotate through one builtin call.
 (defun marginalia-annotate-candidates (category candidates)
   "Annotate every CATEGORY candidate.
 The three built-in categories (command/buffer/file) bulk-annotate via the
-marginalia-annotate-builtin-candidates builtin (BUG-79) — identical output to
+marginalia-annotate-builtin-candidates builtin — identical output to
 the per-candidate annotators below, which stay the reference implementation —
 because driving those per candidate cost ~217ms per M-x keystroke. Custom
 registered annotators keep the generic per-candidate path."

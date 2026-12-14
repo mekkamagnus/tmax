@@ -264,8 +264,9 @@ delete-directory is the directory command."
 
 ;; ── rename-file / copy-file (#361, two prompts each) ──────────────────
 
+;; ADR-0168: a prompt hands its answer to its accept function, so the source waits in a module variable.
 (defvar rename-file-pending-source nil
-  "The source awaiting rename-file's destination prompt (ADR-0168).")
+  "The source awaiting rename-file's destination prompt.")
 
 ;; ── a protected folder as the SOURCE asks first (#387, ADR-0332) ──────
 ;;
@@ -576,8 +577,9 @@ visible status-line message."
         (setq said (concat "rename-file: failed to rename " source))))
     said))
 
+;; ADR-0168: a prompt hands its answer to its accept function, so the source waits in a module variable.
 (defvar copy-file-pending-source nil
-  "The source awaiting copy-file's destination prompt (ADR-0168).")
+  "The source awaiting copy-file's destination prompt.")
 
 ;; #361.
 (defun copy-file (&optional source)

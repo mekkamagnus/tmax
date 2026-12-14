@@ -342,10 +342,11 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     type: 'function'
   },
   {
+    // Known limitation, for the one who maintains the module (RFC-054, R4): same-line detection only in MVP.
     name: 'browse-url-at-point',
     category: 'browse',
     signature: '(browse-url-at-point) → hashmap',
-    description: 'Detect the URL at the cursor and open it via browse-url. Recognizes bare URLs (https?://...), markdown inline links [text](url), angle-bracket URLs <url>, RFC-NNN/SPEC-NNN docs references, and #NNN GitHub issues. Same-line detection only in MVP.',
+    description: 'Detect the URL at the cursor and open it via browse-url. Recognizes bare URLs (https?://...), markdown inline links [text](url), angle-bracket URLs <url>, RFC-NNN/SPEC-NNN docs references, and #NNN GitHub issues.',
     examples: [
       'Place cursor on a URL, press gX',
       ';; returns whatever browse-url returns (success or structured error)',

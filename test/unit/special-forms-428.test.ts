@@ -16,7 +16,7 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { withoutFollowDocstringOf445 } from "../helpers/help-pages-445.ts";
-import { moduleOnceOnThePage } from "../helpers/help-pages-rfc054.ts";
+import { moduleOnceOnThePage, sentenceOfShellStart } from "../helpers/help-pages-rfc054.ts";
 import { SPECIAL_FORMS } from "../../src/tlisp/evaluator/special-form-dispatch.ts";
 import { createDescribeOps } from "../../src/editor/api/describe-ops.ts";
 import { TLispEnvironmentImpl } from "../../src/tlisp/environment.ts";
@@ -713,7 +713,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           // (RFC-054, M10: the page of a function that is no special form — this branch — says its module once, in
           // the line of its signature: what changed is read by moduleOnceOnThePage, and the rest of the page is
           // the rest of the record)
-          const ofMain = moduleOnceOnThePage(MAIN_PAGE(label), text);
+          // (and round 1 of the repair of the run, R3: the first sentence of shell-start on its page, read by sentenceOfShellStart)
+          const ofMain = sentenceOfShellStart(moduleOnceOnThePage(MAIN_PAGE(label), text), text);
           sameAsMain = withoutSourceSection(text.split("\n")).join("\n") === withoutSourceSection(ofMain.split("\n")).join("\n");
         } else if (label === "apropos-documentation-run terminal") {
           // SPEC-436: the docstring of shell-active-terminal-id said that boundp is not a builtin; #436 made it one,
@@ -721,7 +722,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           // row is read apart: whole, against the docstring of the source
           const row = "[shell-active-terminal-id]";
           const live = text.split("\n");
-          const record = MAIN_PAGE(label).split("\n");
+          // (and round 1 of the repair of the run, R3: the first sentence of shell-start on the page, read by sentenceOfShellStart)
+          const record = sentenceOfShellStart(MAIN_PAGE(label), live.join("\n")).split("\n");
           expect(withoutRows(live, [row, ...rowsOf447(record)]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record)]).join("\n"));
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
@@ -745,6 +747,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           // The page ends with the first line of the form that follows the definition: the record holds the head of
           // that defvar, the page holds the comment. With the head in its place the page is the record
           sameAsMain = text.replace(/\n;; #375\./, "\n(defvar help-return-id nil") === MAIN_PAGE(label);
+        } else {
+          // (RFC-054, round 1 of the repair of the run, R3: the first sentence of shell-start, which a page of apropos
+          // shows, no longer says M-x finds the command; the sentence is read by sentenceOfShellStart, and the rest
+          // of the page is the rest of the record)
+          sameAsMain = text === sentenceOfShellStart(MAIN_PAGE(label), text);
         }
         (sameAsMain ? same : changed).push(label);
       }
