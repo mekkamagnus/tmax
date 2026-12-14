@@ -76,6 +76,7 @@ const LISP = (first: number, last: number): unknown => [first, last, "lisp"];
 const BLUE = "\x1b[38;2;97;175;239m"; // help-link, #61afef
 const RED = "\x1b[38;2;224;108;117m"; // the face `error`, #e06c75
 const NUMBER = "\x1b[38;2;209;154;102m";
+const DIM = "\x1b[2m"; // with the colour of a comment
 const TOKENS = [NUMBER, "\x1b[38;2;171;178;191m", "\x1b[38;2;198;120;221m", "\x1b[38;2;229;192;123m", "\x1b[38;2;152;195;121m", "\x1b[38;2;92;99;112m"]; // number, punctuation, keyword, function, string, comment
 const CONFIG_NO_NUMBERS = { theme: "dark", tabSize: 2, autoSave: false, keyBindings: {}, maxUndoLevels: 100, showLineNumbers: false, relativeLineNumbers: false, wordWrap: false };
 /** A state on the buffer of the editor, without line numbers and without wrap; FILE as the name of its file when given. */
@@ -527,6 +528,53 @@ describe("SPEC-490 C-7: the lines of a form are found with the reader", () => {
       expect([text(), languages(ev), faces(ev)]).toEqual([expected, ...once]);
     } finally { dispose(); }
   });
+
+  test("C-3 the limit: a line of an input after its first whole form that begins with => is taken for the marker of the print, and the line the form really prints has no face", async () => {
+    const { ev, keys, text, dispose } = await repl();
+    try {
+      // the evaluation stops at the symbol => of the input: the print is the error on line 2
+      await keys("42\n=> 3\r");
+      expect(text()).toBe("TLISP> 42\n=> 3\nError: Undefined symbol: =>\nTLISP> ");
+      expect([languages(ev), faces(ev)]).toEqual([
+        [LISP(0, 0)],
+        [[0, 0, 0, 7, "help-link"], [1, 0, 1, 3, "help-link"], [3, 0, 3, 7, "help-link"]],
+      ]);
+    } finally { dispose(); }
+  });
+
+  test("C-4 the limit: a line of an input after its first whole form that begins with Error: is red to the end of the entry, the line the form prints included", async () => {
+    const { ev, keys, text, dispose } = await repl();
+    try {
+      await keys("42\nError: typed\r");
+      expect(text()).toBe("TLISP> 42\nError: typed\nError: Undefined symbol: Error:\nTLISP> ");
+      expect([languages(ev), faces(ev)]).toEqual([
+        [LISP(0, 0)],
+        [[0, 0, 0, 7, "help-link"], [1, 0, 1, "Error: typed".length, "error"], [2, 0, 2, "Error: Undefined symbol: Error:".length, "error"], [3, 0, 3, 7, "help-link"]],
+      ]);
+    } finally { dispose(); }
+  });
+
+  for (const [renderer, rows] of RENDERERS) {
+    test(`C-2 ${renderer}: the limit: the lines of a print swallowed with the line of the input that precedes it have no face, and the tokenizer reads them: a comment and a number have the colour of their token`, async () => {
+      const { editor, ev, keys, text, dispose } = await repl();
+      try {
+        // the form ) is whole; the line typed after it begins with the prompt and holds a comment: the reader goes on into the print
+        await keys(")\nTLISP> ; note\r");
+        expect(text()).toBe("TLISP> )\nTLISP> ; note\nError: Unexpected closing parenthesis at line 1\nTLISP> ");
+        expect([languages(ev), faces(ev)]).toEqual([
+          [LISP(0, 0), LISP(1, 2)],
+          [[0, 0, 0, 7, "help-link"], [1, 0, 1, 7, "help-link"], [3, 0, 3, 7, "help-link"]],
+        ]);
+        const shown = rows(editor, undefined, 90, 12);
+        const line1 = String(ev("(buffer-line 1)")), line2 = String(ev("(buffer-line 2)"));
+        // the comment on line 1 has the codes of a comment; the 1 of `line 1` on line 2 has the code of a number
+        expect(codesAt(shown[1]!, line1.indexOf(";"))).toContain(DIM);
+        expect(codesAt(shown[2]!, line2.length - 1)).toContain(NUMBER);
+        // and neither line has a face: the first cell of line 2 has no code of a face
+        expect(codesAt(shown[2]!, 0)).toEqual([]);
+      } finally { dispose(); }
+    });
+  }
 
   test("C-7 an input of two forms on two lines defines both, prints one value, and has a range over its first line only", async () => {
     const { ev, keys, text, dispose } = await repl();
