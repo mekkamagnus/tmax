@@ -345,8 +345,8 @@ launch job k = case providerCommand job of
         started <- nowMs
         eyes <-
           Live.open job.out
-            { stage: "codex", role: if job.sandbox == Just "read-only" then "review" else "build", model: fromMaybe "" job.model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: true }
-        runObserved (job.out <> "/stdout.jsonl") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs true Live.reportEveryMs eyes.look \code -> do
+            { stage: "codex", role: if job.sandbox == Just "read-only" then "review" else "build", model: fromMaybe "" job.model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: true, limitTokens: -1 }
+        runObserved (job.out <> "/stdout.jsonl") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs true 0 Live.reportEveryMs eyes.look \code -> do
           ended <- eyes.over code
           outText <- readIfExists (job.out <> "/stdout.jsonl")
           answer <- readIfExists (job.out <> "/answer.md")

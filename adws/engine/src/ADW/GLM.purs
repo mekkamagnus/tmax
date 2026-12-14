@@ -30,6 +30,7 @@ module ADW.GLM
   , providerCommand
   , cliArgs
   , cliArgsFor
+  , cliArgsStream
   , toolsOf
   , modelOf
   , readReport
@@ -41,22 +42,23 @@ module ADW.GLM
 import Prelude
 
 import Data.Argonaut.Core (Json)
-import Data.Array (foldl, length, uncons)
+import Data.Array (filter, foldl, last, length, uncons)
 import Data.Either (Either(..))
 import Data.Int (fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe)
-import Data.String (contains, length) as Str
-import Data.String.Common (joinWith)
+import Data.String (contains, length, take) as Str
+import Data.String.Common (joinWith, split)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (sequence)
 import Effect (Effect)
 import Effect.Class.Console (error)
+import Effect.Ref (new, read, write)
 import Foreign.Object (Object, keys, lookup)
 import Node.Process (setExitCode)
 
-import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runObserved, thisCwd, thisPid, writeAtomic)
+import ADW.Host (Observation, getEnv, makePrivate, nowMs, pathExists, readText, runObserved, thisCwd, thisPid, writeAtomic)
 import ADW.Job.Live as Live
-import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
+import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, parse, stringify)
 
 -- -- -- the job
 
@@ -70,6 +72,8 @@ type Job =
   , deadlineMs :: Int -- 0: no deadline
   , budget :: Maybe Int -- the most to spend, in thousandths of a dollar
   , review :: Boolean -- the role `review`: read only, no Edit
+  , maxTokens :: Int -- the limit of tokens in flight (0: none): the usage the CLI reports as it goes is counted, and the job is ended at the limit
+  , streamUsage :: Boolean -- ask the CLI for its stream of events, and say its usage as it goes, without a limit
   }
 
 defaults :: Job
@@ -83,6 +87,8 @@ defaults =
   , deadlineMs: 900000
   , budget: Nothing
   , review: false
+  , maxTokens: 0
+  , streamUsage: false
   }
 
 parseJob :: Array String -> Either String Job
@@ -103,6 +109,8 @@ parseJob = go defaults
           "--model" -> go job { model = Just v } more
           "--deadline-ms" -> go job { deadlineMs = whole v job.deadlineMs } more
           "--max-budget-milli-usd" -> go job { budget = Just (whole v 0) } more
+          "--max-tokens" -> go job { maxTokens = whole v 0 } more
+          "--stream-usage" -> go job { streamUsage = true } more
           other -> Left ("unknown argument `" <> other <> "`")
 
   whole text fallback = case fromString text of
@@ -152,9 +160,19 @@ toolsOf review =
 cliArgs :: String -> Maybe Int -> Array String
 cliArgs = cliArgsFor false
 
+-- The same in the format `stream-json` (RFC-056, the limit of tokens in flight): one JSON
+-- object a line, the answer (`result`) the last; the format asks for `--verbose`.
+cliArgsStream :: Boolean -> String -> Maybe Int -> Array String
+cliArgsStream review model budget = argsWith true review model budget
+
 cliArgsFor :: Boolean -> String -> Maybe Int -> Array String
-cliArgsFor review model budget =
-  [ "-p", "--output-format", "json", "--model", model
+cliArgsFor review model budget = argsWith false review model budget
+
+argsWith :: Boolean -> Boolean -> String -> Maybe Int -> Array String
+argsWith stream review model budget =
+  [ "-p" ]
+    <> (if stream then [ "--output-format", "stream-json", "--verbose" ] else [ "--output-format", "json" ])
+    <> [ "--model", model
   , "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"
   , "--tools", t.all
   , "--allowedTools"
@@ -314,7 +332,7 @@ usageFileOf report = case report.usage of
 
 type Outcome =
   { exit :: Int
-  , status :: String -- success | failed | other-model | invalid-response | timed-out | not-found | not-started | signalled | crashed
+  , status :: String -- success | failed | other-model | invalid-response | timed-out | limit-tokens | not-found | not-started | signalled | crashed
   , why :: String
   , identity :: String
   , result :: String
@@ -372,9 +390,58 @@ outcomeOf model code text elapsed =
               , identity = "not confirmed", result = ""
               }
 
+-- The outcome of a job as it ended: the one of its answer; in the format `stream-json` the
+-- answer is the last line of the output, the object of type `result`.
+outcomeWith :: Boolean -> String -> Int -> String -> Number -> Observation -> Outcome
+outcomeWith stream model code text elapsed seen
+  | code == 125 = limitOutcome model code elapsed seen
+  | otherwise = outcomeOf model code (if stream then lastAnswer text else text) elapsed
+
+-- The object `result` of a stream: its last line; the whole text when no line is one.
+lastAnswer :: String -> String
+lastAnswer text = case filter isResult (split (Pattern "\n") text) of
+  [] -> text
+  ls -> fromMaybe text (last ls)
+  where
+  isResult line = Str.contains (Pattern "\"type\":\"result\"") (Str.take 64 line)
+
+-- A job the host ended because the usage the CLI reported while it ran reached the limit
+-- of tokens in flight (exit code 125): what it used is what was reported up to then — a
+-- LOWER BOUND: the turn in flight, and a message whose usage could not be read, are not
+-- in it — and it has no answer. The split of the tokens (input, output, cached) is the
+-- split of the messages counted.
+limitOutcome :: String -> Int -> Number -> Observation -> Outcome
+limitOutcome _model code elapsed seen =
+  let
+    tokens = seen.tokens
+  in
+    { exit: code
+    , status: "limit-tokens"
+    , why: "the job passed its limit of tokens in flight: it was told to end"
+    , identity: "not confirmed: the job was stopped before its answer"
+    , result: ""
+    , usage:
+        Just
+          { inputTokens: max 0 (tokens - seen.outputTokens)
+          , outputTokens: seen.outputTokens
+          , cachedTokens: seen.cacheRead
+          , estimateMilli: Nothing
+          , note:
+              "AT LEAST " <> show tokens <> " tokens (" <> show seen.messages <> " message(s) the CLI reported"
+                <> (if seen.unmetered > 0 then "; " <> show seen.unmetered <> " whose usage could not be read" else "")
+                <> "): the job was stopped at its limit, and the turn in flight is not counted"
+          }
+    , subtype: ""
+    , models: []
+    , turns: Just seen.messages
+    , providerMs: Nothing
+    , elapsedMs: elapsed
+    }
+
 processStatus :: Int -> String
 processStatus code = case code of
   124 -> "timed-out"
+  125 -> "limit-tokens"
   127 -> "not-found"
   126 -> "not-started"
   129 -> "signalled"
@@ -383,6 +450,7 @@ processStatus code = case code of
 processWhy :: Int -> String
 processWhy code = case code of
   124 -> "the deadline ended the command"
+  125 -> "the limit of tokens in flight ended the command"
   127 -> "the command of the provider cannot be found"
   126 -> "the command could not start"
   129 -> "a signal ended the command"
@@ -433,15 +501,36 @@ launch job k = case providerCommand job of
             Nothing -> thisCwd
           pid <- thisPid
           started <- nowMs
-          -- What is seen of the provider while it runs is kept by ADW.Job.Live.
+          -- What is seen of the provider while it runs is kept by ADW.Job.Live. The CLI is
+          -- asked for its stream of events when its usage is counted towards a limit
+          -- (--max-tokens: the job is ended at it) or said as it goes (--stream-usage):
+          -- then its lines are events, its answer is the last line, and of each message
+          -- of the assistant the counts of its usage are kept (RFC-056, the limit of
+          -- tokens in flight). Without them the CLI answers with ONE object at its end:
+          -- its usage is known then, and never before.
+          let
+            stream = job.streamUsage || job.maxTokens > 0
+
+            args = (if stream then cliArgsStream else cliArgsFor) job.review model job.budget
+
+            seenNothing =
+              { at: started, pid: 0, running: false, exitCode: -1, signal: "", byDeadline: false, outBytes: 0, errBytes: 0, lines: []
+              , tokens: 0, outputTokens: 0, cacheRead: 0, messages: 0, unmetered: 0, stoppedBy: ""
+              }
+          lastLook <- new seenNothing
           eyes <-
             Live.open job.out
-              { stage: "glm", role: if job.review then "review" else "build", model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: false }
-          runObserved (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command (cliArgsFor job.review model job.budget) cwd job.deadlineMs false Live.reportEveryMs eyes.look \code -> do
+              { stage: "glm", role: if job.review then "review" else "build", model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: stream, limitTokens: if stream then job.maxTokens else -1 }
+          let
+            look o = do
+              write o lastLook
+              eyes.look o
+          runObserved (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs stream job.maxTokens Live.reportEveryMs look \code -> do
             ended <- eyes.over code
             outText <- readIfExists (job.out <> "/stdout.json")
+            seen <- read lastLook
             let
-              outcome = outcomeOf model code (fromMaybe "" outText) (ended - started)
+              outcome = outcomeWith stream model code (fromMaybe "" outText) (ended - started) seen
             writeAtomic (job.out <> "/job.json") (jobJson job model prompt outcome)
             whenJust outcome.usage \u -> whenJustM (getEnv "ADW_TASK_USAGE") \path -> writeAtomic path (usageJson model outcome u)
             -- The folder was made for the owner alone and the two files of the command
@@ -473,6 +562,8 @@ jobJson job model prompt outcome = stringify (enc
   , { k: "providerDurationMs", v: maybeJson jNum outcome.providerMs }
   , { k: "elapsedMs", v: jNum outcome.elapsedMs }
   , { k: "deadlineMs", v: jInt job.deadlineMs }
+  , { k: "maxTokens", v: jInt job.maxTokens }
+  , { k: "stream", v: jBool (job.streamUsage || job.maxTokens > 0) }
   , { k: "promptCharacters", v: jInt (Str.length prompt) }
   , { k: "answerCharacters", v: jInt (Str.length outcome.result) }
   , { k: "tokens", v: case outcome.usage of
@@ -508,6 +599,8 @@ usageJson asked outcome u = compact (enc
       <> (case outcome.turns of
           Just n -> [ { k: "turns", v: jInt n } ]
           Nothing -> [])
+      -- A usage that is a lower bound, not the usage of a whole job: the receipt says so
+      <> (if outcome.status == "limit-tokens" then [ { k: "partial", v: jBool true }, { k: "stopped", v: jStr "token-limit" } ] else [])
   ))
 
   where

@@ -27,6 +27,7 @@ module ADW.Task.Live
   , stillEveryMs
   , clock
   , howLong
+  , percentOf
   , privacyNote
   ) where
 
@@ -100,10 +101,20 @@ watch t spawnedAt seen = do
     text <- readText t.report
     case Report.decodeReport text, seen.report of
       -- The first reading: the start as the report gives it. A job that ended before this
-      -- look (a short one) is said by its end only.
+      -- look (a short one) is said by its end — and once, with its count, by what its report
+      -- holds of the way (a first output, the kinds of its events, its usage, a stop): under a
+      -- load a job of half a second was seen by its end alone, and its kinds were never named.
       Right r, Nothing -> do
         sayStart t r
-        sayChanges t r (Report.changes r r <> endOf r)
+        let
+          neverSeen =
+            r
+              { output { firstAt = -1.0 }
+              , events = map (\e -> e { count = 0, byKind = [], rejected = 0 }) r.events
+              , usage = map (\u -> u { tokens = 0, messages = 0, unmetered = 0 }) r.usage
+              , stoppedBy = ""
+              }
+        sayChanges t r (Report.changes neverSeen r <> endOf r)
         pure seen { report = Just r, lastSaidAt = r.at }
       Right r, Just before -> do
         let
@@ -139,8 +150,24 @@ watch t spawnedAt seen = do
 -- The end of a job that is over in the very reading it is first seen by.
 endOf :: Report -> Array Change
 endOf r
-  | r.state == "over" = [ ProviderOver r.provider.exitCode r.endedByDeadline r.provider.exitedAt ]
+  | r.state == "over" =
+      (if r.stoppedBy == "token-limit" then [ StoppedAtLimit (fromMaybe 0 (map (_.tokens) r.usage)) ] else [])
+        <> [ ProviderOver r.provider.exitCode r.endedByDeadline r.provider.exitedAt ]
   | otherwise = []
+
+-- What is known of the usage of a job WHILE its provider runs (RFC-056, the limit of tokens
+-- in flight): nothing; or what the provider reports, said as it goes; or the same, counted
+-- towards a limit that ends the job.
+usageSaid :: Report -> String
+usageSaid r = case r.usage of
+  Nothing -> "; its usage is known at its end only (the provider reports none while it runs)"
+  Just u
+    | u.limit > 0 -> "; its usage is counted as the provider reports it (a lower bound), and the job ends at " <> show u.limit <> " tokens"
+    | otherwise -> "; its usage is said as the provider reports it (a lower bound; no limit)"
+
+-- How much of a limit is used, in whole per cents.
+percentOf :: Int -> Int -> Int
+percentOf tokens limit = if limit <= 0 then 0 else min 100 (floor (toNumber tokens * 100.0 / toNumber limit))
 
 -- The start of the provider, as the first report says it.
 sayStart :: Target -> Report -> Effect Unit
@@ -161,9 +188,10 @@ sayStart t r
             <> "; role " <> r.role <> "), started " <> clock r.provider.startedAt <> " in " <> r.worktree <> "; its deadline is "
             <> clock r.deadlineAt <> " (" <> howLong (r.deadlineAt - r.startedAt) <> " after the stage began it)"
             <> " — a living pid says nothing of its progress"
+            -- In print mode the one answer at the end says the usage too: one sentence, not two.
             <> (case r.events of
-                Just _ -> ""
-                Nothing -> "; the provider reports no events while it runs (one answer at its end)")
+                Just _ -> usageSaid r
+                Nothing -> "; the provider reports no events and no usage while it runs (one answer at its end)")
         )
 
 sayChanges :: Target -> Report -> Array Change -> Effect Unit
@@ -186,15 +214,26 @@ sayChanges t r = go
       | r.provider.pid <= 0 ->
           say t at "never-started" [ { k: "exitCode", v: jInt code } ]
             ("live: `" <> t.request <> "` " <> clock at <> ": the provider never started: the stage answers with exit code " <> show code)
+    UsageAt tokens limit ->
+      say t r.at "usage" [ { k: "tokensSoFar", v: jInt tokens }, { k: "limit", v: jInt limit }, { k: "messages", v: jInt (fromMaybe 0 (map (_.messages) r.usage)) } ]
+        ( "live: `" <> t.request <> "` " <> clock r.at <> ": the provider reports at least " <> show tokens <> " tokens so far"
+            <> (if limit > 0 then " (" <> show (percentOf tokens limit) <> " % of its limit of " <> show limit <> ")" else " (no limit)")
+            <> " — what came whole is counted; the turn in flight is not"
+        )
+    StoppedAtLimit tokens ->
+      say t r.at "stopped-at-limit" [ { k: "tokensSoFar", v: jInt tokens } ]
+        ( "live: `" <> t.request <> "` " <> clock r.at <> ": the provider passed its limit of tokens (at least " <> show tokens <> " reported): it was told to end"
+            <> " — the job will have no answer, and its usage is a lower bound"
+        )
     ProviderOver code byDeadline at ->
       say t at "over"
-        ( [ { k: "exitCode", v: jInt code }, { k: "byDeadline", v: jBool byDeadline }, { k: "signal", v: jStr r.provider.signal }
+        ( [ { k: "exitCode", v: jInt code }, { k: "byDeadline", v: jBool byDeadline }, { k: "stoppedBy", v: jStr r.stoppedBy }, { k: "signal", v: jStr r.provider.signal }
           , { k: "bytes", v: jInt r.output.bytes }, { k: "firstOutputAt", v: jNum r.output.firstAt }
           ]
         )
         ( "live: `" <> t.request <> "` " <> clock at <> ": the provider ended with exit code " <> show code <> " after "
             <> howLong (at - r.provider.startedAt)
-            <> (if byDeadline then " — its deadline ended it" else "")
+            <> (if r.stoppedBy == "token-limit" then " — its limit of tokens ended it" else if byDeadline then " — its deadline ended it" else "")
             <> (if r.provider.signal == "" then "" else " (" <> r.provider.signal <> ")")
         )
 
@@ -214,6 +253,12 @@ sayStill t r now =
         <> (case r.events of
             Just e -> " and " <> show e.count <> " event(s)"
             Nothing -> " and no event (the provider reports none while it runs)")
+        <> (case r.usage of
+            Just u
+              | u.tokens > 0 -> "; it reports at least " <> show u.tokens <> " tokens so far"
+                  <> (if u.limit > 0 then " (" <> show (percentOf u.tokens u.limit) <> " % of its limit)" else "")
+              | otherwise -> "; the provider reported no usage yet (what it reports while it runs is counted: a lower bound)"
+            _ -> "")
         <> " — a living pid says nothing of its progress"
         <> (if r.deadlineAt > 0.0 then "; its deadline is " <> clock r.deadlineAt <> " (in " <> howLong (r.deadlineAt - now) <> ")" else "")
     )

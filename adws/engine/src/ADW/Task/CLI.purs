@@ -172,13 +172,13 @@ valueFlags =
   [ "--id", "--agents-dir", "--request", "--kind", "--question", "--target", "--why-broad", "--reason", "--scope"
   , "--expect", "--stop", "--checked", "--after", "--gap", "--estimate-ms", "--estimate-tokens", "--role", "--provider", "--model"
   , "--findings", "--remaining", "--proposal", "--calls", "--time-ms", "--tokens", "--by", "--used", "--note"
-  , "--route", "--prompt", "--out", "--cwd", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm"
+  , "--route", "--prompt", "--out", "--cwd", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm", "--max-tokens"
   , "--input", "--output", "--cached", "--credits-milli"
   , "--run", "--stage", "--ledger-dir"
   ]
 
 nameFlags :: Array String
-nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp", "--no-ledger" ]
+nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp", "--no-ledger", "--no-token-limit" ]
 
 parse :: Array String -> Either String Parsed
 parse words' = case uncons words' of
@@ -380,13 +380,15 @@ job ctx flags shadow after = do
       , codex: f "codex" "codex" flags
       , glm: f "glm" "claude" flags
       , stamp: not (on "--no-stamp" flags)
+      -- --no-token-limit: no limit of tokens in flight and no stream; --max-tokens 0: the tokens that remain of the allowance
+      , maxTokens: if on "--no-token-limit" flags then -1 else fi "max-tokens" 0 flags
       }
 
     request = (requestOf flags) { kind = "delegate", stage = f "stage" (f "role" "" flags) flags }
   if f "request" "" flags == "" then do
     error "adw-task: no --request <id>"
     setExitCode 2
-  else case wholeFlags flags [ "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms" ] of
+  else case wholeFlags flags [ "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms", "--max-tokens" ] of
     Left why -> do
       error ("adw-task: " <> why)
       setExitCode 2

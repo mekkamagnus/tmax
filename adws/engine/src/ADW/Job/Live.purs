@@ -16,6 +16,7 @@ import Prelude
 
 import Effect (Effect)
 import Data.Maybe (Maybe(..))
+import Data.Int (toNumber)
 import Effect.Ref (new, read, write)
 
 import ADW.Host (Observation, getEnv, makePrivate, nowMs, writeAtomic)
@@ -43,6 +44,12 @@ nothing at =
   , outBytes: 0
   , errBytes: 0
   , lines: []
+  , tokens: 0
+  , outputTokens: 0
+  , cacheRead: 0
+  , messages: 0
+  , unmetered: 0
+  , stoppedBy: ""
   }
 
 -- Opens the eyes on a job: OUT is the folder of the job (its report is `report.json`
@@ -65,11 +72,12 @@ looksKept = do
 
 -- OUT is the folder of the job (its report is `report.json` there); the rest says what was
 -- asked, for the header of the report.
-open :: String -> { stage :: String, role :: String, model :: String, worktree :: String, stagePid :: Int, startedAt :: Number, deadlineMs :: Int, events :: Boolean } -> Effect Eyes
+open :: String -> { stage :: String, role :: String, model :: String, worktree :: String, stagePid :: Int, startedAt :: Number, deadlineMs :: Int, events :: Boolean, limitTokens :: Int } -> Effect Eyes
 open out a = do
   kept <- looksKept
   seen <- new { report: Report.blank a, last: nothing a.startedAt }
   looks <- new 0
+  writtenAt <- new a.startedAt
   let
     file = out <> "/report.json"
 
@@ -87,8 +95,15 @@ open out a = do
         let
           r = Report.observe s.report o
         write { report: r, last: o } seen
-        keep true (Report.encodeReport r)
-    , over: \code -> do
+        -- The host looks ten times a second when a limit of tokens is held: the file is written
+        -- again when what it says changed, and at least once a second (the moment of its look
+        -- must not grow old: a report that stops is read as a stage that stopped reporting).
+        wrote <- read writtenAt
+        if Report.sameSeeing s.report r && o.at - wrote < toNumber reportEveryMs then pure unit
+          else do
+            keep true (Report.encodeReport r)
+            write o.at writtenAt
+      , over: \code -> do
         s <- read seen
         keep false (Report.encodeReport (Report.over s.report (endOf s code)))
         nowMs
@@ -103,4 +118,5 @@ endOf s code =
   , exitCode: code
   , signal: s.last.signal
   , byDeadline: code == 124
+  , stoppedBy: s.last.stoppedBy
   }

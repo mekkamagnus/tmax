@@ -26,6 +26,12 @@ look at o =
   , exitCode: if o.running then -1 else o.code
   , signal: ""
   , byDeadline: false
+  , tokens: 0
+  , outputTokens: 0
+  , cacheRead: 0
+  , messages: 0
+  , unmetered: 0
+  , stoppedBy: ""
   , outBytes: o.out
   , errBytes: 0
   , lines: o.lines
@@ -33,13 +39,13 @@ look at o =
 
 -- How the host says a provider ended.
 end :: Number -> Int -> Int -> String -> Boolean -> Report.End
-end at pid code signal byDeadline = { at, pid, exitCode: code, signal, byDeadline }
+end at pid code signal byDeadline = { at, pid, exitCode: code, signal, byDeadline, stoppedBy: "" }
 
 asked :: Report
-asked = Report.blank { stage: "codex", role: "build", model: "m", worktree: "/w", stagePid: 7, startedAt: 1000.0, deadlineMs: 5000, events: true }
+asked = Report.blank { stage: "codex", role: "build", model: "m", worktree: "/w", stagePid: 7, startedAt: 1000.0, deadlineMs: 5000, events: true, limitTokens: -1 }
 
 plain :: Report
-plain = Report.blank { stage: "glm", role: "review", model: "m", worktree: "/w", stagePid: 7, startedAt: 1000.0, deadlineMs: 0, events: false }
+plain = Report.blank { stage: "glm", role: "review", model: "m", worktree: "/w", stagePid: 7, startedAt: 1000.0, deadlineMs: 0, events: false, limitTokens: -1 }
 
 noEvents :: Events
 noEvents = { count: -1, byKind: [], firstAt: -1.0, lastAt: -1.0, lastKind: "?", rejected: -1 }
