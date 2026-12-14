@@ -96,3 +96,13 @@ The criteria marked `(record)` in the spec are judged from these lines. The head
 - **Typechecks** (X-3): `typecheck:src`, `typecheck:test`, `typecheck:tmax-use` and `typecheck:bench` exit 0 at `eb73925f` (and `typecheck` is the four). Logs: `GRADE/r054/typecheck-*-end.log`.
 - **The sockets of the user** (X-5): every run of this piece under a private socket, a private temp folder and a private HOME (`GRADE/r054/scripts/private-run.sh`, `broad.sh`); `/tmp/tmax-501` was not touched by any command of this tab (the folder did not exist at 22:45 on 2026-12-14; the cause is not established).
 - **Landing:** written after the push.
+
+**The one read of the evidence (2026-12-15 at 07:14, glm-5.4[1m]; `GRADE/r054/end/end.md`): `EVIDENCE: GAPS`.** X-1, X-3, X-4b and X-5 were judged MET and X-4 NOT MET, on five gaps. What is corrected and what was run, as new lines (nothing above is reworded):
+
+- X-1: the end of the log of the suite says 1 todo beside the pass and the fail: one test is a todo (8299 + 1 + 23 = 8323).
+- X-2: the sweep ran 10.84 s, not 3.99 s as the line above says: that number is corrected here.
+- X-2: the two playbooks were run on `main` itself at 07:31:55, in a detached worktree at `8f5e4e74`, since removed: 0 passed, 2 failed — `eval-27` and `eval-47` fail there with the same rows. Log: `GRADE/r054/sweep-on-main.log`.
+- X-4: the six focused files that the broader check does not hold were run one at a time at `cbfab946` (the code of `eb73925f`; a change of the record alone), behind the gate, open at 07:30:51: description-rules-447 15 pass, help-faces-446 10 pass, function-page-once-rfc054 2 pass, editor-api-registry 12 pass, format-434 27 pass, tlisp-reference-469 11 pass; 0 fail. The 30 files the criteria name are each green at the head, with the log of each: `GRADE/r054/end/focused-at-the-head.txt` (22 in the broader check, 6 in `focused-end`, the two through a real terminal of #426 and of #428 alone after the suite). Log: `GRADE/r054/focused-end/SUMMARY.txt`.
+- X-5: no command of this tab names `/tmp/tmax-501`; every removal of a private folder by this tab is in its transcripts, each by a literal name of a folder the tab made. Why that folder was not there at 22:45 on 2026-12-14 is not established.
+- Not proved today on `main`: the full unit suite itself was not run there. The 15 failures the line above counts in the section "Baseline failures" were proved on `main` `fbee7efa` on 2026-12-14 or on the base `3d76ccf5`; "Core Binding Files Loading" is one of the 21 of #345 (2026-11-24).
+
