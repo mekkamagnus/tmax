@@ -16,7 +16,8 @@
  *
  * The price: a chunk waits for the round trip (the key and its render) of every key of the chunks before it. Each
  * key already waited the round trip of the key before it; what is new is that no chunk is sent beside another, so
- * keys held down on a slow daemon queue (O-21 of SPEC-RFC054-run-repair.md: a proposal).
+ * keys held down on a slow daemon queue (O-21 of SPEC-RFC054-run-repair.md, decided on 2026-12-15: the order of
+ * the keys is what a person types, and it stays as it is).
  *
  * `after` is the sending of the chunks before this one; the promise returned is the sending with this chunk at
  * its end, to be given to the next. An error that escapes `send` (a key the daemon answered with an error is

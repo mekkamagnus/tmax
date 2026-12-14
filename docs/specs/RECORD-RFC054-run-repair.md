@@ -64,6 +64,8 @@ The findings of round 1, judged by the grader of round 2: F-1 to F-11 CLOSED (F-
 | F-13 | 2 | D-2 | LOW | test/unit/description-rules-447.test.ts: two phrases of `R3_SPEAKS_OF` ("M-x command", "M-x only") are wider than the line they cover; the pattern does not know "via M-x." at the end of a sentence (`eval.tlisp:91`, which speaks of M-x itself and breaks nothing today). | open at the 9: under "Out of this piece" of the spec |
 | F-14 | 2 | D-4 | LOW | Two descriptions a person can open still carry a note for a developer that no part of R4 names: `stagehand/log.tlisp:636` ("via the PROVEN temporary-switch pattern …") and `markdown/tables.tlisp:496` ("Internal — an implementation detail …; deliberately NOT an M-x command."). Both are helpers, not commands. | open at the 9: under "Out of this piece" of the spec |
 
+2026-12-15, at about 03:58: the user decided O-21, "Leave as built (Recommended)" (the dialog of the lead): the order of the keys stays as it is. F-9 is closed by that decision.
+
 ## Round 1 — 2026-12-15
 
 - **Head:** `944994e5`. **Grader:** glm-5.4[1m] (codex answered its probe with its usage limit: until 2026-12-19 13:25; the first attempt of the round stopped at once on a wrong path in the copied script, exit 127, and the round ran again from its start: `GRADE/r054/round-1/grade-attempt-127.log`).

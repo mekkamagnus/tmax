@@ -13,6 +13,7 @@ A person who opens a help page of tmax reads it: its descriptions are written fo
 One line by decision: the date, the label the user chose (quoted), the place where it was said. A decision never leaves this file, and nothing is written here that the user did not decide.
 
 - 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, at about 01:55). The nine points under Open that ask — O-1, O-2, O-3, O-4, O-5, O-6, O-12, O-16, O-20 — are each decided as its option (a); each carries its DECIDED line at its point. O-16 and O-20 are "a piece apart": they change nothing in this piece.
+- 2026-12-15 (at about 03:58): "Leave as built (Recommended)" (the dialog `/ask-user-question` of the lead). O-21, the price of the order of the chunks: the order of the keys stays as it is (option (a)).
 - 2026-12-15: "Let's implement R2" (dialog). A spec that is graded has two files: this one and the record `RECORD-RFC054-run-repair.md` beside it (`rules/specs.md`).
 
 ## Criteria
@@ -137,7 +138,7 @@ A point under Open is not a finding. "Asks" marks a point whose answer changes w
 - **O-17** Where piece 3 stands against the pieces of #430. Before the next piece (recommended).
 - **O-18, O-19** The states beyond normal (SPEC-445) and the names of keys of SPEC-448. As those specs record (recommended).
 - **O-20 (asks, DECIDED)** The wrapper of the unit suite lists `test/unit/` one level deep and not `test/integration/`: 45 files of the tree are not in `bun run test:unit`. (a) A chore apart lists them; (b) leave. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): a chore apart lists the 45 test files that `bun run test:unit` does not run (not in this one).
-- **O-21 (asks) The price of the order of the chunks** (`src/client/input-order.ts`, K-1): a chunk now waits for the round trip of every key of the chunks before it; each key already waited the round trip of the key before it, and what is new is that no chunk is sent beside another, so keys held down on a slow daemon queue. Found in round 1 (LOW). (a) Leave: the order of the keys is what a person types; (b) the render of a key is not awaited while a chunk waits. Recommended: (a). State: open (built as (a)).
+- **O-21 (asks, DECIDED) The price of the order of the chunks** (`src/client/input-order.ts`, K-1): a chunk now waits for the round trip of every key of the chunks before it; each key already waited the round trip of the key before it, and what is new is that no chunk is sent beside another, so keys held down on a slow daemon queue. Found in round 1 (LOW). (a) Leave: the order of the keys is what a person types; (b) the render of a key is not awaited while a chunk waits. Recommended: (a). DECIDED 2026-12-15: "Leave as built (Recommended)" (the dialog `/ask-user-question` of the lead, at about 03:58). (a): the order of the keys is what a person types; a chunk waits for the round trip of the keys before it; the render of a key is not changed.
 
 ## Out of this piece
 
