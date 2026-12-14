@@ -3048,8 +3048,11 @@ it as it stands.  The engine then reads the result: a dollar and one digit
 give the text of that group when it took part, the empty text when the
 group took no part, and the dollar and the digit as they stand when the
 group is not in the pattern.  A dollar that a backslash preceded, followed
-by a digit, is read as a group as well; and a digit after a reference can
-make a reference of two digits.  In a string of T-Lisp a backslash of the replacement is
+by a digit, is read as a group as well; followed by a grave accent it gives
+the text before the match, and followed by a quote the text after it;
+followed by an ampersand it stays as it is written.  A backslash that ends
+the replacement stays as it is; and a digit after a reference can make a
+reference of two digits.  In a string of T-Lisp a backslash of the replacement is
 written with four, as this chapter says above.  Arguments after the third
 are not read.
 
@@ -3071,6 +3074,10 @@ MESSAGE is that of the engine.
 (replace-regexp-in-string "(a)" "\\\\\$1" "a")  ; => "a"
 (replace-regexp-in-string "(a)" "\\\\12" "a")  ; => "a2"
 (replace-regexp-in-string "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)" "\\\\12" "abcdefghijkl")  ; => "l"
+(replace-regexp-in-string "a" "\\\\" "xay")  ; => "x\y"
+(replace-regexp-in-string "a" "\\\\\\$`" "xay")  ; => "xxy"
+(replace-regexp-in-string "a" "\\\\\\$&" "xay")  ; => "x$&y"
+(replace-regexp-in-string "a" "\\\\\\$'" "xay")  ; => "xyy"
 (replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
 (replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
 (replace-regexp-in-string "a" "$&" "a")      ; => "$a"

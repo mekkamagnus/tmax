@@ -134,8 +134,10 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 7 of 10; FIXED after the coach of round 2; graded at round 3, 8 of 10; FIXED after the coach of round 3,
 which was read whole against the code; graded at round 4, 8 of 10; FIXED after the coach of round 4, which was
 read whole against the code; graded at round 5, 8 of 10, the third 8 in a row; the user chose that the rounds go
-on (2026-12-14, for this piece); FIXED after the coach of round 5, which was read whole against the code.  Round 6
-is next.
+on (2026-12-14, for this piece); FIXED after the coach of round 5, which was read whole against the code; graded at round 6, 8 of 10 by glm-5.4[1m] (codex answered its probe with its limit:
+the round ran from its start with the separate headless session, as the rule of 2026-12-10 says; two graders are
+not one scale); FIXED after the coach of round 6 (glm, by the same rule), which was read whole against the code.
+Round 7 is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -409,6 +411,34 @@ is next.
     and twenty-one that depended on the logic changed, each killed (`GRADE/469/mutations-p2-fix101.log`: 28 of 28);
     the whole file 11 of 11 (`green-102.log`); the four typechecks clean (`typecheck-*-102.log`); `tlisp.info` is
     the build of its source (`makeinfo-102.log`).
+- **Round 6 (2026-12-14, 15:10 to 15:16): 8 of 10 by glm-5.4[1m], on `38d6083b`: NO finding HIGH.**  M-12, M-13,
+  M-15, M-16, M-17, M-18 and M-23 met (M-15 and M-19 on what it read: it names the slices of the code it left);
+  M-20 to M-22 deferred to the chain of the end; M-14 not met for one reason alone.  Three findings (one MEDIUM,
+  two LOW), `GRADE/469/round-p2-6/grade.md`; of the twelve of round 5, nine CLOSED and three PARTLY (1, 2, 11).
+  The grader ends: "I see nothing that would keep the next head from 9."  The claims were measured in a fresh
+  editor (`GRADE/469/probe-round-p2-6.log`, `-6b.log`): the two about the rows hold; of the one about the text, a
+  grave accent and a quote hold and an AMPERSAND does not (`\$&` gives `$&` as written).  The coach of the round
+  (`GRADE/469/round-p2-6/COACH.md`, 134 lines) was read whole against the code and corrects the grader on that
+  third; it judges that none of the three would be read as HIGH by a grader who reads every slice.  The findings:
+  - **Row 9** (1, MEDIUM): a positional call of `log-program-run` was still read for pairs after its six words, so
+    a false `&key` on its line passed with the pairs there (and the same offset failed a TRUE line whose example
+    gave a pair there: the mirror the coach names).
+  - **Row 9** (2, LOW): a parameter of `lambda` hid a binding; one of `defun`, `defmacro`, `dolist` or
+    `condition-case` did not.
+  - **The text** (3, LOW): `replace-regexp-in-string` said nothing of a backslash that ends the replacement, nor
+    of an escaped dollar before a grave accent, a quote or an ampersand.
+- **The fix of round 6 (2026-12-14): by class.**
+  - **Row 9:** in the positional form of a name with a second form the code reads no pair at all (`from` is the
+    length of the call); `BINDS_AT` names every form of the language that binds a name in a body (`lambda`,
+    `defun`, `defmacro`, `dolist`, `condition-case`) and `async-let` stands beside `let`; the header says that a
+    binding made by the expansion of a macro is not seen.
+  - **The text:** the sentence of the escaped dollar completed (a grave accent: the text before the match; a
+    quote: the text after it; an ampersand: as written) and a backslash that ends the replacement stays; four
+    checked lines in the spelling of the probes.
+  - **The fence:** two mutations, the counterexamples of the grader (P74: the pairs after the six words; P75: a
+    `defun` that hides the address), and sixteen that depended on the logic changed
+    (`GRADE/469/mutations-p2-fix110.log`).  `check-anchors.py` verifies now the outer anchor of two nested
+    changes too (it did not, and let P74 stand on a line that is not in the manual until the run was due).
 
 ### What it is
 

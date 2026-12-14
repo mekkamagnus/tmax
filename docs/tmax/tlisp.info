@@ -2560,10 +2560,14 @@ binds them, and no standalone does.
      of that group when it took part, the empty text when the group took
      no part, and the dollar and the digit as they stand when the group
      is not in the pattern.  A dollar that a backslash preceded,
-     followed by a digit, is read as a group as well; and a digit after
-     a reference can make a reference of two digits.  In a string of
-     T-Lisp a backslash of the replacement is written with four, as this
-     chapter says above.  Arguments after the third are not read.
+     followed by a digit, is read as a group as well; followed by a
+     grave accent it gives the text before the match, and followed by a
+     quote the text after it; followed by an ampersand it stays as it is
+     written.  A backslash that ends the replacement stays as it is; and
+     a digit after a reference can make a reference of two digits.  In a
+     string of T-Lisp a backslash of the replacement is written with
+     four, as this chapter says above.  Arguments after the third are
+     not read.
 
      Fewer than three arguments is the error ‘replace-regexp-in-string
      requires 3 arguments: regex, replacement, string’; a first argument
@@ -2582,6 +2586,10 @@ binds them, and no standalone does.
           (replace-regexp-in-string "(a)" "\\\\\$1" "a")  ; => "a"
           (replace-regexp-in-string "(a)" "\\\\12" "a")  ; => "a2"
           (replace-regexp-in-string "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)" "\\\\12" "abcdefghijkl")  ; => "l"
+          (replace-regexp-in-string "a" "\\\\" "xay")  ; => "x\y"
+          (replace-regexp-in-string "a" "\\\\\\$`" "xay")  ; => "xxy"
+          (replace-regexp-in-string "a" "\\\\\\$&" "xay")  ; => "x$&y"
+          (replace-regexp-in-string "a" "\\\\\\$'" "xay")  ; => "xyy"
           (replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
           (replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
           (replace-regexp-in-string "a" "$&" "a")      ; => "$a"
@@ -5010,38 +5018,38 @@ Node: Editor API --- Text Editing102520
 Node: Editor API --- Strings and Arrays104161
 Node: Editor API --- Search110657
 Node: Editor API --- Regular Expressions112414
-Node: Editor API --- Visual123317
-Node: Editor API --- Text Objects124512
-Node: Editor API --- Kill Ring125752
-Node: Editor API --- Undo/Redo126609
-Node: Editor API --- Modes127205
-Node: Editor API --- Files128394
-Node: Editor API --- JSON142432
-Node: Editor API --- Processes147529
-Node: Editor API --- Folds169740
-Node: Editor API --- Key Bindings177193
-Node: Editor API --- Modules177559
-Node: Editor API --- Hooks178570
-Node: Editor API --- Loading179360
-Node: Editor API --- Syntax180275
-Node: Editor API --- Major Modes181214
-Node: Editor API --- Minor Modes182670
-Node: Editor API --- Plugins184893
-Node: Editor API --- Windows185862
-Node: Editor API --- Registers186657
-Node: Editor API --- LSP187456
-Node: Editor API --- Navigation189450
-Node: Editor API --- Count Prefix191676
-Node: Editor API --- Dired192129
-Node: Editor API --- Replace192848
-Node: Editor API --- Indent193668
-Node: Editor API --- Miscellaneous194293
-Node: Editor API --- AST213981
-Node: Editor API --- Clipboard216853
-Node: Editor API --- Terminal & Viewport217590
-Node: Editor API --- Browse URL218475
-Node: Testing Framework219259
-Node: Index220184
+Node: Editor API --- Visual123827
+Node: Editor API --- Text Objects125022
+Node: Editor API --- Kill Ring126262
+Node: Editor API --- Undo/Redo127119
+Node: Editor API --- Modes127715
+Node: Editor API --- Files128904
+Node: Editor API --- JSON142942
+Node: Editor API --- Processes148039
+Node: Editor API --- Folds170250
+Node: Editor API --- Key Bindings177703
+Node: Editor API --- Modules178069
+Node: Editor API --- Hooks179080
+Node: Editor API --- Loading179870
+Node: Editor API --- Syntax180785
+Node: Editor API --- Major Modes181724
+Node: Editor API --- Minor Modes183180
+Node: Editor API --- Plugins185403
+Node: Editor API --- Windows186372
+Node: Editor API --- Registers187167
+Node: Editor API --- LSP187966
+Node: Editor API --- Navigation189960
+Node: Editor API --- Count Prefix192186
+Node: Editor API --- Dired192639
+Node: Editor API --- Replace193358
+Node: Editor API --- Indent194178
+Node: Editor API --- Miscellaneous194803
+Node: Editor API --- AST214491
+Node: Editor API --- Clipboard217363
+Node: Editor API --- Terminal & Viewport218100
+Node: Editor API --- Browse URL218985
+Node: Testing Framework219769
+Node: Index220694
 
 End Tag Table
 

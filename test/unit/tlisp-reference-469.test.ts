@@ -120,7 +120,8 @@
  *   working folder of the row is a fresh one); a server on this machine (`http-request` and `http-cancel`: the
  *   text `127.0.0.1:PORT` stands in the entry, in its examples or in its prose, it is the ADDRESS a request is
  *   given, as a string literal in that place or as the literal bound to the name that stands there by the nearest
- *   binding of the enclosing `let`, or beyond a parameter of a function (each binding its own); at least one request is given it, and at least one
+ *   binding of the enclosing `let`, or beyond a name that a form of `BINDS_AT` binds (each binding its own; a
+ *   binding made by the expansion of a macro is not seen); at least one request is given it, and at least one
  *   request REACHES the function with the address of the server of the row.  The address that reaches the function
  *   holds none; the port is that of a server
  *   the row starts, and the text is nowhere else in the source).  A wait is asked by the work a line STARTS,
@@ -856,10 +857,14 @@ function readersOf(text: string): Set<string> {
 }
 
 /** The first binding of SYMBOL in a form: the list `(symbol value)`. */
+/** The forms of the language that bind a name in a body, and the slots that hold the names: a slot is a name, or a list whose first item is a name (a parameter list; the variable of `dolist`; the variable of `condition-case`, then a clause by clause).  A binding made by the expansion of a macro is not seen. */
+const BINDS_AT: Record<string, number[]> = { lambda: [1], defun: [2], defmacro: [2], dolist: [1], "condition-case": [1] };
+
 /**
  * How many times a form gives a request the address with the placeholder of the port: a string literal in the place
  * of the address of `http-request`, or the name that stands there when the NEAREST binding of the enclosing `let`
- * holds that literal.  Each binding is its own (a token): a binding of the same name by an outer `let` is hidden,
+ * holds that literal.  Each binding is its own (a token): a binding of the same name by an outer `let`, `async-let`
+ * or a form of `BINDS_AT` is hidden,
  * even when it holds no placeholder; two bindings that both hold one are two occurrences, and two uses of one are
  * one.  A literal bound to a name that no request of its scope is given counts for nothing.  A quoted form counts
  * for nothing.
@@ -867,13 +872,18 @@ function readersOf(text: string): Set<string> {
 function addressesHolding(node: Node | undefined, bound: ReadonlyMap<string, symbol>, used: Set<symbol>): number {
   if (!isList(node) || node[0] === "quote") return 0;
   const holds = (item: Node | undefined): boolean => typeof item === "string" && item.startsWith("\"") && item.includes(PORT_TEXT);
-  if (node[0] === "lambda") {
-    // a parameter of a function is a binding too: it hides an outer binding of its name in the body
+  if (typeof node[0] === "string" && Object.hasOwn(BINDS_AT, node[0])) {
+    // a name that one of these forms binds is a binding too: it hides an outer binding of that name in the body (the body is walked with the names of the form removed; the slots that hold them are not walked)
     const inner = new Map(bound);
-    if (isList(node[1])) for (const parameter of node[1]) inner.delete(String(parameter));
-    return node.slice(2).reduce((sum, item) => sum + addressesHolding(item, inner, used), 0);
+    const slots = [...BINDS_AT[node[0]]!, ...(node[0] === "condition-case" ? node.slice(3).map((_clause, at) => 3 + at) : [])];
+    for (const at of slots) {
+      const held = node[at];
+      const first = isList(held) ? held[0] : held;
+      if (isSymbol(first)) inner.delete(first);
+    }
+    return node.reduce((sum, item, at) => sum + (slots.includes(at) ? 0 : addressesHolding(item, inner, used)), 0);
   }
-  if (node[0] === "let" || node[0] === "let*") {
+  if (node[0] === "let" || node[0] === "let*" || node[0] === "async-let") {
     const bindings = node[1];
     if (!isList(bindings)) return 0;
     const inner = new Map(bound);
@@ -1364,7 +1374,9 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
             // a first argument that is a string makes the code read the positional form, which reads NO pair, however many arguments stand after its words; any other first argument makes it read the second form, from its first argument
             const other = declaredThere.length > 0 && args[0]?.type !== "string";
             // the pairs of the line's form stand after all its positional words
-            const from = bare + (signature.rest === null ? signature.optional.length : args.length);
+            // in the positional form of a name with a second form the code reads no pair at all, however many arguments stand after its words
+            const positional = declaredThere.length > 0 && args[0]?.type === "string";
+            const from = positional ? args.length : bare + (signature.rest === null ? signature.optional.length : args.length);
             if (other) { for (const key of keywordsReceived(0, args)) there.add(key); }
             // the pair reader of http-request is reached only after a first argument that is a string: a call rejected before it supplies no pair
             else if (!(PAIRS_AFTER_A_STRING.includes(name) && args[0]?.type !== "string")) { for (const key of keywordsReceived(from, args)) here.add(key); }
