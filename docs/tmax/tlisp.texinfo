@@ -3396,8 +3396,9 @@ MESSAGE}, where MESSAGE is that of the system.
 @end deffn
 
 @deffn Function file-realpath path
-Give the absolute path of what @var{path} names, or the empty string when
-nothing is there.  A path that begins with @code{~} names the home folder.
+Give the absolute path of what @var{path} names; if the path cannot be
+resolved, give the empty string, as when nothing is there or a link leads
+to itself.  A path that begins with @code{~} names the home folder.
 
 In an ordinary call, @code{..} is read before a link is followed:
 @code{here/link/../a.txt} names the file beside the link.  The system
@@ -3422,6 +3423,8 @@ string gives @samp{file-realpath requires a string for argument at position
 (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
 (string-suffix-p "here/a.txt" (file-realpath "here/link/../a.txt"))  ; => t
 (string-suffix-p "there/a.txt" (async-let () (file-realpath "here/link/../a.txt")))  ; => t
+(shell-exec "ln -s loop loop")
+(file-realpath "loop")           ; => ""
 (file-realpath)                  ; => error "file-realpath requires exactly 1 argument"
 (file-realpath 5)                ; => error "file-realpath requires a string for argument at position 1"
 (file-realpath "x.txt" "y")      ; => error "file-realpath requires exactly 1 argument"
@@ -3430,8 +3433,9 @@ string gives @samp{file-realpath requires a string for argument at position
 
 @deffn Function file-canonical-path path
 Give the absolute path of what @var{path} names, as the system itself
-resolves it: a link is followed before @code{..} is read.  The empty string
-when nothing is there.  A path that begins with @code{~} names the home
+resolves it: a link is followed before @code{..} is read.  If the path
+cannot be resolved, give the empty string, as when nothing is there or a
+link leads to itself.  A path that begins with @code{~} names the home
 folder.
 
 In an ordinary call @code{file-realpath} reads @code{..} first: the two
@@ -3453,6 +3457,8 @@ is not a string gives
 (string-suffix-p "/x.txt" (file-canonical-path "x.txt"))  ; => t
 (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
 (string-suffix-p "there/a.txt" (file-canonical-path "here/link/../a.txt"))  ; => t
+(shell-exec "ln -s loop loop")
+(file-canonical-path "loop")     ; => ""
 (file-canonical-path)            ; => error "file-canonical-path requires exactly 1 argument"
 (file-canonical-path 5)          ; => error "file-canonical-path requires a string for argument at position 1"
 @end example
@@ -5270,10 +5276,11 @@ The entry is logged in its category, and belongs to a view: an entry
 retained is rendered, when the view is rendered again, as a line of its
 buffer (@code{*Shell Output*}, @code{*Async Output*} or @code{*Tests*}),
 followed by the last of the output when the entry carries one that has
-something other than whitespace; @code{autosave} has no buffer of its
-own.  An entry of the level @code{warn} or @code{error} is in the view
-@code{messages} (@code{*Messages*}) as well.  Read the entries kept with
-@code{log-query}.
+something other than whitespace.  An entry of the category @code{autosave}
+belongs to the view @code{messages}: it is rendered in @code{*Messages*},
+and there is no view or buffer of its own for it.  An entry of any category
+at the level @code{warn} or @code{error} is in the view @code{messages}
+(@code{*Messages*}) as well.  Read the entries kept with @code{log-query}.
 
 A category that is not one of the four is the error
 @samp{log-program-run: invalid category CATEGORY}.  In the positional form
@@ -5294,7 +5301,11 @@ requires text}.
 (length (log-query :level "error"))  ; => 1
 (log-program-run "shell" 'error "symbol level")  ; => "symbol level"
 (length (log-query :level "error"))  ; => 1
+(clear-messages)
 (log-program-run "autosave" "info" "saved")  ; => "saved"
+(length (log-query :view "messages"))        ; => 1
+(length (log-query :view "autosave"))        ; => 0
+(length (log-query :category "autosave"))    ; => 1
 (log-program-run "nope" "info" "x")  ; => error "log-program-run: invalid category nope"
 (log-program-run "shell")       ; => error "log-program-run requires text"
 (log-program-run "shell" "info" "")  ; => error "log-program-run requires text"
@@ -5316,7 +5327,9 @@ is not one of these, and a final unpaired argument, are ignored.
 They narrow the answer in this order.  A @code{:view} that is not empty
 selects the entries that belong to one view of the log (@code{messages},
 @code{daemon}, @code{shell}, @code{process} or @code{test}), and takes
-precedence over @code{:category}; otherwise a @code{:category} that is not
+precedence over @code{:category}; the view @code{messages} includes the
+entries of the category @code{autosave}, as @code{log-program-run} says;
+otherwise a @code{:category} that is not
 empty selects that category alone.  The two, and @code{:level}, are
 converted to strings; a first colon is removed from the level.  A
 @code{:level} that is not empty keeps the entries at or above it, by the

@@ -2846,8 +2846,9 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (append-file "log.txt" 5)        ; => error "append-file requires a string for argument at position 2"
 
  -- Function: file-realpath path
-     Give the absolute path of what PATH names, or the empty string when
-     nothing is there.  A path that begins with ‘~’ names the home
+     Give the absolute path of what PATH names; if the path cannot be
+     resolved, give the empty string, as when nothing is there or a link
+     leads to itself.  A path that begins with ‘~’ names the home
      folder.
 
      In an ordinary call, ‘..’ is read before a link is followed:
@@ -2871,15 +2872,18 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
           (string-suffix-p "here/a.txt" (file-realpath "here/link/../a.txt"))  ; => t
           (string-suffix-p "there/a.txt" (async-let () (file-realpath "here/link/../a.txt")))  ; => t
+          (shell-exec "ln -s loop loop")
+          (file-realpath "loop")           ; => ""
           (file-realpath)                  ; => error "file-realpath requires exactly 1 argument"
           (file-realpath 5)                ; => error "file-realpath requires a string for argument at position 1"
           (file-realpath "x.txt" "y")      ; => error "file-realpath requires exactly 1 argument"
 
  -- Function: file-canonical-path path
      Give the absolute path of what PATH names, as the system itself
-     resolves it: a link is followed before ‘..’ is read.  The empty
-     string when nothing is there.  A path that begins with ‘~’ names
-     the home folder.
+     resolves it: a link is followed before ‘..’ is read.  If the path
+     cannot be resolved, give the empty string, as when nothing is there
+     or a link leads to itself.  A path that begins with ‘~’ names the
+     home folder.
 
      In an ordinary call ‘file-realpath’ reads ‘..’ first: the two names
      can disagree on a path that goes up from a link.  With ‘here/link’
@@ -2899,6 +2903,8 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (string-suffix-p "/x.txt" (file-canonical-path "x.txt"))  ; => t
           (shell-exec "mkdir -p here there/nested && echo x > here/a.txt && echo y > there/a.txt && ln -s ../there/nested here/link")
           (string-suffix-p "there/a.txt" (file-canonical-path "here/link/../a.txt"))  ; => t
+          (shell-exec "ln -s loop loop")
+          (file-canonical-path "loop")     ; => ""
           (file-canonical-path)            ; => error "file-canonical-path requires exactly 1 argument"
           (file-canonical-path 5)          ; => error "file-canonical-path requires a string for argument at position 1"
 
@@ -4508,9 +4514,11 @@ section Messages tells of.
      entry retained is rendered, when the view is rendered again, as a
      line of its buffer (‘*Shell Output*’, ‘*Async Output*’ or
      ‘*Tests*’), followed by the last of the output when the entry
-     carries one that has something other than whitespace; ‘autosave’
-     has no buffer of its own.  An entry of the level ‘warn’ or ‘error’
-     is in the view ‘messages’ (‘*Messages*’) as well.  Read the entries
+     carries one that has something other than whitespace.  An entry of
+     the category ‘autosave’ belongs to the view ‘messages’: it is
+     rendered in ‘*Messages*’, and there is no view or buffer of its own
+     for it.  An entry of any category at the level ‘warn’ or ‘error’ is
+     in the view ‘messages’ (‘*Messages*’) as well.  Read the entries
      kept with ‘log-query’.
 
      A category that is not one of the four is the error
@@ -4531,7 +4539,11 @@ section Messages tells of.
           (length (log-query :level "error"))  ; => 1
           (log-program-run "shell" 'error "symbol level")  ; => "symbol level"
           (length (log-query :level "error"))  ; => 1
+          (clear-messages)
           (log-program-run "autosave" "info" "saved")  ; => "saved"
+          (length (log-query :view "messages"))        ; => 1
+          (length (log-query :view "autosave"))        ; => 0
+          (length (log-query :category "autosave"))    ; => 1
           (log-program-run "nope" "info" "x")  ; => error "log-program-run: invalid category nope"
           (log-program-run "shell")       ; => error "log-program-run requires text"
           (log-program-run "shell" "info" "")  ; => error "log-program-run requires text"
@@ -4550,17 +4562,19 @@ section Messages tells of.
      are ignored.  They narrow the answer in this order.  A ‘:view’ that
      is not empty selects the entries that belong to one view of the log
      (‘messages’, ‘daemon’, ‘shell’, ‘process’ or ‘test’), and takes
-     precedence over ‘:category’; otherwise a ‘:category’ that is not
-     empty selects that category alone.  The two, and ‘:level’, are
-     converted to strings; a first colon is removed from the level.  A
-     ‘:level’ that is not empty keeps the entries at or above it, by the
-     order ‘debug’, ‘info’, ‘warn’, ‘error’ of a table of the engine: a
-     name that is no level, as ‘"nope"’, keeps none; a name that is a
-     property every object has, as ‘"constructor"’, can keep an entry
-     logged at that same name.  A numeric ‘:last’ keeps the latest
-     entries only, as ‘slice(-n)’ of JavaScript does when N is less than
-     their number; 0 keeps them all.  A ‘:last’ of another kind is
-     ignored.  No argument is checked.
+     precedence over ‘:category’; the view ‘messages’ includes the
+     entries of the category ‘autosave’, as ‘log-program-run’ says;
+     otherwise a ‘:category’ that is not empty selects that category
+     alone.  The two, and ‘:level’, are converted to strings; a first
+     colon is removed from the level.  A ‘:level’ that is not empty
+     keeps the entries at or above it, by the order ‘debug’, ‘info’,
+     ‘warn’, ‘error’ of a table of the engine: a name that is no level,
+     as ‘"nope"’, keeps none; a name that is a property every object
+     has, as ‘"constructor"’, can keep an entry logged at that same
+     name.  A numeric ‘:last’ keeps the latest entries only, as
+     ‘slice(-n)’ of JavaScript does when N is less than their number; 0
+     keeps them all.  A ‘:last’ of another kind is ignored.  No argument
+     is checked.
           (let ((category "test")) (log-query :category category))  ; => ()
           (length (log-query))           ; => 1
           (log-program-run "shell" "info" "exit 1" 1)
@@ -5024,32 +5038,32 @@ Node: Editor API --- Kill Ring126262
 Node: Editor API --- Undo/Redo127119
 Node: Editor API --- Modes127715
 Node: Editor API --- Files128904
-Node: Editor API --- JSON142942
-Node: Editor API --- Processes148039
-Node: Editor API --- Folds170250
-Node: Editor API --- Key Bindings177703
-Node: Editor API --- Modules178069
-Node: Editor API --- Hooks179080
-Node: Editor API --- Loading179870
-Node: Editor API --- Syntax180785
-Node: Editor API --- Major Modes181724
-Node: Editor API --- Minor Modes183180
-Node: Editor API --- Plugins185403
-Node: Editor API --- Windows186372
-Node: Editor API --- Registers187167
-Node: Editor API --- LSP187966
-Node: Editor API --- Navigation189960
-Node: Editor API --- Count Prefix192186
-Node: Editor API --- Dired192639
-Node: Editor API --- Replace193358
-Node: Editor API --- Indent194178
-Node: Editor API --- Miscellaneous194803
-Node: Editor API --- AST214491
-Node: Editor API --- Clipboard217363
-Node: Editor API --- Terminal & Viewport218100
-Node: Editor API --- Browse URL218985
-Node: Testing Framework219769
-Node: Index220694
+Node: Editor API --- JSON143267
+Node: Editor API --- Processes148364
+Node: Editor API --- Folds170575
+Node: Editor API --- Key Bindings178028
+Node: Editor API --- Modules178394
+Node: Editor API --- Hooks179405
+Node: Editor API --- Loading180195
+Node: Editor API --- Syntax181110
+Node: Editor API --- Major Modes182049
+Node: Editor API --- Minor Modes183505
+Node: Editor API --- Plugins185728
+Node: Editor API --- Windows186697
+Node: Editor API --- Registers187492
+Node: Editor API --- LSP188291
+Node: Editor API --- Navigation190285
+Node: Editor API --- Count Prefix192511
+Node: Editor API --- Dired192964
+Node: Editor API --- Replace193683
+Node: Editor API --- Indent194503
+Node: Editor API --- Miscellaneous195128
+Node: Editor API --- AST215295
+Node: Editor API --- Clipboard218167
+Node: Editor API --- Terminal & Viewport218904
+Node: Editor API --- Browse URL219789
+Node: Testing Framework220573
+Node: Index221498
 
 End Tag Table
 

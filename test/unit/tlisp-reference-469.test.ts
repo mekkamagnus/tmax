@@ -112,7 +112,7 @@
  *   form of the entry (`SECOND_FORM`) was received in that form, which the code selects when the first argument
  *   is not a string, by the VALUE of its first argument: a string makes the code read the positional form,
  *   which reads no pair.  The arguments are read two by two from the offset of the first pair, as the code reads
- *   them (`PAIRS_AFTER_A_STRING`: a call rejected before its reader of pairs supplies none), and each keyword
+ *   them (`PAIR_READERS`: a name with no reader of pairs reads no pair, however its line is written; the reader of http-request is reached only after a string as first argument), and each keyword
  *   received is named for its form.  A keyword written in a branch that never ran reaches no
  *   function.  The setups an entry states, which the row
  *   makes and reads in the examples: the lines of its buffer (`WITH_A_BUFFER`: the FIRST comment of its
@@ -120,8 +120,9 @@
  *   working folder of the row is a fresh one); a server on this machine (`http-request` and `http-cancel`: the
  *   text `127.0.0.1:PORT` stands in the entry, in its examples or in its prose, it is the ADDRESS a request is
  *   given, as a string literal in that place or as the literal bound to the name that stands there by the nearest
- *   binding of the enclosing `let`, or beyond a name that a form of `BINDS_AT` binds (each binding its own; a
- *   binding made by the expansion of a macro is not seen); at least one request is given it, and at least one
+ *   binding of the enclosing `let`, or beyond a parameter of a function, the variable of a `dolist`, or the
+ *   variable and the parameters of a clause of a `condition-case` (each binding its own; a binding made by the
+ *   expansion of a macro is not seen); at least one request is given it, and at least one
  *   request REACHES the function with the address of the server of the row.  The address that reaches the function
  *   holds none; the port is that of a server
  *   the row starts, and the text is nowhere else in the source).  A wait is asked by the work a line STARTS,
@@ -857,46 +858,76 @@ function readersOf(text: string): Set<string> {
 }
 
 /** The first binding of SYMBOL in a form: the list `(symbol value)`. */
-/** The forms of the language that bind a name in a body, and the slots that hold the names: a slot is a name, or a list whose first item is a name (a parameter list; the variable of `dolist`; the variable of `condition-case`, then a clause by clause).  A binding made by the expansion of a macro is not seen. */
-const BINDS_AT: Record<string, number[]> = { lambda: [1], defun: [2], defmacro: [2], dolist: [1], "condition-case": [1] };
+/** The names a parameter list binds: every symbol of it (the markers &optional and &rest bind nothing); of a declaration, its name and, when a marker &optional stands before it and the last item is a symbol, that supplied-p name as well.  A declaration's default is not walked: it is no use of an address. */
+function parameterNamesOf(parameters: Node): string[] {
+  const names: string[] = [];
+  const add = (item: Node | undefined): void => { if (isSymbol(item) && !["&optional", "&rest"].includes(item as string)) names.push(item as string); };
+  if (isList(parameters)) {
+    parameters.forEach((parameter, at) => {
+      add(parameter);
+      if (isList(parameter)) {
+        add(parameter[0]);
+        if (parameters[at - 1] === "&optional" && parameter.length >= 3 && isSymbol(parameter.at(-1))) add(parameter.at(-1));
+      }
+    });
+  } else add(parameters);
+  return names;
+}
 
 /**
  * How many times a form gives a request the address with the placeholder of the port: a string literal in the place
  * of the address of `http-request`, or the name that stands there when the NEAREST binding of the enclosing `let`
- * holds that literal.  Each binding is its own (a token): a binding of the same name by an outer `let`, `async-let`
- * or a form of `BINDS_AT` is hidden,
- * even when it holds no placeholder; two bindings that both hold one are two occurrences, and two uses of one are
- * one.  A literal bound to a name that no request of its scope is given counts for nothing.  A quoted form counts
- * for nothing.
+ * holds that literal.  Each binding is its own (a token): a binding of the same name by an outer `let` or
+ * `async-let`, by a parameter of a function, by the variable of a `dolist`, or by the variable and the parameters of
+ * a clause of a `condition-case` is hidden, even when it holds no placeholder; two bindings that both hold one are
+ * two occurrences, and two uses of one are one.  A binding made by the expansion of a macro is not seen.  A literal
+ * bound to a name that no request of its scope is given counts for nothing.  A quoted form counts for nothing.
  */
 function addressesHolding(node: Node | undefined, bound: ReadonlyMap<string, symbol>, used: Set<symbol>): number {
   if (!isList(node) || node[0] === "quote") return 0;
   const holds = (item: Node | undefined): boolean => typeof item === "string" && item.startsWith("\"") && item.includes(PORT_TEXT);
-  if (typeof node[0] === "string" && Object.hasOwn(BINDS_AT, node[0])) {
-    // a name that one of these forms binds is a binding too: it hides an outer binding of that name in the body (the body is walked with the names of the form removed; the slots that hold them are not walked)
+  if (node[0] === "lambda" || node[0] === "defun" || node[0] === "defmacro") {
+    // the parameters of a function hide an outer binding of their names in its body, and bind no address; the body stands from node[2] of a lambda and node[3] of a definition
     const inner = new Map(bound);
-    const slots = [...BINDS_AT[node[0]]!, ...(node[0] === "condition-case" ? node.slice(3).map((_clause, at) => 3 + at) : [])];
-    for (const at of slots) {
-      const held = node[at];
-      const first = isList(held) ? held[0] : held;
-      if (isSymbol(first)) inner.delete(first);
-    }
-    return node.reduce((sum, item, at) => sum + (slots.includes(at) ? 0 : addressesHolding(item, inner, used)), 0);
+    for (const parameter of parameterNamesOf(node[node[0] === "lambda" ? 1 : 2] as Node)) inner.delete(parameter);
+    return node.slice(node[0] === "lambda" ? 2 : 3).reduce((sum, item) => sum + addressesHolding(item, inner, used), 0);
+  }
+  if (node[0] === "dolist") {
+    // the list is made where the form stands; the variable hides an outer binding of its name in the body alone
+    const list = isList(node[1]) ? addressesHolding(node[1]?.[1], bound, used) : 0;
+    const inner = new Map(bound);
+    const variable = isList(node[1]) ? node[1]?.[0] : node[1];
+    if (isSymbol(variable)) inner.delete(variable);
+    return list + node.slice(2).reduce((sum, item) => sum + addressesHolding(item, inner, used), 0);
+  }
+  if (node[0] === "condition-case") {
+    // the protected form runs where the form stands; in a clause the variable of the form and the parameters of the clause hide an outer binding of their names, and the body of the clause runs with them hidden
+    const guarded = addressesHolding(node[2], bound, used);
+    const clauses = node.slice(3).reduce((sum, clause) => {
+      const inner = new Map(bound);
+      if (isSymbol(node[1])) inner.delete(node[1] as string);
+      for (const parameter of parameterNamesOf(clause?.[1] as Node)) inner.delete(parameter);
+      return sum + (isList(clause) ? clause.slice(2).reduce((s, item) => s + addressesHolding(item, inner, used), 0) : 0);
+    }, 0);
+    return guarded + clauses;
   }
   if (node[0] === "let" || node[0] === "let*" || node[0] === "async-let") {
     const bindings = node[1];
     if (!isList(bindings)) return 0;
-    const inner = new Map(bound);
+    let inner = new Map(bound);
     const own: symbol[] = [];
+    let count = 0;
+    // an initializer runs where the form runs its bindings: with the bindings before it in a let*, with the enclosing ones in a let and an async-let
     for (const binding of bindings) {
       if (!isList(binding) || binding.length !== 2 || !isSymbol(binding[0])) continue;
+      if (node[0] === "let*") count += addressesHolding(binding[1], inner, used); else count += addressesHolding(binding[1], bound, used);
       inner.delete(binding[0] as string);
       if (!holds(binding[1])) continue;
       const token = Symbol(binding[0] as string);
       own.push(token);
       inner.set(binding[0] as string, token);
     }
-    const count = node.slice(2).reduce((sum, item) => sum + addressesHolding(item, inner, used), 0);
+    count += node.slice(2).reduce((sum, item) => sum + addressesHolding(item, inner, used), 0);
     return count + own.filter((token) => used.has(token)).length;
   }
   if (node[0] === "http-request" && (holds(node[1]) || bound.has(node[1] as string))) {
@@ -927,7 +958,8 @@ function stringsRead(parsed: Checked): string[] {
 
 /** The calls that make a path, and the arguments that are their paths.  A path an observation reads is one of these, made by a call that succeeded. */
 /** The names whose reader of keyword pairs the code reaches only after a first argument that is a string. */
-const PAIRS_AFTER_A_STRING = ["http-request"];
+/** The names whose code reads keyword pairs, and where the first pair begins: make-process and log-query from their first argument, http-request from its second (the code checks the url first), and the second form of log-program-run from its first argument when that argument is not a string.  Every other name reads no pair, however its line is written. */
+const PAIR_READERS: Record<string, number> = { "make-process": 0, "log-query": 0, "http-request": 1 };
 const PATHS_OF: Record<string, number[]> = { "write-file-content": [0], "append-file": [0], "file-copy": [0, 1], "file-mkdir": [0], "file-remove": [0], "file-rename": [0, 1], "file-rmdir": [0] };
 
 /**
@@ -1334,9 +1366,9 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
                 for (const symbol of unwritten(parsed.form, written)) failures.push(`${name}: ${raw.trim()}  ; it reads the symbol ${symbol}, which no line of this block wrote after its first successful call of the name`);
                 // a string it reads is a path an earlier line made after that call: a call that succeeded with that path for its argument (a failed call, a comment, an expectation or a content makes none)
                 const paths = new Set(made.filter((path) => path.at > calledEvent).flatMap((path) => path.paths));
-                // a string as the line writes it carries its quotes: the path is what stands between them; a name gives the value it holds when the line runs
+                // the path is the string the reader of T-Lisp gives the argument when the line runs: a literal and a name alike are read by the interpreter
                 for (const given of stringsRead(parsed)) {
-                  const held: TLispValue | undefined = given.startsWith('"') ? { type: "string", value: manualEscapes(given.slice(1, -1)) } : await valueInEditor(interpreter, given);
+                  const held: TLispValue | undefined = await valueInEditor(interpreter, given);
                   const path = held?.type === "string" ? String(held.value) : undefined;
                   if (path === undefined) failures.push(`${name}: ${raw.trim()}  ; it reads ${given} as a path, and the row cannot establish what it names`);
                   else if (!paths.has(path)) failures.push(`${name}: ${raw.trim()}  ; it reads the path ${path}, which no line of this block made after its first successful call of the name`);
@@ -1365,21 +1397,18 @@ describe("#469 — the T-Lisp reference: piece 2, the names of the editor API", 
         // each keyword is seen in the calling FORM it belongs to: each keyword the line names was received in the place of a key by a call of its checked lines in the form of its line, and each keyword the second form of the entry names was received in that form, which the code selects when the first argument is not a string; and each keyword a call received in a form is named for that form.  A keyword written in a branch that never ran reaches no function.
         const signature = readLine2(entry);
         if (!("malformed" in signature)) {
-          const bare = signature.required.filter((word) => !word.keyword).length;
           const declaredHere = [...signature.keys, ...signature.required.filter((word) => word.keyword).map((word) => word.name)];
           const declaredThere = SECOND_FORM[name] ?? [];
           const here = new Set<string>();
           const there = new Set<string>();
           for (const args of received) {
-            // a first argument that is a string makes the code read the positional form, which reads NO pair, however many arguments stand after its words; any other first argument makes it read the second form, from its first argument
+            // a keyword is received where the code reads a pair: by the calling convention of the implementation (the second form of log-program-run when the first argument is not a string; otherwise the reader of the name, when it has one), not by the words of the line
             const other = declaredThere.length > 0 && args[0]?.type !== "string";
-            // the pairs of the line's form stand after all its positional words
-            // in the positional form of a name with a second form the code reads no pair at all, however many arguments stand after its words
-            const positional = declaredThere.length > 0 && args[0]?.type === "string";
-            const from = positional ? args.length : bare + (signature.rest === null ? signature.optional.length : args.length);
             if (other) { for (const key of keywordsReceived(0, args)) there.add(key); }
-            // the pair reader of http-request is reached only after a first argument that is a string: a call rejected before it supplies no pair
-            else if (!(PAIRS_AFTER_A_STRING.includes(name) && args[0]?.type !== "string")) { for (const key of keywordsReceived(from, args)) here.add(key); }
+            else {
+              const from = PAIR_READERS[name];
+              if (from !== undefined && !(name === "http-request" && args[0]?.type !== "string")) for (const key of keywordsReceived(from, args)) here.add(key);
+            }
           }
           for (const key of declaredHere) if (!here.has(key)) failures.push(`${name}: its line names the keyword :${key}, and no call of its checked lines receives it in the form of its line`);
           for (const key of here) if (!declaredHere.includes(key)) failures.push(`${name}: a call of its checked lines receives the keyword :${key} in the form of its line, which its line does not name`);

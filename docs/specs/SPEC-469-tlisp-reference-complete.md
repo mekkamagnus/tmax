@@ -136,8 +136,8 @@ which was read whole against the code; graded at round 4, 8 of 10; FIXED after t
 read whole against the code; graded at round 5, 8 of 10, the third 8 in a row; the user chose that the rounds go
 on (2026-12-14, for this piece); FIXED after the coach of round 5, which was read whole against the code; graded at round 6, 8 of 10 by glm-5.4[1m] (codex answered its probe with its limit:
 the round ran from its start with the separate headless session, as the rule of 2026-12-10 says; two graders are
-not one scale); FIXED after the coach of round 6 (glm, by the same rule), which was read whole against the code.
-Round 7 is next.
+not one scale); FIXED after the coach of round 6 (glm, by the same rule), which was read whole against the code; graded at round 7, 8 of 10 (codex, its probe answered); FIXED after the coach of
+round 7, which was read whole against the code.  Round 8 is next.
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -439,6 +439,45 @@ Round 7 is next.
     `defun` that hides the address), and sixteen that depended on the logic changed
     (`GRADE/469/mutations-p2-fix110.log`).  `check-anchors.py` verifies now the outer anchor of two nested
     changes too (it did not, and let P74 stand on a line that is not in the manual until the run was due).
+- **Round 7 (2026-12-14, 17:10 to 17:14): 8 of 10 by codex (its probe answered), on `6716d950`.**  M-12, M-13,
+  M-16, M-18, M-19 and M-23 met; M-20 to M-22 deferred to the chain of the end; M-14, M-15 and M-17 not met.
+  Six findings (four MEDIUM, two LOW), `GRADE/469/round-p2-7/grade.md`; of the three of round 6, two CLOSED and
+  one PARTLY (2: the fix of round 6 regressed multi-parameter functions, and took the scopes of
+  `condition-case` wrongly).  The claims were measured in a fresh editor for the three that can be measured
+  (`GRADE/469/probe-round-p2-7.log`): a path that cannot be resolved (a link that leads to itself) gives the
+  empty string for both names, ordinary and under `async-let`; an entry of the category `autosave` belongs to
+  the view `messages` (and to no view `autosave`) and is rendered in `*Messages*`; the two spellings of a tab
+  reach the runtime as two different strings.  Findings 1 to 3 verified in the code of the row.  The coach of
+  the round (codex, `GRADE/469/round-p2-7/COACH.md`, 385 lines) was read whole against the code and found none
+  wrong; it names one more member the grader did not: the initializers of a `let` were never walked.  The
+  findings:
+  - **Row 9** (1): a function with no reader of pairs is credited a pair (`downcase &key locale` passes with a
+    call that carries it).
+  - **Row 9** (2): a later parameter of a function does not hide an outer binding of its name.
+  - **Row 9** (3): `condition-case` takes its scopes wrongly: the variable is deleted from the protected form
+    (which the code runs in the original environment), the NAME of a handler is deleted, and the bodies of the
+    clauses are skipped.
+  - **Row 9** (4): a path literal is decoded by the decoder of expected output, which decodes neither `\t` nor
+    what the reader of T-Lisp decodes, so two runtime filenames can be credited as one.
+  - **The text** (5): `file-realpath` and `file-canonical-path` said the empty string was for absence alone.
+  - **The text** (6): no entry said that an entry of the category `autosave` belongs to the view `messages`.
+- **The fix of round 7 (2026-12-14): by class.**
+  - **Row 9:** the pair reader is the code's (`PAIR_READERS`: make-process from 0, log-query from 0,
+    http-request from 1 when the first argument is a string, and the second form of `log-program-run` from 0
+    when it is not; every other name reads no pair, however its line is written); every binding form is walked
+    by the environments the code gives its parts (`parameterNamesOf` for the parameter lists of a function,
+    with `&optional` and `&rest`; the variable of a `dolist` hides in the body alone and its list expression is
+    walked where the form stands; the protected form of a `condition-case` in the original environment, and the
+    variable and the parameters of a clause hide in the clause; the initializers of a `let` and an `async-let`
+    are walked in the enclosing bindings and those of a `let*` in the bindings before them); a path literal is
+    read as the reader of T-Lisp reads it (`valueInEditor` on the literal, no `manualEscapes`).
+  - **The text:** the empty string when the path cannot be resolved, in both entries (a checked line each: a
+    link that leads to itself); the entries of `autosave` belong to the view `messages`, said in
+    `log-program-run` (a checked block: cleared, run, and the three counts of the probe) and named under
+    `:view` of `log-query`.
+  - **The fence:** four mutations for the classes of round 7 (P76: `downcase &key locale` with a call; P77: a
+    lambda of two parameters; P78: a nearer binding of a `let*`; P79: the two spellings of a tab), and
+    twenty-eight that depended on the logic changed (`GRADE/469/mutations-p2-fix120.log`).
 
 ### What it is
 
