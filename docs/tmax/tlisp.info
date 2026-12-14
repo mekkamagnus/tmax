@@ -2272,7 +2272,8 @@ shows it.
      error is ‘Buffer is read-only’, and the status line is not changed.
      When the last line is fixed (‘buffer-set-fixed-lines’), the text is
      refused with ‘Failed to append text: MESSAGE’, where MESSAGE is the
-     text of the buffer and says which lines are fixed.
+     message of the buffer: it names the change refused and the lines
+     that are fixed.
 
      A count of arguments other than one is the error ‘buffer-append
      requires exactly 1 argument’; an argument that is not a string
@@ -2310,8 +2311,8 @@ shows it.
      is the name given; a text that is not a string gives
      ‘buffer-append-to: text must be a string’.  When every line of the
      buffer is fixed (‘buffer-set-fixed-lines’), the error is
-     ‘buffer-append-to: MESSAGE’, where MESSAGE is the text of the
-     buffer and says which lines are fixed.
+     ‘buffer-append-to: MESSAGE’, where MESSAGE is the message of the
+     buffer: it names the change refused and the lines that are fixed.
           ;; the buffer holds these lines:
           ;; one
           ;; two
@@ -2346,8 +2347,9 @@ shows it.
      A count that is not a whole number gives ‘buffer-set-fixed-lines
      requires a whole number of lines’; a count below 0 or past the
      number of lines of the buffer gives ‘The number of fixed lines is
-     N: MESSAGE’, where N is the count given and MESSAGE is the text of
-     the buffer.  A second argument that is not a string gives
+     N: MESSAGE’, where N is the count given and MESSAGE is the message
+     of the buffer (the count of its lines, or that the count must be a
+     whole number from 0).  A second argument that is not a string gives
      ‘buffer-set-fixed-lines requires a buffer name as its second
      argument’; a name that is no buffer gives ‘No buffer named NAME’.
      A third argument that is not a number gives ‘Expected a fixed
@@ -2498,7 +2500,7 @@ shows it.
      no buffer is shown, as after ‘buffer-create’ under the name of the
      buffer shown, ‘nil’ names no buffer: the error is ‘buffer-bury:
      current buffer not in buffer map’.
-          ;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
+          ;; the buffer shown at the start is a.txt, the only buffer without a star; two and three are made here:
           (let ((name "a.txt")) (buffer-bury name))  ; => "a.txt"
           (buffer-create "two")
           (buffer-create "three")
@@ -2536,7 +2538,7 @@ shows it.
      exactly 1 argument’; an argument that is not a string gives
      ‘buffer-switch-silent requires a string for argument at position
      1’.
-          ;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
+          ;; the buffer shown at the start is a.txt, the only buffer without a star; two and three are made here:
           (let ((name "*scratch*")) (buffer-switch-silent name))  ; => "*scratch*"
           (buffer-create "two")
           (buffer-create "three")
@@ -3209,11 +3211,12 @@ the status line.
      One edit is begun at a time in an editor: a second call replaces
      the edit begun before it, and the first is no longer put back by
      ‘undo’.  Entering the insert mode ends the edit begun as well,
-     begun in this buffer or in another: when it had changed the buffer,
-     the change and what is typed after it are one edit, named
-     DESCRIPTION, or ‘insert’ when the call had no argument; otherwise
-     the visit begins at the buffer as it is.  So DESCRIPTION is read
-     only when the insert mode is entered before ‘undo-commit’;
+     begun in this buffer or in another.  An edit begun in another
+     buffer is dropped.  When the edit was begun in this buffer and had
+     changed it, the change and what is typed after it are one edit,
+     named DESCRIPTION, or ‘insert’ when the call had no argument;
+     otherwise the visit begins at the buffer as it is.  So DESCRIPTION
+     is read only when the insert mode is entered before ‘undo-commit’;
      otherwise ‘undo-commit’ names the edit.  The status line is not
      changed.
 
@@ -4774,7 +4777,8 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      expression finds a match in the first 512 code units of the text
      chooses the mode.  A regular expression that is not valid is passed
      over.  The rules are read with ‘magic-mode-rules’: three in an
-     editor that has just started, those of ‘html’ and ‘xml’.
+     editor that has just started, those of ‘html’ and ‘xml’.  No name
+     removes a rule: one added stays for as long as the editor runs.
 
      A count of arguments other than two is the error ‘major-mode-magic
      requires exactly 2 arguments’.  The mode and the regular expression
@@ -4808,7 +4812,8 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      units of the text chooses the mode.  A regular expression that is
      not valid is passed over.  The rules are read with
      ‘magic-mode-rules’; the mode a detection leaves is read with
-     ‘major-mode-get’.
+     ‘major-mode-get’.  No name removes a rule: one added stays for as
+     long as the editor runs.
 
      A count of arguments other than two is the error ‘magic-mode-add
      requires exactly 2 arguments’.  The regular expression and the mode
@@ -6368,44 +6373,44 @@ Node: Tail Call Optimization77734
 Node: Standalone Runtime78416
 Node: Module System95901
 Node: Editor API --- Buffer97355
-Node: Editor API --- Cursor126487
-Node: Editor API --- Text Editing128577
-Node: Editor API --- Strings and Arrays130218
-Node: Editor API --- Search136714
-Node: Editor API --- Regular Expressions138471
-Node: Editor API --- Visual149884
-Node: Editor API --- Text Objects151079
-Node: Editor API --- Kill Ring152319
-Node: Editor API --- Undo/Redo153176
-Node: Editor API --- Modes167896
-Node: Editor API --- Files169085
-Node: Editor API --- JSON185421
-Node: Editor API --- Processes190518
-Node: Editor API --- Folds212729
-Node: Editor API --- Key Bindings220182
-Node: Editor API --- Modules220548
-Node: Editor API --- Hooks221559
-Node: Editor API --- Loading222349
-Node: Editor API --- Syntax223264
-Node: Editor API --- Major Modes224203
-Node: Editor API --- Minor Modes240227
-Node: Editor API --- Plugins246338
-Node: Editor API --- Windows247307
-Node: Editor API --- Registers248102
-Node: Editor API --- LSP248901
-Node: Editor API --- Navigation250895
-Node: Editor API --- Count Prefix253121
-Node: Editor API --- Dired253574
-Node: Editor API --- Replace254293
-Node: Editor API --- Indent255113
-Node: Editor API --- Miscellaneous255738
-Node: Editor API --- AST275905
-Node: Editor API --- Clipboard278777
-Node: Editor API --- Terminal & Viewport279514
-Node: Editor API --- Browse URL280399
-Node: Editor API --- Confirmations281194
-Node: Testing Framework298462
-Node: Index299390
+Node: Editor API --- Cursor126650
+Node: Editor API --- Text Editing128740
+Node: Editor API --- Strings and Arrays130381
+Node: Editor API --- Search136877
+Node: Editor API --- Regular Expressions138634
+Node: Editor API --- Visual150047
+Node: Editor API --- Text Objects151242
+Node: Editor API --- Kill Ring152482
+Node: Editor API --- Undo/Redo153339
+Node: Editor API --- Modes168137
+Node: Editor API --- Files169326
+Node: Editor API --- JSON185662
+Node: Editor API --- Processes190759
+Node: Editor API --- Folds212970
+Node: Editor API --- Key Bindings220423
+Node: Editor API --- Modules220789
+Node: Editor API --- Hooks221800
+Node: Editor API --- Loading222590
+Node: Editor API --- Syntax223505
+Node: Editor API --- Major Modes224444
+Node: Editor API --- Minor Modes240624
+Node: Editor API --- Plugins246735
+Node: Editor API --- Windows247704
+Node: Editor API --- Registers248499
+Node: Editor API --- LSP249298
+Node: Editor API --- Navigation251292
+Node: Editor API --- Count Prefix253518
+Node: Editor API --- Dired253971
+Node: Editor API --- Replace254690
+Node: Editor API --- Indent255510
+Node: Editor API --- Miscellaneous256135
+Node: Editor API --- AST276302
+Node: Editor API --- Clipboard279174
+Node: Editor API --- Terminal & Viewport279911
+Node: Editor API --- Browse URL280796
+Node: Editor API --- Confirmations281591
+Node: Testing Framework298859
+Node: Index299787
 
 End Tag Table
 
