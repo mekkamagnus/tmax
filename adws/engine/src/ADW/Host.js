@@ -373,11 +373,15 @@ export const askServer = (command) => (args) => (hello) => (rest) => (ids) => (d
 
 // Runs a command to the end with its output in a log file. The exit code, or
 // -1 when a signal ended it.
+// The environment is given EXPLICITLY, as a copy of the environment of this process at the call: a child
+// started without one does not see a variable set after its parent began, on some runtimes (Bun 1.3.9 with
+// `child_process.spawnSync`; every Bun with `Bun.spawnSync`). The wrapper of a job sets ADW_TASK_USAGE that way,
+// and the command it runs must see it (2026-12-14: every receipt of a real run said "tokens not reported").
 export const runLogged = (logPath) => (command) => (args) => () => {
   fs.mkdirSync(dirname(logPath), { recursive: true });
   const fd = fs.openSync(logPath, "a");
   try {
-    const result = spawnSync(command, args, { stdio: ["ignore", fd, fd] });
+    const result = spawnSync(command, args, { stdio: ["ignore", fd, fd], env: { ...process.env } });
     return result.status ?? -1;
   } finally {
     fs.closeSync(fd);

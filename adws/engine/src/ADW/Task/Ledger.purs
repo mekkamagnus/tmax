@@ -143,7 +143,9 @@ type Attempt =
   , model :: String
   , calls :: Int
   , timeMs :: Int -- the time settled; the time reserved while it is open
-  , tokens :: Int
+  , tokens :: Int -- the usage as it is charged: the reservation while open or not reported, what the provider reported otherwise
+  , reservedTokens :: Int -- the estimate the reservation charged; unknownTokens when the task has no allowance of tokens
+  , reservedMs :: Int -- the time the reservation charged
   , cached :: Int
   , credits :: Number
   , costSource :: String -- empty while the credits are unknown
@@ -214,6 +216,8 @@ attemptOf l =
   , calls: l.calls
   , timeMs: l.timeMs
   , tokens: l.tokens
+  , reservedTokens: l.tokens
+  , reservedMs: l.timeMs
   , cached: l.cached
   , credits: l.credits
   , exitCode: l.exitCode

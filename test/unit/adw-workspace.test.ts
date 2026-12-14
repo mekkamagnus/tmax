@@ -654,7 +654,9 @@ describe("adw ws stamp: the mark of a workspace on a document", () => {
     expect(cmd(["ws", "stamp", "--agents-dir", box.agents, "--id", id]).all).toContain("no --path");
   });
 
-  test("a build of the workflow stamps only the RFC, ADR, spec, BUG and CHORE documents it made: never one that was there, a review, or a shadow", () => {
+  // (a build of the workflow with its checks and its review through stand-ins: 5 to 7 s on this machine by the Bun that
+  // runs it; the default of 5 s of Bun ended it first there; 2026-12-14)
+  test("a build of the workflow stamps only the RFC, ADR, spec, BUG and CHORE documents it made: never one that was there, a review, or a shadow", 60_000, () => {
     const box = repository();
     const { id, run } = workspaceWithRun(box, "the spec of the quota fallback", ["1a2b3c4d"], ["aaaaaaaa"]);
     opened(box, id, run);

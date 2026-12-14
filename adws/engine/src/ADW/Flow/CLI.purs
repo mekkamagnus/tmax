@@ -23,9 +23,9 @@ module ADW.Flow.CLI
 
 import Prelude
 
-import Data.Array ((!!), concatMap, drop, elem, filter, find, last, length, mapMaybe, mapWithIndex, nub, uncons)
+import Data.Array ((!!), concatMap, drop, elem, filter, find, foldl, last, length, mapMaybe, mapWithIndex, nub, uncons)
 import Data.Either (Either(..))
-import Data.Int (fromString)
+import Data.Int (floor, fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Number (fromString) as Number
 import Data.String (length, startsWith, take) as Str
@@ -53,9 +53,9 @@ import ADW.Job.Report as Report
 import ADW.Route (Role(..))
 import ADW.Task.Live as Live
 import ADW.Task.CLI (opened) as Task
-import ADW.Task.Decide (Request)
+import ADW.Task.Decide (Request, used)
 import ADW.Task.Job (Args, job) as Job
-import ADW.Task.Ledger (Attempt, Task, findAttempt)
+import ADW.Task.Ledger (Attempt, Task, findAttempt, unknownTokens)
 import ADW.Task.Run (Ctx, ctxOf, dispatch, readLedger, runIsEnded)
 import ADW.Workspace (Workspace, attemptDir, createRun, createWorkspace, isHexOf, readWorkspace, resolveRun, runDir, stageDir)
 
@@ -1058,6 +1058,7 @@ statusOf flags ctx =
                         <> "), as it was recorded: this command does not read it"
                     ]
                       <> mapWithIndex (\i s -> statusLine kept.recipe t (i + 1) s) p.steps
+                      <> budgetLines t
                       <> live.lines
                       <> loopLines
                       <> docsLines
@@ -1182,22 +1183,94 @@ liveSaid now head a r file =
 statusLine :: Recipe -> Task -> Int -> StepState -> String
 statusLine r t i s = case find (\x -> x.name == s.name) r.steps, latestOf t s.name of
   Just step, Just a ->
-    show i <> ". " <> s.name <> "  " <> s.state <> "  " <> s.request <> "  exit " <> show a.exitCode <> "  " <> usageOf a
+    show i <> ". " <> s.name <> "  " <> s.state <> "  " <> s.request <> "  " <> exitOf a <> "  " <> usageOf a
+      <> overReservationOf a
       <> (case step.kind of
-          Model _ _ -> "  its result: " <> (if a.used == "" then "outcome not recorded" else a.used)
+          Model _ _ -> "  its result: " <> (if a.state /= "settled" then "not yet" else if a.used == "" then "outcome not recorded" else a.used)
           Check _ -> ""
           Loop _ -> ""
           DocsStep -> "")
   _, _ -> show i <> ". " <> s.name <> "  " <> s.state
 
--- What a reservation used, as far as anybody reported it.
+-- The exit code of an attempt, as far as it is known. Of an attempt that is not settled nothing is
+-- known: its job runs, or waits for its turn. It is said so: the line read `exit 0` for a build still
+-- running, as if it had ended well (RFC-056, 2026-12-14).
+exitOf :: Attempt -> String
+exitOf a = if a.state == "settled" then "exit " <> show a.exitCode else "exit pending"
+
+-- A job that used more than it reserved: said with the ratio (the reservation is the estimate the
+-- ledger charged; a job of a model can use many times it).
+overReservationOf :: Attempt -> String
+overReservationOf a
+  | a.state == "settled" && a.reported && a.reservedTokens > 0 && a.tokens > a.reservedTokens =
+      " (" <> ratio a.tokens a.reservedTokens <> " times its reservation of " <> show a.reservedTokens <> ")"
+  | otherwise = ""
+
+-- A ratio as `275.9` or `6.5`: one decimal at the most, rounded (650 for 600 is `1.1`, not `1.0`).
+ratio :: Int -> Int -> String
+ratio n d = show (toNumber (round (toNumber n * 10.0 / toNumber d)) / 10.0)
+
+-- The budget of the task of the run, as its ledger stands (RFC-056, 2026-12-14): what was
+-- allowed, what is used (settled and reserved), and whether an allowance is passed. The
+-- real run ebd9055c/229880c5 used 27,588,752 tokens for an allowance of 4,500,000, and its
+-- status said nothing of it.
+budgetLines :: Task -> Array String
+budgetLines t
+  | t.seqOf < 0 = []
+  | otherwise =
+      [ "budget: " <> show t.calls <> " calls, " <> Live.howLong (toNumber t.timeMs) <> " and " <> allowedTokens <> " allowed"
+      , "  used (settled and reserved): " <> show u.calls <> " calls, " <> Live.howLong (toNumber u.timeMs) <> ", " <> show u.tokens <> " tokens"
+          <> (if t.tokens == unknownTokens then " (the task has no allowance of tokens)" else if u.tokens > t.tokens then overTokens else withinTokens)
+          <> (if u.calls > t.calls then "; OVER the allowance of calls by " <> show (u.calls - t.calls) else "")
+          <> (if u.timeMs > t.timeMs then "; OVER the allowance of time by " <> Live.howLong (toNumber (u.timeMs - t.timeMs)) else "")
+      ]
+  where
+  u = used t
+
+  allowedTokens = if t.tokens == unknownTokens then "no tokens" else show t.tokens <> " tokens"
+
+  overTokens = "; OVER the token allowance by " <> show (u.tokens - t.tokens) <> " (" <> ratio u.tokens t.tokens <> " times it)"
+
+  withinTokens = "; " <> show (floor (toNumber u.tokens * 100.0 / toNumber t.tokens)) <> " % of the token allowance"
+
+-- The same as JSON.
+budgetJson :: Task -> Json
+budgetJson t
+  | t.seqOf < 0 = jNull
+  | otherwise =
+      enc
+        [ { k: "calls", v: enc [ { k: "allowance", v: jInt t.calls }, { k: "used", v: jInt u.calls } ] }
+        , { k: "timeMs", v: enc [ { k: "allowance", v: jInt t.timeMs }, { k: "used", v: jInt u.timeMs } ] }
+        , { k: "tokens"
+          , v:
+              enc
+                ( [ { k: "allowance", v: if t.tokens == unknownTokens then jNull else jInt t.tokens }
+                  , { k: "used", v: jInt u.tokens }
+                  , { k: "reported", v: jInt reported }
+                  , { k: "estimated", v: jInt estimated }
+                  ]
+                    <> (if t.tokens == unknownTokens then [] else [ { k: "overBy", v: jInt (max 0 (u.tokens - t.tokens)) } ])
+                )
+          }
+        ]
+  where
+  u = used t
+
+  reported = foldl (+) 0 (map (\a -> if a.state == "settled" && a.reported && a.tokens >= 0 then a.tokens else 0) t.attempts)
+
+  estimated = u.tokens - reported
+
+-- What a reservation used, as far as anybody reported it. An attempt that is not settled has a
+-- reservation and nothing else: its tokens are the reservation (not a count of what was used, which
+-- nobody knows yet), and its cost is pending — never `cost 0.0`, which read as "for nothing".
 usageOf :: Attempt -> String
 usageOf a =
   (if a.tokens < 0 then "tokens unknown"
-    else if a.state == "settled" && not a.reported then show a.tokens <> " tokens (not reported: the estimate is charged)"
+    else if a.state /= "settled" then show a.tokens <> " tokens reserved"
+    else if not a.reported then show a.tokens <> " tokens (not reported: the estimate is charged)"
     else show a.tokens <> " tokens")
     <> ", "
-    <> (if a.credits < 0.0 then "cost unknown" else "cost " <> show a.credits)
+    <> (if a.state /= "settled" then "cost pending" else if a.credits < 0.0 then "cost unknown" else "cost " <> show a.credits)
 
 -- The status as JSON (version 1).
 -- The status as JSON (version 1). `live` is what is known now of the open request of the
@@ -1217,6 +1290,7 @@ jsonOf ctx kept state t p l dd live = stringify (enc fields)
     , { k: "loop", v: loopJson }
     , { k: "docs", v: docsJson }
     , { k: "live", v: live }
+    , { k: "budget", v: budgetJson t }
     , { k: "steps", v: jArr (mapWithIndex (\i s -> stepJson i s) p.steps) }
     ]
 
@@ -1284,9 +1358,15 @@ jsonOf ctx kept state t p l dd live = stringify (enc fields)
         , { k: "state", v: jStr s.state }
         , { k: "attempts", v: jInt s.attempts }
         , { k: "request", v: jStr s.request }
-        , { k: "exitCode", v: jInt a.exitCode }
+        -- An attempt that is not settled (open: its job runs or waits) has no exit code and no cost yet:
+        -- null, as an unknown count is null in this status, and `open` says why (never 0 and 0.0,
+        -- which read as a job that ended well for nothing: RFC-056, 2026-12-14). Its `tokens` is its
+        -- reservation, the only number the ledger holds of it.
+        , { k: "exitCode", v: if a.state == "settled" then jInt a.exitCode else jNull }
         , { k: "tokens", v: if a.tokens < 0 || (a.state == "settled" && not a.reported) then jNull else jInt a.tokens }
-        , { k: "credits", v: if a.credits < 0.0 then jNull else jNum a.credits }
+        , { k: "credits", v: if a.state /= "settled" || a.credits < 0.0 then jNull else jNum a.credits }
+        , { k: "open", v: jBool (a.state /= "settled") }
+        , { k: "reservedTokens", v: if a.reservedTokens == unknownTokens then jNull else jInt a.reservedTokens }
         , { k: "outcome", v: fromMaybe jNull (map jStr (givenOrNothing a.used)) }
         ]
     _, _ ->

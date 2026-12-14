@@ -198,7 +198,9 @@ describe("adw glm: the builder stage through the task dispatch, with a fake prov
     expect(echoes(other)).toHaveLength(1);
   });
 
-  test("what cannot stand is never a success: an error, a job out of turns, an answer that is not a result, another model", () => {
+  // (eight scenarios, each a task, a job through the dispatch and a status: about 5 s on this machine, at the
+  // default of 5 s of Bun; 2026-12-14)
+  test("what cannot stand is never a success: an error, a job out of turns, an answer that is not a result, another model", 60_000, () => {
     const cases: Array<[string, string, number]> = [
       ["error", "failed", 1],
       ["error-flagged", "failed", 1], // the subtype says success and the flag says error: the flag wins
