@@ -1,6 +1,6 @@
 # SPEC-RFC054-run-repair: The repair of the run of RFC-054: the help pages, their descriptions, and the wire of a real client
 
-**Status:** Proposed 2026-12-14. Branch `rfc054-run-repair`, from `main` `fbee7efa`. Under the order of the lead of 2026-12-14 ("Lead takes it over"): graded to 9, then it lands.
+**Status:** In grading since 2026-12-15 (round 1). Branch `rfc054-run-repair`, from `main` `fbee7efa`. Under the order of the lead of 2026-12-14 ("Lead takes it over"): graded to 9, then it lands. The history of the rounds is in the record file, `RECORD-RFC054-run-repair.md` beside this file. This file changes only when the goal, a criterion, a decision or a point under Open changes. Rule: `rules/specs.md`.
 
 **Issues:** #446 (the faces), #447 (the text of a description), #449 (the text at the edges of a window), #450 (the other pages), #451 (the search). **Design:** [RFC-054](../rfcs/RFC-054-help-pages-readable.md), sections 3.3 to 3.7 and 4. **Not an issue, found and repaired here:** three defects of the daemon and of its client.
 
@@ -15,19 +15,9 @@ One line by decision: the date, the label the user chose (quoted), the place whe
 - 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, at about 01:55). The nine points under Open that ask — O-1, O-2, O-3, O-4, O-5, O-6, O-12, O-16, O-20 — are each decided as its option (a); each carries its DECIDED line at its point. O-16 and O-20 are "a piece apart": they change nothing in this piece.
 - 2026-12-15: "Let's implement R2" (dialog). A spec that is graded has two files: this one and the record `RECORD-RFC054-run-repair.md` beside it (`rules/specs.md`).
 
-## What the branch holds
-
-Three commits on `main`, each verified at its own tree (its tests, `typecheck:src` and `typecheck:test`):
-
-1. `1885b389` — the descriptions and the rules that hold them (#447): 53 files.
-2. `bfe9eeb8` — the help pages, their faces, their text and the search (#446, #450, #451): 23 files.
-3. `11f39dff` — the window on the wire, the order of the keys of a client, the terminal of a frame: 18 files.
-
-`src/tlisp/core/commands/describe.tlisp` is in two steps: its descriptions in the first commit (55 hunks), the repairs of its pages in the second.
-
 ## Criteria
 
-Each criterion is checked by the rows named beside it. The state is the one read at `11f39dff` on 2026-12-14. A verdict has one line by criterion (`D-1 MET`) and `GRADE: N/10` last. The criteria X-1 and X-2 ask for the record of a run: they are judged once, in the chain of the end.
+Each criterion is checked by the rows named beside it and keeps the ID it was given on 2026-12-14 (D-, F-, T-, G-, K-, Z-, P-, S-, R-, X-). The state is the one read at `11f39dff` on 2026-12-14. A verdict has one line by criterion (`D-1 MET`) and `GRADE: N/10` last. A criterion marked `(record)` asks for the record of a run: it is judged once, in the chain of the end, from the record file.
 
 ### D. The text of a description (#447, RFC-054 3.4 and M3) — `test/unit/description-rules-447.test.ts`
 
@@ -91,12 +81,12 @@ Each criterion is checked by the rows named beside it. The state is the one read
 
 ### X. The records of runs
 
-- **X-1** the full unit suite, once, behind the gate. Judged in the chain of the end.
-- **X-2** the sweep of tmax-use, once, behind the gate. Judged in the chain of the end.
-- **X-3** `typecheck:src`, `typecheck:test` and `typecheck` exit 0 on the head. MET at `11f39dff`.
-- **X-4** the focused files at the head, one at a time: 30 files, 491 pass, 0 fail; and the two tests `main` added that read the descriptions: `format-434` (27), `tlisp-reference-469` (11). MET at `11f39dff`.
-- **X-4b** the broader check after the rebase, with the first options built: the 234 files that read a page, a description, the wire, a client or a server, one at a time (2026-12-14, the tree of `e769f61d`) — 4727 pass, 12 fail in 10 files. Two rows pinned the size of the window and are read again in `058288a5` (`reconnect-ladder`: 49 rows served; `search-face-422` S-7: the matches of 13 rows), each file green alone after. The other eight files fail on `main` `fbee7efa` itself, with the same rows (below). MET at `058288a5`.
-- **X-5** no run touched the sockets of the user. MET: every run of this repair under a private socket, home and temp folder; `/tmp/tmax-501` was empty and last changed on 2026-12-10 before the runs and after them.
+- **X-1 (record)** the full unit suite, once, behind the gate. Judged in the chain of the end.
+- **X-2 (record)** the sweep of tmax-use, once, behind the gate. Judged in the chain of the end.
+- **X-3 (record)** `typecheck:src`, `typecheck:test` and `typecheck` exit 0 on the head.
+- **X-4 (record)** the focused files at the head, one at a time: 30 files, 491 pass, 0 fail; and the two tests `main` added that read the descriptions: `format-434` (27), `tlisp-reference-469` (11).
+- **X-4b (record)** the broader check after the rebase, with the first options built: the 234 files that read a page, a description, the wire, a client or a server, one at a time.
+- **X-5 (record)** no run touched the sockets of the user.
 
 ## The census of each class (a search of the code at `11f39dff`)
 
@@ -154,3 +144,9 @@ What was found and belongs to another piece: one line by point.
 
 - O-16 (DECIDED 2026-12-15): the three messages to a person that name an issue are corrected in a piece apart.
 - O-20 (DECIDED 2026-12-15): a chore apart lists the 45 test files that `bun run test:unit` does not run.
+
+## Where the rest is
+
+- The record of the run: `RECORD-RFC054-run-repair.md` — the questions for the user 1, the pieces of the branch, the runs before round 1, the rounds, the findings and the evidence of the end.
+- The order of the tab: `RFC054-RUN-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches): `GRADE/r054/` (not committed).
