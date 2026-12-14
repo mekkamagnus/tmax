@@ -78,7 +78,8 @@ every declared range is (SPEC-423, 4.1): nothing is primed from the entry before
 ## Criteria
 
 The rows are in `test/unit/repl-colour-490.test.ts` unless another file is named. Shown red on
-`main` `8f5e4e74` before the change (step c; `GRADE/490/red-on-main-5.log`): 26 rows, 22 fail. Four
+`main` `8f5e4e74` before the change (step c; `GRADE/490/red-on-main-5.log`): 26 rows, 22 fail. Two rows came after, each one a mutation
+that lived asked for it (the record, M9): the file has 28. Four
 hold on `main` by nature and take their red from the mutations of the piece: the two guards of C-5
 (what the change must not break) and the two rows of C-2 in the renderers (the absence of a token
 on a line of an output: nothing is coloured on `main`).

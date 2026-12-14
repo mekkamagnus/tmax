@@ -80,6 +80,15 @@ source. The folder is `GRADE/490/look/` (not committed).
   fail with the source of `HEAD` in place of the source of the piece (`alone-chore44-on-main.log`): failures of
   `main`. The four typechecks: 0 errors (`typecheck-1.log`).
 
+- **M9, the evidence on `88d08584`, and two mutations that lived** (`rows-r1.log`, `typecheck-r1.log`,
+  `mutations-r1.log`). The rows of 25 files pass (643 rows); the four typechecks 0 errors; 18 of the 20 mutations
+  killed. Two lived, and each named a gap of the rows: m16 (the form found by reading the line of a value): the
+  row of C-7 typed `   => 2)` after spaces, where its title said "begins with"; m19 (the function moves the
+  cursor): every door that calls the function ends by placing the cursor itself, so the row of C-6 could not see
+  a cursor moved. Two rows were written before the grader asked: a form whose second line begins with `=> ` at
+  its first cell (C-7), and the mode set by hand on a buffer that has no colour (C-6). The evidence is made again
+  on the head that holds them.
+
 ## Round 1 — not begun
 
 ## Evidence (written once, at the end)

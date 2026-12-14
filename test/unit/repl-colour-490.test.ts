@@ -332,8 +332,35 @@ describe("SPEC-490 C-6: the function moves nothing", () => {
   });
 });
 
+describe("SPEC-490 C-6: the mode set by hand", () => {
+  test("C-6 the mode set by hand on the REPL buffer that has no colour moves neither the cursor nor the editor mode, and makes the colour again", async () => {
+    const { ev, keys, text, dispose } = await repl();
+    try {
+      await keys(FIVE[0] + "\r");
+      await keys(FIVE[1] + "\r");
+      await keys("\x1b");
+      ev("(cursor-move 0 9)");
+      ev('(progn (buffer-face-clear) (buffer-set-languages (list)) nil)');
+      expect([languages(ev), faces(ev)]).toEqual([[], []]);
+      ev("(tlisp-repl-mode)");
+      expect([text(), languages(ev), [ev("(cursor-line)"), ev("(cursor-column)")], ev("(editor-mode)")]).toEqual([
+        FIVE_TEXT.slice(0, FIVE_TEXT.indexOf("TLISP> missing-c490")) + "TLISP> ", [LISP(0, 0), LISP(2, 4)], [0, 9], "normal",
+      ]);
+    } finally { dispose(); }
+  });
+});
+
 describe("SPEC-490 C-7: the lines of a form are found with the reader", () => {
-  test(`C-7 a form whose second line begins with "=> " and one whose second line begins with the text of the prompt: both lines of each are in one range`, async () => {
+  test(`C-7 a form whose second line begins with "=> " at its first cell: both its lines are in one range`, async () => {
+    const { ev, keys, text, dispose } = await repl();
+    try {
+      await keys("(+ 1\n=> 2)\r");
+      expect(text()).toBe("TLISP> (+ 1\n=> 2)\nError: Undefined symbol: =>\nTLISP> ");
+      expect(languages(ev)).toEqual([LISP(0, 1)]);
+    } finally { dispose(); }
+  });
+
+  test(`C-7 a form whose second line holds "=> " after its spaces, and one whose second line begins with the text of the prompt: both lines of each are in one range`, async () => {
     const { ev, keys, text, dispose } = await repl();
     try {
       await keys("(+ 1\n   => 2)\r");
