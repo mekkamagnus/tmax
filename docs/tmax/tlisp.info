@@ -1,5 +1,4 @@
-This is merged.info, produced by makeinfo version 7.3 from
-tlisp.texinfo.
+This is built.info, produced by makeinfo version 7.3 from tlisp.texinfo.
 
 This manual is the T-Lisp Language and API Reference for tmax (version
 0.2.0).
@@ -13,7 +12,7 @@ This manual is the T-Lisp Language and API Reference for tmax (version
      no Back-Cover Texts.
 
 
-File: merged.info,  Node: Top,  Next: Introduction,  Up: (dir)
+File: built.info,  Node: Top,  Next: Introduction,  Up: (dir)
 
 T-Lisp Reference
 ****************
@@ -86,7 +85,7 @@ for tmax, the extensible terminal-based text editor.
 * Index::                     Function and concept index
 
 
-File: merged.info,  Node: Introduction,  Next: Lexical Structure,  Prev: Top,  Up: Top
+File: built.info,  Node: Introduction,  Next: Lexical Structure,  Prev: Top,  Up: Top
 
 1 Introduction
 **************
@@ -105,7 +104,7 @@ comprehensive API.
    • *Testing framework* -- built-in test definitions and assertions
 
 
-File: merged.info,  Node: Lexical Structure,  Next: Data Types,  Prev: Introduction,  Up: Top
+File: built.info,  Node: Lexical Structure,  Next: Data Types,  Prev: Introduction,  Up: Top
 
 2 Lexical Structure
 *******************
@@ -155,7 +154,7 @@ Double-quoted with escape sequences:
      Unquote-splice -- splice list elements within quasiquote
 
 
-File: merged.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure,  Up: Top
+File: built.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure,  Up: Top
 
 3 Data Types
 ************
@@ -188,7 +187,7 @@ File: merged.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structur
      Created with ‘defmacro’
 
 
-File: merged.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  Up: Top
+File: built.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  Up: Top
 
 4 Evaluation
 ************
@@ -224,11 +223,15 @@ evaluation printed, then the next prompt:
 value and an error are plain text.  The prompt ‘TLISP>’ and the marker
 ‘=>’ of a value are blue: the face ‘help-link’ of ‘buffer-set-face’.
 Every line an error prints is red: the face ‘error’.  The colours are
-made from the text of the buffer each time the buffer is made again, so
-a transcript that comes back keeps them.
+made again from the text of the buffer when the buffer is made again
+(killed, or brought back by a workspace), at the next key of the REPL
+pressed in it (‘Enter’, ‘A’, ‘o’, ‘Up’) or at the next form printed in
+it: a buffer brought back by a workspace and only switched to is plain
+until then.  A form is coloured over its first complete form; the lines
+typed after it in the same input are plain.
 
 
-File: merged.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
+File: built.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
 
 5 Special Forms
 ***************
@@ -314,7 +317,7 @@ File: merged.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evalua
           (set! tab-width 2)
 
 
-File: merged.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
+File: built.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
 
 6 Quasiquote System
 *******************
@@ -334,7 +337,7 @@ File: merged.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Spe
             `(before ,@nums after))  ; => (before 1 2 3 after)
 
 
-File: merged.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquote System,  Up: Top
+File: built.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquote System,  Up: Top
 
 7 Standard Library
 ******************
@@ -1608,7 +1611,7 @@ examples below are measured in the standalone.
           (async-let ((x 1)) (promise-resolved-p (make-promise (lambda () 7))))  ; => error "promise-resolved-p requires a promise"
 
 
-File: merged.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
+File: built.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
 
 8 Macro System
 **************
@@ -1632,7 +1635,7 @@ arguments and produce new code to be evaluated.
      expansions
 
 
-File: merged.info,  Node: Tail Call Optimization,  Next: Standalone Runtime,  Prev: Macro System,  Up: Top
+File: built.info,  Node: Tail Call Optimization,  Next: Standalone Runtime,  Prev: Macro System,  Up: Top
 
 9 Tail Call Optimization
 ************************
@@ -1656,7 +1659,7 @@ does.
 the result of the ‘if’ expression in the else branch.
 
 
-File: merged.info,  Node: Standalone Runtime,  Next: Module System,  Prev: Tail Call Optimization,  Up: Top
+File: built.info,  Node: Standalone Runtime,  Next: Module System,  Prev: Tail Call Optimization,  Up: Top
 
 10 Standalone Runtime
 *********************
@@ -1995,7 +1998,7 @@ bind them alike.
           (trace-list 1)  ; => ("abs")
 
 
-File: merged.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
+File: built.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
 
 11 Module System
 ****************
@@ -2046,7 +2049,7 @@ standalone runtime, ‘loaded-modules’, ‘doc’, and ‘apropos’ provide b
 discovery helpers.
 
 
-File: merged.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  Prev: Module System,  Up: Top
+File: built.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  Prev: Module System,  Up: Top
 
 12 Editor API -- Buffer
 ***********************
@@ -2585,7 +2588,7 @@ shows it.
           (buffer-switch-silent "three" "a.txt")  ; => error "buffer-switch-silent requires exactly 1 argument"
 
 
-File: merged.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
+File: built.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
 
 13 Editor API -- Cursor
 ***********************
@@ -2632,7 +2635,7 @@ File: merged.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Edit
      such a key never overwrites the next character.
 
 
-File: merged.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
+File: built.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
 
 14 Editor API -- Text Editing
 *****************************
@@ -2698,7 +2701,7 @@ File: merged.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Str
      Change from cursor to end of line (c$).
 
 
-File: merged.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
+File: built.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
 15 Editor API -- Strings and Arrays
 ***********************************
@@ -2815,7 +2818,7 @@ primitives of the editor: the editor binds them, and no standalone does.
           (aset '(1 2) "0" 5)     ; => error "aset index must be a number"
 
 
-File: merged.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
+File: built.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
 
 16 Editor API -- Search
 ***********************
@@ -2874,7 +2877,7 @@ File: merged.info,  Node: Editor API --- Search,  Next: Editor API --- Regular E
      Cancel incremental search.
 
 
-File: merged.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
+File: built.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
 
 17 Editor API -- Regular Expressions
 ************************************
@@ -3069,7 +3072,7 @@ binds them, and no standalone does.
           (replace-regexp-in-string 5 "x" "a")         ; => error "regex must be a string"
 
 
-File: merged.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
+File: built.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
 
 18 Editor API -- Visual
 ***********************
@@ -3110,7 +3113,7 @@ File: merged.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Obje
      start-col end-line end-col mode)’.  Errors when not in visual mode.
 
 
-File: merged.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
+File: built.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
 
 19 Editor API -- Text Objects
 *****************************
@@ -3155,7 +3158,7 @@ File: merged.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kil
      Delete HTML/XML tag content (dit).
 
 
-File: merged.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
+File: built.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
 
 20 Editor API -- Kill Ring
 **************************
@@ -3188,7 +3191,7 @@ File: merged.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/R
      Reset yank-pop state.
 
 
-File: merged.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
+File: built.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
 
 21 Editor API -- Undo/Redo
 **************************
@@ -3503,7 +3506,7 @@ the status line.
           (undo-history-forget nil)       ; => error "undo-history-forget requires 0 arguments"
 
 
-File: merged.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
+File: built.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
 
 22 Editor API -- Modes
 **********************
@@ -3544,7 +3547,7 @@ File: merged.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Pr
      Handle ‘C-x’ key prefix for window commands.
 
 
-File: merged.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
+File: built.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
 
 23 Editor API -- Files
 **********************
@@ -3837,7 +3840,7 @@ File: merged.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Pre
           (string-suffix-p "/tmax-mcp-confirmation.ts" (tmax-mcp-bridge-path))  ; => t
 
 
-File: merged.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
+File: built.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
 
 24 Editor API -- JSON
 *********************
@@ -3925,7 +3928,7 @@ below say which of the two a name gives or takes.
           (json-read-from-string)         ; => error "json-read-from-string requires 1 argument: string"
 
 
-File: merged.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
+File: built.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
 
 25 Editor API -- Processes
 **************************
@@ -4297,7 +4300,7 @@ process with pid N’ for it, where N is the number.
           my-seen                         ; => t
 
 
-File: merged.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
+File: built.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
 
 26 Editor API -- Folds
 **********************
@@ -4480,7 +4483,7 @@ the last one named are ignored.  The folds are read with
           (fold-get-ranges)              ; => ((0 1) (2 3))
 
 
-File: merged.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
+File: built.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
 
 27 Editor API -- Key Bindings
 *****************************
@@ -4492,7 +4495,7 @@ File: merged.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Mod
      Execute the current command line content as a command.
 
 
-File: merged.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
+File: built.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
 
 28 Editor API -- Modules
 ************************
@@ -4523,7 +4526,7 @@ They do not resolve packages themselves; loading is handled by
      nil.
 
 
-File: merged.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
+File: built.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
 
 29 Editor API -- Hooks
 **********************
@@ -4545,7 +4548,7 @@ File: merged.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  
      values such as ‘#<lambda>’ rather than raw object strings.
 
 
-File: merged.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
+File: built.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
 
 30 Editor API -- Loading
 ************************
@@ -4572,7 +4575,7 @@ File: merged.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax, 
      only when evaluation provides the requested feature.
 
 
-File: merged.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
+File: built.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
 
 31 Editor API -- Syntax Highlighting
 ************************************
@@ -4605,7 +4608,7 @@ File: merged.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Mod
      Return highlight spans for line LINENUM.
 
 
-File: merged.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
+File: built.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
 
 32 Editor API -- Major Modes
 ****************************
@@ -4885,7 +4888,7 @@ File: merged.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Mino
      Run hooks for major mode NAME.
 
 
-File: merged.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
+File: built.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
 
 33 Editor API -- Minor Modes
 ****************************
@@ -5004,7 +5007,7 @@ and ‘nil’, zero, or a negative number disables.
      Return active global minor mode names.
 
 
-File: merged.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
+File: built.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
 
 34 Editor API -- Plugins
 ************************
@@ -5040,7 +5043,7 @@ File: merged.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,
      Clear all plugin submissions.
 
 
-File: merged.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
+File: built.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
 
 35 Editor API -- Windows
 ************************
@@ -5073,7 +5076,7 @@ File: merged.info,  Node: Editor API --- Windows,  Next: Editor API --- Register
      Resize current window width by DELTA.
 
 
-File: merged.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
+File: built.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
 
 36 Editor API -- Registers
 **************************
@@ -5100,7 +5103,7 @@ File: merged.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  
      Paste content from register NAME.
 
 
-File: merged.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
+File: built.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
 
 37 Editor API -- LSP
 ********************
@@ -5161,7 +5164,7 @@ buffer.
      hashmaps, or nil.
 
 
-File: merged.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
+File: built.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
 
 38 Editor API -- Navigation
 ***************************
@@ -5245,7 +5248,7 @@ moving the cursor (nil when no target is found).
      as a paragraph boundary.  Returns ‘(line column)’.
 
 
-File: merged.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
+File: built.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
 
 39 Editor API -- Count Prefix
 *****************************
@@ -5263,7 +5266,7 @@ File: merged.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dir
      Return ‘#t’ if count prefix is active.
 
 
-File: merged.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
+File: built.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
 
 40 Editor API -- Dired
 **********************
@@ -5290,7 +5293,7 @@ File: merged.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  
      Refresh dired buffer contents.
 
 
-File: merged.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
+File: built.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
 
 41 Editor API -- Replace
 ************************
@@ -5320,7 +5323,7 @@ File: merged.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent, 
      Show current replacement match.
 
 
-File: merged.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
+File: built.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
 
 42 Editor API -- Indent
 ***********************
@@ -5341,7 +5344,7 @@ File: merged.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellan
      Apply auto-indentation to lines from START to END.
 
 
-File: merged.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
+File: built.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
 
 43 Editor API -- Miscellaneous
 ******************************
@@ -5714,7 +5717,7 @@ section Messages tells of.
           (editor-transient-timer-stop)  ; => nil
 
 
-File: merged.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
+File: built.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
 
 44 Editor API -- AST
 ********************
@@ -5792,7 +5795,7 @@ is a hashmap with keys ‘kind’ (symbol),
      available.
 
 
-File: merged.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
+File: built.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
 
 45 Editor API -- Clipboard
 **************************
@@ -5814,7 +5817,7 @@ history.
      error when no clipboard tool is available.
 
 
-File: merged.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
+File: built.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
 
 46 Editor API -- Terminal & Viewport
 ************************************
@@ -5842,7 +5845,7 @@ File: merged.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API 
      the new value.
 
 
-File: merged.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
+File: built.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
 
 47 Editor API -- Browse URL
 ***************************
@@ -5860,7 +5863,7 @@ File: merged.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confi
      ‘(ok nil error details)’.
 
 
-File: merged.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
+File: built.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
 
 48 Editor API -- Confirmations
 ******************************
@@ -6133,7 +6136,7 @@ first.
           (confirmation-set-resolve-policy "permissive" 1)  ; => error "confirmation-set-resolve-policy requires exactly 1 argument"
 
 
-File: merged.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
+File: built.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
 
 49 Testing Framework
 ********************
@@ -6168,7 +6171,7 @@ tests.
      Assert that FORM raises an error when evaluated.
 
 
-File: merged.info,  Node: Index,  Prev: Testing Framework,  Up: Top
+File: built.info,  Node: Index,  Prev: Testing Framework,  Up: Top
 
 Index
 *****
@@ -6385,57 +6388,57 @@ Index
 
 
 Tag Table:
-Node: Top498
-Node: Introduction4291
-Node: Lexical Structure5020
-Node: Data Types6059
-Node: Evaluation6787
-Node: Special Forms8313
-Node: Quasiquote System11512
-Node: Standard Library12169
-Node: Macro System77896
-Node: Tail Call Optimization78680
-Node: Standalone Runtime79363
-Node: Module System96849
-Node: Editor API --- Buffer98304
-Node: Editor API --- Cursor127600
-Node: Editor API --- Text Editing129691
-Node: Editor API --- Strings and Arrays131333
-Node: Editor API --- Search137830
-Node: Editor API --- Regular Expressions139588
-Node: Editor API --- Visual151002
-Node: Editor API --- Text Objects152198
-Node: Editor API --- Kill Ring153439
-Node: Editor API --- Undo/Redo154297
-Node: Editor API --- Modes169096
-Node: Editor API --- Files170286
-Node: Editor API --- JSON186623
-Node: Editor API --- Processes191721
-Node: Editor API --- Folds213933
-Node: Editor API --- Key Bindings221387
-Node: Editor API --- Modules221754
-Node: Editor API --- Hooks222766
-Node: Editor API --- Loading223557
-Node: Editor API --- Syntax224473
-Node: Editor API --- Major Modes225413
-Node: Editor API --- Minor Modes241594
-Node: Editor API --- Plugins247706
-Node: Editor API --- Windows248676
-Node: Editor API --- Registers249472
-Node: Editor API --- LSP250272
-Node: Editor API --- Navigation252267
-Node: Editor API --- Count Prefix254494
-Node: Editor API --- Dired254948
-Node: Editor API --- Replace255668
-Node: Editor API --- Indent256489
-Node: Editor API --- Miscellaneous257115
-Node: Editor API --- AST277283
-Node: Editor API --- Clipboard280156
-Node: Editor API --- Terminal & Viewport280894
-Node: Editor API --- Browse URL281780
-Node: Editor API --- Confirmations282576
-Node: Testing Framework299845
-Node: Index300774
+Node: Top497
+Node: Introduction4289
+Node: Lexical Structure5017
+Node: Data Types6055
+Node: Evaluation6782
+Node: Special Forms8607
+Node: Quasiquote System11805
+Node: Standard Library12461
+Node: Macro System78187
+Node: Tail Call Optimization78970
+Node: Standalone Runtime79652
+Node: Module System97137
+Node: Editor API --- Buffer98591
+Node: Editor API --- Cursor127886
+Node: Editor API --- Text Editing129976
+Node: Editor API --- Strings and Arrays131617
+Node: Editor API --- Search138113
+Node: Editor API --- Regular Expressions139870
+Node: Editor API --- Visual151283
+Node: Editor API --- Text Objects152478
+Node: Editor API --- Kill Ring153718
+Node: Editor API --- Undo/Redo154575
+Node: Editor API --- Modes169373
+Node: Editor API --- Files170562
+Node: Editor API --- JSON186898
+Node: Editor API --- Processes191995
+Node: Editor API --- Folds214206
+Node: Editor API --- Key Bindings221659
+Node: Editor API --- Modules222025
+Node: Editor API --- Hooks223036
+Node: Editor API --- Loading223826
+Node: Editor API --- Syntax224741
+Node: Editor API --- Major Modes225680
+Node: Editor API --- Minor Modes241860
+Node: Editor API --- Plugins247971
+Node: Editor API --- Windows248940
+Node: Editor API --- Registers249735
+Node: Editor API --- LSP250534
+Node: Editor API --- Navigation252528
+Node: Editor API --- Count Prefix254754
+Node: Editor API --- Dired255207
+Node: Editor API --- Replace255926
+Node: Editor API --- Indent256746
+Node: Editor API --- Miscellaneous257371
+Node: Editor API --- AST277538
+Node: Editor API --- Clipboard280410
+Node: Editor API --- Terminal & Viewport281147
+Node: Editor API --- Browse URL282032
+Node: Editor API --- Confirmations282827
+Node: Testing Framework300095
+Node: Index301023
 
 End Tag Table
 
