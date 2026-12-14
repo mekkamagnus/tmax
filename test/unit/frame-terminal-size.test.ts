@@ -255,8 +255,8 @@ describe("through a real client of 100 columns by 30 rows: a command of the fram
     while (!editor.getModel().whichKeyPopup && Date.now() < until) await new Promise<void>((resolve) => setTimeout(resolve, 50));
     const { whichKeyPrefix: prefix, whichKeyBindings: bindings, whichKeyPopup: popup } = editor.getModel();
     const label = "g — goto";
-    const forTheFrame = JSON.stringify(computeWhichKeyPopup(bindings ?? [], prefix ?? "", COLS, ROWS - 4, label));
-    const forTheEditor = JSON.stringify(computeWhichKeyPopup(bindings ?? [], prefix ?? "", 80, 20, label));
+    const forTheFrame = JSON.stringify(computeWhichKeyPopup([...(bindings ?? [])], prefix ?? "", COLS, ROWS - 4, label));
+    const forTheEditor = JSON.stringify(computeWhichKeyPopup([...(bindings ?? [])], prefix ?? "", 80, 20, label));
     // the two layouts differ (the witness: the commands of g are short, so 98 columns hold more of them in a row than 78): the popup is the one of the frame
     expect({ prefix, popup: JSON.stringify(popup), differsFromTheEditor: forTheEditor !== forTheFrame, afterTheKey: text(editor, "(terminal-width-get)") })
       .toEqual({ prefix: "g", popup: forTheFrame, differsFromTheEditor: true, afterTheKey: "80" });
