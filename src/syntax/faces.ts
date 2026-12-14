@@ -25,6 +25,7 @@ export const FACE_STYLES: Readonly<Record<string, Readonly<ANSIStyle>>> = {
   "help-key": { fg: defaultDarkTheme.string?.fg },
   "help-text": {},
   "help-note": { fg: defaultDarkTheme.comment?.fg, dim: true },
+  "error": { fg: "#e06c75" }, // SPEC-490: a colour of the theme (`variable`, `regexp`, `property`)
 };
 
 /** The names of the faces, in the order of the table. */

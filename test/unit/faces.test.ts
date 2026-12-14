@@ -184,11 +184,11 @@ describe("SPEC-423 F1-2: the name of a face", () => {
     expect(facesOf(editor)).toBeUndefined();
   });
 
-  test("F1-2 the four faces of the table are accepted, each with its style", async () => {
-    const editor = await createStartedEditor("abcd");
-    executeTlisp(editor, '(progn (buffer-face-clear) (buffer-set-face 0 0 0 1 "help-heading") (buffer-set-face 0 1 0 2 "help-link") (buffer-set-face 0 2 0 3 "help-path") (buffer-set-face 0 3 0 4 "help-count"))');
+  test("F1-2 the five faces of the table are accepted, each with its style (the fifth, error, came with SPEC-490)", async () => {
+    const editor = await createStartedEditor("abcde");
+    executeTlisp(editor, '(progn (buffer-face-clear) (buffer-set-face 0 0 0 1 "help-heading") (buffer-set-face 0 1 0 2 "help-link") (buffer-set-face 0 2 0 3 "help-path") (buffer-set-face 0 3 0 4 "help-count") (buffer-set-face 0 4 0 5 "error"))');
     expect(facesOf(editor)![0]!.map((s) => s.style)).toEqual([
-      { bold: true }, { fg: "#61afef" }, { fg: "#61afef", underline: true }, { dim: true },
+      { bold: true }, { fg: "#61afef" }, { fg: "#61afef", underline: true }, { dim: true }, { fg: "#e06c75" },
     ]);
   });
 });
