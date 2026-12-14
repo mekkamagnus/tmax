@@ -159,8 +159,10 @@ committed first (`6c59417f`: on the manual of `main`, 5 of 16 rows fail), then t
 On `c00b2875`: the whole file 16 of 16 and the 14 files that read a manual, 14 of 14
 (`GRADE/469/per-file/p3-13/`, `p3-14-special-forms-428.log`: S-2 of #428 counts 51 nodes); the four typechecks,
 zero errors (`GRADE/469/typecheck-*-p3-15.log`). The questions for the user were posted before round 1
-(`GRADE/469/piece-3/QUESTIONS-piece-3.md`, one point, Open 12); round 1 begins when the lead has answered or
-12 hours after. The issue stays open: 96 names of list A remain, in two pieces.
+(`GRADE/469/piece-3/QUESTIONS-piece-3.md`, one point, Open 12); the user decided it at about 01:55 on
+2026-12-15 ("A: comment stands") and round 1 began at once. The rounds of the piece are written in the record
+file beside this spec (`RECORD-469-tlisp-reference-complete.md`). The issue stays open: 96 names of list A
+remain, in two pieces.
 
 ### What it is
 
@@ -271,13 +273,13 @@ editor (`ALL LINES GIVE WHAT THEY SAY`); the parent read each block and ran the 
 | M-29 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples: the lines of a buffer; for the confirmations, the service at its start, a request that waits and a token bound to a name. | row 14 |
 | M-30 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 15 |
 | M-31 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 14 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/piece-3/`. | the grader reads the code beside each entry |
-| M-32 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 16; the chain of the end compares the committed file with a build (`GRADE/469/info-build.sh`) |
-| M-33 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/piece-3/red-3.log` (red on `fbee7efa`: 5 of 16 fail, the eleven of pieces 1 and 2 pass); the mutations of the fence on the head (not yet run) |
-| M-34 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | the chain of the end (not yet run) |
+| M-32 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. `(record)` | row 16; the chain of the end compares the committed file with a build (`GRADE/469/info-build.sh`) |
+| M-33 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. `(record)` | `GRADE/469/piece-3/red-3.log` (red on `fbee7efa`: 5 of 16 fail, the eleven of pieces 1 and 2 pass); the mutations of the fence on the head (not yet run) |
+| M-34 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. `(record)` | the chain of the end (not yet run) |
 | M-35 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
 
-M-32, M-33 and M-34 ask for the record of a run: they are named in the prompt of every round and judged once, in
-the chain of the end.
+M-32, M-33 and M-34 are marked `(record)`: they ask for the record of a run, are named in the prompt of every
+round, and are judged once, at the end, from the record file.
 
 ## Goal
 
@@ -455,17 +457,18 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
-## Open — twelve points: eleven decided by the user on 2026-12-14, one a proposal (no point here is a finding)
+## Open — the twelve points, decided by the user on 2026-12-14 and 2026-12-15 (no point here is a finding)
 
 The eleven points were proposals until the user decided them, on 2026-12-14 at about 03:45, in the
 dialog of the questions (`/ask-user-question`; recorded in the same words under the words of the user
-in `MANUALS-ORDER.md`).  **The eleven are no proposal now.**  The label the user chose stands at each
+in `MANUALS-ORDER.md`).  **No point is a proposal now.**  The label the user chose stands at each
 point, in a line that begins with DECIDED.  The text of the manual changes nowhere today: ten points
 chose their first option, which is the text as it stands (M-11 and M-23 hold); point 5 chose its
 second option, which is work of the last piece of #469.  The questions were put to the user before
 round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md`).
-**A twelfth point came with piece 3 and is a proposal** until the user decides it
-(`GRADE/469/piece-3/QUESTIONS-piece-3.md`): it is written as its first option, and M-35 holds.
+A twelfth point came with piece 3 (`GRADE/469/piece-3/QUESTIONS-piece-3.md`); the user decided it on
+2026-12-15 at about 01:55, in the dialog of the lead, before round 1 of the piece: its first option, the
+text as it was written (M-35 holds).
 
 1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
    value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
@@ -558,7 +561,7 @@ round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md
     example for what needs a request or a token: the prose alone, with what was measured under
     `GRADE/469/piece-3/`. (C) The service makes a token for a scope that is not live when a variable of the
     test says so: a change of the code, outside this issue.
-    Open (2026-12-14): put to the user before round 1; written as its first option.
+    DECIDED 2026-12-15: the user chose "A: comment stands".
 
 
 ## Out of this issue
