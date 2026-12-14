@@ -16,9 +16,11 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-3 | 1 | C-1, C-7 | LOW | A limit of the family of Q-6 is in the code, in no Limit of the spec and in no row: the lines of an entry after its first whole prefix (a line of comment after a whole form; a line that begins with the prompt). | fixed `937f61bd` and `58e65cc3`, closed round 2 |
 | F-4 | 1 | C-11 | LOW | The manual says the colours are made each time the buffer is made again, and not that it waits for a key of the mode (Q-5), nor the limit of Q-6. | fixed `937f61bd` and `58e65cc3`, closed round 2 |
 | F-5 | 1 | C-3, C-8 | LOW | Two titles say more than their assertions tell apart: "at A, at tlisp-repl and at Enter" (Enter is pressed after A); the print from a file is the first print, into a REPL that has no colour yet. | fixed `937f61bd` and `58e65cc3`, closed round 2 |
-| F-6 | 2 | C-2, C-4 | MEDIUM | A line of an input that begins with the text of the prompt and holds only a comment is an entry of its own whose reader reads on into the line of the error of the entry it belongs to: that line is declared in lisp and has no face. The row of round 1 covered the sibling with a whole form on that line only. | fixed `623b492b` and `086799ba`, to be closed by the grader |
-| F-7 | 2 | C-11 | LOW | The form typed at the prompt has no colour until Enter, and neither the Limits nor the manual nor a row says so. | fixed `623b492b` and `086799ba`, to be closed by the grader |
-| F-8 | 2 | C-4 | LOW | The rows of the renderers read one line of an error only: the line of its place is proven by the ranges, not by a frame. | fixed `623b492b` and `086799ba`, to be closed by the grader |
+| F-6 | 2 | C-2, C-4 | MEDIUM | A line of an input that begins with the text of the prompt and holds only a comment is an entry of its own whose reader reads on into the line of the error of the entry it belongs to: that line is declared in lisp and has no face. The row of round 1 covered the sibling with a whole form on that line only. | fixed `623b492b` and `086799ba`, closed round 3 |
+| F-7 | 2 | C-11 | LOW | The form typed at the prompt has no colour until Enter, and neither the Limits nor the manual nor a row says so. | fixed `623b492b` and `086799ba`, closed round 3 |
+| F-8 | 2 | C-4 | LOW | The rows of the renderers read one line of an error only: the line of its place is proven by the ranges, not by a frame. | fixed `623b492b` and `086799ba`, closed round 3 |
+| F-9 | 3 | C-3, C-4, C-11 | LOW | A line of an input after its first whole form that begins with `=> ` or with `Error: ` is taken for the print: the Limits and the manual named the text of the prompt only. | fixed `a50f5a10` and `4cb1a6bc`, closed after the 9, not graded again |
+| F-10 | 3 | C-2, C-11 | LOW | "That line … stays plain" was wider than the code: the lines of the print swallowed with it are declared in `lisp` and the tokenizer reads them (a comment, a number take the colour of their token); they have no face. | fixed `4cb1a6bc`, closed after the 9, not graded again |
 
 ## Measured before round 1
 
@@ -157,6 +159,20 @@ source. The folder is `GRADE/490/look/` (not committed).
   after them. The builder of the prompt refused the evidence (`typecheck-r3.log`), as it should. The two
   types are repaired in `c13c9851` (`typecheck-test-r3.log`: 0 errors); the evidence of round 3 is made again on
   `c13c9851`.
+
+## Round 3 — 2026-12-15
+
+- **Head:** `40b48522`. **Grader:** glm-5.4[1m] (codex at its limit again).
+- **Verdict:** C-1 to C-9 MET; C-11 MET; C-10 and C-12 DEFERRED. `GRADE: 9/10`. Two LOW findings,
+  `GRADE/490/round-3/grade.md`. The three findings of round 2 are closed by this verdict: none is named again.
+  The loop stops at the first 9.
+- **Coach:** none: the round gave 9.
+- **Classes:** the class of round 2 (a sentence wider than the code, in the limits of the transcript), on two
+  members the rounds before had not named (F-9, F-10).
+- **Fix, after the 9 and not graded again:** `a50f5a10` (four rows, no line of the code) and `4cb1a6bc` (the manual). A
+  row that pins a limit has no mutation: it is shown by the run (`after9-3.log`: 38 rows pass), and the
+  typechecks of the four projects ran before the commits (`typecheck-after9.log`: 0 errors).
+- **Tokens (bytes / 4):** prompt 2000, spec 4524, verdict 802, coach none.
 
 ## Evidence (written once, at the end)
 
