@@ -76,8 +76,9 @@ usage =
     <> "  --repo <folder>      the source checkout the worktree is made from (default: this folder; it is read, never written)\n"
     <> "  --base <rev>         the commit the worktree starts from (default HEAD): a full id, a short id, a branch\n"
     <> "  --max-tokens <n>     the limit of tokens in flight of a job of GLM (default: the tokens that remain of the\n"
-    <> "                       allowance of the task; said by its provider as it runs — a lower bound, not a hard cap);\n"
-    <> "                       give it again at a resume\n"
+    <> "                       allowance of the task). It holds only on a provider that reports its usage while a\n"
+    <> "                       job runs: the CLI 2.1.329 on glm-5.4 reports none (measured 2026-12-15), and then\n"
+    <> "                       only the deadline bounds the job. Give it again at a resume\n"
     <> "  --no-token-limit     no limit of tokens in flight: the CLI of GLM answers once, at its end, as before\n"
     <> "  --docs               after the steps, the documentation of what the run changed: an impact is read, the\n"
     <> "                       documentation is written, and only documents may differ from the verified candidate;\n"
@@ -1176,6 +1177,10 @@ liveSaid now head a r file =
     usageLine = case r.usage of
       Nothing -> "  its usage is known at its end only (the provider reports none while it runs)"
       Just u
+        | u.tokens <= 0 && u.messages > 0 ->
+            "  the provider reports no usage while it runs (" <> show u.messages <> " message(s) so far carry 0)"
+              <> (if u.limit > 0 then ": the limit of " <> show u.limit <> " tokens holds nothing in flight" else "")
+              <> " — the job is bounded by its deadline"
         | u.tokens <= 0 -> "  no usage reported yet (it is counted as the provider reports it; " <> limitOf u <> ")"
         | otherwise ->
             "  it reports at least " <> show u.tokens <> " tokens so far"
