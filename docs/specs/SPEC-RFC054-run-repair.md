@@ -1,6 +1,6 @@
 # SPEC-RFC054-run-repair: The repair of the run of RFC-054: the help pages, their descriptions, and the wire of a real client
 
-**Status:** In grading since 2026-12-15 (round 1). Branch `rfc054-run-repair`, from `main` `fbee7efa`. Under the order of the lead of 2026-12-14 ("Lead takes it over"): graded to 9, then it lands. The history of the rounds is in the record file, `RECORD-RFC054-run-repair.md` beside this file. This file changes only when the goal, a criterion, a decision or a point under Open changes. Rule: `rules/specs.md`.
+**Status:** Landed on `main` at `4834cd9b` on 2026-12-15, grade 9 at round 2 (round 1 gave 7). Branch `rfc054-run-repair`, from `main` `fbee7efa`, rebased on `8f5e4e74` before the landing; under the order of the lead of 2026-12-14 ("Lead takes it over"). The history of the rounds and the evidence of the end are in the record file, `RECORD-RFC054-run-repair.md` beside this file. This file changes only when the goal, a criterion, a decision or a point under Open changes. Rule: `rules/specs.md`.
 
 **Issues:** #446 (the faces), #447 (the text of a description), #449 (the text at the edges of a window), #450 (the other pages), #451 (the search). **Design:** [RFC-054](../rfcs/RFC-054-help-pages-readable.md), sections 3.3 to 3.7 and 4. **Not an issue, found and repaired here:** three defects of the daemon and of its client.
 
