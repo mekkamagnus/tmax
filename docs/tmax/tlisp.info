@@ -2427,10 +2427,12 @@ binds them, and no standalone does.
      nil when nothing matches.  The search is exact: a capital letter
      does not match a small one.  The pattern is built with no flag.
 
-     The match is kept for ‘match-string’, ‘match-beginning’ and
-     ‘match-end’, until the next call of this name: each editor keeps
-     its own.  A match that fails leaves nothing kept: the three names
-     give nil after it.  Arguments after the second are not read.
+     Each editor keeps its own match, read with ‘match-string’,
+     ‘match-beginning’ and ‘match-end’.  A search that is completed
+     replaces it by the new match, and clears it when nothing matches:
+     the three names give nil after that.  A call that is an error
+     leaves the match that was kept.  Arguments after the second are not
+     read.
 
      Fewer than two arguments is the error ‘string-match requires 2
      arguments: regex, string’; a first argument that is not a string
@@ -2447,6 +2449,14 @@ binds them, and no standalone does.
           (string-match "b")            ; => error "string-match requires 2 arguments: regex, string"
           (string-match 5 "abc")        ; => error "string-match regex must be a string"
           (string-match "b" 5)          ; => error "string-match string must be a string"
+          (string-match "(a)(b)" "ab")  ; => 0
+          (match-string 1)              ; => "a"
+          (string-match "(" "ab")       ; => error "Invalid regex: Invalid regular expression: missing )"
+          (match-string 1)              ; => "a"
+          (string-match 5 "ab")         ; => error "string-match regex must be a string"
+          (match-string 1)              ; => "a"
+          (string-match "z" "ab")
+          (match-string 1)              ; => nil
 
  -- Function: match-string n
      Give the text of the group N of the match that ‘string-match’ kept:
@@ -2539,12 +2549,15 @@ binds them, and no standalone does.
  -- Function: replace-regexp-in-string regex replacement string
      Give a copy of STRING in which every match of REGEX is replaced by
      REPLACEMENT.  The pattern is built with the flag that finds every
-     occurrence.  In the replacement, ‘\1’ to ‘\9’ are the text of a
-     group, ‘&’ is the whole match, ‘\&’ is an ampersand and ‘\\’ a
-     backslash; ‘$’ is an ordinary character, and ‘\0’ is the digit 0.
-     In a string of T-Lisp a backslash of the replacement is written
-     with four, as this chapter says above.  Arguments after the third
-     are not read.
+     occurrence.  In the replacement, ‘\1’ to ‘\9’ are read by the
+     engine as ‘$1’ to ‘$9’: for one digit, a group that took part gives
+     its text, a group that took no part gives the empty text, and a
+     group that is not in the pattern leaves the dollar sign and the
+     digit as they stand.  ‘&’ is the whole match, ‘\&’ is an ampersand
+     and ‘\\’ a backslash; ‘$’ is an ordinary character, and ‘\0’ is the
+     digit 0.  In a string of T-Lisp a backslash of the replacement is
+     written with four, as this chapter says above.  Arguments after the
+     third are not read.
 
      Fewer than three arguments is the error ‘replace-regexp-in-string
      requires 3 arguments: regex, replacement, string’; a first argument
@@ -2556,6 +2569,8 @@ binds them, and no standalone does.
           (replace-regexp-in-string "a+" "X" "baaad")  ; => "bXd"
           (let ((regex "(a)(b)") (replacement "\\\\1") (string "ab")) (replace-regexp-in-string regex replacement string))  ; => "a"
           (replace-regexp-in-string "(a)(b)" "\\\\2\\\\1" "ab")  ; => "ba"
+          (replace-regexp-in-string "a" "\\\\1" "abc")      ; => "$1bc"
+          (replace-regexp-in-string "(z)?a" "\\\\1" "abc")  ; => "bc"
           (replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
           (replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
           (replace-regexp-in-string "a" "$&" "a")      ; => "$a"
@@ -2818,8 +2833,8 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
 
      In an ordinary call, ‘..’ is read before a link is followed:
      ‘here/link/../a.txt’ names the file beside the link.  The system
-     itself, and ‘file-canonical-path’, read the link first and name
-     another file.  Under ‘async-let’ this name and
+     itself, and ‘file-canonical-path’, read the link first, and can
+     name another file.  Under ‘async-let’ this name and
      ‘file-canonical-path’ make the same call of the system, which reads
      the link first: the two names are one there.
 
@@ -2847,8 +2862,8 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
      string when nothing is there.  A path that begins with ‘~’ names
      the home folder.
 
-     In an ordinary call ‘file-realpath’ reads ‘..’ first, so the two
-     names disagree on a path that goes up from a link: with ‘here/link’
+     In an ordinary call ‘file-realpath’ reads ‘..’ first: the two names
+     can disagree on a path that goes up from a link.  With ‘here/link’
      a link to ‘../there/nested’, ‘here/link/../a.txt’ is ‘there/a.txt’
      for this name, and ‘here/a.txt’ for ‘file-realpath’.  Under
      ‘async-let’ the two names are one: both make the call of the system
@@ -4219,12 +4234,13 @@ more entries than the limit are written, the oldest are dropped.
 
    ‘log-query’ reads the entries kept now.  A buffer of the log holds
 the text of its last rendering: a write does not render every buffer
-again, and a buffer can still show an entry that was dropped.  Each
-buffer is rendered again when an entry of its view is written, and when
-a message or a program is logged that the log does not keep: that
-rendering has no new line, and with no entries to show it is empty.
-Setting the greatest number does not render a buffer.  ‘clear-messages’
-empties the log and replaces the text of ‘*Messages*’ alone.
+again, and a buffer can still show an entry that was dropped.  Logging a
+message renders ‘*Messages*’ again; logging a program renders
+‘*Messages*’ and the buffer of its category again, when it has one.
+This happens even when the log keeps no new entry, and a rendering with
+no entries to show is empty; the other buffers keep their text.  Setting
+the greatest number does not render a buffer.  ‘clear-messages’ empties
+the log and replaces the text of ‘*Messages*’ alone.
 
  -- Function: message args...
      Display ARGS in status line and log to ‘*Messages*’ buffer.
@@ -4320,11 +4336,11 @@ empties the log and replaces the text of ‘*Messages*’ alone.
      fractional number is kept as it is, and more entries than its whole
      part can be kept.  Zero and a negative number leave the log with no
      entry and the limit 0: from then no entry is retained.  The call
-     itself leaves the text of the buffers of the log as it was; the
-     next message or program logged renders them again, with nothing to
-     show.  A value that is not a number is read as 0.  Arguments after
-     the first are not read.  The entries are read with ‘log-query’ and
-     the buffer with ‘messages-buffer’.
+     itself leaves the text of the buffers of the log as it was; what a
+     message or a program logged after it renders again is said at the
+     beginning of this section.  A value that is not a number is read as
+     0.  Arguments after the first are not read.  The entries are read
+     with ‘log-query’ and the buffer with ‘messages-buffer’.
 
      No argument is the error ‘requires a number’.
           (set-message-log-max 50)       ; => 50
@@ -4374,9 +4390,10 @@ empties the log and replaces the text of ‘*Messages*’ alone.
      ‘observability-buffer requires a category name string’; a name for
      which the lookup of the five gives no value gives
      ‘observability-buffer: unknown category CATEGORY’.  That lookup
-     finds a property that every object of JavaScript has as well:
-     ‘"__proto__"’ gives ‘"[object Object]"’, and the current buffer is
-     not changed.
+     finds a property that every object of JavaScript has as well.  For
+     ‘"__proto__"’ the value is of the kind string but holds an object
+     of the engine: it prints as ‘"[object Object]"’ and, read with
+     ‘string=’, it is not that text.  The current buffer is not changed.
           (observability-buffer "messages")  ; => "*Messages*"
           (let ((category "shell")) (observability-buffer category))  ; => "*Shell Output*"
           (buffer-current)               ; => "*Shell Output*"
@@ -4385,6 +4402,7 @@ empties the log and replaces the text of ‘*Messages*’ alone.
           (observability-buffer "test")  ; => "*Tests*"
           (observability-buffer "autosave")  ; => error "observability-buffer: unknown category autosave"
           (observability-buffer "__proto__")  ; => "[object Object]"
+          (string= (observability-buffer "__proto__") "[object Object]")  ; => nil
           (observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
 
  -- Function: daemon-buffer
@@ -4963,38 +4981,38 @@ Node: Editor API --- Text Editing102520
 Node: Editor API --- Strings and Arrays104161
 Node: Editor API --- Search110657
 Node: Editor API --- Regular Expressions112414
-Node: Editor API --- Visual121585
-Node: Editor API --- Text Objects122780
-Node: Editor API --- Kill Ring124020
-Node: Editor API --- Undo/Redo124877
-Node: Editor API --- Modes125473
-Node: Editor API --- Files126662
-Node: Editor API --- JSON140165
-Node: Editor API --- Processes145262
-Node: Editor API --- Folds167473
-Node: Editor API --- Key Bindings174926
-Node: Editor API --- Modules175292
-Node: Editor API --- Hooks176303
-Node: Editor API --- Loading177093
-Node: Editor API --- Syntax178008
-Node: Editor API --- Major Modes178947
-Node: Editor API --- Minor Modes180403
-Node: Editor API --- Plugins182626
-Node: Editor API --- Windows183595
-Node: Editor API --- Registers184390
-Node: Editor API --- LSP185189
-Node: Editor API --- Navigation187183
-Node: Editor API --- Count Prefix189409
-Node: Editor API --- Dired189862
-Node: Editor API --- Replace190581
-Node: Editor API --- Indent191401
-Node: Editor API --- Miscellaneous192026
-Node: Editor API --- AST210765
-Node: Editor API --- Clipboard213637
-Node: Editor API --- Terminal & Viewport214374
-Node: Editor API --- Browse URL215259
-Node: Testing Framework216043
-Node: Index216968
+Node: Editor API --- Visual122514
+Node: Editor API --- Text Objects123709
+Node: Editor API --- Kill Ring124949
+Node: Editor API --- Undo/Redo125806
+Node: Editor API --- Modes126402
+Node: Editor API --- Files127591
+Node: Editor API --- JSON141101
+Node: Editor API --- Processes146198
+Node: Editor API --- Folds168409
+Node: Editor API --- Key Bindings175862
+Node: Editor API --- Modules176228
+Node: Editor API --- Hooks177239
+Node: Editor API --- Loading178029
+Node: Editor API --- Syntax178944
+Node: Editor API --- Major Modes179883
+Node: Editor API --- Minor Modes181339
+Node: Editor API --- Plugins183562
+Node: Editor API --- Windows184531
+Node: Editor API --- Registers185326
+Node: Editor API --- LSP186125
+Node: Editor API --- Navigation188119
+Node: Editor API --- Count Prefix190345
+Node: Editor API --- Dired190798
+Node: Editor API --- Replace191517
+Node: Editor API --- Indent192337
+Node: Editor API --- Miscellaneous192962
+Node: Editor API --- AST212012
+Node: Editor API --- Clipboard214884
+Node: Editor API --- Terminal & Viewport215621
+Node: Editor API --- Browse URL216506
+Node: Testing Framework217290
+Node: Index218215
 
 End Tag Table
 

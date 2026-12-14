@@ -2906,10 +2906,11 @@ the position of the first code unit of the match, counted from 0; give nil
 when nothing matches.  The search is exact: a capital letter does not match
 a small one.  The pattern is built with no flag.
 
-The match is kept for @code{match-string}, @code{match-beginning} and
-@code{match-end}, until the next call of this name: each editor keeps its
-own.  A match that fails leaves nothing kept: the three names give nil
-after it.  Arguments after the second are not read.
+Each editor keeps its own match, read with @code{match-string},
+@code{match-beginning} and @code{match-end}.  A search that is completed
+replaces it by the new match, and clears it when nothing matches: the
+three names give nil after that.  A call that is an error leaves the match
+that was kept.  Arguments after the second are not read.
 
 Fewer than two arguments is the error
 @samp{string-match requires 2 arguments: regex, string}; a first argument
@@ -2927,6 +2928,16 @@ of the engine.
 (string-match "b")            ; => error "string-match requires 2 arguments: regex, string"
 (string-match 5 "abc")        ; => error "string-match regex must be a string"
 (string-match "b" 5)          ; => error "string-match string must be a string"
+@end example
+@example
+(string-match "(a)(b)" "ab")  ; => 0
+(match-string 1)              ; => "a"
+(string-match "(" "ab")       ; => error "Invalid regex: Invalid regular expression: missing )"
+(match-string 1)              ; => "a"
+(string-match 5 "ab")         ; => error "string-match regex must be a string"
+(match-string 1)              ; => "a"
+(string-match "z" "ab")
+(match-string 1)              ; => nil
 @end example
 @end deffn
 
@@ -3027,8 +3038,11 @@ argument that is not a number gives @samp{match-end n must be a number}.
 @deffn Function replace-regexp-in-string regex replacement string
 Give a copy of @var{string} in which every match of @var{regex} is replaced
 by @var{replacement}.  The pattern is built with the flag that finds every
-occurrence.  In the replacement, @code{\1} to @code{\9} are the text of a
-group, @code{&} is the whole match, @code{\&} is an ampersand and
+occurrence.  In the replacement, @code{\1} to @code{\9} are read by the
+engine as @code{$1} to @code{$9}: for one digit, a group that took part
+gives its text, a group that took no part gives the empty text, and a
+group that is not in the pattern leaves the dollar sign and the digit as
+they stand.  @code{&} is the whole match, @code{\&} is an ampersand and
 @code{\\} a backslash; @code{$} is an ordinary character, and @code{\0} is
 the digit 0.  In a string of T-Lisp a backslash of the replacement is
 written with four, as this chapter says above.  Arguments after the third
@@ -3045,6 +3059,8 @@ MESSAGE is that of the engine.
 (replace-regexp-in-string "a+" "X" "baaad")  ; => "bXd"
 (let ((regex "(a)(b)") (replacement "\\\\1") (string "ab")) (replace-regexp-in-string regex replacement string))  ; => "a"
 (replace-regexp-in-string "(a)(b)" "\\\\2\\\\1" "ab")  ; => "ba"
+(replace-regexp-in-string "a" "\\\\1" "abc")      ; => "$1bc"
+(replace-regexp-in-string "(z)?a" "\\\\1" "abc")  ; => "bc"
 (replace-regexp-in-string "a" "&!" "aa")     ; => "a!a!"
 (replace-regexp-in-string "a" "\\\\&" "a")   ; => "&"
 (replace-regexp-in-string "a" "$&" "a")      ; => "$a"
@@ -3368,7 +3384,7 @@ nothing is there.  A path that begins with @code{~} names the home folder.
 
 In an ordinary call, @code{..} is read before a link is followed:
 @code{here/link/../a.txt} names the file beside the link.  The system
-itself, and @code{file-canonical-path}, read the link first and name
+itself, and @code{file-canonical-path}, read the link first, and can name
 another file.  Under @code{async-let} this name and
 @code{file-canonical-path} make the same call of the system, which reads the
 link first: the two names are one there.
@@ -3401,9 +3417,9 @@ resolves it: a link is followed before @code{..} is read.  The empty string
 when nothing is there.  A path that begins with @code{~} names the home
 folder.
 
-In an ordinary call @code{file-realpath} reads @code{..} first, so the two
-names disagree on a path that goes up from a link: with @code{here/link} a
-link to @code{../there/nested}, @code{here/link/../a.txt} is
+In an ordinary call @code{file-realpath} reads @code{..} first: the two
+names can disagree on a path that goes up from a link.  With
+@code{here/link} a link to @code{../there/nested}, @code{here/link/../a.txt} is
 @code{there/a.txt} for this name, and @code{here/a.txt} for
 @code{file-realpath}.  Under @code{async-let} the two names are one: both
 make the call of the system that reads the link first.
@@ -4946,12 +4962,13 @@ than the limit are written, the oldest are dropped.
 
 @code{log-query} reads the entries kept now.  A buffer of the log holds the
 text of its last rendering: a write does not render every buffer again,
-and a buffer can still show an entry that was dropped.  Each buffer is
-rendered again when an entry of its view is written, and when a message or
-a program is logged that the log does not keep: that rendering has no new
-line, and with no entries to show it is empty.  Setting the greatest number
-does not render a buffer.  @code{clear-messages} empties the log and
-replaces the text of @code{*Messages*} alone.
+and a buffer can still show an entry that was dropped.  Logging a message
+renders @code{*Messages*} again; logging a program renders @code{*Messages*}
+and the buffer of its category again, when it has one.  This happens even
+when the log keeps no new entry, and a rendering with no entries to show is
+empty; the other buffers keep their text.  Setting the greatest number does
+not render a buffer.  @code{clear-messages} empties the log and replaces
+the text of @code{*Messages*} alone.
 
 @deffn Function message args...
 Display @var{args} in status line and log to @code{*Messages*} buffer.
@@ -5066,9 +5083,9 @@ with @code{message-log-max} can be another, as the examples show.  A
 fractional number is kept as it is, and more entries than its whole part
 can be kept.  Zero and a negative number leave the log with no entry and
 the limit 0: from then no entry is retained.  The call itself leaves the
-text of the buffers of the log as it was; the next message or program
-logged renders them again, with nothing to show.  A value that is not a
-number is read as 0.
+text of the buffers of the log as it was; what a message or a program logged
+after it renders again is said at the beginning of this section.  A value
+that is not a number is read as 0.
 Arguments after the first are not read.  The entries are read with
 @code{log-query} and the buffer with @code{messages-buffer}.
 
@@ -5126,9 +5143,10 @@ No argument, or one that is not a string, is the error
 @samp{observability-buffer requires a category name string}; a name for
 which the lookup of the five gives no value gives
 @samp{observability-buffer: unknown category CATEGORY}.  That lookup finds
-a property that every object of JavaScript has as well:
-@code{"__proto__"} gives @code{"[object Object]"}, and the current buffer
-is not changed.
+a property that every object of JavaScript has as well.  For
+@code{"__proto__"} the value is of the kind string but holds an object of
+the engine: it prints as @code{"[object Object]"} and, read with
+@code{string=}, it is not that text.  The current buffer is not changed.
 @example
 (observability-buffer "messages")  ; => "*Messages*"
 (let ((category "shell")) (observability-buffer category))  ; => "*Shell Output*"
@@ -5138,6 +5156,7 @@ is not changed.
 (observability-buffer "test")  ; => "*Tests*"
 (observability-buffer "autosave")  ; => error "observability-buffer: unknown category autosave"
 (observability-buffer "__proto__")  ; => "[object Object]"
+(string= (observability-buffer "__proto__") "[object Object]")  ; => nil
 (observability-buffer 'messages)  ; => error "observability-buffer requires a category name string"
 @end example
 @end deffn

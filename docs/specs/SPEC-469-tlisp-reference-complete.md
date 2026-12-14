@@ -132,7 +132,8 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 **State (2026-12-14):** BUILT on the branch `docs-469-p2`, made from `main` `bf7fc7ba`; graded at round
 1, 6 of 10; FIXED after the coach of round 1 (commits `9a553356` and `3d2195b2`); graded at round 2,
 7 of 10; FIXED after the coach of round 2; graded at round 3, 8 of 10; FIXED after the coach of round 3,
-which was read whole against the code.  Round 4 is next.
+which was read whole against the code; graded at round 4, 8 of 10; FIXED after the coach of round 4, which was
+read whole against the code.  Round 5 is next (a third 8 in a row is STUCK, by the rule of the order).
 
 - **Round 1 (2026-12-14, 03:50 to 03:55): 6 of 10 by codex.**  M-12, M-13, M-18 and M-23 met; M-20, M-21
   and M-22 deferred to the chain of the end; M-14 to M-17 and M-19 not met.  Twenty findings (eleven
@@ -330,6 +331,44 @@ which was read whole against the code.  Round 4 is next.
     keywords (P26, P27, P37, P44, P45) and P60 name the row that has the reason to fail now
     (`GRADE/469/mutations-p2-fix80.log`, `mutations-p2-fix81.log`); the whole file 11 of 11 (`green-83.log`);
     `tlisp.info` is the build of its source (`makeinfo-83.log`).
+- **Round 4 (2026-12-14, 10:47 to 10:51): 8 of 10 by codex, on `2b26f1ae`.**  M-12, M-13, M-16, M-18 and M-23
+  met; M-20 to M-22 deferred to the chain of the end; M-14, M-15, M-17 and M-19 not met.  Eleven findings (three
+  HIGH, five MEDIUM, three LOW), `GRADE/469/round-p2-4/grade.md`; of the fourteen of round 3, ten CLOSED and four
+  PARTLY (4, 10, 12, 13).  The coach of the round (codex) was read whole against the code
+  (`GRADE/469/round-p2-4/COACH.md`, 647 lines); the claims of the grader were measured in a fresh editor
+  (`GRADE/469/probe-round-p2-4.log`, `-4b.log`, `-4c.log`): they hold, and the coach found none wrong.  The
+  class the fix of round 3 left open: the evidence was credited to a claim without establishing that it belonged
+  to the particular form, operation, binding or result the claim named.  And TWO sentences that fix ADDED were
+  wider than what had been measured (its findings 1 and 6; the coach: write each new sentence beside the code
+  and the measurement, and find the words that widen it).  The findings:
+  - **The text** (1, 6, 7, 8, 10): a message the log does not keep renders `*Messages*` alone, and a program
+    `*Messages*` and the buffer of its category (the sentence of round 3 said "the buffers of the log"); the
+    value of `observability-buffer "__proto__"` prints as `[object Object]` and is not that text (a sentence and
+    a checked line of round 3); in `replace-regexp-in-string` a group that is not in the pattern leaves `$1` as
+    written, and a group that took no part gives the empty text; the match kept by `string-match` stays after a
+    call that is an error; "the two names disagree" had no condition.
+  - **Row 8** (2, 11): `&key pid frame` could be appended to the positional line of `log-program-run`; the header
+    promised all the keywords of the named form.
+  - **Row 9** (3, 4, 5, 9): an operation that fails with the Boolean false was recorded as a path made; the pairs
+    of keywords were read from the first keyword on; a nearer binding that held no placeholder did not hide the
+    outer one; a placeholder in the prose of an HTTP entry passed.
+- **The fix of round 4 (2026-12-14): by class.**
+  - **The text:** which buffers a message and a program render again, said once in Messages; the value of
+    `observability-buffer "__proto__"`, and a checked line by `string=` (nil); the two results of a numbered
+    reference of the replacement, with two checked lines; the match kept after an error, with a block of four
+    checked observations in `string-match`; "the two names can disagree".
+  - **Row 8:** the call with its required words alone is asked of every line with `&key`; the header says that
+    the named form may supply a prefix of the keywords.
+  - **Row 9:** a path is made by an operation that COMPLETED with success (an error, the Boolean false and a
+    promise make none); the permission to observe is opened by the first call of the name that GAVE a value;
+    the path rule stands for a reader of files (`READS_A_PATH`); the keywords are read two arguments by two
+    from the offset of the code, and compared FORM BY FORM (the line's form, and the second form that the code
+    selects when the first argument is not a string); each binding of an address is its own (a nearer binding
+    hides an outer one); every placeholder of an entry is an address of a request, in its prose too, and at
+    least one request reaches the function with the address of the server.
+  - **The fence:** five mutations for the classes of round 4, P62 to P66, and the fifteen that depended on the
+    logic changed, each killed (`GRADE/469/mutations-p2-fix91.log`: 21 of 21); the whole file 11 of 11
+    (`green-92.log`); `tlisp.info` is the build of its source (`makeinfo-92.log`).
 
 ### What it is
 
@@ -424,7 +463,8 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 - `json-read-from-string` gives `nil` for text that is not JSON, as for `null`.
 - The log of the editor is one: `set-message-log-level`, `set-message-log-max` and `clear-messages`
   act on every category.  With a maximum of 0 no entry is retained; the call that sets it leaves the
-  buffers as they were, and the next message logged renders them again, empty (`probe-round-p2-3.log`).
+  buffers as they were; the next message logged renders `*Messages*` again, empty, and a program renders
+  `*Messages*` and the buffer of its category (`probe-round-p2-3.log`, `probe-round-p2-4.log`).
 - The ticks of `editor-transient-timer-start`: in a fresh editor the first reaches
   `editor-time-now` once and those after do not reach it in 1.1 seconds (`probe-piece-2e.log`).
 
