@@ -2391,7 +2391,10 @@ shows it.
      NEW-NAME must not name another buffer: else the error is
      ‘buffer-rename: name "NEW-NAME" is already in use’.  The name the
      buffer has is allowed, and nothing changes.  The empty string is
-     the error ‘buffer-rename: new name must be non-empty’.
+     the error ‘buffer-rename: new name must be non-empty’.  When no
+     buffer is shown, as after ‘buffer-create’ under the name of the
+     buffer shown, the error is ‘buffer-rename: current buffer not in
+     buffer map’.
 
      A call without argument or with more than one is the error
      ‘buffer-rename requires exactly 1 argument’; an argument that is
@@ -2424,17 +2427,19 @@ shows it.
      other buffer that was used most recently among those whose name has
      no star at its ends; when there is none, ‘*scratch*’, which is made
      anew and empty when it was the buffer removed.  When another buffer
-     is removed, the buffer shown and the cursor do not change.  The
-     buffer shown is read with ‘buffer-current’, its text with
-     ‘buffer-text’ and the name of the buffer that has a number with
-     ‘buffer-id-name’.
+     is removed, the buffer shown and the cursor do not change.  When no
+     buffer is shown, as after ‘buffer-create’ under the name of the
+     buffer shown, ‘nil’ names no buffer: the error is ‘buffer-kill:
+     current buffer not in buffer map’.  The buffer shown is read with
+     ‘buffer-current’, its text with ‘buffer-text’ and the name of the
+     buffer that has a number with ‘buffer-id-name’.
 
      A name that is no buffer gives ‘buffer-kill: buffer "NAME" not
      found’, where NAME is the name given.  A call without argument or
      with more than one is the error ‘buffer-kill requires exactly 1
      argument’; an argument that is neither a string nor nil gives
      ‘buffer-kill requires a string for argument at position 1’.
-          ;; the buffer shown at the start is named a.txt:
+          ;; a.txt is the only buffer without a star; the buffer shown at the start is it:
           (let ((name "a.txt")) (buffer-kill name))  ; => "a.txt"
           (buffer-current)               ; => "*scratch*"
           (buffer-create "three")
@@ -2443,6 +2448,7 @@ shows it.
           (buffer-current)               ; => "three"
           (buffer-id-name my-id)         ; => nil
           (buffer-kill nil)              ; => "three"
+          ;; no buffer without a star is left: *scratch* is made anew and shown
           (buffer-current)               ; => "*scratch*"
           (buffer-kill "*scratch*")
           (buffer-current)               ; => "*scratch*"
@@ -2451,6 +2457,9 @@ shows it.
           (buffer-create "two")
           (let ((name "two")) (buffer-kill name))  ; => "two"
           (buffer-current)               ; => "*scratch*"
+          ;; a buffer made under the name of the buffer shown leaves no buffer shown:
+          (buffer-create "*scratch*")
+          (buffer-kill nil)              ; => error "buffer-kill: current buffer not in buffer map"
           (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
           (buffer-kill)                  ; => error "buffer-kill requires exactly 1 argument"
           (buffer-kill 5)                ; => error "buffer-kill requires a string for argument at position 1"
@@ -2460,7 +2469,11 @@ shows it.
      Put the buffer named NAME last in the order of recency of the
      editor, and give NAME.  The argument is one: ‘nil’ names the buffer
      shown.  The recency number of the buffer becomes one less than that
-     of every other buffer, so ‘previous-buffer’ reaches it last.  The
+     of every other buffer.  ‘previous-buffer’ goes to the buffer used
+     less recently and, from the most recent, to the last: it reaches
+     the buried buffer at once from the buffer used most recently, and
+     last from any other.  ‘next-buffer’ goes to the buffer used more
+     recently and, from the buried buffer, to the most recent.  The
      buffer shown does not change.  The buffer shown is read with
      ‘buffer-current’.
 
@@ -2468,13 +2481,17 @@ shows it.
      found’, where NAME is the name given.  A call without argument or
      with more than one is the error ‘buffer-bury requires exactly 1
      argument’; an argument that is not a string gives ‘buffer-bury
-     requires a string for argument at position 1’.
-          ;; the buffer shown at the start is named a.txt:
+     requires a string for argument at position 1’.  When no buffer is
+     shown, as after ‘buffer-create’ under the name of the buffer shown,
+     ‘nil’ names no buffer: the error is ‘buffer-bury: current buffer
+     not in buffer map’.
+          ;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
           (let ((name "a.txt")) (buffer-bury name))  ; => "a.txt"
           (buffer-create "two")
           (buffer-create "three")
           (buffer-switch "two")
           (let ((name "three")) (buffer-bury name))  ; => "three"
+          ;; two is the buffer used most recently: previous-buffer reaches three at once
           (previous-buffer)
           (buffer-current)               ; => "three"
           (buffer-switch "two")
@@ -2502,7 +2519,7 @@ shows it.
      exactly 1 argument’; an argument that is not a string gives
      ‘buffer-switch-silent requires a string for argument at position
      1’.
-          ;; the buffer shown at the start is named a.txt:
+          ;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
           (let ((name "*scratch*")) (buffer-switch-silent name))  ; => "*scratch*"
           (buffer-create "two")
           (buffer-create "three")
@@ -3177,10 +3194,11 @@ the status line.
      ‘undo’.  Entering the insert mode ends the edit begun as well,
      begun in this buffer or in another: when it had changed the buffer,
      the change and what is typed after it are one edit, named
-     DESCRIPTION; otherwise the visit begins at the buffer as it is.  So
-     DESCRIPTION is read only when the insert mode is entered before
-     ‘undo-commit’; otherwise ‘undo-commit’ names the edit.  The status
-     line is not changed.
+     DESCRIPTION, or ‘insert’ when the call had no argument; otherwise
+     the visit begins at the buffer as it is.  So DESCRIPTION is read
+     only when the insert mode is entered before ‘undo-commit’;
+     otherwise ‘undo-commit’ names the edit.  The status line is not
+     changed.
 
      One argument that is not a string, or two arguments, is the error
      ‘undo-begin requires 0 arguments, or 1 string argument: the
@@ -4659,6 +4677,11 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      this name writes nothing.  The default is read with
      ‘default-major-mode-get’, and the mode a detection leaves is read
      with ‘major-mode-get’.
+
+     A count of arguments other than one is the error
+     ‘set-default-major-mode requires exactly 1 argument’; an argument
+     that is not a string gives ‘set-default-major-mode requires a
+     string for argument at position 1’.
           (set-default-major-mode "text")  ; => "text"
           (let ((name "lisp")) (set-default-major-mode name))  ; => "lisp"
           (default-major-mode-get)  ; => "lisp"
@@ -4669,6 +4692,8 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
           (set-default-major-mode "no-such-mode")  ; => "no-such-mode"
           (major-mode-auto-detect)
           (major-mode-get)  ; => "fundamental"
+          ;; the default is put back:
+          (set-default-major-mode "fundamental")
           (set-default-major-mode)  ; => error "set-default-major-mode requires exactly 1 argument"
           (set-default-major-mode "text" "lisp")  ; => error "set-default-major-mode requires exactly 1 argument"
           (set-default-major-mode 5)  ; => error "set-default-major-mode requires a string for argument at position 1"
@@ -4702,7 +4727,9 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
           (set-enable-local-variables t)  ; => t
           (let ((flag nil)) (set-enable-local-variables flag))  ; => nil
           (enable-local-variables-p)  ; => nil
-          ;; the buffer declares its mode on its first line, and has no file name:
+          ;; the cursor goes to the first line and the first column, so that the text inserted begins the first line;
+          ;; a declaration there is read before the rules of the file name:
+          (cursor-move 0 0)
           (buffer-insert "-*- mode: lisp -*-")
           (major-mode-auto-detect)
           (major-mode-get)  ; => "fundamental"
@@ -4727,7 +4754,8 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      ‘magic-mode-add’ first, then these.  The first rule whose regular
      expression finds a match in the first 512 code units of the text
      chooses the mode.  A regular expression that is not valid is passed
-     over.  The rules are read with ‘magic-mode-rules’.
+     over.  The rules are read with ‘magic-mode-rules’: three in an
+     editor that has just started, those of ‘html’ and ‘xml’.
 
      A count of arguments other than two is the error ‘major-mode-magic
      requires exactly 2 arguments’.  The mode and the regular expression
@@ -4736,6 +4764,7 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      at position 2’.
           (major-mode-magic "text" "^MINE ")  ; => "text"
           (let ((mode "text") (regexp "^MY ")) (major-mode-magic mode regexp))  ; => "text"
+          ;; in an editor that has just started, whose three rules are those of html and xml:
           (length (magic-mode-rules))  ; => 5
           (magic-mode-rules)  ; => (("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml") ("^MINE " "text") ("^MY " "text"))
           (major-mode-magic "text" "^MY ")
@@ -4772,7 +4801,9 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
           (magic-mode-rules)  ; => (("^MINE " "text") ("^MY " "text") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
           (magic-mode-add "^MY " "text")
           (length (magic-mode-rules))  ; => 5
-          ;; the buffer begins with the text of the second rule, and has no file name:
+          ;; the cursor goes to the first line and the first column, so that the text inserted begins the first line;
+          ;; the buffer has no file name, for a rule of the file name is tried before a magic rule:
+          (cursor-move 0 0)
           (buffer-insert "MY first line")
           (major-mode-auto-detect)
           (major-mode-get)  ; => "text"
@@ -6315,44 +6346,44 @@ Node: Tail Call Optimization77734
 Node: Standalone Runtime78416
 Node: Module System95901
 Node: Editor API --- Buffer97355
-Node: Editor API --- Cursor124134
-Node: Editor API --- Text Editing126224
-Node: Editor API --- Strings and Arrays127865
-Node: Editor API --- Search134361
-Node: Editor API --- Regular Expressions136118
-Node: Editor API --- Visual147531
-Node: Editor API --- Text Objects148726
-Node: Editor API --- Kill Ring149966
-Node: Editor API --- Undo/Redo150823
-Node: Editor API --- Modes165491
-Node: Editor API --- Files166680
-Node: Editor API --- JSON183016
-Node: Editor API --- Processes188113
-Node: Editor API --- Folds210324
-Node: Editor API --- Key Bindings217777
-Node: Editor API --- Modules218143
-Node: Editor API --- Hooks219154
-Node: Editor API --- Loading219944
-Node: Editor API --- Syntax220859
-Node: Editor API --- Major Modes221798
-Node: Editor API --- Minor Modes236800
-Node: Editor API --- Plugins242774
-Node: Editor API --- Windows243743
-Node: Editor API --- Registers244538
-Node: Editor API --- LSP245337
-Node: Editor API --- Navigation247331
-Node: Editor API --- Count Prefix249557
-Node: Editor API --- Dired250010
-Node: Editor API --- Replace250729
-Node: Editor API --- Indent251549
-Node: Editor API --- Miscellaneous252174
-Node: Editor API --- AST272341
-Node: Editor API --- Clipboard275213
-Node: Editor API --- Terminal & Viewport275950
-Node: Editor API --- Browse URL276835
-Node: Editor API --- Confirmations277630
-Node: Testing Framework294898
-Node: Index295826
+Node: Editor API --- Cursor125503
+Node: Editor API --- Text Editing127593
+Node: Editor API --- Strings and Arrays129234
+Node: Editor API --- Search135730
+Node: Editor API --- Regular Expressions137487
+Node: Editor API --- Visual148900
+Node: Editor API --- Text Objects150095
+Node: Editor API --- Kill Ring151335
+Node: Editor API --- Undo/Redo152192
+Node: Editor API --- Modes166912
+Node: Editor API --- Files168101
+Node: Editor API --- JSON184437
+Node: Editor API --- Processes189534
+Node: Editor API --- Folds211745
+Node: Editor API --- Key Bindings219198
+Node: Editor API --- Modules219564
+Node: Editor API --- Hooks220575
+Node: Editor API --- Loading221365
+Node: Editor API --- Syntax222280
+Node: Editor API --- Major Modes223219
+Node: Editor API --- Minor Modes239024
+Node: Editor API --- Plugins244998
+Node: Editor API --- Windows245967
+Node: Editor API --- Registers246762
+Node: Editor API --- LSP247561
+Node: Editor API --- Navigation249555
+Node: Editor API --- Count Prefix251781
+Node: Editor API --- Dired252234
+Node: Editor API --- Replace252953
+Node: Editor API --- Indent253773
+Node: Editor API --- Miscellaneous254398
+Node: Editor API --- AST274565
+Node: Editor API --- Clipboard277437
+Node: Editor API --- Terminal & Viewport278174
+Node: Editor API --- Browse URL279059
+Node: Editor API --- Confirmations279854
+Node: Testing Framework297122
+Node: Index298050
 
 End Tag Table
 

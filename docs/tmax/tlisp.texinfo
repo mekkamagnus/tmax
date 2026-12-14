@@ -2856,7 +2856,9 @@ then stands last.  The file name of the buffer is read with
 @var{new-name} must not name another buffer: else the error is
 @samp{buffer-rename: name "NEW-NAME" is already in use}.  The name the buffer
 has is allowed, and nothing changes.  The empty string is the error
-@samp{buffer-rename: new name must be non-empty}.
+@samp{buffer-rename: new name must be non-empty}.  When no buffer is shown,
+as after @code{buffer-create} under the name of the buffer shown, the error
+is @samp{buffer-rename: current buffer not in buffer map}.
 
 A call without argument or with more than one is the error
 @samp{buffer-rename requires exactly 1 argument}; an argument that is not a
@@ -2892,7 +2894,10 @@ When the buffer shown is removed, the buffer shown becomes the other buffer
 that was used most recently among those whose name has no star at its ends;
 when there is none, @code{*scratch*}, which is made anew and empty when it
 was the buffer removed.  When another buffer is removed, the buffer shown
-and the cursor do not change.  The buffer shown is read with
+and the cursor do not change.  When no buffer is shown, as after
+@code{buffer-create} under the name of the buffer shown, @code{nil} names
+no buffer: the error is @samp{buffer-kill: current buffer not in buffer
+map}.  The buffer shown is read with
 @code{buffer-current}, its text with @code{buffer-text} and the name of the
 buffer that has a number with @code{buffer-id-name}.
 
@@ -2902,7 +2907,7 @@ is the error @samp{buffer-kill requires exactly 1 argument}; an argument that
 is neither a string nor nil gives @samp{buffer-kill requires a string for
 argument at position 1}.
 @example
-;; the buffer shown at the start is named a.txt:
+;; a.txt is the only buffer without a star; the buffer shown at the start is it:
 (let ((name "a.txt")) (buffer-kill name))  ; => "a.txt"
 (buffer-current)               ; => "*scratch*"
 (buffer-create "three")
@@ -2911,6 +2916,7 @@ argument at position 1}.
 (buffer-current)               ; => "three"
 (buffer-id-name my-id)         ; => nil
 (buffer-kill nil)              ; => "three"
+;; no buffer without a star is left: *scratch* is made anew and shown
 (buffer-current)               ; => "*scratch*"
 (buffer-kill "*scratch*")
 (buffer-current)               ; => "*scratch*"
@@ -2919,6 +2925,9 @@ argument at position 1}.
 (buffer-create "two")
 (let ((name "two")) (buffer-kill name))  ; => "two"
 (buffer-current)               ; => "*scratch*"
+;; a buffer made under the name of the buffer shown leaves no buffer shown:
+(buffer-create "*scratch*")
+(buffer-kill nil)              ; => error "buffer-kill: current buffer not in buffer map"
 (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
 (buffer-kill)                  ; => error "buffer-kill requires exactly 1 argument"
 (buffer-kill 5)                ; => error "buffer-kill requires a string for argument at position 1"
@@ -2930,21 +2939,28 @@ argument at position 1}.
 Put the buffer named @var{name} last in the order of recency of the editor,
 and give @var{name}.  The argument is one: @code{nil} names the buffer
 shown.  The recency number of the buffer becomes one less than that of every
-other buffer, so @code{previous-buffer} reaches it last.  The buffer shown
-does not change.  The buffer shown is read with @code{buffer-current}.
+other buffer.  @code{previous-buffer} goes to the buffer used less recently
+and, from the most recent, to the last: it reaches the buried buffer at once
+from the buffer used most recently, and last from any other.
+@code{next-buffer} goes to the buffer used more recently and, from the buried
+buffer, to the most recent.  The buffer shown does not change.  The buffer
+shown is read with @code{buffer-current}.
 
 A name that is no buffer gives @samp{buffer-bury: buffer "NAME" not found},
 where NAME is the name given.  A call without argument or with more than one
 is the error @samp{buffer-bury requires exactly 1 argument}; an argument that
 is not a string gives @samp{buffer-bury requires a string for argument at
-position 1}.
+position 1}.  When no buffer is shown, as after
+@code{buffer-create} under the name of the buffer shown, @code{nil} names no
+buffer: the error is @samp{buffer-bury: current buffer not in buffer map}.
 @example
-;; the buffer shown at the start is named a.txt:
+;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
 (let ((name "a.txt")) (buffer-bury name))  ; => "a.txt"
 (buffer-create "two")
 (buffer-create "three")
 (buffer-switch "two")
 (let ((name "three")) (buffer-bury name))  ; => "three"
+;; two is the buffer used most recently: previous-buffer reaches three at once
 (previous-buffer)
 (buffer-current)               ; => "three"
 (buffer-switch "two")
@@ -2973,7 +2989,7 @@ than one is the error @samp{buffer-switch-silent requires exactly 1
 argument}; an argument that is not a string gives
 @samp{buffer-switch-silent requires a string for argument at position 1}.
 @example
-;; the buffer shown at the start is named a.txt:
+;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
 (let ((name "*scratch*")) (buffer-switch-silent name))  ; => "*scratch*"
 (buffer-create "two")
 (buffer-create "three")
@@ -3733,8 +3749,9 @@ One edit is begun at a time in an editor: a second call replaces the edit
 begun before it, and the first is no longer put back by @code{undo}.
 Entering the insert mode ends the edit begun as well, begun in this buffer
 or in another: when it had changed the buffer, the change and what is typed
-after it are one edit, named @var{description}; otherwise the visit begins
-at the buffer as it is.  So @var{description} is read only when the insert
+after it are one edit, named @var{description}, or @code{insert} when the
+call had no argument; otherwise the visit begins at the buffer as it is.  So
+@var{description} is read only when the insert
 mode is entered before @code{undo-commit}; otherwise @code{undo-commit}
 names the edit.  The status line is not changed.
 
@@ -5371,6 +5388,11 @@ no registered mode, the detection activates @code{fundamental} and writes
 in the buffer @code{*Messages*}; this name writes nothing.  The default is
 read with @code{default-major-mode-get}, and the mode a detection leaves is
 read with @code{major-mode-get}.
+
+A count of arguments other than one is the error
+@samp{set-default-major-mode requires exactly 1 argument}; an argument that
+is not a string gives @samp{set-default-major-mode requires a string for
+argument at position 1}.
 @example
 (set-default-major-mode "text")  ; => "text"
 (let ((name "lisp")) (set-default-major-mode name))  ; => "lisp"
@@ -5382,6 +5404,8 @@ read with @code{major-mode-get}.
 (set-default-major-mode "no-such-mode")  ; => "no-such-mode"
 (major-mode-auto-detect)
 (major-mode-get)  ; => "fundamental"
+;; the default is put back:
+(set-default-major-mode "fundamental")
 (set-default-major-mode)  ; => error "set-default-major-mode requires exactly 1 argument"
 (set-default-major-mode "text" "lisp")  ; => error "set-default-major-mode requires exactly 1 argument"
 (set-default-major-mode 5)  ; => error "set-default-major-mode requires a string for argument at position 1"
@@ -5421,7 +5445,9 @@ A count of arguments other than one is the error
 (set-enable-local-variables t)  ; => t
 (let ((flag nil)) (set-enable-local-variables flag))  ; => nil
 (enable-local-variables-p)  ; => nil
-;; the buffer declares its mode on its first line, and has no file name:
+;; the cursor goes to the first line and the first column, so that the text inserted begins the first line;
+;; a declaration there is read before the rules of the file name:
+(cursor-move 0 0)
 (buffer-insert "-*- mode: lisp -*-")
 (major-mode-auto-detect)
 (major-mode-get)  ; => "fundamental"
@@ -5448,7 +5474,8 @@ matches no rule and the first line is no shebang: the rules of
 @code{magic-mode-add} first, then these.  The first rule whose regular
 expression finds a match in the first 512 code units of the text chooses
 the mode.  A regular expression that is not valid is passed over.  The
-rules are read with @code{magic-mode-rules}.
+rules are read with @code{magic-mode-rules}: three in an editor that has
+just started, those of @code{html} and @code{xml}.
 
 A count of arguments other than two is the error
 @samp{major-mode-magic requires exactly 2 arguments}.  The mode and the
@@ -5458,6 +5485,7 @@ string for argument at position 2}.
 @example
 (major-mode-magic "text" "^MINE ")  ; => "text"
 (let ((mode "text") (regexp "^MY ")) (major-mode-magic mode regexp))  ; => "text"
+;; in an editor that has just started, whose three rules are those of html and xml:
 (length (magic-mode-rules))  ; => 5
 (magic-mode-rules)  ; => (("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml") ("^MINE " "text") ("^MY " "text"))
 (major-mode-magic "text" "^MY ")
@@ -5496,7 +5524,9 @@ argument at position 2}.
 (magic-mode-rules)  ; => (("^MINE " "text") ("^MY " "text") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
 (magic-mode-add "^MY " "text")
 (length (magic-mode-rules))  ; => 5
-;; the buffer begins with the text of the second rule, and has no file name:
+;; the cursor goes to the first line and the first column, so that the text inserted begins the first line;
+;; the buffer has no file name, for a rule of the file name is tried before a magic rule:
+(cursor-move 0 0)
 (buffer-insert "MY first line")
 (major-mode-auto-detect)
 (major-mode-get)  ; => "text"
