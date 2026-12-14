@@ -137,6 +137,7 @@ A point under Open is not a finding. "Asks" marks a point whose answer changes w
 - **O-17** Where piece 3 stands against the pieces of #430. Before the next piece (recommended).
 - **O-18, O-19** The states beyond normal (SPEC-445) and the names of keys of SPEC-448. As those specs record (recommended).
 - **O-20 (asks, DECIDED)** The wrapper of the unit suite lists `test/unit/` one level deep and not `test/integration/`: 45 files of the tree are not in `bun run test:unit`. (a) A chore apart lists them; (b) leave. Recommended: (a). DECIDED 2026-12-15: "All nine (a)" (the dialog `/ask-user-question` of the lead, 2026-12-15 at about 01:55). (a): a chore apart lists the 45 test files that `bun run test:unit` does not run (not in this one).
+- **O-21 (asks) The price of the order of the chunks** (`src/client/input-order.ts`, K-1): a chunk now waits for the round trip of every key of the chunks before it; each key already waited the round trip of the key before it, and what is new is that no chunk is sent beside another, so keys held down on a slow daemon queue. Found in round 1 (LOW). (a) Leave: the order of the keys is what a person types; (b) the render of a key is not awaited while a chunk waits. Recommended: (a). State: open (built as (a)).
 
 ## Out of this piece
 
@@ -144,10 +145,12 @@ What was found and belongs to another piece: one line by point.
 
 - O-16 (DECIDED 2026-12-15): the three messages to a person that name an issue are corrected in a piece apart.
 - O-20 (DECIDED 2026-12-15): a chore apart lists the 45 test files that `bun run test:unit` does not run.
+- F-12 of the record (LOW, found in round 2): the reader of the files drops the docstrings that span two lines; eight definitions of trt are not read, and R4, R5 and R6 do not run on them.
+- F-13 of the record (LOW, found in round 2): two phrases of `R3_SPEAKS_OF` ("M-x command", "M-x only") are wider than the line they cover, and the pattern of R3 does not know "via M-x." at the end of a sentence.
+- F-14 of the record (LOW, found in round 2): two descriptions of helpers carry a note for a developer that no part of R4 names (`stagehand/log.tlisp`, `markdown/tables.tlisp`).
 
 ## Where the rest is
 
 - The record of the run: `RECORD-RFC054-run-repair.md` — the questions for the user 1, the pieces of the branch, the runs before round 1, the rounds, the findings and the evidence of the end.
 - The order of the tab: `RFC054-RUN-ORDER.md` (not committed).
 - The evidence (logs, verdicts, coaches): `GRADE/r054/` (not committed).
-- **O-21 (asks) The price of the order of the chunks** (`src/client/input-order.ts`, K-1): a chunk now waits for the round trip of every key of the chunks before it; each key already waited the round trip of the key before it, and what is new is that no chunk is sent beside another, so keys held down on a slow daemon queue. Found in round 1 (LOW). (a) Leave: the order of the keys is what a person types; (b) the render of a key is not awaited while a chunk waits. Recommended: (a). State: open (built as (a)).
