@@ -246,9 +246,11 @@ when the buffer is made again (killed, or brought back by a workspace),
 at @kbd{Enter}, @kbd{A}, @kbd{o} or @kbd{Up} pressed in it, or at the
 next form printed in it: a buffer brought
 back by a workspace and only switched to is plain until then.  A form is
-coloured over its first complete form; the lines typed after it in the
-same input are plain, and so is what the form prints when one of them
-begins with @code{TLISP>} and holds no form.
+coloured over its first complete form.  The lines typed after it in the
+same input are plain, unless one of them begins with @code{=>} or with
+@code{Error:}, which the buffer cannot tell from what the form prints.
+What the form prints stays without a face when one of those lines begins
+with @code{TLISP>} and holds no form.
 
 @node Special Forms
 @chapter Special Forms
