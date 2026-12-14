@@ -4,6 +4,12 @@
  * daemon is the terminal of that frame (#449; found when a page of the help was scrolled to the side through a
  * real client of 100 columns and the scroll was 40).
  *
+ * Round 1 of the repair of RFC-054 (2026-12-15): the size was ONE slot for the whole process, held across what a
+ * command awaited. A key of a frame that arrived while another frame's command awaited put `null` back when it
+ * ended, and the rest of that command ran at 80 by 24; with two clients a command could read the size of the other
+ * frame. The size is the one of the command that asks now (`runWithSize`): each command reads the size of its own
+ * frame while two run in time together, and the work a command starts keeps it.
+ *
  * The editor of a daemon has no terminal of its own: it read the columns and the rows of its process's `stdout`,
  * which has none, and answered 80 by 24 to every command that asked — `z l` (half the width), `z z` (half the
  * height), the pages of `C-f`. On a client of 100 columns the scroll to the side was 40.
@@ -16,7 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TerminalIOImpl } from "../../src/core/terminal.ts";
 import type { TerminalIO } from "../../src/core/contracts/terminal.ts";
-import { editorTerminalOfFrame } from "../../src/server/frame-terminal.ts";
+import { withTerminalOfFrame } from "../../src/server/frame-terminal.ts";
 import { MockTerminal } from "../mocks/terminal.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 import { executeTlisp } from "../helpers/editor-fixture.ts";
@@ -24,45 +30,93 @@ import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } 
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 
+const A = { width: 100, height: 30 };
+const B = { width: 60, height: 18 };
+const sizeOf = (terminal: TerminalIO): string => JSON.stringify(terminal.getSize());
+/** A wait the test opens when it chooses. */
+const gate = (): { wait: Promise<void>; open: () => void } => { let open!: () => void; const wait = new Promise<void>((resolve) => { open = resolve; }); return { wait, open }; };
+
 describe("the terminal of the core can stand in for the terminal of a frame", () => {
-  test("getSize answers the size it was given, and its own again when it is put back", () => {
+  test("runWithSize makes getSize answer the size for the time of fn and of what fn awaits, and the editor's own before and after", async () => {
     const terminal = new TerminalIOImpl(true);
-    const own = terminal.getSize();
-    expect({ before: terminal.getSize(), override: typeof terminal.setSizeOverride }).toEqual({ before: own, override: "function" });
-    terminal.setSizeOverride({ width: 100, height: 30 });
-    expect(terminal.getSize()).toEqual({ width: 100, height: 30 });
-    terminal.setSizeOverride(null);
-    expect(terminal.getSize()).toEqual(own);
+    const own = sizeOf(terminal);
+    const seen: string[] = [];
+    const answer = await terminal.runWithSize!(A, async () => {
+      seen.push(sizeOf(terminal));
+      await Promise.resolve();
+      await new Promise<void>((resolve) => setTimeout(resolve, 2));
+      seen.push(sizeOf(terminal));
+      return terminal.getSize();
+    });
+    expect({ own: own !== JSON.stringify(A), seen, answer, after: sizeOf(terminal) }).toEqual({ own: true, seen: [JSON.stringify(A), JSON.stringify(A)], answer: A, after: own });
   });
 });
 
-describe("editorTerminalOfFrame: the terminal of the editor is the frame's for the time of a command", () => {
-  test("it sets the size of the frame, and what it answers puts the editor's own back", () => {
+describe("withTerminalOfFrame: the terminal of the editor is the frame's for the time of a command", () => {
+  const terminalOf = (): { editor: { getTerminal(): TerminalIO }; own: string } => {
     const terminal = new TerminalIOImpl(true);
-    const own = terminal.getSize();
-    const editor = { getTerminal: () => terminal as TerminalIO };
-    const restore = editorTerminalOfFrame(editor, { width: 100, height: 30 });
-    expect(terminal.getSize()).toEqual({ width: 100, height: 30 });
-    restore();
-    expect(terminal.getSize()).toEqual(own);
-  });
+    return { editor: { getTerminal: () => terminal as TerminalIO }, own: sizeOf(terminal) };
+  };
+  /** A command of a frame: reads the size of the terminal, awaits, reads it again. */
+  const command = (editor: { getTerminal(): TerminalIO }, size: { width: number; height: number }, wait: Promise<void>): Promise<{ before: string; after: string }> =>
+    withTerminalOfFrame(editor, size, async () => { const before = sizeOf(editor.getTerminal()); await wait; return { before, after: sizeOf(editor.getTerminal()) }; });
 
   test("a frame that reported no size leaves the terminal as it is", () => {
-    const terminal = new TerminalIOImpl(true);
-    const own = terminal.getSize();
-    const editor = { getTerminal: () => terminal as TerminalIO };
-    editorTerminalOfFrame(editor, undefined)();
-    editorTerminalOfFrame(editor, null)();
-    expect(terminal.getSize()).toEqual(own);
+    const { editor, own } = terminalOf();
+    const seen: string[] = [];
+    withTerminalOfFrame(editor, undefined, () => { seen.push(sizeOf(editor.getTerminal())); });
+    withTerminalOfFrame(editor, null, () => { seen.push(sizeOf(editor.getTerminal())); });
+    expect(seen).toEqual([own, own]);
   });
 
-  test("a terminal that cannot stand in for another is left alone", () => {
+  test("a terminal that cannot stand in for another is left alone: fn runs as it is", () => {
     const terminal = new MockTerminal();
     const own = terminal.getSize();
     const editor = { getTerminal: () => terminal as TerminalIO };
-    const restore = editorTerminalOfFrame(editor, { width: 100, height: 30 });
-    restore();
-    expect({ size: terminal.getSize(), canStandIn: typeof (terminal as TerminalIO).setSizeOverride }).toEqual({ size: own, canStandIn: "undefined" });
+    const answer = withTerminalOfFrame(editor, A, () => 7);
+    expect({ answer, size: terminal.getSize(), canStandIn: typeof (terminal as TerminalIO).runWithSize }).toEqual({ answer: 7, size: own, canStandIn: "undefined" });
+  });
+
+  test("a command of a frame that awaits while a key of another frame is handled: it reads its own size when its await ends (what one slot could not do)", async () => {
+    const { editor, own } = terminalOf();
+    const a = gate();
+    const first = command(editor, A, a.wait); // a command of the frame of 100 by 30, which awaits
+    await command(editor, B, Promise.resolve()); // a key of a frame of 60 by 18, handled from its start to its end meanwhile
+    a.open();
+    const answer = await first;
+    // with one slot: the key of the second frame put `null` back when it ended, and the first command read 80 by 24
+    expect({ answer, readsItsOwn: answer.after === JSON.stringify(A) && answer.after !== own, after: sizeOf(editor.getTerminal()) }).toEqual({ answer: { before: JSON.stringify(A), after: JSON.stringify(A) }, readsItsOwn: true, after: own });
+  });
+
+  test("two commands of two frames run in time together and both await: each reads the size of its own frame, whichever ends its await first", async () => {
+    for (const firstToEnd of ["a", "b"] as const) {
+      const { editor, own } = terminalOf();
+      const a = gate(), b = gate();
+      const ofA = command(editor, A, a.wait);
+      const ofB = command(editor, B, b.wait);
+      (firstToEnd === "a" ? a : b).open();
+      const first = await (firstToEnd === "a" ? ofA : ofB);
+      // the other command is still waiting: it reads its own size again when its await ends
+      (firstToEnd === "a" ? b : a).open();
+      const second = await (firstToEnd === "a" ? ofB : ofA);
+      const mine = (size: { width: number; height: number }): { before: string; after: string } => ({ before: JSON.stringify(size), after: JSON.stringify(size) });
+      expect({ firstToEnd, first, second, after: sizeOf(editor.getTerminal()) }).toEqual(firstToEnd === "a"
+        ? { firstToEnd, first: mine(A), second: mine(B), after: own }
+        : { firstToEnd, first: mine(B), second: mine(A), after: own });
+    }
+  });
+
+  test("the work a command starts keeps the size of its frame: a timer made by the command reads it, and a tick after the command reads the editor's own", async () => {
+    const { editor, own } = terminalOf();
+    let readByTheTimer = "not yet";
+    await withTerminalOfFrame(editor, A, async () => {
+      setTimeout(() => { readByTheTimer = sizeOf(editor.getTerminal()); }, 5);
+      await new Promise<void>((resolve) => setTimeout(resolve, 2));
+    });
+    expect({ afterTheCommand: sizeOf(editor.getTerminal()), readByTheTimer }).toEqual({ afterTheCommand: own, readByTheTimer: "not yet" });
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    const tickAfter = sizeOf(editor.getTerminal());
+    expect({ readByTheTimer, tickAfter }).toEqual({ readByTheTimer: JSON.stringify(A), tickAfter: own });
   });
 });
 
@@ -162,5 +216,33 @@ describe("through a real client of 100 columns by 30 rows: a command of the fram
     // a request that names no frame is scoped to the frame that is active (the rule of the handlers for a client that does not know the frame id)
     const active = await rpc("eval", { code: "(list (terminal-width-get) (terminal-height-get))" });
     expect({ named: JSON.stringify(named), active: JSON.stringify(active), afterTheRequests: text(editor, "(terminal-width-get)") }).toEqual({ named: "[100,30]", active: "[100,30]", afterTheRequests: "80" });
+  }, 120_000);
+
+  test("two clients of 100 by 30 and of 60 by 18 on the same editor: each key scrolls by half the width of the frame of its client, and after each key the editor answers for its own terminal", async () => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    await start(editor);
+    await press("G", "the cursor on the last line", (f) => new RegExp(`L${LINES} C1`).test(f.text));
+    const other = startTuiInPty(sockPath, isoHome, 60, 18);
+    try {
+      // the second client has its frame: the daemon holds two
+      const deadline = Date.now() + 30_000;
+      while ((await rpc("frames")).length < 2 && Date.now() < deadline) await new Promise<void>((resolve) => setTimeout(resolve, 50));
+      expect((await rpc("frames")).length).toBe(2);
+      /** The column the window of the editor begins at, once a key has moved it to LEFT. */
+      const leftIs = async (left: number): Promise<string> => {
+        const until = Date.now() + 10_000;
+        while (text(editor, "(viewport-left-get)") !== String(left) && Date.now() < until) await new Promise<void>((resolve) => setTimeout(resolve, 30));
+        return text(editor, "(viewport-left-get)");
+      };
+      // each frame has the view of its own state: a key of a client begins from where that client left the window
+      const seen: string[] = [];
+      client!.write("zl"); seen.push(await leftIs(50)); // the client of 100 columns: half its width is 50
+      other.write("zl"); seen.push(await leftIs(30)); // the client of 60 columns: half its width is 30 (50 for the other frame, 40 for a terminal of 80)
+      other.write("zh"); seen.push(await leftIs(0)); // and 30 back
+      client!.write("zh"); seen.push(await leftIs(0)); // the client of 100 columns: 50 back
+      expect({ seen, afterTheKeys: [text(editor, "(terminal-width-get)"), text(editor, "(terminal-height-get)")] }).toEqual({ seen: ["50", "30", "0", "0"], afterTheKeys: ["80", "24"] });
+    } finally {
+      await other.stop();
+    }
   }, 120_000);
 });

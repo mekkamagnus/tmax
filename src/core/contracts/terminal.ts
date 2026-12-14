@@ -22,11 +22,13 @@ export interface TerminalIO {
   getSize(): TerminalSize;
 
   /**
-   * Make `getSize()` answer `size` until this is called with `null` again: the terminal stands in for the terminal
-   * of a frame while a command of that frame runs (the editor of a daemon has no terminal of its own). Optional:
-   * a terminal that cannot stand in keeps its own size.
+   * Run `fn` with `getSize()` answering `size`: the terminal stands in for the terminal of a frame while a command
+   * of that frame runs (the editor of a daemon has no terminal of its own). The size is the one of the command
+   * that asks: two commands of two frames can run in time together and each reads the size of its own frame; what
+   * the command awaits and the work it starts (a timer, the callback of a process) keep that size. Optional: a
+   * terminal that cannot stand in runs `fn` as it is.
    */
-  setSizeOverride?(size: TerminalSize | null): void;
+  runWithSize?<T>(size: TerminalSize, fn: () => T): T;
 
   /** Clear the terminal. */
   clear(): Promise<void>;

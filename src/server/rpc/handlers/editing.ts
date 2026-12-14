@@ -27,7 +27,7 @@ import type {
   SaveFileParams, SaveFileResult,
 } from "../types.ts";
 import { editorStateToJson, renderHeightForTerminalSize, withTransientRevision } from "../../serialize.ts";
-import { editorTerminalOfFrame } from "../../frame-terminal.ts";
+import { withTerminalOfFrame } from "../../frame-terminal.ts";
 import { Either } from "../../../utils/task-either.ts";
 import { runInScope } from "../../../tlisp/evaluation-scope.ts";
 import type { EvalError } from "../../../error/types.ts";
@@ -75,14 +75,15 @@ export function createEditingHandlers(ctx: ServerContext): {
     const previousWorkspaceId = ctx.getActiveWorkspaceId();
     const previousFrameId = ctx.getActiveFrameId();
     // #449: for the time of the command, the terminal of the editor is the terminal of the frame
-    const restoreTerminal = editorTerminalOfFrame(ctx.editor, frame && ctx.frameObservability.get(frame.id)?.terminalSize);
-    try {
-      await ctx.activateFrameWorkspace(frame, params?.workspaceId);
-      return await body(frame, workspaceOverride);
-    } finally {
-      restoreTerminal();
-      await ctx.restoreWorkspaceAfterOverride(workspaceOverride, previousWorkspaceId, previousFrameId);
-    }
+    const terminalSize = frame && ctx.frameObservability.get(frame.id)?.terminalSize;
+    return withTerminalOfFrame(ctx.editor, terminalSize, async () => {
+      try {
+        await ctx.activateFrameWorkspace(frame, params?.workspaceId);
+        return await body(frame, workspaceOverride);
+      } finally {
+        await ctx.restoreWorkspaceAfterOverride(workspaceOverride, previousWorkspaceId, previousFrameId);
+      }
+    });
   }
 
   // ── open ────────────────────────────────────────────────────────────────
@@ -249,29 +250,29 @@ export function createEditingHandlers(ctx: ServerContext): {
         const previousFrameId = ctx.getActiveFrameId();
         // #449: for the time of the key, the terminal of the editor is the terminal of the frame
         const frameTermSize = ctx.frameObservability.get(frameId)?.terminalSize;
-        const restoreTerminal = editorTerminalOfFrame(ctx.editor, frameTermSize);
-        try {
-          ctx.setActiveFrameId(frameId);
-          await ctx.activateFrameWorkspace(frame, params?.workspaceId);
-          if (!workspaceOverride) ctx.syncFrameToEditor(frame);
-          // RFC-043, Phase 1: the key press runs in the scope of the frame
-          // that made the request. A command that fails is reported there.
-          await runInScope({ origin: "command", owner: frameId }, () => ctx.editor.handleKey(key));
-          ctx.captureActiveWorkspace();
-          ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
-          // Viewport-only wire (issue #46): embed only the rows the frame's
-          // terminal can show, derived from its recorded terminalSize.
-          const renderHeight = renderHeightForTerminalSize(frameTermSize);
-          if (workspaceOverride) {
-            ctx.syncEditorToAllFrames();
-            return editorStateToJson(withTransientRevision(ctx.editor.getEditorState(), ctx.editor.tlispInterpreter), renderHeight, frameTermSize?.width);
+        return withTerminalOfFrame(ctx.editor, frameTermSize, async () => {
+          try {
+            ctx.setActiveFrameId(frameId);
+            await ctx.activateFrameWorkspace(frame, params?.workspaceId);
+            if (!workspaceOverride) ctx.syncFrameToEditor(frame);
+            // RFC-043, Phase 1: the key press runs in the scope of the frame
+            // that made the request. A command that fails is reported there.
+            await runInScope({ origin: "command", owner: frameId }, () => ctx.editor.handleKey(key));
+            ctx.captureActiveWorkspace();
+            ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
+            // Viewport-only wire (issue #46): embed only the rows the frame's
+            // terminal can show, derived from its recorded terminalSize.
+            const renderHeight = renderHeightForTerminalSize(frameTermSize);
+            if (workspaceOverride) {
+              ctx.syncEditorToAllFrames();
+              return editorStateToJson(withTransientRevision(ctx.editor.getEditorState(), ctx.editor.tlispInterpreter), renderHeight, frameTermSize?.width);
+            }
+            ctx.syncEditorToFrame(frame);
+            return editorStateToJson(withTransientRevision(ctx.frameToEditorState(frame), ctx.editor.tlispInterpreter), renderHeight, frameTermSize?.width);
+          } finally {
+            await ctx.restoreWorkspaceAfterOverride(workspaceOverride, previousWorkspaceId, previousFrameId);
           }
-          ctx.syncEditorToFrame(frame);
-          return editorStateToJson(withTransientRevision(ctx.frameToEditorState(frame), ctx.editor.tlispInterpreter), renderHeight, frameTermSize?.width);
-        } finally {
-          restoreTerminal();
-          await ctx.restoreWorkspaceAfterOverride(workspaceOverride, previousWorkspaceId, previousFrameId);
-        }
+          });
       }
       // No frameId — operate on editor directly, then sync all frames
       await ctx.activateWorkspace(params?.workspaceId ?? ctx.getActiveWorkspaceId());

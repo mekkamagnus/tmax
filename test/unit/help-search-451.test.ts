@@ -205,6 +205,26 @@ describe("#451: `/` and a word keep the rows that hold it", () => {
     expect(shown[at + 1]?.startsWith("  ")).toBe(true);
   });
 
+  test("S2 on the page of apropos-documentation: the title stays and the rows that hold the word stay whole", async () => {
+    // round 1 of the repair of RFC-054: the page of apropos-documentation is one of the three the search takes, and no row read it
+    const ed = await createStartedEditor("one\ntwo\nthree\n");
+    execute(ed, `(${D}/apropos-documentation-run "buffer")`);
+    const whole = text(ed);
+    expect(whole.startsWith("Apropos doc: buffer")).toBe(true);
+    const names = listPageKept(whole, "").names.filter((name) => name !== "");
+    const word = names.find((name) => whole.split("\n\n").filter((block) => holds(block, name)).length === 1);
+    if (!word) throw new Error("the page of apropos-documentation has no row whose name no other row holds");
+    const oracle = listPageKept(whole, word);
+    expect(oracle.rows).toBeGreaterThan(1); // the witnesses of the oracle
+    expect(oracle.kept).toBe(1);
+    await search(ed, word);
+    expect(text(ed)).toBe(oracle.text);
+    expect(text(ed).split("\n")[0]).toBe("Apropos doc: buffer");
+    // the page is still one the search takes: it can be left, and every row is on the page again
+    await press(ed, "Escape");
+    expect(text(ed)).toBe(whole);
+  });
+
   test("S2 the line of the filter has the face of a note", async () => {
     const { ed, word } = await modePage();
     await search(ed, word);
@@ -267,8 +287,22 @@ describe("#451: every row again", () => {
 
   test("S3 a page the history writes again shows every row: l, r and v", async () => {
     const { ed, whole, word } = await modePage();
+    // two pages more in the history, so that l has a page to go back to and r one to come forward to: the entry of
+    // the page of the mode is the text of the page, whole (round 1 of the repair of RFC-054: the row pressed v and r, never l)
+    execute(ed, `(${D}/apropos-run "buffer")`);
+    // (the page of apropos left the editor in *Help*: the page of a mode describes the buffer it is run from)
+    execute(ed, '(progn (buffer-create "r054-plain") (switch-to-buffer "r054-plain"))');
+    execute(ed, `(${D}/describe-mode)`);
+    const again = text(ed); // the entry of the page of the mode in the history, whole
+    expect(again.split("\n")[0]).toBe("Mode: fundamental");
     await search(ed, word);
-    expect(text(ed)).not.toBe(whole);
+    expect(text(ed)).not.toBe(again);
+    // l goes back in the history to the page before: that page is written again, and it is no page of rows held
+    await press(ed, "l");
+    expect({ anotherPage: text(ed) !== again, lineOfTheFilter: text(ed).split("\n").some((line) => line.startsWith("Rows that hold:")) }).toEqual({ anotherPage: true, lineOfTheFilter: false });
+    // r comes forward to the entry of the page of the mode: it is written again from its text, and every row is on the page
+    await press(ed, "r");
+    expect(text(ed)).toBe(again);
     // v keeps its use on the page of a mode: the list of the other major modes is shown, and every row is on the page
     await press(ed, "v");
     const shown = text(ed).split("\n");

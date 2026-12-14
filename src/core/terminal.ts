@@ -20,6 +20,7 @@ import { ErrorFactory, TmaxError, ErrorCategory } from "../utils/error-manager.t
 import * as readline from 'readline';
 import { stdin as stdin, stdout as stdout } from 'process';
 import { DEFAULT_TERMINAL_COLS, DEFAULT_TERMINAL_ROWS } from "../constants/terminal.ts";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /**
  * Terminal operation result types. The canonical string alias lives in
@@ -783,24 +784,26 @@ export const TerminalUtils = {
  */
 export class TerminalIOImpl implements TerminalIO {
   private engine: TerminalEngine;
-  private sizeOverride: TerminalSize | null = null;
+  /** The size of the frame in the scope of which the code that asks runs (`runWithSize`); none: the editor's own. */
+  private readonly frameScope = new AsyncLocalStorage<TerminalSize>();
 
   constructor(developmentMode = false) {
     this.engine = new TerminalEngine(developmentMode);
   }
 
   /**
-   * Stand in for the terminal of a frame, or stop standing in (`null`)
+   * Stand in for the terminal of a frame for the time of `fn` and of what it awaits
    */
-  setSizeOverride(size: TerminalSize | null): void {
-    this.sizeOverride = size;
+  runWithSize<T>(size: TerminalSize, fn: () => T): T {
+    return this.frameScope.run(size, fn);
   }
 
   /**
    * Get terminal dimensions
    */
   getSize(): TerminalSize {
-    if (this.sizeOverride) return { ...this.sizeOverride };
+    const ofFrame = this.frameScope.getStore();
+    if (ofFrame) return { ...ofFrame };
     const result = this.engine.getSize();
     if (Either.isLeft(result)) {
       throw result.left;

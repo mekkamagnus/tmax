@@ -170,7 +170,6 @@ describe("#446 (M4): the elements with a face on a help page, read from a captur
     executeTlisp(ed, `(${D}/describe-mode)`); // the page is written again under the theme
     const rows = rowsOf(ansiLinesToHtmlDocument(captureFrame(ed.getState(), WIDTH, HEIGHT)));
     const red = rows.filter((row) => row.runs.some((run) => run.css.has(colour("color:#ff0000"))));
-    expect(red.length).toBe(keysBefore / 2 > 0 ? red.length : 0); // a row can hold more than one key
     expect(red.length).toBeGreaterThan(5);
     // every red run is a key of the page: its text is one of the ranges of the face help-key
     const spans = ev(ed, "(buffer-faces)") as [number, number, number, number, string][];
