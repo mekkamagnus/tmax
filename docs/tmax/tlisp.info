@@ -80,6 +80,7 @@ for tmax, the extensible terminal-based text editor.
 * Editor API --- Clipboard::   OS clipboard access
 * Editor API --- Terminal & Viewport:: Terminal size and viewport scroll
 * Editor API --- Browse URL::  Docs reference and Git remote lookup
+* Editor API --- Confirmations::  confirmation-token-mint, confirmation-resolve, confirmation-cancel and their kin
 * Testing Framework::         T-Lisp testing functions
 * Index::                     Function and concept index
 
@@ -2115,6 +2116,415 @@ File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  P
      Set the current buffer's read-only state using FLAG (boolean,
      ‘t’/nil, or non-zero number) and return the new boolean state.
 
+   The buffer shown by an editor of these examples is the one named
+‘a.txt’: where an example names it, its first comment says so.  A buffer
+made with ‘buffer-create’ is not shown by that call; ‘buffer-switch’
+shows it.
+
+ -- Function: buffer-get-line &optional line
+     Give the line LINE of the current buffer, as a string.  The lines
+     are numbered from 0, and a buffer that ends with a newline has an
+     empty line after it.  Without an argument, line 0 is given,
+     whatever the line of the cursor is.  This name and ‘buffer-line’
+     are one function: the messages of its errors name ‘buffer-line’.
+
+     A LINE that is not a whole number is not checked: a fractional
+     number inside the bounds gives the text ‘undefined’.
+
+     A count of arguments other than zero or one is the error
+     ‘buffer-line requires 0 or 1 argument: optional line number’; an
+     argument that is not a number gives ‘buffer-line requires a number
+     for argument at position 1’; a line below 0 or past the last line
+     of the buffer gives ‘Line number N out of bounds’, where N is the
+     number given.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (buffer-get-line)                ; => "one"
+          (buffer-get-line 1)              ; => "two"
+          (let ((line 1)) (buffer-get-line line))  ; => "two"
+          (buffer-get-line 2)              ; => ""
+          (buffer-get-line 3)              ; => error "Line number 3 out of bounds"
+          (buffer-get-line -1)             ; => error "Line number -1 out of bounds"
+          (buffer-get-line 1.5)            ; => "undefined"
+          (buffer-get-line "0")            ; => error "buffer-line requires a number for argument at position 1"
+          (buffer-get-line 0 1)            ; => error "buffer-line requires 0 or 1 argument: optional line number"
+
+ -- Function: buffer-count
+     Give the number of the buffers of the editor, the special buffers
+     among them, as a number.  Arguments are not read.
+          (= (buffer-count) (length (buffer-list)))  ; => t
+          (let ((before (buffer-count))) (buffer-create "two") (= (buffer-count) (+ before 1)))  ; => t
+          (let ((before (buffer-count))) (buffer-kill "two") (= (buffer-count) (- before 1)))  ; => t
+          (= (buffer-count 1 2 3) (buffer-count))  ; => t
+
+ -- Function: buffer-read-only-p &optional name
+     Give ‘t’ when the buffer is read-only, and ‘nil’ when it is not.
+     The buffer is the one shown, or the buffer named NAME.  A name that
+     is no buffer gives ‘nil’.  An argument that is not a string is not
+     read: the buffer shown is asked.  Arguments after the first are not
+     read.  ‘buffer-set-read-only’ sets the state; ‘*Messages*’ is
+     read-only in a fresh editor.
+          ;; the buffer shown at the start is named a.txt:
+          (buffer-read-only-p)            ; => nil
+          (let ((name "a.txt")) (buffer-read-only-p name))  ; => nil
+          (buffer-read-only-p "*Messages*")  ; => t
+          (buffer-set-read-only t)
+          (buffer-read-only-p)            ; => t
+          (buffer-read-only-p "a.txt")    ; => t
+          (buffer-create "two")
+          (buffer-read-only-p "two")      ; => nil
+          (buffer-read-only-p "no-such")  ; => nil
+          (buffer-read-only-p "*Messages*")  ; => t
+          (buffer-read-only-p 5)          ; => t
+
+ -- Function: buffer-fixed-lines &optional name
+     Give the number of lines at the top of the buffer that are fixed
+     (‘buffer-set-fixed-lines’), as a number; 0 when none is.  The
+     buffer is the one shown, or the buffer named NAME.
+
+     More than one argument is the error ‘buffer-fixed-lines takes at
+     most 1 argument: [name]’; an argument that is not a string gives
+     ‘buffer-fixed-lines requires a buffer name’; a name that is no
+     buffer gives ‘No buffer named NAME’, where NAME is the name given.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (buffer-fixed-lines)            ; => 0
+          (let ((name "a.txt")) (buffer-fixed-lines name))  ; => 0
+          (buffer-fixed-lines "a.txt")    ; => 0
+          (buffer-set-fixed-lines 1)
+          (buffer-fixed-lines)            ; => 1
+          (buffer-fixed-lines "a.txt")    ; => 1
+          (buffer-create "two")
+          (buffer-fixed-lines "two")      ; => 0
+          (buffer-fixed-lines "no-such")  ; => error "No buffer named no-such"
+          (buffer-fixed-lines 5)          ; => error "buffer-fixed-lines requires a buffer name"
+          (buffer-fixed-lines "two" "a.txt")  ; => error "buffer-fixed-lines takes at most 1 argument: [name]"
+
+ -- Function: buffer-id
+     Give the identity of the buffer shown, as a whole number above 0;
+     give ‘nil’ when there is no buffer shown.  Each live buffer has
+     one.  The number is given when it is first asked for: one by live
+     buffer, and a buffer that appears later gets a later number.  The
+     identity follows the buffer through its edits, through switches and
+     through a rename (‘buffer-rename’), and it dies with the buffer:
+     one killed (‘buffer-kill’), or replaced by a buffer made under the
+     same name (‘buffer-create’), is never given again, and a buffer
+     made under that name is another buffer.  The name of the buffer
+     that has a number is read with ‘buffer-id-name’.
+
+     A call with an argument is the error ‘buffer-id requires exactly 0
+     arguments’.
+          ;; the buffer shown at the start is named a.txt:
+          (> (buffer-id) 0)               ; => t
+          (defvar my-id (buffer-id))
+          (buffer-append "!")
+          (= (buffer-id) my-id)           ; => t
+          (buffer-rename "renamed")
+          (buffer-id-name my-id)          ; => "renamed"
+          (buffer-create "two")
+          (buffer-switch "two")
+          (= (buffer-id) my-id)           ; => nil
+          (buffer-id-name my-id)          ; => "renamed"
+          (buffer-switch "renamed")
+          (buffer-kill "renamed")
+          (buffer-id-name my-id)          ; => nil
+          (buffer-create "renamed")
+          (buffer-switch "renamed")
+          (= (buffer-id) my-id)           ; => nil
+          (buffer-id-name (buffer-id))    ; => "renamed"
+          (buffer-id "x")                 ; => error "buffer-id requires exactly 0 arguments"
+
+ -- Function: buffer-id-name id
+     Give the name of the buffer whose identity is ID (‘buffer-id’), as
+     a string.  Give ‘nil’ when no live buffer has that number: a number
+     that was never given, or the number of a buffer that died, and
+     ‘nil’ given for ID.
+
+     A call without argument or with more than one is the error
+     ‘buffer-id-name requires exactly 1 argument’; an argument that is
+     neither a number nor nil gives ‘buffer-id-name requires a number
+     for argument at position 1’.
+          ;; the buffer shown at the start is named a.txt:
+          (let ((id (buffer-id))) (buffer-id-name id))  ; => "a.txt"
+          (buffer-id-name 0)              ; => nil
+          (buffer-id-name -1)             ; => nil
+          (buffer-id-name nil)            ; => nil
+          (buffer-id-name 1.5)            ; => nil
+          (buffer-id-name "1")            ; => error "buffer-id-name requires a number for argument at position 1"
+          (buffer-id-name)                ; => error "buffer-id-name requires exactly 1 argument"
+          (buffer-id-name 1 2)            ; => error "buffer-id-name requires exactly 1 argument"
+
+ -- Function: buffer-append text
+     Add TEXT at the end of the buffer shown, after the last character
+     of its last line, and give TEXT.  No newline is added: a newline of
+     the text ends a line there.  The cursor does not move.  The buffer
+     is marked modified, also by the empty text.  The text of the buffer
+     is read with ‘buffer-text’, its lines with ‘buffer-lines’ and the
+     flag with ‘buffer-modified-p’.
+
+     A lone surrogate half of UTF-16 in the text (which ‘make-string’
+     can give) is replaced in the buffer by U+FFFD: ‘buffer-lines’ shows
+     the character there.
+
+     The buffer must not be read-only (‘buffer-set-read-only’): else the
+     error is ‘Buffer is read-only’, and the status line is not changed.
+     When the last line is fixed (‘buffer-set-fixed-lines’), the text is
+     refused with ‘Failed to append text: MESSAGE’, where MESSAGE is the
+     text of the buffer and says which lines are fixed.
+
+     A count of arguments other than one is the error ‘buffer-append
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘buffer-append requires a string for argument at position 1’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (let ((text "!")) (buffer-append text))  ; => "!"
+          (buffer-text)                  ; => "one\ntwo\n!"
+          (buffer-lines)                 ; => ("one" "two" "!")
+          (buffer-append "\nthree")      ; => "\nthree"
+          (buffer-modified-p)            ; => t
+          (buffer-append "")             ; => ""
+          (buffer-append (make-string 1 55296))
+          (buffer-lines)                 ; => ("one" "two" "!" "three�")
+          (buffer-append 5)              ; => error "buffer-append requires a string for argument at position 1"
+          (buffer-append)                ; => error "buffer-append requires exactly 1 argument"
+          (buffer-append "a" "b")        ; => error "buffer-append requires exactly 1 argument"
+          (buffer-set-read-only t)
+          (buffer-append "x")            ; => error "Buffer is read-only"
+
+ -- Function: buffer-append-to name text
+     Give TEXT.  On this head the buffer named NAME is not changed: the
+     text is added to a new buffer made from it, and that new buffer is
+     kept by nobody.  The text of the buffer stays as it was, the buffer
+     shown does not change and the cursor does not move.  The text of a
+     buffer is read with ‘buffer-text’.
+
+     A read-only buffer is not refused.
+
+     A count of arguments other than two is the error ‘buffer-append-to
+     requires exactly 2 arguments’; a name that is not a string gives
+     ‘buffer-append-to: buffer name must be a string’; a name that is no
+     buffer gives ‘buffer-append-to: buffer not found: NAME’, where NAME
+     is the name given; a text that is not a string gives
+     ‘buffer-append-to: text must be a string’.  When every line of the
+     buffer is fixed (‘buffer-set-fixed-lines’), the error is
+     ‘buffer-append-to: MESSAGE’, where MESSAGE is the text of the
+     buffer and says which lines are fixed.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (let ((name "a.txt") (text "!")) (buffer-append-to name text))  ; => "!"
+          (buffer-text)                  ; => "one\ntwo\n"
+          (buffer-create "two")
+          (buffer-append-to "two" "a")   ; => "a"
+          (buffer-switch "two")
+          (buffer-text)                  ; => ""
+          (buffer-append-to "no-such" "a")  ; => error "buffer-append-to: buffer not found: no-such"
+          (buffer-append-to "two")       ; => error "buffer-append-to requires exactly 2 arguments"
+          (buffer-append-to "two" "a" "b")  ; => error "buffer-append-to requires exactly 2 arguments"
+          (buffer-append-to 5 "a")       ; => error "buffer-append-to: buffer name must be a string"
+          (buffer-append-to "two" 5)     ; => error "buffer-append-to: text must be a string"
+
+ -- Function: buffer-set-fixed-lines count &optional name columns
+     Fix the first COUNT lines of a buffer, and give COUNT.  The buffer
+     is the one shown, or the buffer named NAME.  The fixed lines keep
+     their text and the line breaks between them: an insertion or a
+     deletion that would change one is an error, whichever name asks for
+     it.  The number 0 fixes none.  The text of the buffer does not
+     change, nor the flag of its changes, nor the cursor.  The number of
+     fixed lines is read with ‘buffer-fixed-lines’ and the text with
+     ‘buffer-text’.
+
+     COLUMNS is read only after a name.  It fixes also the first COLUMNS
+     columns of the first line that is free, with the line break before
+     them: ‘buffer-insert’ there gives ‘Failed to insert text: Cannot
+     insert into the fixed prefix’, and ‘buffer-delete’ gives ‘Failed to
+     delete: Cannot delete the fixed prefix’.
+
+     A count that is not a whole number gives ‘buffer-set-fixed-lines
+     requires a whole number of lines’; a count below 0 or past the
+     number of lines of the buffer gives ‘The number of fixed lines is
+     N: MESSAGE’, where N is the count given and MESSAGE is the text of
+     the buffer.  A second argument that is not a string gives
+     ‘buffer-set-fixed-lines requires a buffer name as its second
+     argument’; a name that is no buffer gives ‘No buffer named NAME’.
+     A third argument that is not a number gives ‘Expected a fixed
+     prefix length’; one that is not a whole number from 0, or longer
+     than the first line that is free, gives ‘The fixed prefix must fit
+     on the first editable line’.  A count of arguments other than one
+     to three gives ‘buffer-set-fixed-lines requires 1-3 arguments:
+     count, [name, columns]’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (let ((count 1) (name "a.txt") (columns 2)) (buffer-set-fixed-lines count name columns))  ; => 1
+          (buffer-fixed-lines)           ; => 1
+          (buffer-text)                  ; => "one\ntwo\n"
+          (buffer-set-fixed-lines 1)     ; => 1
+          (buffer-set-fixed-lines 2 "a.txt")  ; => 2
+          (buffer-fixed-lines)           ; => 2
+          (buffer-set-fixed-lines 1 "a.txt" 2)  ; => 1
+          (buffer-set-fixed-lines 0)     ; => 0
+          (buffer-fixed-lines)           ; => 0
+          (buffer-set-fixed-lines 4)     ; => error "The number of fixed lines is 4: this buffer has 3 lines"
+          (buffer-set-fixed-lines 2.5)   ; => error "buffer-set-fixed-lines requires a whole number of lines"
+          (buffer-set-fixed-lines -1)    ; => error "The number of fixed lines is -1: it must be a whole number from 0"
+          (buffer-set-fixed-lines 1 "no-such")  ; => error "No buffer named no-such"
+          (buffer-set-fixed-lines 1 1)   ; => error "buffer-set-fixed-lines requires a buffer name as its second argument"
+          (buffer-set-fixed-lines 1 "a.txt" "x")  ; => error "Expected a fixed prefix length"
+          (buffer-set-fixed-lines 1 "a.txt" 9)  ; => error "The fixed prefix must fit on the first editable line"
+          (buffer-set-fixed-lines)       ; => error "buffer-set-fixed-lines requires 1-3 arguments: count, [name, columns]"
+          (buffer-set-fixed-lines 1 "a.txt" 1 1)  ; => error "buffer-set-fixed-lines requires 1-3 arguments: count, [name, columns]"
+
+ -- Function: buffer-rename new-name
+     Give the buffer shown the name NEW-NAME, and give NEW-NAME.  The
+     buffer shown does not change, nor its text, its cursor, its file
+     name (‘buffer-filename’), or the flag of its changes
+     (‘buffer-modified-p’); its identity (‘buffer-id’) and its undo
+     history go with it under the new name.  In ‘buffer-list’ the buffer
+     then stands last.  The file name of the buffer is read with
+     ‘buffer-filename’, the flag of its changes with ‘buffer-modified-p’
+     and the name of the buffer shown with ‘buffer-current’.
+
+     NEW-NAME must not name another buffer: else the error is
+     ‘buffer-rename: name "NEW-NAME" is already in use’.  The name the
+     buffer has is allowed, and nothing changes.  The empty string is
+     the error ‘buffer-rename: new name must be non-empty’.
+
+     A call without argument or with more than one is the error
+     ‘buffer-rename requires exactly 1 argument’; an argument that is
+     not a string gives ‘buffer-rename requires a string for argument at
+     position 1’.
+          ;; the buffer shown at the start is named a.txt:
+          (set-buffer-filename "notes.txt")
+          (buffer-append "!")
+          (let ((new-name "renamed")) (buffer-rename new-name))  ; => "renamed"
+          (buffer-current)               ; => "renamed"
+          (buffer-filename)              ; => "notes.txt"
+          (buffer-modified-p)            ; => t
+          (buffer-create "two")
+          (buffer-rename "two")          ; => error "buffer-rename: name \"two\" is already in use"
+          (buffer-rename "renamed")      ; => "renamed"
+          (buffer-rename "")             ; => error "buffer-rename: new name must be non-empty"
+          (buffer-rename 5)              ; => error "buffer-rename requires a string for argument at position 1"
+          (buffer-rename)                ; => error "buffer-rename requires exactly 1 argument"
+          (buffer-rename "x" "y")        ; => error "buffer-rename requires exactly 1 argument"
+
+ -- Function: buffer-kill name
+     Remove the buffer named NAME from the editor, and give NAME.  The
+     argument is one: ‘nil’ names the buffer shown.  No question is
+     asked, not for a buffer with changes that were not saved, and not
+     for a read-only buffer.  The identity of the buffer dies with it
+     (‘buffer-id-name’ gives ‘nil’ for its number), and its undo
+     history.
+
+     When the buffer shown is removed, the buffer shown becomes the
+     other buffer that was used most recently among those whose name has
+     no star at its ends; when there is none, ‘*scratch*’, which is made
+     anew and empty when it was the buffer removed.  When another buffer
+     is removed, the buffer shown and the cursor do not change.  The
+     buffer shown is read with ‘buffer-current’, its text with
+     ‘buffer-text’ and the name of the buffer that has a number with
+     ‘buffer-id-name’.
+
+     A name that is no buffer gives ‘buffer-kill: buffer "NAME" not
+     found’, where NAME is the name given.  A call without argument or
+     with more than one is the error ‘buffer-kill requires exactly 1
+     argument’; an argument that is neither a string nor nil gives
+     ‘buffer-kill requires a string for argument at position 1’.
+          ;; the buffer shown at the start is named a.txt:
+          (let ((name "a.txt")) (buffer-kill name))  ; => "a.txt"
+          (buffer-current)               ; => "*scratch*"
+          (buffer-create "three")
+          (defvar my-id (buffer-id))
+          (buffer-kill nil)              ; => "*scratch*"
+          (buffer-current)               ; => "three"
+          (buffer-id-name my-id)         ; => nil
+          (buffer-kill nil)              ; => "three"
+          (buffer-current)               ; => "*scratch*"
+          (buffer-kill "*scratch*")
+          (buffer-current)               ; => "*scratch*"
+          (buffer-text)                  ; => ""
+          ;; another buffer is removed, and the buffer shown does not change:
+          (buffer-create "two")
+          (let ((name "two")) (buffer-kill name))  ; => "two"
+          (buffer-current)               ; => "*scratch*"
+          (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
+          (buffer-kill)                  ; => error "buffer-kill requires exactly 1 argument"
+          (buffer-kill 5)                ; => error "buffer-kill requires a string for argument at position 1"
+          (buffer-kill "two" "three")    ; => error "buffer-kill requires exactly 1 argument"
+
+ -- Function: buffer-bury name
+     Put the buffer named NAME last in the order of recency of the
+     editor, and give NAME.  The argument is one: ‘nil’ names the buffer
+     shown.  The recency number of the buffer becomes one less than that
+     of every other buffer, so ‘previous-buffer’ reaches it last.  The
+     buffer shown does not change.  The buffer shown is read with
+     ‘buffer-current’.
+
+     A name that is no buffer gives ‘buffer-bury: buffer "NAME" not
+     found’, where NAME is the name given.  A call without argument or
+     with more than one is the error ‘buffer-bury requires exactly 1
+     argument’; an argument that is not a string gives ‘buffer-bury
+     requires a string for argument at position 1’.
+          ;; the buffer shown at the start is named a.txt:
+          (let ((name "a.txt")) (buffer-bury name))  ; => "a.txt"
+          (buffer-create "two")
+          (buffer-create "three")
+          (buffer-switch "two")
+          (let ((name "three")) (buffer-bury name))  ; => "three"
+          (previous-buffer)
+          (buffer-current)               ; => "three"
+          (buffer-switch "two")
+          (let ((name "a.txt")) (buffer-bury name))  ; => "a.txt"
+          (previous-buffer)
+          (buffer-current)               ; => "a.txt"
+          (buffer-bury nil)              ; => "a.txt"
+          (buffer-bury "no-such")        ; => error "buffer-bury: buffer \"no-such\" not found"
+          (buffer-bury)                  ; => error "buffer-bury requires exactly 1 argument"
+          (buffer-bury 5)                ; => error "buffer-bury requires a string for argument at position 1"
+          (buffer-bury "two" "three")    ; => error "buffer-bury requires exactly 1 argument"
+
+ -- Function: buffer-switch-silent name
+     Make the buffer named NAME the buffer shown, and give NAME, as
+     ‘buffer-switch’ does, with two differences: the recency of the
+     buffer is not raised, so ‘next-buffer’ and ‘previous-buffer’ keep
+     their order; and the cursor is not moved, where ‘buffer-switch’
+     puts it at the first line and the first column.  The buffer shown
+     is read with ‘buffer-current’ and the line of the cursor with
+     ‘cursor-line’.
+
+     A name that is no buffer gives ‘buffer-switch-silent: buffer "NAME"
+     not found’, where NAME is the name given.  A call without argument
+     or with more than one is the error ‘buffer-switch-silent requires
+     exactly 1 argument’; an argument that is not a string gives
+     ‘buffer-switch-silent requires a string for argument at position
+     1’.
+          ;; the buffer shown at the start is named a.txt:
+          (let ((name "*scratch*")) (buffer-switch-silent name))  ; => "*scratch*"
+          (buffer-create "two")
+          (buffer-create "three")
+          (buffer-switch "three")
+          (buffer-switch "a.txt")
+          (cursor-move 1 1)
+          (buffer-switch-silent "three")  ; => "three"
+          (buffer-current)               ; => "three"
+          (cursor-line)                  ; => 1
+          (next-buffer)
+          (buffer-current)               ; => "two"
+          (buffer-switch "a.txt")
+          (cursor-move 1 1)
+          (buffer-switch "three")
+          (cursor-line)                  ; => 0
+          (next-buffer)
+          (buffer-current)               ; => "a.txt"
+          (buffer-switch-silent "no-such")  ; => error "buffer-switch-silent: buffer \"no-such\" not found"
+          (buffer-switch-silent)         ; => error "buffer-switch-silent requires exactly 1 argument"
+          (buffer-switch-silent 5)       ; => error "buffer-switch-silent requires a string for argument at position 1"
+          (buffer-switch-silent "three" "a.txt")  ; => error "buffer-switch-silent requires exactly 1 argument"
+
 
 File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
 
@@ -2742,6 +3152,295 @@ File: tlisp.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes, 
  -- Function: undo-get-status
      Return current undo/redo status message.
 
+   A command of T-Lisp records an edit in the history of the undo by
+beginning it with ‘undo-begin’, changing the buffer, and ending it with
+‘undo-commit’.  What is typed in the insert mode is one edit by itself:
+the visit of that mode begins when it is entered and ends when it is
+left.  The history is one a buffer: ‘undo’ and ‘redo’ act on the edits
+of the current buffer alone.  An edit recorded after an undo ends what
+could be redone.  ‘undo’ gives ‘Undid: DESCRIPTION’, or ‘Already at
+oldest change’ when the buffer has no edit to undo; ‘redo’ gives ‘Redid:
+DESCRIPTION’, or ‘Already at newest change’.  The same text is shown in
+the status line.
+
+ -- Function: undo-begin &optional description
+     Begin an edit of the current buffer: keep the buffer and the cursor
+     as they are now.  Give nil.  The edit is recorded by ‘undo-commit’,
+     and ‘undo’ then puts this buffer back and the cursor where it is
+     now: what was made of the buffer before this call, recorded or not,
+     is put back with the edit.  The text of the buffer is read with
+     ‘buffer-text’, the number of edits kept with ‘undo-history-count’,
+     and the message of the status line with ‘undo-get-status’.
+
+     One edit is begun at a time in an editor: a second call replaces
+     the edit begun before it, and the first is no longer put back by
+     ‘undo’.  Entering the insert mode ends the edit begun as well,
+     begun in this buffer or in another: when it had changed the buffer,
+     the change and what is typed after it are one edit, named
+     DESCRIPTION; otherwise the visit begins at the buffer as it is.  So
+     DESCRIPTION is read only when the insert mode is entered before
+     ‘undo-commit’; otherwise ‘undo-commit’ names the edit.  The status
+     line is not changed.
+
+     One argument that is not a string, or two arguments, is the error
+     ‘undo-begin requires 0 arguments, or 1 string argument: the
+     description of the edit’: nil is not the absence of the argument.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (undo-begin)                    ; => nil
+          (cursor-move 1 0)
+          (undo-commit "typed")
+          (undo-history-count)            ; => 0
+          ;; an edit recorded from beginning to end:
+          (let ((description "typed")) (undo-begin description))  ; => nil
+          (cursor-move 0 1)
+          (buffer-insert "X")
+          (undo-commit "typed")
+          (undo-history-count)            ; => 1
+          (undo)
+          (undo-get-status)               ; => "Undid: typed"
+          (buffer-text)                   ; => "one\ntwo\n"
+          ;; a second call replaces the edit begun before it:
+          (undo-begin "first")            ; => nil
+          (cursor-move 0 0)
+          (buffer-insert "X")
+          (undo-begin "second")
+          (buffer-insert "Y")
+          (undo-commit "second")
+          (undo)
+          (undo-get-status)               ; => "Undid: second"
+          (buffer-text)                   ; => "Xone\ntwo\n"
+          ;; a change, then what is typed, is one edit under the description:
+          (undo-begin "cw")
+          (buffer-delete 1)
+          (editor-set-mode "insert")
+          (buffer-insert "Q")
+          (undo-visit-end)
+          (undo)
+          (undo-get-status)               ; => "Undid: cw"
+          (buffer-text)                   ; => "Xone\ntwo\n"
+          (editor-set-mode "normal")
+          ;; an edit that ends in another buffer is not recorded:
+          (buffer-create "two")
+          (undo-begin "typed")
+          (cursor-move 0 0)
+          (buffer-insert "Y")
+          (switch-to-buffer "two")
+          (undo-commit "typed")
+          (switch-to-buffer "a.txt")
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (buffer-text)                   ; => "YXone\ntwo\n"
+          (undo-begin 1)                  ; => error "undo-begin requires 0 arguments, or 1 string argument: the description of the edit"
+          (undo-begin nil)                ; => error "undo-begin requires 0 arguments, or 1 string argument: the description of the edit"
+          (undo-begin "a" "b")            ; => error "undo-begin requires 0 arguments, or 1 string argument: the description of the edit"
+
+ -- Function: undo-commit description
+     Record the edit begun by ‘undo-begin’ in the history of the undo of
+     the current buffer, under DESCRIPTION.  Give nil.  The edit is
+     recorded only when the buffer is not the one it was when the edit
+     began, and the edit began in this buffer: a buffer that is renamed
+     keeps the edit begun in it.  Otherwise nothing is recorded and nil
+     is given: no edit was begun, the buffer did not change, or the edit
+     ended in another buffer.  The edit begun ends with the call in
+     every case, recorded or not, so a second call records nothing.  An
+     edit recorded after an undo ends what could be redone.  The number
+     of edits kept is read with ‘undo-history-count’, the message of the
+     status line with ‘undo-get-status’, and the text of the buffer with
+     ‘buffer-text’.  The status line is not changed.
+
+     Any call other than one string is the error ‘undo-commit requires 1
+     string argument: description’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (undo-begin)
+          (cursor-move 0 1)
+          (buffer-insert "X")
+          (let ((description "typed")) (undo-commit description))  ; => nil
+          (undo-history-count)            ; => 1
+          (undo)
+          (undo-get-status)               ; => "Undid: typed"
+          (buffer-text)                   ; => "one\ntwo\n"
+          (undo-commit "again")           ; => nil
+          (undo-history-count)            ; => 1
+          ;; no edit was begun:
+          (cursor-move 0 0)
+          (buffer-insert "X")
+          (undo-commit "typed")           ; => nil
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (buffer-text)                   ; => "Xone\ntwo\n"
+          ;; the buffer did not change:
+          (undo-begin "typed")
+          (undo-commit "typed")           ; => nil
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          ;; an edit recorded after an undo ends what could be redone:
+          (undo-begin "after")
+          (cursor-move 1 0)
+          (buffer-insert "Y")
+          (undo-commit "after")           ; => nil
+          (undo-history-count)            ; => 1
+          (redo)
+          (undo-get-status)               ; => "Already at newest change"
+          (undo)
+          (undo-get-status)               ; => "Undid: after"
+          (buffer-text)                   ; => "Xone\ntwo\n"
+          ;; an edit that ends in another buffer is not recorded:
+          (buffer-create "two")
+          (undo-begin "typed")
+          (cursor-move 0 0)
+          (buffer-insert "Z")
+          (switch-to-buffer "two")
+          (undo-commit "typed")           ; => nil
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (switch-to-buffer "a.txt")
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (buffer-text)                   ; => "ZXone\ntwo\n"
+          (undo-commit)                   ; => error "undo-commit requires 1 string argument: description"
+          (undo-commit 1)                 ; => error "undo-commit requires 1 string argument: description"
+          (undo-commit "typed" "again")   ; => error "undo-commit requires 1 string argument: description"
+
+ -- Function: undo-visit-end
+     End the visit of the insert mode that is open, and record what it
+     made of the buffer as one edit of the history of the undo.  Give
+     the description of the edit recorded: ‘insert’, or the description
+     the change that began the visit gave to ‘undo-begin’.  The mode is
+     not changed: the editor stays in the insert mode (the mode is read
+     with ‘editor-mode’).
+
+     Give nil, and record nothing, when no visit is open, when the
+     buffer did not change since the visit began, or when the visit ends
+     in another buffer than it began, and that visit is dropped as well.
+     The visit ends in every case, so a second call gives nil.  The
+     status line is not changed.  The number of edits kept is read with
+     ‘undo-history-count’, the message of the status line with
+     ‘undo-get-status’, and the text of the buffer with ‘buffer-text’.
+
+     The editor calls this name itself when Escape leaves the insert
+     mode.  Leaving the mode with ‘editor-set-mode’ closes the visit
+     without it.
+
+     Any argument is the error ‘undo-visit-end requires 0 arguments’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (undo-visit-end)                ; => nil
+          (editor-set-mode "insert")
+          (buffer-insert "X")
+          (undo-history-count)            ; => 0
+          (undo-visit-end)                ; => "insert"
+          (undo-history-count)            ; => 1
+          (editor-mode)                   ; => "insert"
+          (undo)
+          (undo-get-status)               ; => "Undid: insert"
+          (buffer-text)                   ; => "one\ntwo\n"
+          (editor-set-mode "normal")
+          ;; a visit that changes nothing is not recorded:
+          (editor-set-mode "insert")
+          (undo-visit-end)                ; => nil
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (editor-set-mode "normal")
+          ;; the visit of a change is recorded under the description of the change:
+          (undo-begin "cw")
+          (buffer-delete 1)
+          (editor-set-mode "insert")
+          (buffer-insert "Q")
+          (undo-visit-end)                ; => "cw"
+          (undo)
+          (undo-get-status)               ; => "Undid: cw"
+          (buffer-text)                   ; => "one\ntwo\n"
+          (editor-set-mode "normal")
+          ;; a visit that ends in another buffer is not recorded:
+          (buffer-create "two")
+          (editor-set-mode "insert")
+          (buffer-insert "Y")
+          (switch-to-buffer "two")
+          (buffer-insert "Z")
+          (undo-visit-end)                ; => nil
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (switch-to-buffer "a.txt")
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (buffer-text)                   ; => "Yone\ntwo\n"
+          (editor-set-mode "normal")
+          (undo-visit-end "x")            ; => error "undo-visit-end requires 0 arguments"
+          (undo-visit-end nil)            ; => error "undo-visit-end requires 0 arguments"
+
+ -- Function: undo-history-forget
+     Forget the history of the undo of the current buffer: its edits,
+     the edit begun in it by ‘undo-begin’, and the visit of the insert
+     mode open in it.  Give nil.  The text of the buffer does not
+     change, and nothing in it can be undone or redone until an edit is
+     recorded again.  The histories of the other buffers stay.  The
+     number of edits kept is read with ‘undo-history-count’, the message
+     of the status line with ‘undo-get-status’, and the text of the
+     buffer with ‘buffer-text’.
+
+     The history of a buffer is kept under its name: ‘buffer-kill’
+     forgets it, and a buffer made anew under a name in use starts with
+     none.  The mode of the REPL calls this name after it prints the
+     value of a form, so that what was typed at its prompt cannot come
+     back.
+
+     Any argument is the error ‘undo-history-forget requires 0
+     arguments’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (undo-begin "typed")
+          (cursor-move 0 0)
+          (buffer-insert "X")
+          (undo-commit "typed")
+          (let ((before (undo-history-count))) (undo-history-forget) (list before (undo-history-count)))  ; => (1 0)
+          (undo-history-count)            ; => 0
+          (undo)
+          (undo-get-status)               ; => "Already at oldest change"
+          (buffer-text)                   ; => "Xone\ntwo\n"
+          (redo)
+          (undo-get-status)               ; => "Already at newest change"
+          ;; the edit begun in the buffer is forgotten:
+          (undo-begin "typed")
+          (buffer-insert "Y")
+          (undo-history-forget)           ; => nil
+          (undo-commit "typed")
+          (undo-history-count)            ; => 0
+          ;; the visit of the insert mode open in the buffer is forgotten:
+          (editor-set-mode "insert")
+          (buffer-insert "Z")
+          (undo-history-forget)           ; => nil
+          (undo-visit-end)
+          (undo-history-count)            ; => 0
+          (editor-set-mode "normal")
+          ;; the history of another buffer stays:
+          (buffer-create "two")
+          (switch-to-buffer "two")
+          (undo-begin "typed")
+          (buffer-insert "W")
+          (undo-commit "typed")
+          (switch-to-buffer "a.txt")
+          (undo-history-forget)           ; => nil
+          ;; the history of another buffer stays:
+          (buffer-create "two")
+          (switch-to-buffer "two")
+          (undo-begin "typed")
+          (buffer-insert "W")
+          (undo-commit "typed")
+          (switch-to-buffer "a.txt")
+          (undo-history-forget)           ; => nil
+          (switch-to-buffer "two")
+          (undo-history-count)            ; => 1
+          (undo)
+          (undo-get-status)               ; => "Undid: typed"
+          (undo-history-forget "x")       ; => error "undo-history-forget requires 0 arguments"
+          (undo-history-forget nil)       ; => error "undo-history-forget requires 0 arguments"
+
 
 File: tlisp.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
 
@@ -3038,6 +3737,43 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (file-symlink-p "link.txt/")     ; => nil
           (file-symlink-p)                 ; => error "file-symlink-p requires exactly 1 argument"
           (file-symlink-p 5)               ; => error "file-symlink-p requires a string for argument at position 1"
+
+ -- Function: client-launch-dir
+     Give the directory from which the client that connected last was
+     started, or nil when no client is connected.  A client gives its
+     working directory when its frame connects to the daemon, and it
+     replaces the directory given before.  When no client connected from
+     that directory is left, nil is given again.  This is not the
+     working directory of the editor, which is read with ‘process-cwd’.
+     Arguments are not read.
+          ;; in an editor that no client has joined:
+          (client-launch-dir)             ; => nil
+          (stringp (client-launch-dir))   ; => nil
+          (client-launch-dir 1)           ; => nil
+
+ -- Function: tmax-root
+     Give the absolute path of the root of the installation of tmax, as
+     a string.  When tmax runs from a source tree, it is the folder that
+     holds ‘src/editor’ and ‘bin’; in a compiled binary the code gives
+     the virtual path ‘/$bunfs/root’.  Arguments are not read.
+          (stringp (tmax-root))            ; => t
+          (string-prefix-p "/" (tmax-root))  ; => t
+
+ -- Function: tmax-mcp-bridge-path
+     Give the absolute path of the bridge of the confirmation,
+     ‘tmax-mcp-confirmation.ts’: the program that a client of MCP starts
+     to carry a request of confirmation to the daemon of tmax.  When
+     tmax runs from a source tree, the path is that of the file under
+     ‘bin’ of the installation (‘tmax-root’).  In a compiled binary the
+     first call writes the file under ‘~/.cache/tmax’ when it is not
+     there, and the path is that of the file written.  Arguments are not
+     read.
+
+     A call that fails in a compiled binary is the error
+     ‘tmax-mcp-bridge-path: MESSAGE’, where MESSAGE is that of the
+     system or of the engine of JavaScript.
+          (stringp (tmax-mcp-bridge-path))  ; => t
+          (string-suffix-p "/tmax-mcp-confirmation.ts" (tmax-mcp-bridge-path))  ; => t
 
 
 File: tlisp.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
@@ -3844,6 +4580,225 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      Return the mode that would be selected for FILENAME, or
      ‘"fundamental"’ when no rule matches.
 
+ -- Function: major-mode-description name
+     Give the description of the major mode NAME: the text
+     ‘major-mode-doc’ gave it.  The empty string when the mode is not
+     registered, and when it is registered without a description; a mode
+     that is registered again by ‘major-mode-register’ has none.  The
+     page of ‘describe-mode’ shows the description of the mode of the
+     buffer under the name of the mode.
+
+     A count of arguments other than one is the error
+     ‘major-mode-description requires exactly 1 argument’; an argument
+     that is not a string gives ‘major-mode-description requires a
+     string for argument at position 1’.
+          (major-mode-description "text")  ; => "Plain text"
+          (let ((name "text")) (major-mode-description name))  ; => "Plain text"
+          (major-mode-register "my-mode" '())
+          (major-mode-description "my-mode")  ; => ""
+          (major-mode-doc "my-mode" "Mode of mine")
+          (major-mode-description "my-mode")  ; => "Mode of mine"
+          (major-mode-description "no-such-mode")  ; => ""
+          (major-mode-description)  ; => error "major-mode-description requires exactly 1 argument"
+          (major-mode-description "text" "x")  ; => error "major-mode-description requires exactly 1 argument"
+          (major-mode-description 5)  ; => error "major-mode-description requires a string for argument at position 1"
+
+ -- Function: major-mode-doc name description
+     Give the major mode NAME the description DESCRIPTION, and give
+     DESCRIPTION.  The mode must be registered (‘major-mode-register’).
+     The description is read with ‘major-mode-description’, and the page
+     of ‘describe-mode’ shows it under the name of the mode.  A mode
+     that is registered again has no description: this name gives it one
+     again.
+
+     A count of arguments other than two is the error ‘major-mode-doc
+     requires exactly 2 arguments’.  The name and the description must
+     be strings: ‘major-mode-doc requires a string for argument at
+     position 1’ and ‘major-mode-doc requires a string for argument at
+     position 2’.  A mode that is not registered gives ‘major-mode-doc:
+     mode 'NAME' is not registered’, where NAME is the name given.
+          (major-mode-doc "text" "Plain words")  ; => "Plain words"
+          (let ((name "text") (description "Plain words")) (major-mode-doc name description))  ; => "Plain words"
+          (major-mode-register "my-mode" '())
+          (major-mode-doc "my-mode" "Mode of mine")  ; => "Mode of mine"
+          (major-mode-description "my-mode")  ; => "Mode of mine"
+          (major-mode-register "my-mode" '())
+          (major-mode-description "my-mode")  ; => ""
+          (major-mode-doc "my-mode" "Mode of ours")  ; => "Mode of ours"
+          (major-mode-doc "no-such-mode" "Mine")  ; => error "major-mode-doc: mode 'no-such-mode' is not registered"
+          (major-mode-doc "my-mode")  ; => error "major-mode-doc requires exactly 2 arguments"
+          (major-mode-doc "my-mode" "Mine" 1)  ; => error "major-mode-doc requires exactly 2 arguments"
+          (major-mode-doc 5 "Mine")  ; => error "major-mode-doc requires a string for argument at position 1"
+          (major-mode-doc "my-mode" 5)  ; => error "major-mode-doc requires a string for argument at position 2"
+
+ -- Function: default-major-mode-get
+     Give the name of the default major mode: the mode
+     ‘major-mode-auto-detect’ activates when nothing else names a mode
+     for the buffer.  ‘fundamental’ in an editor that has just started.
+     The default is set with ‘set-default-major-mode’.
+
+     An argument is the error ‘default-major-mode-get requires exactly 0
+     arguments’.
+          (default-major-mode-get)  ; => "fundamental"
+          (set-default-major-mode "text")
+          (default-major-mode-get)  ; => "text"
+          (default-major-mode-get 1)  ; => error "default-major-mode-get requires exactly 0 arguments"
+
+ -- Function: set-default-major-mode name
+     Set the default major mode to NAME, and give NAME.  The name is not
+     checked here: a mode can be made the default before it is
+     registered.
+
+     ‘major-mode-auto-detect’ activates the default when nothing else
+     names a mode for the buffer: no file-local declaration, no rule of
+     the file name, no shebang and no magic rule.  The default is read
+     there alone: the mode of a buffer that has one already does not
+     change.  When NAME is that of no registered mode, the detection
+     activates ‘fundamental’ and writes ‘default-major-mode 'NAME' is
+     not registered; using fundamental-mode’ in the buffer ‘*Messages*’;
+     this name writes nothing.  The default is read with
+     ‘default-major-mode-get’, and the mode a detection leaves is read
+     with ‘major-mode-get’.
+          (set-default-major-mode "text")  ; => "text"
+          (let ((name "lisp")) (set-default-major-mode name))  ; => "lisp"
+          (default-major-mode-get)  ; => "lisp"
+          (set-default-major-mode "text")
+          ;; the buffer has no file name, declares no mode and begins with no shebang:
+          (major-mode-auto-detect)
+          (major-mode-get)  ; => "text"
+          (set-default-major-mode "no-such-mode")  ; => "no-such-mode"
+          (major-mode-auto-detect)
+          (major-mode-get)  ; => "fundamental"
+          (set-default-major-mode)  ; => error "set-default-major-mode requires exactly 1 argument"
+          (set-default-major-mode "text" "lisp")  ; => error "set-default-major-mode requires exactly 1 argument"
+          (set-default-major-mode 5)  ; => error "set-default-major-mode requires a string for argument at position 1"
+
+ -- Function: enable-local-variables-p
+     Give ‘t’ when ‘major-mode-auto-detect’ honours the declaration of a
+     mode that a file makes for itself, and ‘nil’ when it ignores it:
+     ‘t’ in an editor that has just started.  The declaration is ‘-*-
+     mode: NAME -*-’ on the first line of the text, or ‘mode: NAME’ in a
+     ‘Local Variables:’ block at its end.  The switch is set with
+     ‘set-enable-local-variables’.
+
+     An argument is the error ‘enable-local-variables-p requires exactly
+     0 arguments’.
+          (enable-local-variables-p)  ; => t
+          (set-enable-local-variables nil)
+          (enable-local-variables-p)  ; => nil
+          (enable-local-variables-p 1)  ; => error "enable-local-variables-p requires exactly 0 arguments"
+
+ -- Function: set-enable-local-variables flag
+     Set whether ‘major-mode-auto-detect’ honours the declaration of a
+     mode that a file makes for itself, and give the new state.  FLAG is
+     ‘t’ to honour the declaration and ‘nil’ to ignore it; a value of
+     another kind, a number or a string, is the error
+     ‘set-enable-local-variables requires a boolean argument’.  The
+     state is read with ‘enable-local-variables-p’; the mode a detection
+     leaves is read with ‘major-mode-get’.
+
+     A count of arguments other than one is the error
+     ‘set-enable-local-variables requires exactly 1 argument’.
+          (set-enable-local-variables t)  ; => t
+          (let ((flag nil)) (set-enable-local-variables flag))  ; => nil
+          (enable-local-variables-p)  ; => nil
+          ;; the buffer declares its mode on its first line, and has no file name:
+          (buffer-insert "-*- mode: lisp -*-")
+          (major-mode-auto-detect)
+          (major-mode-get)  ; => "fundamental"
+          (set-enable-local-variables t)  ; => t
+          (major-mode-auto-detect)
+          (major-mode-get)  ; => "lisp"
+          (set-enable-local-variables (json-read-from-string "false"))  ; => nil
+          (enable-local-variables-p)  ; => nil
+          (set-enable-local-variables 1)  ; => error "set-enable-local-variables requires a boolean argument"
+          (set-enable-local-variables)  ; => error "set-enable-local-variables requires exactly 1 argument"
+          (set-enable-local-variables nil 1)  ; => error "set-enable-local-variables requires exactly 1 argument"
+
+ -- Function: major-mode-magic mode regexp
+     Add a fallback magic rule for the major mode MODE: REGEXP, and give
+     MODE.  A rule that is there already, with the same regular
+     expression and the same mode, is not added again.  The mode is not
+     checked: a rule can name a mode before it is registered, and a mode
+     that is not registered is never chosen.
+
+     ‘major-mode-auto-detect’ tries the magic rules when the file name
+     matches no rule and the first line is no shebang: the rules of
+     ‘magic-mode-add’ first, then these.  The first rule whose regular
+     expression finds a match in the first 512 code units of the text
+     chooses the mode.  A regular expression that is not valid is passed
+     over.  The rules are read with ‘magic-mode-rules’.
+
+     A count of arguments other than two is the error ‘major-mode-magic
+     requires exactly 2 arguments’.  The mode and the regular expression
+     must be strings: ‘major-mode-magic requires a string for argument
+     at position 1’ and ‘major-mode-magic requires a string for argument
+     at position 2’.
+          (major-mode-magic "text" "^MINE ")  ; => "text"
+          (let ((mode "text") (regexp "^MY ")) (major-mode-magic mode regexp))  ; => "text"
+          (length (magic-mode-rules))  ; => 5
+          (magic-mode-rules)  ; => (("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml") ("^MINE " "text") ("^MY " "text"))
+          (major-mode-magic "text" "^MY ")
+          (length (magic-mode-rules))  ; => 5
+          (major-mode-magic)  ; => error "major-mode-magic requires exactly 2 arguments"
+          (major-mode-magic "text")  ; => error "major-mode-magic requires exactly 2 arguments"
+          (major-mode-magic "text" "^MY " 1)  ; => error "major-mode-magic requires exactly 2 arguments"
+          (major-mode-magic 5 "^MY ")  ; => error "major-mode-magic requires a string for argument at position 1"
+          (major-mode-magic "text" 5)  ; => error "major-mode-magic requires a string for argument at position 2"
+
+ -- Function: magic-mode-add regexp mode
+     Add a user magic rule: REGEXP for the major mode MODE, and give
+     MODE.  A rule that is there already, with the same regular
+     expression and the same mode, is not added again.  The mode is not
+     checked: a rule can name a mode before it is registered, and a mode
+     that is not registered is never chosen.
+
+     ‘major-mode-auto-detect’ tries the magic rules when the file name
+     matches no rule and the first line is no shebang: these rules
+     first, then the fallback rules of ‘major-mode-magic’.  The first
+     rule whose regular expression finds a match in the first 512 code
+     units of the text chooses the mode.  A regular expression that is
+     not valid is passed over.  The rules are read with
+     ‘magic-mode-rules’; the mode a detection leaves is read with
+     ‘major-mode-get’.
+
+     A count of arguments other than two is the error ‘magic-mode-add
+     requires exactly 2 arguments’.  The regular expression and the mode
+     must be strings: ‘magic-mode-add requires a string for argument at
+     position 1’ and ‘magic-mode-add requires a string for argument at
+     position 2’.
+          (magic-mode-add "^MINE " "text")  ; => "text"
+          (let ((regexp "^MY ") (mode "text")) (magic-mode-add regexp mode))  ; => "text"
+          (magic-mode-rules)  ; => (("^MINE " "text") ("^MY " "text") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
+          (magic-mode-add "^MY " "text")
+          (length (magic-mode-rules))  ; => 5
+          ;; the buffer begins with the text of the second rule, and has no file name:
+          (buffer-insert "MY first line")
+          (major-mode-auto-detect)
+          (major-mode-get)  ; => "text"
+          (magic-mode-add)  ; => error "magic-mode-add requires exactly 2 arguments"
+          (magic-mode-add "^MY ")  ; => error "magic-mode-add requires exactly 2 arguments"
+          (magic-mode-add "^MY " "text" 1)  ; => error "magic-mode-add requires exactly 2 arguments"
+          (magic-mode-add 5 "text")  ; => error "magic-mode-add requires a string for argument at position 1"
+          (magic-mode-add "^MY " 5)  ; => error "magic-mode-add requires a string for argument at position 2"
+
+ -- Function: magic-mode-rules
+     Give every magic rule as a list of two strings, the regular
+     expression and the mode it chooses: the rules of ‘magic-mode-add’
+     first, in the order they were added, then those of
+     ‘major-mode-magic’.  A rule whose mode is not registered is in the
+     list as any other.  In an editor that has just started the list
+     holds three rules, those of the modes ‘html’ and ‘xml’ of the core.
+
+     An argument is the error ‘magic-mode-rules requires exactly 0
+     arguments’.
+          (magic-mode-rules)  ; => (("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
+          (magic-mode-add "^MY " "my-mode")
+          (magic-mode-rules)  ; => (("^MY " "my-mode") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
+          (major-mode-magic "text" "^MINE ")
+          (magic-mode-rules)  ; => (("^MY " "my-mode") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml") ("^MINE " "text"))
+          (magic-mode-rules 1)  ; => error "magic-mode-rules requires exactly 0 arguments"
+
  -- Function: major-mode-hook-add name callback
      Add CALLBACK to major mode NAME's hook.
 
@@ -3877,6 +4832,62 @@ and ‘nil’, zero, or a negative number disables.
  -- Function: minor-mode-set-keymap name keymap
      Associate an existing T-Lisp keymap value with a minor mode.
 
+ -- Function: minor-mode-keymap name
+     Give the name of the keymap of the minor mode NAME: the name
+     ‘minor-mode-set-keymap’ gave it.  The empty string when the mode
+     has no keymap, and when no minor mode has that name.  The name is
+     kept as it was written: nothing here says that a keymap of that
+     name exists.  The T-Lisp of the core builds the levels of the
+     keymaps from these names and leaves out a mode whose name is that
+     of no keymap.  A minor mode that is registered again has no keymap.
+
+     A count of arguments other than one is the error ‘minor-mode-keymap
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘minor-mode-keymap requires a string for argument at position
+     1’.
+          (minor-mode-keymap "my-minor")  ; => ""
+          (let ((name "my-minor")) (minor-mode-keymap name))  ; => ""
+          (minor-mode-register "my-minor" "Mine")
+          (minor-mode-keymap "my-minor")  ; => ""
+          (minor-mode-set-keymap "my-minor" "my-minor-map")
+          (minor-mode-keymap "my-minor")  ; => "my-minor-map"
+          (minor-mode-register "my-minor" "Mine")
+          (minor-mode-keymap "my-minor")  ; => ""
+          (minor-mode-keymap)  ; => error "minor-mode-keymap requires exactly 1 argument"
+          (minor-mode-keymap "my-minor" "x")  ; => error "minor-mode-keymap requires exactly 1 argument"
+          (minor-mode-keymap 5)  ; => error "minor-mode-keymap requires a string for argument at position 1"
+
+ -- Function: minor-mode-set-lighter name lighter
+     Set the lighter of the minor mode NAME to LIGHTER, and give
+     LIGHTER.  The lighter of one mode is read with
+     ‘minor-mode-lighter’; the lighters of the modes that are on in the
+     current buffer are read with ‘minor-mode-list-lighters’, which
+     leaves out an empty lighter, and the editor puts the same lighters
+     in the state it hands to what draws the screen.  A minor mode that
+     is registered again (‘minor-mode-register’, ‘define-minor-mode’)
+     has the lighter of its registration again.
+
+     A count of arguments other than two is the error
+     ‘minor-mode-set-lighter requires exactly 2 arguments’.  The name
+     and the lighter must be strings: ‘minor-mode-set-lighter requires a
+     string for argument at position 1’ and ‘minor-mode-set-lighter
+     requires a string for argument at position 2’.  A name of no
+     registered minor mode gives ‘minor-mode-set-lighter: no minor mode
+     named 'NAME'’, where NAME is the name given.
+          (minor-mode-set-lighter "line-numbers" "Line")  ; => "Line"
+          (let ((name "line-numbers") (lighter "Num")) (minor-mode-set-lighter name lighter))  ; => "Num"
+          ;; a minor mode of the reader's own; its lighter is its name:
+          (minor-mode-register "my-minor" "Mine")
+          (minor-mode-lighter "my-minor")  ; => "my-minor"
+          (minor-mode-set-lighter "my-minor" " Mine")  ; => " Mine"
+          (minor-mode-lighter "my-minor")  ; => " Mine"
+          (minor-mode-register "my-minor" "Mine")
+          (minor-mode-lighter "my-minor")  ; => "my-minor"
+          (minor-mode-set-lighter "no-such-mode" "X")  ; => error "minor-mode-set-lighter: no minor mode named 'no-such-mode'"
+          (minor-mode-set-lighter)  ; => error "minor-mode-set-lighter requires exactly 2 arguments"
+          (minor-mode-set-lighter "my-minor" "X" 1)  ; => error "minor-mode-set-lighter requires exactly 2 arguments"
+          (minor-mode-set-lighter 5 "X")  ; => error "minor-mode-set-lighter requires a string for argument at position 1"
+          (minor-mode-set-lighter "my-minor" 5)  ; => error "minor-mode-set-lighter requires a string for argument at position 2"
  -- Function: minor-mode-toggle name
      Toggle NAME for the current buffer.
 
@@ -4750,7 +5761,7 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      the new value.
 
 
-File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Testing Framework,  Prev: Editor API --- Terminal & Viewport,  Up: Top
+File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
 
 47 Editor API -- Browse URL
 ***************************
@@ -4768,9 +5779,282 @@ File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Testing Framework,  P
      ‘(ok nil error details)’.
 
 
-File: tlisp.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Browse URL,  Up: Top
+File: tlisp.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
 
-48 Testing Framework
+48 Editor API -- Confirmations
+******************************
+
+A confirmation is a request that waits for a decision.  A program that
+runs outside the editor makes one over the socket of the daemon, with
+the method ‘confirmation/mediate’: it gives a source, a token, a kind
+and a detail, and waits for the answer.  The names of this chapter read
+the requests that wait and settle them.
+
+   One service of the confirmations serves the whole process: the daemon
+and the T-Lisp that runs in it share it.  It keeps a handler by source,
+the tokens it made, the requests that wait and a record of each request
+that ended.
+
+   A token is a string of 48 hexadecimal characters, made by
+‘confirmation-token-mint’ for a source and a scope.  A source and a
+scope have one token for as long as the editor runs.  A request comes
+with the token of its source.
+
+   A request is refused at once, with the decision ‘reject’ and no call
+of a handler, in four cases: the token is not one the service made, the
+token is taken by a request that waits, the token was made for another
+source, or no handler is registered for the source.  A request that is
+not refused waits under a number.  The numbers count every request the
+service is given, refused or not: 1 for the first, 2 for the second, and
+so on.  The handler of the source is then called.  A request ends in
+three ways: ‘confirmation-resolve’ answers its decision,
+‘confirmation-cancel’ answers ‘reject’, or the time of the request runs
+out.  The time is 60 seconds after the request came, unless the request
+gives a number of milliseconds; then ‘reject’ is answered.  In each of
+the three the token is free for a request again.
+
+   A decision is ‘allow’, ‘reject’ or ‘always’.  The policy of the
+service is ‘interactive-only’, as when the editor starts, or
+‘permissive’ (‘confirmation-set-resolve-policy’).  Under
+‘interactive-only’ a headless resolver settles nothing:
+‘confirmation-resolve’ gives the Boolean false and the request waits on.
+The kind of the resolver is ‘interactive’, ‘headless’ or ‘unknown’
+(‘confirmation-resolver-kind’).
+
+   The names of this chapter are primitives of the editor: the editor
+binds them, and no standalone does.  Each reads exactly the arguments of
+its line and is an error for any other count.  The numbers of the
+requests that wait are read with ‘confirmation-pending’.
+
+   The examples of this chapter are typed in an editor whose service
+holds nothing yet: no handler, no token, no request that waits; the kind
+of the resolver is ‘unknown’ and the policy is ‘interactive-only’.  The
+service is one for the process, so what an example changes stays: an
+example that changes the policy puts it back, and a handler that an
+example registers is never removed.  A comment of the examples that says
+that a request of a source waits, or that a token is bound to a name,
+stands for what the reader has in their own editor: a request made with
+the token of a turn of fikra that runs, and that token.  A request that
+waits needs a handler for its source, so the examples register one
+first.
+
+ -- Function: confirmation-token-mint source scope
+     Make a token for the source SOURCE and the scope SCOPE, both
+     strings, and give it: a string of 48 hexadecimal characters, made
+     of 24 random bytes.
+
+     Give nil, and make no token, when the scope is not live.  The
+     service asks the module ‘fikra/approvals’ whether it is, and loads
+     that module when the editor has not loaded it.  A scope is written
+     ‘THREAD/TURN’: it is live when THREAD is the thread of fikra that
+     is current, TURN is the count of its turns and the thread is
+     running.  The question is asked without the quotes of the scope.
+     In a fresh editor no scope is live: no thread of fikra is current.
+
+     Give nil also when the source and the scope have a token already:
+     the first making for a pair wins, for as long as the editor runs.
+
+     A count of arguments other than two is the error
+     ‘confirmation-token-mint requires exactly 2 arguments’; an argument
+     that is not a string gives ‘confirmation-token-mint requires a
+     string for argument at position N’, where N is 1 or 2.
+          (let ((source "my-source") (scope "main/1")) (confirmation-token-mint source scope))  ; => nil
+          (confirmation-token-mint)  ; => error "confirmation-token-mint requires exactly 2 arguments"
+          (confirmation-token-mint "my-source" "main/1" 1)  ; => error "confirmation-token-mint requires exactly 2 arguments"
+          (confirmation-token-mint 5 "main/1")  ; => error "confirmation-token-mint requires a string for argument at position 1"
+          (confirmation-token-mint "my-source" 5)  ; => error "confirmation-token-mint requires a string for argument at position 2"
+
+ -- Function: confirmation-handler-register source handler
+     Register the function named HANDLER as the handler of the source
+     SOURCE, and give nil.  Both are strings.  A source has one handler:
+     a registration replaces the one the source had, and no name removes
+     a handler.
+
+     The function is looked up when a request of the source waits, not
+     here: a name that is bound to nothing is registered without an
+     error.  The service then evaluates ‘(my-handler 1 "the detail" "the
+     kind" "the scope")’: the number of the request, then its detail,
+     its kind and the scope of its token, as strings.  The name stands
+     in that form as it was registered.  The detail and the kind are
+     written as JSON writes them and are decoded by the reader of
+     T-Lisp: a tab, a quote and a newline arrive as they are; a
+     backslash before another character is dropped and the character
+     stays, and ‘\b’ and ‘\f’ do not arrive.  The value of the handler
+     is not used.  The form runs under the evaluator that does not wait:
+     ‘async-let’ is not defined there.  An error of the handler does not
+     end the request: the request waits on, and the message of the error
+     is written in ‘*Messages*’.
+
+     A count of arguments other than two is the error
+     ‘confirmation-handler-register requires exactly 2 arguments’; an
+     argument that is not a string gives ‘confirmation-handler-register
+     requires a string for argument at position N’, where N is 1 or 2.
+          (let ((source "my-source") (handler "my-handler")) (confirmation-handler-register source handler))  ; => nil
+          ;; my-handler is bound to a function that keeps what it is given:
+          (defvar my-calls (list))
+          (defvar my-handler (lambda (id detail kind scope) (setq my-calls (cons (list id detail kind scope) my-calls))))
+          ;; a request of the source "my-source" waits, scope "main/1", kind "write-file", detail "write to x.txt":
+          my-calls  ; => ((1 "write to x.txt" "write-file" "main/1"))
+          ;; the request is cancelled:
+          (confirmation-cancel 1)
+          (confirmation-handler-register)  ; => error "confirmation-handler-register requires exactly 2 arguments"
+          (confirmation-handler-register "my-source")  ; => error "confirmation-handler-register requires exactly 2 arguments"
+          (confirmation-handler-register "my-source" "my-handler" 1)  ; => error "confirmation-handler-register requires exactly 2 arguments"
+          (confirmation-handler-register 5 "my-handler")  ; => error "confirmation-handler-register requires a string for argument at position 1"
+          (confirmation-handler-register "my-source" 5)  ; => error "confirmation-handler-register requires a string for argument at position 2"
+
+ -- Function: confirmation-pending
+     Give the list of the numbers of the requests that wait, in the
+     order in which they came; the empty list when none waits.  A
+     request that was answered, cancelled or ran out of time is not in
+     the list.
+
+     Any argument is the error ‘confirmation-pending requires exactly 0
+     arguments’.
+          (confirmation-pending)  ; => ()
+          ;; a handler is registered for the source "my-source", a function that does nothing:
+          (defvar my-handler (lambda (id detail kind scope) nil))
+          (confirmation-handler-register "my-source" "my-handler")
+          ;; a request of the source "my-source" waits, scope "main/1", kind "write-file", detail "write to x.txt":
+          (confirmation-pending)  ; => (1)
+          ;; a request of the source "my-source" waits, scope "main/2", kind "write-file", detail "write to x.txt":
+          (confirmation-pending)  ; => (1 2)
+          (length (confirmation-pending))  ; => 2
+          (confirmation-pending 1)  ; => error "confirmation-pending requires exactly 0 arguments"
+          ;; the two requests wait until they are answered or cancelled, or their time runs out
+
+ -- Function: confirmation-resolve id decision
+     Answer the request number ID with the decision DECISION, and give
+     ‘t’ when this call ended the request.  ID is a number and DECISION
+     one of ‘allow’, ‘reject’ and ‘always’.  The request is answered
+     with the decision and the scope of its token.
+
+     Give the Boolean false, which prints as nil, in three cases: no
+     request has that number; the request ended already (its record
+     keeps the new attempt, and nothing changes); and, under the policy
+     ‘interactive-only’, the resolver is headless: the request waits on.
+
+     An ID that is not a number is the error ‘confirmation-resolve: id
+     must be a number’.  A decision that is not one of the three is the
+     error ‘confirmation-resolve: decision must be one of allow, reject,
+     always’.  A count of arguments other than two is the error
+     ‘confirmation-resolve requires exactly 2 arguments’; a decision
+     that is not a string gives ‘confirmation-resolve requires a string
+     for argument at position 2’.
+          (let ((id 1) (decision "allow")) (confirmation-resolve id decision))  ; => nil
+          ;; a handler is registered for the source "my-source", a function that does nothing:
+          (defvar my-handler (lambda (id detail kind scope) nil))
+          (confirmation-handler-register "my-source" "my-handler")
+          ;; a request of the source "my-source" waits, scope "main/1", kind "write-file", detail "write to x.txt":
+          (let ((id 1) (decision "allow")) (confirmation-resolve id decision))  ; => t
+          (confirmation-resolve 1 "allow")  ; => nil
+          (confirmation-pending)  ; => ()
+          (json-encode (confirmation-resolve 1 "allow"))  ; => "false"
+          (confirmation-resolve 1 "maybe")  ; => error "confirmation-resolve: decision must be one of allow, reject, always"
+          (confirmation-resolve "1" "allow")  ; => error "confirmation-resolve: id must be a number"
+          (confirmation-resolve 1)  ; => error "confirmation-resolve requires exactly 2 arguments"
+          (confirmation-resolve 1 "allow" 1)  ; => error "confirmation-resolve requires exactly 2 arguments"
+          (confirmation-resolve 1 5)  ; => error "confirmation-resolve requires a string for argument at position 2"
+
+ -- Function: confirmation-cancel id
+     Answer the request number ID, a number, with ‘reject’, and give ‘t’
+     when this call ended a request that waited.  The request is
+     answered with ‘reject’ and the scope of its token.  Give the
+     Boolean false, which prints as nil, when no request of that number
+     waited: none was given the number, or it ended already.  The policy
+     and the kind of the resolver are not read: a headless caller
+     cancels a request under the policy ‘interactive-only’.
+
+     An ID that is not a number is the error ‘confirmation-cancel: id
+     must be a number’.  A count of arguments other than one is the
+     error ‘confirmation-cancel requires exactly 1 argument’.
+          (let ((id 1)) (confirmation-cancel id))  ; => nil
+          ;; a handler is registered for the source "my-source", a function that does nothing:
+          (defvar my-handler (lambda (id detail kind scope) nil))
+          (confirmation-handler-register "my-source" "my-handler")
+          ;; a request of the source "my-source" waits, scope "main/1", kind "write-file", detail "write to x.txt":
+          ;; a request of the source "my-source" waits, scope "main/2", kind "write-file", detail "write to x.txt":
+          (confirmation-pending)  ; => (1 2)
+          (confirmation-cancel 1)  ; => t
+          (confirmation-cancel 1)  ; => nil
+          (confirmation-pending)  ; => (2)
+          (confirmation-cancel 2)  ; => t
+          (confirmation-pending)  ; => ()
+          (json-encode (confirmation-cancel 1))  ; => "false"
+          (confirmation-cancel "1")  ; => error "confirmation-cancel: id must be a number"
+          (confirmation-cancel)  ; => error "confirmation-cancel requires exactly 1 argument"
+          (confirmation-cancel 1 2)  ; => error "confirmation-cancel requires exactly 1 argument"
+
+ -- Function: confirmation-token-revoke token
+     Remove the token TOKEN, a string, from the service, and give ‘t’
+     when the service had it.  Give the Boolean false, which prints as
+     nil, when the service had no such token: one removed already, or
+     never made.
+
+     A request that comes with a removed token is refused at once.
+     Removing a token does not end a request that waits with it.  The
+     scope of a removed token gets no token again:
+     ‘confirmation-token-mint’ gives nil for that source and that scope.
+
+     A count of arguments other than one is the error
+     ‘confirmation-token-revoke requires exactly 1 argument’; an
+     argument that is not a string gives ‘confirmation-token-revoke
+     requires a string for argument at position 1’.
+          (let ((token "no-such-token")) (confirmation-token-revoke token))  ; => nil
+          ;; a token of the source "my-source", scope "main/1", is bound to my-token:
+          (confirmation-token-revoke my-token)  ; => t
+          (confirmation-token-revoke my-token)  ; => nil
+          (json-encode (confirmation-token-revoke my-token))  ; => "false"
+          (confirmation-token-revoke)  ; => error "confirmation-token-revoke requires exactly 1 argument"
+          (confirmation-token-revoke "no-such-token" "other")  ; => error "confirmation-token-revoke requires exactly 1 argument"
+          (confirmation-token-revoke 5)  ; => error "confirmation-token-revoke requires a string for argument at position 1"
+
+ -- Function: confirmation-resolver-kind
+     Give the kind of the resolver as a string.  In an editor that is
+     not a daemon it is ‘"unknown"’.
+
+     A daemon writes the kind before it handles each request that
+     reaches its socket.  A keypress whose frame is one the daemon has
+     makes ‘"interactive"’; a keypress without such a frame, and every
+     request ‘eval’, make ‘"headless"’; every other request leaves the
+     kind as it was.  So a form run by a key binding gives the kind of
+     its frame, and a form run by an eval request always gives
+     ‘"headless"’.  No name of T-Lisp writes the kind.
+
+     Any argument is the error ‘confirmation-resolver-kind requires
+     exactly 0 arguments’.
+          (confirmation-resolver-kind)  ; => "unknown"
+          (confirmation-resolver-kind "x")  ; => error "confirmation-resolver-kind requires exactly 0 arguments"
+
+ -- Function: confirmation-set-resolve-policy policy
+     Set the policy of the service to POLICY, a string, and give it.
+     POLICY is ‘permissive’ or ‘interactive-only’.  The policy is
+     ‘interactive-only’ when the editor starts.  Under it
+     ‘confirmation-resolve’ refuses a headless resolver; under
+     ‘permissive’ it refuses none.
+
+     The call is refused when the resolver is headless: give nil and
+     leave the policy as it is, whichever policy is asked for.
+
+     A POLICY that is neither of the two is the error
+     ‘confirmation-set-resolve-policy: policy must be permissive or
+     interactive-only’.  A count of arguments other than one is the
+     error ‘confirmation-set-resolve-policy requires exactly 1
+     argument’; an argument that is not a string gives
+     ‘confirmation-set-resolve-policy requires a string for argument at
+     position 1’.
+          (let ((policy "permissive")) (confirmation-set-resolve-policy policy))  ; => "permissive"
+          ;; the policy is put back:
+          (confirmation-set-resolve-policy "interactive-only")  ; => "interactive-only"
+          (confirmation-set-resolve-policy "other")  ; => error "confirmation-set-resolve-policy: policy must be permissive or interactive-only"
+          (confirmation-set-resolve-policy)  ; => error "confirmation-set-resolve-policy requires exactly 1 argument"
+          (confirmation-set-resolve-policy 5)  ; => error "confirmation-set-resolve-policy requires a string for argument at position 1"
+          (confirmation-set-resolve-policy "permissive" 1)  ; => error "confirmation-set-resolve-policy requires exactly 1 argument"
+
+
+File: tlisp.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
+
+49 Testing Framework
 ********************
 
 T-Lisp includes a built-in testing framework for writing and running
@@ -4811,6 +6095,8 @@ Index
  [index ]
 * Menu:
 
+* approval:                              Editor API --- Confirmations.
+                                                             (line    6)
 * apropos:                               Standalone Runtime. (line  172)
 * arrays:                                Editor API --- Strings and Arrays.
                                                              (line    6)
@@ -4842,6 +6128,8 @@ Index
 * code navigation:                       Editor API --- LSP. (line    6)
 * comments:                              Lexical Structure.  (line    6)
 * completion:                            Standard Library.   (line 1074)
+* confirmations:                         Editor API --- Confirmations.
+                                                             (line    6)
 * copy-list:                             Standard Library.   (line  223)
 * count:                                 Standard Library.   (line  223)
 * count prefix:                          Editor API --- Count Prefix.
@@ -5015,55 +6303,56 @@ Index
 
 Tag Table:
 Node: Top497
-Node: Introduction4174
-Node: Lexical Structure4902
-Node: Data Types5940
-Node: Evaluation6667
-Node: Special Forms7256
-Node: Quasiquote System10454
-Node: Standard Library11110
-Node: Macro System76836
-Node: Tail Call Optimization77619
-Node: Standalone Runtime78301
-Node: Module System95786
-Node: Editor API --- Buffer97240
-Node: Editor API --- Cursor100430
-Node: Editor API --- Text Editing102520
-Node: Editor API --- Strings and Arrays104161
-Node: Editor API --- Search110657
-Node: Editor API --- Regular Expressions112414
-Node: Editor API --- Visual123827
-Node: Editor API --- Text Objects125022
-Node: Editor API --- Kill Ring126262
-Node: Editor API --- Undo/Redo127119
-Node: Editor API --- Modes127715
-Node: Editor API --- Files128904
-Node: Editor API --- JSON143267
-Node: Editor API --- Processes148364
-Node: Editor API --- Folds170575
-Node: Editor API --- Key Bindings178028
-Node: Editor API --- Modules178394
-Node: Editor API --- Hooks179405
-Node: Editor API --- Loading180195
-Node: Editor API --- Syntax181110
-Node: Editor API --- Major Modes182049
-Node: Editor API --- Minor Modes183505
-Node: Editor API --- Plugins185728
-Node: Editor API --- Windows186697
-Node: Editor API --- Registers187492
-Node: Editor API --- LSP188291
-Node: Editor API --- Navigation190285
-Node: Editor API --- Count Prefix192511
-Node: Editor API --- Dired192964
-Node: Editor API --- Replace193683
-Node: Editor API --- Indent194503
-Node: Editor API --- Miscellaneous195128
-Node: Editor API --- AST215295
-Node: Editor API --- Clipboard218167
-Node: Editor API --- Terminal & Viewport218904
-Node: Editor API --- Browse URL219789
-Node: Testing Framework220573
-Node: Index221498
+Node: Introduction4289
+Node: Lexical Structure5017
+Node: Data Types6055
+Node: Evaluation6782
+Node: Special Forms7371
+Node: Quasiquote System10569
+Node: Standard Library11225
+Node: Macro System76951
+Node: Tail Call Optimization77734
+Node: Standalone Runtime78416
+Node: Module System95901
+Node: Editor API --- Buffer97355
+Node: Editor API --- Cursor124134
+Node: Editor API --- Text Editing126224
+Node: Editor API --- Strings and Arrays127865
+Node: Editor API --- Search134361
+Node: Editor API --- Regular Expressions136118
+Node: Editor API --- Visual147531
+Node: Editor API --- Text Objects148726
+Node: Editor API --- Kill Ring149966
+Node: Editor API --- Undo/Redo150823
+Node: Editor API --- Modes165491
+Node: Editor API --- Files166680
+Node: Editor API --- JSON183016
+Node: Editor API --- Processes188113
+Node: Editor API --- Folds210324
+Node: Editor API --- Key Bindings217777
+Node: Editor API --- Modules218143
+Node: Editor API --- Hooks219154
+Node: Editor API --- Loading219944
+Node: Editor API --- Syntax220859
+Node: Editor API --- Major Modes221798
+Node: Editor API --- Minor Modes236800
+Node: Editor API --- Plugins242774
+Node: Editor API --- Windows243743
+Node: Editor API --- Registers244538
+Node: Editor API --- LSP245337
+Node: Editor API --- Navigation247331
+Node: Editor API --- Count Prefix249557
+Node: Editor API --- Dired250010
+Node: Editor API --- Replace250729
+Node: Editor API --- Indent251549
+Node: Editor API --- Miscellaneous252174
+Node: Editor API --- AST272341
+Node: Editor API --- Clipboard275213
+Node: Editor API --- Terminal & Viewport275950
+Node: Editor API --- Browse URL276835
+Node: Editor API --- Confirmations277630
+Node: Testing Framework294898
+Node: Index295826
 
 End Tag Table
 
