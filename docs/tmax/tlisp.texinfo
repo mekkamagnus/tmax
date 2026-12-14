@@ -2890,11 +2890,14 @@ read-only buffer.  The identity of the buffer dies with it
 (@code{buffer-id-name} gives @code{nil} for its number), and its undo
 history.
 
-When the buffer shown is removed, the buffer shown becomes the other buffer
-that was used most recently among those whose name has no star at its ends;
-when there is none, @code{*scratch*}, which is made anew and empty when it
-was the buffer removed.  When another buffer is removed, the buffer shown
-and the cursor do not change.  When no buffer is shown, as after
+On every call the buffer shown becomes the buffer that was used most
+recently among those left whose name has no star at its ends; when there is
+none, @code{*scratch*}, which is made anew and empty when it was the buffer
+removed.  So when another buffer is removed and the buffer shown is that
+one, the buffer shown, its cursor and its view do not change; when it is
+not, another buffer is shown, the line and the column of the cursor stay
+where they were, and the view goes to its first line.  When no buffer is
+shown, as after
 @code{buffer-create} under the name of the buffer shown, @code{nil} names
 no buffer: the error is @samp{buffer-kill: current buffer not in buffer
 map}.  The buffer shown is read with
@@ -2921,12 +2924,21 @@ argument at position 1}.
 (buffer-kill "*scratch*")
 (buffer-current)               ; => "*scratch*"
 (buffer-text)                  ; => ""
-;; another buffer is removed, and the buffer shown does not change:
+;; the buffer shown is *scratch*, which is not in the order: another buffer is removed,
+;; and the buffer shown becomes the buffer used most recently among those without a star:
 (buffer-create "two")
+(buffer-create "three")
+(buffer-switch "three")
+(buffer-switch-silent "*scratch*")
 (let ((name "two")) (buffer-kill name))  ; => "two"
-(buffer-current)               ; => "*scratch*"
+(buffer-current)               ; => "three"
+;; the buffer shown is the buffer used most recently: it does not change
+(buffer-create "four")
+(let ((name "four")) (buffer-kill name))  ; => "four"
+(buffer-current)               ; => "three"
 ;; a buffer made under the name of the buffer shown leaves no buffer shown:
-(buffer-create "*scratch*")
+;; a buffer made under the name of the buffer shown leaves no buffer shown:
+(buffer-create "three")
 (buffer-kill nil)              ; => error "buffer-kill: current buffer not in buffer map"
 (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
 (buffer-kill)                  ; => error "buffer-kill requires exactly 1 argument"
@@ -2943,8 +2955,10 @@ other buffer.  @code{previous-buffer} goes to the buffer used less recently
 and, from the most recent, to the last: it reaches the buried buffer at once
 from the buffer used most recently, and last from any other.
 @code{next-buffer} goes to the buffer used more recently and, from the buried
-buffer, to the most recent.  The buffer shown does not change.  The buffer
-shown is read with @code{buffer-current}.
+buffer, to the most recent.  Both go through the buffers whose name has no
+star at its ends only: a buffer with stars is reached by neither, buried or
+not.  The buffer shown does not change.  The buffer shown is read with
+@code{buffer-current}.
 
 A name that is no buffer gives @samp{buffer-bury: buffer "NAME" not found},
 where NAME is the name given.  A call without argument or with more than one
@@ -2968,6 +2982,10 @@ buffer: the error is @samp{buffer-bury: current buffer not in buffer map}.
 (previous-buffer)
 (buffer-current)               ; => "a.txt"
 (buffer-bury nil)              ; => "a.txt"
+;; a buffer with stars is buried: neither command of the cycle reaches it
+(buffer-bury "*Messages*")
+(next-buffer)
+(buffer-current)               ; => "two"
 (buffer-bury "no-such")        ; => error "buffer-bury: buffer \"no-such\" not found"
 (buffer-bury)                  ; => error "buffer-bury requires exactly 1 argument"
 (buffer-bury 5)                ; => error "buffer-bury requires a string for argument at position 1"

@@ -2423,16 +2423,19 @@ shows it.
      (‘buffer-id-name’ gives ‘nil’ for its number), and its undo
      history.
 
-     When the buffer shown is removed, the buffer shown becomes the
-     other buffer that was used most recently among those whose name has
-     no star at its ends; when there is none, ‘*scratch*’, which is made
-     anew and empty when it was the buffer removed.  When another buffer
-     is removed, the buffer shown and the cursor do not change.  When no
-     buffer is shown, as after ‘buffer-create’ under the name of the
-     buffer shown, ‘nil’ names no buffer: the error is ‘buffer-kill:
-     current buffer not in buffer map’.  The buffer shown is read with
-     ‘buffer-current’, its text with ‘buffer-text’ and the name of the
-     buffer that has a number with ‘buffer-id-name’.
+     On every call the buffer shown becomes the buffer that was used
+     most recently among those left whose name has no star at its ends;
+     when there is none, ‘*scratch*’, which is made anew and empty when
+     it was the buffer removed.  So when another buffer is removed and
+     the buffer shown is that one, the buffer shown, its cursor and its
+     view do not change; when it is not, another buffer is shown, the
+     line and the column of the cursor stay where they were, and the
+     view goes to its first line.  When no buffer is shown, as after
+     ‘buffer-create’ under the name of the buffer shown, ‘nil’ names no
+     buffer: the error is ‘buffer-kill: current buffer not in buffer
+     map’.  The buffer shown is read with ‘buffer-current’, its text
+     with ‘buffer-text’ and the name of the buffer that has a number
+     with ‘buffer-id-name’.
 
      A name that is no buffer gives ‘buffer-kill: buffer "NAME" not
      found’, where NAME is the name given.  A call without argument or
@@ -2453,12 +2456,21 @@ shows it.
           (buffer-kill "*scratch*")
           (buffer-current)               ; => "*scratch*"
           (buffer-text)                  ; => ""
-          ;; another buffer is removed, and the buffer shown does not change:
+          ;; the buffer shown is *scratch*, which is not in the order: another buffer is removed,
+          ;; and the buffer shown becomes the buffer used most recently among those without a star:
           (buffer-create "two")
+          (buffer-create "three")
+          (buffer-switch "three")
+          (buffer-switch-silent "*scratch*")
           (let ((name "two")) (buffer-kill name))  ; => "two"
-          (buffer-current)               ; => "*scratch*"
+          (buffer-current)               ; => "three"
+          ;; the buffer shown is the buffer used most recently: it does not change
+          (buffer-create "four")
+          (let ((name "four")) (buffer-kill name))  ; => "four"
+          (buffer-current)               ; => "three"
           ;; a buffer made under the name of the buffer shown leaves no buffer shown:
-          (buffer-create "*scratch*")
+          ;; a buffer made under the name of the buffer shown leaves no buffer shown:
+          (buffer-create "three")
           (buffer-kill nil)              ; => error "buffer-kill: current buffer not in buffer map"
           (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
           (buffer-kill)                  ; => error "buffer-kill requires exactly 1 argument"
@@ -2473,8 +2485,10 @@ shows it.
      less recently and, from the most recent, to the last: it reaches
      the buried buffer at once from the buffer used most recently, and
      last from any other.  ‘next-buffer’ goes to the buffer used more
-     recently and, from the buried buffer, to the most recent.  The
-     buffer shown does not change.  The buffer shown is read with
+     recently and, from the buried buffer, to the most recent.  Both go
+     through the buffers whose name has no star at its ends only: a
+     buffer with stars is reached by neither, buried or not.  The buffer
+     shown does not change.  The buffer shown is read with
      ‘buffer-current’.
 
      A name that is no buffer gives ‘buffer-bury: buffer "NAME" not
@@ -2499,6 +2513,10 @@ shows it.
           (previous-buffer)
           (buffer-current)               ; => "a.txt"
           (buffer-bury nil)              ; => "a.txt"
+          ;; a buffer with stars is buried: neither command of the cycle reaches it
+          (buffer-bury "*Messages*")
+          (next-buffer)
+          (buffer-current)               ; => "two"
           (buffer-bury "no-such")        ; => error "buffer-bury: buffer \"no-such\" not found"
           (buffer-bury)                  ; => error "buffer-bury requires exactly 1 argument"
           (buffer-bury 5)                ; => error "buffer-bury requires a string for argument at position 1"
@@ -6346,44 +6364,44 @@ Node: Tail Call Optimization77734
 Node: Standalone Runtime78416
 Node: Module System95901
 Node: Editor API --- Buffer97355
-Node: Editor API --- Cursor125503
-Node: Editor API --- Text Editing127593
-Node: Editor API --- Strings and Arrays129234
-Node: Editor API --- Search135730
-Node: Editor API --- Regular Expressions137487
-Node: Editor API --- Visual148900
-Node: Editor API --- Text Objects150095
-Node: Editor API --- Kill Ring151335
-Node: Editor API --- Undo/Redo152192
-Node: Editor API --- Modes166912
-Node: Editor API --- Files168101
-Node: Editor API --- JSON184437
-Node: Editor API --- Processes189534
-Node: Editor API --- Folds211745
-Node: Editor API --- Key Bindings219198
-Node: Editor API --- Modules219564
-Node: Editor API --- Hooks220575
-Node: Editor API --- Loading221365
-Node: Editor API --- Syntax222280
-Node: Editor API --- Major Modes223219
-Node: Editor API --- Minor Modes239024
-Node: Editor API --- Plugins244998
-Node: Editor API --- Windows245967
-Node: Editor API --- Registers246762
-Node: Editor API --- LSP247561
-Node: Editor API --- Navigation249555
-Node: Editor API --- Count Prefix251781
-Node: Editor API --- Dired252234
-Node: Editor API --- Replace252953
-Node: Editor API --- Indent253773
-Node: Editor API --- Miscellaneous254398
-Node: Editor API --- AST274565
-Node: Editor API --- Clipboard277437
-Node: Editor API --- Terminal & Viewport278174
-Node: Editor API --- Browse URL279059
-Node: Editor API --- Confirmations279854
-Node: Testing Framework297122
-Node: Index298050
+Node: Editor API --- Cursor126561
+Node: Editor API --- Text Editing128651
+Node: Editor API --- Strings and Arrays130292
+Node: Editor API --- Search136788
+Node: Editor API --- Regular Expressions138545
+Node: Editor API --- Visual149958
+Node: Editor API --- Text Objects151153
+Node: Editor API --- Kill Ring152393
+Node: Editor API --- Undo/Redo153250
+Node: Editor API --- Modes167970
+Node: Editor API --- Files169159
+Node: Editor API --- JSON185495
+Node: Editor API --- Processes190592
+Node: Editor API --- Folds212803
+Node: Editor API --- Key Bindings220256
+Node: Editor API --- Modules220622
+Node: Editor API --- Hooks221633
+Node: Editor API --- Loading222423
+Node: Editor API --- Syntax223338
+Node: Editor API --- Major Modes224277
+Node: Editor API --- Minor Modes240082
+Node: Editor API --- Plugins246056
+Node: Editor API --- Windows247025
+Node: Editor API --- Registers247820
+Node: Editor API --- LSP248619
+Node: Editor API --- Navigation250613
+Node: Editor API --- Count Prefix252839
+Node: Editor API --- Dired253292
+Node: Editor API --- Replace254011
+Node: Editor API --- Indent254831
+Node: Editor API --- Miscellaneous255456
+Node: Editor API --- AST275623
+Node: Editor API --- Clipboard278495
+Node: Editor API --- Terminal & Viewport279232
+Node: Editor API --- Browse URL280117
+Node: Editor API --- Confirmations280912
+Node: Testing Framework298180
+Node: Index299108
 
 End Tag Table
 
