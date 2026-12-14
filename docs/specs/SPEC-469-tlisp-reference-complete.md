@@ -503,7 +503,13 @@ chain of the end follows.  The issue stays open: 135 names of list A remain, in 
   2 failed; the two are `eval-27` and `eval-47`, the two known on main, and the same two as at the landing of
   piece 1).
   The one read of M-20, M-21 and M-22: `GRADE/469/end/prompt-piece-2-33250e7e.txt`, its answer
-  `GRADE/469/end/piece-2-33250e7e.md`.  Main did not move: no rebase.
+  `GRADE/469/end/piece-2-33250e7e.md` (glm-5.4[1m]): **M-20 PASS, M-21 PASS, M-22 PASS; `EVIDENCE: PASS`.**  Its
+  reader named three limits, kept here as it wrote them: the byte comparison of M-20 rested on one sentence of a
+  script that was not in the tree (the script is now `GRADE/469/info-build.sh`, and `info-build-132.log` on
+  `2c9cdad4` prints the exit code of `cmp`: 0); the red on main was made with the test at its first commit
+  (`51878a02`), and no log runs the test of the head against the manual of main (rows 7 and 11, which are
+  structural, fail there: mutation P1 and P2); the removal and the wrong saying are shown on some entries, not on
+  each of the 52.  Main did not move: no rebase.
 
 ### What it is
 
@@ -615,9 +621,9 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 | M-17 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples. What a line starts has ended when the entry is done: a wait that reaches its limit fails the row. | row 9 |
 | M-18 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 10 |
 | M-19 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 9 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/`. | the grader reads the code beside each entry |
-| M-20 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 11; the chain of the end compares the committed file with a build |
-| M-21 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/red-30.log`; the mutation runs under `GRADE/469/` |
-| M-22 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | `GRADE/469/typecheck-*-37.log`, `GRADE/469/green-35.log`, `GRADE/469/per-file/37/`; the chain of the end |
+| M-20 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 11; the chain of the end compares the committed file with a build (`GRADE/469/info-build-130.log`, `info-build-132.log`, by `GRADE/469/info-build.sh`: `cmp` exits 0) |
+| M-21 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/red-30.log` (red on `bf7fc7ba`: 6 pass, 5 fail); the mutations of the fence on the head (`GRADE/469/mutations-p2-66.log`: 79 of 79; `mutations-66.log`: 32 of 32) |
+| M-22 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | `GRADE/469/typecheck-*-66.log` (four, zero errors); `GRADE/469/per-file/66/tlisp-reference-469.test.ts.log` (11 pass); `GRADE/469/tests-66.log` (14 files, 14 pass); the chain of the end: `GRADE/469/full-unit-130.log`, `sweep-131.log`; the one read of the three: `GRADE/469/end/piece-2-33250e7e.md` (`EVIDENCE: PASS`) |
 | M-23 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
 
 M-20, M-21 and M-22 ask for the record of a run: they are named in the prompt of every round and
