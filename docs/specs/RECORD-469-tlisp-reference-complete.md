@@ -506,13 +506,16 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| 3-1 | 1 | M-31 | HIGH | `buffer-bury`: the entry said that `previous-buffer` reaches a buried buffer last; it reaches it at once from the buffer used most recently (`src/tlisp/core/commands/buffers.tlisp:147-164`) | fixed `b98efa10`, to be judged in round 2 |
-| 3-2 | 1 | M-29 | MEDIUM | `set-enable-local-variables` and `magic-mode-add`: their examples insert at the cursor and are true only with the cursor at the origin of the buffer, which the entries did not say | fixed `b98efa10`, to be judged in round 2 |
-| 3-3 | 1 | M-29 | LOW | `buffer-kill`, `buffer-bury`, `buffer-switch-silent`: their examples hold only where `a.txt` is the only buffer without stars, which the entries did not say | fixed `b98efa10`, to be judged in round 2 |
-| 3-4 | 1 | M-29 | LOW | `major-mode-magic`: its counts and its list hold only in an editor that has just started, which the entry did not say | fixed `b98efa10`, to be judged in round 2 |
-| 3-5 | 1 | M-28 | LOW | `set-default-major-mode`: its errors were named in its example alone, and its example left another default | fixed `b98efa10`, to be judged in round 2 |
-| 3-6 | 1 | M-31 | LOW | `undo-begin`: an edit begun without a description and taken by the visit of the insert mode is recorded under `insert`, which the entry did not say | fixed `b98efa10`, to be judged in round 2 |
-| 3-7 | 1 | M-28 | LOW | `buffer-kill`, `buffer-bury`, `buffer-rename`: the error they give when no buffer is shown was not named | fixed `b98efa10`, to be judged in round 2 |
+| 3-1 | 1 | M-31 | HIGH | `buffer-bury`: the entry said that `previous-buffer` reaches a buried buffer last; it reaches it at once from the buffer used most recently (`src/tlisp/core/commands/buffers.tlisp:147-164`) | fixed `b98efa10`, closed round 2 |
+| 3-2 | 1 | M-29 | MEDIUM | `set-enable-local-variables` and `magic-mode-add`: their examples insert at the cursor and are true only with the cursor at the origin of the buffer, which the entries did not say | fixed `b98efa10`, closed round 2 |
+| 3-3 | 1 | M-29 | LOW | `buffer-kill`, `buffer-bury`, `buffer-switch-silent`: their examples hold only where `a.txt` is the only buffer without stars, which the entries did not say | fixed `b98efa10`, closed round 2 |
+| 3-4 | 1 | M-29 | LOW | `major-mode-magic`: its counts and its list hold only in an editor that has just started, which the entry did not say | fixed `b98efa10`, closed round 2 |
+| 3-5 | 1 | M-28 | LOW | `set-default-major-mode`: its errors were named in its example alone, and its example left another default | fixed `b98efa10`, closed round 2 |
+| 3-6 | 1 | M-31 | LOW | `undo-begin`: an edit begun without a description and taken by the visit of the insert mode is recorded under `insert`, which the entry did not say | fixed `b98efa10`, closed round 2 |
+| 3-7 | 1 | M-28 | LOW | `buffer-kill`, `buffer-bury`, `buffer-rename`: the error they give when no buffer is shown was not named | fixed `b98efa10`, closed round 2 (the grader wrote PARTLY and named nothing that stays) |
+| 3-8 | 2 | M-31 | HIGH | `buffer-kill`: the entry said that the buffer shown does not change when another buffer is removed; it changes when it is not the buffer used most recently among those left (`src/editor/editor.ts:4065-4110`) | fixed `2c9ed26c`, to be judged in round 3 |
+| 3-9 | 2 | M-28 | LOW | `buffer-set-fixed-lines`: the grader said nil as the third argument is read as none; measured: it is the error the entry names | no change: the claim does not hold (round 2) |
+| 3-10 | 2 | M-31 | LOW | `buffer-bury`: the two sentences on `previous-buffer` and `next-buffer` held for a buffer without stars only (`src/tlisp/core/commands/buffers.tlisp:35-41`) | fixed `2c9ed26c`, to be judged in round 3 |
 
 ## Piece 3 — the rounds
 
@@ -530,4 +533,15 @@ One line by finding. A finding that is fixed stays here with the round that clos
 - **After the fix:** the whole test file 16 of 16 (`GRADE/469/piece-3/green-22-p3.log`); the four typechecks, zero errors (`GRADE/469/typecheck-*-p3-21.log`); `tlisp.info` rebuilt by makeinfo 7.3 in the commit.
 - **Tokens (bytes / 4):** prompt 4,419; spec 13,546; verdict 1,833; coach 0.
 - **A slip of the prompt, corrected for the rounds after:** its line of the digest of the names named another line of the log (`none`); the digest is `0cee3fed08db364ed5d80e7cc9e3240801263b98752da8d9325a406a5575b3a0` (`GRADE/469/population-140.log`, third line without a `#`).
+
+### Round 2 — 2026-12-15 (02:42 to 02:47); the coach at 02:50
+
+- **Head:** `015b2881`. **Grader:** glm-5.4[1m] (codex answered its probe with its limit). The second round of three at most.
+- **Verdict:** M-24 MET; M-25 MET; M-26 MET; M-27 MET; M-28 MET; M-29 MET; M-30 MET; M-31 NOT MET; M-32 MET (record); M-33 MET (record); M-34 MET (record); M-35 MET. `GRADE: 8/10`. The whole answer: `GRADE/469/round-p3-2/grade.md` (127 lines). Of the seven findings of round 1: six CLOSED and 3-7 PARTLY, with nothing named that stays. Three findings: one HIGH (3-8), two LOW (3-9, 3-10). No defect seen in the generic rows (`OUT OF THIS PIECE`: none).
+- **Coach:** glm-5.4[1m], in one line by finding (`GRADE/469/round-p3-2/COACH.md`, three lines). F-1: the survivor is set on every kill and the view goes to its origin; the coach corrected the reading of the tab on the cursor (`SetCurrentBuffer` keeps the line and the column: they are those of the buffer shown before, `src/editor/functional/update.ts:83-90`; measured in `probe-round-p3-2c.log`, section 5). F-2: the claim does not hold (`buffer-ops.ts:1021-1025`). F-3: both commands cycle in the buffers without stars. Other members of the class: none other found, in the three lines. One reading of the coach was not held by the measure: the way out of a buffer with stars (`probe-round-p3-2c.log`, section 6: `next-buffer` gives the buffer used least recently); nothing of it is written, it is the behaviour of two commands of the core.
+- **Classes:** one: a sentence wider than the code on what a hook of the Editor or a command of the core does with what the name changed (3-8, 3-10). 3-9 is none.
+- **Fix:** measured first (`GRADE/469/piece-3/probe-round-p3-2.log`, `probe-round-p3-2b.log`, `probe-round-p3-2c.log`), then by class, in `2c9ed26c` (`GRADE/469/piece-3/fix-round-p3-2.py`). `buffer-kill`: on every call the buffer shown becomes the buffer used most recently among those left whose name has no star; the example shows the case where it changes and the case where it does not. `buffer-bury`: both commands go through the buffers without stars only; three lines of example. `buffer-set-fixed-lines`: no change.
+- **After the fix:** the whole test file 16 of 16 (`GRADE/469/piece-3/green-30-p3.log`); the four typechecks, zero errors (`GRADE/469/typecheck-*-p3-31.log`); `tlisp.info` rebuilt in the commit.
+- **Tokens (bytes / 4):** prompt 5,037; spec 13,546; verdict 2,644; coach 1,542.
+- **The table above:** the status of the seven findings of round 1 is brought to what round 2 judged.
 
