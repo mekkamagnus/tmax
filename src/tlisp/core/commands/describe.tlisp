@@ -415,7 +415,7 @@ the buffer shows no page of a variable."
         (if (> (length name) 0) name nil))
     nil))
 
-;; RFC-054 (O-12, built as its first option while the point is under Open): on the page of a variable the
+;; RFC-054 (O-12, decided on 2026-12-15): on the page of a variable the
 ;; name of the variable has the face of a mode, on the title of the page and on the line of its value.
 (defun help-set-prose-faces (line text)
   "The faces of a kind on a line LINE of a page that is neither the page of the mode, nor
@@ -1860,7 +1860,7 @@ buffer is gone. The history of this visit is cleared."
 (key-bind "r" "(help-forward)" "normal" "help")
 (key-bind "q" "(help-bury)" "normal" "help")
 ;; HELP2, the user's decision 1: Escape leaves help, as q does.
-;; RFC-054, 3.7 (O-6, built as its first option while the point is under Open): Escape leaves the search of the
+;; RFC-054, 3.7 (O-6, decided on 2026-12-15): Escape leaves the search of the
 ;; help buffer first. On a page whose rows are kept by a word, it shows every row again and the buffer stays;
 ;; on a page that shows every row it leaves the help buffer, as q does.
 (defun help-escape ()

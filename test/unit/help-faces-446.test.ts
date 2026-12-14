@@ -254,7 +254,7 @@ describe("#446 (M4): each element has its face on each kind of page", () => {
     expect(kindsOn(ed, 4)).toEqual([[0, all[4]!.length, "help-text"]]); // the first line of the docstring
   });
 
-  // RFC-054 (O-12, built as its first option while the point is under Open): the page of a variable has the face
+  // RFC-054 (O-12, decided on 2026-12-15): the page of a variable has the face
   // of a mode on the name of its variable, on the title and on the line of its value
   test("O-12 the page of a variable: the name of the variable has the face of a mode, on the title and on the line of its value", async () => {
     const ed = await createStartedEditor("one\ntwo\nthree\n");

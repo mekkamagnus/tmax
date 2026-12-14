@@ -253,7 +253,7 @@ describe("#451: every row again", () => {
     expect([text(ed), mode(ed)]).toEqual([whole, "normal"]);
   });
 
-  // RFC-054, 3.7 (O-6, built as its first option while the point is under Open): "Escape leaves the search and
+  // RFC-054, 3.7 (O-6, decided on 2026-12-15): "Escape leaves the search and
   // shows every row". Before, Escape on a filtered page left the help with the rows still filtered.
   test("O-6 Escape on a filtered page shows every row and stays in the help buffer; a second Escape leaves the help", async () => {
     const { ed, whole, word } = await modePage();
