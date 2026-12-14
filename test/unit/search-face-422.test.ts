@@ -467,9 +467,10 @@ describe("SPEC-422 S-7: the wire", () => {
         expect(matchesOf(long.editor)?.length).toBe(100);
         const rows = 12;
         const onTheWire = JSON.parse(JSON.stringify(editorStateToJson(long.editor.getState(), rows, 80))).searchMatches as Range[];
-        expect(onTheWire.length).toBe(rows);
+        // the rows asked for, and the row of the message of a client since #449 (O-1): one row more
+        expect(onTheWire.length).toBe(rows + 1);
         expect(onTheWire[0]).toEqual(range(40, 0, 4));
-        expect(onTheWire[rows - 1]).toEqual(range(40 + rows - 1, 0, 4));
+        expect(onTheWire[rows]).toEqual(range(40 + rows, 0, 4));
         // the client repaints on a change of the matches alone: the cursor and the mode are the same
         const a: EditorState = { ...stateOf(fixture.editor), searchMatches: [range(0, 1, 6)] };
         const b: EditorState = { ...a, searchMatches: [range(0, 1, 6), range(2, 3, 8)] };

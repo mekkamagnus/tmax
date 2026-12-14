@@ -318,12 +318,13 @@ describe("#301 RemoteEditor.reconnect (live daemon)", () => {
       return row;
     };
     // How many rows the daemon serves THIS frame: height − status line −
-    // minibuffer when it knows the terminal, else the 22-row default.
+    // minibuffer when it knows the terminal, else the 22-row default — and one row more since #449 (O-1):
+    // the row of the message of a client, the last row of its buffer area.
     const servedRows = async (): Promise<number> => {
       const raw = (await rpc.sendRequest("render-state", { frameId: remote.frameId })) as { visibleLines: string[] };
       return raw.visibleLines.length;
     };
-    expect(await servedRows()).toBe(48);
+    expect(await servedRows()).toBe(49);
     expect((await frameRow()).ready).toBe(true);
 
     const anyServer = server as unknown as { clients: Map<string, { socket: Socket }> };
@@ -336,7 +337,7 @@ describe("#301 RemoteEditor.reconnect (live daemon)", () => {
     // The new frame is sized and ready like the one it replaces. It used to
     // be served the 22-row default and to stay not-ready: nothing on the
     // success path repeated the startup lifecycle for the new frame.
-    expect(await servedRows()).toBe(48);
+    expect(await servedRows()).toBe(49);
     const row = await frameRow();
     expect(row.ready).toBe(true);
     expect(row.rawModeReady).toBe(true);
