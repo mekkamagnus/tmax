@@ -315,6 +315,36 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     expect(journal(b).some((e) => e.request === "verify.1")).toBe(false);
     expect(existsSync(reportFile(b, "verify"))).toBe(false);
     const asJson = JSON.parse(status(b, ["--json"]).out);
-    expect(Object.keys(asJson).sort()).toEqual(["base", "current", "docs", "live", "loop", "recipe", "run", "state", "steps", "v", "workspace", "worktree"]);
+    // (RFC-056, 2026-12-14: the status gains `budget`: what the task allowed, what is used, whether an allowance is passed)
+    expect(Object.keys(asJson).sort()).toEqual(["base", "budget", "current", "docs", "live", "loop", "recipe", "run", "state", "steps", "v", "workspace", "worktree"]);
+  }, 60_000);
+  test("a job that runs long and writes nothing is not left in silence: each minute its state is said again — still running, how long, how much written; a state, never a proof of progress", () => {
+    const b = box();
+    // The hook of a test makes the minute short (ADW_LIVE_STILL_MS); the stand-in takes 1.5 s and writes at its end.
+    const r = started(b, GLM, [], { ADW_LIVE_STILL_MS: "300", FAKE_CLAUDE_SLOW_MS: "1500" });
+    expect(r.code).toBe(0);
+    const still = liveLines(r, "research.1").filter((l) => l.includes(": the provider is still running, "));
+    expect(still.length).toBeGreaterThanOrEqual(2); // said again while nothing changes
+    // and bounded: never two nearer than the interval, and none after the end
+    const stillAt = journal(b).filter((e) => e.request === "research.1" && e.event === "still").map((e) => e.at);
+    expect(stillAt.length).toBe(still.length);
+    for (let i = 1; i < stillAt.length; i++) expect(stillAt[i]! - stillAt[i - 1]!).toBeGreaterThanOrEqual(290);
+    for (const line of still) {
+      expect(line).toMatch(new RegExp("^live: `research\.1` \\d\\d:\\d\\d:\\d\\d: the provider is still running, " + DUR + " after its start; it has written 0 bytes so far and no event \\(the provider reports none while it runs\\) — a living pid says nothing of its progress; its deadline is \\d\\d:\\d\\d:\\d\\d \\(in " + DUR + "\\)$"));
+    }
+    // the order of what is said: the start, the states again, the first output, the end
+    expect(journal(b).filter((e) => e.request === "research.1").map((e) => e.event).slice(0, 2)).toEqual(["started", "still"]);
+    expect(journal(b).filter((e) => e.request === "research.1" && e.event === "still").at(-1)).toMatchObject({ providerPid: expect.any(Number), bytes: 0, runningMs: expect.any(Number) });
+    expect(journal(b).filter((e) => e.request === "research.1").map((e) => e.event).at(-1)).toBe("over");
+    noSecret(b, r, "a long job");
+  }, 60_000);
+
+  test("by default nothing is said again inside a minute: a short job says its start and its end only", () => {
+    const b = box();
+    const r = started(b, GLM, [], { FAKE_CLAUDE_SLOW_MS: "2500" }); // ADW_TEST_HOOKS is set by the ids of the run, ADW_LIVE_STILL_MS is not
+    expect(r.code).toBe(0);
+    expect(liveLines(r, "research.1").some((l) => l.includes("is still running"))).toBe(false);
+    expect(journal(b).some((e) => e.event === "still")).toBe(false);
   }, 60_000);
 });
+

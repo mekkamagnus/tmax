@@ -576,6 +576,7 @@ attemptJson a = enc
   , { k: "calls", v: jInt a.calls }
   , { k: "timeMs", v: jInt a.timeMs }
   , { k: "tokens", v: if a.tokens == unknownTokens then jNull else jInt a.tokens }
+  , { k: "reservedTokens", v: if a.reservedTokens == unknownTokens then jNull else jInt a.reservedTokens }
   , { k: "cached", v: if a.cached == unknownTokens then jNull else jInt a.cached }
   , { k: "credits", v: if a.credits == unknownCredits then jNull else jNum a.credits }
   , { k: "costSource", v: jStr a.costSource }

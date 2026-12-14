@@ -21,7 +21,7 @@ import Data.String.Common (joinWith)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (argv, setExitCode)
-import ADW.Host (nowMs, pathExists, putEnv, readText, runLogged, thisPid, writeAtomic)
+import ADW.Host (getEnv, nowMs, pathExists, putEnv, readText, runLogged, sleepMs, thisPid, writeAtomic)
 import ADW.Json (decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 import ADW.Task.Ledger (unknownCredits, unknownTokens)
 import ADW.Task.Run (encodeReceipt) as TaskReceipt
@@ -174,6 +174,13 @@ child c = case uncons c.command of
     error "adw-gate child: no command after `--`"
     setExitCode 2
   Just { head: cmd, tail: args } -> do
+    -- The hook of a test: the wrapper waits before it writes its pid, as a start that is slow does
+    -- (ADW_TEST_HOOKS=1 and ADW_TEST_CHILD_DELAY_MS).
+    hooked <- getEnv "ADW_TEST_HOOKS"
+    delay <- getEnv "ADW_TEST_CHILD_DELAY_MS"
+    case hooked, fromString (fromMaybe "" delay) of
+      Just "1", Just ms | ms > 0 -> void (sleepMs ms)
+      _, _ -> pure unit
     startedAt <- nowMs
     pid <- thisPid
     -- The pid is on disk before the command runs: the controller knows whom it waits for.

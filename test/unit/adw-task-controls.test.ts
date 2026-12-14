@@ -227,7 +227,8 @@ describe("adw task: the controls of exploration on the real dispatch path", () =
     expect(await worker.exited).toBe(6);
     // The task is held, and a reservation of 9000 ms stays charged: not freed as if unused.
     const heldStatus = status(agents, "lost");
-    expect(heldStatus.held.reason).toContain("left no receipt");
+    // (RFC-056, 2026-12-14: the hold says what was seen — the pid of the child that is gone — where it said `left no receipt`)
+    expect(heldStatus.held.reason).toBe(`w1 is reserved and its child (pid ${child}) is gone and wrote no receipt: whether it ran is not known`);
     expect(heldStatus.used).toEqual({ calls: 1, timeMs: 9000, tokens: null });
     const blocked = task(agents, "lost", ["ask", "--request", "w2", ...SEARCH, "--estimate-ms", "1000"], ["sh", OK]);
     expect(blocked.code).toBe(6);

@@ -37,7 +37,7 @@ import Prelude
 import Data.Array (filter, length, range)
 import Data.Bifunctor (lmap)
 import Data.Either (Either(..))
-import Data.Int (round)
+import Data.Int (round, toNumber)
 import Data.Maybe (Maybe(..), isJust)
 import Data.String (drop, length) as Str
 import Data.String.Common (joinWith, trim)
@@ -49,7 +49,7 @@ import ADW.Gate.Run (pollMs)
 import ADW.Task.Live as Live
 import ADW.Host (createExclusive, listDir, nowMs, pathExists, pidAlive, readText, sleepMs, spawnDetached, thisCwd, thisExec, thisPid, thisScript)
 import ADW.Json (compact, decInt, decNum, decObj, decStr, enc, jInt, jNum, jStr, parse)
-import ADW.Task.Decide (Decision(..), Request, decide, normalize, warningsAfter)
+import ADW.Task.Decide (Decision(..), Request, decide, normalize, used, warningsAfter)
 import ADW.Task.Ledger (Line, Task, blank, decodeLine, encodeLine, findAttempt, foldFrom, foldLines, unknownCredits, unknownTokens)
 import ADW.Workspace (Layout(..), allocateAttempt, attemptDir, checkStage, layoutOf, releaseAttemptIn, resolveRun, runDir, stageDir, stagesDir)
 
@@ -438,7 +438,7 @@ reserve ctx request command = do
                       , journal: runDir ctx.agents ctx.workspace ctx.run <> "/live.jsonl"
                       }
                 | otherwise = Nothing
-            out <- waitWith live spawnedAt ctx request.id
+            out <- waitWith live pid spawnedAt ctx request.id
             pure out
               { launches = 1
               , said =
@@ -563,12 +563,14 @@ warnAll ctx warnings = traverse warn warnings
 -- Wait for the receipt of a reserved request and settle from it. A child that
 -- is gone and left no receipt holds the task: the reservation stays open.
 waitAndSettle :: Ctx -> String -> Effect Result
-waitAndSettle ctx request = waitWith Nothing 0.0 ctx request
+waitAndSettle ctx request = waitWith Nothing 0 0.0 ctx request
 
 -- The same, looking at the report of a job while its provider runs (ADW.Task.Live): a
--- look every five polls. SPAWNEDAT is when the child was launched.
-waitWith :: Maybe Live.Target -> Number -> Ctx -> String -> Effect Result
-waitWith live spawnedAt ctx request = loop Live.unseen 0
+-- look at every poll. WRAPPER is the pid of the child wrapper this controller launched (0 when
+-- it is not known: a reservation found open by a later controller). SPAWNEDAT is when the child
+-- was launched.
+waitWith :: Maybe Live.Target -> Int -> Number -> Ctx -> String -> Effect Result
+waitWith live wrapper spawnedAt ctx request = loop Live.unseen 0
   where
   loop seen tries = do
     -- The report of the job is looked at first, at every poll, when there is one to look
@@ -581,19 +583,36 @@ waitWith live spawnedAt ctx request = loop Live.unseen 0
     -- and ends between the two looks is read as ended with a receipt, never as gone
     -- without one.
     started <- pathExists (pidPath ctx request)
+    pidText <-
+      if started then readText (pidPath ctx request)
+      else pure ""
     alive <-
-      if started then do
-        text <- readText (pidPath ctx request)
-        pidAlive (readPid text)
+      if started then pidAlive (readPid pidText)
       else pure true
     there <- pathExists (receiptPath ctx request)
     if there then settle
     else do
+      -- The wrapper is asked about its child only when the child wrote no pid file in the two
+      -- seconds: while the wrapper lives, the child is starting, not lost.
+      wrapperAlive <-
+        if started || tries < 40 || wrapper <= 0 then pure false
+        else pidAlive wrapper
       let
-        -- A child gone without a receipt (after a moment), or one that never started (two seconds).
-        lost = (started && not alive && tries >= 4) || (not started && tries >= 40)
+        -- A child gone without a receipt (after a moment), or one that never started (two seconds —
+        -- unless the wrapper that runs it is still alive: a start that is slow is not a child lost;
+        -- thirty seconds then). The two seconds were a latency taken for a fact: a job was held as
+        -- `unknown-outcome` seconds after its launch on a machine that carried many sessions
+        -- (2026-12-14, once, in a test); the hold says now what was seen, so the next one is read.
+        lost = (started && not alive && tries >= 4) || (not started && tries >= 40 && (not wrapperAlive || tries >= 600))
+        wrapperSaid =
+          if wrapper > 0 then "the wrapper (pid " <> show wrapper <> ")" else "the wrapper (its pid is not known)"
+
+        whatWasSeen =
+          if started then "its child (pid " <> show (readPid pidText) <> ") is gone and wrote no receipt"
+          else if tries >= 600 then "30 s after its launch " <> wrapperSaid <> " wrote no pid file"
+          else wrapperSaid <> " is gone and wrote no pid file"
       if lost then do
-        _ <- hold (request <> " is reserved and its child left no receipt: whether it ran is not known")
+        _ <- hold (request <> " is reserved and " <> whatWasSeen <> ": whether it ran is not known")
         pure { code: 6, launches: 0, kind: "held", said: [ "the reservation of " <> request <> " stays open; reconcile it (task reconcile --request " <> request <> ")" ] }
       else do
         sleepMs pollMs
@@ -608,6 +627,37 @@ waitWith live spawnedAt ctx request = loop Live.unseen 0
       Right receipt -> do
         let
           timeMs = round (receipt.endedAt - receipt.startedAt)
+        -- What this settlement is measured against, read before it is written: the reservation
+        -- of the attempt, and the allowance of tokens of the task. A job of a model can use
+        -- many times what it reserved — the real run ebd9055c/229880c5 reserved 100,000 tokens
+        -- for a build that reported 27,588,752 — and the task learns of it here: it is said
+        -- as it is settled, not left for a hold on the next request (RFC-056, 2026-12-14).
+        beforeE <- readLedger ctx
+        let
+          reserved = case beforeE of
+            Right t | Just a <- findAttempt t request -> a.tokens
+            _ -> unknownTokens
+
+          allowance = case beforeE of
+            Right t -> t.tokens
+            _ -> unknownTokens
+
+          usedBefore = case beforeE of
+            Right t -> (used t).tokens
+            _ -> 0
+
+          -- reported usage above the reservation; the allowance passed once this usage is charged
+          overReservation =
+            if receipt.tokens >= 0 && reserved >= 0 && receipt.tokens > reserved then Just (receipt.tokens - reserved)
+            else Nothing
+
+          passedAllowance =
+            allowance >= 0 && receipt.tokens >= 0 && (usedBefore - (if reserved >= 0 then reserved else 0) + receipt.tokens) > allowance
+
+          overAllowance = usedBefore - (if reserved >= 0 then reserved else 0) + receipt.tokens - allowance
+
+          -- a ratio to one decimal, rounded: 650 for 600 is `1.1`, not `1.0`
+          times n d = show (toNumber (round (toNumber n * 10.0 / toNumber d)) / 10.0)
         rE <- record ctx 16 (\t -> pure (Right (stampSettled ctx t request (blank { seq = t.seqOf + 1, kind = "settled", request = request, exitCode = receipt.exitCode
           , timeMs = timeMs, tokens = receipt.tokens, cached = receipt.cached, credits = receipt.credits, costSource = receipt.costSource
           , model = receipt.model, how = "receipt" }))))
@@ -634,6 +684,14 @@ waitWith live spawnedAt ctx request = loop Live.unseen 0
                         else "its cost is " <> show receipt.credits <> " USD, by " <> costBy receipt.costSource
                             <> " (the cost of the provider: not a credit of another program)")
                     <> "; settled"
+                    <> (case overReservation of
+                        Just by -> "; it passed its reservation of " <> show reserved <> " tokens by " <> show by <> " (" <> times receipt.tokens reserved <> " times it)"
+                        Nothing -> "")
+                    <> ( if passedAllowance then
+                          "; the allowance of tokens of the task is passed by " <> show overAllowance
+                            <> " (" <> times (allowance + overAllowance) allowance <> " times it): nothing more is launched in it until the allowance is extended (task extend)"
+                        else ""
+                      )
                     <> (if receipt.exitCode == 0 then "" else "; what the command printed is in " <> logPath ctx request)
                 ]
             }
