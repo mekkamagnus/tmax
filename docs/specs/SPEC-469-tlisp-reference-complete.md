@@ -616,3 +616,9 @@ head):
   current line": the code gives line 0); `minor-mode-set-keymap` (a keymap value: the code reads the string name
   of a keymap); `major-mode-auto-detect` (six signals are read, not the rules of the file name alone);
   `minor-mode-lighter` (the empty string for a mode that is not registered).
+- Found by the grader of round 3, outside the piece: a comment of `src/editor/editor.ts` (4080-4083) says that a
+  kill uses the most recent special buffer when only those remain; `pickKillSurvivor` returns, or makes, `*scratch*`.
+- After `buffer-create` under the name of the buffer shown the names that read the buffer shown (`buffer-get-line`,
+  `buffer-append`, `buffer-fixed-lines`, `buffer-set-fixed-lines`) still act on the buffer that was shown, which is
+  no longer in the table of the editor; `buffer-kill`, `buffer-bury` and `buffer-rename` give an error there
+  (`GRADE/469/piece-3/probe-round-p3-3.log`, section 3).
