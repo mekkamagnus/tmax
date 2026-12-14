@@ -499,3 +499,35 @@ the bullet of the round, by class; the whole answers of the graders and of the c
   (`51878a02`), and no log runs the test of the head against the manual of main (rows 7 and 11, which are
   structural, fail there: mutation P1 and P2); the removal and the wrong saying are shown on some entries, not on
   each of the 52.  Main did not move: no rebase.
+
+## Findings — piece 3
+
+One line by finding. A finding that is fixed stays here with the round that closed it.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| 3-1 | 1 | M-31 | HIGH | `buffer-bury`: the entry said that `previous-buffer` reaches a buried buffer last; it reaches it at once from the buffer used most recently (`src/tlisp/core/commands/buffers.tlisp:147-164`) | fixed `b98efa10`, to be judged in round 2 |
+| 3-2 | 1 | M-29 | MEDIUM | `set-enable-local-variables` and `magic-mode-add`: their examples insert at the cursor and are true only with the cursor at the origin of the buffer, which the entries did not say | fixed `b98efa10`, to be judged in round 2 |
+| 3-3 | 1 | M-29 | LOW | `buffer-kill`, `buffer-bury`, `buffer-switch-silent`: their examples hold only where `a.txt` is the only buffer without stars, which the entries did not say | fixed `b98efa10`, to be judged in round 2 |
+| 3-4 | 1 | M-29 | LOW | `major-mode-magic`: its counts and its list hold only in an editor that has just started, which the entry did not say | fixed `b98efa10`, to be judged in round 2 |
+| 3-5 | 1 | M-28 | LOW | `set-default-major-mode`: its errors were named in its example alone, and its example left another default | fixed `b98efa10`, to be judged in round 2 |
+| 3-6 | 1 | M-31 | LOW | `undo-begin`: an edit begun without a description and taken by the visit of the insert mode is recorded under `insert`, which the entry did not say | fixed `b98efa10`, to be judged in round 2 |
+| 3-7 | 1 | M-28 | LOW | `buffer-kill`, `buffer-bury`, `buffer-rename`: the error they give when no buffer is shown was not named | fixed `b98efa10`, to be judged in round 2 |
+
+## Piece 3 — the rounds
+
+### Round 1 — 2026-12-15 (02:16 to 02:23)
+
+- **Head:** `04beb7a3`. **Grader:** glm-5.4[1m] (codex answered its probe with its limit: the round ran from its start with the separate headless session). The lighter loop of a documentation piece holds from this round (the word of the user of 2026-12-15, "Lighter loop for docs"): at most three rounds, no coach after round 1, no mutation run before a round, the two generic rows not graded again. A first attempt of this round, begun at 02:11 with the prompt of the full loop, was stopped before its verdict when that word came: its files are `GRADE/469/round-p3-1/stopped-1-*`.
+- **Verdict:** M-24 MET; M-25 MET; M-26 MET; M-27 MET; M-28 MET; M-29 NOT MET; M-30 MET; M-31 NOT MET; M-32 MET (record); M-33 MET (record); M-34 MET (record); M-35 MET. `GRADE: 8/10`. The whole answer: `GRADE/469/round-p3-1/grade.md` (73 lines). No defect seen in the generic rows (`OUT OF THIS PIECE`: none).
+- **Coach:** none (round 1 of the lighter loop).
+- **Classes:** (A) a sentence wider than the code, or false: 3-1, 3-6. (B) an example whose setup the entry does not state: 3-2, 3-3, 3-4, 3-5. (C) an error that can be reached and is not named: 3-7.
+- **Fix:** measured first in a fresh editor (`GRADE/469/piece-3/probe-round-p3-1.log`, `probe-round-p3-1b.log`), then by class, in `b98efa10` (`GRADE/469/piece-3/fix-round-p3-1.py`).
+  - A: `buffer-bury` says what `previous-buffer` and `next-buffer` do (the list of recency is most-recent-first; `previous-buffer` wraps from the first to the last); `undo-begin` says that the edit is recorded under `insert` when the call had no argument.
+  - B: the two examples that insert move the cursor to the origin and say why (measured: a declaration on the first line is read before the rules of the file name; a magic rule is tried only when no rule of the file name matches); the three examples of the cycle of buffers name the buffers they assume (`a.txt` is the only buffer without stars in a fresh editor of the fixture: 7 buffers); `major-mode-magic` says that an editor that has just started holds three rules; `set-default-major-mode` names its errors in its prose and puts the default back.
+  - C: the three names give `NAME: current buffer not in buffer map` when no buffer is shown, as after `buffer-create` under the name of the buffer shown; `buffer-kill` shows it in a checked line.
+- **What the measuring corrected in the verdict:** finding 3-7 named the messages `buffer-kill: no current buffer to kill` and `buffer-rename: no current buffer to rename`: the code gives those only when the editor holds no buffer at all, which was not reached; what it gives on this head, and what the entries name now, is `NAME: current buffer not in buffer map`. Finding 3-2 said that under a file name the rule of the file name wins over the declaration: the declaration is read first (`major-mode-ops.ts`, `resolveFileLocal` before the rules of the file name; measured in `probe-round-p3-1.log`, section 2c).
+- **After the fix:** the whole test file 16 of 16 (`GRADE/469/piece-3/green-22-p3.log`); the four typechecks, zero errors (`GRADE/469/typecheck-*-p3-21.log`); `tlisp.info` rebuilt by makeinfo 7.3 in the commit.
+- **Tokens (bytes / 4):** prompt 4,419; spec 13,546; verdict 1,833; coach 0.
+- **A slip of the prompt, corrected for the rounds after:** its line of the digest of the names named another line of the log (`none`); the digest is `0cee3fed08db364ed5d80e7cc9e3240801263b98752da8d9325a406a5575b3a0` (`GRADE/469/population-140.log`, third line without a `#`).
+
