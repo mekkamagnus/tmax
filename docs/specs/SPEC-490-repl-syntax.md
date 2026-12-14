@@ -76,15 +76,19 @@ before it.
 input. An input of several forms is one entry whose range covers its first form (Q-6), and the
 lines of an entry after that first whole form are declared nowhere, whatever they hold: a second
 form, or a line of comment. A line of an input that begins with the text of the prompt is an
-entry of its own, at its print and after the buffer is made again. A form is read again from its
-own first line, as every declared range is (SPEC-423, 4.1): nothing is primed from the entry
-before.
+entry of its own when a whole form is on it by itself, at its print and after the buffer is made
+again; when it holds no form by itself (a comment, nothing), the reader goes on from it into the
+print that follows: that line is declared in `lisp` and stays plain, the line of an error
+included. The draft has no colour, whole or not: its lines are declared at its print, never while
+it is typed or recalled. A form is read again from its own first line, as every declared range is
+(SPEC-423, 4.1): nothing is primed from the entry before.
 
 ## Criteria
 
 The rows are in `test/unit/repl-colour-490.test.ts` unless another file is named. Shown red on
 `main` `8f5e4e74` before the change (step c; `GRADE/490/red-on-main-5.log`): 26 rows, 22 fail. Two rows came after, each one a mutation
-that lived asked for it (the record, M9): the file has 28. Four
+that lived asked for it (the record, M9). The file has 34 rows by the count of bun (six of them run once
+for each renderer); the rows of a later round are not shown red on `main`: their mutations are. Four
 hold on `main` by nature and take their red from the mutations of the piece: the two guards of C-5
 (what the change must not break) and the two rows of C-2 in the renderers (the absence of a token
 on a line of an output: nothing is coloured on `main`).
@@ -96,8 +100,8 @@ on a line of an output: nothing is coloured on `main`).
 | C-3 | The seven cells of each prompt and the three cells `=> ` of each value have the face `help-link`, and no other cell has it: `buffer-faces` answers exactly those ranges, the prompt of the draft included. The capture and the terminal client draw them blue. | `C-3 …` |
 | C-4 | Every line of the output of an error has the face `error`: the line that begins with `Error: ` and the line `   at …` after it. The face is one line of `FACE_STYLES`, red `#e06c75`; `buffer-set-face` accepts it and an unknown face is still refused. The capture and the terminal client draw those lines red, each cell of the line. | `C-4 …`; the face in `test/unit/faces.test.ts` |
 | C-5 | The colour changes no text and no row of ADR-0334: `buffer-text`, `buffer-line`, `buffer-fixed-lines`, the prefix of the prompt, the modified flag and the undo history are the same with the ranges and without. | `C-5 …`; the rows of `tlisp-repl-393.test.ts`, `fixed-lines-393.test.ts` and of the REPL in `reload-module-406.test.ts` pass unchanged |
-| C-6 | The function moves nothing: after it the cursor is where it was, the editor mode is the same, and an unfinished draft at the prompt is as it was, declared nowhere, while every entry before it is declared. | `C-6 …` |
-| C-7 | The lines of a form are found by the reader: a form whose second line begins with `=> ` (at its first cell, or after its spaces) has both its lines in one range; a form that is not a program (`)`, `(a))`) has its range. An input of two forms on two lines has a range over its first line and none over its second. A line of comment typed after a whole form is declared nowhere, before and after the buffer is made again. A line of an input that begins with the text of the prompt is an entry of its own, with the same ranges at its print and after the buffer is made again. | `C-7 …` |
+| C-6 | The function moves nothing: after it the cursor is where it was, the editor mode is the same, and an unfinished draft at the prompt is as it was, declared nowhere, while every entry before it is declared. A whole form typed at the prompt, and the forms a recall puts there, are declared nowhere until the print. | `C-6 …` |
+| C-7 | The lines of a form are found by the reader: a form whose second line begins with `=> ` (at its first cell, or after its spaces) has both its lines in one range; a form that is not a program (`)`, `(a))`) has its range. An input of two forms on two lines has a range over its first line and none over its second. A line of comment typed after a whole form is declared nowhere, before and after the buffer is made again. A line of an input that begins with the text of the prompt is an entry of its own when a whole form is on it by itself, with the same ranges at its print and after the buffer is made again. | `C-7 …` |
 | C-8 | Made again: a buffer killed and reopened by `tlisp-repl`, and one brought back by a workspace, has at its next selection by the mode the same `buffer-languages` and `buffer-faces` as before. Run again with nothing new, the function adds no range: after several prints in a transcript of 500 lines the buffer has two faces and one language by entry, one more face for an error with a place, and one for the prompt of the draft. | `C-8 …` |
 | C-9 | What a print costs: an Enter that evaluates a form of one line at the prompt of a transcript of 249 entries declares that entry, asks the reader for that entry only (the gate of Enter once, the entry once), and sets the faces of that entry and of the new prompt only (two). The whole transcript again would be 249 asks and 747 calls; the entry read where it is takes 0.1 to 0.2 ms (the record, M3). | `C-9 …` |
 | C-10 | A key answers in time. At the prompt of a transcript of 500 lines, through the real client, a key typed has a median under 80 ms and nine of ten under 200 ms. `(record)` | an entry of the record file, judged once at the end: the script of step a on the final head, behind the gate |

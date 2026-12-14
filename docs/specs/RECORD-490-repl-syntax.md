@@ -11,11 +11,14 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-6 | MEDIUM | The row of the unfinished draft types it after prints, where the function never runs: it holds for an implementation that declares the draft too. The criterion's case is the made-again buffer read with an unfinished draft at its prompt (it comes back with `q`). | fixed `937f61bd`, to be closed by the grader |
-| F-2 | 1 | C-5 | LOW | The modified flag and the undo history are not told apart by their rows: the print ends with both reset after the colour, and the paths with no reset (reopen, workspace, the mode by hand) check neither. | fixed `937f61bd`, to be closed by the grader |
-| F-3 | 1 | C-1, C-7 | LOW | A limit of the family of Q-6 is in the code, in no Limit of the spec and in no row: the lines of an entry after its first whole prefix (a line of comment after a whole form; a line that begins with the prompt). | fixed `937f61bd`, to be closed by the grader |
-| F-4 | 1 | C-11 | LOW | The manual says the colours are made each time the buffer is made again, and not that it waits for a key of the mode (Q-5), nor the limit of Q-6. | fixed `937f61bd`, to be closed by the grader |
-| F-5 | 1 | C-3, C-8 | LOW | Two titles say more than their assertions tell apart: "at A, at tlisp-repl and at Enter" (Enter is pressed after A); the print from a file is the first print, into a REPL that has no colour yet. | fixed `937f61bd`, to be closed by the grader |
+| F-1 | 1 | C-6 | MEDIUM | The row of the unfinished draft types it after prints, where the function never runs: it holds for an implementation that declares the draft too. The criterion's case is the made-again buffer read with an unfinished draft at its prompt (it comes back with `q`). | fixed `937f61bd` and `58e65cc3`, closed round 2 |
+| F-2 | 1 | C-5 | LOW | The modified flag and the undo history are not told apart by their rows: the print ends with both reset after the colour, and the paths with no reset (reopen, workspace, the mode by hand) check neither. | fixed `937f61bd` and `58e65cc3`, closed round 2 |
+| F-3 | 1 | C-1, C-7 | LOW | A limit of the family of Q-6 is in the code, in no Limit of the spec and in no row: the lines of an entry after its first whole prefix (a line of comment after a whole form; a line that begins with the prompt). | fixed `937f61bd` and `58e65cc3`, closed round 2 |
+| F-4 | 1 | C-11 | LOW | The manual says the colours are made each time the buffer is made again, and not that it waits for a key of the mode (Q-5), nor the limit of Q-6. | fixed `937f61bd` and `58e65cc3`, closed round 2 |
+| F-5 | 1 | C-3, C-8 | LOW | Two titles say more than their assertions tell apart: "at A, at tlisp-repl and at Enter" (Enter is pressed after A); the print from a file is the first print, into a REPL that has no colour yet. | fixed `937f61bd` and `58e65cc3`, closed round 2 |
+| F-6 | 2 | C-2, C-4 | MEDIUM | A line of an input that begins with the text of the prompt and holds only a comment is an entry of its own whose reader reads on into the line of the error of the entry it belongs to: that line is declared in lisp and has no face. The row of round 1 covered the sibling with a whole form on that line only. | fixed `623b492b` and `086799ba`, to be closed by the grader |
+| F-7 | 2 | C-11 | LOW | The form typed at the prompt has no colour until Enter, and neither the Limits nor the manual nor a row says so. | fixed `623b492b` and `086799ba`, to be closed by the grader |
+| F-8 | 2 | C-4 | LOW | The rows of the renderers read one line of an error only: the line of its place is proven by the ranges, not by a frame. | fixed `623b492b` and `086799ba`, to be closed by the grader |
 
 ## Measured before round 1
 
@@ -125,6 +128,30 @@ source. The folder is `GRADE/490/look/` (not committed).
   defects of the tab's own: a prompt painted twice by a whole read, and the marker of a value without its face
   after a line of comment; both closed in `937f61bd`. The spec is changed in a commit of its own.
 - **Tokens (bytes / 4):** prompt 1411, spec 4076, verdict 1490, coach 2707.
+
+## Round 2 — 2026-12-15
+
+- **Head:** `a9b68772`. **Grader:** glm-5.4[1m] (codex at its limit again).
+- **Verdict:** C-1, C-3, C-5, C-6, C-7, C-8, C-9, C-11 MET; C-2 and C-4 NOT MET; C-10 and C-12 DEFERRED.
+  `GRADE: 8/10`. Three findings (one MEDIUM, two LOW), `GRADE/490/round-2/grade.md`. The five findings of
+  round 1 are closed by this verdict: none is named again.
+- **Coach:** glm-5.4[1m], with the section of round 1 as its history (its whole answer is
+  `GRADE/490/round-2/COACH.md`; the lines of the table above are its lines). A first run of the coach was
+  started by the tab WITHOUT that history: it was stopped before it answered and its half-written file is
+  `COACH.without-history.stopped.md`.
+  - F-6, C-2 and C-4, MEDIUM, `tlisp-repl.tlisp:72-89`: a sentence of the spec wider than the code; narrow
+    the sentence and pin the limit with a row, change no code: the text cannot tell that line from the first
+    line of an input that holds a form on its next line. Members: the prompt typed alone; two such lines.
+  - F-7, C-11, LOW, `tlisp-repl.tlisp:52-56`, `:161-165`: a limit of the code in no Limit, in no row, and
+    sentences of the manual wider than the code; a sentence in the Limits, three in the manual, one row.
+  - F-8, C-4, LOW, `repl-colour-490.test.ts:299-308`: a title wider than its assertions; the rows of the two
+    renderers read the error of two lines. Member: the row of C-2 in the renderers.
+- **Classes:** the three classes of round 1 again: a sentence wider than the code and a limit that neither
+  the Limits nor a row say (F-6, F-7); a title wider than its assertions (F-8).
+- **Fix:** `623b492b` (three rows and one comment of the code) and `086799ba` (the manual). No line of the code
+  changed: the tab had a rule in the reader in mind for F-6, and gave it up on the argument of the coach,
+  read against the reader. The spec is changed in a commit of its own.
+- **Tokens (bytes / 4):** prompt 2131, spec 4273, verdict 904, coach 2494.
 
 ## Evidence (written once, at the end)
 
