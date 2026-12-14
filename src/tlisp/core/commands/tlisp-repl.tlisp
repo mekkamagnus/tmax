@@ -15,10 +15,17 @@
 (defvar tlisp-repl--history '())
 (defvar tlisp-repl--index -1)
 (defvar tlisp-repl--draft "")
+;; The colour of the buffer (SPEC-490). A form of the transcript has the colours of a .tlisp
+;; file: its lines are declared in lisp, ONE RANGE BY FORM, so a value and an error are never
+;; tokenized. The prompt and the marker of a value have one face, the lines of an error another.
+(defvar tlisp-repl--language "lisp")
+(defvar tlisp-repl--face "help-link")
+(defvar tlisp-repl--error-face "error")
 
 (defun tlisp-repl-mode ()
   "Use the T-Lisp REPL keymap."
-  (major-mode-set "tlisp-repl-mode"))
+  (major-mode-set "tlisp-repl-mode")
+  (tlisp-repl--colour-again))
 
 (defun tlisp-repl--select ()
   (unless (member tlisp-repl--name (buffer-list))
@@ -34,9 +41,104 @@
 (defun tlisp-repl--last () (- (buffer-line-count) 1))
 (defun tlisp-repl--end () (length (buffer-line (tlisp-repl--last))))
 
+;; The colour is made again here, and not kept: the ranges of a buffer do not go with its
+;; text when the buffer is made again (killed, or brought back by a workspace: ADR-0334,
+;; lesson 1). A buffer that has no colour is a new one or one that was made again: it is read
+;; from its first line. A print declares the entry it printed only (tlisp-repl--print), so a
+;; buffer that has its colour is not read again.
+(defun tlisp-repl--colour-again ()
+  (if (and (= (length (buffer-languages)) 0) (= (length (buffer-faces)) 0))
+      (progn
+        (tlisp-repl--colour-prompts 0)
+        (tlisp-repl--colour-from 0)
+        (tlisp-repl--paint-prompt (buffer-fixed-lines)))
+      nil))
+
+;; Does LINE begin with PREFIX?
+(defun tlisp-repl--begins (line prefix)
+  (let ((text (buffer-line line)))
+    (and (>= (length text) (length prefix))
+         (string= (substring text 0 (length prefix)) prefix))))
+
+(defun tlisp-repl--paint-prompt (line)
+  (if (tlisp-repl--begins line tlisp-repl--prompt)
+      (buffer-set-face line 0 line (length tlisp-repl--prompt) tlisp-repl--face)
+      nil))
+
+;; The prompt of every entry from LINE on.
+(defun tlisp-repl--colour-prompts (line)
+  (if (>= line (buffer-fixed-lines))
+      nil
+      (progn
+        (tlisp-repl--paint-prompt line)
+        (tlisp-repl--colour-prompts (+ line 1)))))
+
+;; The last line of the form of the entry that begins at FIRST. The reader is asked of each
+;; prefix by whole lines, from the column after the prompt: the first that is whole ends on
+;; the form's last line. Never by reading the line of a value: a draft of several lines can
+;; hold one that begins the same way.
+(defun tlisp-repl--form-last (first k)
+  (if (or (tlisp-form-complete-p (buffer-get-range first (length tlisp-repl--prompt)
+                                                      k (length (buffer-line k))))
+          (= k (- (buffer-fixed-lines) 1)))
+      k
+      (tlisp-repl--form-last first (+ k 1))))
+
+;; The entries from LINE on, each (first last), the last of the transcript first. A line that
+;; begins with the prompt opens one.
+(defun tlisp-repl--entries (line acc)
+  (if (>= line (buffer-fixed-lines))
+      acc
+      (if (tlisp-repl--begins line tlisp-repl--prompt)
+          (let ((last (tlisp-repl--form-last line line)))
+            (tlisp-repl--entries (+ last 1) (cons (list line last) acc)))
+          (tlisp-repl--entries (+ line 1) acc))))
+
+;; The lines of an error, FROM (in) to UPTO (not in), each with the face of an error.
+(defun tlisp-repl--paint-error (line upto)
+  (if (>= line upto)
+      nil
+      (progn
+        (buffer-set-face line 0 line (length (buffer-line line)) tlisp-repl--error-face)
+        (tlisp-repl--paint-error (+ line 1) upto))))
+
+;; The output of an entry: its lines FROM (in) to UPTO (not in). A value: the marker has the
+;; face and the value is left plain. An error: every line has the face of an error.
+(defun tlisp-repl--paint-output (from upto)
+  (if (>= from upto)
+      nil
+      (if (tlisp-repl--begins from "Error: ")
+          (tlisp-repl--paint-error from upto)
+          (if (tlisp-repl--begins from "=> ")
+              (buffer-set-face from 0 from (length "=> ") tlisp-repl--face)
+              nil))))
+
+;; The output of each entry. ENTRIES has the last of the transcript first; NEXT is the line
+;; the output of an entry ends before: the entry after it, or the first line of the draft.
+(defun tlisp-repl--paint-outputs (entries next)
+  (if (null entries)
+      nil
+      (let ((last (nth 1 (car entries))))
+        (progn
+          (tlisp-repl--paint-output (+ last 1) next)
+          (tlisp-repl--paint-outputs (cdr entries) (nth 0 (car entries)))))))
+
+;; The entries from LINE on get their colour: the lines of each form are declared in the
+;; language, one range by form, and their output has its face.
+(defun tlisp-repl--colour-from (line)
+  (let ((last-first (tlisp-repl--entries line (list))))
+    (if (null last-first)
+        nil
+        (progn
+          (buffer-set-languages (append (buffer-languages)
+                                        (mapcar (lambda (entry) (list (nth 0 entry) (nth 1 entry) tlisp-repl--language))
+                                                (reverse last-first))))
+          (tlisp-repl--paint-outputs last-first (buffer-fixed-lines))))))
+
 (defun tlisp-repl-resume ()
   "Go to the prompt of the REPL in the insert mode, the cursor at its end; tlisp-repl calls it."
   (editor-set-mode "insert")
+  (tlisp-repl--colour-again)
   (cursor-move (tlisp-repl--last) (tlisp-repl--end)))
 
 (defun tlisp-repl ()
@@ -100,7 +202,10 @@
 ;; are those of the buffers, and a visit of the insert mode is one edit).
 (defun tlisp-repl--print (form result from-file)
   (tlisp-repl--select)
-  (let ((output (tlisp-repl--format result)))
+  ;; The entry printed begins at the first line of the draft: its colour is declared after the print.
+  ;; A draft that was the prompt has the face on its prompt already; a line that a print from a
+  ;; file makes has it from the print, as the new prompt has it from a print at the prompt.
+  (let ((output (tlisp-repl--format result)) (first (buffer-fixed-lines)))
     (if from-file
         (let ((fixed (buffer-fixed-lines)) (before (buffer-line-count)))
           ;; The prefix of the prompt is lifted for the print; the count stays that of the buffer
@@ -114,6 +219,8 @@
         (buffer-set-fixed-lines (tlisp-repl--last) tlisp-repl--name (length tlisp-repl--prompt))
         (setq tlisp-repl--history (cons form tlisp-repl--history))
         (setq tlisp-repl--index -1)))
+    (tlisp-repl--colour-from first)
+    (tlisp-repl--paint-prompt (if from-file first (buffer-fixed-lines)))
     (setq tlisp-repl--saved (list (buffer-text) (buffer-fixed-lines)))
     (set-buffer-modified-p nil)
     (undo-history-forget)))
