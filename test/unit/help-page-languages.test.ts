@@ -155,7 +155,8 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
       expect(codesAt(page[first]!, 7)).toContain(FUNCTION);
       // the docstring opens on the second line of the definition and closes on the fifth (four lines since SPEC-445)
       expect(line(editor, first + 1)).toMatch(/^  "Describe the symbol/);
-      expect(line(editor, first + 4)).toBe('Bound to RET in help-mode."');
+      // (the words of the fourth line are those of RFC-054, #447: the line still closes the string)
+      expect(line(editor, first + 4)).toBe('In another page, a name in brackets or the word at the cursor is followed."');
       expect(line(editor, first + 3)).not.toMatch(/"$/); // a line inside the string does not close it
       expect(codesAt(page[first + 1]!, 4)).toContain(STRING);
       expect(codesAt(page[first + 2]!, 10)).toContain(STRING);
@@ -180,7 +181,9 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
     expect(languagesOf(editor)).toEqual([]);
     expect(count(editor)).toBeGreaterThan(10);
     executeTlisp(editor, '(editor/commands/describe/describe-function "help-follow")');
-    expect(languagesOf(editor)).toEqual([[13, 24, "tlisp"]]); // the twelve lines of the definition of help-follow (SPEC-445)
+    // the twelve lines of the definition of help-follow (SPEC-445); two lines higher since RFC-054 (M10): the page
+    // of a function has no paragraph "From module:" any more
+    expect(languagesOf(editor)).toEqual([[11, 22, "tlisp"]]);
     executeTlisp(editor, '(editor/commands/describe/describe-function "help-view-source")'); // a page whose definition is at other lines, and long
     const [first, last] = languagesOf(editor)[0] as [number, number];
     expect(line(editor, first)).toMatch(/^\(defun help-view-source /);
@@ -199,7 +202,7 @@ describe("SPEC-423 F2-4: the Source section of the help page declares its lines 
     executeTlisp(editor, "(cursor-move 0 0)");
     await editor.handleKey("l");
     expect(line(editor, 0)).toBe("Function: help-follow");
-    expect(languagesOf(editor)).toEqual([[13, 24, "tlisp"]]);
+    expect(languagesOf(editor)).toEqual([[11, 22, "tlisp"]]); // (RFC-054, M10: two lines higher)
     await editor.handleKey("r");
     expect(line(editor, 0)).toBe("Function: key-bind");
     expect(languagesOf(editor)).toEqual([]);

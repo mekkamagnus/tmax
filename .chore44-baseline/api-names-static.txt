@@ -216,6 +216,8 @@ editor-transient-timer-start
 editor-transient-timer-stop
 enable-local-variables-p
 exec-lookup
+face-set-style
+face-style
 file-canonical-path
 file-copy
 file-entry-id

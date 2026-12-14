@@ -16,6 +16,7 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { withoutFollowDocstringOf445 } from "../helpers/help-pages-445.ts";
+import { moduleOnceOnThePage } from "../helpers/help-pages-rfc054.ts";
 import { SPECIAL_FORMS } from "../../src/tlisp/evaluator/special-form-dispatch.ts";
 import { createDescribeOps } from "../../src/editor/api/describe-ops.ts";
 import { TLispEnvironmentImpl } from "../../src/tlisp/environment.ts";
@@ -203,6 +204,12 @@ const withoutRows = (lines: string[], names: string[]): string[] => {
   }
   return out;
 };
+/** The functions of the record whose description a later change corrected for a rule of RFC-054 (#447: a reference
+ * to an issue, a spec or a decision; a line "Bound to"; a spelling of a key; a value the command returns). Their rows
+ * are read apart from the record (the rows S-8 of the rules holds them); the rest of a page is the record. */
+const OF_447 = ["balance-windows", "capitalize-word", "describe-function", "describe-function-at-point", "describe-key", "describe-key-at-point", "describe-mode", "describe-to-help", "describe-variable", "describe-variable-at-point", "dired-execute-ask", "downcase-word", "file-ops-destructive-p", "file-ops-yes-no-table", "helpgrep-jump", "markdown-complete-accept", "markdown-complete-link-text", "markdown-note-slug", "markdown-table-eval-formula-impl", "shell-active-terminal-id", "upcase-word", "vim-jump-record", "vim-maybe-apply-register"];
+/** The rows of OF_447 that a page holds. */
+const rowsOf447 = (lines: string[]): string[] => OF_447.map((name) => `[${name}]`).filter((row) => lines.some((line) => isRowOf(line, row)));
 
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
@@ -605,9 +612,9 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       ]);
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
-        "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*. Bound to SPC l l, in a buffer whose major mode is lisp and not in the REPL.",
+        "  Evaluate the enclosing top-level form and show its result in *tlisp-repl*, in a buffer whose major mode is lisp and not in the REPL.", // (RFC-054, #447: the same line without "Bound to SPC l l", which the page shows under Key bindings)
         "", "[tlisp-repl-enter]  (function)",
-        "  Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not. Bound to Enter in the REPL.",
+        "  Evaluate the form typed at the prompt when it is complete and print its value under it; add a line when it is not.",
       ]);
       const docRows = new Map([
         ["[help-function-text]", "  Return the text of the page of NAME. For a function: its signature, its docstring, its"],
@@ -627,8 +634,36 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // SPEC-445: describe-binding-line is gone (the page of the mode writes its rows another way); its row
       // is on the record and not on the page
       expect({ onMain: mainDocPage.some((l) => isRowOf(l, "[describe-binding-line]")), onPage: docPage.some((l) => isRowOf(l, "[describe-binding-line]")) }).toEqual({ onMain: true, onPage: false });
-      // without the eleven rows (and that one on the record), the page is the record of main
-      expect({ same: withoutRows(docPage, rowNames).join("\n") === withoutRows(mainDocPage, [...rowNames, "[describe-binding-line]"]).join("\n") }).toEqual({ same: true });
+      // #447 (RFC-054, R3): three rows of the record say where their command is bound; the page says it no more
+      const rewritten: [string, string][] = [
+        ["M-c calls walk forward word by word. Bound to M-c.", "M-c calls walk forward word by word."],
+        ["(Emacs M-u semantics). Point lands after the transformed word. Bound to M-u.", "(Emacs M-u semantics). Point lands after the transformed word."],
+        ["(Emacs M-l semantics). Point lands after the transformed word. Bound to M-l.", "(Emacs M-l semantics). Point lands after the transformed word."],
+      ];
+      for (const [onMain, onPage] of rewritten) expect({ onMain: mainDocPage.includes(onMain), onPage: docPage.includes(onPage) }).toEqual({ onMain: true, onPage: true });
+      const asOnMain = (lines: string[]): string[] => lines.map((line) => rewritten.find(([, onPage]) => line === onPage)?.[0] ?? line);
+      // #447 (RFC-054, R2): two rows of file-ops named an issue, a decision and a review; their lines are laid out
+      // another way now, so each row is read by its words
+      const flat = (lines: string[]): string => lines.join(" ").replace(/\s+/g, " ");
+      const rowText = (page: string[], name: string): string => {
+        const at = page.findIndex((l) => isRowOf(l, name));
+        if (at < 0) return "";
+        let end = at + 1;
+        while (end < page.length && page[end] !== "" && !page[end]!.startsWith("[")) end++;
+        return flat(page.slice(at, end));
+      };
+      const r2 = [
+        ["[file-ops-yes-no-table]", "HELP2, the user's decision 7", "open with an EMPTY input, where Enter on the empty input cancels"],
+        ["[file-ops-destructive-p]", "(#361): /, $HOME, and the process working directory. Two comparisons; either is enough (#376)", "three protected trees: /, $HOME, and the process working directory. Two comparisons; either is enough"],
+      ] as const;
+      for (const [name, onMain, onPage] of r2) {
+        expect({ name, onMain: rowText(mainDocPage, name).includes(onMain), onPage: rowText(docPage, name).includes(onPage), stillSays: /#[0-9]{2,}|HELP2/.test(rowText(docPage, name)) }).toEqual({ name, onMain: true, onPage: true, stillSays: false });
+      }
+      // without the eleven rows (and that one on the record), without the two rows read by their words, and with
+      // those three as the record has them, the page is the record of main
+      // (#447: the rows of OF_447 are read apart by the test after this one)
+      const R2_ROWS = ["[file-ops-yes-no-table]", "[file-ops-destructive-p]", ...rowsOf447(mainDocPage)];
+      expect({ same: asOnMain(withoutRows(docPage, [...rowNames, ...R2_ROWS])).join("\n") === withoutRows(mainDocPage, [...rowNames, ...R2_ROWS, "[describe-binding-line]"]).join("\n") }).toEqual({ same: true });
       for (const [name, doc] of docRows) {
         const at = docPage.findIndex((l) => isRowOf(l, name));
         expect({ name, inThePage: at >= 0, onMain: mainDocPage.some((l) => isRowOf(l, name)) }).toEqual({ name, inThePage: true, onMain: false }); // a row the page has more
@@ -675,7 +710,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           expect(text).toMatch(/^— Source —  commands\/describe\.tlisp:<line>$/m);
           // SPEC-445: the docstring of help-follow has two sentences more; they are cut exactly
           if (label === "describe-function help-follow") text = withoutFollowDocstringOf445(text);
-          sameAsMain = withoutSourceSection(text.split("\n")).join("\n") === withoutSourceSection(MAIN_PAGE(label).split("\n")).join("\n");
+          // (RFC-054, M10: the page of a function that is no special form — this branch — says its module once, in
+          // the line of its signature: what changed is read by moduleOnceOnThePage, and the rest of the page is
+          // the rest of the record)
+          const ofMain = moduleOnceOnThePage(MAIN_PAGE(label), text);
+          sameAsMain = withoutSourceSection(text.split("\n")).join("\n") === withoutSourceSection(ofMain.split("\n")).join("\n");
         } else if (label === "apropos-documentation-run terminal") {
           // SPEC-436: the docstring of shell-active-terminal-id said that boundp is not a builtin; #436 made it one,
           // and the sentence was corrected in shell.tlisp. Without the row of that function the page is the record; the
@@ -683,19 +722,29 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const row = "[shell-active-terminal-id]";
           const live = text.split("\n");
           const record = MAIN_PAGE(label).split("\n");
-          expect(withoutRows(live, [row]).join("\n")).toBe(withoutRows(record, [row]).join("\n"));
+          expect(withoutRows(live, [row, ...rowsOf447(record)]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record)]).join("\n"));
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
           // the row of the page is the header and the three lines of the docstring, WRITTEN here (never read from
           // shell.tlisp: a mutation written into that file would make the row pass); the page indents the first line
           // by two spaces. The record holds the first line as it is and the OLD last line
           const docstring = [
-            "The active terminal id (nil when not in terminal mode) — TS-side hook for",
-            "the render/resize wiring (#201). shell.tlisp owns the defvar; boundp was not",
-            "a builtin at #201, so TS calls this instead of reading the variable.",
+            // (#447, RFC-054: the same description without the reference to the issue and the file)
+            "The active terminal id (nil when not in terminal mode), for the code that",
+            "renders and resizes the terminal. The variable lives in the module of the",
+            "shell, and the editor calls this function instead of reading it.",
           ];
-          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, `  ${docstring[0]!}`, docstring[1]!, docstring[2]!], firstLineOfTheRecord: `  ${docstring[0]!}`, lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
+          expect({ row: live.slice(at, at + 4), firstLineOfTheRecord: record[atRecord + 1], lastLineOfTheRecord: record[atRecord + 3] }).toEqual({ row: [`${row}  (function)`, `  ${docstring[0]!}`, docstring[1]!, docstring[2]!], firstLineOfTheRecord: "  The active terminal id (nil when not in terminal mode) — TS-side hook for", lastLineOfTheRecord: "a builtin here, so TS must call this instead of reading the variable." });
           sameAsMain = true;
+        } else if (label === "apropos-run window") {
+          // #447 (RFC-054): the row of balance-windows no longer names two changes; without that row the page is the record
+          const record = MAIN_PAGE(label).split("\n");
+          sameAsMain = withoutRows(text.split("\n"), rowsOf447(record)).join("\n") === withoutRows(record, rowsOf447(record)).join("\n");
+        } else if (label === "describe-variable help-buffer-name (a variable of a module)") {
+          // #447 (RFC-054): the reference the docstring of help-return-id carried is a comment above its definition now.
+          // The page ends with the first line of the form that follows the definition: the record holds the head of
+          // that defvar, the page holds the comment. With the head in its place the page is the record
+          sameAsMain = text.replace(/\n;; #375\./, "\n(defvar help-return-id nil") === MAIN_PAGE(label);
         }
         (sameAsMain ? same : changed).push(label);
       }
@@ -725,9 +774,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[describe-function]", [
           "  Show the signature, docstring, the definition that runs with where it is,",
           "key bindings, references, related, and examples for the named T-Lisp function in *Help*",
-          "(helpful-style rich layout, SPEC-113); for a special form and for a macro, the page of the",
-          "form (RFC-052, 6.5). NAME is a function-name string. In the help buffer, s opens the text",
-          "that was loaded on the page of a function. M-x discoverable.",
+          // (RFC-054, #447: the two lines without the names of the specs)
+          "(helpful-style rich layout); for a special form and for a macro, the page of the",
+          "form. NAME is a function-name string. In the help buffer, s opens the text",
+          // the last line since RFC-054 (#447): the page shows the keys of a command, so the docstring no longer says that M-x finds it
+          "that was loaded on the page of a function.",
         ]],
         ["[describe-to-help]", [
           "  Render TITLE + BODY into the reusable *Help* buffer in help-mode (read-only,",
@@ -739,14 +790,15 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           "written from it: the key s opens it. LINES is the first and the last line of",
           "the definition on the page, counted when the page was composed: those lines",
           "get no face and hold no reference. MODE is what help-page-mode holds when the",
-          "page is the page of a mode (#445): the key v of the help mode needs it.",
+          "page is the page of a mode: the key v of the help mode needs it.", // (RFC-054, #447: without the number of the change)
           "Returns the buffer name. Used by every describe-* command so the",
           "surface is consistent.",
         ]],
         ["[describe-mode]", [
           "  Show in *Help* the page of the mode of the current buffer: its major mode",
           "with its docstring, each minor mode that is on, and one row for each key that",
-          "acts in the buffer, by level. Bound to SPC h m. On that page, v shows the",
+          // (RFC-054, #447: the same line without "Bound to SPC h m", which the page shows under Key bindings)
+          "acts in the buffer, by level. On that page, v shows the",
           "list of the other major modes and hides it again.",
         ]],
       ];
@@ -774,7 +826,9 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         // describe-binding-line (the record has it for `describe`)
         const names = rewritten.map(([name]) => name);
         expect({ word, rowsReadApart: names.length }).toEqual({ word, rowsReadApart: 3 }); // three rows more for `form`, three rows written again for `describe`
-        expect({ word, same: withoutRows(lines, word === "form" ? names : ["[describe-form-data]", ...names]).join("\n") === withoutRows(main, [...names, "[describe-binding-line]"]).join("\n") }).toEqual({ word, same: true });
+        // (#447: the rows of OF_447 are read apart by the test after this one)
+        const of447 = rowsOf447(main);
+        expect({ word, same: withoutRows(lines, [...(word === "form" ? names : ["[describe-form-data]", ...names]), ...of447]).join("\n") === withoutRows(main, [...names, ...of447, "[describe-binding-line]"]).join("\n") }).toEqual({ word, same: true });
       }
       expect(MAIN_PAGE("apropos-run describe")).not.toContain("special form");
       // help-form-text, which composes the page, is known inside its module only: apropos does not list it

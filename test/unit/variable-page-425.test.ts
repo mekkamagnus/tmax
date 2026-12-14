@@ -24,6 +24,7 @@ import { TmaxServer } from "../../src/server/server.ts";
 import { spawn as spawnPty, type PTYHandle } from "../../src/core/pty.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { withoutFollowDocstringOf445 } from "../helpers/help-pages-445.ts";
+import { moduleOnceOnThePage } from "../helpers/help-pages-rfc054.ts";
 
 const REPO = join(import.meta.dir, "../..");
 const D = "editor/commands/describe";
@@ -728,7 +729,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
           }
           // the docstring of help-follow has two sentences more since SPEC-445 (help-pages-445.ts cuts them exactly)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, text));
-          expect({ label, same: (label === "describe-function help-follow" ? withoutFollowDocstringOf445(mine) : mine) === withoutSourceSection(withoutBracketsOfTheSignature(label, MAIN_PAGE(label))) }).toEqual({ label, same: true });
+          expect({ label, same: (label === "describe-function help-follow" ? withoutFollowDocstringOf445(mine) : mine) === withoutSourceSection(withoutBracketsOfTheSignature(label, label.startsWith("describe-function ") ? moduleOnceOnThePage(MAIN_PAGE(label), text) : MAIN_PAGE(label))) }).toEqual({ label, same: true });
           continue;
         }
         // SPEC-445 (#445) added lines to the manual above the matches of `key-bind`: the text of the page of helpgrep is
@@ -740,7 +741,12 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       const apropos = page(ed, `(editor/commands/describe/apropos-run "window")`).split("\n");
       const row = apropos.indexOf("[window-text-width]");
       expect(apropos.slice(row, row! + 3)).toEqual(["[window-text-width]", "  No documentation available", ""]); // a row is three lines: its name, its docstring, an empty line
-      expect(apropos.filter((_, i) => i < row! || i > row! + 2).join("\n")).toBe(MAIN_PAGE("apropos-run window")); // a row is three lines: its name, its docstring, an empty line
+      // (#447, RFC-054: the row of balance-windows no longer names two changes; it is read apart — its text is on
+      // the page without a reference — and the rest of the page is the rest of the record)
+      const balance = apropos.indexOf("[balance-windows]");
+      expect({ balance: apropos.slice(balance, balance! + 2) }).toEqual({ balance: ["[balance-windows]", "  Equalize window heights and widths across all windows."] });
+      const withoutBalance = (lines: string[]): string[] => { const out: string[] = []; for (let i = 0; i < lines.length; i++) { if (lines[i] === "[balance-windows]") { while (i + 1 < lines.length && lines[i + 1] !== "") i++; continue; } out.push(lines[i]!); } return out; };
+      expect({ rest: withoutBalance(apropos.filter((_, i) => i < row! || i > row! + 2)).join("\n") }).toEqual({ rest: withoutBalance(MAIN_PAGE("apropos-run window").split("\n")).join("\n") }); // a row is three lines: its name, its docstring, an empty line
       // the page of a mode (SPEC-445): one row for each key that acts in the buffer shown (*Help*: the
       // major mode help). The key v is the key this spec binds in help mode (its row is written here by
       // itself: the first sentence of the docstring), and the v of the normal mode is on no row: it does
@@ -750,7 +756,12 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       expect(mode[0]).toBe("Mode: help");
       const helpMode = mode.indexOf("  Help mode");
       expect(helpMode >= 0).toBe(true); // the witness: the list of help mode is on the page
-      expect(mode[helpMode + 1]).toBe("  Enter      [help-follow]    Describe the symbol at point in *Help* and push onto history.");
+      // (#451, RFC-054: since a page can be searched, the key `/` has the first row of the list of the help mode; the
+      // row of Enter follows it)
+      expect(mode.slice(helpMode + 1, helpMode + 3)).toEqual([
+        "  /          [help-filter]    In the help buffer, keep the rows of the page that hold a word: the page of a mode, the page of apropos and that of apropos-documentation.",
+        "  Enter      [help-follow]    Describe the symbol at point in *Help* and push onto history.",
+      ]);
       expect(mode.filter((l) => l.startsWith("  v "))).toEqual(["  v          [help-value-toggle]    In *Help*, on the page of a variable: put its value on one line, however long, when it is broken where the window ends; and break it again."]);
       expect(mode.filter((l) => l.includes("visual-enter-char-mode"))).toEqual([]);
       // the two pages of a variable, exactly
@@ -774,7 +785,10 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         "reserved buffer (src/editor/CLAUDE.md reserves only *scratch*/*Messages*/*daemon*),",
         "so it can be killed and is recreated on the next describe call.\")",
         "",
-        "(defvar help-return-id nil",
+        // (#447, RFC-054: the reference the docstring of help-return-id carried is a comment above its definition now,
+        // and the reader of the form takes the first line of what follows for the end of the definition: the comment
+        // stands where the head of that defvar stood)
+        ";; #375.",
         "",
         "— References —",
         "editor/commands/describe",

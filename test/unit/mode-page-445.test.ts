@@ -751,7 +751,8 @@ describe("SPEC-445 M1 and D2: a row", () => {
     const ed = await open("help");
     const page = thePage(ed);
     const help = page.rows.filter((row) => row.heading === "Help mode").map((row) => row.key);
-    expect(help).toEqual(["Enter", "Escape", "S-TAB", "Tab", "l", "q", "r", "s", "v"]);
+    // `/` is the search of a page (RFC-054, 3.7; #451): a key alone, first by the ASCII table
+    expect(help).toEqual(["/", "Enter", "Escape", "S-TAB", "Tab", "l", "q", "r", "s", "v"]);
     // the rows are in the order of a list: a key alone before a sequence, then by the spelling
     for (const heading of new Set(page.rows.map((row) => row.heading))) {
       const keys = page.rows.filter((row) => row.heading === heading).map((row) => row.key);
@@ -926,9 +927,10 @@ describe("SPEC-445 M1 and D2: a row", () => {
       expect(text(ed)).toBe(page.join("\n")); // the page of the mode again, the same text
       return seen;
     };
-    // the face of a link on the whole name, brackets included (as every name in brackets of every page)
+    // the face of a link on the whole name, brackets included (as every name in brackets of every page), and
+    // no other link on the line (the key of the row has its own face since RFC-054, #446)
     const spans = (ed.getState() as { faceSpans?: Record<number, { start: number; end: number; style: unknown; face?: string }[]> }).faceSpans ?? {};
-    expect(spans[line]).toEqual([{ start: page[line]!.indexOf(NS), end: page[line]!.indexOf(NS) + NS.length, style: { fg: "#61afef" }, face: "help-link" }]); // and no other span on the line
+    expect((spans[line] ?? []).filter((span) => span.face === "help-link")).toEqual([{ start: page[line]!.indexOf(NS), end: page[line]!.indexOf(NS) + NS.length, style: { fg: "#61afef" }, face: "help-link" }]);
     // Tab reaches it from the line above, and Enter follows the whole name (not its first part)
     executeTlisp(ed, `(cursor-move ${Math.max(line - 1, 0)} 0)`);
     await ed.handleKey("Tab");
@@ -1183,13 +1185,17 @@ describe("SPEC-445 M2, D3 and M7: the minor modes, the count, the length", () =>
 });
 /** The real path (RFC-054-ORDER, step c: "for a key (`v`, `/`, Escape, a change of width) a real client"):
  *  the terminal client in a pseudo-terminal, on a daemon of this process (`test/helpers/tui-client-pty.ts`).
- *  The terminal has 260 rows, more than the page of the mode has lines: the whole page is on the screen
- *  at once. (On the wire of a real client the rows below the first ones are blank once the window has
- *  scrolled, on any buffer: a limit of main, left to the user with piece 2 of #423. A proof that needs
- *  the end of a scrolled page cannot read it there.) */
-describe("#445 — the real path: the terminal client in a pseudo-terminal of 100 by 260", () => {
-  const COLS = 100;
-  const ROWS = 260;
+ *  The terminal has 300 rows, more than the page of the mode has lines: the whole page is on the screen
+ *  at once. Since RFC-054, 3.5 (#449) the page of the help wraps in its window: the terminal has 220
+ *  columns, wider than nearly every row of the page, so that nearly every line of the page is one row of
+ *  the screen, as it was at 100 columns without the wrap (a row that is longer than the 220 cells is on
+ *  two rows of the screen; its first row is the one the expressions below read). (On the wire of a real
+ *  client the rows below the first ones are blank once the window has scrolled, on any buffer: a limit
+ *  of main, left to the user with piece 2 of #423. A proof that needs the end of a scrolled page cannot
+ *  read it there.) */
+describe("#445 — the real path: the terminal client in a pseudo-terminal of 220 by 300", () => {
+  const COLS = 220;
+  const ROWS = 300;
   /** The line of the count of the other modes, with its number and what v does. */
   const COUNT = /Keys of other major modes: (\d+)\s+\((v shows them|v hides them)\)/;
   /** A row of the list of the other modes: the key, the command in brackets (or `Unnamed action`), the name of its mode. */

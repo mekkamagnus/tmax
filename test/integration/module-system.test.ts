@@ -50,9 +50,10 @@ describe("Module system integration", () => {
       // line at [1]). The module attribution is in the rendered text.
       const describe = expectRight(interpreter.execute('(describe-function "vim-reset-pending")'));
       expect(describe.value).toBe("*Help*");
-      expect(expectRight(interpreter.execute("(buffer-text)")).value).toContain(
-        "From module: editor/commands/vim-dispatch"
-      );
+      // RFC-054 (M10, 2026-12-14): the module is said once, at the end of the line of the signature; the page of a
+      // function has no line "From module:" any more.
+      const page = String(expectRight(interpreter.execute("(buffer-text)")).value);
+      expect({ signature: page.split("\n")[2], lineOfTheModule: page.includes("From module: ") }).toEqual({ signature: "[vim-reset-pending] () — from module editor/commands/vim-dispatch", lineOfTheModule: false });
 
       const apropos = expectRight(interpreter.execute('(apropos-command "vim-reset")'));
       const names = (apropos.value as Array<{ value: Array<{ value: unknown }> }>).map((row) => row.value[0]?.value);

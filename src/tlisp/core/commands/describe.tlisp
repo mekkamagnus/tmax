@@ -7,7 +7,8 @@
           info-manual-name info-history-length
           info-follow info-follow-target info-line-target info-back info-forward info-open-manual info--show
           info-manual-table info--manual-accept help-history-clear help-history-length
-          help-value-toggle help-view-source help-source-bury help-references-list)
+          help-value-toggle help-view-source help-source-bury help-references-list
+          help-filter help-filter-run)
 
 ;; describe.tlisp --- SPEC-083 Emacs-style self-documentation.
 ;;
@@ -28,17 +29,20 @@
 reserved buffer (src/editor/CLAUDE.md reserves only *scratch*/*Messages*/*daemon*),
 so it can be killed and is recreated on the next describe call.")
 
+;; #375.
 (defvar help-return-id nil
   "The identity (buffer-id) of the buffer that was shown when this help
 session was opened. q (help-bury) buries *Help* and shows that
 buffer again — the buffer, not whichever buffer has its name by then.
 It is KEPT after q: a later help page opened from inside *Help* is not a
 new origin. nil until help was opened from another buffer.")
+;; #375.
 (defvar help-return-cursor nil
   "The (line column) the cursor had in help-return-buffer when this help
 session was opened: q puts it back.")
 
 ;; ── Shared renderer ───────────────────────────────────────────────────
+;; #445: MODE, for the key v of the help mode.
 (defun describe-to-help (title body &optional variable function source lines mode)
   "Render TITLE + BODY into the reusable *Help* buffer in help-mode (read-only,
 cross-references, history). Creates *Help* if absent and clears it on each call.
@@ -78,9 +82,13 @@ surface is consistent."
     (help-set-languages)
     (buffer-set-read-only t help-buffer-name)
     (major-mode-set "help")
+    ;; the page wraps in its window: no line of it is cut at the edge (RFC-054, 3.5)
+    (help-set-wrap)
     (help-detect-references)
     (cursor-move 0 0)
     (editor-set-mode "normal")
+    ;; a page written from the history of none of its own: every row of it is shown
+    (setq help-filter-word nil)
     help-buffer-name))
 
 ;; ── The text of a page for a program (RFC-052, section 7) ──────────────
@@ -97,6 +105,7 @@ surface is consistent."
   "Return the text of a page of the help: TITLE, an empty line, BODY."
   (concat title "\n\n" body))
 
+;; #445: MODE, the page of a mode for the key v.
 (defun help-show-text (text &optional variable function source lines mode)
   "Show TEXT in the *Help* buffer. TEXT is what the function of a tool that
 returns a text answers (for example `help-function-text`): the page a person
@@ -118,6 +127,7 @@ v."
 ;; A page written again has the faces of the new page only: the ranges of the old one go with
 ;; its text when the buffer is emptied. The definition a page of a function shows is code, as it
 ;; was written: no rule of the page touches its lines (SPEC-426).
+;; SPEC-426.
 (defun help-set-faces-from (line last definition)
   "Set the faces of the lines LINE to LAST of the current buffer. DEFINITION is
 the first and the last line of the definition the page shows, or nil: those
@@ -172,18 +182,307 @@ form). nil when the line is not one."
         nil))
     nil))
 
+;; SPEC-423; RFC-054, 3.3; SPEC-426.
+;; The lines of the definition the Source section shows, read from the page each time its faces
+;; are set: from the line under the one of the path to the line before the next title of a
+;; section. The page of a function counts them when it is composed (help-page-lines); the page
+;; of a variable shows the definition of the variable without counting them, and its lines are
+;; code as well: no face of a kind (#446, M4 found them with the face of a description).
+(defvar help-excerpt-lines nil
+  "The first and the last line of the definition the Source section of the page
+shows, read from the page when its faces are set; nil when the page has no
+line of a path under the title Source.")
+
+(defun help-source-excerpt-range ()
+  "The first and the last line of the definition the Source section of the
+current buffer shows, or nil when no line of the page is the path under the
+title Source."
+  (let ((path (help-source-path-line 0 (- (buffer-line-count) 1))))
+    (if (not path) nil
+      (let ((title (help-source-title-line (+ path 1) (- (buffer-line-count) 1))))
+        (list (+ path 1) (- (if title title (buffer-line-count)) 1))))))
+
 (defun help-set-faces ()
   "Set the faces of the page of the help buffer: the title and the titles of the
 sections bold, a path blue and underlined, a name in brackets blue; and the faces of a key, of
 the name of a mode, of a description and of a note. The definition the page
 shows has none: its lines are help-page-lines, counted when the page was composed."
-  (help-set-faces-from 0 (- (buffer-line-count) 1) help-page-lines))
+  (progn
+    ;; the definition the Source section shows is read from the page (help-excerpt-lines)
+    (setq help-excerpt-lines (help-source-excerpt-range))
+    (help-set-faces-from 0 (- (buffer-line-count) 1) help-page-lines)
+    (help-set-kind-faces 0 "")))
+
+;; ── the faces of the kinds of a page (RFC-054, 3.3; #446) ──────────────
+;; Beside the faces of SPEC-423, a page has a face for each kind of what it shows: a key
+;; (help-key), the name of a mode (help-mode-name), a description (help-text: the colour of
+;; the text of the editor, so that nothing changes until a theme gives it one) and a note
+;; (help-note). The cells are found in the text of the page by the forms its writers give
+;; it: a row of the page of the mode, the line of the key bindings of a function, the first
+;; line of text of the page of a key, a row of apropos. A theme changes the style of each
+;; face (face-set-style).
+(defvar help-minors-title "— Minor modes —"
+  "The title of the section of the minor modes that are on, on the page of a mode.")
+(defvar help-keys-title "— Keys that act in this buffer —"
+  "The title of the section of the keys that act in the buffer, on the page of a mode.")
+
+(defun help-double-space-at (text from)
+  "The index of the first two spaces beside each other in TEXT, at FROM or after; nil
+when there are none from there."
+  (if (> (+ from 2) (length text))
+    nil
+    (if (string= (substring text from (+ from 2)) "  ")
+      from
+      (help-double-space-at text (+ from 1)))))
+
+(defun help-spaces-end (text at)
+  "The first index of TEXT at AT or after whose cell is not a space: the length of TEXT
+when they all are."
+  (if (or (>= at (length text)) (not (string= (substring text at (+ at 1)) " ")))
+    at
+    (help-spaces-end text (+ at 1))))
+
+(defun help-first-match-end (pattern text)
+  "The index after the first match of PATTERN in TEXT, or nil when nothing matches."
+  (let ((found (string-match-spans-all pattern text)))
+    (if (hashmap-get found "ok")
+      (let ((matches (hashmap-get found "matches")))
+        ;; `length', not the list: the matches of a pattern that matches nothing are an empty list, which is truthy
+        (if (or (null matches) (= (length matches) 0))
+          nil
+          (hashmap-get (nth 0 matches) "end")))
+      nil)))
+
+(defun help-row-name-end (text at)
+  "The index after the name of a command that TEXT holds at AT: after the closing bracket
+of a name in brackets, after `Prefix' or after `Unnamed action'; nil when none of them is
+there."
+  (let ((rest (substring text at (length text))))
+    (cond
+      ((string-prefix-p "[" rest)
+       (let ((close (help-first-match-end "\\\\]" rest)))
+         (if close (+ at close) nil)))
+      ((string-prefix-p "Prefix" rest) (+ at 6))
+      ((string-prefix-p "Unnamed action" rest) (+ at 14))
+      (t nil))))
+
+(defun help-row-text-start (text at)
+  "The index of the description of a row: the first cell after the four spaces that
+follow AT; nil when the row has no description."
+  (if (and (<= (+ at 4) (length text)) (string= (substring text at (+ at 4)) "    "))
+    (+ at 4)
+    nil))
+
+(defun help-row-cells (text)
+  "The cells of a row of a key on the page of the mode, TEXT: (KEY-END NAME-START
+NAME-END TEXT-START). The key begins at the third cell and ends before two spaces or more;
+then the name of the command in brackets, `Prefix' or `Unnamed action'; then four spaces and
+the description. nil when TEXT is no such row."
+  (let ((pad (if (string-prefix-p "  " text) (help-double-space-at text 3) nil)))
+    (if pad
+      (let* ((name-start (help-spaces-end text pad))
+             (name-end (help-row-name-end text name-start)))
+        (if name-end
+          (list pad name-start name-end (help-row-text-start text name-end))
+          nil))
+      nil)))
+
+(defun help-set-gaps (line from to spans)
+  "The face of a description on each piece of the line LINE from FROM to TO that is outside
+SPANS, the (START END) of the cells that have a face of their own, in their order."
+  (if (null spans)
+    (if (< from to) (buffer-set-face line from line to "help-text") nil)
+    (let ((start (nth 0 (car spans)))
+          (end (nth 1 (car spans))))
+      (if (<= end from)
+        (help-set-gaps line from to (cdr spans))
+        (progn
+          (if (< from start) (buffer-set-face line from line start "help-text"))
+          (help-set-gaps line (if (> from end) from end) to (cdr spans)))))))
+
+(defun help-set-key-faces (line spans)
+  "The face of a key on each (START END) of SPANS, on the line LINE."
+  (if (null spans)
+    nil
+    (progn
+      (buffer-set-face line (nth 0 (car spans)) line (nth 1 (car spans)) "help-key")
+      (help-set-key-faces line (cdr spans)))))
+
+(defun help-key-spans-of (keys at spans)
+  "The (START END) of each key of KEYS, the first at AT and each next two cells after the one
+before (a key, a comma and a space)."
+  (if (null keys)
+    (reverse spans)
+    (help-key-spans-of (cdr keys) (+ at (length (car keys)) 2)
+                       (cons (list at (+ at (length (car keys)))) spans))))
+
+(defun help-set-mode-faces (line text section)
+  "The faces of a kind on the line LINE of the page of the mode (TEXT), in the section whose
+title is SECTION: in the section of the minor modes, the name of the mode and its sentence;
+in the section of the keys that act, the key and the description of a row, and the name of
+a level on the heading of a list; under the line of the count of the other modes, the key
+and the name of the mode of each of their rows; the line of the count is a note."
+  (let ((cells (help-row-cells text)))
+    (cond
+      ((string-prefix-p help-others-title text)
+       (buffer-set-face line 0 line (length text) "help-note"))
+      ((string= section help-minors-title)
+       (let ((pad (help-double-space-at text 3)))
+         (if pad
+           (progn
+             (buffer-set-face line 2 line pad "help-mode-name")
+             (if (< (help-spaces-end text pad) (length text))
+               (buffer-set-face line (help-spaces-end text pad) line (length text) "help-text")))
+           nil)))
+      ((string= section help-keys-title)
+       (if cells
+         (progn
+           (buffer-set-face line 2 line (nth 0 cells) "help-key")
+           (if (and (nth 3 cells) (< (nth 3 cells) (length text)))
+             (buffer-set-face line (nth 3 cells) line (length text) "help-text")))
+         ;; a line that is no row is the heading of a list: the name of the mode, of the
+         ;; keymap of the buffer or of the state of the editor
+         (if (string-prefix-p "  " text)
+           (let ((colon (help-first-match-end ": " (substring text 2 (length text)))))
+             (buffer-set-face line (if colon (+ 2 colon) 2) line (length text) "help-mode-name")))))
+      ((string= section help-others-title)
+       (if cells
+         (progn
+           (buffer-set-face line 2 line (nth 0 cells) "help-key")
+           (if (and (nth 3 cells) (< (nth 3 cells) (length text)))
+             (buffer-set-face line (nth 3 cells) line (length text) "help-mode-name"))))))))
+
+(defun help-set-key-page-faces (line text)
+  "The faces of a kind on the line LINE of the page of a key (TEXT): on its first line of
+text, the key; in the sentence that says what the key runs, the mode it is bound in."
+  (if (= line 2)
+    (let ((key (substring (buffer-line 0) 5 (length (buffer-line 0)))))
+      (if (string-prefix-p key text) (buffer-set-face line 0 line (length key) "help-key"))
+      ;; `KEY runs the command [NAME] (in MODE mode).': the mode begins after `(in ' and ends
+      ;; before ` mode).' (seven cells)
+      (let ((at (help-first-match-end "[(]in " text)))
+        (if (and at
+                 (string-suffix-p " mode)." text)
+                 (< at (- (length text) 7)))
+          (buffer-set-face line at line (- (length text) 7) "help-mode-name"))))
+    ;; the lines under the sentence are the description of the command
+    (if (> line 2) (buffer-set-face line 0 line (length text) "help-text"))))
+
+(defun help-binding-mode-start (text close)
+  "The index of the name of a mode in TEXT that ends right before CLOSE, the bracket that
+closes it: the first cell after the bracket that opens it."
+  (if (or (< close 1) (string= (substring text (- close 1) close) "("))
+    close
+    (help-binding-mode-start text (- close 1))))
+
+(defun help-set-binding-faces (line from to text)
+  "The face of a key and the face of the name of a mode on each `KEY (MODE)' of the bindings
+of a row of apropos, from FROM to TO of TEXT."
+  (if (>= from to)
+    nil
+    (let ((close (help-first-match-end "[)]" (substring text from to))))
+      (if close
+        (let* ((end (- (+ from close) 1))
+               (mode-start (help-binding-mode-start text end)))
+          (if (< from (- mode-start 2))
+            (buffer-set-face line from line (- mode-start 2) "help-key"))
+          (buffer-set-face line mode-start line end "help-mode-name")
+          (help-set-binding-faces line (min (+ end 2) to) to text))))))
+
+(defun help-set-apropos-faces (line text)
+  "The faces of a kind on the line LINE of the page of apropos (TEXT): in the bindings of a
+row, `[NAME]  (KEY (MODE), …)', each key and the name of each mode. The line under a row is
+the description of the command; the line that says that nothing was found is a note."
+  (cond
+    ((string= text "No matches.") (buffer-set-face line 0 line (length text) "help-note"))
+    (t
+     (let ((open (help-first-match-end "\\\\]  [(]" text)))
+       (if open
+         (help-set-binding-faces line open (- (length text) 1) text)
+         (if (string-prefix-p "  " text)
+           (buffer-set-face line 2 line (length text) "help-text")))))))
+
+(defun help-set-prose-faces (line text)
+  "The faces of a kind on a line LINE of a page that is neither the page of the mode, nor
+that of a key, nor that of apropos (TEXT): the description on each piece of the line outside
+the names in brackets and the cells that have a face of their own; the keys on the line of
+the key bindings of a function; a note on a line that says that nothing was found."
+  (let ((names (mapcar (lambda (name) (list (nth 0 name) (nth 1 name))) (help-bracket-names text))))
+    (cond
+      ((string= text "") nil)
+      ;; the path under the title Source, and the location on the line of Source: they have the face of a path
+      ((and (> line 0) (string= (buffer-line (- line 1)) "— Source —")) nil)
+      ((string-prefix-p "— Source —  " text) nil)
+      ((or (string= text "No matches.") (string= text "No matches in the doc corpus."))
+       (buffer-set-face line 0 line (length text) "help-note"))
+      (t
+       (cond
+         ;; the page of a function writes the title of its key bindings alone on a line, and the keys on the
+         ;; line under it (help-list-section), a comma and a space between two: each key has the face of a key
+         ((and (> line 0) (string= (buffer-line (- line 1)) "— Key bindings —"))
+          (let ((spans (help-key-spans-of (string-split text ", ") 0 (list))))
+            (help-set-key-faces line spans)
+            (help-set-gaps line 0 (length text) spans)))
+         (t
+          (let ((width (help-inline-title-width text)))
+            (if (and width (string-prefix-p "— Key bindings —  " text))
+              ;; a title followed by its keys on the same line: each key has the face of a key; the comma and
+              ;; the space after it, the face of a description
+              (let ((spans (help-key-spans-of (string-split (substring text (+ width 2) (length text)) ", ")
+                                              (+ width 2) (list))))
+                (help-set-key-faces line spans)
+                (help-set-gaps line (+ width 2) (length text) spans))
+              (help-set-gaps line (if width width 0) (length text) names)))))))))
+
+;; RFC-054 (the kinds of a page).
+(defun help-set-kind-faces (line section)
+  "Set the faces of the kinds on the lines of the current buffer from LINE on.
+SECTION is the title of the section the lines are in. The title of the page and the lines
+of the definition a page shows have no face of a kind."
+  (if (>= line (buffer-line-count))
+    nil
+    (let* ((text (buffer-line line))
+           (title (help-page-title-p text))
+           (in-definition (or (and help-page-lines (>= line (nth 0 help-page-lines)) (<= line (nth 1 help-page-lines)))
+                              (and help-excerpt-lines (>= line (nth 0 help-excerpt-lines)) (<= line (nth 1 help-excerpt-lines)))))
+           ;; the rows of the other major modes are under the line of the count, which is no title
+           (now (cond (title text)
+                      ((and help-page-mode (string-prefix-p help-others-title text)) help-others-title)
+                      (t section))))
+      (if (and (> line 0) (not in-definition) (not title))
+        (cond
+          ;; the line of the filter of a page (the key `/`): a note, on every page the search takes
+          ((string-prefix-p help-filter-title text) (buffer-set-face line 0 line (length text) "help-note"))
+          (help-page-mode (help-set-mode-faces line text now))
+          ((string-prefix-p "Key: " (buffer-line 0)) (help-set-key-page-faces line text))
+          ((string-prefix-p "Apropos: " (buffer-line 0)) (help-set-apropos-faces line text))
+          (t (help-set-prose-faces line text))))
+      (help-set-kind-faces (+ line 1) now))))
+
+;; ── no text lost at the edge of the window (RFC-054, 3.5; #449) ────────
+;; The buffer *Help* keeps the whole text of its page and wraps: the minor mode visual-line
+;; is on in it, so each window lays the page out at its own width, and a long line breaks
+;; before a word instead of being cut. auto-fill is off in the buffer in every state. The
+;; page of a variable in its line of one piece (the key v) is the page that does not wrap:
+;; its value is read by scrolling to the side. The modes are set again each time a page is
+;; written and each time one is shown again from the history.
+;; RFC-054, 3.5.
+(defun help-set-wrap ()
+  "Wrap the page of the help buffer: visual-line on and auto-fill off in
+*Help*, so that no line of a page is cut at the edge of a window. The page of a variable in
+its line of one piece (help-value-one-line) does not wrap."
+  (let ((known (minor-mode-list-all)))
+    (if (member "auto-fill" known) (minor-mode-set "auto-fill" nil))
+    (if (member "visual-line" known)
+      (minor-mode-set "visual-line" (if help-value-one-line nil t)))
+    nil))
 
 ;; ── the languages of the page (SPEC-423, piece 2) ──────────────────────
 ;; The lines of the source of a definition, when the page has a Source section, are declared
 ;; T-Lisp: from the first line after the blank that follows the path, to the last line that is
 ;; not blank before the next title of a section (or before the end of the page). The tokenizer gives them
 ;; the colours of a T-Lisp file. A page with no source declares none.
+;; SPEC-423.
 (defun help-page-title-p (text)
   "Whether TEXT is the title of a section of the page."
   (and (> (length text) 3) (string-prefix-p "— " text) (string-suffix-p "—" text)))
@@ -211,6 +510,7 @@ no title follows to LAST."
 ;; Every page gives the WHOLE list: its source range, or the empty list when it has no source
 ;; lines (the ranges of the old page go with its text when the buffer is emptied; the empty list
 ;; says so again, so that no page keeps what another declared).
+;; SPEC-423, piece 2; SPEC-426.
 (defun help-set-languages ()
   "Declare T-Lisp the lines of the source of the page of the help buffer:
 from the first line after the blank that follows the path to the last line that is not blank
@@ -242,6 +542,7 @@ the definition that runs: it declares the lines the page counted when it was com
             (format "%d" (hashmap-get src "line"))
             "\n\n" (hashmap-get src "excerpt"))))
 
+;; RFC-052, 6.2.
 (defun help-source-line (src)
   "Return the line of Source of the page of a function from what
 help-definition-source answers for it: where the definition is
@@ -256,6 +557,7 @@ T-Lisp."
         (concat "— Source —  " (hashmap-get src "path") ":"
                 (format "%d" (hashmap-get src "line")))))))
 
+;; RFC-052, 6.1 and 6.2.
 (defun help-definition-section (src)
   "Format the Source section of the page of a function
 from what help-definition-source answers: the line of Source, and under it the
@@ -339,7 +641,9 @@ and no cursor."
              (title (concat "Function: " rname))
              (head (concat (help-linkify sig) "\n\n"
                            (help-linkify doc)
-                           (if (nilp mod) "" (concat "\n\nFrom module: " mod))))
+                           ;; the module is said once, in the line of the signature (RFC-054, 3.6, M10); a line
+                           ;; of its own says it only when the signature does not
+                           (if (and mod (not (string-contains-p "— from module " sig))) (concat "\n\nFrom module: " mod) "")))
              (rest (concat
                      (help-definition-section src)
                      (help-list-section "Key bindings" ", " keys)
@@ -357,6 +661,7 @@ and no cursor."
                 (list (+ source-line 2)
                       (+ source-line 1 (length (string-split text "\n"))))))))))
 
+;; #448; RFC-054, R6.
 (defun help-key-names (keys)
   "The keys KEYS as a page of the help names them: each
 spelled as the key handler names it (key-handler-name), each once, and none
@@ -372,6 +677,7 @@ that no press gives a name to. KEYS is a list of key strings; nil is no key."
             (setq out (cons name out))))))
     (reverse out)))
 
+;; RFC-052, 6.5.
 (defun help-function-text (name &optional source)
   "Return the text of the page of NAME. For a function: its signature, its docstring, its
 module, the definition that runs (where it is, and its whole text), its key bindings, its
@@ -387,6 +693,7 @@ Changes no buffer, no mode and no cursor."
       (let ((page (help-function-page name source)))
         (help-page-text (nth 0 page) (concat (nth 1 page) (nth 2 page)))))))
 
+;; SPEC-113 (the layout of sections); RFC-052, 6.5.
 (defun describe-function (name)
   "Show the signature, docstring, the definition that runs with where it is,
 key bindings, references, related, and examples for the named T-Lisp function in *Help*
@@ -461,6 +768,7 @@ visible callable name from callable-command-details."
 ;; handler asks. Before #445 the page held every binding of the state of the
 ;; editor, from every major mode, and a raw form where a binding had no
 ;; description (RFC-054, 1.1).
+;; RFC-054, 3.1; the decision of the user: one count, v shows them.
 (defvar help-page-mode nil
   "The page of a mode that is shown in *Help*: (MAJOR SHOWN), where MAJOR is
 the major mode of the page, SHOWN t while the list of the other major modes is
@@ -521,6 +829,7 @@ page invents no name."
         nil))
     nil))
 
+;; RFC-054, 3.1.
 (defun help-key-less-p (a b)
   "t when the key A comes before the key B in a list of the help:
 a key alone before a sequence of keys; then by the spelling, compared by
@@ -691,6 +1000,7 @@ v hides them, and a row for each of the rows of that list."
           "\n\n" (help-others-count-line major t) "\n"
           (string-join "\n" (help-other-mode-rows major))))
 
+;; #445; RFC-054, 3.1.
 (defun help-mode-text ()
   "Return the text of the page of the mode of the buffer that is current:
 its title names the major mode, with its docstring; each
@@ -816,6 +1126,7 @@ eighth the page is returned as it is."
         (help-variable-page name value docstring doc module src refs want)
         (+ n 1)))))
 
+;; SPEC-113.
 (defun describe-variable (name)
   "Show the page of the named variable in *Help*:
 what `help-variable-text` returns for NAME. The page begins with its value
@@ -852,6 +1163,7 @@ describe-variables-list (every visible non-function global binding)."
     "describe-variable"))
 
 ;; ── describe-key ──────────────────────────────────────────────────────
+;; #448.
 (defun help-key-text (key)
   "Return the text of the page of the key KEY in the buffer that is current:
 the command it runs there and that command's docstring; that KEY begins a
@@ -1000,6 +1312,7 @@ Searches docstring BODIES."
 (defvar help-history (list))
 (defvar help-history-pos 0)
 (defvar help-references (list))
+;; RFC-052, 6.3.
 (defvar help-page-variable nil
   "The name of the variable whose page is shown in *Help*; nil for every other
 page. The key v of the help mode reads it.")
@@ -1030,6 +1343,196 @@ the page touches them, no face and no reference. They are
 never looked for in the text of the page: a docstring can hold the words of
 the line of Source and of the definition.")
 
+;; ── a search in a page of the help (RFC-054, 3.7; #451) ────────────────
+;; In a help buffer, `/` asks for a word and keeps the rows of the page that hold it. The title,
+;; the titles of the sections, the headings of the lists of the page of a mode and its line of
+;; the count stay, so a person sees where a row comes from. `/` again with no word shows every
+;; row again; Escape at the prompt leaves the search, and every row is on the page then too: the
+;; page is written again whole before the prompt opens. The entry of the history is never
+;; changed: the rows are kept from its text, and every page the history writes again (l, r, v,
+;; a page opened by Enter) shows every row.
+;;
+;; The search takes the pages that list keys or names and show no definition: the page of a mode,
+;; the page of apropos and that of apropos-documentation. The lines of a definition are counted
+;; when its page is composed (help-page-lines); a row left out would move them. The list of M-x
+;; is the popup of the completion, not a page of the help.
+(defvar help-filter-title "Rows that hold: "
+  "The start of the line a filtered page has under its title: the word its rows were kept by,
+how many of its rows are on the page, and what a second `/` with no word does.")
+
+(defvar help-filter-word nil
+  "The word the page shown in *Help* keeps its rows by (the key `/` of the help mode); nil while
+every row of the page is shown. The page written again whole sets it nil.")
+
+(defun help-filter-page-p ()
+  "t when the page shown in *Help* is one the search takes: the page of a mode, the page of
+apropos or that of apropos-documentation, read from its title."
+  (let ((title (buffer-line 0)))
+    (or (string-prefix-p "Mode: " title)
+        (string-prefix-p "Apropos: " title)
+        (string-prefix-p "Apropos doc: " title))))
+
+(defun help-filter-close (block after blocks)
+  "Add BLOCK to BLOCKS when it is open, closed: (FIRST LAST LINE ...), the numbers of its first
+and its last line and its lines in their order. AFTER is the number of the line that follows the
+last one of BLOCK. BLOCKS as it is when no block is open. While a block is open it is (FIRST
+HEAD LINE ...): the lines after its head, the last one first."
+  (if block
+    (cons (cons (car block) (cons (- after 1) (cons (nth 1 block) (reverse (cdr (cdr block)))))) blocks)
+    blocks))
+
+(defun help-filter-blocks (lines n block blocks mode)
+  "The lines LINES of a page as its blocks, each closed (help-filter-close). On the page of a mode
+(MODE t) a row is one line that begins with two spaces, and so is a block of its own (the lines
+of the minor modes and the rows of the keys); on another page (MODE nil) a block is every line
+between two empty ones: a row of apropos is the line of its name and the lines of its
+description under it, a description of several lines among them. An empty line ends a block and
+is on none. N is the number of the first line of LINES."
+  (if (null lines)
+    (reverse (help-filter-close block n blocks))
+    (let ((line (car lines)))
+      (cond
+        ((string= line "")
+         (help-filter-blocks (cdr lines) (+ n 1) nil (help-filter-close block n blocks) mode))
+        ((and block (> (car block) 0)
+              (if mode
+                  ;; a line that begins with two spaces is a row, a block of its own; one that does not
+                  ;; goes on in the block open before it
+                  (not (string-prefix-p "  " line))
+                  t))
+         (help-filter-blocks (cdr lines) (+ n 1) (cons (car block) (cons (nth 1 block) (cons line (cdr (cdr block))))) blocks mode))
+        (t
+         (help-filter-blocks (cdr lines) (+ n 1) (list n line) (help-filter-close block n blocks) mode))))))
+
+(defun help-filter-row-p (head mode section)
+  "t when the block whose first line is HEAD is a row, what a word keeps or leaves out. On a page
+that is not the page of a mode (MODE nil): every block. On the page of a mode (MODE t): a line of
+the minor modes (SECTION `minors'), and a row of a key (SECTION `keys': a line that begins with
+two spaces and has four spaces before its description). A heading of a list, the line of the
+count and the sentence of another state are no rows."
+  (cond
+    ((help-page-title-p head) nil)
+    ((string-prefix-p help-others-title head) nil)
+    ((not mode) t)
+    ((string= section "minors") (string-prefix-p "  " head))
+    ((string= section "keys") (if (help-first-match-end "    " head) t nil))
+    (t nil)))
+
+(defun help-filter-holds (block word)
+  "t when a line of BLOCK holds WORD, whatever the case of its letters."
+  (string-contains-p (string-downcase word) (string-downcase (string-join "\n" (cdr (cdr block))))))
+
+(defun help-filter-keep (blocks word mode section out kept rows)
+  "The blocks BLOCKS of a page filtered by WORD: (OUT KEPT ROWS). OUT is the list of the blocks
+kept, in their order, each (BLOCK ADJACENT): ADJACENT is t when the block before it that was
+kept ends on the line before its first one, so no empty line stood between them on the page.
+KEPT and ROWS count the rows of the page kept and the rows of the page. MODE and SECTION are
+those of help-filter-row-p; the section changes at the titles of the page of a mode."
+  (if (null blocks)
+    (list (reverse out) kept rows)
+    (let* ((block (car blocks))
+           ;; a closed block is (FIRST LAST HEAD LINE ...): its first line is its third element
+           (head (nth 2 block))
+           ;; the first line of the page is its title: it is on every page
+           (row (if (= (car block) 0) nil (help-filter-row-p head mode section)))
+           (holds (if row (help-filter-holds block word) nil))
+           (now (cond ((string= head help-minors-title) "minors")
+                      ((string= head help-keys-title) "keys")
+                      (t section)))
+           (out-now (if (or (not row) holds)
+                        (cons (list block (if (null out) nil (= (+ (nth 1 (car (car out))) 1) (car block)))) out)
+                        out)))
+      (help-filter-keep (cdr blocks) word mode now out-now (+ kept (if holds 1 0)) (+ rows (if row 1 0))))))
+
+(defun help-filter-rest-lines (kept lines first)
+  "The lines of the blocks KEPT after the title of the page, the list LINES made so far: an
+empty line before each block that did not follow the one before it on the next line, and before
+the first one (FIRST t)."
+  (if (null kept)
+    lines
+    (let ((entry (car kept)))
+      (help-filter-rest-lines (cdr kept)
+                              (append lines (if (or first (not (nth 1 entry))) (list "") (list)) (cdr (cdr (car entry))))
+                              nil))))
+
+(defun help-filter-text (text word)
+  "The page TEXT with the rows that do not hold WORD left out: under the title and an empty line,
+one line (help-filter-title) that names WORD and counts the rows kept and the rows of the page;
+then the blocks kept, an empty line between two that had one on the page. nil when the page has
+no row, or when no row of it holds WORD: the page stays as it is. Changes nothing."
+  (let* ((mode (if help-page-mode t nil))
+         (kept (help-filter-keep (help-filter-blocks (string-split text "\n") 0 nil (list) mode)
+                                 word mode "" (list) 0 0))
+         (out (nth 0 kept))
+         (n (nth 1 kept))
+         (m (nth 2 kept)))
+    (if (or (= m 0) (= n 0) (null out))
+      nil
+      (string-join "\n"
+        (append (cdr (cdr (car (car out))))
+                (list "" (concat help-filter-title word "   (" (number-to-string n) " of "
+                                 (number-to-string m) " rows; / with no word shows every row)"))
+                (help-filter-rest-lines (cdr out) (list) t))))))
+
+(defun help-filter-write (text)
+  "Write TEXT in the help buffer in the place of the page shown: nothing is added to the history
+and no entry of it is changed. The faces, the languages, the references and the wrap are set as a
+page written from the history sets them (help-history-render)."
+  (progn
+    (buffer-set-read-only nil help-buffer-name)
+    (let ((lines (buffer-line-count)))
+      (when (> lines 1)
+        (let ((last (- lines 1)))
+          (buffer-delete-range 0 0 last 100000))))
+    (buffer-insert-at-position 0 0 text)
+    (help-set-faces)
+    (help-set-languages)
+    (buffer-set-read-only t help-buffer-name)
+    (help-set-wrap)
+    (help-detect-references)
+    (cursor-move 0 0)
+    (editor-set-mode "normal")))
+
+(defun help-filter ()
+  "In the help buffer, keep the rows of the page that hold a word: the page of a mode, the page
+of apropos and that of apropos-documentation. `/` again with no word shows every row again.
+The titles stay on the page."
+  (interactive)
+  (cond
+    ((and (help-filter-page-p) (> (length help-history) 0))
+     (progn
+       ;; every row is on the page before the prompt opens: Escape at the prompt leaves the search
+       ;; with every row on the page, whether or not the page was filtered
+       (if help-filter-word (help-history-render (nth help-history-pos help-history)))
+       (setq help-filter-word nil)
+       (read-from-minibuffer "Keep the rows that hold: " "" "help-filter-history" "help-filter-run")))
+    (t
+     (message "This page has no list of keys or names: / searches the page of a mode, apropos and apropos-documentation"))))
+
+(defun help-filter-run (word)
+  "Keep the rows of the page of the help buffer that hold WORD, and show every row again when
+WORD is empty or made of spaces. The titles of the page stay. Takes its word as one argument, so
+a program can call it without the prompt: it is the accept function of `help-filter`."
+  (let ((kept (string-trim (if (stringp word) word ""))))
+    (cond
+      ((string= kept "")
+       (progn
+         ;; a filtered page is written again whole from its entry of the history, which is never changed
+         (if (and help-filter-word (help-filter-page-p) (> (length help-history) 0))
+           (progn
+             (help-history-render (nth help-history-pos help-history))
+             (setq help-filter-word nil)))
+         (message "Every row is on the page")))
+      ((not (help-filter-page-p))
+       (message "This page has no list of keys or names: / searches the page of a mode, apropos and apropos-documentation"))
+      (t
+       (let ((text (help-filter-text (concat (nth 0 (nth help-history-pos help-history)) "\n\n"
+                                             (nth 1 (nth help-history-pos help-history)))
+                                     kept)))
+         (if text
+           (progn (setq help-filter-word kept) (help-filter-write text))
+           (message "This page has no row to keep")))))))
+
 (defun help-refs-outside (refs first last)
   "The references REFS (a line and a name) whose line is not from FIRST to LAST."
   (if (null refs)
@@ -1058,6 +1561,7 @@ to REFS (line first)."
           (setq so-far (cons (list line (nth 2 name)) so-far)))
         so-far))))
 
+;; SPEC-426.
 (defun help-detect-references ()
   "Scan the current *Help* buffer for the names in brackets; store in
 help-references. On the page of a special form the brackets of its signature
@@ -1073,6 +1577,7 @@ are left out."
         refs
         (filter (lambda (ref) (not (= (nth 0 ref) 2))) refs)))))
 
+;; RFC-052, 6.1; #445.
 (defun help-history-push (title body &optional variable function source lines mode)
   "Push (title body variable one-line function source lines mode) onto the help
 navigation history before rendering a new page: the name of the variable the
@@ -1105,9 +1610,13 @@ the references; and the page of a mode for the key v."
     (help-set-languages)
     (buffer-set-read-only t help-buffer-name)
     (major-mode-set "help")
+    ;; a page shown again from the history wraps in its window too (RFC-054, 3.5)
+    (help-set-wrap)
     (help-detect-references)
     (cursor-move 0 0)
     (editor-set-mode "normal")
+    ;; the entry of the history shows every row: a filter of the page before is gone
+    (setq help-filter-word nil)
     help-buffer-name))
 
 (defun help-references-list ()
@@ -1190,6 +1699,7 @@ In another page, a name in brackets or the word at the cursor is followed."
     (if (< (nth 0 (car refs)) cur-line) (car refs)
       (help-find-less-ref (cdr refs) cur-line))))
 
+;; RFC-052, 6.5.
 (defun help-goto-ref (ref)
   "Put the cursor on the first character of the name in brackets of REF — a (line name) of
 help-references — wherever the brackets begin on their line: symbol-at-point reads the name
@@ -1236,6 +1746,7 @@ there (a name of the text of the manual can begin inside an example)."
     (cons entry (cdr lst))
     (cons (car lst) (help-history-replace (- n 1) entry (cdr lst)))))
 
+;; RFC-054, 3.1; the decision of the user.
 (defun help-other-keys-toggle ()
   "On the page of a mode in *Help*: show the list of the other major modes
 when it is hidden, and hide it when it is shown (one count, and v shows
@@ -1283,6 +1794,7 @@ added to the history. On another page, a message."
             help-history))
         (help-history-render (nth help-history-pos help-history)))))))
 
+;; HELP2, the user's decision 6.
 (defun help-history-clear ()
   "Empty the help navigation history (q, or Escape, leaves
 help; a later visit does not start in an earlier one)."
@@ -1322,6 +1834,8 @@ buffer is gone. The history of this visit is cleared."
 (key-bind "S-TAB" "(help-prev-ref)" "normal" "help")
 ;; s: the text that was loaded, in a read-only buffer (RFC-052, 6.1; decision 1)
 (key-bind "s" "(help-view-source)" "normal" "help")
+;; /: keep the rows of the page that hold a word (RFC-054, 3.7; the decision of the user: the key /)
+(key-bind "/" "(help-filter)" "normal" "help")
 
 ;; ── The source of a definition (RFC-052, 6.1; the decision of the user on where s leads) ──
 ;; s never opens the file on disk: it opens the text that was loaded, as it was when the editor
@@ -1517,12 +2031,14 @@ Parses the 'file:line:text' format of helpgrep results."
 ;; ── Info reader: browse .info manuals (SPEC-112, #179) ──────────────
 (defvar info-nodes (hashmap))
 (defvar info-current-node "")
+;; #375.
 (defvar info-return-id nil
   "The identity (buffer-id) of the buffer that was shown when *Info* was
 opened. q (info-bury) buries *Info* and shows that buffer again —
 the buffer, not whichever buffer has its name by then. It is KEPT after
 q: the manual opened again from inside *Info* is not a new origin. nil
 until *Info* was entered from another buffer.")
+;; #375.
 (defvar info-return-cursor nil
   "The (line column) the cursor had in info-return-buffer when *Info* was
 opened: q puts it back.")
@@ -1582,6 +2098,7 @@ the manual is not installed or has no such node — and then nothing changes."
          (setq info-nodes nodes)
          (info--render-node node))))))
 
+;; HELP2, decision 4.
 (defun info--visit (manual node)
   "Show NODE of MANUAL as a NAVIGATION: the node shown
 now is recorded in the history, and nothing lies ahead of it any more (a

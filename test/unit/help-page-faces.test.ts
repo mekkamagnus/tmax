@@ -16,10 +16,13 @@ import { describe, expect, test } from "bun:test";
 import { Editor } from "../../src/editor/editor.ts";
 import type { EditorState, FaceSpans, HighlightSpan } from "../../src/core/contracts/editor.ts";
 import { createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
+import { defaultDarkTheme } from "../../src/syntax/types.ts";
 
 const HEADING = { bold: true };
 const LINK = { fg: "#61afef" };
 const PATH = { fg: "#61afef", underline: true };
+/** The face of a key on a page (RFC-054, 3.3; #446): the colour of a string in the code. */
+const KEY = { fg: defaultDarkTheme.string?.fg };
 
 const spansOf = (editor: Editor): FaceSpans => {
   const spans = (editor.getState() as { faceSpans?: FaceSpans }).faceSpans;
@@ -128,6 +131,7 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     const titlesOfLines = new Map<number, number>();
     // the line of Source of a page of a function carries its location on the line of the title (SPEC-426)
     const onTheLine = new Set<number>();
+    const keysOfLines = new Set<number>();
     for (let n = 1; n < count(editor); n++) {
       const text = line(editor, n);
       if (/^— .*—$/.test(text)) titles.add(n);
@@ -136,9 +140,12 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
       if (followed && !/^— Source —  .+$/.test(text)) titlesOfLines.set(n, followed[0].length - 2);
       if (/^— Source —$/.test(line(editor, n - 1))) paths.add(n);
       if (/^— Source —  .+$/.test(text)) onTheLine.add(n);
+      // the line under the title of the key bindings holds the keys of a function: each has the face of a key
+      // since RFC-054 (M4; #446), read apart here
+      if (line(editor, n - 1) === "— Key bindings —") keysOfLines.add(n);
     }
     expect(paths.size + onTheLine.size).toBeLessThanOrEqual(1);
-    const kinds: Record<"title" | "path" | "link", number> = { title: 0, path: 0, link: 0 };
+    const kinds: Record<"title" | "path" | "link" | "key", number> = { title: 0, path: 0, link: 0, key: 0 };
     for (let n = 0; n < count(editor); n++) {
       const text = line(editor, n);
       for (const span of spans[n] ?? []) {
@@ -152,12 +159,15 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
         else if (paths.has(n) && span.start === 0 && span.end === text.length) { expect(span.style).toEqual(PATH); kinds.path++; }
         else if (/^\[[a-zA-Z][-a-zA-Z0-9]*\]$/.test(piece)) { expect(span.style).toEqual(LINK); kinds.link++; }
         else if (titlesOfLines.has(n) && span.start === 0 && span.end === titlesOfLines.get(n)) { expect(span.style).toEqual(HEADING); kinds.title++; }
+        // a key of the list of the key bindings, as the line spells it (a comma and a space between two)
+        else if (keysOfLines.has(n) && span.face === "help-key" && text.split(", ").some((key) => key === piece)) { expect(span.style).toEqual(KEY); kinds.key++; }
         else throw new Error(`a span of another kind at ${n}:${span.start}-${span.end}: ${JSON.stringify(piece)} ${JSON.stringify(span.style)}`);
       }
     }
     expect(kinds.path).toBe(paths.size + (onTheLine.size > 0 && page.startsWith("a command of T-Lisp") ? 1 : 0)); // a location on the line: for a definition a module holds
     expect(kinds.title).toBe(titles.size + onTheLine.size + titlesOfLines.size); // the title of the page, of every section, of the line of Source, and of every line that goes on
     expect(kinds.link).toBe(bracketsOf(editor).length); // every name in brackets, and no other span
+    expect(kinds.key).toBe([...keysOfLines].reduce((sum, n) => sum + line(editor, n).split(", ").length, 0)); // each key of the line of the keys, once
   });
   }
 
@@ -169,12 +179,18 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     expect(signature.startsWith("[help-follow] ()")).toBe(true);
     expect(styleAt(spans, 2, 12)).toEqual(LINK);         // the closing bracket
     expect(styleAt(spans, 2, 13)).toBeUndefined();       // the blank after it
-    // the docstring lines (4 to 6: SPEC-445 gave it two more), the module line (9) and the lines of the
-    // definition have no face; the line of Source (11) carries its location since SPEC-426
-    expect(line(editor, 10)).toBe("");
-    expect(line(editor, 11)).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
-    expect(line(editor, 26)).toBe("— Key bindings —"); // the witness: the definition is the lines 13 to 24
-    for (const n of [1, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 30]) {
+    // the docstring lines (4 to 7: SPEC-445 gave it two more) and the lines of the definition have no face; the line
+    // of Source carries its location since SPEC-426. Since RFC-054 (M10) the page has no line "From module:" (the
+    // module is said once, in the signature: line 2 ends with it): every line under the docstring is two higher
+    expect(line(editor, 2)!.endsWith("— from module editor/commands/describe")).toBe(true);
+    expect(line(editor, 8)).toBe("");
+    expect(line(editor, 9)).toMatch(/^— Source —  commands\/describe\.tlisp:\d+$/);
+    expect(line(editor, 24)).toBe("— Key bindings —"); // the witness: the definition is the lines 11 to 22
+    // since RFC-054 (M4; #446) the keys of the function, on the line under the title of the key bindings, have the
+    // face of a key: read apart here (line 25)
+    expect(line(editor, 25)).toBe("Enter");
+    expect(spans[25]).toEqual([{ start: 0, end: 5, face: "help-key", style: KEY }]);
+    for (const n of [1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 28]) {
       expect({ n, text: line(editor, n), spans: spans[n] ?? [] }).toEqual({ n, text: line(editor, n), spans: [] });
     }
   });
@@ -243,7 +259,9 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
       for (const s of spans[n] ?? []) {
         const text = line(editor, n);
         const piece = text.slice(s.start, s.end);
-        expect(n === 0 || /^— .*—$/.test(text) || /^\[[-a-zA-Z0-9]+\]$/.test(piece) || /:\d+$/.test(text)).toBe(true);
+        // a key of the page (RFC-054, #446: the line under the title of the key bindings) is a fourth kind
+        const key = n > 0 && s.face === "help-key" && line(editor, n - 1) === "— Key bindings —";
+        expect(n === 0 || /^— .*—$/.test(text) || /^\[[-a-zA-Z0-9]+\]$/.test(piece) || /:\d+$/.test(text) || key).toBe(true);
       }
     }
   });

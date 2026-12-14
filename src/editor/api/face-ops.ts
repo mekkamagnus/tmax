@@ -8,14 +8,18 @@
  * gives the editor a new buffer with the ranges, through the one closure every edit goes
  * through. The current buffer only is touched. The name of a face is one of the table
  * (`src/syntax/faces.ts`): a word that is not there is refused and named.
+ *
+ * RFC-054 (D4: five faces, themed): `face-set-style` gives a face the style of a theme and
+ * `face-style` answers the style in force. A theme changes a style; it adds no face.
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
-import { createList, createNil, createNumber, createString } from "../../tlisp/values.ts";
+import { createList, createNil, createNumber, createString, createBoolean, createHashmap } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
 import { createValidationError, type AppError } from "../../error/types.ts";
 import { isFacedBuffer, lastLineOf, type FaceRange, type FacedBuffer, type LanguageRange, type TextBuffer } from "../../core/contracts/buffer.ts";
-import { faceStyle, FACE_NAMES } from "../../syntax/faces.ts";
+import type { ANSIStyle } from "../../core/contracts/editor.ts";
+import { faceStyle, setFaceStyle, FACE_NAMES } from "../../syntax/faces.ts";
 import { LANGUAGE_NAMES, languageFilename } from "../../syntax/highlight-buffer.ts";
 
 export interface FaceOpsContext {
@@ -61,6 +65,19 @@ function facedCurrent(ctx: FaceOpsContext, name: string): Either<AppError, Faced
   if (!isFacedBuffer(buffer)) return Either.left(createValidationError('ConstraintViolation', `${name}: the current buffer cannot hold a face`, 'buffer', 'plain', 'a buffer that can hold ranges'));
   return Either.right(buffer);
 }
+
+/** The name of a face a primitive was given, or its refusal: the word must be one of the table. */
+function faceNamed(primitive: string, args: TLispValue[]): Either<AppError, string> {
+  if (args[0]!.type !== "string") return Either.left(createValidationError('TypeError', `${primitive} argument 1 must be a string: the name of a face`, 'args', args[0]!.type, 'string'));
+  const face = args[0]!.value as string;
+  if (faceStyle(face) === undefined) {
+    return Either.left(createValidationError('ConstraintViolation', `${primitive}: "${face}" is not a face. The faces are: ${FACE_NAMES.join(", ")}`, 'face', face, FACE_NAMES.join(", ")));
+  }
+  return Either.right(face);
+}
+
+/** The fields of a style: a colour for `fg` and `bg`, t or nil for the others. */
+const STYLE_FIELDS: Readonly<Record<string, "colour" | "flag">> = { fg: "colour", bg: "colour", bold: "flag", underline: "flag", dim: "flag" };
 
 export function createFaceOps(ctx: FaceOpsContext): Map<string, TLispFunctionImpl> {
   const api = new Map<string, TLispFunctionImpl>();
@@ -146,6 +163,48 @@ export function createFaceOps(ctx: FaceOpsContext): Map<string, TLispFunctionImp
     }
     ctx.setCurrentBuffer(buffer.right.withLanguages(ranges));
     return Either.right(createNil());
+  });
+
+  // (face-set-style "FACE" STYLE) — RFC-054 (D4): the style of a theme for FACE. STYLE is a hashmap whose
+  // keys are fg, bg (a colour) and bold, underline, dim (t or nil); nil gives the face the style of the
+  // table again. The name of a face must be one of the table: a theme changes a style, it adds no face.
+  api.set("face-set-style", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length !== 2) return arity("face-set-style", args, "2 arguments: face and style");
+    const named = faceNamed("face-set-style", args);
+    if (Either.isLeft(named)) return named;
+    if (args[1]!.type === "nil") {
+      setFaceStyle(named.right, undefined);
+      return Either.right(createNil());
+    }
+    if (args[1]!.type !== "hashmap") {
+      return Either.left(createValidationError('TypeError', "face-set-style argument 2 must be a hashmap (fg, bg, bold, underline, dim) or nil for the style of the table", 'args', args[1]!.type, 'a hashmap or nil'));
+    }
+    const style: ANSIStyle = {};
+    for (const [field, value] of args[1]!.value as Map<string, TLispValue>) {
+      const kind = STYLE_FIELDS[field];
+      if (kind === undefined) {
+        return Either.left(createValidationError('ConstraintViolation', `face-set-style: "${field}" is not the field of a style. The fields are: ${Object.keys(STYLE_FIELDS).join(", ")}`, 'field', field, Object.keys(STYLE_FIELDS).join(", ")));
+      }
+      if (kind === "colour") {
+        if (value.type !== "string") return Either.left(createValidationError('TypeError', `face-set-style: "${field}" must be a string: a colour`, 'args', value.type, 'string'));
+        (style as Record<string, unknown>)[field] = value.value;
+      } else {
+        if (value.type !== "boolean" && value.type !== "nil") return Either.left(createValidationError('TypeError', `face-set-style: "${field}" must be t or nil`, 'args', value.type, 't or nil'));
+        (style as Record<string, unknown>)[field] = value.type === "boolean" ? value.value === true : false;
+      }
+    }
+    setFaceStyle(named.right, style);
+    return Either.right(createNil());
+  });
+
+  // (face-style "FACE") → the style in force, a hashmap (fg, bg, bold, underline, dim)
+  api.set("face-style", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length !== 1) return arity("face-style", args, "1 argument: face");
+    const named = faceNamed("face-style", args);
+    if (Either.isLeft(named)) return named;
+    const style = faceStyle(named.right)!;
+    return Either.right(createHashmap(Object.entries(style).map(([field, value]): [string, TLispValue] =>
+      [field, typeof value === "boolean" ? createBoolean(value) : createString(value as string)])));
   });
 
   // (buffer-languages)

@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { withoutFollowDocstringOf445 } from "../helpers/help-pages-445.ts";
+import { moduleOnceOnThePage } from "../helpers/help-pages-rfc054.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
@@ -78,7 +79,7 @@ const withoutDocstringsOfSpchA = (lines: string[], documented: boolean): string[
     if (key === undefined) { out.push(line); continue; }
     const bare = `${key}  →  [(apropos-documentation)]`;
     if (!documented) { expect({ key, line }).toEqual({ key, line: bare }); out.push(bare); continue; }
-    expect({ key, line, next: lines[i + 1] }).toEqual({ key, line: `${bare}  ; Prompt for a regex and list functions whose docstrings match in *Help*.`, next: "Searches docstring BODIES. M-x discoverable via this docstring." });
+    expect({ key, line, next: lines[i + 1] }).toEqual({ key, line: `${bare}  ; Prompt for a regex and list functions whose docstrings match in *Help*.`, next: "Searches docstring BODIES." }); // the docstring of apropos-documentation since RFC-054 (#447)
     out.push(bare);
     i++;
   }
@@ -305,7 +306,9 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           // the docstring of help-follow has two sentences more since SPEC-445: they are cut exactly (help-pages-445.ts)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(name, text.split("\n"))).join("\n");
-          const ofMain = withoutSourceSection(withoutBracketsOfTheSignature(name, withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n"))).join("\n");
+          // (RFC-054, M10: the module is said once on the page, in the line of its signature; what changed is read by
+          // moduleOnceOnThePage, and the rest of the page is the rest of the record)
+          const ofMain = withoutSourceSection(withoutBracketsOfTheSignature(name, moduleOnceOnThePage(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false), text).split("\n"))).join("\n");
           expect({ name, page: name === "describe-function help-follow" ? withoutFollowDocstringOf445(mine) : mine }).toEqual({ name, page: ofMain });
           continue;
         }
@@ -320,12 +323,31 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         // SPEC-445 (#445) added lines to the manual above the matches of `key-bind` (the page of the mode is described
         // there): the text of the page of helpgrep is the same and its line numbers moved, so with "file:NNN:" cut
         // to "file:" the page is the record (as SPEC-433 did for `defun` in test/unit/special-forms-428.test.ts)
+        // #447 (RFC-054): the row of balance-windows on the page of apropos for `window` no longer names two changes.
+        // The row is read apart (a row: its name in brackets, then its lines up to the empty line); the rest is the record
+        if (name === "apropos-run window") {
+          const row = "[balance-windows]";
+          const cut = (lines: string[]): string[] => {
+            const out: string[] = [];
+            for (let i = 0; i < lines.length; i++) {
+              if (lines[i] === row) { while (i + 1 < lines.length && lines[i + 1] !== "") i++; continue; }
+              out.push(lines[i]!);
+            }
+            return out;
+          };
+          expect(text.split("\n").includes(row)).toBe(true);
+          expect({ name, page: cut(text.split("\n")).join("\n") }).toEqual({ name, page: cut(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false).split("\n")).join("\n") });
+          continue;
+        }
         if (name === "helpgrep-run key-bind") {
           const withoutLineNumbers = (t: string): string => t.replace(/:\d+(?=:)/g, "");
           expect({ name, page: withoutLineNumbers(text) }).toEqual({ name, page: withoutLineNumbers(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false)) });
           continue;
         }
-        expect({ name, page: text }).toEqual({ name, page: withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false) });
+        const ofMain = withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false);
+        // RFC-054 (M10): the page of a function says its module once, in the line of its signature. What changed is
+        // read (moduleOnceOnThePage); all the rest of the page is the rest of the record
+        expect({ name, page: text }).toEqual({ name, page: name.startsWith("describe-function ") ? moduleOnceOnThePage(ofMain, text) : ofMain });
       }
     } finally { fixture.dispose(); }
   });

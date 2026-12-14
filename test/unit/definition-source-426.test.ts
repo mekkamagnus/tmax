@@ -422,7 +422,8 @@ describe("SPEC-426 D-4: a function that only its module defines is described (de
     // its name is not in brackets in its signature: help-linkify knows the names of the exports only (the names a
     // page of another function puts in brackets are those of RFC-052, 6.4)
     expect(lines.slice(0, 3)).toEqual(["Function: probe-426-only-in-a", "", "probe-426-only-in-a (x) — from module probe-426/a"]);
-    expect(lines).toContain("From module: probe-426/a");
+    // (RFC-054, M10: the module is said once, in the line of the signature; the line "From module:" is gone from the page of a function)
+    expect(lines.filter((line) => line.includes("probe-426/a"))).toEqual(["probe-426-only-in-a (x) — from module probe-426/a"]);
     expect(lines[lines.indexOf(LIVE) + 2]).toBe(answer.text);
   });
 
@@ -508,9 +509,9 @@ describe("SPEC-426 D-6: the page of a function", () => {
       "Describe the symbol at point in *Help* and push onto history. On the page",
       "of a mode, only a name in brackets is followed: a cell that is no link (the",
       "name of a minor mode, `Prefix', `Unnamed action') says so.",
-      "Bound to RET in help-mode.",
-      "",
-      "From module: editor/commands/describe",
+      // the fourth line since RFC-054 (#447): the page shows the keys of a command, so the docstring no longer says where it is bound
+      "In another page, a name in brackets or the word at the cursor is followed.",
+      // (RFC-054, M10: no line "From module:"; the signature above says the module)
       "",
       `${SOURCE}  commands/describe.tlisp:${expected.line}`,
       "",
