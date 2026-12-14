@@ -2469,7 +2469,6 @@ shows it.
           (let ((name "four")) (buffer-kill name))  ; => "four"
           (buffer-current)               ; => "three"
           ;; a buffer made under the name of the buffer shown leaves no buffer shown:
-          ;; a buffer made under the name of the buffer shown leaves no buffer shown:
           (buffer-create "three")
           (buffer-kill nil)              ; => error "buffer-kill: current buffer not in buffer map"
           (buffer-kill "no-such")        ; => error "buffer-kill: buffer \"no-such\" not found"
@@ -2482,9 +2481,9 @@ shows it.
      editor, and give NAME.  The argument is one: ‘nil’ names the buffer
      shown.  The recency number of the buffer becomes one less than that
      of every other buffer.  ‘previous-buffer’ goes to the buffer used
-     less recently and, from the most recent, to the last: it reaches
+     more recently and, from the most recent, to the last: it reaches
      the buried buffer at once from the buffer used most recently, and
-     last from any other.  ‘next-buffer’ goes to the buffer used more
+     last from any other.  ‘next-buffer’ goes to the buffer used less
      recently and, from the buried buffer, to the most recent.  Both go
      through the buffers whose name has no star at its ends only: a
      buffer with stars is reached by neither, buried or not.  The buffer
@@ -2494,11 +2493,11 @@ shows it.
      A name that is no buffer gives ‘buffer-bury: buffer "NAME" not
      found’, where NAME is the name given.  A call without argument or
      with more than one is the error ‘buffer-bury requires exactly 1
-     argument’; an argument that is not a string gives ‘buffer-bury
-     requires a string for argument at position 1’.  When no buffer is
-     shown, as after ‘buffer-create’ under the name of the buffer shown,
-     ‘nil’ names no buffer: the error is ‘buffer-bury: current buffer
-     not in buffer map’.
+     argument’; an argument that is neither a string nor nil gives
+     ‘buffer-bury requires a string for argument at position 1’.  When
+     no buffer is shown, as after ‘buffer-create’ under the name of the
+     buffer shown, ‘nil’ names no buffer: the error is ‘buffer-bury:
+     current buffer not in buffer map’.
           ;; the buffers without a star are a.txt, two and three; the buffer shown at the start is a.txt:
           (let ((name "a.txt")) (buffer-bury name))  ; => "a.txt"
           (buffer-create "two")
@@ -4661,6 +4660,8 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
           (major-mode-register "my-mode" '())
           (major-mode-description "my-mode")  ; => ""
           (major-mode-doc "my-mode" "Mode of ours")  ; => "Mode of ours"
+          ;; the description of text is put back, as a fresh editor holds it:
+          (major-mode-doc "text" "Plain text")
           (major-mode-doc "no-such-mode" "Mine")  ; => error "major-mode-doc: mode 'no-such-mode' is not registered"
           (major-mode-doc "my-mode")  ; => error "major-mode-doc requires exactly 2 arguments"
           (major-mode-doc "my-mode" "Mine" 1)  ; => error "major-mode-doc requires exactly 2 arguments"
@@ -4816,6 +4817,7 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      position 2’.
           (magic-mode-add "^MINE " "text")  ; => "text"
           (let ((regexp "^MY ") (mode "text")) (magic-mode-add regexp mode))  ; => "text"
+          ;; in an editor that has just started, whose three rules are those of html and xml:
           (magic-mode-rules)  ; => (("^MINE " "text") ("^MY " "text") ("^<!DOCTYPE" "html") ("^<html" "html") ("^[<][?]xml" "xml"))
           (magic-mode-add "^MY " "text")
           (length (magic-mode-rules))  ; => 5
@@ -4932,6 +4934,8 @@ and ‘nil’, zero, or a negative number disables.
           (minor-mode-lighter "my-minor")  ; => " Mine"
           (minor-mode-register "my-minor" "Mine")
           (minor-mode-lighter "my-minor")  ; => "my-minor"
+          ;; the lighter of line-numbers is put back, as a fresh editor holds it:
+          (minor-mode-set-lighter "line-numbers" "Ln")
           (minor-mode-set-lighter "no-such-mode" "X")  ; => error "minor-mode-set-lighter: no minor mode named 'no-such-mode'"
           (minor-mode-set-lighter)  ; => error "minor-mode-set-lighter requires exactly 2 arguments"
           (minor-mode-set-lighter "my-minor" "X" 1)  ; => error "minor-mode-set-lighter requires exactly 2 arguments"
@@ -6364,44 +6368,44 @@ Node: Tail Call Optimization77734
 Node: Standalone Runtime78416
 Node: Module System95901
 Node: Editor API --- Buffer97355
-Node: Editor API --- Cursor126561
-Node: Editor API --- Text Editing128651
-Node: Editor API --- Strings and Arrays130292
-Node: Editor API --- Search136788
-Node: Editor API --- Regular Expressions138545
-Node: Editor API --- Visual149958
-Node: Editor API --- Text Objects151153
-Node: Editor API --- Kill Ring152393
-Node: Editor API --- Undo/Redo153250
-Node: Editor API --- Modes167970
-Node: Editor API --- Files169159
-Node: Editor API --- JSON185495
-Node: Editor API --- Processes190592
-Node: Editor API --- Folds212803
-Node: Editor API --- Key Bindings220256
-Node: Editor API --- Modules220622
-Node: Editor API --- Hooks221633
-Node: Editor API --- Loading222423
-Node: Editor API --- Syntax223338
-Node: Editor API --- Major Modes224277
-Node: Editor API --- Minor Modes240082
-Node: Editor API --- Plugins246056
-Node: Editor API --- Windows247025
-Node: Editor API --- Registers247820
-Node: Editor API --- LSP248619
-Node: Editor API --- Navigation250613
-Node: Editor API --- Count Prefix252839
-Node: Editor API --- Dired253292
-Node: Editor API --- Replace254011
-Node: Editor API --- Indent254831
-Node: Editor API --- Miscellaneous255456
-Node: Editor API --- AST275623
-Node: Editor API --- Clipboard278495
-Node: Editor API --- Terminal & Viewport279232
-Node: Editor API --- Browse URL280117
-Node: Editor API --- Confirmations280912
-Node: Testing Framework298180
-Node: Index299108
+Node: Editor API --- Cursor126487
+Node: Editor API --- Text Editing128577
+Node: Editor API --- Strings and Arrays130218
+Node: Editor API --- Search136714
+Node: Editor API --- Regular Expressions138471
+Node: Editor API --- Visual149884
+Node: Editor API --- Text Objects151079
+Node: Editor API --- Kill Ring152319
+Node: Editor API --- Undo/Redo153176
+Node: Editor API --- Modes167896
+Node: Editor API --- Files169085
+Node: Editor API --- JSON185421
+Node: Editor API --- Processes190518
+Node: Editor API --- Folds212729
+Node: Editor API --- Key Bindings220182
+Node: Editor API --- Modules220548
+Node: Editor API --- Hooks221559
+Node: Editor API --- Loading222349
+Node: Editor API --- Syntax223264
+Node: Editor API --- Major Modes224203
+Node: Editor API --- Minor Modes240227
+Node: Editor API --- Plugins246338
+Node: Editor API --- Windows247307
+Node: Editor API --- Registers248102
+Node: Editor API --- LSP248901
+Node: Editor API --- Navigation250895
+Node: Editor API --- Count Prefix253121
+Node: Editor API --- Dired253574
+Node: Editor API --- Replace254293
+Node: Editor API --- Indent255113
+Node: Editor API --- Miscellaneous255738
+Node: Editor API --- AST275905
+Node: Editor API --- Clipboard278777
+Node: Editor API --- Terminal & Viewport279514
+Node: Editor API --- Browse URL280399
+Node: Editor API --- Confirmations281194
+Node: Testing Framework298462
+Node: Index299390
 
 End Tag Table
 
