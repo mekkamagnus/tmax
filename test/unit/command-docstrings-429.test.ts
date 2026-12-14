@@ -63,7 +63,7 @@ const OF_393 = [
  *  #406, the commands are the 256 and the callables the 1611: those of #393 and these three, in the order of the list. */
 const RELOAD_COMMANDS = ["reload-module", "reload-module-of-file"];
 const OF_406 = [...RELOAD_COMMANDS, "module-reload"];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS, "help-filter"].sort();
+const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS, "help-filter", "help-escape"].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
@@ -81,9 +81,10 @@ const OF_448 = ["key-handler-name", "key-press-name-p"];
 const OF_452 = ["undo-visit-end"];
 /** RFC-054 (#446, #451): the style of a theme for a face (two primitives of TypeScript), and the search
  *  of a help page: its command `help-filter` (the key `/` of the help buffer, in M-x too) and the accept
- *  function of its prompt. One command enters M-x: the commands are the 257, the 256 of main and `help-filter`.
- *  With RFC-054, the callables are the 1615: the 1611 of main and these four, in the order of the list. */
-const OF_RFC054 = ["face-set-style", "face-style", "help-filter", "help-filter-run"];
+ *  function of its prompt; and `help-escape` (O-6). Two commands enter M-x: the commands are the 258, the 256 of
+ *  main and these two. With RFC-054, the callables are the 1616: the 1611 of main and these five, in the order of
+ *  the list. */
+const OF_RFC054 = ["face-set-style", "face-style", "help-filter", "help-filter-run", "help-escape"];
 const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
@@ -169,7 +170,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 257 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406 and help-filter of RFC-054) and the 1615 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406 and the four of RFC-054)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 258 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406 and the two of RFC-054) and the 1616 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406 and the five of RFC-054)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -188,7 +189,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1615 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1616 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

@@ -254,6 +254,19 @@ describe("#446 (M4): each element has its face on each kind of page", () => {
     expect(kindsOn(ed, 4)).toEqual([[0, all[4]!.length, "help-text"]]); // the first line of the docstring
   });
 
+  // RFC-054 (O-12, built as its first option while the point is under Open): the page of a variable has the face
+  // of a mode on the name of its variable, on the title and on the line of its value
+  test("O-12 the page of a variable: the name of the variable has the face of a mode, on the title and on the line of its value", async () => {
+    const ed = await createStartedEditor("one\ntwo\nthree\n");
+    executeTlisp(ed, `(${D}/describe-variable "help-buffer-name")`);
+    const all = lines(ed);
+    expect(all[0]).toBe("Variable: help-buffer-name");
+    expect(all[2]!.startsWith("help-buffer-name is ")).toBe(true);
+    // measured (2026-12-14): on the line of the value, ` is ` and the value are a description
+    expect(kindsOn(ed, 0)).toEqual([[10, all[0]!.length, "help-mode-name"]]);
+    expect(kindsOn(ed, 2)).toEqual([[0, "help-buffer-name".length, "help-mode-name"], ["help-buffer-name".length, all[2]!.length, "help-text"]]);
+  });
+
   test("F3 the page of apropos: each key of a row, the name of each mode, the description under a row; a note when nothing was found", async () => {
     const ed = await createStartedEditor("one\ntwo\nthree\n");
     // The row of a command bound under its bare name: the page of apropos gives the keys of such a binding only

@@ -786,7 +786,7 @@ describe("SPEC-426 D-10: the page of a mode has the entries of the keys this spe
     // in *Help* (the major mode help) the key s opens the source; q and Escape are those of the help buffer
     executeTlisp(ed, `(${D}/describe-mode)`);
     const help = helpText(ed).split("\n");
-    for (const [key, command] of [["s", "help-view-source"], ["q", "help-bury"], ["Escape", "help-bury"]] as const) rowOf(help, key, command);
+    for (const [key, command] of [["s", "help-view-source"], ["q", "help-bury"], ["Escape", "help-escape"]] as const) // (RFC-054, O-6: Escape leaves the search of a page first) rowOf(help, key, command);
     // the keys `s` of other modes that do not act in a help buffer are on no row (the decision of the user: only the keys that act)
     expect(help.filter((line) => /\[(man-search|help-source-bury)\]/.test(line))).toEqual([]);
     expect(help.some((line) => line.startsWith("  s ") && line.includes("vim-delete-char"))).toBe(false);

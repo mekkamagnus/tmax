@@ -38,6 +38,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 - **F-2** each kind of page sets them: the page of a mode, of a function, of a key, of apropos (`help-set-kind-faces`). Rows `help-faces-446`.
 - **F-3** the lines of a definition a page shows have no face of a kind. Rows `help-faces-446`, `help-capture-446`.
 - **F-4 (M4)** a capture in HTML: every range that has a face is on the page with the style of its face; a theme is on the page. Rows `help-capture-446` (9).
+- **F-5 (O-12, first option)** on the page of a variable the name of the variable has the face of a mode, on its title and on the line of its value. Rows `help-faces-446` ("O-12 …"), `help-page-faces` (F1-10).
 
 ### T. The text at the edges of a window (#449, RFC-054 3.5 and M5)
 
@@ -48,7 +49,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 ### G. The window on the wire (found through #449; RFC-054, row 5)
 
 - **G-1** the window on the wire begins where the window of a client begins, found from the cursor and not from the top the editor keeps (`wireWindowTop`, `src/server/serialize.ts`). Rows `wire-window-449` (the first five).
-- **G-2** the frame a client draws from the wire is the frame the capture draws from the whole state: five kinds of buffer, with and without wrap, five sizes, 460 cells; and on a real editor after `40j` and after `G`. Rows `wire-window-449` (the matrix and the two on a real editor).
+- **G-2** the frame a client draws from the wire is the frame the capture draws from the whole state, on every row — the row of the message of a client included (O-1) — : five kinds of buffer, with and without wrap, five sizes, 460 cells; a short buffer with the filler of its end (O-2); and on a real editor after `40j` and after `G`. Rows `wire-window-449` (the matrix, the row of a short buffer and the two on a real editor).
 - **G-3** the cost stays that of a window. Row `wire-window-449` ("the cost stays that of a window").
 - **G-4** the path without a terminal carries the tail of the buffer at every size. Row `render-blank-tails-matrix` ("… the no-frame default path carries the tail at every size").
 
@@ -73,6 +74,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 - **S-2** `/` with no word shows every row; Escape at the prompt leaves the search with every row on the page. Rows `help-search-451`.
 - **S-3** `v` keeps its two uses. Rows `help-search-451`, `variable-page-425`.
 - **S-4 (M8)** through a real client. The describe "the real path" of `help-search-451`.
+- **S-5 (O-6, first option)** Escape on a filtered page shows every row and stays in the help buffer; a second Escape leaves the help. Row `help-search-451` ("O-6 Escape …").
 
 ### R. Through a real client (the rows that need one)
 
@@ -114,7 +116,7 @@ Each criterion is checked by the rows named beside it. The state is the one read
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "Asks" marks a point whose answer changes what the code or the text must be: it is put to the user before round 1.
+A point under Open is not a finding. "Asks" marks a point whose answer changes what the code or the text must be: it is put to the user before round 1 (`RFC054: QUESTIONS FOR THE USER 1`, 2026-12-14 21:52 CST). While the answer waits, each of them is BUILT AS ITS FIRST OPTION on this branch; if the user chooses otherwise, what was built is put back. Built so: O-1 and O-2 (`wire-window-449`: the frame of a client is the frame of the capture on every row; the filler of a short buffer), O-3 and O-4 (the rows M7 and M10 of the RFC), O-5 (nothing to change), O-6 (`help-escape`, a row in `help-search-451`), O-12 (a row in `help-faces-446`, `help-page-faces`). Not built here, by their own first option: O-16 and O-20 (a piece apart).
 
 - **O-1 (asks) The row of the message of a client is not on the wire.** The wire carries `renderHeight` rows and the buffer area of a client is one row taller, so that row is empty where no message covers it; a cursor on the last row of the window stands on it. (a) The wire carries that row too, as the capture draws it; (b) leave it. Recommended: (a).
 - **O-2 (asks) The rows past the end of a short buffer** are numbered and empty on a client, where the capture draws the filler `~` (`ViewportBuffer` counts the rows of the wire as lines). (a) Count the lines of the buffer; (b) leave it. Recommended: (a).

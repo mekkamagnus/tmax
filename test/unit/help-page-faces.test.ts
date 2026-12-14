@@ -23,6 +23,8 @@ const LINK = { fg: "#61afef" };
 const PATH = { fg: "#61afef", underline: true };
 /** The face of a key on a page (RFC-054, 3.3; #446): the colour of a string in the code. */
 const KEY = { fg: defaultDarkTheme.string?.fg };
+/** The face of the name of a mode on a page (RFC-054, 3.3 and O-12; #446): the colour of a keyword in the code, bold. */
+const MODE_NAME = { fg: defaultDarkTheme.keyword?.fg, bold: true };
 
 const spansOf = (editor: Editor): FaceSpans => {
   const spans = (editor.getState() as { faceSpans?: FaceSpans }).faceSpans;
@@ -145,12 +147,15 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
       if (line(editor, n - 1) === "— Key bindings —") keysOfLines.add(n);
     }
     expect(paths.size + onTheLine.size).toBeLessThanOrEqual(1);
-    const kinds: Record<"title" | "path" | "link" | "key", number> = { title: 0, path: 0, link: 0, key: 0 };
+    const kinds: Record<"title" | "path" | "link" | "key" | "mode", number> = { title: 0, path: 0, link: 0, key: 0, mode: 0 };
     for (let n = 0; n < count(editor); n++) {
       const text = line(editor, n);
       for (const span of spans[n] ?? []) {
         const piece = text.slice(span.start, span.end);
         if (titles.has(n) && span.start === 0 && span.end === text.length) { expect(span.style).toEqual(HEADING); kinds.title++; }
+        // the title of the page of a variable is its first ten cells (`Variable: `): the name after them has the
+        // face of a mode (RFC-054, O-12)
+        else if (n === 0 && text.startsWith("Variable: ") && span.start === 0 && span.end === 10) { expect(span.style).toEqual(HEADING); kinds.title++; }
         // the title of the line of Source: its 10 cells, and no more
         else if (onTheLine.has(n) && span.start === 0 && span.end === 10 && piece === "— Source —") { expect(span.style).toEqual(HEADING); kinds.title++; }
         // the location on that line: from the twelfth cell to the end of the line
@@ -161,6 +166,11 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
         else if (titlesOfLines.has(n) && span.start === 0 && span.end === titlesOfLines.get(n)) { expect(span.style).toEqual(HEADING); kinds.title++; }
         // a key of the list of the key bindings, as the line spells it (a comma and a space between two)
         else if (keysOfLines.has(n) && span.face === "help-key" && text.split(", ").some((key) => key === piece)) { expect(span.style).toEqual(KEY); kinds.key++; }
+        // the name of the variable on the first line of the page of a variable has the face of a mode since
+        // RFC-054 (O-12): the first ten cells, `Variable: `, are the title in bold
+        else if (n === 0 && span.face === "help-mode-name" && span.start === 10 && text === `Variable: ${piece}`) { expect(span.style).toEqual(MODE_NAME); kinds.mode++; }
+        // … and on the line of its value (`NAME is …`)
+        else if (n === 2 && span.face === "help-mode-name" && span.start === 0 && text.startsWith(`${piece} is `)) { expect(span.style).toEqual(MODE_NAME); kinds.mode++; }
         else throw new Error(`a span of another kind at ${n}:${span.start}-${span.end}: ${JSON.stringify(piece)} ${JSON.stringify(span.style)}`);
       }
     }
@@ -168,6 +178,8 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     expect(kinds.title).toBe(titles.size + onTheLine.size + titlesOfLines.size); // the title of the page, of every section, of the line of Source, and of every line that goes on
     expect(kinds.link).toBe(bracketsOf(editor).length); // every name in brackets, and no other span
     expect(kinds.key).toBe([...keysOfLines].reduce((sum, n) => sum + line(editor, n).split(", ").length, 0)); // each key of the line of the keys, once
+    // the name of a variable on its page, twice (its title and the line of its value), and nothing else (RFC-054, O-12)
+    expect(kinds.mode).toBe(line(editor, 0).startsWith("Variable: ") ? 2 : 0);
   });
   }
 

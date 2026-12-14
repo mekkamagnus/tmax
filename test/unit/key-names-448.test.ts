@@ -311,7 +311,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     expect(command(help, "Enter")).toEqual(["[help-follow]"]);
     expect(command(help, "g t")).toEqual(["[tab-next]"]);
     expect(command(help, "Tab")).toEqual(["[help-next-ref]"]);
-    expect(command(help, "Escape")).toEqual(["[help-bury]"]);
+    expect(command(help, "Escape")).toEqual(["[help-escape]"]); // RFC-054, O-6: Escape leaves the search of a page first
     ed = await open("fundamental");
     const fundamental = rows(modePage(ed));
     expect(fundamental.filter((row) => ["Enter", "RET"].includes(row.key))).toEqual([]);

@@ -361,7 +361,7 @@ describe("SPEC-445: the one function answers with the level of the key", () => {
 
   test("C2 the keys the handler takes first: C-g, Escape, the digits of a count", async () => {
     const help = await open("help");
-    expect(resolve(help, "Escape")).toEqual(["major", "help", "command", "(help-bury)"]);
+    expect(resolve(help, "Escape")).toEqual(["major", "help", "command", "(help-escape)"]); // RFC-054, O-6: Escape leaves the search of a page first
     expect(resolve(help, "q")).toEqual(["major", "help", "command", "(help-bury)"]);
     const fund = await open("fundamental");
     expect(resolve(fund, "Escape")).toBeNull();
@@ -604,7 +604,7 @@ describe("SPEC-445: the handler asks the one function", () => {
 
   test("C3 Escape: a mode binds it (the press asks for its command); a minor mode has it as a prefix only and no mode binds it (the press asks for nothing)", async () => {
     const help = await open("help");
-    expect((await press(help, record(help), "Escape")).asked).toEqual(["(help-bury)"]);
+    expect((await press(help, record(help), "Escape")).asked).toEqual(["(help-escape)"]); // RFC-054, O-6: Escape leaves the search of a page first
     const ed = await open("fundamental");
     executeTlisp(ed, MINOR_ESCAPE_SEQUENCE);
     expect(resolve(ed, "Escape")).toBeNull();

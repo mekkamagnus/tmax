@@ -8,7 +8,7 @@
           info-follow info-follow-target info-line-target info-back info-forward info-open-manual info--show
           info-manual-table info--manual-accept help-history-clear help-history-length
           help-value-toggle help-view-source help-source-bury help-references-list
-          help-filter help-filter-run)
+          help-filter help-filter-run help-escape)
 
 ;; describe.tlisp --- SPEC-083 Emacs-style self-documentation.
 ;;
@@ -137,7 +137,12 @@ lines are code, as it was written, and no rule of the page touches them."
     (if (and definition (>= line (nth 0 definition)) (<= line (nth 1 definition)))
       (help-set-faces-from (+ line 1) last definition)
       (let ((text (buffer-line line)))
-        (if (= line 0) (buffer-set-face 0 0 0 (length text) "help-heading"))
+        ;; the first line of the page is its title in bold; on the page of a variable only `Variable: ' is: the
+        ;; name of the variable has the face of a mode (RFC-054, O-12), and a cell keeps the first face it is given
+        (if (= line 0)
+            (if (help-variable-name)
+                (buffer-set-face 0 0 0 10 "help-heading")
+              (buffer-set-face 0 0 0 (length text) "help-heading")))
         (if (and (> (length text) 3) (string-prefix-p "— " text) (string-suffix-p "—" text))
           (buffer-set-face line 0 line (length text) "help-heading"))
         ;; a title of a section followed by its text on the same line (the line of the manual of a
@@ -402,13 +407,31 @@ the description of the command; the line that says that nothing was found is a n
          (if (string-prefix-p "  " text)
            (buffer-set-face line 2 line (length text) "help-text")))))))
 
+(defun help-variable-name ()
+  "The name of the variable whose page is shown in the current buffer, read from its title; nil when
+the buffer shows no page of a variable."
+  (if (string-prefix-p "Variable: " (buffer-line 0))
+      (let ((name (substring (buffer-line 0) 10 (length (buffer-line 0)))))
+        (if (> (length name) 0) name nil))
+    nil))
+
+;; RFC-054 (O-12, built as its first option while the point is under Open): on the page of a variable the
+;; name of the variable has the face of a mode, on the title of the page and on the line of its value.
 (defun help-set-prose-faces (line text)
   "The faces of a kind on a line LINE of a page that is neither the page of the mode, nor
 that of a key, nor that of apropos (TEXT): the description on each piece of the line outside
 the names in brackets and the cells that have a face of their own; the keys on the line of
-the key bindings of a function; a note on a line that says that nothing was found."
-  (let ((names (mapcar (lambda (name) (list (nth 0 name) (nth 1 name))) (help-bracket-names text))))
-    (cond
+the key bindings of a function; a note on a line that says that nothing was found; the name of
+the variable on the line of its value."
+  (let* ((names (mapcar (lambda (name) (list (nth 0 name) (nth 1 name))) (help-bracket-names text)))
+         ;; the line of the value of a variable (`NAME is …'): the name of the variable
+         (variable (if (and (help-variable-name) (string-prefix-p (concat (help-variable-name) " is ") text))
+                       (help-variable-name)
+                     nil))
+         (spans (if variable (cons (list 0 (length variable)) names) names)))
+    (progn
+      (if variable (buffer-set-face line 0 line (length variable) "help-mode-name") nil)
+      (cond
       ((string= text "") nil)
       ;; the path under the title Source, and the location on the line of Source: they have the face of a path
       ((and (> line 0) (string= (buffer-line (- line 1)) "— Source —")) nil)
@@ -432,13 +455,14 @@ the key bindings of a function; a note on a line that says that nothing was foun
                                               (+ width 2) (list))))
                 (help-set-key-faces line spans)
                 (help-set-gaps line (+ width 2) (length text) spans))
-              (help-set-gaps line (if width width 0) (length text) names)))))))))
+              (help-set-gaps line (if width width 0) (length text) spans))))))))))
 
 ;; RFC-054 (the kinds of a page).
 (defun help-set-kind-faces (line section)
   "Set the faces of the kinds on the lines of the current buffer from LINE on.
 SECTION is the title of the section the lines are in. The title of the page and the lines
-of the definition a page shows have no face of a kind."
+of the definition a page shows have no face of a kind, but for the name of a variable on the
+title of its page."
   (if (>= line (buffer-line-count))
     nil
     (let* ((text (buffer-line line))
@@ -449,15 +473,21 @@ of the definition a page shows have no face of a kind."
            (now (cond (title text)
                       ((and help-page-mode (string-prefix-p help-others-title text)) help-others-title)
                       (t section))))
-      (if (and (> line 0) (not in-definition) (not title))
-        (cond
-          ;; the line of the filter of a page (the key `/`): a note, on every page the search takes
-          ((string-prefix-p help-filter-title text) (buffer-set-face line 0 line (length text) "help-note"))
-          (help-page-mode (help-set-mode-faces line text now))
-          ((string-prefix-p "Key: " (buffer-line 0)) (help-set-key-page-faces line text))
-          ((string-prefix-p "Apropos: " (buffer-line 0)) (help-set-apropos-faces line text))
-          (t (help-set-prose-faces line text))))
-      (help-set-kind-faces (+ line 1) now))))
+      (progn
+        ;; the first line of the page of a variable (`Variable: NAME'): the name of the variable has the face of
+        ;; a mode (the first line of a page is no title of a section: help-page-title-p)
+        (if (and (= line 0) (help-variable-name))
+            (buffer-set-face line 10 line (length text) "help-mode-name")
+            nil)
+        (if (and (> line 0) (not in-definition) (not title))
+          (cond
+            ;; the line of the filter of a page (the key `/`): a note, on every page the search takes
+            ((string-prefix-p help-filter-title text) (buffer-set-face line 0 line (length text) "help-note"))
+            (help-page-mode (help-set-mode-faces line text now))
+            ((string-prefix-p "Key: " (buffer-line 0)) (help-set-key-page-faces line text))
+            ((string-prefix-p "Apropos: " (buffer-line 0)) (help-set-apropos-faces line text))
+            (t (help-set-prose-faces line text))))
+        (help-set-kind-faces (+ line 1) now)))))
 
 ;; ── no text lost at the edge of the window (RFC-054, 3.5; #449) ────────
 ;; The buffer *Help* keeps the whole text of its page and wraps: the minor mode visual-line
@@ -1807,7 +1837,7 @@ help; a later visit does not start in an earlier one)."
   (length help-history))
 
 (defun help-bury ()
-  "Leave the help buffer (q, or Escape, in help-mode): bury *Help* and show
+  "Leave the help buffer (q, in help-mode; Escape too on a page that shows every row): bury *Help* and show
 the buffer that was shown when this help session was opened — the buffer
 before the first page when help was opened from help, or *scratch* when that
 buffer is gone. The history of this visit is cleared."
@@ -1830,7 +1860,18 @@ buffer is gone. The history of this visit is cleared."
 (key-bind "r" "(help-forward)" "normal" "help")
 (key-bind "q" "(help-bury)" "normal" "help")
 ;; HELP2, the user's decision 1: Escape leaves help, as q does.
-(key-bind "Escape" "(help-bury)" "normal" "help")
+;; RFC-054, 3.7 (O-6, built as its first option while the point is under Open): Escape leaves the search of the
+;; help buffer first. On a page whose rows are kept by a word, it shows every row again and the buffer stays;
+;; on a page that shows every row it leaves the help buffer, as q does.
+(defun help-escape ()
+  "Show every row of the help page again when its rows are kept by a word, and stay in the help buffer;
+leave the help buffer (as q does) when every row is on the page."
+  (interactive)
+  (if (and help-filter-word (help-filter-page-p) (> (length help-history) 0))
+      (help-filter-run "")
+    (help-bury)))
+
+(key-bind "Escape" "(help-escape)" "normal" "help")
 (key-bind "S-TAB" "(help-prev-ref)" "normal" "help")
 ;; s: the text that was loaded, in a read-only buffer (RFC-052, 6.1; decision 1)
 (key-bind "s" "(help-view-source)" "normal" "help")
