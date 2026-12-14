@@ -264,7 +264,9 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     nothingStarted(b, "every refusal");
   });
 
-  test("a configuration that is not enabled, or not whole, starts nothing; `list` and `check` still read it", () => {
+  // About twenty commands of the bundle, each a start of Bun: under a load (2026-12-15, 15 to 25 on this machine) the five
+  // seconds of Bun are not enough for them (5012 ms once, under Bun 1.3.9; 12 of 12 alone, twice).
+  test("a configuration that is not enabled, or not whole, starts nothing; `list` and `check` still read it", 120000, () => {
     const b = box();
     const w = { recipe: "bugfix", graded: false, docs: false, criteria: [], route: "glm-auto", checks: { verify: "true" }, calls: 12, timeMs: 3600000, tokens: 900000 };
     const wrong: [string, unknown][] = [

@@ -95,6 +95,7 @@ data Change
   | ProviderOver Int Boolean Number -- the provider ended: its exit code, whether its deadline ended it, when
   | UsageAt Int Int -- the usage the provider reported reached a mark: its tokens so far (a lower bound), its limit
   | StoppedAtLimit Int -- the provider was told to end: it passed its limit of tokens (its tokens so far)
+  | UsageSilent Int Int -- its first message(s) came with NO usage: how many came, the limit (0: none): the limit holds nothing in flight
 
 derive instance eqChange :: Eq Change
 
@@ -104,6 +105,7 @@ instance showChange :: Show Change where
   show (ProviderOver code byDeadline at) = "(ProviderOver " <> show code <> " " <> show byDeadline <> " " <> show at <> ")"
   show (UsageAt tokens limit) = "(UsageAt " <> show tokens <> " " <> show limit <> ")"
   show (StoppedAtLimit tokens) = "(StoppedAtLimit " <> show tokens <> ")"
+  show (UsageSilent came limit) = "(UsageSilent " <> show came <> " " <> show limit <> ")"
 
 -- The report as it stands before the first look. EVENTS says the provider reports events
 -- while it runs.
@@ -271,6 +273,8 @@ changes before now =
     -- no limit: at each doubling of what was said).
     <> ( case now.usage, before.usage of
           Just n, Just b
+            -- The first message(s) came and say 0: the provider reports no usage while it runs.
+            | b.messages == 0 && n.messages > 0 && n.tokens == 0 -> [ UsageSilent n.messages n.limit ]
             | b.tokens == 0 && n.tokens > 0 -> [ UsageAt n.tokens n.limit ]
             | n.tokens > b.tokens && markOf n.tokens n.limit > markOf b.tokens b.limit -> [ UsageAt n.tokens n.limit ]
             | otherwise -> []

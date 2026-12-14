@@ -33,6 +33,14 @@
 -- limit is not a hard cap (a job can pass it by the tokens of one turn). A job of Codex is
 -- not metered while it runs: its stream was not read as one that reports a usage that can
 -- be trusted; it is bounded by its deadline, and what it reports at its end is charged.
+--
+-- WHAT THE REAL CLI REPORTS (measured 2026-12-15, one live run: the stream of the CLI
+-- 2.1.329 on glm-5.4 says 0 in the usage of EVERY message; the exact counts are in the
+-- `result` object at its end). So with that CLI the limit of tokens in flight holds
+-- nothing: a job of that run used 125655 tokens under a limit of 50000. The meter stays
+-- for a provider that reports its usage while it runs (none is known of), the saying of the
+-- job states the reach of its limit, and a job that passed its limit untouched is said so
+-- when it ends (`limitNotHeld`). The bound that holds is the deadline.
 module ADW.Task.Job
   ( Args
   , job
@@ -163,7 +171,7 @@ jobOf ctx request a shadow after = case check a of
           Just l, "glm" ->
             "the job is bounded in flight: it ends when its provider reports " <> show l.n <> " tokens ("
               <> (if l.fromFlag then "--max-tokens" else "the tokens that remain of the allowance of the task")
-              <> ") — a saying of the provider: the turn in flight is not in it"
+              <> ") — a saying of the provider: the turn in flight is not in it; and a provider that reports no usage while it runs is not stopped by it (measured 2026-12-15: the CLI 2.1.329 on glm-5.4 says 0 in every message), so the job is bounded by its deadline too"
           _, "glm" ->
             if a.maxTokens < 0 then "no limit of tokens in flight: none was asked (--max-tokens below 0); the provider answers once, at its end"
             else "no limit of tokens in flight: the task has no allowance of tokens, and --max-tokens is 0"
@@ -204,7 +212,30 @@ jobOf ctx request a shadow after = case check a of
               marked <-
                 if out.launches == 1 && out.code == 0 && ctx.run /= "" && a.stamp && ok.role == Build then stampMade ctx a.cwd beforeE
                 else pure []
-              finish out { said = [ selection.why, limitSaid ] <> out.said <> marked }
+              -- A job that had a limit, was not stopped at it, and used more than it: said so.
+              unheld <- limitNotHeld ctx r' limit selection.provider
+              finish out { said = [ selection.why, limitSaid ] <> out.said <> marked <> unheld }
+
+-- A job that had a limit of tokens in flight, ended by itself, and reported at its end MORE
+-- than that limit: the limit did not hold. It is said, with the numbers: a limit that does
+-- not hold is not a limit because nothing says so. (Measured 2026-12-15, one live run: the
+-- stream of the CLI 2.1.329 on glm-5.4 says 0 in the usage of every message, so the job was
+-- never stopped, and it reported 125655 tokens at its end under a limit of 50000.)
+limitNotHeld :: Ctx -> Request -> Maybe { n :: Int, fromFlag :: Boolean } -> String -> Effect (Array String)
+limitNotHeld ctx r limit provider = case limit, provider of
+  Just l, "glm" -> do
+    tE <- readLedger ctx
+    pure $ case tE of
+     Right t -> case findAttempt t r.id of
+      Just a
+        | a.state == "settled" && a.reported && a.exitCode /= 125 && a.tokens > l.n ->
+            [ "the limit of tokens in flight did NOT hold: the job reported " <> show a.tokens <> " tokens at its end, " <> show (a.tokens - l.n)
+                <> " more than the limit of " <> show l.n
+                <> " — the provider reported no usage while it ran, so nothing stopped it (measured 2026-12-15 with the CLI 2.1.329 on glm-5.4: the usage of every message of its stream says 0); it was bounded by its deadline only"
+            ]
+      _ -> []
+     _ -> []
+  _, _ -> pure []
 
 -- The limit of tokens in flight of a new job, and whether it comes from --max-tokens:
 -- nothing for a task without an allowance of tokens (unless --max-tokens is given);

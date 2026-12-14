@@ -6,7 +6,8 @@
 // JSON line, to the file FAKE_CLAUDE_ECHO names. It never calls a model.
 //
 // Scenarios: ok (the default), other-model, two-models, error, error-flagged, max-turns,
-// invalid, empty, no-usage, zero-cost, partial-cost, crash, hang, slow, stream-flood.
+// invalid, empty, no-usage, zero-cost, partial-cost, crash, hang, slow, stream-flood,
+// stream-recorded.
 //
 // THE STREAM (RFC-056, the limit of tokens in flight). When it is started with
 // `--output-format stream-json`, the way the stage starts the real CLI to count its usage as
@@ -15,14 +16,24 @@
 // model; a message that comes in several content blocks is several lines with ONE id and
 // ONE usage, as the real CLI emits it), the lines of the user (the results of tools: text
 // that a report must never hold), and, the last line, the object `result` of the scenario,
-// as in print mode. The usage of the stream before the answer sums to the usage of the
-// answer (`usage` below), as it does when a provider reports honestly.
+// as in print mode — with its `type` where the real object has it, at its END (the object
+// begins with `duration_api_ms`: a reader that looks for `"type":"result"` at the head of
+// the line finds nothing, and lost the answer of every real streamed job on 2026-12-15).
+//
+// WHAT THE REAL CLI REPORTS WAS MEASURED (2026-12-15, CLI 2.1.329 on glm-5.4, one live run of
+// 19 s: `stream-recorded-2026-12-15.jsonl` beside this file, its shapes only). In EVERY line
+// of the assistant the `usage` says 0: the stream carries no usage while the job runs; the
+// exact counts are in the `result` object at its end. The stand-in says 0 too. A provider that
+// reports the usage of each message is a HYPOTHESIS here, asked for with
+// FAKE_CLAUDE_STREAM_USAGE=1: the usage of the stream before the answer then sums to the
+// usage of the answer (`usage` below). Nothing measured says a provider does it.
 // FAKE_CLAUDE_STREAM_STEP_MS: the wait between two lines (60 ms). FAKE_CLAUDE_STREAM_UNMETERED=1
 // adds one line of the assistant whose usage cannot be read.
+// The scenario `stream-recorded` answers with that recorded stream, line for line.
 // The scenario `stream-flood` never answers: it goes on reporting messages of FAKE_CLAUDE_STREAM_TOKENS
 // tokens (100000) each, FAKE_CLAUDE_STREAM_STEP_MS apart, until it is told to end: the job
 // of a limit that must stop.
-import { appendFileSync, fstatSync } from "node:fs";
+import { appendFileSync, fstatSync, readFileSync } from "node:fs";
 
 const scenario = process.env.FAKE_CLAUDE_SCENARIO ?? "ok";
 // The model the answer names: `glm-fake`, or the one FAKE_CLAUDE_REPORTS gives (the tests of
@@ -64,6 +75,8 @@ const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_i
 // ── the stream ──────────────────────────────────────────────────────────────────────────
 const stream = process.argv.includes("stream-json");
 const step = Number(process.env.FAKE_CLAUDE_STREAM_STEP_MS ?? 60);
+/** Whether the stand-in is one that reports the usage of each message: a hypothesis (see the head of this file). */
+const perMessage = process.env.FAKE_CLAUDE_STREAM_USAGE === "1";
 const pause = () => Bun.sleep(step);
 const message = (id: string, u: Record<string, number>, text: string) =>
   JSON.stringify({
@@ -79,7 +92,9 @@ async function preamble(): Promise<void> {
   console.log(JSON.stringify({ type: "system", subtype: "init", session_id: "fake-session-1", model: reported, cwd: process.cwd(), permissionMode: "bypassPermissions" }));
   await pause();
   // one message in two content blocks: two lines, one id, one usage
-  const first = { input_tokens: 10, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 100 };
+  const first: Record<string, number> = perMessage
+    ? { input_tokens: 10, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 100 }
+    : { input_tokens: 0, output_tokens: 0 };
   console.log(message("msg_fake_1", first, "SECRET-STREAM-MARKER-7d3b: the text of an answer is not for a report"));
   console.log(message("msg_fake_1", first, "SECRET-STREAM-MARKER-7d3b: the second block of the same message"));
   await pause();
@@ -90,12 +105,18 @@ async function preamble(): Promise<void> {
     console.log(JSON.stringify({ type: "assistant", message: { id: "msg_fake_unmetered", type: "message", role: "assistant", model: reported, content: [], usage: "SECRET-STREAM-MARKER-7d3b" }, session_id: "fake-session-1", uuid: "uuid-unmetered" }));
   }
   await pause();
-  console.log(message("msg_fake_2", { input_tokens: 90, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 200 }, "SECRET-STREAM-MARKER-7d3b: the last message before the answer"));
+  const second: Record<string, number> = perMessage ? { input_tokens: 90, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 200 } : first;
+  console.log(message("msg_fake_2", second, "SECRET-STREAM-MARKER-7d3b: the last message before the answer"));
   await pause();
 }
-/** The answer of a scenario: in a stream, what comes after the lines before it. */
+/** The answer of a scenario: in a stream, what comes after the lines before it — its `type` at the end of the object. */
 async function say(line: string): Promise<void> {
-  console.log(line);
+  if (!stream) {
+    console.log(line);
+    return;
+  }
+  const { type, ...rest } = JSON.parse(line);
+  console.log(JSON.stringify({ ...rest, type }));
 }
 /** A stream that never ends: until the stand-in is told to end. */
 async function flood(): Promise<never> {
@@ -110,8 +131,18 @@ async function flood(): Promise<never> {
 
 // In a stream the lines before the answer come at once, as a CLI reports its first turns while it
 // works: a scenario that takes its time (slow) does so AFTER them, as a long turn would.
-if (stream && scenario !== "stream-flood") await preamble();
+if (stream && scenario !== "stream-flood" && scenario !== "stream-recorded") await preamble();
 switch (scenario) {
+  case "stream-recorded": {
+    // The stream the real CLI wrote on 2026-12-15 (its shapes; 129 lines): line for line, 5 ms apart.
+    const gap = Number(process.env.FAKE_CLAUDE_STREAM_STEP_MS ?? 5);
+    const recorded = readFileSync(new URL("./stream-recorded-2026-12-15.jsonl", import.meta.url), "utf8").split("\n").filter((l) => l !== "");
+    for (const line of recorded) {
+      await Bun.sleep(gap);
+      console.log(line);
+    }
+    break;
+  }
   case "ok":
     await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUse(reported, 0.0123) } }));
     break;

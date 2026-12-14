@@ -162,7 +162,7 @@ usageSaid :: Report -> String
 usageSaid r = case r.usage of
   Nothing -> "; its usage is known at its end only (the provider reports none while it runs)"
   Just u
-    | u.limit > 0 -> "; its usage is counted as the provider reports it (a lower bound), and the job ends at " <> show u.limit <> " tokens"
+    | u.limit > 0 -> "; its usage is counted as the provider reports it (a lower bound), and the job ends at " <> show u.limit <> " tokens when it reports that many"
     | otherwise -> "; its usage is said as the provider reports it (a lower bound; no limit)"
 
 -- How much of a limit is used, in whole per cents.
@@ -220,6 +220,15 @@ sayChanges t r = go
             <> (if limit > 0 then " (" <> show (percentOf tokens limit) <> " % of its limit of " <> show limit <> ")" else " (no limit)")
             <> " — what came whole is counted; the turn in flight is not"
         )
+    -- The provider's first message(s) came with no usage (measured 2026-12-15: the stream of the CLI 2.1.329 on glm-5.4 says 0 in every message).
+    UsageSilent came limit ->
+      say t r.at "usage"
+        ( [ { k: "tokensSoFar", v: jInt 0 }, { k: "messages", v: jInt came } ]
+            <> (if limit > 0 then [ { k: "limit", v: jInt limit } ] else [])
+        )
+        ( "live: `" <> t.request <> "` " <> clock r.at <> ": the provider's first message" <> (if came > 1 then "s" else "") <> " came with no usage (it reports none while it runs)"
+            <> (if limit > 0 then ": the limit of " <> show limit <> " tokens holds nothing in flight — the job is bounded by its deadline" else "")
+        )
     StoppedAtLimit tokens ->
       say t r.at "stopped-at-limit" [ { k: "tokensSoFar", v: jInt tokens } ]
         ( "live: `" <> t.request <> "` " <> clock r.at <> ": the provider passed its limit of tokens (at least " <> show tokens <> " reported): it was told to end"
@@ -257,6 +266,8 @@ sayStill t r now =
             Just u
               | u.tokens > 0 -> "; it reports at least " <> show u.tokens <> " tokens so far"
                   <> (if u.limit > 0 then " (" <> show (percentOf u.tokens u.limit) <> " % of its limit)" else "")
+              | u.messages > 0 -> "; the provider reports no usage while it runs (" <> show u.messages <> " message(s) so far carry 0)"
+                  <> (if u.limit > 0 then ": the limit of tokens holds nothing in flight" else "")
               | otherwise -> "; the provider reported no usage yet (what it reports while it runs is counted: a lower bound)"
             _ -> "")
         <> " — a living pid says nothing of its progress"

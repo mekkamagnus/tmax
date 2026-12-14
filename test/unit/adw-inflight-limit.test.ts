@@ -19,6 +19,16 @@
 // model here either: its format was read in the binary of the installed version (2.1.329) — the
 // object `result`, the message `assistant` with its `usage`, and the refusal of `stream-json`
 // without `--verbose`.
+//
+// WHAT THE REAL CLI REPORTS, MEASURED 2026-12-15 (one live run): the usage of EVERY message of
+// its stream says 0 — a job reports no usage while it runs — and `"type":"result"` comes
+// thousands of characters into the last line. So on that provider the limit of tokens in
+// flight holds NOTHING; the stream as it really came is replayed in
+// `adw-stream-recorded.test.ts`. The tests of the METER here (a job stopped at its limit, its
+// usage a lower bound) run against a provider that reports the usage of each message: a
+// HYPOTHESIS, asked of the stand-in with FAKE_CLAUDE_STREAM_USAGE=1. No provider measured
+// does it. The task controls, the stop, the settlement and the next request held are those
+// of the hypothesis; the flood (`stream-flood`) is one too.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -66,7 +76,7 @@ function stage(b: Box, limit: number, env: Record<string, string> = {}, name = "
   const usage = join(b.folder, `${name}.usage.json`);
   const run = cmd(
     ["glm", "--prompt", PROMPT, "--out", out, "--settings", join(FX, "settings.json"), "--provider", FAKE, "--cwd", b.cwd, "--deadline-ms", "20000", ...(limit >= 0 ? ["--max-tokens", String(limit)] : [])],
-    { FAKE_CLAUDE_REPORTS: "glm-fake", ADW_TASK_USAGE: usage, ...env },
+    { FAKE_CLAUDE_REPORTS: "glm-fake", ADW_TASK_USAGE: usage, FAKE_CLAUDE_STREAM_USAGE: "1", ...env }, // a provider that reports its usage in every message (a hypothesis)
   );
   return { ...run, out, usage };
 }
@@ -258,7 +268,7 @@ describe("RFC-056: the limit of tokens in flight — a flow", () => {
     expect(r.out).toContain("research");
     // the live lines on the error output: the usage at each tenth of the limit, the stop, the end by the limit
     const live = r.err.split("\n").filter((l) => l.startsWith("live: `research.1` "));
-    expect(live[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(glm, glm-5\.4; role review\), started \d\d:\d\d:\d\d in .*; its deadline is \d\d:\d\d:\d\d \((20|19) min( \d+ s)? after the stage began it\) — a living pid says nothing of its progress; its usage is counted as the provider reports it \(a lower bound\), and the job ends at 550 tokens$/);
+    expect(live[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(glm, glm-5\.4; role review\), started \d\d:\d\d:\d\d in .*; its deadline is \d\d:\d\d:\d\d \((20|19) min( \d+ s)? after the stage began it\) — a living pid says nothing of its progress; its usage is counted as the provider reports it \(a lower bound\), and the job ends at 550 tokens when it reports that many$/);
     expect(live.find((l) => l.includes("the provider reports at least 300 tokens so far (54 % of its limit of 550)"))).toBeDefined();
     expect(live.find((l) => l.includes("the provider passed its limit of tokens (at least 600 reported): it was told to end"))).toBeDefined();
     expect(live.at(-1) ?? "").toMatch(/: the provider (passed its limit of tokens \(at least 600 reported\): it was told to end|ended with exit code 125 after .+ — its limit of tokens ended it \(SIGTERM\))$/); // it died of the signal it was sent (the stand-in has no handler of its own)

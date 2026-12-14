@@ -397,13 +397,17 @@ outcomeWith stream model code text elapsed seen
   | code == 125 = limitOutcome model code elapsed seen
   | otherwise = outcomeOf model code (if stream then lastAnswer text else text) elapsed
 
--- The object `result` of a stream: its last line; the whole text when no line is one.
+-- The object `result` of a stream: the last line that carries its type; the whole text when no
+-- line is one. The type is looked for ANYWHERE in the line: in the stream of the CLI 2.1.329
+-- (measured 2026-12-15, `stream-recorded-2026-12-15.jsonl`) the object begins with its
+-- `duration_api_ms`, and `"type":"result"` comes 3322 characters in. Looked for at the head of
+-- the line only, the answer of every real streamed job was missed: exit 2, its usage unknown.
 lastAnswer :: String -> String
 lastAnswer text = case filter isResult (split (Pattern "\n") text) of
   [] -> text
   ls -> fromMaybe text (last ls)
   where
-  isResult line = Str.contains (Pattern "\"type\":\"result\"") (Str.take 64 line)
+  isResult line = Str.contains (Pattern "\"type\":\"result\"") line
 
 -- A job the host ended because the usage the CLI reported while it ran reached the limit
 -- of tokens in flight (exit code 125): what it used is what was reported up to then — a
