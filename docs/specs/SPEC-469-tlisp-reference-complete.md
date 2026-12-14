@@ -7,6 +7,9 @@ rebased on `main` `5045f684` (#406) before it landed. **Piece 2 is BUILT on the 
 made from `main` `bf7fc7ba`: 52 names of the editor API in ten families, graded 6 of 10 at round 1 (the fix not begun); the pieces after
 it are not begun.
 Piece 1 is the whole of list B: the functions of the standalone that had no entry.
+**Piece 2 LANDED on `main` (`bf7fc7ba..fbee7efa`, 9 of 10 at round 8). Piece 3 is BUILT on the branch
+`docs-469-p3`**, made from `main` `fbee7efa`: 39 names of the editor API in five families (buffers, the undo, where
+tmax is installed, the modes, the confirmations), not graded; the pieces after it are not begun.
 
 - **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
   round 1 (`GRADE/469/QUESTIONS.md`). Twelve hours passed with no answer: no answer is no decision,
@@ -629,6 +632,133 @@ a key binding takes): `GRADE/469/probe-piece-2.log` and `probe-piece-2b.log` to 
 M-20, M-21 and M-22 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
+## Piece 3 — 39 names of the editor API: buffers, the undo, where tmax is installed, the modes, the confirmations
+
+**State (2026-12-14):** BUILT on the branch `docs-469-p3`, made from `main` `fbee7efa`; NOT graded. The red rows were
+committed first (`6c59417f`: on the manual of `main`, 5 of 16 rows fail), then the text with its `.info` (`c00b2875`).
+On `c00b2875`: the whole file 16 of 16 and the 14 files that read a manual, 14 of 14
+(`GRADE/469/per-file/p3-13/`, `p3-14-special-forms-428.log`: S-2 of #428 counts 51 nodes); the four typechecks,
+zero errors (`GRADE/469/typecheck-*-p3-15.log`). The questions for the user were posted before round 1
+(`GRADE/469/piece-3/QUESTIONS-piece-3.md`, one point, Open 12); round 1 begins when the lead has answered or
+12 hours after. The issue stays open: 96 names of list A remain, in two pieces.
+
+### What it is
+
+The reader who needs this family most, after the names that change a value, a file or a process, is the one who
+writes a command that works on buffers: one that reads or appends to a buffer, gives it a name or an identity,
+records its changes as one edit of the undo, asks a decision before it acts. On `main` `fbee7efa` the editor API has
+467 names and 135 have no entry. The piece takes 39 of them, the five families that the table of "The pieces"
+names, whole:
+
+| Family | Names | Where |
+|---|---|---|
+| Buffers | `buffer-get-line`, `buffer-count`, `buffer-read-only-p`, `buffer-fixed-lines`, `buffer-id`, `buffer-id-name`, `buffer-append`, `buffer-append-to`, `buffer-set-fixed-lines`, `buffer-rename`, `buffer-kill`, `buffer-bury`, `buffer-switch-silent` | the chapter Buffer, at its end |
+| The undo | `undo-begin`, `undo-commit`, `undo-visit-end`, `undo-history-forget` | the chapter Undo/Redo, after `undo-get-status` |
+| Where tmax is installed | `client-launch-dir`, `tmax-root`, `tmax-mcp-bridge-path` | the chapter Files, at its end |
+| Major modes | `major-mode-description`, `major-mode-doc`, `default-major-mode-get`, `set-default-major-mode`, `enable-local-variables-p`, `set-enable-local-variables`, `major-mode-magic`, `magic-mode-add`, `magic-mode-rules` | the chapter Major Modes, between `auto-mode-detect` and `major-mode-hook-add` |
+| Minor modes | `minor-mode-keymap`, `minor-mode-set-lighter` | the chapter Minor Modes, between `minor-mode-set-keymap` and `minor-mode-toggle` |
+| Confirmations | `confirmation-token-mint`, `confirmation-handler-register`, `confirmation-pending`, `confirmation-resolve`, `confirmation-cancel`, `confirmation-token-revoke`, `confirmation-resolver-kind`, `confirmation-set-resolve-policy` | a new chapter, Confirmations |
+
+The cut was read from the code, not from the count: the five families hold 39 names, not fifty. The 96 that stay
+are two pieces of whole families (`GRADE/469/population-140.log`): text objects, words, comments, snippets, dired,
+occur and ghost text (50 names), and the rest (46 names), which closes list A and corrects the three old entries.
+
+### The census
+
+One line by member is in `GRADE/469/census.md`, made by `GRADE/469/piece-3/census-3.py` from
+`GRADE/469/census.json` (`GRADE/469/census.test.ts` on `fbee7efa`: `GRADE/469/census-run-p3-0.log`): the name, the
+file and the line that define it, the calls written in the core (313) and in the tests (275). The list is the code's
+own. No function value of the piece carries a docstring or its parameters. The behaviour of each name was measured
+before a word was written, in a fresh editor under `executeAsync` (the path a key binding takes):
+`GRADE/469/piece-3/probe-buffers-1` to `-4`, `probe-undo-1` to `-3`, `probe-install-1` and `-2`, `probe-modes-1`
+to `-5`, `probe-confirmations-1` to `-5` (files `.test.ts` and `.log`). The text was written by four forks, one by
+family, each beside its probes; the last probe of each reads its block from the file and runs every line in a fresh
+editor (`ALL LINES GIVE WHAT THEY SAY`); the parent read each block and ran the rows on it.
+
+### What the piece changes beside the entries
+
+- The reference has 576 entries: the 537 of `main` and the 39 of the piece. One chapter is new (Confirmations),
+  with its line in the menu of the top; the manual has 51 nodes.
+- The five rows of the editor API (rows 7 to 11 of piece 2) are ONE implementation, `rowsOfAPiece`, that runs once by
+  piece: rows 7 to 11 for piece 2 and rows 12 to 16 for piece 3. A copy would have put the anchors of the mutations
+  of piece 2 in the file twice (`GRADE/469/check-anchors.py`). The titles of the rows of piece 2 and its lists are
+  the same strings; nothing of what they assert changes (`GRADE/469/piece-3/green-refactor-1.log`: 11 of 11 on the
+  manual of `main`).
+- No line of the new text holds the word `defun` (nine lines on `main`, nine here): a handler of the confirmations is
+  bound by a lambda that `defvar` holds (Open 11).
+
+### What the shape of piece 2 becomes here
+
+- **The same rules** for the line of an entry, its one named form, the calls at the boundaries of the optional words,
+  the checked lines and the observations (M-14 to M-17 of piece 2, as M-26 to M-29 here).
+- **The buffer an entry names**: nine names read the lines of a buffer their first comment names (`withABuffer` of
+  piece 3): five of the buffers (`one`, `two`) and the four of the undo.
+- **A value that is not the same from one editor to the next** (`notAFixedValue` of piece 3): `buffer-count`,
+  `buffer-id`, `tmax-root`, `tmax-mcp-bridge-path`. Their bare call sits inside a checked form.
+- **The service of the confirmations is one for the process.** The rows put it back to its start
+  (`confirmationService.reset()`) before each editor they make for one of its eight names and after the entry; no
+  isolation of the tests does it. The examples say that a handler an example registers is never removed and that an
+  example which changes the policy puts it back.
+- **A comment that stands for what a reader has** (Open 12). A request of confirmation comes from a program outside
+  the editor, with a token that the name `confirmation-token-mint` makes only for a scope of fikra that is live: a
+  reader types these examples with a request of their own before them. The comment
+  `;; a request of the source "S" waits, scope "SC", kind "K", detail "D":` stands for it, and the row makes it, at
+  its line, by the service itself: a token is made, and the request is given; the row FAILS when the request is
+  refused (no handler for its source, or a token taken). The comment
+  `;; a token of the source "S", scope "SC", is bound to NAME:` stands for a token the reader holds, and the row
+  makes one and binds it to NAME.
+
+### Facts measured for the text (the logs under `GRADE/469/piece-3/`)
+
+- `buffer-get-line` is the function of `buffer-line`: without an argument it gives line 0, whatever the line of the
+  cursor; its errors name `buffer-line`; a fractional line inside the bounds gives the text `undefined`.
+- `buffer-kill` and `buffer-bury` read exactly ONE argument, and `nil` names the buffer shown. The table of
+  `src/editor/api/documentation.ts` writes `&optional buffer-name` for both.
+- `buffer-append-to` gives the text and does not change the buffer named on this head: the text goes into a new
+  buffer that nobody keeps (`probe-buffers-2`).
+- `buffer-kill` asks no question, not for a buffer with changes that were not saved. Its identity and its undo
+  history die with it. The buffer shown killed, the survivor is the other buffer without stars used most recently,
+  else `*scratch*`, made anew.
+- `buffer-id`: a number is given at the first ask, one by live buffer; it follows the buffer through an edit, a
+  switch and a rename, and dies with a kill or with a buffer made under the same name.
+- `buffer-switch-silent` does not move the cursor, where `buffer-switch` puts it at the first line and the first
+  column; it does not raise the recency.
+- `undo-begin` and `undo-commit`: one edit is begun at a time in an editor; an edit is recorded only when the
+  buffer is not the object it was at the begin and the begin was in this buffer; a rename keeps the edit begun;
+  an edit, or a visit of the insert mode, that ends in another buffer is never recorded. `nil` is an error for
+  `undo-begin`. `undo-visit-end` gives `insert` or the description of the change, and changes no mode.
+- `major-mode-magic` reads `mode regexp`, and `magic-mode-add` reads `regexp mode`. A fresh editor holds three magic
+  rules, those of `html` and `xml`; the first 512 code units of the text are read; the user rules are tried before
+  the fallback rules. The default major mode is `fundamental`; `set-default-major-mode` checks nothing.
+- The confirmations: a token is a string of 48 hexadecimal characters; the mint gives `nil` when the scope is not
+  live, as in a fresh editor, and when the pair has a token already. `confirmation-resolve` gives the Boolean false
+  (which prints as `nil`) when no request has that number, when it ended already, and when the resolver is headless
+  under the policy `interactive-only`. The policy is `interactive-only` as when the editor starts;
+  `confirmation-set-resolve-policy` gives `nil` and changes nothing when the resolver is headless. The kind of the
+  resolver is `unknown` in an editor that is not a daemon. The handler of a source is looked up when a request
+  waits, and is called by the evaluator that does not wait. A request waits 60 seconds unless it gives a number of
+  milliseconds.
+
+### Criteria of piece 3
+
+| Id | Criterion | Where it is checked |
+|---|---|---|
+| M-24 | Every name of the piece is a name of the editor API on this head and has exactly one entry of the kind Function. | `test/unit/tlisp-reference-469.test.ts`, row 12 |
+| M-25 | The piece is those 39 names and no others, and none of piece 1 or of piece 2. | row 12 |
+| M-26 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. A successful checked call stands at each boundary of the line, and gives in a fresh editor what it says. The roles of the arguments are read against the code by the grader. | row 13; the grader reads the code |
+| M-27 | Each entry says what the name gives, for every kind of argument it accepts. | row 14 (the value of each example); the grader reads the code |
+| M-28 | Each entry says its errors, when it has some, by their message: those of its own checks, those of a function it calls, and those of the engine or the system, named as such; and it says when an argument is not read or not checked. A name that cannot fail says nothing of errors. | row 14; the grader reads the code |
+| M-29 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples: the lines of a buffer; for the confirmations, the service at its start, a request that waits and a token bound to a name. | row 14 |
+| M-30 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 15 |
+| M-31 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 14 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/piece-3/`. | the grader reads the code beside each entry |
+| M-32 | `tlisp.info` is the build of `tlisp.texinfo` by `makeinfo`, committed in the same commit as its source. | row 16; the chain of the end compares the committed file with a build (`GRADE/469/info-build.sh`) |
+| M-33 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. | `GRADE/469/piece-3/red-3.log` (red on `fbee7efa`: 5 of 16 fail, the eleven of pieces 1 and 2 pass); the mutations of the fence on the head (not yet run) |
+| M-34 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. | the chain of the end (not yet run) |
+| M-35 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
+
+M-32, M-33 and M-34 ask for the record of a run: they are named in the prompt of every round and judged once, in
+the chain of the end.
+
 ## Goal
 
 `docs/tmax/tlisp.texinfo` (the T-Lisp Language and API Reference) says in its introduction that it
@@ -672,11 +802,14 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 |---|---|---:|---|
 | 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | in work |
 | 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | in work |
-| 3 | Buffers, files, modes, the undo, confirmations | about 50 | not begun |
-| 4 | Text objects, words, comments, snippets, dired, faces, comint, the shell, and the rest; the row over every name of list A closes the list | about 50 | not begun |
+| 3 | Buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations | 39 | in work |
+| 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | not begun |
+| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 46 | not begun |
 
 135 names of list A stay after piece 2 (`GRADE/469/population-30.log`): three pieces at about fifty,
-by the family cut read from the code at the start of each.
+by the family cut read from the code at the start of each. The cut was read on `main` `fbee7efa`
+(`GRADE/469/population-140.log`): the five families the table named for piece 3 hold 39 names whole, and the 96
+that stay are two pieces of whole families, 50 and 46.
 The LAST piece also corrects the three old entries `=`, `<` and `>` and the sentence of Data Types
 on `#t` and `#f`, under a row (point 5 of Open, decided by the user on 2026-12-14).
 
@@ -802,15 +935,17 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
-## Open — the eleven points, decided by the user on 2026-12-14 (no point here is a finding)
+## Open — twelve points: eleven decided by the user on 2026-12-14, one a proposal (no point here is a finding)
 
 The eleven points were proposals until the user decided them, on 2026-12-14 at about 03:45, in the
 dialog of the questions (`/ask-user-question`; recorded in the same words under the words of the user
-in `MANUALS-ORDER.md`).  **No point is a proposal now.**  The label the user chose stands at each
+in `MANUALS-ORDER.md`).  **The eleven are no proposal now.**  The label the user chose stands at each
 point, in a line that begins with DECIDED.  The text of the manual changes nowhere today: ten points
 chose their first option, which is the text as it stands (M-11 and M-23 hold); point 5 chose its
 second option, which is work of the last piece of #469.  The questions were put to the user before
 round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md`).
+**A twelfth point came with piece 3 and is a proposal** until the user decides it
+(`GRADE/469/piece-3/QUESTIONS-piece-3.md`): it is written as its first option, and M-35 holds.
 
 1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
    value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
@@ -893,6 +1028,18 @@ round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md
     common way.
    DECIDED 2026-12-14: the user chose "Keep defvar lambda".
 
+12. **A request of confirmation in an example** (piece 3). `confirmation-resolve`, `confirmation-cancel`,
+    `confirmation-pending`, `confirmation-handler-register` and `confirmation-token-revoke` act on a request
+    that waits or on a token, and neither can be made from T-Lisp in an editor where no turn of fikra runs:
+    `confirmation-token-mint` gives `nil` there, and a request comes over the socket of the daemon. (A,
+    written) A comment of the examples stands for what the reader has (`;; a request of the source "my-source"
+    waits, scope "main/1", kind "write-file", detail "write to x.txt":`), and the row makes it, at its line, by
+    the service itself; the entry says that the comment stands for a request the reader has. (B) No typed
+    example for what needs a request or a token: the prose alone, with what was measured under
+    `GRADE/469/piece-3/`. (C) The service makes a token for a scope that is not live when a variable of the
+    test says so: a change of the code, outside this issue.
+    Open (2026-12-14): put to the user before round 1; written as its first option.
+
 
 ## Out of this issue
 
@@ -919,3 +1066,30 @@ these are for the lead:
   where the command `rename-file` of the core refuses a destination that is taken (#387, ADR-0332).
 - The 1,316 names the modules of the core export: #472, a decision of the user.
 - The manual of the editor (`tmax.texinfo`): #470 and #471.
+
+Found while the text of piece 3 was measured (`GRADE/469/piece-3/`; the entries say what the code does on this
+head):
+
+- `buffer-append-to` gives the text and does not change the buffer named: the text goes into a new buffer that
+  nobody keeps (`src/editor/api/buffer-ops.ts:469-475`; no test covers the name, and nothing in `src` calls it).
+- `buffer-kill` removes a buffer with changes that were not saved, and a read-only buffer, without a question;
+  the command `kill-buffer` of the core opens a prompt to save first when the buffer is modified
+  (`src/tlisp/core/commands/buffers.tlisp`).
+- `(buffer-create NAME)` under the name of the buffer shown leaves `(buffer-current)` at `nil`.
+- An edit begun by `undo-begin`, or a visit of the insert mode, that ends in another buffer than it began is never
+  recorded, and its text cannot be undone. `undo-history-push` asks for a TextBuffer that nothing in T-Lisp can
+  make.
+- `major-mode-magic` reads `mode regexp` and `magic-mode-add` reads `regexp mode`; neither checks that the mode
+  is registered or that the regular expression is valid.
+- The name of a handler of a confirmation is written into the form the service evaluates as it was given
+  (`src/editor/api/confirmation-ops.ts:43`): a name with a space or a parenthesis is code. A scope whose token
+  was removed never gets one again in the process. `sweepAll` of the service is called by no code of `src` or
+  `bin`. `test/unit/confirmation-mediate.test.ts` mints through the name for a scope that is not live (three of
+  the rows that fail on `main`).
+- `tmax-mcp-bridge-path` writes into the HOME of the user, and reports a failure of the disk as a `FormatError`.
+- The table of `src/editor/api/documentation.ts` disagrees with the code on `buffer-kill` and `buffer-bury`
+  (`&optional buffer-name`; the code reads exactly one argument). Five old entries of the reference are
+  contradicted by the code and were not touched, being older than this issue: `buffer-line` ("If omitted, returns
+  current line": the code gives line 0); `minor-mode-set-keymap` (a keymap value: the code reads the string name
+  of a keymap); `major-mode-auto-detect` (six signals are read, not the rules of the file name alone);
+  `minor-mode-lighter` (the empty string for a mode that is not registered).
