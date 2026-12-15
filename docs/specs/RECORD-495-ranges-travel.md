@@ -11,10 +11,12 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-2 | HIGH | `rangesWithin` (`src/core/buffer-faces.ts:61-62`): an end on a NEGATIVE line is not refused; `lines[-1]` is undefined and the buffer throws. By the load of a workspace (`WorkspaceManager.dataToWorkspace`) the whole workspace answers Left. No row has a negative end line. | fixed `1d0eddee`; round 2 reads it |
-| F-2 | 1 | C-12 | MEDIUM | The new sentence of the manual (`docs/tmax/tlisp.texinfo:244-248`) says the colours are kept when a buffer is KILLED and made again (false: a killed buffer is a new one), and that they are made again at Enter, A, o or Up in a buffer a workspace brought back (false: it has them). The row reads two phrases only. | fixed `3f391226` and `1d0eddee`; round 2 reads it |
-| F-3 | 1 | — | LOW | The comment above `tlisp-repl--colour-again` (`src/tlisp/core/commands/tlisp-repl.tlisp:44-47`) still says the ranges do not go with the text when a workspace brings the buffer back. | fixed `3f391226`; round 2 reads it |
-| F-4 | 1 | — | LOW | The comment inside the rewritten row of `repl-colour-490.test.ts` (`:629-630`) says the print runs on a plain buffer; the buffer has its ranges there. | fixed `3f391226`; round 2 reads it |
+| F-1 | 1 | C-2 | HIGH | `rangesWithin` (`src/core/buffer-faces.ts:61-62`): an end on a NEGATIVE line is not refused; `lines[-1]` is undefined and the buffer throws. By the load of a workspace (`WorkspaceManager.dataToWorkspace`) the whole workspace answers Left. No row has a negative end line. | fixed `1d0eddee`, closed round 2 
+| F-2 | 1 | C-12 | MEDIUM | The new sentence of the manual (`docs/tmax/tlisp.texinfo:244-248`) says the colours are kept when a buffer is KILLED and made again (false: a killed buffer is a new one), and that they are made again at Enter, A, o or Up in a buffer a workspace brought back (false: it has them). The row reads two phrases only. | fixed `3f391226` and `1d0eddee`, closed round 2 
+| F-3 | 1 | — | LOW | The comment above `tlisp-repl--colour-again` (`src/tlisp/core/commands/tlisp-repl.tlisp:44-47`) still says the ranges do not go with the text when a workspace brings the buffer back. | fixed `3f391226`, closed round 2 
+| F-4 | 1 | — | LOW | The comment inside the rewritten row of `repl-colour-490.test.ts` (`:629-630`) says the print runs on a plain buffer; the buffer has its ranges there. | fixed `3f391226`, closed round 2 |
+| F-5 | 2 | C-5 | MEDIUM | A log buffer is a ring: when it lets its oldest lines go (more than 1000 entries, `set-message-log-max`, the load of a former session), the render loses its first lines and every other line goes up; `again` (`src/editor/editor.ts:465`, `src/editor/runtime/workspace-runtime.ts:74`) keeps the ranges at their old line numbers, under other entries. A colour on other text than the one it was declared for (Q-3). No row reads a render whose first line is gone. | open |
+| F-6 | 2 | C-12 | LOW | The manual says "a buffer brought back by a workspace has its colours as soon as it is shown"; a workspace saved before the piece has no `faces` and no `languages`: its REPL comes back plain once. The spec says it (design, point 3); the manual does not. | open |
 
 ## Measured before round 1
 
@@ -112,6 +114,18 @@ source. The folder is `GRADE/495/` (not committed).
   On the tree after the fix: the 17 rows pass (`green-7.log`), `repl-colour-490` 38 pass
   (`alone-r2-repl-colour-490.log`), the three typechecks 0 errors (`typecheck-pre-r2.log`).
 - **Tokens (bytes / 4):** prompt 1630, spec 4812, verdict 1278, coach 1774.
+
+## Round 2 — 2026-12-16
+
+- **Head:** `399601a3`. **Grader:** glm-5.4[1m] (codex at its limit again).
+- **Verdict:** C-1 to C-12 MET; C-13 and C-14 DEFERRED. `GRADE: 9/10`. Two findings (one MEDIUM, one LOW),
+  `GRADE/495/round-2/grade.md`. The four findings of round 1 are CLOSED by this verdict, each with its place: the
+  guard and its three rows (m19 killed); the section read by sentences (m18 killed); the two comments.
+- **Coach:** none: the round gave 9. The loop stops at the first 9 (the order, step f).
+- **The evidence before the round** (`399601a3`): `rows-r2.log` (16 files PASS, `chore44-baseline-inventory` with the
+  two rows of `main`), `mutations-r2.log` (19 of 19 killed; two were not applied in the run before, their old text
+  being the text before the fix of round 1: `mutations-r2.first.log`), `typecheck-r2.log` (three exits 0).
+- **Tokens (bytes / 4):** prompt 2728, spec 4882, verdict 1025, coach none.
 
 ## Evidence (written once, at the end)
 
