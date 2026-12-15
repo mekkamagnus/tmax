@@ -824,6 +824,11 @@ gives what the code gives. The fix of the tab is read against the measure before
 | 4-9 | 1 | LOW | `snippet-start-expansion` | an error of the engine named without its text | CLOSED: spelled, with an example |
 | 4-10 | 1 | LOW | the introduction of Snippets | "a file without `# --` is a body whole": the body begins at the first line that does not start with `#` | CLOSED |
 | 4-11 | 1 | LOW | `word-next-WORD`, `word-end-WORD` | at the end, on a last line that is not empty, the cursor lands on its last character, white or not | CLOSED |
+| 4-12 | 2 | HIGH | `word-previous-end`, `word-previous-end-WORD` | three clauses written in the fix of round 1 (4-5) said where the cursor lands, and were false | CLOSED in the fix of round 2: where it lands, column by column |
+| 4-13 | 2 | LOW | `change-inner-word`, `change-around-word` | the cases that give `nil` had no example; the empty last line of a buffer was not named | CLOSED |
+| 4-14 | 2 | LOW | `text-object-region`, the introduction of Text Objects | silent on a self-closing tag, where this name gives `nil` and the four names of the tag find an empty region | CLOSED |
+| 4-15 | 2 | LOW | `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD` | "At the start of the buffer the cursor stays": the cursor goes to the first column of the first line | CLOSED |
+| 4-16 | 2 | LOW | `snippet-list` | `(snippet-list 5)` gives `()` in `fundamental` alone, and the entry did not say so | CLOSED |
 
 ## Piece 4 — the rounds
 
@@ -868,3 +873,52 @@ gives what the code gives. The fix of the tab is read against the measure before
   its first comment does not name.
 - **A slip of the tab:** the four proofs were run with the last lines of the wrapper sent to `/dev/null`; the twelve private
   folders were read from the second line of each log and removed by their literal names.
+
+### Round 2 — 2026-12-15 (13:22 to 13:34); the coach at 13:42
+
+- **The prompt:** `GRADE/469/round-p4-2/prompt.txt` (59 slices; `make-from-round-1.py` makes the script of the round from the
+  intact script of round 1 by twenty asserted replacements; `check-slices.py`: all in bounds on `f984bb98`). The head graded:
+  `f984bb98`.
+- **A run stopped:** the first beginning of the round (13:09) was killed by the harness for low memory of the machine before it
+  ended; its `grade.md` held no verdict. By the word of the lead (13:22) it was begun once more, at 13:22:20.
+- **The verifier:** glm-5.4[1m] (codex answered its probe with its limit). **GRADE: 8 of 10.** Five findings: 1 HIGH, 4 LOW.
+  M-39 and M-43 NOT MET; the other criteria MET. Of the eleven findings of round 1: ten CLOSED, 4-5 PARTLY (its sentences
+  held three false clauses).
+- **Tokens (bytes / 4):** the prompt 5,777 (23,108 bytes); the spec 19,001 (76,005 bytes); the verdict 1,989 (7,954 bytes);
+  the coach 2,450 (9,801 bytes).
+- **Read whole, then measured** (`GRADE/469/piece-4/probe-round-p4-2.log`): the five findings hold.
+  - 4-12: the clauses were the tab's own, written in the fix of round 1 from a table that said otherwise: from the `a` of
+    `bar` the cursor lands three columns back, for the dot is passed after the two steps. In `foo.bar baz`, from each column
+    from 0 to 11: `word-previous-end` lands on 0, 0, 0, 1, 2, 2, 4, 5, 6, 6, 8, 9; `word-previous-end-WORD` on 0, 0, 0, 1,
+    2, 3, 4, 5, 6, 6, 8, 9.
+  - 4-13: on the empty last line of a buffer that ends with a newline, the change of the word gives `nil` and the mode stays.
+  - 4-14: under `<e/>` the two deletes give `nil` and remove nothing, the two changes give `INSERT`; `text-object-region`
+    gives `nil`. Under `<br>` (no slash, no closing tag) the five names give `nil`.
+  - 4-15: on the first line of the buffer the three names put the cursor at (0 0) from every column before the end of its
+    first WORD, and it stays there.
+  - 4-16: with a snippet in the folder `text-mode`, `(snippet-list 5)` gives `(("sign" "the signature"))` in `lisp` and in
+    `markdown`, and `()` in `fundamental`.
+  - Two measures of the tab were wrong before they were right: the cursor was not on the line it meant (the index of the
+    last line), and a call was written with one parenthesis too many.
+- **The coach** (`GRADE/469/round-p4-2/COACH.md`, five lines, glm-5.4[1m]): each read against the code. Its rule for 4-12
+  ("the cursor lands on the last character of a word at or before the second character before it") holds for every column of
+  the table. Its examples for 4-13 and 4-15 needed a second buffer, which the row cannot make (one buffer by entry): they
+  were given in the buffer of each entry instead.
+- **The fix, by class** (`fix-round-p4-2.py`, in the block and in the manual alike; commit `19eda02b`):
+  - where a motion back lands (4-12), both names; the first line of the buffer (4-15), three names, each with an example
+    from the second character of the first line of its buffer;
+  - the two changes of the word (4-13): the second case that gives `nil` is the line of the cursor when it is the last of
+    the buffer, with an example on the empty line that ends the buffer;
+  - a self-closing tag (4-14): the introduction and the entry, with an example (the buffer of `text-object-region` has a
+    fifth line, `<p>a</p> <e/> x`);
+  - `snippet-list` without a string (4-16): the sentence, and the example in a block of its own under the comment of the
+    mode; the piece declares `snippet-list` in `withTheMode`.
+- **After the fix:** the whole file 22 of 22 (`GRADE/469/piece-4/green-round2-1.log`); the three proofs on the changed blocks
+  (`probe-textobjects-proof-r2.log`, `probe-words-comments-ghost-proof-r2.log`, `probe-snippets-proof-r2.log` and
+  `probe-snippets-proof.out`): `ALL LINES GIVE WHAT THEY SAY` (the proof of the snippets learned the comment of the mode); the
+  four typechecks, 0 errors (`GRADE/469/typecheck-*-p4-r2-1.log`); `tlisp.info` rebuilt: one file, 423,282 bytes.
+- **Slips of the tab:** three copies of the script of the prompt were scrambled by patches cut at positions, and it was made
+  again from the intact script of round 1; the typechecks were run twice by a command that threw the names of the folders
+  away, and the twelve folders were read from the files the script writes and removed by their literal names.
+- **The cap:** round 3 is the last of the piece under the lighter loop. If it does not give 9, nothing is graded and nothing
+  lands before the word of the user.
