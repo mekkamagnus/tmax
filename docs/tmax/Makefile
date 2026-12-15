@@ -1,5 +1,11 @@
 # Documentation build system for tmax manuals
 # Requires: texinfo (makeinfo), GNU make
+#
+# Each .info is built with --no-split, into ONE file. The build of the binary (build:tmax in
+# package.json) embeds one .info by manual, docs/tmax/tmax.info and docs/tmax/tlisp.info, and the
+# editor reads them from the binary. A plain makeinfo starts a new file NAME.info-1, NAME.info-2,
+# ... at the first node after the output passes its default split size (300000 bytes), and leaves
+# NAME.info an index without the text. test/unit/tlisp-reference-469.test.ts pins the two recipes.
 
 MANUALS = tmax texinfo tlisp.texinfo
 INFO_TARGETS = tmax.info tlisp.info
@@ -16,11 +22,11 @@ info: $(INFO_TARGETS)
 
 tmax.info: tmax.texinfo
 	@echo "Building tmax.info..."
-	makeinfo tmax.texinfo -o tmax.info
+	makeinfo --no-split tmax.texinfo -o tmax.info
 
 tlisp.info: tlisp.texinfo
 	@echo "Building tlisp.info..."
-	makeinfo tlisp.texinfo -o tlisp.info
+	makeinfo --no-split tlisp.texinfo -o tlisp.info
 
 # Build HTML format (single-file per manual)
 html: $(HTML_TARGETS)

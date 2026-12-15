@@ -1588,3 +1588,14 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
 });
 rowsOfAPiece(PIECE_2_PIECE);
 rowsOfAPiece(PIECE_3_PIECE);
+
+describe("#469 — the build of the .info files", () => {
+  const MAKEFILE = readFileSync(join(ROOT, "docs/tmax/Makefile"), "utf8");
+
+  test("the Makefile builds each manual into one .info file, with makeinfo --no-split", () => {
+    // The build of the binary embeds ONE .info by manual. A plain makeinfo starts NAME.info-1, NAME.info-2, ...
+    // at the first node after the output passes its split size and leaves NAME.info an index without the text.
+    const recipes = ["tmax", "tlisp"].map((manual) => [manual, MAKEFILE.match(new RegExp(`^\\tmakeinfo (.*?)${manual}\\.texinfo -o ${manual}\\.info$`, "m"))?.[1] ?? "(no recipe)"] as const);
+    expect(recipes).toEqual([["tmax", "--no-split "], ["tlisp", "--no-split "]]);
+  });
+});
