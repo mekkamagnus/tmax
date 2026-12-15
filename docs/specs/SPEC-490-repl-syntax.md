@@ -1,6 +1,6 @@
 # SPEC-490 — The REPL buffer gets its colours (<issue #490>)
 
-Status: in grading, branch `issue-490`
+Status: landed `e2d77233`, grade 9
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-490-repl-syntax.md` beside this file. This file changes only when the goal, a

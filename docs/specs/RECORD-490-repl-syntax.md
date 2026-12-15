@@ -249,4 +249,9 @@ files alone ran without the gate, each file twice within three seconds, the load
   the letter C-12 is not met for that one failure. The tab asked the lead for the landing (C-12 by the
   letter against one failure under load that passes alone on both sides); the lead's word is in the
   Landing line.
-- **Landing:** —
+- **Landing:** main `e2d77233` (eighteen commits on `main` `ec0f9ec9`: the piece, its rows, the manual and
+  the evidence), grade 9 at round 3, by glm-5.4[1m]; pushed without force, by a fast-forward, `main` not
+  having moved since the rebase. By the word of the user "Ship it, with a note": C-12 not met by the letter
+  for one failure, said in the comment that closed the issue. Rounds 1 to 3 were all given by
+  glm-5.4[1m] (codex at its limit at each probe); the coaches of rounds 1 and 2 also. Under Open after the
+  landing: Q-5 (the user's, built as "leave"), Q-6 (a written limit).
