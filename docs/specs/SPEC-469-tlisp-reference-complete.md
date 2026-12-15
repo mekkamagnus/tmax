@@ -697,47 +697,47 @@ text as it was written (M-35 holds).
 
 
 15. **Six entries of the chapter Testing Framework name nothing that exists** (piece 5). Point 6 says that `deftest`, `test-run`, `test-run-all`,
-    `assert-true`, `assert-false`, `assert-equal` and `assert-not-equal` "name nothing that exists until the modules of trt are loaded", and the user
-    chose "Exist when loaded" on that. Measured on `9a2ec15e` (`GRADE/469/piece-5/probe-closing-1.log`, `probe-closing-2.log`): only `deftest` is
-    defined, and it is a macro (`src/tlisp/core/trt/trt.tlisp:83`), which the daemon loads at its start. The other six are defined NOWHERE, loaded or
-    not: not under `src`, `bin`, `scripts` or `examples`. The real names are `trt-run`, `trt-run-all`, `trt-results`, and `should-equal` and its kind,
-    which the module `editor/trt/assertions` exports. (A, written) The row pins the six by name (`NAMES_NOTHING_DEFINES`): they alone may stand, the
-    chapter is left as it is, and its correction is a new issue (the names of the modules of the core are the row 5, #472). (B) Piece 5 rewrites the
-    chapter to the names of trt. (C) The six entries are removed in piece 5.
-    NOT DECIDED: written as its first option; posted before round 1.
+   `assert-true`, `assert-false`, `assert-equal` and `assert-not-equal` "name nothing that exists until the modules of trt are loaded", and the user
+   chose "Exist when loaded" on that. Measured on `9a2ec15e` (`GRADE/469/piece-5/probe-closing-1.log`, `probe-closing-2.log`): only `deftest` is
+   defined, and it is a macro (`src/tlisp/core/trt/trt.tlisp:83`), which the daemon loads at its start. The other six are defined NOWHERE, loaded or
+   not: not under `src`, `bin`, `scripts` or `examples`. The real names are `trt-run`, `trt-run-all`, `trt-results`, and `should-equal` and its kind,
+   which the module `editor/trt/assertions` exports. (A, written) The row pins the six by name (`NAMES_NOTHING_DEFINES`): they alone may stand, the
+   chapter is left as it is, and its correction is a new issue (the names of the modules of the core are the row 5, #472). (B) Piece 5 rewrites the
+   chapter to the names of trt. (C) The six entries are removed in piece 5.
+   NOT DECIDED: written as its first option; posted before round 1.
 
 16. **A terminal that cannot be ended** (piece 5). The examples of the six names of the shells each start a terminal with `(shell)`. `shell-kill`
-    sends `SIGTERM`, and an interactive `zsh` (the `$SHELL` of this machine) ignores it: `shell-alive-p` gives `nil` while the `zsh` lives, and it ends
-    when the process of the editor ends (`src/core/pty.ts:102-108`; `GRADE/469/piece-5/probe-shells-2.log`, `-3.log`). So what the last line of those
-    examples starts has not ended when the entry is done, and one pass of the rows leaves about six idle shells until the test process ends. (A,
-    written) Each entry ends its terminal with `shell-kill`, whose call succeeds, and the entry of `shell-kill` and that of `shell` say that on this
-    head the `zsh` is not ended. (B) No typed example that starts a terminal for the six names: the refusals and the names that answer without a
-    terminal alone, and the prose says the rest. Under B the row of the line needs an exemption for `shell`.
-    NOT DECIDED: written as its first option; posted before round 1.
+   sends `SIGTERM`, and an interactive `zsh` (the `$SHELL` of this machine) ignores it: `shell-alive-p` gives `nil` while the `zsh` lives, and it ends
+   when the process of the editor ends (`src/core/pty.ts:102-108`; `GRADE/469/piece-5/probe-shells-2.log`, `-3.log`). So what the last line of those
+   examples starts has not ended when the entry is done, and one pass of the rows leaves about six idle shells until the test process ends. (A,
+   written) Each entry ends its terminal with `shell-kill`, whose call succeeds, and the entry of `shell-kill` and that of `shell` say that on this
+   head the `zsh` is not ended. (B) No typed example that starts a terminal for the six names: the refusals and the names that answer without a
+   terminal alone, and the prose says the rest. Under B the row of the line needs an exemption for `shell`.
+   NOT DECIDED: written as its first option; posted before round 1.
 
 17. **A name whose value is not fixed and whose line has words** (piece 5: `shell`). `shell` gives the name of the terminal it starts, `term-` and
-    eight letters or digits, never the same; its line is `shell &optional cwd`. The row of the line asks for a checked line that IS the one form
-    with a fixed answer, and for the bare call alone with a fixed answer: neither can exist. No name of the pieces before was of this kind (the
-    names whose value was not fixed had no words). (A, written) The one form and each boundary are looked for INSIDE the checked lines, which hold
-    the call and give a fixed answer (`(shell-kill (shell))`, `(shell-kill (let ((cwd ".")) (shell cwd)))`); each of those lines runs whole, alone,
-    and gives what it says; for such a name the row makes no call apart and none with one argument more. This is a change in the two generic rows.
-    (B) `shell` is declared in a list of names the row of the line does not read at all; the grader reads its line and its form.
-    NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead (`MANUALS: WAITING FOR THE LEAD`).
+   eight letters or digits, never the same; its line is `shell &optional cwd`. The row of the line asks for a checked line that IS the one form
+   with a fixed answer, and for the bare call alone with a fixed answer: neither can exist. No name of the pieces before was of this kind (the
+   names whose value was not fixed had no words). (A, written) The one form and each boundary are looked for INSIDE the checked lines, which hold
+   the call and give a fixed answer (`(shell-kill (shell))`, `(shell-kill (let ((cwd ".")) (shell cwd)))`); each of those lines runs whole, alone,
+   and gives what it says; for such a name the row makes no call apart and none with one argument more. This is a change in the two generic rows.
+   (B) `shell` is declared in a list of names the row of the line does not read at all; the grader reads its line and its form.
+   NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead (`MANUALS: WAITING FOR THE LEAD`).
 
 18. **A private HOME for the names of the cache, and what the fence does not see** (piece 5). `cache-save` writes
-    `~/.config/tmax/backlink-cache.json` and replaces the file that is there; `cache-load` reads it. A line without words must have a successful
-    bare call, so `cache-save` cannot be shown without writing. The wrapper of the unit suite makes no private HOME: committed without a setup, the
-    row would empty the cache of whoever runs the test. (A, written) As point 14: the two names are declared in the list of their piece
-    (`inAPrivateHome`), with the lines piece 4 wrote. The fence of point 14 refuses an entry whose FORMS name a file under the HOME; `cache-save`
-    names none, so the fence does not see it: only its declaration in the list protects against it. (B) The whole file of the test runs under a
-    private HOME (one door for every piece), and the list of a piece is not needed.
-    NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead.
+   `~/.config/tmax/backlink-cache.json` and replaces the file that is there; `cache-load` reads it. A line without words must have a successful
+   bare call, so `cache-save` cannot be shown without writing. The wrapper of the unit suite makes no private HOME: committed without a setup, the
+   row would empty the cache of whoever runs the test. (A, written) As point 14: the two names are declared in the list of their piece
+   (`inAPrivateHome`), with the lines piece 4 wrote. The fence of point 14 refuses an entry whose FORMS name a file under the HOME; `cache-save`
+   names none, so the fence does not see it: only its declaration in the list protects against it. (B) The whole file of the test runs under a
+   private HOME (one door for every piece), and the list of a piece is not needed.
+   NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead.
 
 19. **A flash that outlives the editor of the row** (piece 5: `flash-region`). The row requires a successful checked line with its four required
-    words, and that line draws the flash of 300 ms; the editor of the row is disposed before it ends (no error follows: `probe-flash-2.log`). (A,
-    written) That line stands last in the block, with flashes of 60 ms before it. (B) Declare the default flash in the rows, which changes the two
-    generic rows.
-    NOT DECIDED: written as its first option; posted before round 1.
+   words, and that line draws the flash of 300 ms; the editor of the row is disposed before it ends (no error follows: `probe-flash-2.log`). (A,
+   written) That line stands last in the block, with flashes of 60 ms before it. (B) Declare the default flash in the rows, which changes the two
+   generic rows.
+   NOT DECIDED: written as its first option; posted before round 1.
 
 ## Out of this issue
 
