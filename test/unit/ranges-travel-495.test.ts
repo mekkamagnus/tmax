@@ -161,7 +161,7 @@ describe("SPEC-495 C-2: at most the cells of the new text", () => {
 
   test("C-2 a number that is not a whole number and a position outside the text make no range; whatever the list holds, nothing is thrown", () => {
     const made = (text: string, ranges: unknown): unknown => shape(TextBufferImpl.create(text, 0, 0, ranges as BufferRange[])).slice(3);
-    expect(made("ab\ncd", [FACE(0.5, 0, 0, 1, "error"), FACE(-1, 0, 0, 1, "error"), FACE(9, 0, 9, 1, "error"), FACE(0, 0, 0, 1.5, "error"), FACE(0, 99, 0, 100, "error"), FACE(0, 0, 0, -2, "error"), FACE(0, 1, 0, 1, "error"), FACE(0, 2, 0, 1, "error")]))
+    expect(made("ab\ncd", [FACE(0.5, 0, 0, 1, "error"), FACE(-1, 0, 0, 1, "error"), FACE(9, 0, 9, 1, "error"), FACE(0, 0, 0, 1.5, "error"), FACE(0, 99, 0, 100, "error"), FACE(0, 99, 1, 1, "error"), FACE(0, 0, 0, -2, "error"), FACE(0, 1, 0, 1, "error"), FACE(0, 2, 0, 1, "error")]))
       .toEqual([[], []]);
     expect(made("ab", [FACE(0, 1, 0, 2, "error")])).toEqual([[[0, 1, 0, 2, "error"]], []]); // the cell after the last one is a place of the text for the end only
     // not a range: a non-object, a position that is not an object, a name that is missing or not a string, two names
