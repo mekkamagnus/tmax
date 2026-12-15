@@ -1,0 +1,10 @@
+# Exceptions of scripts/git-hooks/check-content.ts: conflict markers that are intentional.
+#
+# One line each, reviewed with the change that adds it:
+#   <path prefix> | until YYYY-MM-DD | <reason>
+#
+# A file whose path starts with the prefix may hold conflict markers until the date.
+# A line whose date has passed makes the check FAIL, until the line is removed.
+# There is no exception for a raw NUL byte.
+#
+# (No exception stands today.)

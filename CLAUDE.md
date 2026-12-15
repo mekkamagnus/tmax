@@ -345,9 +345,13 @@ mistake: fix it and add a row. If a rule was already here and nothing enforces i
 a repeat — enforce it at the highest level that works in the same change. Drop a row once
 its mistake cannot happen. Evidence lives in `docs/learnings.md` and the agent memory.
 
+**The commit check in a new clone:** run `bun scripts/git-hooks/install.ts` once. It switches on the
+check of `scripts/git-hooks/` (conflict markers, raw NUL bytes) and proves that it runs. The setting
+lives in the shared `.git/config`, so every worktree of the clone has it; CI runs the same check.
+
 | Rule (the mistake class) | Seen | What enforces it | Level |
 |---|---|---|---|
-| Every commit typechecks; no conflict markers; no raw NUL byte in a staged file | 2026-12-15 (two tab self-reports); learnings: "Bun does not enforce TypeScript" | `scripts/git-hooks/pre-commit` — install with `git config core.hooksPath scripts/git-hooks` in every clone; the full typecheck stays in CI | hook (enforced) |
+| Every commit typechecks; no conflict markers; no raw NUL byte in a committed text file | 2026-12-15 (two tab self-reports); learnings: "Bun does not enforce TypeScript" | `scripts/git-hooks/pre-commit` (switched on by `bun scripts/git-hooks/install.ts`) and the CI job `content-check`: the same command, `scripts/git-hooks/check-content.ts`. An intentional marker is an exception with a reason and a date in `scripts/git-hooks/exceptions.txt`; the full typecheck stays in CI | hook + CI (enforced) |
 | Never call `tmax` without a private socket and private `TMPDIR`/`HOME`; a bare `tmax -e` reaches or spawns a daemon on the user's socket | measured 3+ times, 2026-11-29 to 12-15 | `scripts/run-tmax-private.ts` is the supported way; orders point at it | wrapper (the bare path still exists) |
 | A removal in a shared temp folder is its own command, by exact literal names, never through a variable or a wildcard | twice (2026-12-01, 2026-12-12) | nothing yet; the harness refusal is partial | docs (unenforced) |
 | A wait loop sleeps in its body; never `until …; do :; done` | twice (2026-12-13, 2026-12-14; three cores burned each time) | nothing yet | docs (unenforced) |
