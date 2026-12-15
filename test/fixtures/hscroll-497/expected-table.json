@@ -580,6 +580,27 @@
   }
  },
  {
+  "id": "pastend-zl-longer-line-below",
+  "answer": {
+   "firstVisibleCol": "71",
+   "cursorScreenCol": "1",
+   "firstCell": "d",
+   "lastCell": " ",
+   "width": 20
+  },
+  "case": {
+   "id": "pastend-zl-longer-line-below",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "999zl",
+   "keysTmax": "999zl",
+   "cols": 20
+  }
+ },
+ {
   "id": "cjk-zl",
   "answer": {
    "firstVisibleCol": "1",
@@ -657,6 +678,26 @@
    "keysNvim": "zL",
    "keysTmax": "zL",
    "cols": 12
+  }
+ },
+ {
+  "id": "cjk-cut-right-unscrolled",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "中",
+   "lastCell": ">",
+   "width": 13
+  },
+  "case": {
+   "id": "cjk-cut-right-unscrolled",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 13
   }
  },
  {
@@ -1053,6 +1094,50 @@
    "cursorCharIdx": 3,
    "keysNvim": "5zl",
    "keysTmax": "5zl",
+   "cols": 20,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)"
+  }
+ },
+ {
+  "id": "marks-on-unscrolled",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "4",
+   "firstCell": "t",
+   "lastCell": ">",
+   "width": 20
+  },
+  "case": {
+   "id": "marks-on-unscrolled",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 20,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)"
+  }
+ },
+ {
+  "id": "marks-on-back-to-start",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "t",
+   "lastCell": ">",
+   "width": 20
+  },
+  "case": {
+   "id": "marks-on-back-to-start",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "999zl999zh",
+   "keysTmax": "999zl999zh",
    "cols": 20,
    "settingsNvim": "set list listchars=extends:>,precedes:<",
    "settingsTmax": "(edge-marks-set t)"

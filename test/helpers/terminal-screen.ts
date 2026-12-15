@@ -4,6 +4,7 @@
  * frame of a terminal client's output as cells. Shared by the tests that read a real client in a
  * pseudo-terminal (SPEC-422 moved the functions here for #431; the bodies are those of SPEC-422).
  */
+import { stringWidth } from "../../src/frontend/render/width.ts";
 
 /** One run of a row: its text and the codes that open it. */
 export interface Run { text: string; codes: string[] }
@@ -34,6 +35,19 @@ export function runs(row: string): Run[] {
   return out;
 }
 export const plainText = (row: string): string => row.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+/** The character the terminal shows at each column of a row without codes (issue #497): a wide character stands on its
+ *  first column and leaves an empty string on the column it covers after it, as Neovim's `screenstring` answers there;
+ *  a character that takes no column (a combining mark) is not listed. The place n of the answer is column n. */
+export const columnTexts = (row: string): string[] => {
+  const out: string[] = [];
+  for (const ch of row) {
+    const width = stringWidth(ch);
+    if (width <= 0) continue;
+    out.push(ch);
+    for (let i = 1; i < width; i++) out.push("");
+  }
+  return out;
+};
 /** The cells of a row: one a character, each with the codes in force on it. */
 export type Cell = { text: string; codes: string[] };
 export const cells = (row: string): Cell[] => runs(row).flatMap((r) => [...r.text].map((ch) => ({ text: ch, codes: r.codes })));

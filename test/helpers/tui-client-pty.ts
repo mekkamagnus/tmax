@@ -28,6 +28,9 @@ export interface PtyTuiClient {
   write(key: string): void;
   /** A mark in the output of the client: the length of its output now. */
   mark(): number;
+  /** What the client wrote since MARK (its escape sequences included): for a message that must show what the
+   *  client did. */
+  outputSince(mark: number): string;
   /** The output of the client since a mark, as the screen shows it NOW. The client redraws only the
    *  rows a key changed, so the screen is every redraw since its last clear, replayed. */
   frame(): ScreenFrame;
@@ -38,9 +41,15 @@ export interface PtyTuiClient {
    *  both are read on the mode line (`L1 C2`, then `L1 C1`). The buffer must be on the screen and the
    *  cursor on line 1, column 1. Throws when no key is taken in twenty tries. */
   takeKeys(): Promise<void>;
+  /** The place of the terminal's cursor NOW: its row and its column as the terminal counts them (from 1).
+   *  The client ends every frame it draws by moving the terminal's cursor to the cursor of the editor, so this
+   *  is the last place it moved the cursor to since its last clear; 0 and 0 when it wrote no such move. */
+  cursor(): { row: number; col: number };
   /** Stop the client and wait until it is gone. */
   stop(): Promise<void>;
 }
+/** A move of the terminal's cursor: CSI row ; column H. */
+const CUP = /\x1b\[(\d+);(\d+)H/g;
 
 /** Put back the two variables of the environment that a test of a real client changes (`HOME`, for a private
  *  home, and `TMAX_WORKSPACE_AUTOSAVE_MS`, so that no workspace is saved while the test runs). A variable
@@ -85,6 +94,7 @@ export function startTuiInPty(sockPath: string, home: string, cols: number, rows
   const client: PtyTuiClient = {
     write: (key: string) => { handle.write(key); },
     mark: () => raw.length,
+    outputSince: (mark: number) => raw.slice(mark),
     frame,
     waitForFrame: async (predicate, what, mark, deadlineMs = 30_000) => {
       const start = Date.now();
@@ -111,6 +121,12 @@ export function startTuiInPty(sockPath: string, home: string, cols: number, rows
       const mark = raw.length;
       handle.write("h");
       await client.waitForFrame((f) => f.text.includes("L1 C1"), "the cursor back on line 1, column 1", mark, 10_000);
+    },
+    cursor: () => {
+      const segment = raw.slice(Math.max(0, raw.lastIndexOf(CLEAR_SCREEN)));
+      let last: { row: number; col: number } = { row: 0, col: 0 };
+      for (const m of segment.matchAll(CUP)) last = { row: Number(m[1]), col: Number(m[2]) };
+      return last;
     },
     stop: async () => {
       try { handle.kill(); } catch { /* already gone */ }

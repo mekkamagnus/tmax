@@ -13,12 +13,13 @@
  * screenstring(1,1) and screenstring(1,winwidth(0)) written to a private
  * answer file. Neovim's minimum `columns` is 12: case widths must be >= 12.
  *
- * tmax side: an in-process TmaxServer on a PRIVATE socket, the real TUI
- * client in a PTY (the SPEC-422 technique), which opens the SAME case file
- * with `:e` (setup through the client's own session — a buffer switched on
- * the daemon's editor is invisible to a connected client). The cursor is the
- * client's hardware cursor: the last CUP of the frame's output. The text
- * area starts right after the gutter's `│` and its space.
+ * tmax side: the construction of `test/helpers/hscroll-497.ts`, shared with
+ * the tests of the issue: an in-process TmaxServer on a PRIVATE socket, the
+ * real TUI client in a PTY (the SPEC-422 technique), which opens the SAME
+ * case file with `:e` (setup through the client's own session — a buffer
+ * switched on the daemon's editor is invisible to a connected client). The
+ * cursor is the client's hardware cursor: the last CUP of the frame's
+ * output. The text area starts right after the gutter's `│`.
  *
  * Prints a table and exits non-zero on any mismatch.
  */
@@ -26,49 +27,12 @@
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn as spawnPty, type PTYHandle } from "../../../src/core/pty.ts";
-import { TmaxServer } from "../../../src/server/server.ts";
-import { Either } from "../../../src/utils/task-either.ts";
-import type { Editor } from "../../../src/editor/editor.ts";
-import type { TLispValue } from "../../../src/tlisp/types.ts";
-import { screenCells, cells as rowCells } from "../../helpers/terminal-screen.ts";
+import { startHscrollSession, runTmaxCase, stopHscrollSession, type Answer, type Case } from "../../helpers/hscroll-497.ts";
+
+/** A case and its answers, as `test/helpers/hscroll-497.ts` defines them. */
+export type { Answer, Case };
 
 const NVIM = "/usr/local/bin/nvim";
-const TUI = join(import.meta.dir, "../../../src/client/tui-client.ts");
-const REPO = join(TUI, "../../..");
-const CLEAR_SCREEN = "\x1b[2J\x1b[H";
-const CUP = /\x1b\[(\d+);(\d+)H/g;
-
-/** One case. cursorCharIdx is a 0-based CHARACTER index into lines[0]. */
-export interface Case {
-  id: string;
-  lines: string[];
-  cursorCharIdx: number;
-  /** Keys as Neovim reads them inside `execute "normal! "` (vimscript double-quote escapes allowed). */
-  keysNvim: string;
-  /** Keys as a terminal receives them (tmax client PTY write). */
-  keysTmax: string;
-  /** Extra ex commands for Neovim, e.g. `set sidescroll=5`. */
-  settingsNvim?: string;
-  /** Extra T-Lisp for tmax, run on the DAEMON editor (settings are read by
-   *  the render path, which serves the client from the daemon state). */
-  settingsTmax?: string;
-  /** Window width in TEXT columns (nvim `columns` = tmax text-area width). Must be >= 12. */
-  cols: number;
-  /** When set: force `wrap` semantics (Neovim `set wrap`; tmax `visual-line-mode`). */
-  wrap?: boolean;
-}
-
-/** What one editor answered for a case. */
-export interface Answer {
-  firstVisibleCol: string; // state
-  cursorScreenCol: string; // 1-based in the text area, or "offscreen"
-  firstCell: string; // character drawn in the first text column of the cursor row
-  lastCell: string; // character drawn in the last text column
-  width?: number; // nvim-only: the width nvim actually ran at (tool validity check)
-}
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Neovim side ----------
 
@@ -107,190 +71,12 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
   };
 };
 
-// ---------- tmax side (own PTY client: the helper's construction + cursor tracking) ----------
+// ---------- tmax side ----------
+// The construction of the client, the session and the reading of the answers are those of the tests of the issue:
+// `test/helpers/hscroll-497.ts`. The cursor on the screen is the terminal's cursor: the client ends every frame it
+// draws by moving it to the cursor of the editor (no block cursor is in the stream of the client).
 
-const executeTlisp = (editor: Editor, expression: string): TLispValue => {
-  const result = editor.getInterpreter().execute(expression);
-  if (!Either.isRight(result)) throw new Error(`T-Lisp failed: ${expression}: ${JSON.stringify(result.left)}`);
-  return result.right;
-};
-const tlispString = (v: TLispValue): string => {
-  const t = v as { type?: string; value?: unknown };
-  if (t?.type === "number") return String(t.value);
-  if (t?.type === "string") return String(t.value);
-  return JSON.stringify(v);
-};
-
-interface TuiClient {
-  write(key: string): void;
-  mark(): number;
-  /** The screen now, replayed from the client's last clear. */
-  frameText(): { rows: string[]; cells: ReturnType<typeof rowCells>[] };
-  /** The hardware cursor's 1-based terminal row and column NOW (the last CUP since the clear). */
-  cursor(): { row: number; col: number };
-  waitForFrame(predicate: (rows: string[]) => boolean, what: string, mark: number, deadlineMs?: number): Promise<void>;
-  stop(): Promise<void>;
-}
-
-const startTui = (sockPath: string, home: string, cols: number, rows: number): TuiClient => {
-  let raw = "";
-  let ended = false;
-  const handle: PTYHandle = spawnPty({
-    command: "/bin/sh",
-    args: ["-c", [
-      "exec 3<&0",
-      `'${process.execPath}' '${TUI}' -s '${sockPath}' <&3 &`,
-      "p=$!",
-      "exec 3<&-",
-      "trap 'kill -TERM \"$p\" 2>/dev/null' TERM INT HUP",
-      "wait \"$p\"",
-      "sleep 0.3",
-    ].join("\n")],
-    cwd: REPO,
-    env: { TMAX_SOCKET: sockPath, HOME: home, TMAX_WORKSPACE_AUTOSAVE_MS: "2147483647" },
-    cols,
-    rows,
-  });
-  handle.onOutput((data: string) => { raw += data; });
-  handle.onExit(() => { ended = true; });
-  const sinceClear = (): string => {
-    const at = raw.lastIndexOf(CLEAR_SCREEN);
-    return raw.slice(at < 0 ? 0 : at);
-  };
-  const frameText = () => {
-    const screen = screenCells(sinceClear());
-    return { rows: screen.map((r) => r.map((c) => c.text).join("")), cells: screen };
-  };
-  const cursor = () => {
-    const seg = sinceClear();
-    let last: { row: number; col: number } | null = null;
-    for (const m of seg.matchAll(CUP)) last = { row: Number(m[1]), col: Number(m[2]) };
-    return last ?? { row: 0, col: 0 };
-  };
-  const client: TuiClient = {
-    write: (key: string) => { handle.write(key); },
-    mark: () => raw.length,
-    frameText,
-    cursor,
-    waitForFrame: async (predicate, what, mark, deadlineMs = 30_000) => {
-      const start = Date.now();
-      while (true) {
-        const current = frameText();
-        if (raw.length > mark && predicate(current.rows)) return;
-        if (Date.now() - start > deadlineMs) {
-          throw new Error(`timed out waiting for ${what}; the screen when the wait ended:\n${current.rows.map((r) => r.trimEnd()).filter((r) => r).join("\n")}`);
-        }
-        await sleep(20);
-      }
-    },
-    stop: async () => {
-      try { handle.kill(); } catch { /* already gone */ }
-      const start = Date.now();
-      while (!ended && Date.now() - start < 5_000) await sleep(20);
-    },
-  };
-  return client;
-};
-
-interface TmaxSession {
-  server: TmaxServer;
-  client: TuiClient;
-  editor: Editor;
-  home: string;
-  prevHome: string | undefined;
-  prevAutosave: string | undefined;
-}
-
-const startTmax = async (cols: number): Promise<TmaxSession> => {
-  const home = mkdtempSync(join(tmpdir(), "hscroll-compare-home-"));
-  const prevHome = process.env.HOME;
-  const prevAutosave = process.env.TMAX_WORKSPACE_AUTOSAVE_MS;
-  process.env.HOME = home;
-  process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
-  const sockPath = `/tmp/tmax-hscroll-compare-${process.pid}-${Date.now()}.sock`;
-  const server = new TmaxServer(sockPath, true);
-  await server.start();
-  const editor = (server as unknown as { editor: Editor }).editor;
-  // a witness buffer with real text BEFORE the client starts: the splash
-  // buffer is empty, and the witness key `l` cannot move on an empty line
-  executeTlisp(editor, '(progn (buffer-create "witness") (switch-to-buffer "witness") (buffer-insert-at-position 0 0 "witness line") (cursor-move 0 0) nil)');
-  const client = startTui(sockPath, home, cols + 5, 10); // + gutter headroom (1-digit line numbers: 5 cells); asserted per frame
-  await client.waitForFrame(() => true, "first frame", client.mark(), 30_000);
-  return { server, client, editor, home, prevHome, prevAutosave };
-};
-
-const takeWitnessKeys = async (s: TmaxSession): Promise<void> => {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const mark = s.client.mark();
-    s.client.write("l");
-    const ok = await s.client.waitForFrame((rows) => rows.some((r) => r.includes("L1 C2")), "the witness key l", mark, 1_500).then(() => true, () => false);
-    if (ok) {
-      const mark2 = s.client.mark();
-      s.client.write("h");
-      await s.client.waitForFrame((rows) => rows.some((r) => r.includes("L1 C1")), "the witness key h", mark2, 10_000);
-      return;
-    }
-  }
-  throw new Error("the client never took a key");
-};
-
-const stopTmax = async (s: TmaxSession): Promise<void> => {
-  await s.client.stop();
-  try { await s.server.shutdown(); } catch { /* best effort */ }
-  if (s.prevHome === undefined) delete process.env.HOME;
-  else process.env.HOME = s.prevHome;
-  if (s.prevAutosave === undefined) delete process.env.TMAX_WORKSPACE_AUTOSAVE_MS;
-  else process.env.TMAX_WORKSPACE_AUTOSAVE_MS = s.prevAutosave;
-  rmSync(s.home, { recursive: true, force: true });
-};
-
-/** The first cell of the TEXT area: right after the gutter's `│` (and one space). */
-const firstTextColOf = (cells: ReturnType<typeof rowCells>): number => {
-  for (let i = cells.length - 1; i >= 0; i--) {
-    if (cells[i]!.text === "│") return i + 2;
-  }
-  return 0;
-};
-
-const cellAt = (cells: ReturnType<typeof rowCells>, idx: number): string => cells[idx]?.text ?? " ";
-
-const runTmaxCase = async (s: TmaxSession, c: Case, caseFile: string): Promise<Answer> => {
-  // open the case file through the client's own session (a slice that fits
-  // any case width: the frame row can be cut before the 10th character)
-  s.client.write(`:e ${caseFile}\r`);
-  await s.client.waitForFrame((rows) => rows.some((r) => r.includes(c.lines[0]!.slice(0, 4))), `the case file of ${c.id}`, s.client.mark(), 15_000);
-  // cursor to the case's start character: `l` is one CHARACTER per step (#333/#381)
-  if (c.cursorCharIdx > 0) {
-    s.client.write(`${c.cursorCharIdx}l`);
-    await sleep(300);
-  }
-  if (c.wrap) executeTlisp(s.editor, "(visual-line-mode)");
-  if (c.settingsTmax) executeTlisp(s.editor, c.settingsTmax);
-
-  s.client.write(c.keysTmax);
-  await sleep(400);
-
-  const leftState = tlispString(executeTlisp(s.editor, "(viewport-left-get)"));
-  const { rows, cells } = s.client.frameText();
-  const cup = s.client.cursor();
-  const cursorRowIdx = cup.row - 1;
-  if (cursorRowIdx < 0 || cursorRowIdx >= cells.length) {
-    throw new Error(`cursor off the frame of ${c.id} (cup ${JSON.stringify(cup)}); screen: ${JSON.stringify(rows)}`);
-  }
-  const crCells = cells[cursorRowIdx]!;
-  const firstTextCol = firstTextColOf(crCells); // 1-based terminal column of the first text cell
-  if (firstTextCol === 0) {
-    throw new Error(`no gutter on the cursor row of ${c.id}; row: ${JSON.stringify(crCells.map((x) => x.text).join(""))}`);
-  }
-  const firstTextIdx = firstTextCol - 1; // 0-based cells index of the first text cell
-  const cursorScreenCol = cup.col - firstTextCol + 1;
-  return {
-    firstVisibleCol: leftState,
-    cursorScreenCol: cursorScreenCol >= 1 && cursorScreenCol <= c.cols ? String(cursorScreenCol) : "offscreen",
-    firstCell: cellAt(crCells, firstTextIdx),
-    lastCell: cellAt(crCells, firstTextIdx + c.cols - 1),
-  };
-};
+const sockPathOf = (): string => `/tmp/tmax-hscroll-compare-${process.pid}-${Date.now()}.sock`;
 
 // ---------- the table ----------
 
@@ -307,13 +93,12 @@ export const runComparison = async (cases: readonly Case[]): Promise<boolean> =>
       const caseFile = join(work, `case-${c.id}.txt`);
       writeFileSync(caseFile, c.lines.join("\n") + "\n");
       const nvim = runNvim(c, work, caseFile);
-      const session = await startTmax(c.cols);
+      const session = await startHscrollSession(sockPathOf(), c.cols);
       let tmax: Answer;
       try {
-        await takeWitnessKeys(session);
         tmax = await runTmaxCase(session, c, caseFile);
       } finally {
-        await stopTmax(session).catch(() => {});
+        await stopHscrollSession(session).catch(() => {});
       }
       const ok = same(nvim, tmax);
       if (!ok) allMatch = false;

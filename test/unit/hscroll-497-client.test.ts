@@ -1,0 +1,60 @@
+/**
+ * @file hscroll-497-client.test.ts
+ * @description #497 — the rows of Neovim's table that the order names for the REAL client, on the path a user
+ * takes: a daemon of this process on a private socket, the terminal client in a pseudo-terminal, the keys
+ * written to the terminal and the screen read from what the client writes (`test/helpers/hscroll-497.ts`).
+ *
+ * The edge marks, in the three situations the table has them in, and the wide character cut by an edge:
+ *   - marks off: nothing is drawn at either edge (`marks-off-long`);
+ *   - marks on: `<` over the first cell and `>` over the last (`marks-on-right`, `marks-on-left`);
+ *   - a wide character cut by an edge draws `<` and `>` with the marks off (`cjk-zl`);
+ *   - a long line that is not scrolled draws no dots at its end (`long-ze`).
+ * And one case of `zl` and `zh` with a count (`long-zh`).
+ *
+ * The answers are Neovim's (`test/fixtures/hscroll-497/expected-table.json`); the terminal is as wide as the
+ * text area of the row plus the gutter.
+ */
+
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { givenOf, readTable, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
+
+/** The rows of the table this test runs, and what each is here for. */
+const RUN: readonly [id: string, what: string][] = [
+  ["long-zh", "zl and zh with a count"],
+  ["marks-off-long", "the marks are off: no mark at either edge"],
+  ["long-ze", "the marks are off: a long line not scrolled has no dots at its end"],
+  ["marks-on-right", "the marks are on: > over the last cell"],
+  ["marks-on-left", "the marks are on: < over the first cell and > over the last"],
+  ["cjk-zl", "a wide character cut by both edges: < and > with the marks off"],
+];
+/** A daemon and a client are started for every row; under the load of the machine that can take a while. */
+const TIMEOUT = 180_000;
+
+const rowOf = (id: string) => {
+  const row = readTable().find((r) => r.id === id);
+  if (!row) throw new Error(`no row ${id} in the table`);
+  return row;
+};
+
+describe("#497 — the real client: the keys of a row give Neovim's first visible column, cursor column and edge cells", () => {
+  for (const [id, what] of RUN) {
+    const row = rowOf(id);
+    test(`${id} (${what}): ${JSON.stringify(row.case.keysTmax)} on a line of ${row.case.lines[0]!.length} characters from character ${row.case.cursorCharIdx}, a text area of ${row.case.cols} columns${row.case.settingsTmax ? ` after ${row.case.settingsTmax}` : ""}`
+      + ` — first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]`, { timeout: TIMEOUT }, async () => {
+      const dir = mkdtempSync(join(tmpdir(), "hscroll-497-case-"));
+      const caseFile = join(dir, `${id}.txt`);
+      writeFileSync(caseFile, row.case.lines.join("\n") + "\n");
+      const session = await startHscrollSession(testSocketPath("hscroll-497"), row.case.cols);
+      try {
+        expect(await runTmaxCase(session, row.case, caseFile)).toEqual(givenOf(row));
+      } finally {
+        await stopHscrollSession(session).catch(() => undefined);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+});

@@ -60,12 +60,16 @@ const TABLE: readonly Case[] = [
   { id: "pastend-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl", keysTmax: "999zl", cols: 20 },
   { id: "pastend-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zL", keysTmax: "999zL", cols: 20 },
   { id: "pastend-ze-short", lines: ["abc"], cursorCharIdx: 1, keysNvim: "ze", keysTmax: "ze", cols: 20 },
+  // the limit is the line of the CURSOR: a line of 100 characters under the cursor's line of 72 does not move it
+  { id: "pastend-zl-longer-line-below", lines: [LONG, "y".repeat(100)], cursorCharIdx: 3, keysNvim: "999zl", keysTmax: "999zl", cols: 20 },
 
   // --- wide characters (CJK) ---
   { id: "cjk-zl", lines: [CJK], cursorCharIdx: 2, keysNvim: "zl", keysTmax: "zl", cols: 12 },
   { id: "cjk-zs", lines: [CJK], cursorCharIdx: 4, keysNvim: "zs", keysTmax: "zs", cols: 12 },
   { id: "cjk-g$", lines: [CJK], cursorCharIdx: 1, keysNvim: "g$", keysTmax: "g$", cols: 12 },
   { id: "cjk-zL", lines: [CJK], cursorCharIdx: 1, keysNvim: "zL", keysTmax: "zL", cols: 12 },
+  // a wide character cut by the RIGHT edge, the line not scrolled and the marks off: the `>` is drawn anyway
+  { id: "cjk-cut-right-unscrolled", lines: [CJK], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 13 },
 
   // --- tabs ---
   { id: "tab-zl", lines: [TABLINE], cursorCharIdx: 4, keysNvim: "zl", keysTmax: "zl", cols: 20 },
@@ -95,6 +99,10 @@ const TABLE: readonly Case[] = [
   { id: "marks-off-long", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20 },
   { id: "marks-on-right", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
   { id: "marks-on-left", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
+  // an UNSCROLLED long line: only the right mark is there
+  { id: "marks-on-unscrolled", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
+  // scrolled left of the cursor and back to the first column: no mark is left
+  { id: "marks-on-back-to-start", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl999zh", keysTmax: "999zl999zh", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
