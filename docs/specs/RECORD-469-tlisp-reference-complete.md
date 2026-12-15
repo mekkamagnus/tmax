@@ -955,3 +955,4 @@ gives what the code gives. The fix of the tab is read against the measure before
 - **THE CAP.** Three rounds gave 7, 8 and 8. Under the lighter loop nothing more is graded and nothing lands before the word
   of the user: the tab posts `MANUALS: 469 AT THE CAP 8`, asks with options, and stops. The fix of round 3 stands on the head
   and is not graded.
+- **The word of the user at the cap** (2026-12-15, about 14:20, in the dialog of the tab): "One round more". A FOURTH round, an exception for this piece alone, as for piece 3: if it gives 9, the chain of the end and the landing follow; if it does not, the piece stops again and no fifth round begins.
