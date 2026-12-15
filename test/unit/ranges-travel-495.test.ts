@@ -161,14 +161,18 @@ describe("SPEC-495 C-2: at most the cells of the new text", () => {
 
   test("C-2 a number that is not a whole number and a position outside the text make no range; whatever the list holds, nothing is thrown", () => {
     const made = (text: string, ranges: unknown): unknown => shape(TextBufferImpl.create(text, 0, 0, ranges as BufferRange[])).slice(3);
-    expect(made("ab\ncd", [FACE(0.5, 0, 0, 1, "error"), FACE(-1, 0, 0, 1, "error"), FACE(9, 0, 9, 1, "error"), FACE(0, 0, 0, 1.5, "error"), FACE(0, 99, 0, 100, "error"), FACE(0, 99, 1, 1, "error"), FACE(0, 0, 0, -2, "error"), FACE(0, 1, 0, 1, "error"), FACE(0, 2, 0, 1, "error")]))
+    expect(made("ab\ncd", [FACE(0.5, 0, 0, 1, "error"), FACE(-1, 0, 0, 1, "error"), FACE(9, 0, 9, 1, "error"), FACE(0, 0, 0, 1.5, "error"), FACE(0, 99, 0, 100, "error"), FACE(0, 99, 1, 1, "error"), FACE(0, 0, -1, 1, "error"), FACE(1, 0, -5, 2, "error"), FACE(0, 0, 0, -2, "error"), FACE(0, 1, 0, 1, "error"), FACE(0, 2, 0, 1, "error")]))
       .toEqual([[], []]);
     expect(made("ab", [FACE(0, 1, 0, 2, "error")])).toEqual([[[0, 1, 0, 2, "error"]], []]); // the cell after the last one is a place of the text for the end only
-    // not a range: a non-object, a position that is not an object, a name that is missing or not a string, two names
-    expect(() => made("ab", [null, "x", 7, [], {}, { start: 1, end: { line: 0, column: 1 }, face: "error" }, { start: { line: 0, column: 0 }, end: { line: 0, column: 2 } },
+    // not a range: a non-object, a position that is a NUMBER, a STRING or an ARRAY (not an object), a name that is missing or not a string, two names
+    expect(() => made("ab", [null, "x", 7, [], {}, { start: 1, end: { line: 0, column: 1 }, face: "error" }, { start: "0,0", end: { line: 0, column: 2 }, face: "error" },
+      { start: { line: 0, column: 0 }, end: [0, 2], face: "error" }, { start: { line: 0, column: 0 }, end: { line: 0, column: 2 } },
       { start: { line: 0, column: 0 }, end: { line: 0, column: 2 }, face: 5 }, { start: { line: 0, column: 0 }, end: { line: 0, column: 2 }, language: "lisp" },
       { start: { line: 0, column: 0 }, end: { line: 0, column: 2 }, face: "error", language: "lisp" }])).not.toThrow();
     expect(made("ab", [{ start: { line: 0, column: 0 }, end: { line: 0, column: 2 }, language: "lisp" }, { start: { line: 0, column: 0 }, end: { line: 0, column: 2 }, face: "error", language: "lisp" }]))
+      .toEqual([[], [[0, 0, "lisp"]]]);
+    // a position that is a string and one that is an array are no position: none, and the language between them is kept
+    expect(made("ab", [{ start: "0,0", end: { line: 0, column: 2 }, face: "error" }, { start: { line: 0, column: 0 }, end: { line: 0, column: 2 }, language: "lisp" }, { start: { line: 0, column: 0 }, end: [0, 2], face: "error" }]))
       .toEqual([[], [[0, 0, "lisp"]]]);
   });
 });
@@ -191,6 +195,9 @@ describe("SPEC-495 C-3: the data of a saved workspace", () => {
     // the older list form
     const list = deserializeBufferList([{ name: NAME, content: TEXT, fixedLines: COUNT, fixedPrefixColumns: COLUMNS, faces: entry.faces, languages: entry.languages }, { name: "b", content: TEXT }]);
     expect([rangesIn(list, NAME), shape(list.get(NAME)), rangesIn(list, "b")]).toEqual([[FACES_PLAIN, LANGS_PLAIN], [TEXT, COUNT, COLUMNS, FACES_PLAIN, LANGS_PLAIN], [[], []]]);
+    // a field that is not an array is none (rangesOfData): the buffer has no range, the workspace is read, nothing is thrown
+    const malformed = { ...json, buffers: json.buffers.map((b) => (b.name === NAME ? { ...b, faces: "x", languages: 7 } : b)) } as unknown as WorkspaceData;
+    expect(rangesIn(dataToWorkspace(malformed).buffers, NAME)).toEqual([[], []]);
     // data saved before this change has no such field: the text, the count and the prefix, and no range
     const old = { ...data, buffers: data.buffers.map(({ faces: _faces, languages: _languages, ...rest }) => rest) } as WorkspaceData;
     expect([rangesIn(dataToWorkspace(old).buffers, NAME), shape(dataToWorkspace(old).buffers.get(NAME))?.slice(0, 3)]).toEqual([[[], []], [TEXT, COUNT, COLUMNS]]);
@@ -519,17 +526,30 @@ describe("SPEC-495 C-11, C-12", () => {
     expect([faceSpansOf(brought), languageSpansOf(brought)]).toEqual([undefined, undefined]);
   });
 
-  test("C-12 the section The REPL of the Editor says that a buffer brought back by a workspace has its colours at once, and no longer that it is plain until a key is pressed; its .info has the sentence", () => {
+  test("C-12 the section The REPL of the Editor says what is true: a buffer brought back by a workspace has its colours as soon as it is shown; the making again from the text is said of a buffer that has NO colour, not of one brought back by a workspace, and not of a killed buffer; its .info has both sentences", () => {
     const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8");
     const start = manual.indexOf("@node Evaluation\n");
     expect(start).toBeGreaterThanOrEqual(0);
     const chapter = manual.slice(start, manual.indexOf("\n@node ", start + 1));
     const section = /@(?:section|subsection)\s+([^\n]*REPL[^\n]*)\n/.exec(chapter);
     expect(section).not.toBeNull();
-    const body = chapter.slice(section!.index + section![0].length);
-    expect(body).toContain("as soon as it is shown");
+    // the white space folded: a sentence of the source is written on several lines
+    const body = chapter.slice(section!.index + section![0].length).replace(/\s+/g, " ");
+    // a buffer brought back by a workspace has its colours at once
+    expect(body).toContain("has its colours as soon as it is shown");
+    // the making again is said of a buffer that has no colour, in one sentence
+    expect(body).toMatch(/A buffer that has no colour[^]*?made again from the text of the buffer/);
+    // and no longer the old wait
     expect(body).not.toContain("plain until then");
-    const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8");
-    expect(info).toContain("as soon as it is shown");
+    // read by SENTENCES: the making again from the text is said only of a buffer that has no colour; a sentence that
+    // says the colours are there at once says no making again; no sentence keeps the colours through a kill
+    const sentences = body.split(/(?<=[.!?])\s+/);
+    const saying = (phrase: string): string[] => sentences.filter((sentence) => sentence.includes(phrase));
+    for (const sentence of saying("made again from the text of the buffer")) expect(sentence).toContain("has no colour");
+    for (const sentence of saying("as soon as it is shown")) expect(sentence).not.toContain("made again");
+    for (const sentence of saying("killed")) expect(sentence).not.toMatch(/kept/);
+    expect(saying("made again from the text of the buffer").length + saying("as soon as it is shown").length + saying("killed").length).toBeGreaterThanOrEqual(3); // the premise: the three were read
+    const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8").replace(/\s+/g, " ");
+    expect([info.includes("has its colours as soon as it is shown"), info.includes("A buffer that has no colour"), info.includes("plain until then")]).toEqual([true, true, false]);
   });
 });

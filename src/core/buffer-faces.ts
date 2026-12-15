@@ -38,7 +38,7 @@ const isPosition = (value: unknown): value is Position => {
  *    file as well as from a buffer.
  *  - The first cell of the range must be a cell of the new text (a column at most the length of its
  *    line: a range may begin after the last cell of a line and end on the next one). A range that
- *    begins past the text is dropped.
+ *    begins past the text is dropped, and so is one whose end is on a line before the first.
  *  - The end is cut to the text: an end on a line the text no longer has is the last cell of the
  *    last line of the text; a column past the length of its line is that length. A range left with
  *    no cell (its end at or before its first cell) is dropped.
@@ -55,8 +55,8 @@ export function rangesWithin(ranges: readonly unknown[], lines: ReadonlyArray<st
     if (!hasFace && !hasLanguage) continue;
     if (!isPosition(from) || !isPosition(to)) continue;
     const startLine = lines[from.line];
-    // the first cell: a cell of the text
-    if (startLine === undefined || from.column < 0 || from.column > startLine.length || to.column < 0) continue;
+    // the first cell: a cell of the text; the end: not on a line before the first (round 1 of #495: lines[-1] threw)
+    if (startLine === undefined || from.column < 0 || from.column > startLine.length || to.column < 0 || to.line < 0) continue;
     // the end: a line the text no longer has is the last line, and its end is that line's last cell
     const endLine = Math.min(to.line, lines.length - 1);
     const endColumn = to.line >= lines.length ? lines[endLine]!.length : Math.min(to.column, lines[endLine]!.length);
