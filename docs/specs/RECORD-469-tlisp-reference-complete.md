@@ -658,6 +658,10 @@ gives what the code gives. The fix of the tab is read against the measure before
 | 4-18 | 3 | MEDIUM | the introduction of Snippets | `text-mode` and `emacs-lisp-mode` were named as modes: neither is a mode of this editor | CLOSED in the fix of round 3 (not graded) |
 | 4-19 | 3 | LOW | `change-inner-word`, `change-around-word` | the second case that gives `nil` was written wider than the code | CLOSED in the fix of round 3 (not graded) |
 | 4-20 | 3 | LOW | `occur-source-get` | the first lines of its example hold only where `occur` has not listed yet, and did not say so | CLOSED in the fix of round 3 (not graded) |
+| 4-21 | 4 | LOW | the introduction of Snippets | "the folder `text-mode` is read for every mode": not for `fundamental` (a sentence of the fix of round 3) | CLOSED in the fix of round 4 (not graded) |
+| 4-22 | 4 | LOW | `change-inner-word`, `change-around-word` | "when nothing but white characters follows them": a newline is white for the editor (a sentence of the fix of round 3) | CLOSED in the fix of round 4 (not graded) |
+| 4-23 | 4 | LOW | the introduction of Text Objects | it said the examples read the line with `cursor-line`; none does | CLOSED in the fix of round 4 (not graded) |
+| 4-24 | 4 | LOW | `occur-buffer-name` | its example was said to need a buffer with a line holding an `o` | DOES NOT HOLD (`probe-round-p4-4.log`: `occur` shows its listing in any buffer, an empty one included) |
 
 ## Piece 4 — the rounds
 
@@ -781,3 +785,30 @@ gives what the code gives. The fix of the tab is read against the measure before
   of the user: the tab posts `MANUALS: 469 AT THE CAP 8`, asks with options, and stops. The fix of round 3 stands on the head
   and is not graded.
 - **The word of the user at the cap** (2026-12-15, about 14:20, in the dialog of the tab): "One round more". A FOURTH round, an exception for this piece alone, as for piece 3: if it gives 9, the chain of the end and the landing follow; if it does not, the piece stops again and no fifth round begins.
+
+### Round 4 — 2026-12-15 (14:23 to 14:33): the stop
+
+- **The word of the user at the cap:** "One round more" (about 14:20, in the dialog of the tab). A fourth round, an exception
+  for this piece alone.
+- **The prompt:** `GRADE/469/round-p4-4/prompt.txt` (60 slices; `make-from-round-1.py`, written as one file, makes the script
+  of the round from the intact script of round 1 by twenty-four asserted replacements; `check-slices.py`: all in bounds on
+  `882de49b`). The head graded: `882de49b`.
+- **The verifier:** glm-5.4[1m] (codex answered its probe with its limit). **GRADE: 8 of 10.** Four findings, all LOW; no
+  MEDIUM, no HIGH. M-43 NOT MET; the other criteria MET. Of the twenty findings of rounds 1 to 3: nineteen CLOSED, 4-19
+  closed in its listed cases (its clause was finding 2 of this round). The grader: "The distance from 9 is two sentences in
+  introductions; every entry and every example I read is exact."
+- **Tokens (bytes / 4):** the prompt 6,061 (24,245 bytes); the spec 19,071 (76,284 bytes); the verdict 1,465 (5,859 bytes);
+  the coach: none.
+- **Read whole, then measured** (`GRADE/469/piece-4/probe-round-p4-3.log`, `probe-round-p4-3b.log`, `probe-round-p4-4.log`):
+  - 4-21, 4-22 and 4-23 hold; the three are sentences the fix of round 3 wrote.
+  - 4-22: `x   ` with a newline after it, the cursor at its last blank, gives `INSERT`; `   ` with a newline gives `INSERT`;
+    `one\n   ` with a newline gives `INSERT`; the three cases the sentence listed are exact.
+  - 4-24 DOES NOT HOLD: `occur` shows its listing in any buffer, an empty one included, and with a pattern nothing matches
+    (`0 matches`).
+- **The fix** (`fix-round-p4-4.py`, in the block and in the manual alike; commit `fd6d21c4`): the three sentences. No
+  example changed.
+- **After the fix:** the whole file 22 of 22 (`GRADE/469/piece-4/green-round4-1.log`); `tlisp.info` rebuilt: one file,
+  423,717 bytes. The examples did not change: the proofs of the blocks were not run again.
+- **THE STOP.** By the word of the user at the cap, a fourth round below 9 ends the loop of this piece: no fifth round begins
+  on the tab's own; nothing is graded and nothing lands. The tab posts `MANUALS: 469 AT THE CAP 8` and the decision is the
+  user's again.
