@@ -289,7 +289,9 @@ round, and are judged once, at the end, from the record file.
 **State (2026-12-15):** BUILT on the branch `docs-469-p4`, made from `main` `ec0f9ec9`; NOT graded. The Makefile of the manuals
 was changed first, in a commit of its own (`1d361884`: the note of the lead of 08:57, below). The red rows were committed next
 (`80704665`: on the manual of `main`, 5 of 22 rows fail), then the text with its `.info` (`e8059b05`). The points under Open 13 and 14 were
-put to the user before round 1 and decided by them (each its first option). The rounds of the piece are written in the record file beside this spec
+put to the user before round 1 and decided by them (each its first option). Three rounds gave 7, 8 and 8
+(rounds 1 to 3 by glm-5.4[1m]): the cap of the lighter loop. The user chose then, in the dialog of the tab (2026-12-15, about
+14:20), "One round more": a fourth round, an exception for this piece alone, on the fix of round 3 that stands on the head. The rounds of the piece are written in the record file beside this spec
 (`RECORD-469-tlisp-reference-complete.md`). The issue stays open: 48 names of list A remain, in piece 5.
 
 ### What it is
