@@ -10,6 +10,9 @@ Piece 1 is the whole of list B: the functions of the standalone that had no entr
 **Piece 2 LANDED on `main` (`bf7fc7ba..fbee7efa`, 9 of 10 at round 8). Piece 3 is BUILT on the branch
 `docs-469-p3`**, made from `main` `fbee7efa`: 39 names of the editor API in five families (buffers, the undo, where
 tmax is installed, the modes, the confirmations), not graded; the pieces after it are not begun.
+**Piece 3 LANDED on `main` (`b505175b..ec0f9ec9`, 9 of 10 at round 4). Piece 4 is BUILT on the branch
+`docs-469-p4`**, made from `main` `ec0f9ec9`: 50 names of the editor API in seven families (the text objects, the
+words, the comments, the snippets, dired, occur, the ghost text), not graded; piece 5 is not begun.
 
 The history of the rounds of pieces 1 and 2 (the findings, the verdicts, the coaches, the fixes by class and the
 evidence of the chains of the end) is in the record file beside this spec, `RECORD-469-tlisp-reference-complete.md`:
@@ -281,6 +284,140 @@ editor (`ALL LINES GIVE WHAT THEY SAY`); the parent read each block and ran the 
 M-32, M-33 and M-34 are marked `(record)`: they ask for the record of a run, are named in the prompt of every
 round, and are judged once, at the end, from the record file.
 
+## Piece 4 — 50 names of the editor API: the text objects, the words, the comments, the snippets, dired, occur, the ghost text
+
+**State (2026-12-15):** BUILT on the branch `docs-469-p4`, made from `main` `ec0f9ec9`; NOT graded. The Makefile of the manuals
+was changed first, in a commit of its own (`1d361884`: the note of the lead of 08:57, below). The red rows were committed next
+(`80704665`: on the manual of `main`, 5 of 22 rows fail), then the text with its `.info` (`e8059b05`). The points under Open 13 and 14 were
+put to the user before round 1. The rounds of the piece are written in the record file beside this spec
+(`RECORD-469-tlisp-reference-complete.md`). The issue stays open: 48 names of list A remain, in piece 5.
+
+### What it is
+
+The reader who needs these families most, after the buffers, the modes and the confirmations, is the one who changes text by
+what it is — a word, a quoted string, what a pair of delimiters or a tag encloses — or who asks the editor for the pieces of
+its own commands: the comment of a line, an expansion of a snippet, a listing of dired or of occur, the ghost text. On `main`
+`ec0f9ec9` the editor API has 469 names and 98 have no entry. The piece takes 50 of them, the seven families that the table of
+"The pieces" names, whole:
+
+| Family | Names | Where |
+|---|---|---|
+| Comments | `comment-region-active-p`, `comment-toggle-line`, `comment-region-lines`, `uncomment-region-lines` | a new section of the chapter Text Editing |
+| Ghost text | `ghost-text-set`, `ghost-anchor-set`, `ghost-text-clear` | a new section of the chapter Text Editing |
+| Occur | `occur-buffer-name`, `occur-set-source`, `occur-source-get` | a new section of the chapter Search |
+| Text objects | `text-object-region`; `change-inner-angle`, `change-inner-bracket`, `change-inner-tag`, `change-inner-word`; `change-around-angle`, `change-around-brace`, `change-around-bracket`, `change-around-paren`, `change-around-tag`, `change-around-word`; `delete-inner-double-quote`, `delete-inner-single-quote`; `delete-around-angle`, `delete-around-brace`, `delete-around-bracket`, `delete-around-double-quote`, `delete-around-paren`, `delete-around-single-quote`, `delete-around-tag` | the chapter Text Objects |
+| Words | `word-end-WORD`, `word-next-WORD`, `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD` | the section Word Navigation of the chapter Navigation |
+| Dired | `dired-decode-name`, `dired-encode-name`, `dired-insert-lines`, `dired-mark-rows` | the chapter Dired |
+| Snippets | `snippet-current-field`, `snippet-exit-internal`, `snippet-field-active-p`, `snippet-list`, `snippet-load-dir`, `snippet-lookup`, `snippet-next-field-internal`, `snippet-parse-body`, `snippet-prev-field-internal`, `snippet-reload`, `snippet-start-expansion` | a new section of the chapter Miscellaneous |
+
+The cut was read from the code, not from the count: the seven files of the API hold these 50 names (`GRADE/469/census.md`).
+The 48 that stay are piece 5. No new chapter: the new families get a section of a chapter that exists (Open 3), so the manual
+keeps its 51 nodes.
+
+### The census
+
+One line by member is in `GRADE/469/census.md`, made by `GRADE/469/piece-4/census-4.py` from `GRADE/469/census.json`
+(`GRADE/469/census.test.ts` on `ec0f9ec9`: `GRADE/469/census-run-p4-0.log`): the name, the file and the line that define it,
+the calls written in the core (64) and in the tests (15). The list is the code's own. No function value of the piece carries a
+docstring or its parameters. The behaviour of each name was measured before a word was written, in a fresh editor under
+`executeAsync`: the probes `GRADE/469/piece-4/probe-textobjects-1` to `-5`, `probe-words-1` and `-2`, `probe-comments-1` and
+`-2`, `probe-ghost-1`, `probe-snippets-1` and `-2`, `probe-dired-1` to `-3`, `probe-occur-1` (files `.test.ts` and `.log`).
+The text was written by four forks, one by family, under `GRADE/469/piece-4/RULES.md`, each beside its probes; the last probe of
+each reads its block from the file and runs every line in a fresh editor (`ALL LINES GIVE WHAT THEY SAY`). The parent read each
+block and ran the rows on it.
+
+### What the piece changes beside the entries
+
+- **The Makefile of the manuals** (`docs/tmax/Makefile`), in a commit of its own (`1d361884`): the two recipes of the `.info`
+  say `makeinfo --no-split`. The note of the lead (2026-12-15, 08:57, in `MANUALS-ORDER.md`): a plain `makeinfo` begins to split
+  the reference; the build of the binary embeds ONE `.info` by manual. Measured on texinfo 7.3
+  (`share/texi2any/Texinfo/Convert/Info.pm:219-226`): a new file `NAME.info-N` starts at the first node after the output passes
+  the split size (300000 bytes by default), and `NAME.info` is then an index. On `ec0f9ec9` the reference built to one file of
+  316,253 bytes whose last node began at byte 299,787; built with `--split-size=100000` it made `tlisp.info` (2,452 bytes) and
+  `tlisp.info-1` to `-4`. With the text of the piece the reference builds to one file of 417,919 bytes: a plain `makeinfo` would
+  split it. One row of the test pins the two recipes (`the Makefile builds each manual into one .info file, with makeinfo
+  --no-split`; red on the Makefile before the commit: `GRADE/469/piece-4/red-makefile-1.log`). Each committed `.info` is byte for
+  byte the build of its source by that recipe, and each build makes one file
+  (`GRADE/469/piece-4/info-build-makefile-1.log`, on both manuals).
+- The reference has 626 entries: the 576 of `main` and the 50 of the piece. Four sections are new (Comments, Ghost Text, Occur,
+  Snippets); the chapter Text Objects has an introduction now; the manual has 51 nodes.
+- **Two setups of the rows** (`rowsOfAPiece` of the test), each for what the examples of the piece need; they change the rows the
+  pieces before share, so they wait for the word of the lead (Open 13 and 14):
+  - `withTheMode` (Open 13): a comment of the examples, `;; the major mode of the editor is MODE:`, stands for the major mode
+    the reader's editor is in; the row sets that mode at its line and in each fresh editor it makes for the name.
+  - `inAPrivateHome` (Open 14): the examples of four names of the snippets write files under `~/.config/tmax/snippets/`; the row
+    gives each editor it makes for one of them a private HOME (an empty folder) and puts the HOME back after. A fence: the row
+    refuses to run an entry whose forms name a file under the HOME when the piece does not declare the name.
+  The rows of the pieces before give them the empty lists: what they assert for pieces 2 and 3 does not change.
+- No line of the new text holds the word `defun` (nine lines on `main`, nine here).
+
+### What the shape of piece 3 becomes here
+
+- **The same rules** for the line of an entry, its one named form, the calls at the boundaries of the optional words, the
+  checked lines and the observations (M-26 to M-29 of piece 3, as M-38 to M-41 here).
+- **The buffer an entry names**: 31 names read the lines of a buffer their first comment names (`withABuffer` of piece 4): the
+  20 of the text objects, the five of the words, the three of the comments that change a line, `occur-source-get`,
+  `dired-insert-lines` and `dired-mark-rows`.
+- **A line that reads what changed** reads a line of the buffer by its number (`(buffer-line 1)`), the cursor by
+  `cursor-position` or `cursor-column`, the mode by `editor-mode`: each reader is named in the entry or in the introduction
+  of its section.
+- **A value the printer writes as itself** (a tab, a newline, a backslash at the end of a string) is asked of `equal` or
+  `length`, never written as text: the row reads `\n` and `\"` in an expectation.
+- **No name of the piece has a value that is not fixed**, reads keywords, or has a second form. `text-object-region`,
+  `change-inner-word`, `change-around-word` and the five names of the words have `&optional` words; `ghost-text-set` has one
+  (`text`: without a string the name clears the ghost text and gives `nil`, so the word cannot be required);
+  `occur-source-get` has one; `snippet-list` has one.
+
+### Facts measured for the text (the logs under `GRADE/469/piece-4/`)
+
+- A `change` of the text objects gives the symbol `INSERT` and puts the editor in the insert mode; a `delete` gives `nil`.
+  Neither moves the cursor; the text removed is in the delete register. The only error of the 19 names is `Buffer is
+  read-only`. When nothing is found, both give `nil`, change nothing and leave the mode as it was. A line with no word
+  character: a delete removes nothing, a change enters the insert mode all the same.
+- A word is a run of ASCII letters, digits and underscores; a WORD is a run that is not white, on one line. The count of the
+  text objects: below 1, or not a number, is 1; 1.9 is 1. The count of the five names of the words: 0 or less moves not; 1.5
+  moves twice, 0.5 once.
+- `text-object-region` gives `(line column line-after column-after "char")` and reads no argument as required: without
+  `class` it gives `nil`.
+- The quotes of a line are paired in order; an apostrophe pairs with the next quote (`it's one 'two'`). For a tag the opening
+  tag is the nearest one at or before the cursor.
+- `comment-region-active-p` never gives `t`: it reads a field of the model that nothing writes. `comment-toggle-line` takes no
+  argument and refuses in a mode without a comment syntax (`No comment syntax for major mode 'fundamental'` in a fresh editor).
+  `comment-region-lines` and `uncomment-region-lines` read their two numbers in either order, floored, a negative one as 0; a
+  line past the end is an error and nothing changes; a type error of `comment-region-lines` names `comment-region`.
+- `dired-insert-lines` reads no folder: it takes a list of strings and replaces the text of the buffer shown. `dired-mark-rows`
+  puts `D` on and takes none off. `dired-encode-name` escapes a backslash, a newline, a tab and a carriage return only. The
+  reader of T-Lisp unescapes a string twice (`tokenizer.ts:166`, `parser.ts:312`), so a backslash is written four times before
+  a letter in the examples.
+- `occur-set-source` checks no buffer; `occur` records the source itself; `occur-buffer-name` gives `*Occur*`.
+- The ghost text: only the first line of the text is kept; without an argument, or with one that is not a string,
+  `ghost-text-set` clears the text and gives `nil`; no name reads the ghost text back; `ghost-anchor-set` records a negative or
+  fractional number as it is given.
+- The snippets: a fresh editor reads `~/.config/tmax/snippets/<mode>/` (the HOME at the first call), and the core ships no
+  snippet. `snippet-load-dir` takes a MODE, not a folder. A folder is read once for an editor; `snippet-reload` makes the editor
+  read again. `snippet-start-expansion` checks the count of its arguments alone.
+
+### Criteria of piece 4
+
+| Id | Criterion | Where it is checked |
+|---|---|---|
+| M-36 | Every name of the piece is a name of the editor API on this head and has exactly one entry of the kind Function. | `test/unit/tlisp-reference-469.test.ts`, row 17 |
+| M-37 | The piece is those 50 names and no others, and none of pieces 1, 2 or 3. | row 17 |
+| M-38 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. A successful checked call stands at each boundary of the line, and gives in a fresh editor what it says. The roles of the arguments are read against the code by the grader. | row 18; the grader reads the code |
+| M-39 | Each entry says what the name gives, for every kind of argument it accepts. | row 19 (the value of each example); the grader reads the code |
+| M-40 | Each entry says its errors, when it has some, by their message: those of its own checks, those of a function it calls, and those of the engine or the system, named as such; and it says when an argument is not read or not checked. A name that cannot fail says nothing of errors. | row 19; the grader reads the code |
+| M-41 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry or its introduction names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples: the lines of a buffer; the major mode of the three names of the comments; a private HOME for the four names of the snippets. | row 19 |
+| M-42 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 20 |
+| M-43 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 19 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/piece-4/`. | the grader reads the code beside each entry |
+| M-44 | `tlisp.info` is the build of `tlisp.texinfo` by the recipe of `docs/tmax/Makefile` (`makeinfo --no-split`), committed in the same commit as its source; the build makes one file. `(record)` | row 21; the chain of the end compares the committed file with a build, and counts the files the build makes (`GRADE/469/piece-4/info-build.sh`) |
+| M-45 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. `(record)` | `GRADE/469/piece-4/red-1.log` (red on `ec0f9ec9`: 5 of 22 fail); the mutations of the fence on the head, and the rest of the evidence: the section "Evidence — piece 4" of the record file |
+| M-46 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. `(record)` | the section "Evidence — piece 4" of the record file |
+| M-47 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
+| M-48 | The two recipes of `docs/tmax/Makefile` build each manual with `makeinfo --no-split`; each committed `.info` is byte for byte the build of its source by its recipe. | the row "the Makefile builds each manual into one .info file, with makeinfo --no-split"; `GRADE/469/piece-4/info-build.sh` on both manuals |
+
+M-44, M-45 and M-46 are marked `(record)`: they ask for the record of a run, are named in the prompt of every round, and are
+judged once, at the end, from the record file.
+
 ## Goal
 
 `docs/tmax/tlisp.texinfo` (the T-Lisp Language and API Reference) says in its introduction that it
@@ -325,13 +462,14 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 | 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | in work |
 | 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | in work |
 | 3 | Buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations | 39 | in work |
-| 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | not begun |
-| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 46 | not begun |
+| 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | in work |
+| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 48 | not begun |
 
 135 names of list A stay after piece 2 (`GRADE/469/population-30.log`): three pieces at about fifty,
 by the family cut read from the code at the start of each. The cut was read on `main` `fbee7efa`
 (`GRADE/469/population-140.log`): the five families the table named for piece 3 hold 39 names whole, and the 96
-that stay are two pieces of whole families, 50 and 46.
+that stay are two pieces of whole families, 50 and 46.  On `main` `ec0f9ec9` two names more have no entry, come with
+#490 (`face-set-style`, `face-style`): piece 5 has 48 (`GRADE/469/population-160.log`).
 The LAST piece also corrects the three old entries `=`, `<` and `>` and the sentence of Data Types
 on `#t` and `#f`, under a row (point 5 of Open, decided by the user on 2026-12-14).
 
@@ -457,7 +595,7 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
-## Open — the twelve points, decided by the user on 2026-12-14 and 2026-12-15 (no point here is a finding)
+## Open — the twelve points decided by the user on 2026-12-14 and 2026-12-15, and the two of piece 4 (no point here is a finding)
 
 The eleven points were proposals until the user decided them, on 2026-12-14 at about 03:45, in the
 dialog of the questions (`/ask-user-question`; recorded in the same words under the words of the user
@@ -469,6 +607,9 @@ round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md
 A twelfth point came with piece 3 (`GRADE/469/piece-3/QUESTIONS-piece-3.md`); the user decided it on
 2026-12-15 at about 01:55, in the dialog of the lead, before round 1 of the piece: its first option, the
 text as it was written (M-35 holds).
+Two points came with piece 4 (13 and 14); both need a change in the rows that the pieces before share, so
+they wait for the word of the lead and for the user. The text is written as their first option and the points
+stay under Open (M-47).
 
 1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
    value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
@@ -563,6 +704,27 @@ text as it was written (M-35 holds).
     test says so: a change of the code, outside this issue.
     DECIDED 2026-12-15: the user chose "A: comment stands".
 
+13. **A major mode in an example** (piece 4). `comment-toggle-line` takes no argument and needs a major mode with a comment
+    syntax; a fresh editor is in `fundamental`, and the bare call alone there is the error `No comment syntax for major mode
+    'fundamental'`, where the row of the line needs a bare call that succeeds. The same stands for the examples of
+    `comment-region-lines` and `uncomment-region-lines`. (A, written) A comment of the examples,
+    `;; the major mode of the editor is lisp:`, stands for the mode the reader's editor is in, as the comment of a request
+    stands for a request (point 12); the row sets that mode at its line and in each fresh editor it makes for the name (one
+    list of a piece in the test, `withTheMode`). (B) No typed example for `comment-toggle-line`: the prose alone; the other
+    two keep examples whose one form sets the mode in a binding. No change in the rows under B.
+    NOT DECIDED: written as A.
+
+14. **Examples that write under the HOME** (piece 4). A fresh editor reads the snippets from
+    `~/.config/tmax/snippets/<mode>/`, and the core ships none; the examples of `snippet-list`, `snippet-load-dir`,
+    `snippet-lookup` and `snippet-reload` make their snippets there by forms of the example (`file-mkdir`,
+    `write-file-content`). The wrapper of the unit suite makes no private HOME: committed as they stand, the rows write into
+    the snippets folder of whoever runs the test. (A, written) The examples keep their forms; the row gives each editor it
+    makes for one of the four names a private HOME, an empty folder (one list of a piece in the test, `inAPrivateHome`), and
+    refuses to run an entry whose forms name a file under the HOME when the piece does not declare the name. (B) No typed
+    example that writes: for the four names, examples that read only (in an editor that has no snippet), and the prose says
+    what the names give once files exist. No change in the rows under B.
+    NOT DECIDED: written as A.
+
 
 ## Out of this issue
 
@@ -622,3 +784,31 @@ head):
   `buffer-append`, `buffer-fixed-lines`, `buffer-set-fixed-lines`) still act on the buffer that was shown, which is
   no longer in the table of the editor; `buffer-kill`, `buffer-bury` and `buffer-rename` give an error there
   (`GRADE/469/piece-3/probe-round-p3-3.log`, section 3).
+
+Found while the text of piece 4 was measured (`GRADE/469/piece-4/`; the entries say what the code does on this head):
+
+- `comment-region-active-p` never gives `t`: it reads `access.getModel().session.visual.selection`
+  (`src/editor/api/comment-ops.ts:145-147`), a field nothing writes; the visual mode keeps its selection elsewhere. So
+  `comment-dwim` in the visual mode always takes the line of the cursor and never the region (`src/tlisp/core/commands/comment.tlisp:105`).
+- `findTagBounds` (`src/editor/api/text-objects.ts:1044-1052`): the regular expression of the opening tag is not anchored, so
+  on a closing tag followed by another opening tag the region runs from that `<` to the closing tag of the other element
+  (`<p>a</p> <b>c</b>` at column 4). On a self-closing tag a change enters the insert mode although nothing was removed
+  (`text-objects-ops.ts:739-756`).
+- The core no longer dispatches `d`/`c` on a text object through the 19 names: `operators.tlisp` takes the region from
+  `text-object-region`; `repeat.tlisp` alone calls the 19.
+- No key is bound to `snippet-prev-field`, `snippet-exit` or `snippet-expand` in the bindings of the core; Tab alone reaches
+  `snippet-next-field` and `snippet-try-expand` (`src/editor/handlers/insert-handler.ts:138-147`).
+- `word-previous` from inside a word goes to the start of the word before, not to the one it is in (`foo.bar baz` at column 5
+  gives column 0). A column of a default text of a snippet counts code points and one of the rest of the body counts code units
+  (`snippet-ops.ts:244-248` against `:268`).
+- `dired.tlisp:133-137`: its comment says rows whose name holds a newline are dropped at `dired-insert-lines`; the encoder
+  escapes the newline now and nothing is dropped. `dired-format-listing` gives the name `???` for a list entry: `plistGet`
+  reads symbol keys only (`dired-ops.ts:41`).
+- No test drives `dired-decode-name`, `dired-encode-name`, `occur-buffer-name`, `occur-set-source`, `occur-source-get`, the
+  four names of the comments or the three of the ghost text through the interpreter.
+- Old entries the code contradicts, older than this issue and not touched: `dired-format-listing entries` (the code reads
+  `path entries`, `dired-ops.ts:285`); `dired-insert-listing path` (`path entries`, `:328`); `dired-toggle-mark` (one
+  string, the mark, `:458`); `delete-inner-word` ("inside surrounding delimiters": the word at the cursor, with a count);
+  `delete-around-word` ("and surrounding delimiters": the word and the blanks after it); `change-inner-brace` and
+  `delete-inner-brace` write the key `ci}` and `di}`; the keys are `ci{` and `di{`; `word-next`, `word-previous` and
+  `word-end` name no argument where the code reads an optional count.

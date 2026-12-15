@@ -592,3 +592,41 @@ The criteria marked `(record)` in the spec (M-32, M-33, M-34) are judged from th
 - **On the rebased head `d2aa3c0f`** (`docs-469-p3` on `main` `b505175b`, 15 commits; the manual, its `.info` and `test/unit/tlisp-reference-469.test.ts` are the same bytes as on `2708a7cb`, so the mutations were not run again): the files that read a manual, 14 of 14 (`GRADE/469/tests-62.log`); the four typechecks, 0 errors (`GRADE/469/typecheck-*-62.log`); `tlisp.info` byte for byte the build of its source (`GRADE/469/info-build-62.log`); the full unit suite, once behind the gate, 8310 pass, 1 todo, 17 fail, 8328 tests across 444 files (`GRADE/469/full-unit-62.log`): the sixteen of `33250e7e` by name, and one more, a row of #399 that drives a real terminal (K6), whose file passes alone 40 of 40 (`GRADE/469/piece-3/alone-399.log`): it failed under the load of the suite; the row of #374 that takes the date in UTC passes at this hour; the sweep, once behind the gate, 62 passed, 2 failed, the two known (`GRADE/469/sweep-62.log`). These lines were not read again by a reader: the one read was on `2708a7cb`.
 - **Landing:** `docs-469-p3` pushed to `main` without force, from the head that holds this line; grade 9 at round 4. The comment on the issue is written from this record: its text is `GRADE/469/piece-3/closing-comment-piece-3.md` (not committed), its link is in the pane of the tab.
 
+## Piece 4 — built (2026-12-15), before round 1
+
+- **The branch** `docs-469-p4`, from `main` `ec0f9ec9`. Three commits before the text: the Makefile (`1d361884`: the two
+  recipes of the `.info` say `makeinfo --no-split`; its row red on the Makefile before it) and the red rows (`80704665`: on the
+  manual of `main` the five rows of the piece fail, the seventeen before pass), then the text with its `.info`.
+- **The population, read from the code:** 469 names of the editor API, 98 without an entry; the piece takes the 50 of seven
+  families; 48 stay (two came to `main` with #490) (`GRADE/469/census-run-p4-0.log`, `population-160.log`).
+- **The text** was written by four forks, one by family, under `GRADE/469/piece-4/RULES.md`, each beside its probes; each
+  proof reads its block and runs every line in a fresh editor. The parent read the seven blocks, ran the rows and changed:
+  - the order of four names in `PIECE_4` (the forks ordered them otherwise than the brief; the manual is the reference);
+  - one block of `dired-mark-rows`, which called its name in a setup line only: the call is a checked line now;
+  - 86 lines of the block of the text objects, which read a line of the buffer with `(buffer-line (cursor-line))`: the row
+    asks that a reader be given a value, and they read `(buffer-line N)` now (`patch-textobjects-1.py`);
+  - the three entries of the comments: the form `(major-mode-set "lisp")` of their examples is a comment that stands for the
+    mode (Open 13), so that the one form of the two names with arguments is the plain form of their line.
+- **Two setups of the rows** (`rowsOfAPiece`), for what the examples of the piece need; the rows of pieces 2 and 3 give them
+  the empty lists:
+  - `withTheMode` (Open 13): the comment `;; the major mode of the editor is MODE:` stands for the major mode; the row sets it
+    at its line and in each fresh editor it makes for the name. `bufferOf` does not take that comment for a line of the buffer
+    (the first run of the rows did: the error of `comment-region-lines 0 9` named line 6 where the entry said 5).
+  - `inAPrivateHome` (Open 14): the examples of four names of the snippets write files under `~/.config/tmax/snippets/`; the
+    row gives each editor it makes for one of them a private HOME, and refuses to run an entry whose forms name a file under
+    the HOME when the piece does not declare the name. The wrapper of the unit suite makes no private HOME.
+- **The `.info`:** built by `make info` in `docs/tmax`, with the recipe of the Makefile: one file, 417,919 bytes, no warning.
+  On `ec0f9ec9` the reference built to one file of 316,253 bytes whose last node began at byte 299,787; a plain `makeinfo`
+  starts a new `NAME.info-N` at the first node after the output passes 300,000 bytes (`Info.pm:219-226` of texinfo 7.3).
+  Measured on the committed source of `e8059b05`: a plain `makeinfo` makes `tlisp.info` (2,410 bytes), `tlisp.info-1`
+  (305,288) and `tlisp.info-2` (111,277); each committed `.info` is byte for byte the build of its source by the recipe of the
+  Makefile, and each build makes one file (`GRADE/469/piece-4/info-build-text-3.log`, on both manuals).
+- **On the working tree, before the commit:** the whole file 22 of 22 (`GRADE/469/piece-4/green-5.log`, 308 s; a run under the
+  load of the forks took 792 s: `green-4.log`); the four proofs on the blocks as they stand; the fourteen files that read a
+  manual (`GRADE/469/tests-p4-10.log`); the four typechecks (`GRADE/469/typecheck-*-p4-11.log`).
+- **Slips of the forks, for the record:** the fork of the words sent the last lines of the wrapper to `/dev/null` three times,
+  so six private folders of two of its runs (about 01:20 to 01:21 UTC) stay in the temp folder of the user, their names never
+  read; they were not searched for (the order forbids a scan of the temp folder). The fork of the snippets wrote six lines of
+  positions from arithmetic in its head: its proof gave the values.
+- **Not done before the word of the lead and of the user:** round 1. The two setups change the rows that the pieces before
+  share (`MANUALS: WAITING FOR THE LEAD`), and Open 13 and 14 are put to the user.
