@@ -15,8 +15,8 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-2 | 1 | C-12 | MEDIUM | The new sentence of the manual (`docs/tmax/tlisp.texinfo:244-248`) says the colours are kept when a buffer is KILLED and made again (false: a killed buffer is a new one), and that they are made again at Enter, A, o or Up in a buffer a workspace brought back (false: it has them). The row reads two phrases only. | fixed `3f391226` and `1d0eddee`, closed round 2 
 | F-3 | 1 | — | LOW | The comment above `tlisp-repl--colour-again` (`src/tlisp/core/commands/tlisp-repl.tlisp:44-47`) still says the ranges do not go with the text when a workspace brings the buffer back. | fixed `3f391226`, closed round 2 
 | F-4 | 1 | — | LOW | The comment inside the rewritten row of `repl-colour-490.test.ts` (`:629-630`) says the print runs on a plain buffer; the buffer has its ranges there. | fixed `3f391226`, closed round 2 |
-| F-5 | 2 | C-5 | MEDIUM | A log buffer is a ring: when it lets its oldest lines go (more than 1000 entries, `set-message-log-max`, the load of a former session), the render loses its first lines and every other line goes up; `again` (`src/editor/editor.ts:465`, `src/editor/runtime/workspace-runtime.ts:74`) keeps the ranges at their old line numbers, under other entries. A colour on other text than the one it was declared for (Q-3). No row reads a render whose first line is gone. | open |
-| F-6 | 2 | C-12 | LOW | The manual says "a buffer brought back by a workspace has its colours as soon as it is shown"; a workspace saved before the piece has no `faces` and no `languages`: its REPL comes back plain once. The spec says it (design, point 3); the manual does not. | open |
+| F-5 | 2 | C-5 | MEDIUM | A log buffer is a ring: when it lets its oldest lines go (more than 1000 entries, `set-message-log-max`, the load of a former session), the render loses its first lines and every other line goes up; `again` (`src/editor/editor.ts:465`, `src/editor/runtime/workspace-runtime.ts:74`) keeps the ranges at their old line numbers, under other entries. A colour on other text than the one it was declared for (Q-3). No row reads a render whose first line is gone. | fixed `9b071475` after the 9, not graded again |
+| F-6 | 2 | C-12 | LOW | The manual says "a buffer brought back by a workspace has its colours as soon as it is shown"; a workspace saved before the piece has no `faces` and no `languages`: its REPL comes back plain once. The spec says it (design, point 3); the manual does not. | fixed `ecddd937` after the 9, not graded again |
 
 ## Measured before round 1
 
@@ -126,6 +126,20 @@ source. The folder is `GRADE/495/` (not committed).
   two rows of `main`), `mutations-r2.log` (19 of 19 killed; two were not applied in the run before, their old text
   being the text before the fix of round 1: `mutations-r2.first.log`), `typecheck-r2.log` (three exits 0).
 - **Tokens (bytes / 4):** prompt 2728, spec 4882, verdict 1025, coach none.
+- **Fix, after the 9 and not graded again** (the lessons 10 of ADR-0334: a change made after the 9 is shown
+  red and mutated again): `44ae993e` (the spec: point 2b, C-5, C-12, a limit), `ecddd937` (the manual and its
+  `.info`) and `9b071475` (the code and the rows). `TextBufferImpl.fromRender` keeps the ranges of a log buffer as
+  far as its render begins with the same lines; a render whose first line is gone gives none; the three places that
+  write a log again go through it.
+  - Shown red first on the head of the round (`green-8.log`: 3 of 18 fail). Four runs between (`green-9` to
+    `green-12`) stopped on reasons of the TEST, each repaired: the render keeps its NEWEST entry, not the third line;
+    the first line of the log is the welcome of the editor; a pattern that did not match the words of the sentence;
+    a log rendered again while it is the current buffer leaves no name to the current buffer until a switch; a ring
+    of one entry that turns at the next message (the size is raised again for the other half of the rule); a count.
+  - On the tree after the fix: the 18 rows pass (`green-13.log`); the five files that read a log buffer pass one at a
+    time (`alone-r3-neighbours.log`: `fixed-lines-393` 39, `messages-readonly` 4, `workspace-special-buffer-restore`
+    4, `repl-colour-490` 38, `observability-gaps` 15); the three typechecks 0 errors (`typecheck-pre-r3.log`).
+  - Four mutations more (m20 to m24); they run on the head that lands (the Evidence).
 
 ## Evidence (written once, at the end)
 
