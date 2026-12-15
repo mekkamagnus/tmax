@@ -24,13 +24,16 @@ the REPL still makes the colour of a buffer that has none.
 - 2026-12-15, about 12:44, on the question "the REPL buffer shows up without colours until you press
   one of its keys … Is that small delay okay?" (the question Q-5 of #490, brought by the lead in the
   pane): "Make it immediate" (pane).
+- 2026-12-15, about 14:40, the three questions of step d answered in the dialog of the lead
+  (`/ask-user-question`), on the way the colours come back at once, on a colour this editor does not
+  know, and on a file that changed on the disk: "Colours travel with buffer", "Keep it, draw nothing",
+  "No colours then" (dialog).
 
-The choice between the two ways of the design is NOT decided by the user when this file is planned:
-it is the question Q-1. Until it is answered the piece is built as its first option.
+The way is the first: Q-1 is decided.
 
 ## The design
 
-The way that is built, which the census below supports: **the ranges travel with the buffer**.
+The way, decided by the user (Q-1) and supported by the census below: **the ranges travel with the buffer**.
 
 1. **The buffer object is the one door.** `TextBufferImpl.create` takes the ranges of the buffer as
    its fourth argument, and `TextBufferImpl.again` hands on the ranges of the buffer it was asked
@@ -129,17 +132,18 @@ text: it is put to the user before round 1.
   senders, the binding of a window, the state a frame hands over, a frame on another workspace);
   it saves nothing to the disk for a buffer whose mode is not brought back (road A of the proof: the
   REPL comes back in `fundamental`, where a hook of its mode does not run); and it does nothing
-  for a help page. Recommended: (a). State: open, the user's.
+  for a help page. Recommended: (a). State: DECIDED 2026-12-15: "Colours travel with buffer" (dialog).
 - **Q-2 (asks)** A range whose face or language this editor does not know, in a workspace saved by
   an editor that has it. (a) It is kept, it is in the data again, and it draws no cell (the readers
   already answer nothing for a name they do not know). (b) It is dropped when the workspace is read.
-  Recommended: (a): an editor that knows the name again finds the range. State: open; built as (a).
+  Recommended: (a): an editor that knows the name again finds the range. State: DECIDED 2026-12-15: "Keep it, draw
+  nothing" (dialog).
 - **Q-3 (asks)** A buffer whose file changed on the disk while the buffer was not modified: the
   load takes the text of the disk. (a) The buffer has no range then: the ranges were declared for
   the text of the workspace (the rule of a file opened again, ADR-0334: a new buffer has none).
   (b) The ranges are kept, cut to the new text, as the count of fixed lines is. Recommended: (a):
-  a colour on other text than the one it was declared for is a wrong colour. State: open; built
-  as (a). This changes no row for the REPL and the help pages, which have no file.
+  a colour on other text than the one it was declared for is a wrong colour. State: DECIDED 2026-12-15:
+  "No colours then" (dialog). This changes no row for the REPL and the help pages, which have no file.
 - **Q-4** A line for the ranges beside point 5 and lesson 1 of ADR-0334. Recommended: leave; this
   spec holds the census. State: open.
 
