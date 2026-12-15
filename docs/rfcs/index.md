@@ -19,6 +19,7 @@ Technical proposals for significant features or architectural changes. Each RFC 
 | [RFC-006-steep-ecosystem.md](RFC-006-steep-ecosystem.md) | Steep Ecosystem | Steep as independent TUI framework | [ADR-0059](../adrs/ADR-0059-interchangeable-frontends.md), [RFC-008](RFC-008-steep-bubbletea-gap-analysis.md) |
 | [RFC-008-steep-bubbletea-gap-analysis.md](RFC-008-steep-bubbletea-gap-analysis.md) | Steep Bubbletea Gap Analysis | Gap analysis vs Bubbletea framework | [RFC-006](RFC-006-steep-ecosystem.md) |
 | [RFC-009-elm-purity-gap-analysis.md](RFC-009-elm-purity-gap-analysis.md) | Elm Purity Gap Analysis | Path to full Elm architecture purity | [ADR-0003](../adrs/ADR-0003-final-architecture-tlisp-first.md) |
+| [RFC-057-agent-corrections-enforcement.md](RFC-057-agent-corrections-enforcement.md) | Enforcing the corrections agents keep needing | The mistakes agents repeat in this repository, each fixed at the highest level that works (the method of the `correct` skill). Accepted 2026-12-16. A commit check for conflict markers and raw NUL bytes, run by a git hook and by CI, with exceptions that carry a reason and a date; one supported way to run tmax on a private socket; a safe-to-type check before keys go to the editor of the user; the rule table of `CLAUDE.md`. Step 2 (tmax refuses a bare call that would reach the default socket of a live editor) is #502. | [#502](https://github.com/mekkamagnus/tmax/issues/502) |
 
 ## Proposed
 
