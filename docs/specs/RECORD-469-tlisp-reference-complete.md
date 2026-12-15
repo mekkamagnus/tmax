@@ -812,3 +812,4 @@ gives what the code gives. The fix of the tab is read against the measure before
 - **THE STOP.** By the word of the user at the cap, a fourth round below 9 ends the loop of this piece: no fifth round begins
   on the tab's own; nothing is graded and nothing lands. The tab posts `MANUALS: 469 AT THE CAP 8` and the decision is the
   user's again.
+- **The word of the user after the fourth round** (2026-12-15, about 14:40, in the dialog of the tab): "One round more" again. A FIFTH round, a second exception for this piece alone, on the fix of round 4 that stands on the head: if it gives 9, the chain of the end and the landing follow; if it does not, the piece stops and the tab does not ask again.
