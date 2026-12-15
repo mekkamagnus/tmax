@@ -174,7 +174,11 @@
  * Its five rows (17 to 21) are the five rows of piece 2 run once more, by `rowsOfAPiece`.  What is its own:
  * - Row 17: 50 names, each with ONE entry of the kind Function; none of piece 1 (a digest).
  * - Rows 18 and 19: as rows 8 and 9.  No name of the piece starts a process or a request, reads a pair of keywords or has
- * a second form.
+ * a second form.  31 names read the lines of a buffer their first comment names (`withABuffer`).
+ * - Two setups are the piece's own, and each is a list of a piece (`withTheMode`, `inAPrivateHome`; empty for the pieces before):
+ *   the comment `;; the major mode of the editor is MODE:` stands for the major mode the reader's editor is in, and the row sets
+ *   it at its line and in each fresh editor it makes for the name; and the examples of a name whose forms name a file under the
+ *   HOME run in an editor with a private HOME, an empty folder, or do not run.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -668,6 +672,10 @@ interface Piece {
   starts: string[];
   /** The names that end or stop work that was started, by its number. */
   controls: string[];
+  /** The names whose examples say, in a comment, that the editor is in a major mode: the row sets that mode at the comment's line, and in each fresh editor it makes for the name. */
+  withTheMode: string[];
+  /** The names whose examples write under the HOME: the row gives each editor it makes for the name a private HOME, an empty folder, and puts the HOME back after. */
+  inAPrivateHome: string[];
 }
 
 /** Piece 2 as its rows read it: its five titles and its five lists as they were written. */
@@ -689,6 +697,8 @@ const PIECE_2_PIECE: Piece = {
   secondForm: { "log-program-run": ["category", "level", "text", "exit", "duration", "tail", "pid", "frame"] },
   starts: ["make-process", "http-request"],
   controls: ["signal", "process-close-stdin", "http-cancel"],
+  withTheMode: [],
+  inAPrivateHome: [],
 };
 
 /** Piece 3: 39 names of the editor API that had no entry on main fbee7efa, in the order of the manual: buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations. */
@@ -721,12 +731,14 @@ const PIECE_3_PIECE: Piece = {
   secondForm: {},
   starts: [],
   controls: [],
+  withTheMode: [],
+  inAPrivateHome: [],
 };
 
 /** Piece 4: 50 names of the editor API that had no entry on main ec0f9ec9, in the order of the manual: the comments, the ghost text, occur, the text objects, the words, dired, the snippets. */
 const PIECE_4 = [
-  "comment-region-active-p", "comment-region-lines", "comment-toggle-line", "uncomment-region-lines",
-  "ghost-anchor-set", "ghost-text-clear", "ghost-text-set",
+  "comment-region-active-p", "comment-toggle-line", "comment-region-lines", "uncomment-region-lines",
+  "ghost-text-set", "ghost-anchor-set", "ghost-text-clear",
   "occur-buffer-name", "occur-set-source", "occur-source-get",
   "text-object-region", "change-inner-angle", "change-inner-bracket", "change-inner-tag", "change-inner-word", "change-around-angle", "change-around-brace", "change-around-bracket", "change-around-paren", "change-around-tag", "change-around-word", "delete-inner-double-quote", "delete-inner-single-quote", "delete-around-angle", "delete-around-brace", "delete-around-bracket", "delete-around-double-quote", "delete-around-paren", "delete-around-single-quote", "delete-around-tag",
   "word-end-WORD", "word-next-WORD", "word-previous-WORD", "word-previous-end", "word-previous-end-WORD",
@@ -748,12 +760,14 @@ const PIECE_4_PIECE: Piece = {
   },
   notAFixedValue: [],
   inAnEmptyFolder: [],
-  withABuffer: [],
+  withABuffer: ["comment-toggle-line", "comment-region-lines", "uncomment-region-lines", "occur-source-get", "text-object-region", "change-inner-angle", "change-inner-bracket", "change-inner-tag", "change-inner-word", "change-around-angle", "change-around-brace", "change-around-bracket", "change-around-paren", "change-around-tag", "change-around-word", "delete-inner-double-quote", "delete-inner-single-quote", "delete-around-angle", "delete-around-brace", "delete-around-bracket", "delete-around-double-quote", "delete-around-paren", "delete-around-single-quote", "delete-around-tag", "word-end-WORD", "word-next-WORD", "word-previous-WORD", "word-previous-end", "word-previous-end-WORD", "dired-insert-lines", "dired-mark-rows"],
   withAServer: [],
   withTheTimer: [],
   secondForm: {},
   starts: [],
   controls: [],
+  withTheMode: ["comment-toggle-line", "comment-region-lines", "uncomment-region-lines"],
+  inAPrivateHome: ["snippet-list", "snippet-load-dir", "snippet-lookup", "snippet-reload"],
 };
 
 /** How long the row waits for what ends by itself, at most, after one line. */
@@ -786,6 +800,8 @@ function bufferOf(entry: Entry): string | null {
   if (at < 0) return null;
   const held: string[] = [];
   for (const line of lines.slice(at + 1)) {
+    // a comment that stands for the major mode is not a line of the buffer
+    if (MODE_MARKER.test(line)) continue;
     if (line === ";;") { held.push(""); continue; }
     if (!line.startsWith(";; ")) break;
     held.push(line.slice(3));
@@ -809,6 +825,27 @@ const REQUEST_MARKER = /^;; a request of the source "([^"]*)" waits, scope "([^"
 const TOKEN_MARKER = /^;; a token of the source "([^"]*)", scope "([^"]*)", is bound to ([a-z][a-zA-Z0-9-]*):$/;
 /** The comment of the examples that says they are typed in an empty folder. */
 const EMPTY_FOLDER_MARKER = ";; in an empty folder:";
+/** A comment of the examples that stands for the major mode the reader's editor is in: the row sets that mode at its line. */
+const MODE_MARKER = /^;; the major mode of the editor is ([a-z][a-z0-9-]*):$/;
+/** The mode the examples of an entry say the editor is in: that of its first comment of this kind, else null. */
+function modeOf(entry: Entry | undefined): string | null {
+  for (const raw of entry?.exampleLines ?? []) { const marked = texinfo(raw).trim().match(MODE_MARKER); if (marked) return marked[1]!; }
+  return null;
+}
+/** Set the major mode of an editor to MODE, as a comment of the examples stands for. */
+const setTheMode = (interpreter: Interpreter, mode: string): Promise<Outcome> => evaluateInEditor(interpreter, `(major-mode-set "${mode}")`);
+/** The names of every piece whose examples write under the HOME: each editor the rows make for one of them has a private HOME. */
+const PRIVATE_HOME = new Set([...PIECE_2_PIECE.inAPrivateHome, ...PIECE_3_PIECE.inAPrivateHome, ...PIECE_4_PIECE.inAPrivateHome]);
+/** A form of the examples that names a file under the HOME, by a tilde or by the folder of the configuration of tmax. */
+const UNDER_THE_HOME = /("~\/|\/\.config\/tmax\/)/;
+/** A private HOME for the editors the rows make for NAME, when its examples write under the HOME: an empty folder stands for the HOME of the user until `restore` is called.  Null when NAME is not one of them. */
+function privateHome(name: string): { restore(): void } | null {
+  if (!PRIVATE_HOME.has(name)) return null;
+  const folder = mkdtempSync(join(tmpdir(), "tlisp-reference-469-home-"));
+  const home = process.env.HOME;
+  process.env.HOME = folder;
+  return { restore: () => { process.env.HOME = home; rmSync(folder, { recursive: true, force: true }); } };
+}
 /** A name as the line of an entry writes it. */
 const NAME = /^[a-z][a-zA-Z0-9-]*$/;
 /** One value: the literal 1. */
@@ -932,9 +969,16 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
   // the service of the confirmations is one for the process: each probe of one of its names starts from its start
   const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
   if (ofTheService) resetTheService();
+  // an editor made for a name whose examples say the editor is in a major mode is in that mode; one made for a name whose examples write under the HOME has a private HOME
+  const mode = modeOf(entryNamed(name)[0]);
+  const privateHOME = privateHome(name);
   try {
     const editor = await freshEditorWith(content);
     try {
+      if (mode !== null) {
+        const set = await setTheMode(editor.interpreter, mode);
+        if (set.isLeft) throw new Error(`the major mode ${JSON.stringify(mode)} is not set in a fresh editor: ${JSON.stringify(set.text)}`);
+      }
       const calls = observe(editor.interpreter, name);
       return await run({ interpreter: editor.interpreter, calls, evaluate: (form) => evaluateInEditor(editor.interpreter, form) });
     } finally {
@@ -942,6 +986,7 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
       if (ofTheService) resetTheService();
     }
   } finally {
+    privateHOME?.restore();
     if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
   }
 }
@@ -1246,7 +1291,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
     expect(piece.names.filter((name) => PIECE_1.includes(name)), "a name of the piece that is in piece 1").toEqual([]);
     // the identity of the piece, not only its size: another name of the editor API in the place of one of its names fails
     expect({ names: piece.names.length, digest: createHash("sha256").update([...piece.names].sort().join("\n")).digest("hex") }, "the names of the piece against those of main " + piece.main).toEqual({ names: piece.names.length, digest: piece.onMain });
-    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.starts, ...piece.controls, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
+    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.starts, ...piece.controls, ...piece.withTheMode, ...piece.inAPrivateHome, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
     expect(piece.starts.filter((name) => piece.controls.includes(name)), "a name that starts work and controls it").toEqual([]);
     expect(piece.withTheTimer.filter((name) => [...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.starts, ...piece.controls].includes(name)), "a name of the timer and of a setup or a wait").toEqual([]);
     const wrong = piece.names.filter((name) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== "Function");
@@ -1353,6 +1398,10 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
       const texts = entry.exampleLines.map((raw) => texinfo(raw).trim());
       if (piece.inAnEmptyFolder.includes(name) && !texts.includes(EMPTY_FOLDER_MARKER)) failures.push(`${name}: no comment of its examples is "${EMPTY_FOLDER_MARKER}"`);
       if (piece.withABuffer.includes(name) && texts.find((text) => text.startsWith(";;")) !== BUFFER_MARKER) failures.push(`${name}: the first comment of its examples is not "${BUFFER_MARKER}"`);
+      if (piece.withTheMode.includes(name) !== (modeOf(entry) !== null)) failures.push(`${name}: ${piece.withTheMode.includes(name) ? "no comment of its examples is \";; the major mode of the editor is MODE:\"" : "a comment of its examples names the major mode, and the piece does not declare the name"}`);
+      // an example that names a file under the HOME never writes under the HOME of whoever runs the test
+      const underTheHome = entry.exampleLines.some((raw) => { const parsed = parseExampleLine(raw); return parsed !== null && !("malformed" in parsed) && UNDER_THE_HOME.test(parsed.form); });
+      if (underTheHome && !piece.inAPrivateHome.includes(name)) { failures.push(`${name}: a form of its examples names a file under the HOME, and the row gives its editor no private HOME`); continue; }
       const occurrences = entry.block.split(PORT_TEXT).length - 1;
       if (piece.withAServer.includes(name)) {
         // the port of the example is a placeholder, and it is counted in the address a request is given: a string in the place of the address, or the value bound to its name there.  A comment, the prose or another argument counts for nothing.
@@ -1384,6 +1433,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
       const folder = piece.inAnEmptyFolder.includes(name) ? mkdtempSync(join(tmpdir(), "tlisp-reference-469-")) : null;
       let server: ReturnType<typeof Bun.serve> | null = null;
       let editor: { interpreter: Interpreter; dispose(): Promise<void> } | null = null;
+      let privateHOME: { restore(): void } | null = null;
       // the service of the confirmations is one for the process: the entry starts from its start, and what it leaves goes after it
       const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
       try {
@@ -1393,6 +1443,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
         if (ofTheService) resetTheService();
         const content = piece.withABuffer.includes(name) ? bufferOf(entry) ?? "" : "one\n";
         if (piece.withABuffer.includes(name) && content === "") failures.push(`${name}: the first comment of its examples does not name the lines of the buffer ("${BUFFER_MARKER}")`);
+        privateHOME = privateHome(name);
         editor = await freshEditorWith(content);
         const interpreter = editor.interpreter;
         // the line of the examples that runs, for all that is recorded under it
@@ -1504,6 +1555,13 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
               else await evaluateInEditor(interpreter, `(defvar ${bound} ${JSON.stringify(token)})`);
               continue;
             }
+            // a comment that stands for the major mode the reader's editor is in: the row sets it, at its line
+            const marked = texinfo(raw).trim().match(MODE_MARKER);
+            if (marked) {
+              const set = await setTheMode(interpreter, marked[1]!);
+              if (set.isLeft) failures.push(`${name}: ${raw.trim()}  ; the major mode is not set: ${JSON.stringify(set.text)}`);
+              continue;
+            }
             const parsed = parseExampleLine(server ? raw.split(PORT_TEXT).join(`127.0.0.1:${server.port}`) : raw);
             if (!parsed) continue;
             if ("malformed" in parsed) { failures.push(`${name}: ${raw.trim()}  ; ${parsed.malformed}`); continue; }
@@ -1586,6 +1644,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
         for (const item of work) if (!item.done) failures.push(`${name}: the ${item.kind} number ${item.n}, started by line ${item.line + 1} of its examples, has not ended when the entry is done`);
         if (server && !addressed) failures.push(`${name}: no request of its examples reached the function with the address of the server of the row`);
       } finally {
+        privateHOME?.restore();
         if (editor) {
           if (piece.withTheTimer.includes(name)) {
             const stopped = await evaluateInEditor(editor.interpreter, "(editor-transient-timer-stop)");
