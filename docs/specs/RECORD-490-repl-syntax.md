@@ -176,10 +176,77 @@ source. The folder is `GRADE/490/look/` (not committed).
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines.
+The criteria marked `(record)` in the spec are judged from these lines. All on the head that lands,
+`e0750604` (the branch rebased on `main` `ec0f9ec9`, which moved while the piece was graded: the shas of
+the three rounds above are those before the rebase), unless a line says that the source is `main`'s. The
+gate: its line is kept for the full unit suite on the source of `main`, for the two sweeps and for the
+last measure of the time of a key. The first measure of the time, the rows, the typechecks and the
+mutations and the full unit suite on `e0750604` were made by `GRADE/490/end.sh`, which asks the gate
+before each of them and throws its line away: it ran its five steps and stopped before the sweep, the
+gate being closed at 09:07 (`GRADE/490/end-rebased.log`); the sweep was run apart, behind the gate. The
+files alone ran without the gate, each file twice within three seconds, the load falling from 11.74 to
+7.88 from the first pair to the last.
 
-- **Full unit suite:** —
-- **Sweep:** —
-- **Mutations:** —
-- **Typechecks:** —
+- **Full unit suite on `e0750604` (C-12):** 8346 pass, 1 todo, 19 fail; 8366 tests in 445 files; 1147 s.
+  Log: `GRADE/490/full-unit-rebased.log`. The 19, by name: #210 confirmation/mediate (8 rows), CHORE-44
+  Step 0 (2), Change 11 (2), Change 12 (1), the loading of the bindings of the normal mode (1), BUG-77 (1),
+  the help of a primitive of TypeScript (1), #428 the real client in a pseudo-terminal (2 rows), the 150 s
+  guard of BUG-16 (1). No other.
+- **Why each of the 19 is `main`'s, and what is not shown:**
+  1. Sixteen fail alone, the same rows, once with the source of `main` `ec0f9ec9` in place of the source of
+     the piece and once on the tree: `GRADE/490/alone-files-rebased.log` (ten files, twenty runs; the tree
+     unchanged by every swap).
+  2. The full unit suite on the source of `main` itself: the two files of the piece put back to what
+     `ec0f9ec9` has (written in `GRADE/490/main-chain-ec0f9ec9.log`), behind the gate (load 7.12,
+     `gate-main-ec0f9ec9.log`): 8312 pass, 1 todo, 53 fail; 8366 tests in 445 files; 1218 s
+     (`GRADE/490/full-unit-main-ec0f9ec9.log`). Of the 53, 34 are the rows of the piece's own file and its
+     row in `faces.test.ts` (red on the source of `main`, as they were shown in step c), and 19 are others,
+     by name in `GRADE/490/failures-main-ec0f9ec9.txt`: the sixteen above, one row of #428 (the proof of
+     `defun`), one row of #426 (M10) and one row of the order of the keys of a client. Seventeen of the 19
+     of this head are among them by name.
+  3. Two of the 19 are in no full run of `main` of today, and pass alone on both sides. The second row of
+     #428 (`SPC h f, deftest`) fails in the full run of another tab on `eb73925f`, a tree with no line of
+     this piece (`tmax.wt-rfc054-adw-base.adw-229880c5/GRADE/r054/full-unit-end.log`: 8299 pass, 23 fail);
+     its file passes alone on both sides (19 rows, about 5 s). The 150 s guard of BUG-16 is a bound of time
+     on a child run of `server-daemon-hardening.test.ts`, which takes 7 s alone on both sides (7.09 s with
+     the source of `main`, 7.86 s on this tree); the file of the guard, `server-test-exit-regression.test.ts`,
+     passes alone on both sides (2 rows: `GRADE/490/alone-files-end2.log`). Why the guard failed in the full
+     run: at 73.4 s, under its bound, on `allPassed` (`GRADE/490/full-unit-rebased.log`, the block of the
+     row): a row of its child run failed under the load of the full run, and the text of that row is in no
+     log, for the guard keeps the output of its child to itself. It is not shown on `main`: the one full run
+     of `main` of today passes the guard. By the letter of C-12 ("the failures of `main` by name and no
+     other") this one failure is not met; the eighteen others are.
+  4. The same 16 are 16 of the 17 of a full run of the manuals tab on `d2aa3c0f`: the `main` of that hour
+     (`8621a0c3`) and the seven files of #469 piece 3, all under `docs/` and `test/` (manuals, their rows
+     and specs), no line of this piece; `tmax.wt-manuals/GRADE/469/full-unit-62.log`: 8310 pass, 1 todo,
+     17 fail; the names in `GRADE/490/failures-manuals-469-b.txt`. The seventeenth there, a row of #399
+     (K6), is not among the 19 here.
+  5. Before the rebase, on `f49f6faa`: 8230 pass, 1 todo, 17 fail (`GRADE/490/full-unit-end.log`), proved
+     the same way against `main` `8f5e4e74` (`GRADE/490/alone-files-end.log`).
+- **Sweep (C-12):** on `e0750604`, behind the gate (load 6.13, `gate-sweep-rebased.log`): 62 passed, 2
+  failed: `eval-27` and `eval-47` (`GRADE/490/sweep-rebased.log`). On the source of `main`, the two files
+  at `ec0f9ec9` (written in `GRADE/490/rest-end2.log`), behind the gate (load 5.55,
+  `gate-sweep-main-end2.log`): 62 passed, 2 failed, the same two (`GRADE/490/sweep-main-end2.log`). Before
+  the rebase the same two (`GRADE/490/sweep-end.log`).
+- **Mutations (C-12):** 25 of 25 killed on `e0750604`; the three files as they were after. Log:
+  `GRADE/490/mutations-rebased.log`, one log by mutation under `GRADE/490/mutations-20261215-084623/`.
+- **Typechecks (C-12):** the four projects (src, test, tmax-use, bench): exit 0, 0 errors, on `e0750604`.
+  Log: `GRADE/490/typecheck-rebased.log`.
+- **C-10:** on `e0750604`, behind the gate, its line kept (load 7.52, `GRADE/490/gate-time-end2.log`): a
+  key typed at the prompt of a transcript of 501 lines through the real client, 64 keys in two rounds:
+  median 37.8 ms, nine of ten under 79.1 ms; an Enter that evaluates a form, 230 times: median 29.9 ms,
+  nine of ten under 56.2 ms (`GRADE/490/time-end2.log`). The limits are 80 and 200 ms. A first measure,
+  an hour and a half before: median 37.1 ms, nine of ten under 72.6 ms (`GRADE/490/time-rebased.log`). The colour is
+  the one the head makes (250 languages, 501 faces).
+- **The reads of the evidence:** the first (glm-5.4[1m], read only; `GRADE/490/end/read.md`): C-10 PASS,
+  C-12 GAPS, `EVIDENCE: GAPS`, four gaps: the sentence on the gate wider than the logs; three failures
+  named without a run of `main`; "the 16" for 17; the two of the sweep without a sweep of `main`.
+  The second (glm-5.4[1m]; `GRADE/490/end/read-2.md`): C-10 GAPS, C-12 GAPS, `EVIDENCE: GAPS`, five
+  gaps, all in the words of the Evidence: four are corrected above (the script did stop before the sweep;
+  the load of the files alone; "the same hour"; the tree of the other tab). The fifth was a CAUSE the tab
+  gave without reading the log: the guard of BUG-16 was written "a bound of time met under the load", and
+  the log says it ended at 73.4 s on `allPassed`. It is written as the log says in 3, and it stands: by
+  the letter C-12 is not met for that one failure. The tab asked the lead for the landing (C-12 by the
+  letter against one failure under load that passes alone on both sides); the lead's word is in the
+  Landing line.
 - **Landing:** —
