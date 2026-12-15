@@ -41,11 +41,11 @@
 (defun tlisp-repl--last () (- (buffer-line-count) 1))
 (defun tlisp-repl--end () (length (buffer-line (tlisp-repl--last))))
 
-;; The colour is made again here, and not kept: the ranges of a buffer do not go with its
-;; text when the buffer is made again (killed, or brought back by a workspace: ADR-0334,
-;; lesson 1). A buffer that has no colour is a new one or one that was made again: it is read
-;; from its first line. A print declares the entry it printed only (tlisp-repl--print), so a
-;; buffer that has its colour is not read again.
+;; The colour of a buffer that has its ranges is not read again: they go with its text when
+;; a workspace brings the buffer back (SPEC-495), and a print declares the entry it printed
+;; only (tlisp-repl--print). A buffer that has no colour is a new one, or one killed and
+;; opened again from its saved text by buffer-create, which gives it no range: it is read from
+;; its first line.
 (defun tlisp-repl--colour-again ()
   (if (and (= (length (buffer-languages)) 0) (= (length (buffer-faces)) 0))
       ;; the whole buffer is read from its first line: no entry is the first of a print, every prompt is painted

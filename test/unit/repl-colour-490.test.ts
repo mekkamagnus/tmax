@@ -594,7 +594,7 @@ async function many(count: number) {
 }
 const WITH_ERROR = FIVE; // three entries: a value, a form of several lines, an error
 
-describe("SPEC-490 C-8: made again from the text, and nothing added twice", () => {
+describe("SPEC-490 C-8: a buffer made again (killed: from the text; brought back by a workspace: kept, SPEC-495), and nothing added twice", () => {
   test("C-8 a buffer killed and reopened by tlisp-repl has the same languages and the same faces as before the kill", async () => {
     const { ev, keys, text, dispose } = await repl();
     try {
@@ -627,7 +627,7 @@ describe("SPEC-490 C-8: made again from the text, and nothing added twice", () =
       ev("(tlisp-repl)");
       expect([languages(ev), faces(ev)]).toEqual(before);
       // an Enter at the prompt with no key of the mode before it: the insert mode and the cursor are set by primitives, so
-      // the print goes through the selection and the mode on a plain buffer; every entry is declared, the new one too
+      // the print goes through the selection and the mode on a buffer that has its ranges already (SPEC-495): the print declares the entry it printed only
       editor.applyWorkspace(editor.exportWorkspace());
       expect([languages(ev), faces(ev)]).toEqual(before);
       ev('(editor-set-mode "insert")');
