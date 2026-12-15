@@ -426,7 +426,7 @@ M-57, M-58 and M-59 are marked `(record)`: they ask for the record of a run, are
 **State (2026-12-15):** BUILT on the branch `docs-469-p4`, made from `main` `ec0f9ec9`; NOT graded. The Makefile of the manuals
 was changed first, in a commit of its own (`1d361884`: the note of the lead of 08:57, below). The red rows were committed next
 (`80704665`: on the manual of `main`, 5 of 22 rows fail), then the text with its `.info` (`e8059b05`). The points under Open 13 and 14 were
-put to the user before round 1. The rounds of the piece are written in the record file beside this spec
+put to the user before round 1 and decided by them (each its first option). The rounds of the piece are written in the record file beside this spec
 (`RECORD-469-tlisp-reference-complete.md`). The issue stays open: 48 names of list A remain, in piece 5.
 
 ### What it is
@@ -479,7 +479,7 @@ block and ran the rows on it.
 - The reference has 626 entries: the 576 of `main` and the 50 of the piece. Four sections are new (Comments, Ghost Text, Occur,
   Snippets); the chapter Text Objects has an introduction now; the manual has 51 nodes.
 - **Two setups of the rows** (`rowsOfAPiece` of the test), each for what the examples of the piece need; they change the rows the
-  pieces before share, so they wait for the word of the lead (Open 13 and 14):
+  pieces before share; the user decided Open 13 and 14 before round 1 (each the first option, which needs them):
   - `withTheMode` (Open 13): a comment of the examples, `;; the major mode of the editor is MODE:`, stands for the major mode
     the reader's editor is in; the row sets that mode at its line and in each fresh editor it makes for the name.
   - `inAPrivateHome` (Open 14): the examples of four names of the snippets write files under `~/.config/tmax/snippets/`; the row
@@ -747,9 +747,9 @@ round 1 of each piece (`GRADE/469/QUESTIONS.md`, `GRADE/469/QUESTIONS-piece-2.md
 A twelfth point came with piece 3 (`GRADE/469/piece-3/QUESTIONS-piece-3.md`); the user decided it on
 2026-12-15 at about 01:55, in the dialog of the lead, before round 1 of the piece: its first option, the
 text as it was written (M-35 holds).
-Two points came with piece 4 (13 and 14); both need a change in the rows that the pieces before share, so
-they wait for the word of the lead and for the user. The text is written as their first option and the points
-stay under Open (M-47).
+Two points came with piece 4 (13 and 14); both need a change in the rows that the pieces before share. The
+user decided them on 2026-12-15 at about 10:15, in the dialog of the tab, before round 1: each its first option,
+the text as it was written (M-47 holds).
 
 1. **The line of an entry (the signature).** (A, written) By hand, read from the code: no function
    value of the editor API carries a docstring or its parameters, and of the standalone only 23 of
@@ -852,7 +852,8 @@ stay under Open (M-47).
     stands for a request (point 12); the row sets that mode at its line and in each fresh editor it makes for the name (one
     list of a piece in the test, `withTheMode`). (B) No typed example for `comment-toggle-line`: the prose alone; the other
     two keep examples whose one form sets the mode in a binding. No change in the rows under B.
-    NOT DECIDED: written as A.
+    DECIDED 2026-12-15 (about 10:15, in the dialog `/ask-user-question` of the tab, before round 1): the user chose "A: comment
+    stands".
 
 14. **Examples that write under the HOME** (piece 4). A fresh editor reads the snippets from
     `~/.config/tmax/snippets/<mode>/`, and the core ships none; the examples of `snippet-list`, `snippet-load-dir`,
@@ -863,7 +864,7 @@ stay under Open (M-47).
     refuses to run an entry whose forms name a file under the HOME when the piece does not declare the name. (B) No typed
     example that writes: for the four names, examples that read only (in an editor that has no snippet), and the prose says
     what the names give once files exist. No change in the rows under B.
-    NOT DECIDED: written as A.
+    DECIDED 2026-12-15 (about 10:15, the same dialog): the user chose "A: private HOME in the row".
 
 
 15. **Six entries of the chapter Testing Framework name nothing that exists** (piece 5). Point 6 says that `deftest`, `test-run`, `test-run-all`,
