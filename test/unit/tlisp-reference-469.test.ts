@@ -766,7 +766,7 @@ const PIECE_4_PIECE: Piece = {
   secondForm: {},
   starts: [],
   controls: [],
-  withTheMode: ["comment-toggle-line", "comment-region-lines", "uncomment-region-lines"],
+  withTheMode: ["comment-toggle-line", "comment-region-lines", "uncomment-region-lines", "snippet-list"],
   inAPrivateHome: ["snippet-list", "snippet-load-dir", "snippet-lookup", "snippet-reload"],
 };
 
