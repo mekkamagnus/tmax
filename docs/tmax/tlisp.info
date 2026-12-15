@@ -3107,7 +3107,7 @@ File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Ex
 
  -- Function: search-incremental-active-p
      Give ‘t’ while the search that grows is in progress, else ‘nil’.
-     Arguments are not read.
+     The name takes no argument.
 
      The search is in progress from a call of ‘search-incremental-start’
      until a call of ‘search-incremental-finish’ or
@@ -4787,11 +4787,12 @@ which also puts what it writes into a buffer.
      interactive ‘zsh’ (see ‘shell-kill’).  CWD is not checked: a value
      that is not a string is not read.  A folder that does not exist is
      an error whose text is the system's, raised by Bun when it starts
-     the program; the text names the program of the variable ‘SHELL’,
-     which is ‘/bin/zsh’ here.
+     the program; the text names the program of the variable ‘SHELL’.
+     On a machine whose ‘SHELL’ is ‘/bin/zsh’ it is ‘ENOENT: no such
+     file or directory, posix_spawn '/bin/zsh'’: it is not written in
+     the examples, for it is not the same on another machine.
           (shell-kill (shell))                          ; => nil
           (shell-kill (let ((cwd ".")) (shell cwd)))    ; => nil
-          (shell "no-such-folder")                      ; => error "ENOENT: no such file or directory, posix_spawn '/bin/zsh'"
 
  -- Function: shell-list
      Give the list of the numbers of the terminals, as strings, in the
@@ -5155,9 +5156,11 @@ They do not resolve packages themselves; loading is handled by
           (module-lookup "p5/v" "p5-n")         ; => 42
           (module-lookup "p5/v" "p5-more")      ; => 7
 
-     A file that is refused leaves the module as it was (here, as the
-     block before made it).
+     A file that is refused leaves the module as it was.  The third
+     block runs after the second, in the same editor: the module is then
+     the one the second block left, with ‘p5-n’ at 42.
           ;; in an empty folder:
+          ;; the block before ran in this editor: the module holds p5-n at 42
           (file-mkdir "p5")
           (write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n) (defvar p5-n 41))")
           (require-module "p5/v")
@@ -5281,9 +5284,10 @@ coloured as a file of that language is.
  -- Function: buffer-faces
      Give the ranges with a face of the buffer shown, in the order they
      were set, as a list of ‘(start-line start-col end-line end-col
-     "face")’.  A buffer without a range gives ‘()’.  The name reads the
-     buffer shown alone: the ranges of another buffer are read after
-     ‘buffer-switch’.  It changes nothing.
+     "face")’.  A buffer without a range gives ‘()’, and a buffer that
+     cannot hold ranges as well (no buffer of an editor is one on this
+     head).  The name reads the buffer shown alone: the ranges of
+     another buffer are read after ‘buffer-switch’.  It changes nothing.
           ;; the buffer holds these lines:
           ;; one
           ;; two
@@ -5303,7 +5307,9 @@ coloured as a file of that language is.
      and a read-only buffer takes a face.  The arguments are checked in
      this order: their count, the four numbers, the name of the face,
      the range.  With no buffer shown the error is ‘buffer-set-face
-     requires a current buffer’.
+     requires a current buffer’; with a buffer that cannot hold a range,
+     ‘buffer-set-face: the current buffer cannot hold a face’ (no buffer
+     of an editor is one on this head).
 
      The four numbers are read as follows: whole numbers, the start not
      after the end, both inside the buffer.  The end may be the cell
@@ -5341,9 +5347,12 @@ coloured as a file of that language is.
      Remove every range with a face from the buffer shown, and give
      ‘nil’.  A buffer without a range gives ‘nil’ as well.  The text and
      the cursor are not changed, and the lines the buffer declares in a
-     language stay.  The ranges are read with ‘buffer-faces’, which
-     gives ‘()’, and the declared lines with ‘buffer-languages’, which
-     gives what the buffer declared.
+     language stay.  With no buffer shown, and with a buffer that cannot
+     hold a range, the error is that of ‘buffer-set-face’ under the name
+     ‘buffer-face-clear’ (no buffer of an editor cannot hold one on this
+     head).  The ranges are read with ‘buffer-faces’, which gives ‘()’,
+     and the declared lines with ‘buffer-languages’, which gives what
+     the buffer declared.
           ;; the buffer holds these lines:
           ;; one
           ;; two
@@ -5389,10 +5398,11 @@ coloured as a file of that language is.
      The styles are one table for the process of the editor: a style set
      here holds for every buffer and for every editor made after, and a
      buffer that has a range with that face is drawn with the new style
-     from its next frame.  Nothing in the core sets a style, so a fresh
-     editor has the styles of the table: a configuration that changes
-     one leaves it changed.  The name of the face must be one of the
-     table, for a style is changed, not a face added.
+     from its next frame.  Nothing in the core sets a style back, and a
+     fresh editor has the styles of the table.  So an example typed in
+     an editor that runs changes that face in every buffer, and in every
+     editor made after, until the editor restarts.  The name of the face
+     must be one of the table, for a style is changed, not a face added.
           (let ((face "help-count") (style (hashmap "dim" t))) (face-set-style face style))  ; => nil
           (face-style "help-count")       ; => {"dim" t}
           (face-set-style "help-heading" (hashmap "fg" "#ff0000"))  ; => nil
@@ -5415,9 +5425,10 @@ coloured as a file of that language is.
  -- Function: buffer-languages
      Give the ranges of lines the buffer shown declares written in a
      language, in the order they were declared, as a list of ‘(first
-     last "language")’.  A buffer that declares none gives ‘()’: a
-     buffer that visits a file declares none, whatever the name of the
-     file.  The name changes nothing.
+     last "language")’.  A buffer that declares none gives ‘()’, and a
+     buffer that cannot hold ranges as well (no buffer of an editor is
+     one on this head).  A buffer that visits a file declares none,
+     whatever the name of the file.  The name changes nothing.
           ;; the buffer holds these lines:
           ;; one
           ;; two
@@ -5447,7 +5458,9 @@ coloured as a file of that language is.
      edit, as a range with a face does, and ‘buffer-face-clear’ leaves
      them.  A range is refused as a whole with the others: a refused
      call declares nothing.  With no buffer shown the error is
-     ‘buffer-set-languages requires a current buffer’.
+     ‘buffer-set-languages requires a current buffer’; with a buffer
+     that cannot hold a range, ‘buffer-set-languages: the current buffer
+     cannot hold a face’ (no buffer of an editor is one on this head).
           ;; the buffer holds these lines:
           ;; one
           ;; two
@@ -6453,7 +6466,9 @@ line and a column of the buffer are counted from 0.
      ‘diagnostic’: ‘nil’, or a hashmap with the ‘code’, the ‘message’,
      the ‘file’ and, when a file is named, the ‘line’ and the ‘column’
      (both from 1) of the failure.  A form that fails is not an error of
-     the call.
+     the call.  In the examples the buffer holds the one line ‘one’.
+          ;; the buffer holds these lines:
+          ;; one
           (let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => {"ok" t "value" "3" "error" nil}
           (editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => {"ok" t "value" "3" "error" nil}
           (editor-eval-tlisp "(+ 1 2)")        ; => {"ok" t "value" "3" "error" nil}
@@ -6606,6 +6621,7 @@ file does not see what another saved.  A value is read back with
      object.  The folder of the file is made when it is not there.  An
      argument is not read.  The error is ‘cache-save failed: MESSAGE’,
      where MESSAGE is the text of the system.
+          ;; this call replaces the file of the cache of the reader:
           (cache-save)                          ; => "saved"
           (cache-set "key" "value")
           (cache-save)                          ; => "saved"
@@ -6658,7 +6674,8 @@ depends on the machine is compared with ‘string-suffix-p’.
      line is not JSON, or a field is missing, ‘hit’ is ‘nil’ and ‘flag’
      is ‘malformed’.  ‘flag’ is ‘degraded-text’ when the text of the
      line could not be read as UTF-8 and was read with other characters
-     in their place, or when the offset of the match is not a number or
+     in their place, or when the offset of the match, counted in bytes,
+     is not a whole number, is negative, is past the end of the line, or
      falls inside a character of several bytes: the column is then 1.  A
      path that cannot be read as UTF-8 gives ‘hit’ ‘nil’ and ‘flag’
      ‘undecodable-path’.
@@ -6698,7 +6715,8 @@ depends on the machine is compared with ‘string-suffix-p’.
      ‘CMakeLists.txt’, ‘project.clj’, ‘mix.exs’, ‘composer.json’,
      ‘Gemfile’, ‘Rakefile’, ‘setup.py’, ‘requirements.txt’ and
      ‘.tmax.project’.  The answer is an absolute path, which depends on
-     the machine: it is compared here with ‘string-suffix-p’.
+     the machine: it is compared here with ‘string-suffix-p’.  An
+     argument after START is not read.
           ;; in an empty folder:
           (let ((start "no-such-469/x.txt")) (project-detect-root start))  ; => nil
           (project-detect-root)                 ; => nil
@@ -7721,40 +7739,40 @@ Node: Editor API --- Cursor129949
 Node: Editor API --- Text Editing134931
 Node: Editor API --- Strings and Arrays144684
 Node: Editor API --- Search151180
-Node: Editor API --- Regular Expressions154154
-Node: Editor API --- Visual165567
-Node: Editor API --- Text Objects169265
-Node: Editor API --- Kill Ring170505
-Node: Editor API --- Undo/Redo171362
-Node: Editor API --- Modes186160
-Node: Editor API --- Files187349
-Node: Editor API --- JSON203685
-Node: Editor API --- Processes208782
-Node: Editor API --- Folds248097
-Node: Editor API --- Key Bindings255550
-Node: Editor API --- Modules255916
-Node: Editor API --- Hooks262287
-Node: Editor API --- Loading263077
-Node: Editor API --- Syntax263992
-Node: Editor API --- Major Modes279944
-Node: Editor API --- Minor Modes296124
-Node: Editor API --- Plugins302235
-Node: Editor API --- Windows303204
-Node: Editor API --- Registers303999
-Node: Editor API --- LSP304798
-Node: Editor API --- Navigation306792
-Node: Editor API --- Count Prefix309018
-Node: Editor API --- Dired309471
-Node: Editor API --- Replace310190
-Node: Editor API --- Indent311010
-Node: Editor API --- Miscellaneous311635
-Node: Editor API --- AST358410
-Node: Editor API --- Clipboard361282
-Node: Editor API --- Terminal & Viewport362019
-Node: Editor API --- Browse URL362904
-Node: Editor API --- Confirmations367252
-Node: Testing Framework384520
-Node: Index385448
+Node: Editor API --- Regular Expressions154158
+Node: Editor API --- Visual165571
+Node: Editor API --- Text Objects169269
+Node: Editor API --- Kill Ring170509
+Node: Editor API --- Undo/Redo171366
+Node: Editor API --- Modes186164
+Node: Editor API --- Files187353
+Node: Editor API --- JSON203689
+Node: Editor API --- Processes208786
+Node: Editor API --- Folds248152
+Node: Editor API --- Key Bindings255605
+Node: Editor API --- Modules255971
+Node: Editor API --- Hooks262522
+Node: Editor API --- Loading263312
+Node: Editor API --- Syntax264227
+Node: Editor API --- Major Modes281007
+Node: Editor API --- Minor Modes297187
+Node: Editor API --- Plugins303298
+Node: Editor API --- Windows304267
+Node: Editor API --- Registers305062
+Node: Editor API --- LSP305861
+Node: Editor API --- Navigation307855
+Node: Editor API --- Count Prefix310081
+Node: Editor API --- Dired310534
+Node: Editor API --- Replace311253
+Node: Editor API --- Indent312073
+Node: Editor API --- Miscellaneous312698
+Node: Editor API --- AST359776
+Node: Editor API --- Clipboard362648
+Node: Editor API --- Terminal & Viewport363385
+Node: Editor API --- Browse URL364270
+Node: Editor API --- Confirmations368618
+Node: Testing Framework385886
+Node: Index386814
 
 End Tag Table
 

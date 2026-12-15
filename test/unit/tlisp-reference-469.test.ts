@@ -186,7 +186,8 @@
  * - The names that exist: each entry is the entry of a name that the editor API has, the standalone names, the table of the
  *   special forms has, or an editor binds (asked of the editor as its `fboundp` asks, for a function or a macro, with the testing
  *   daemon loads it).  `NAMES_NOTHING_DEFINES` are the entries older than this issue whose name nothing defines; they alone may stand.
- * - A private HOME (`inAPrivateHome`, the decision of the user of 2026-12-15 on point 14 of Open, as piece 4 wrote it): the
+ * - A private HOME (`inAPrivateHome`: the lines piece 4 wrote on its branch under the decision of the user of 2026-12-15 on ITS point
+ *   14; for the two names of piece 5 it is the FIRST OPTION of point 18, which is not decided): the
  *   examples of `cache-save` and `cache-load` of piece 5 write `~/.config/tmax/backlink-cache.json`; the row gives each editor
  *   it makes for one of them a private HOME, an empty folder, and puts the HOME back after.  A fence: the row refuses to run an
  *   entry whose FORMS name a file under the HOME when the piece does not declare the name.  The fence does not see a name that
@@ -787,7 +788,7 @@ const PIECE_5_PIECE: Piece = {
   },
   notAFixedValue: ["shell"],
   inAnEmptyFolder: ["module-reload", "project-detect-root", "project-files-walk", "project-search", "markdown-vault-notes"],
-  withABuffer: ["buffer-sexp-before-point", "buffer-top-level-form-at-point", "scan-visible-column", "ts-capitalize-word", "ts-downcase-word", "ts-upcase-word", "ts-transpose-chars",
+  withABuffer: ["editor-eval-tlisp", "buffer-sexp-before-point", "buffer-top-level-form-at-point", "scan-visible-column", "ts-capitalize-word", "ts-downcase-word", "ts-upcase-word", "ts-transpose-chars",
     "buffer-faces", "buffer-set-face", "buffer-face-clear", "buffer-languages", "buffer-set-languages"],
   withAServer: [],
   withTheTimer: [],

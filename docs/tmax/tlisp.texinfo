@@ -3640,7 +3640,7 @@ Start incremental search with initial @var{pattern}.
 
 @deffn Function search-incremental-active-p
 Give @code{t} while the search that grows is in progress, else @code{nil}.
-Arguments are not read.
+The name takes no argument.
 
 The search is in progress from a call of @code{search-incremental-start}
 until a call of @code{search-incremental-finish} or
@@ -5493,12 +5493,13 @@ the core does.  @code{shell-kill} ends the terminal by its number; on this head
 the program of the terminal outlives it when that program is an interactive
 @code{zsh} (see @code{shell-kill}).  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
 not exist is an error whose text is the system's, raised by Bun when it starts
-the program; the text names the program of the variable @code{SHELL}, which is
-@code{/bin/zsh} here.
+the program; the text names the program of the variable @code{SHELL}.  On a
+machine whose @code{SHELL} is @code{/bin/zsh} it is @samp{ENOENT: no such file or
+directory, posix_spawn '/bin/zsh'}: it is not written in the examples, for it is not
+the same on another machine.
 @example
 (shell-kill (shell))                          ; => nil
 (shell-kill (let ((cwd ".")) (shell cwd)))    ; => nil
-(shell "no-such-folder")                      ; => error "ENOENT: no such file or directory, posix_spawn '/bin/zsh'"
 @end example
 @end deffn
 
@@ -5913,10 +5914,12 @@ time, then loaded again after its file changed.
 (module-lookup "p5/v" "p5-more")      ; => 7
 @end example
 
-A file that is refused leaves the module as it was (here, as the
-block before made it).
+A file that is refused leaves the module as it was.  The third block runs
+after the second, in the same editor: the module is then the one the second
+block left, with @code{p5-n} at 42.
 @example
 ;; in an empty folder:
+;; the block before ran in this editor: the module holds p5-n at 42
 (file-mkdir "p5")
 (write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n) (defvar p5-n 41))")
 (require-module "p5/v")
@@ -6062,7 +6065,8 @@ file of that language is.
 @deffn Function buffer-faces
 Give the ranges with a face of the buffer shown, in the order they were set,
 as a list of @code{(start-line start-col end-line end-col "face")}.  A buffer
-without a range gives @code{()}.  The name reads the buffer shown alone: the
+without a range gives @code{()}, and a buffer that cannot hold ranges as well
+(no buffer of an editor is one on this head).  The name reads the buffer shown alone: the
 ranges of another buffer are read after @code{buffer-switch}.  It changes
 nothing.
 @example
@@ -6089,7 +6093,8 @@ The ranges are read with @code{buffer-faces}.  The text and the cursor are not
 changed, and a read-only buffer takes a face.  The arguments are checked in
 this order: their count, the four numbers, the name of the face, the range.
 With no buffer shown the error is @samp{buffer-set-face requires a current
-buffer}.
+buffer}; with a buffer that cannot hold a range, @samp{buffer-set-face: the
+current buffer cannot hold a face} (no buffer of an editor is one on this head).
 
 The four numbers are read as follows: whole numbers, the start not after the
 end, both inside the buffer.  The end may be the cell after the last one of
@@ -6132,7 +6137,10 @@ edit: in the last block @code{buffer-face-clear} removes the ranges with a face,
 @deffn Function buffer-face-clear
 Remove every range with a face from the buffer shown, and give @code{nil}.
 A buffer without a range gives @code{nil} as well.  The text and the cursor
-are not changed, and the lines the buffer declares in a language stay.
+are not changed, and the lines the buffer declares in a language stay.  With no
+buffer shown, and with a buffer that cannot hold a range, the error is that of
+@code{buffer-set-face} under the name @code{buffer-face-clear} (no buffer of an
+editor cannot hold one on this head).
 The ranges are read with @code{buffer-faces}, which gives @code{()}, and the
 declared lines with @code{buffer-languages}, which gives what the buffer declared.
 @example
@@ -6190,8 +6198,9 @@ The style in force is read with @code{face-style}.
 The styles are one table for the process of the editor: a style set here holds
 for every buffer and for every editor made after, and a buffer that has a
 range with that face is drawn with the new style from its next frame.  Nothing
-in the core sets a style, so a fresh editor has the styles of the table: a
-configuration that changes one leaves it changed.  The name of the face must
+in the core sets a style back, and a fresh editor has the styles of the table.
+So an example typed in an editor that runs changes that face in every buffer,
+and in every editor made after, until the editor restarts.  The name of the face must
 be one of the table, for a style is changed, not a face added.
 @example
 (let ((face "help-count") (style (hashmap "dim" t))) (face-set-style face style))  ; => nil
@@ -6220,8 +6229,9 @@ be one of the table, for a style is changed, not a face added.
 @deffn Function buffer-languages
 Give the ranges of lines the buffer shown declares written in a language, in
 the order they were declared, as a list of @code{(first last "language")}.
-A buffer that declares none gives @code{()}: a buffer that visits a file
-declares none, whatever the name of the file.  The name changes nothing.
+A buffer that declares none gives @code{()}, and a buffer that cannot hold
+ranges as well (no buffer of an editor is one on this head).  A buffer that
+visits a file declares none, whatever the name of the file.  The name changes nothing.
 @example
 ;; the buffer holds these lines:
 ;; one
@@ -6255,7 +6265,9 @@ under the tokens of the language of the file the buffer visits.  The ranges
 follow the text of the buffer through an edit, as a range with a face does,
 and @code{buffer-face-clear} leaves them.  A range is refused as a whole with
 the others: a refused call declares nothing.  With no buffer shown the
-error is @samp{buffer-set-languages requires a current buffer}.
+error is @samp{buffer-set-languages requires a current buffer}; with a buffer
+that cannot hold a range, @samp{buffer-set-languages: the current buffer cannot
+hold a face} (no buffer of an editor is one on this head).
 @example
 ;; the buffer holds these lines:
 ;; one
@@ -7411,8 +7423,10 @@ When the evaluation gives a value the hashmap has @code{ok} @code{t},
 @code{nil}, or a hashmap with the @code{code}, the @code{message}, the
 @code{file} and, when a file is named, the @code{line} and the
 @code{column} (both from 1) of the failure.  A form that fails is not an
-error of the call.
+error of the call.  In the examples the buffer holds the one line @code{one}.
 @example
+;; the buffer holds these lines:
+;; one
 (let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => @{"ok" t "value" "3" "error" nil@}
 (editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => @{"ok" t "value" "3" "error" nil@}
 (editor-eval-tlisp "(+ 1 2)")        ; => @{"ok" t "value" "3" "error" nil@}
@@ -7585,6 +7599,7 @@ is made when it is not there.  An argument is not read.
 The error is @samp{cache-save failed: MESSAGE}, where MESSAGE is the text of
 the system.
 @example
+;; this call replaces the file of the cache of the reader:
 (cache-save)                          ; => "saved"
 (cache-set "key" "value")
 (cache-save)                          ; => "saved"
@@ -7644,8 +7659,9 @@ without a newline at its end.  When the line is not JSON, or a field is
 missing, @code{hit} is @code{nil} and @code{flag} is @samp{malformed}.
 @code{flag} is @samp{degraded-text} when the text of the line could not be
 read as UTF-8 and was read with other characters in their place, or when the
-offset of the match is not a number or falls inside a character of several
-bytes: the column is then 1.  A path that cannot be read as UTF-8 gives
+offset of the match, counted in bytes, is not a whole number, is negative, is
+past the end of the line, or falls inside a character of several bytes: the
+column is then 1.  A path that cannot be read as UTF-8 gives
 @code{hit} @code{nil} and @code{flag} @samp{undecodable-path}.
 @example
 (let ((line "@{\"type\":\"begin\"@}")) (rg-event->hit line))  ; => @{"hit" nil "flag" nil@}
@@ -7689,7 +7705,7 @@ The markers are @file{.git}, @file{.hg}, @file{.svn}, @file{package.json},
 @file{composer.json}, @file{Gemfile}, @file{Rakefile}, @file{setup.py},
 @file{requirements.txt} and @file{.tmax.project}.
 The answer is an absolute path, which depends on the machine: it is compared
-here with @code{string-suffix-p}.
+here with @code{string-suffix-p}.  An argument after @var{start} is not read.
 @example
 ;; in an empty folder:
 (let ((start "no-such-469/x.txt")) (project-detect-root start))  ; => nil
