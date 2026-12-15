@@ -3148,9 +3148,14 @@ draws a link of a markdown buffer without its delimiters.  In
 @code{[[target|alias]]} nothing is drawn for @code{[[target|} and for
 @code{]]}, and @code{alias} is drawn; the columns of the two parts that are
 not drawn are given as the first column of @code{alias} when @var{dir} is
-negative and as the column after @code{]]} otherwise.
+negative and as the column after @code{]]} otherwise.  In a link of markdown,
+@code{[a](b.md)}, nothing is drawn for @code{](b.md)}: its columns are given
+as the first column of @code{a} when @var{dir} is negative and as the column
+after @code{)} otherwise.
 
-The wiki-link display is at work only when the major mode is @code{markdown},
+The second block puts the editor in the mode @code{markdown} and, on its
+last line, in @code{fundamental} again.  The wiki-link display is at work
+only when the major mode is @code{markdown},
 the minor mode @code{wiki-link-display} is on and, when the buffer has a file
 name, the extension of that name is @code{.md}, @code{.markdown} or
 @code{.mdx}.  Else the name gives @var{col} back.  It gives @var{col} back
@@ -3163,7 +3168,7 @@ identity.
 @example
 ;; the buffer holds these lines:
 ;; [[target|alias]] tail
-;; plain
+;; [a](b.md) tail
 (scan-visible-column 0 2 -1)   ; => 2
 (let ((line 0) (col 2) (dir -1)) (scan-visible-column line col dir))  ; => 2
 (scan-visible-column 0 2 1)     ; => 2
@@ -3182,8 +3187,10 @@ identity.
 (scan-visible-column 0 14 -1)   ; => 13
 (scan-visible-column 0 14 1)    ; => 16
 (scan-visible-column 1 0 -1)    ; => 0
+(scan-visible-column 1 2 1)     ; => 9
 (minor-mode-set "wiki-link-display" nil)
 (scan-visible-column 0 2 -1)    ; => 2
+(major-mode-set "fundamental")
 @end example
 A count of arguments other than three is the error @samp{scan-visible-column
 requires exactly 3 arguments}; an argument that is not a number gives
@@ -5302,7 +5309,9 @@ time; @code{comint-send} writes to what the program reads.  The program is
 started with pipes, not with a terminal.  Some examples show a comint buffer
 with @code{buffer-switch}; the line @code{(buffer-switch "a.txt")} that ends
 them shows again the buffer they began with (in the editor of a reader, the
-buffer of their own file).  A program that needs a terminal of
+buffer of their own file).  The examples leave the buffers @code{*sh*} and
+@code{*cat*} in the editor: type them in an editor where those buffers are of
+no consequence.  A program that needs a terminal of
 its own is started by @code{shell} (see the section Shells).  The names of the
 comint buffers are read with @code{comint-list}, and whether a buffer is one is
 read with @code{comint-buffer-p}.
@@ -5361,8 +5370,9 @@ number of the signal: 143 after @code{SIGTERM}, 130 after @code{SIGINT}.  Give
 @end deffn
 
 @deffn Function comint-history-prev
-Give the input before the last one that @code{comint-send} wrote to the comint
-buffer shown, as a string; give @code{nil} when there is none.  Each call goes
+Give the last input that @code{comint-send} gave to the comint buffer shown,
+as a string, and with each call the input before it; give @code{nil} when
+there is none.  Each call goes
 one input further back and stays at the first.  The inputs are kept by comint
 buffer, trimmed of the blanks at their ends; a buffer that is not a comint
 buffer has none.  The name reads no argument, and it does not change the editor.
@@ -5406,7 +5416,8 @@ give @code{nil}.  Only a program that still runs is written to: one that has
 ended, a buffer that is not a comint buffer, and a buffer whose name is
 misspelled give @code{nil} in the same way, and nothing is written.  What is
 given is kept as an input of that buffer, trimmed of the blanks at its ends,
-whether or not it was written: it is kept also for a program that has ended.
+whether or not it was written: it is kept also for a program that has ended;
+for a buffer that never was a comint buffer nothing is kept.
 The inputs kept are read with @code{comint-history-prev} and
 @code{comint-history-next}.  What the program writes back goes into its
 buffer when it writes it.
@@ -5516,7 +5527,9 @@ terminal has the width of the terminal of the editor and one row less than its
 height.  The editor does not change its mode: the command @code{shell-start} of
 the core does.  @code{shell-kill} ends the terminal by its number; on this head
 the program of the terminal outlives it when that program is an interactive
-@code{zsh} (see @code{shell-kill}; the defect is #498).  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
+@code{zsh} (see @code{shell-kill}; the defect is #498).  The examples start a terminal
+in the folder @var{cwd} and end it at once: they do not show that folder,
+which a reader sees by typing @code{pwd} in the terminal.  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
 not exist is an error whose text is the system's, raised by Bun when it starts
 the program; the text names the program of the variable @code{SHELL}.  On a
 machine whose @code{SHELL} is @code{/bin/zsh} it is @samp{ENOENT: no such file or
@@ -5524,7 +5537,7 @@ directory, posix_spawn '/bin/zsh'}: it is not written in the examples, for it is
 the same on another machine.
 @example
 (shell-kill (shell))                          ; => nil
-(shell-kill (let ((cwd ".")) (shell cwd)))    ; => nil
+(shell-kill (let ((cwd "/")) (shell cwd)))     ; => nil
 @end example
 @end deffn
 
@@ -5892,7 +5905,7 @@ Return the current module name when evaluation is module-scoped, or nil.
 @deffn Function module-reload name &optional path
 Load a module that the editor has loaded already again, from a file on the
 disk, and give a hashmap.  @var{name} is the name of the module; @code{nil}
-stands for the module the file declares.  @var{path} is the file to read.
+stands for the module the file declares.  @var{path} is the file to read; @code{nil} stands for no path.
 Without @var{path} the file is the one the module was loaded from, else the
 first that the loader of modules finds on the disk.
 The module must be in the registry of the editor: @code{require-module}
@@ -5926,10 +5939,6 @@ A variable of the module is read with @code{module-lookup}.
 
 A module of the reader's own, in the working folder: made, loaded the first
 time, then loaded again after its file changed.  The examples make the folder
-@file{p5} in the working folder and load its module: type them in a folder of
-no consequence.  The examples make the folder
-@file{p5} in the working folder and load its module: type them in a folder of
-no consequence.  The examples make the folder
 @file{p5} in the working folder and load its module: type them in a folder of
 no consequence.
 @example
@@ -6320,7 +6329,6 @@ hold a face} (no buffer of an editor is one on this head).
 (buffer-set-languages "lisp")   ; => error "buffer-set-languages argument 1 must be a list of (first last \"language\")"
 (buffer-set-languages (list "lisp"))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): three elements"
 (buffer-set-languages (list (list 0 "lisp")))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): three elements"
-(buffer-set-languages (list (list 0 0 1)))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): a number, a number and a string"
 (buffer-set-languages (list (list 0 0 1)))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): a number, a number and a string"
 (buffer-set-languages (list (list 0 0 "no-such-language")))  ; => error "buffer-set-languages, range 1: \"no-such-language\" is not a language the editor knows. The languages are: typescript, tsx, javascript, jsx, python, tlisp, lisp, go, c, h, cpp, clojure, markdown"
 (buffer-set-languages (list (list 1 0 "lisp")))  ; => error "buffer-set-languages, range 1: the lines 1 to 0 are not lines of the buffer: the first line is after the last"
@@ -7446,8 +7454,6 @@ the buffer, one tells whether a string is a whole form.
 @code{editor-eval-tlisp} and the two names that scan the buffer give a
 hashmap, read with @code{hashmap-get}; a line and a column of the buffer are
 counted from 0.  The examples that evaluate a form change the buffer shown
-as that form says, and define a name: type them in a buffer of no consequence.  The examples that evaluate a form change the buffer shown
-as that form says, and define a name: type them in a buffer of no consequence.  The examples that evaluate a form change the buffer shown
 as that form says, and define a name: type them in a buffer of no consequence.
 
 @deffn Function editor-eval-tlisp form &optional filename
@@ -7501,7 +7507,8 @@ that closes it, wherever the cursor is inside it; when nothing closes it on
 the line it is read to the end of the line, and @code{ok} is @code{t} all
 the same.  The scan stops at the line: a form that opens on an earlier line
 is not found.  The name reads no argument: one given is not an error and
-changes nothing.
+changes nothing.  With no buffer shown the hashmap has @code{ok} @code{nil}
+and the @code{error} @samp{no-current-buffer}.
 When a form is found the hashmap has @code{ok} @code{t}, the @code{start} and
 the @code{end} (the column after the closing parenthesis) of the form on its
 line, and @code{sexp}, the text of the form.  A parenthesis written inside a
@@ -7677,7 +7684,10 @@ The command that searches a project with ripgrep (@code{grep}) is built on two
 names: one tells whether the program is installed, one reads an event that
 ripgrep writes.  The commands of a project (@code{project-root},
 @code{project-find-file}, @code{project-search-cmd}) are built on three names
-that find the root of a project, list its files and search them.  The event
+that find the root of a project, list its files and search them.
+@code{project-find-file} and @code{project-search-cmd} pass
+@code{project-files-walk} and @code{project-search} an ignores list that the
+two names refuse, so those two commands fail on this head.  The event
 of ripgrep is made here with @code{json-encode}; the result of
 @code{rg-event->hit} is a hashmap, read with @code{hashmap-get}, and a path
 that depends on the machine is compared with @code{string-suffix-p}.
@@ -7707,7 +7717,6 @@ without a newline at its end.  When the line is not JSON, or a field is
 missing, @code{hit} is @code{nil} and @code{flag} is @samp{malformed}.
 @code{flag} is @samp{degraded-text} when the text of the line could not be
 read as UTF-8 and was read with other characters in their place, or when the
-first match has no @code{start} or one that is not a number, or when the
 first match has no @code{start} or one that is not a number, or when the
 offset of the match, counted in bytes, is not a whole number, is negative, is
 past the end of the line, or falls inside a character of several bytes: the
@@ -7745,9 +7754,9 @@ characters.
 Give the root of the project that holds @var{start}, a path: the nearest
 folder, from the folder of @var{start} upward, that holds a file that marks
 a project.  When @var{start} names a file, its folder is where the search
-begins; the file itself is not read.  Without @var{start}, the file of the
-buffer shown is the start, or the working folder when the buffer has no
-file.  Give @code{nil} when no folder above holds a marker, up to the root.
+begins; the file itself is not read.  Without @var{start}, and with @code{nil} for
+it, the file of the buffer shown is the start, or the working folder when
+the buffer has no file.  Give @code{nil} when no folder above holds a marker, up to the root.
 The markers are @file{.git}, @file{.hg}, @file{.svn}, @file{package.json},
 @file{tsconfig.json}, @file{go.mod}, @file{Cargo.toml},
 @file{pyproject.toml}, @file{pom.xml}, @file{build.gradle}, @file{Makefile},
@@ -7813,7 +7822,6 @@ of the file (as @code{project-files-walk} gives it), its number (from 1)
 and its text without the blanks at its ends, in the order of
 @code{project-files-walk}.  An empty @var{pattern} is in every line.  The files are those of @code{project-files-walk}, read as UTF-8; a
 file that cannot be read is passed over in silence.  The examples make a
-folder under the working folder: type them in one of no consequence.  The examples make a
 folder under the working folder: type them in one of no consequence.
 @example
 ;; in an empty folder:

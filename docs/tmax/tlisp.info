@@ -2679,21 +2679,26 @@ File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editi
      In ‘[[target|alias]]’ nothing is drawn for ‘[[target|’ and for
      ‘]]’, and ‘alias’ is drawn; the columns of the two parts that are
      not drawn are given as the first column of ‘alias’ when DIR is
-     negative and as the column after ‘]]’ otherwise.
+     negative and as the column after ‘]]’ otherwise.  In a link of
+     markdown, ‘[a](b.md)’, nothing is drawn for ‘](b.md)’: its columns
+     are given as the first column of ‘a’ when DIR is negative and as
+     the column after ‘)’ otherwise.
 
-     The wiki-link display is at work only when the major mode is
-     ‘markdown’, the minor mode ‘wiki-link-display’ is on and, when the
-     buffer has a file name, the extension of that name is ‘.md’,
-     ‘.markdown’ or ‘.mdx’.  Else the name gives COL back.  It gives COL
-     back also for a line that holds no such link, for a line number
-     past the last line, and for a column that has its own cell.
+     The second block puts the editor in the mode ‘markdown’ and, on its
+     last line, in ‘fundamental’ again.  The wiki-link display is at
+     work only when the major mode is ‘markdown’, the minor mode
+     ‘wiki-link-display’ is on and, when the buffer has a file name, the
+     extension of that name is ‘.md’, ‘.markdown’ or ‘.mdx’.  Else the
+     name gives COL back.  It gives COL back also for a line that holds
+     no such link, for a line number past the last line, and for a
+     column that has its own cell.
 
      The numbers are not rounded and COL is not checked against the
      length of the line: a fractional column is given back as it is when
      the scan is the identity.
           ;; the buffer holds these lines:
           ;; [[target|alias]] tail
-          ;; plain
+          ;; [a](b.md) tail
           (scan-visible-column 0 2 -1)   ; => 2
           (let ((line 0) (col 2) (dir -1)) (scan-visible-column line col dir))  ; => 2
           (scan-visible-column 0 2 1)     ; => 2
@@ -2710,8 +2715,10 @@ File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editi
           (scan-visible-column 0 14 -1)   ; => 13
           (scan-visible-column 0 14 1)    ; => 16
           (scan-visible-column 1 0 -1)    ; => 0
+          (scan-visible-column 1 2 1)     ; => 9
           (minor-mode-set "wiki-link-display" nil)
           (scan-visible-column 0 2 -1)    ; => 2
+          (major-mode-set "fundamental")
      A count of arguments other than three is the error
      ‘scan-visible-column requires exactly 3 arguments’; an argument
      that is not a number gives ‘scan-visible-column requires a number
@@ -4620,10 +4627,12 @@ line at a time; ‘comint-send’ writes to what the program reads.  The
 program is started with pipes, not with a terminal.  Some examples show
 a comint buffer with ‘buffer-switch’; the line ‘(buffer-switch "a.txt")’
 that ends them shows again the buffer they began with (in the editor of
-a reader, the buffer of their own file).  A program that needs a
-terminal of its own is started by ‘shell’ (see the section Shells).  The
-names of the comint buffers are read with ‘comint-list’, and whether a
-buffer is one is read with ‘comint-buffer-p’.
+a reader, the buffer of their own file).  The examples leave the buffers
+‘*sh*’ and ‘*cat*’ in the editor: type them in an editor where those
+buffers are of no consequence.  A program that needs a terminal of its
+own is started by ‘shell’ (see the section Shells).  The names of the
+comint buffers are read with ‘comint-list’, and whether a buffer is one
+is read with ‘comint-buffer-p’.
 
  -- Function: comint-buffer-p name
      Give ‘t’ when a comint program was started for the buffer NAME,
@@ -4670,12 +4679,13 @@ buffer is one is read with ‘comint-buffer-p’.
           (comint-process-status 1)                     ; => error "comint-process-status requires a string for argument at position 1"
 
  -- Function: comint-history-prev
-     Give the input before the last one that ‘comint-send’ wrote to the
-     comint buffer shown, as a string; give ‘nil’ when there is none.
-     Each call goes one input further back and stays at the first.  The
-     inputs are kept by comint buffer, trimmed of the blanks at their
-     ends; a buffer that is not a comint buffer has none.  The name
-     reads no argument, and it does not change the editor.
+     Give the last input that ‘comint-send’ gave to the comint buffer
+     shown, as a string, and with each call the input before it; give
+     ‘nil’ when there is none.  Each call goes one input further back
+     and stays at the first.  The inputs are kept by comint buffer,
+     trimmed of the blanks at their ends; a buffer that is not a comint
+     buffer has none.  The name reads no argument, and it does not
+     change the editor.
           (comint-history-prev)                         ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "one\n")
@@ -4711,9 +4721,10 @@ buffer is one is read with ‘comint-buffer-p’.
      name is misspelled give ‘nil’ in the same way, and nothing is
      written.  What is given is kept as an input of that buffer, trimmed
      of the blanks at its ends, whether or not it was written: it is
-     kept also for a program that has ended.  The inputs kept are read
-     with ‘comint-history-prev’ and ‘comint-history-next’.  What the
-     program writes back goes into its buffer when it writes it.
+     kept also for a program that has ended; for a buffer that never was
+     a comint buffer nothing is kept.  The inputs kept are read with
+     ‘comint-history-prev’ and ‘comint-history-next’.  What the program
+     writes back goes into its buffer when it writes it.
           (let ((name "*cat*") (data "hello\n")) (comint-send name data))  ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "hello\n")               ; => nil
@@ -4808,16 +4819,18 @@ which also puts what it writes into a buffer.
      not change its mode: the command ‘shell-start’ of the core does.
      ‘shell-kill’ ends the terminal by its number; on this head the
      program of the terminal outlives it when that program is an
-     interactive ‘zsh’ (see ‘shell-kill’; the defect is #498).  CWD is
-     not checked: a value that is not a string is not read.  A folder
-     that does not exist is an error whose text is the system's, raised
-     by Bun when it starts the program; the text names the program of
-     the variable ‘SHELL’.  On a machine whose ‘SHELL’ is ‘/bin/zsh’ it
-     is ‘ENOENT: no such file or directory, posix_spawn '/bin/zsh'’: it
-     is not written in the examples, for it is not the same on another
-     machine.
+     interactive ‘zsh’ (see ‘shell-kill’; the defect is #498).  The
+     examples start a terminal in the folder CWD and end it at once:
+     they do not show that folder, which a reader sees by typing ‘pwd’
+     in the terminal.  CWD is not checked: a value that is not a string
+     is not read.  A folder that does not exist is an error whose text
+     is the system's, raised by Bun when it starts the program; the text
+     names the program of the variable ‘SHELL’.  On a machine whose
+     ‘SHELL’ is ‘/bin/zsh’ it is ‘ENOENT: no such file or directory,
+     posix_spawn '/bin/zsh'’: it is not written in the examples, for it
+     is not the same on another machine.
           (shell-kill (shell))                          ; => nil
-          (shell-kill (let ((cwd ".")) (shell cwd)))    ; => nil
+          (shell-kill (let ((cwd "/")) (shell cwd)))     ; => nil
 
  -- Function: shell-list
      Give the list of the numbers of the terminals, as strings, in the
@@ -5141,27 +5154,27 @@ They do not resolve packages themselves; loading is handled by
      Load a module that the editor has loaded already again, from a file
      on the disk, and give a hashmap.  NAME is the name of the module;
      ‘nil’ stands for the module the file declares.  PATH is the file to
-     read.  Without PATH the file is the one the module was loaded from,
-     else the first that the loader of modules finds on the disk.  The
-     module must be in the registry of the editor: ‘require-module’
-     loads a module the first time, and a name that is not loaded is
-     refused.  When the file is read, its forms are evaluated into a
-     copy of the module, and the module is replaced only when every form
-     succeeded: a form that fails leaves the module as it was.  A
-     function of the module is the one of the new file.  A variable of
-     the module that is bound keeps its value when the new file writes
-     ‘defvar’ for it again: ‘defvar’ does not change a bound variable,
-     and ‘set!’ in the file does.  A name the new file no longer defines
-     stays bound.  The answer is a hashmap, read with ‘hashmap-get’.
-     When the module is loaded again it has ‘ok’ ‘t’, the ‘name’ of the
-     module and the ‘path’ that was read: the path given, or else the
-     file of the module, an absolute path.  From then on that file is
-     the one of the module.  Otherwise it has ‘ok’ ‘nil’, ‘name’, ‘path’
-     ‘nil’, the ‘error’ and a ‘diagnostic’: ‘nil’, or a hashmap with the
-     ‘code’, the ‘message’, the ‘file’ (‘nil’ when none is named) and
-     the ‘line’ and the ‘column’ (both from 1; ‘nil’ without a file) of
-     the form that failed.  A variable of the module is read with
-     ‘module-lookup’.
+     read; ‘nil’ stands for no path.  Without PATH the file is the one
+     the module was loaded from, else the first that the loader of
+     modules finds on the disk.  The module must be in the registry of
+     the editor: ‘require-module’ loads a module the first time, and a
+     name that is not loaded is refused.  When the file is read, its
+     forms are evaluated into a copy of the module, and the module is
+     replaced only when every form succeeded: a form that fails leaves
+     the module as it was.  A function of the module is the one of the
+     new file.  A variable of the module that is bound keeps its value
+     when the new file writes ‘defvar’ for it again: ‘defvar’ does not
+     change a bound variable, and ‘set!’ in the file does.  A name the
+     new file no longer defines stays bound.  The answer is a hashmap,
+     read with ‘hashmap-get’.  When the module is loaded again it has
+     ‘ok’ ‘t’, the ‘name’ of the module and the ‘path’ that was read:
+     the path given, or else the file of the module, an absolute path.
+     From then on that file is the one of the module.  Otherwise it has
+     ‘ok’ ‘nil’, ‘name’, ‘path’ ‘nil’, the ‘error’ and a ‘diagnostic’:
+     ‘nil’, or a hashmap with the ‘code’, the ‘message’, the ‘file’
+     (‘nil’ when none is named) and the ‘line’ and the ‘column’ (both
+     from 1; ‘nil’ without a file) of the form that failed.  A variable
+     of the module is read with ‘module-lookup’.
           ;; in an empty folder:
           (let ((name "p5/other") (path "p5/other.tlisp")) (module-reload name path))  ; => {"ok" nil "name" "p5/other" "path" nil "error" "Module 'p5/other' is not loaded: require-module loads a module the first time" "diagnostic" nil}
           (module-reload "no-such-module-469")  ; => {"ok" nil "name" "no-such-module-469" "path" nil "error" "Module 'no-such-module-469' is not loaded: require-module loads a module the first time" "diagnostic" nil}
@@ -5172,11 +5185,7 @@ They do not resolve packages themselves; loading is handled by
      A module of the reader's own, in the working folder: made, loaded
      the first time, then loaded again after its file changed.  The
      examples make the folder ‘p5’ in the working folder and load its
-     module: type them in a folder of no consequence.  The examples make
-     the folder ‘p5’ in the working folder and load its module: type
-     them in a folder of no consequence.  The examples make the folder
-     ‘p5’ in the working folder and load its module: type them in a
-     folder of no consequence.
+     module: type them in a folder of no consequence.
           ;; in an empty folder:
           (file-mkdir "p5")
           (write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n p5-more) (defvar p5-n 41))")
@@ -5511,7 +5520,6 @@ coloured as a file of that language is.
           (buffer-set-languages "lisp")   ; => error "buffer-set-languages argument 1 must be a list of (first last \"language\")"
           (buffer-set-languages (list "lisp"))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): three elements"
           (buffer-set-languages (list (list 0 "lisp")))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): three elements"
-          (buffer-set-languages (list (list 0 0 1)))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): a number, a number and a string"
           (buffer-set-languages (list (list 0 0 1)))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): a number, a number and a string"
           (buffer-set-languages (list (list 0 0 "no-such-language")))  ; => error "buffer-set-languages, range 1: \"no-such-language\" is not a language the editor knows. The languages are: typescript, tsx, javascript, jsx, python, tlisp, lisp, go, c, h, cpp, clojure, markdown"
           (buffer-set-languages (list (list 1 0 "lisp")))  ; => error "buffer-set-languages, range 1: the lines 1 to 0 are not lines of the buffer: the first line is after the last"
@@ -6492,10 +6500,6 @@ tells whether a string is a whole form.  ‘editor-eval-tlisp’ and the two
 names that scan the buffer give a hashmap, read with ‘hashmap-get’; a
 line and a column of the buffer are counted from 0.  The examples that
 evaluate a form change the buffer shown as that form says, and define a
-name: type them in a buffer of no consequence.  The examples that
-evaluate a form change the buffer shown as that form says, and define a
-name: type them in a buffer of no consequence.  The examples that
-evaluate a form change the buffer shown as that form says, and define a
 name: type them in a buffer of no consequence.
 
  -- Function: editor-eval-tlisp form &optional filename
@@ -6544,14 +6548,16 @@ name: type them in a buffer of no consequence.
      when nothing closes it on the line it is read to the end of the
      line, and ‘ok’ is ‘t’ all the same.  The scan stops at the line: a
      form that opens on an earlier line is not found.  The name reads no
-     argument: one given is not an error and changes nothing.  When a
-     form is found the hashmap has ‘ok’ ‘t’, the ‘start’ and the ‘end’
-     (the column after the closing parenthesis) of the form on its line,
-     and ‘sexp’, the text of the form.  A parenthesis written inside a
-     string literal counts as a parenthesis.  When the cursor is on a
-     parenthesis that closes nothing, that parenthesis opens the form
-     given.  Otherwise the hashmap has ‘ok’ ‘nil’ and the ‘error’
-     ‘no-sexp-before-point’.  The cursor is moved with ‘cursor-move’.
+     argument: one given is not an error and changes nothing.  With no
+     buffer shown the hashmap has ‘ok’ ‘nil’ and the ‘error’
+     ‘no-current-buffer’.  When a form is found the hashmap has ‘ok’
+     ‘t’, the ‘start’ and the ‘end’ (the column after the closing
+     parenthesis) of the form on its line, and ‘sexp’, the text of the
+     form.  A parenthesis written inside a string literal counts as a
+     parenthesis.  When the cursor is on a parenthesis that closes
+     nothing, that parenthesis opens the form given.  Otherwise the
+     hashmap has ‘ok’ ‘nil’ and the ‘error’ ‘no-sexp-before-point’.  The
+     cursor is moved with ‘cursor-move’.
           ;; the buffer holds these lines:
           ;; (+ 1 2) (* 3 4)
           ;;
@@ -6699,10 +6705,13 @@ The command that searches a project with ripgrep (‘grep’) is built on
 two names: one tells whether the program is installed, one reads an
 event that ripgrep writes.  The commands of a project (‘project-root’,
 ‘project-find-file’, ‘project-search-cmd’) are built on three names that
-find the root of a project, list its files and search them.  The event
-of ripgrep is made here with ‘json-encode’; the result of
-‘rg-event->hit’ is a hashmap, read with ‘hashmap-get’, and a path that
-depends on the machine is compared with ‘string-suffix-p’.
+find the root of a project, list its files and search them.
+‘project-find-file’ and ‘project-search-cmd’ pass ‘project-files-walk’
+and ‘project-search’ an ignores list that the two names refuse, so those
+two commands fail on this head.  The event of ripgrep is made here with
+‘json-encode’; the result of ‘rg-event->hit’ is a hashmap, read with
+‘hashmap-get’, and a path that depends on the machine is compared with
+‘string-suffix-p’.
 
  -- Function: exec-lookup name
      Give ‘t’ when a program of the name NAME, a string, is found in the
@@ -6727,7 +6736,6 @@ depends on the machine is compared with ‘string-suffix-p’.
      is ‘malformed’.  ‘flag’ is ‘degraded-text’ when the text of the
      line could not be read as UTF-8 and was read with other characters
      in their place, or when the first match has no ‘start’ or one that
-     is not a number, or when the first match has no ‘start’ or one that
      is not a number, or when the offset of the match, counted in bytes,
      is not a whole number, is negative, is past the end of the line, or
      falls inside a character of several bytes: the column is then 1.  A
@@ -6760,17 +6768,17 @@ depends on the machine is compared with ‘string-suffix-p’.
      Give the root of the project that holds START, a path: the nearest
      folder, from the folder of START upward, that holds a file that
      marks a project.  When START names a file, its folder is where the
-     search begins; the file itself is not read.  Without START, the
-     file of the buffer shown is the start, or the working folder when
-     the buffer has no file.  Give ‘nil’ when no folder above holds a
-     marker, up to the root.  The markers are ‘.git’, ‘.hg’, ‘.svn’,
-     ‘package.json’, ‘tsconfig.json’, ‘go.mod’, ‘Cargo.toml’,
-     ‘pyproject.toml’, ‘pom.xml’, ‘build.gradle’, ‘Makefile’,
-     ‘CMakeLists.txt’, ‘project.clj’, ‘mix.exs’, ‘composer.json’,
-     ‘Gemfile’, ‘Rakefile’, ‘setup.py’, ‘requirements.txt’ and
-     ‘.tmax.project’.  The answer is an absolute path, which depends on
-     the machine: it is compared here with ‘string-suffix-p’.  An
-     argument after START is not read.
+     search begins; the file itself is not read.  Without START, and
+     with ‘nil’ for it, the file of the buffer shown is the start, or
+     the working folder when the buffer has no file.  Give ‘nil’ when no
+     folder above holds a marker, up to the root.  The markers are
+     ‘.git’, ‘.hg’, ‘.svn’, ‘package.json’, ‘tsconfig.json’, ‘go.mod’,
+     ‘Cargo.toml’, ‘pyproject.toml’, ‘pom.xml’, ‘build.gradle’,
+     ‘Makefile’, ‘CMakeLists.txt’, ‘project.clj’, ‘mix.exs’,
+     ‘composer.json’, ‘Gemfile’, ‘Rakefile’, ‘setup.py’,
+     ‘requirements.txt’ and ‘.tmax.project’.  The answer is an absolute
+     path, which depends on the machine: it is compared here with
+     ‘string-suffix-p’.  An argument after START is not read.
           ;; in an empty folder:
           (let ((start "no-such-469/x.txt")) (project-detect-root start))  ; => nil
           (project-detect-root)                 ; => nil
@@ -6823,8 +6831,7 @@ depends on the machine is compared with ‘string-suffix-p’.
      files are those of ‘project-files-walk’, read as UTF-8; a file that
      cannot be read is passed over in silence.  The examples make a
      folder under the working folder: type them in one of no
-     consequence.  The examples make a folder under the working folder:
-     type them in one of no consequence.
+     consequence.
           ;; in an empty folder:
           (let ((root "no-such-469") (pattern "a")) (project-search root pattern))  ; => ()
           (file-mkdir "walk")
@@ -7741,7 +7748,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  551)
+                                                             (line  555)
 * signaling an error:                    Standard Library.   (line  642)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
@@ -7760,7 +7767,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  551)
+                                                             (line  555)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -7802,43 +7809,43 @@ Node: Standalone Runtime81715
 Node: Module System99200
 Node: Editor API --- Buffer100654
 Node: Editor API --- Cursor129949
-Node: Editor API --- Text Editing134931
-Node: Editor API --- Strings and Arrays144935
-Node: Editor API --- Search151431
-Node: Editor API --- Regular Expressions154409
-Node: Editor API --- Visual165822
-Node: Editor API --- Text Objects169520
-Node: Editor API --- Kill Ring170760
-Node: Editor API --- Undo/Redo171617
-Node: Editor API --- Modes186415
-Node: Editor API --- Files187604
-Node: Editor API --- JSON203940
-Node: Editor API --- Processes209037
-Node: Editor API --- Folds249413
-Node: Editor API --- Key Bindings256866
-Node: Editor API --- Modules257232
-Node: Editor API --- Hooks264247
-Node: Editor API --- Loading265037
-Node: Editor API --- Syntax265952
-Node: Editor API --- Major Modes283302
-Node: Editor API --- Minor Modes299482
-Node: Editor API --- Plugins305593
-Node: Editor API --- Windows306562
-Node: Editor API --- Registers307357
-Node: Editor API --- LSP308156
-Node: Editor API --- Navigation310150
-Node: Editor API --- Count Prefix312376
-Node: Editor API --- Dired312829
-Node: Editor API --- Replace313548
-Node: Editor API --- Indent314368
-Node: Editor API --- Miscellaneous314993
-Node: Editor API --- AST363520
-Node: Editor API --- Clipboard366392
-Node: Editor API --- Terminal & Viewport367129
-Node: Editor API --- Browse URL368014
-Node: Editor API --- Confirmations372362
-Node: Testing Framework389630
-Node: Index391009
+Node: Editor API --- Text Editing135361
+Node: Editor API --- Strings and Arrays145365
+Node: Editor API --- Search151861
+Node: Editor API --- Regular Expressions154839
+Node: Editor API --- Visual166252
+Node: Editor API --- Text Objects169950
+Node: Editor API --- Kill Ring171190
+Node: Editor API --- Undo/Redo172047
+Node: Editor API --- Modes186845
+Node: Editor API --- Files188034
+Node: Editor API --- JSON204370
+Node: Editor API --- Processes209467
+Node: Editor API --- Folds250246
+Node: Editor API --- Key Bindings257699
+Node: Editor API --- Modules258065
+Node: Editor API --- Hooks264844
+Node: Editor API --- Loading265634
+Node: Editor API --- Syntax266549
+Node: Editor API --- Major Modes283735
+Node: Editor API --- Minor Modes299915
+Node: Editor API --- Plugins306026
+Node: Editor API --- Windows306995
+Node: Editor API --- Registers307790
+Node: Editor API --- LSP308589
+Node: Editor API --- Navigation310583
+Node: Editor API --- Count Prefix312809
+Node: Editor API --- Dired313262
+Node: Editor API --- Replace313981
+Node: Editor API --- Indent314801
+Node: Editor API --- Miscellaneous315426
+Node: Editor API --- AST363836
+Node: Editor API --- Clipboard366708
+Node: Editor API --- Terminal & Viewport367445
+Node: Editor API --- Browse URL368330
+Node: Editor API --- Confirmations372678
+Node: Testing Framework389946
+Node: Index391325
 
 End Tag Table
 
