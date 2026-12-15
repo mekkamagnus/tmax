@@ -428,7 +428,9 @@ was changed first, in a commit of its own (`1d361884`: the note of the lead of 0
 (`80704665`: on the manual of `main`, 5 of 22 rows fail), then the text with its `.info` (`e8059b05`). The points under Open 13 and 14 were
 put to the user before round 1 and decided by them (each its first option). Three rounds gave 7, 8 and 8
 (rounds 1 to 3 by glm-5.4[1m]): the cap of the lighter loop. The user chose then, in the dialog of the tab (2026-12-15, about
-14:20), "One round more": a fourth round, an exception for this piece alone, on the fix of round 3 that stands on the head. The rounds of the piece are written in the record file beside this spec
+14:20), "One round more": a fourth round, an exception for this piece alone, on the fix of round 3 that stands on the head. The fourth round gave 8 of 10 (four LOW findings; three held and are fixed). The user chose then, in the
+same dialog (about 14:40), "One round more" again: a fifth round, a second exception for this piece alone, on the fix of round 4
+that stands on the head; if it does not give 9, the piece stops and the tab does not ask again. The rounds of the piece are written in the record file beside this spec
 (`RECORD-469-tlisp-reference-complete.md`). The issue stays open: 48 names of list A remain, in piece 5.
 
 ### What it is
