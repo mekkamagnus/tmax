@@ -592,3 +592,31 @@ The criteria marked `(record)` in the spec (M-32, M-33, M-34) are judged from th
 - **On the rebased head `d2aa3c0f`** (`docs-469-p3` on `main` `b505175b`, 15 commits; the manual, its `.info` and `test/unit/tlisp-reference-469.test.ts` are the same bytes as on `2708a7cb`, so the mutations were not run again): the files that read a manual, 14 of 14 (`GRADE/469/tests-62.log`); the four typechecks, 0 errors (`GRADE/469/typecheck-*-62.log`); `tlisp.info` byte for byte the build of its source (`GRADE/469/info-build-62.log`); the full unit suite, once behind the gate, 8310 pass, 1 todo, 17 fail, 8328 tests across 444 files (`GRADE/469/full-unit-62.log`): the sixteen of `33250e7e` by name, and one more, a row of #399 that drives a real terminal (K6), whose file passes alone 40 of 40 (`GRADE/469/piece-3/alone-399.log`): it failed under the load of the suite; the row of #374 that takes the date in UTC passes at this hour; the sweep, once behind the gate, 62 passed, 2 failed, the two known (`GRADE/469/sweep-62.log`). These lines were not read again by a reader: the one read was on `2708a7cb`.
 - **Landing:** `docs-469-p3` pushed to `main` without force, from the head that holds this line; grade 9 at round 4. The comment on the issue is written from this record: its text is `GRADE/469/piece-3/closing-comment-piece-3.md` (not committed), its link is in the pane of the tab.
 
+## Piece 5 — the build, before round 1
+
+Piece 4 was built on `docs-469-p4` and stopped at 8 of 10 after five rounds; its section and its rounds are on that branch. Piece 5 was
+begun on 2026-12-15 at about 18:00 on `docs-469-p5`, made from `main` `9a2ec15e`.
+
+- **The commits, in order:** `a42de2c9` the Makefile `--no-split` (the patch `1d361884` of piece 4 brought over unchanged: the reference
+  on `main` builds past the split size, and the committed `tlisp.info` of `main` was built into a file named `built.info` by `932552fa`,
+  #490); `6c9363d0` the red rows (on the manual of `main`, 7 of the 8 new rows fail: `GRADE/469/piece-5/red-3.log`); `69e44714` the old
+  entries `=`, `<` and `>` and the item Booleans of Data Types; `befca4fb` the text of the 48 entries with its `.info`, the rows and the two
+  setups; `aee428eb` the section of the spec; then this section of the record.
+- **The recount on `main` `9a2ec15e`:** the editor API has 469 names and 98 have no entry; piece 5 takes 48 and the 50 that stay are
+  exactly the names of piece 4 (`GRADE/469/population-5.log`; the digest of the sorted names `1e266bf2…ffb9e`). The census:
+  `GRADE/469/census.md`, 94 calls of the 48 names in the core and 208 in the tests.
+- **The text was written by four forks**, one by group of families, under `GRADE/469/piece-5/RULES.md`, each beside its probes; the last
+  probe of each family reads its block and runs every line in a fresh editor. The tab read every block: one sentence of a block was false
+  (it said that `buffer-face-clear` empties the buffer) and four named a reader in words the row does not read; both were corrected
+  before the splice. One probe of a fork opened `https://EXAMPLE.COM` in the browser of the machine, through `ts-open-external`: a
+  guard that read the scheme in lower-case letters only. The committed examples of that name are three refusals, which start nothing.
+- **Two changes in the two generic rows**, written as the first option of points 17 and 18 under Open: a private HOME for `cache-save`
+  and `cache-load` (the lines piece 4 wrote), and the row of the line for a name whose value is not fixed and whose line has words
+  (`shell`). The tab posted `MANUALS: WAITING FOR THE LEAD` at 02:10 on 2026-12-16; the lead answered at 01:55 by its clock: go on,
+  push the two commits, round 1 by the lighter loop. The user has not been asked: the two points stay under Open.
+- **The word of the lead (2026-12-16 01:55), quoted:** "Go on: round 1 of piece 5 now, by the lighter loop (bar 9, at most three rounds,
+  no coach after round 1, the verifier and any coach on glm-5.4[1m]); push the two local commits under the branch name first, as the
+  handoff says."
+- **Notes for the chain of the end:** the reference file needs 327 seconds whole and times out under the cap of `GRADE/469/per-file.ts`
+  (the cap is to be raised); one pass of the rows leaves idle shells (`zsh` ignores the `SIGTERM` of `shell-kill`: point 16 of Open)
+  until the test process ends; no `zsh` was left after the runs of the tab.
