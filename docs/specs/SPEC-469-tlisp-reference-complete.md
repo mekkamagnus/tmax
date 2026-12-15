@@ -289,7 +289,7 @@ round, and are judged once, at the end, from the record file.
 **State (2026-12-16):** BUILT in the working tree on the branch `docs-469-p5`, made from `main` `9a2ec15e`; NOT graded. The Makefile of the manuals
 was changed first, in a commit of its own (`a42de2c9`: the patch `1d361884` of piece 4 brought over unchanged, because piece 4 is not landed). The red
 rows were committed next (`6c9363d0`: on the manual of `main`, 7 of the 8 new rows fail), then the three old entries `=`, `<` and `>` and the item
-Booleans of Data Types (`69e44714`), then the two setups of the rows and the text with its `.info`. Piece 4 is BUILT on `docs-469-p4` and NOT landed: it
+Booleans of Data Types (`69e44714`), then the text with its `.info`, its rows and a private HOME for the whole file (the decision of the user on point 18 came before round 2). Piece 4 is BUILT on `docs-469-p4` and NOT landed: it
 stopped at 8 of 10. On `main` `9a2ec15e` the editor API has 469 names and 98 have no entry: the 50 of piece 4 and the 48 of piece 5
 (`GRADE/469/population-5.log`).
 
@@ -335,15 +335,15 @@ block and runs every line in a fresh editor (`ALL LINES GIVE WHAT THEY SAY`). Th
 - The reference has 624 entries: the 576 of `main` and the 48 of the piece. Ten sections are new; the manual has 51 nodes.
 - **The three old entries `=`, `<` and `>` and the item Booleans of Data Types** are corrected (point 5 of Open, DECIDED): they wrote `#t` and `#f`,
   which the reader does not read, and said of `=` that it is "numeric equality".
-- **Two setups of the rows** (`rowsOfAPiece`), each a change in the two generic rows, written as the first option of its point under Open (17 and 18)
-  and NOT pushed until the lead has answered:
-  - a private HOME for the two names of the cache (`inAPrivateHome`: the lines piece 4 wrote on `docs-469-p4` for its point 14, which stands on that branch with its DECIDED line: the points 13 and 14
-  of Open are piece 4's and are not on this branch until it lands); `cache-save` writes
-    `~/.config/tmax/backlink-cache.json` and replaces the file that is there;
-  - the row of the line for a name whose value is not the same from one editor to the next AND whose line has words (`shell`, whose answer is the
-    name of a terminal): its one form and its boundaries are looked for inside the checked lines, which hold the call and give a fixed answer
-    (`(shell-kill (shell))`), and each of those lines runs whole, alone, and gives what it says. For such a name the row makes no call apart and none
-    with one argument more.
+- **A private HOME for the whole file** (point 18 of Open, DECIDED by the user on 2026-12-16: "Whole file private (Recommended)"): the reference
+  test file runs from its first row to its last under a private HOME, an empty folder that stands for the HOME of the user and is removed after.
+  `cache-save` writes `~/.config/tmax/backlink-cache.json` and replaces the file that is there, and the wrapper of the unit suite makes no private
+  HOME of its own: without it a run of the test would empty the cache of whoever runs it. No list of names is needed, and an example does not have
+  to name a file to be covered (the list of a piece and the fence on the forms of the examples, ported from piece 4, were taken out again).
+- **One change in the two generic rows remains under Open** (point 17, NOT decided, written as its first option): the row of the line for a name
+  whose value is not the same from one editor to the next AND whose line has words (`shell`, whose answer is the name of a terminal): its one form
+  and its boundaries are looked for inside the checked lines, which hold the call and give a fixed answer (`(shell-kill (shell))`), and each of
+  those lines runs whole, alone, and gives what it says. For such a name the row makes no call apart and none with one argument more.
 - **Three rows close the lists** (the last piece; the decisions of the user of 2026-12-14 on points 5 and 6 of Open):
   - every name of the editor API has its entry, save `NOT_LANDED`: the 50 names of piece 4. They alone may miss an entry, and each of them still misses
     one, so the list is EMPTIED where the second of the two pieces is rebased on the first (then each half of the row fails until it is);
@@ -399,7 +399,7 @@ after the row of the Makefile.
 | M-51 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. A successful checked call stands at each boundary of the line, and gives in a fresh editor what it says. For a name whose value is not fixed and whose line has words, its one form and its boundaries stand inside checked lines that give a fixed answer, and each of those lines gives in a fresh editor what it says. The roles of the arguments are read against the code by the grader. | row 23; the grader reads the code |
 | M-52 | Each entry says what the name gives, for every kind of argument it accepts. | row 24 (the value of each example); the grader reads the code |
 | M-53 | Each entry says its errors, when it has some, by their message: those of its own checks, those of a function it calls, and those of the engine or the system, named as such; and it says when an argument is not read or not checked. A name that cannot fail says nothing of errors. | row 24; the grader reads the code |
-| M-54 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry or its introduction names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples: the lines of a buffer; an empty folder; a private HOME for the two names of the cache. | row 24 |
+| M-54 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry or its introduction names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples: the lines of a buffer; an empty folder.  The whole file runs under a private HOME (point 18, DECIDED). | row 24; `GRADE/469/piece-5/home-fence-<n>.log` |
 | M-55 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 25 |
 | M-56 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 24 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/piece-5/`. | the grader reads the code beside each entry |
 | M-57 | `tlisp.info` is the build of `tlisp.texinfo` by the recipe of `docs/tmax/Makefile` (`makeinfo --no-split`), committed in the same commit as its source; the build makes one file. `(record)` | row 26; the chain of the end compares the committed file with a build, and counts the files the build makes (`GRADE/469/piece-5/info-build.sh`) |
@@ -590,7 +590,7 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
-## Open — the fourteen points decided by the user on 2026-12-14 and 2026-12-15, and the five of piece 5 that wait for a decision (no point here is a finding)
+## Open — the seventeen points decided by the user (2026-12-14, 2026-12-15 and 2026-12-16), and the two of piece 5 that were not put to them (no point here is a finding)
 
 The eleven points were proposals until the user decided them, on 2026-12-14 at about 03:45, in the
 dialog of the questions (`/ask-user-question`; recorded in the same words under the words of the user
@@ -705,7 +705,9 @@ text as it was written (M-35 holds).
    which the module `editor/trt/assertions` exports. (A, written) The row pins the six by name (`NAMES_NOTHING_DEFINES`): they alone may stand, the
    chapter is left as it is, and its correction is a new issue (the names of the modules of the core are the row 5, #472). (B) Piece 5 rewrites the
    chapter to the names of trt. (C) The six entries are removed in piece 5.
-   NOT DECIDED: written as its first option; posted before round 1.
+   DECIDED 2026-12-16 (about 02:48, in the dialog `/ask-user-question` of the lead; the label the user chose, quoted): "Leave for later
+   (Recommended)" = option A.  Piece 5 keeps the six entries as they are, with their names pinned by the test; the chapter is rewritten in its
+   own piece of work, issue #501.  The introduction of the chapter says now which of its entries nothing defines.
 
 16. **A terminal that cannot be ended** (piece 5). The examples of the six names of the shells each start a terminal with `(shell)`. `shell-kill`
    sends `SIGTERM`, and an interactive `zsh` (the `$SHELL` of this machine) ignores it: `shell-alive-p` gives `nil` while the `zsh` lives, and it ends
@@ -714,7 +716,9 @@ text as it was written (M-35 holds).
    written) Each entry ends its terminal with `shell-kill`, whose call succeeds, and the entry of `shell-kill` and that of `shell` say that on this
    head the `zsh` is not ended. (B) No typed example that starts a terminal for the six names: the refusals and the names that answer without a
    terminal alone, and the prose says the rest. Under B the row of the line needs an exemption for `shell`.
-   NOT DECIDED: written as its first option; posted before round 1.
+   DECIDED 2026-12-16 (about 02:48, the same dialog; the label the user chose, quoted): "Keep and say so (Recommended)" = option A.  The
+   examples stay and the entries say that the shell is not ended on this head; the defect is issue #498 (the dispose of an editor leaves
+   terminals running too), named in the entries of `shell` and `shell-kill`.
 
 17. **A name whose value is not fixed and whose line has words** (piece 5: `shell`). `shell` gives the name of the terminal it starts, `term-` and
    eight letters or digits, never the same; its line is `shell &optional cwd`. The row of the line asks for a checked line that IS the one form
@@ -723,7 +727,7 @@ text as it was written (M-35 holds).
    the call and give a fixed answer (`(shell-kill (shell))`, `(shell-kill (let ((cwd ".")) (shell cwd)))`); each of those lines runs whole, alone,
    and gives what it says; for such a name the row makes no call apart and none with one argument more. This is a change in the two generic rows.
    (B) `shell` is declared in a list of names the row of the line does not read at all; the grader reads its line and its form.
-   NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead (`MANUALS: WAITING FOR THE LEAD`).
+   NOT PUT TO THE USER (word 19 of MANUALS-ORDER.md): it stands as its first option, and it is not a decision.
 
 18. **A private HOME for the names of the cache, and what the fence does not see** (piece 5). `cache-save` writes
    `~/.config/tmax/backlink-cache.json` and replaces the file that is there; `cache-load` reads it. A line without words must have a successful
@@ -732,13 +736,14 @@ text as it was written (M-35 holds).
    (`inAPrivateHome`), with the lines piece 4 wrote. The fence of point 14 refuses an entry whose FORMS name a file under the HOME; `cache-save`
    names none, so the fence does not see it: only its declaration in the list protects against it. (B) The whole file of the test runs under a
    private HOME (one door for every piece), and the list of a piece is not needed.
-   NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead.
+   DECIDED 2026-12-16 (brought by the lead at 02:46; the label the user chose, quoted): "Whole file private (Recommended)" = option B.  The
+   per-name list and its fence were taken out; the file runs under a private HOME whole.
 
 19. **A flash that outlives the editor of the row** (piece 5: `flash-region`). The row requires a successful checked line with its four required
    words, and that line draws the flash of 300 ms; the editor of the row is disposed before it ends (no error follows: `probe-flash-2.log`). (A,
    written) That line stands last in the block, with flashes of 60 ms before it. (B) Declare the default flash in the rows, which changes the two
    generic rows.
-   NOT DECIDED: written as its first option; posted before round 1.
+   NOT PUT TO THE USER (word 19 of MANUALS-ORDER.md): it stands as its first option, and it is not a decision.
 
 ## Out of this issue
 
@@ -799,16 +804,16 @@ head):
   no longer in the table of the editor; `buffer-kill`, `buffer-bury` and `buffer-rename` give an error there
   (`GRADE/469/piece-3/probe-round-p3-3.log`, section 3).
 
-Found while the text of piece 5 was measured (`GRADE/469/piece-5/`; the entries say what the code does on this head):
+Found while the text of piece 5 was measured (`GRADE/469/piece-5/`; the entries say what the code does on this head).  The lead filed four issues by the word of the user (word 19 of `MANUALS-ORDER.md`): #498, #499, #500 and #501 (the chapter Testing Framework: point 15 of Open):
 
-- `run-node` and `run-python` of the core cannot work: they call `comint-run` with three arguments (`src/tlisp/core/commands/comint.tlisp:12`,
+- #500: `run-node` and `run-python` of the core cannot work: they call `comint-run` with three arguments (`src/tlisp/core/commands/comint.tlisp:12`,
   `:19`), and the name reads exactly two.
-- `shell-kill` ends the terminal and not its program: it sends `SIGTERM`, which an interactive `zsh` ignores (`src/core/pty.ts:102-108`).
+- #498: `shell-kill` ends the terminal and not its program: it sends `SIGTERM`, which an interactive `zsh` ignores (`src/core/pty.ts:102-108`).
   `dispose()` of an editor leaves its terminals running; `TerminalManager.destroyAll` (`src/core/terminal-manager.ts:172`) is called by
   nothing under `src`.
 - `project-files-walk` and `project-search` refuse a second and a third argument, and the core passes them an ignores list
   (`src/tlisp/core/commands/project.tlisp:41`, `:68`): `project-find-file` and `project-search-cmd` fail at that call.
-- `read-string` asks nothing: it writes the prompt to the status line and gives the empty string. Six commands of the core call it (the search
+- #499: `read-string` asks nothing: it writes the prompt to the status line and gives the empty string. Six commands of the core call it (the search
   of a project, the links and the names of markdown) and get the empty string.
 - The four names of the cache have no caller under `src`. `buffer-sexp-before-point` and `last-command` accept any number of arguments;
   `cache-get` and `cache-set` accept one more.

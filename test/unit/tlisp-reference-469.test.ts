@@ -186,17 +186,17 @@
  * - The names that exist: each entry is the entry of a name that the editor API has, the standalone names, the table of the
  *   special forms has, or an editor binds (asked of the editor as its `fboundp` asks, for a function or a macro, with the testing
  *   daemon loads it).  `NAMES_NOTHING_DEFINES` are the entries older than this issue whose name nothing defines; they alone may stand.
- * - A private HOME (`inAPrivateHome`: the lines piece 4 wrote on its branch under the decision of the user of 2026-12-15 on ITS point
- *   14; for the two names of piece 5 it is the FIRST OPTION of point 18, which is not decided): the
- *   examples of `cache-save` and `cache-load` of piece 5 write `~/.config/tmax/backlink-cache.json`; the row gives each editor
- *   it makes for one of them a private HOME, an empty folder, and puts the HOME back after.  A fence: the row refuses to run an
- *   entry whose FORMS name a file under the HOME when the piece does not declare the name.  The fence does not see a name that
-   writes there without naming a file: the list of the piece declares it.
+ * - A private HOME for the WHOLE FILE (the decision of the user of 2026-12-16 on point 18 of Open, SPEC-469: "Whole file private"):
+ *   an empty folder stands for the HOME of the user from the first row to the last, so that no example of any piece writes under the
+ *   HOME of whoever runs the test.  `cache-save` replaces `~/.config/tmax/backlink-cache.json`, and the wrapper of the unit suite makes
+ *   no private HOME of its own.  No list of names is needed, and an example does not have to name a file to be covered.  And an editor the
+ *   rows make has a HOME of ITS OWN under it, an empty folder: a fresh editor is fresh only so (the example of `cache-save` leaves a file
+ *   of the cache under the HOME, which the editor of `cache-load` must not find).
  * - The two booleans: the reader has no word `#t` or `#f` and the printer writes `t` and `nil`.  No example writes them; `=`, `<`
  *   and `>` give what their examples say, and each gives `t` in one and `nil` in another; the chapter Data Types names `t` and
  *   `nil` and writes neither `#t` nor `#f`.
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -436,10 +436,29 @@ type Outcome = { isLeft: boolean; text: string };
 /** A fresh interpreter of the standalone profile, as the rows read it. */
 const standalone = (): Interpreter => createStandaloneInterpreter({ allowShell: false }) as unknown as Interpreter;
 
+/**
+ * The ONE door through which the rows make an editor: under a HOME of its own, an empty folder under the private HOME of the file.  A fresh editor is
+ * fresh only so: the example of `cache-save` leaves a file of the cache under the HOME, and an editor made after would find it (`cache-load`
+ * would give "loaded" where its entry says "no-cache").  `dispose` puts the HOME of the file back and removes the folder.  The HOME is read
+ * when an editor is made, so it is set before.
+ */
+async function editorUnderAFreshHome(content: string): Promise<{ interpreter: Interpreter; dispose(): Promise<void> }> {
+  const home = process.env.HOME;
+  const own = mkdtempSync(join(PRIVATE_HOME, "home-"));
+  process.env.HOME = own;
+  let fixture: Awaited<ReturnType<typeof createEditorFixture>>;
+  try {
+    fixture = await createEditorFixture({ initialContent: content, bufferName: "a.txt" });
+  } catch (error) {
+    process.env.HOME = home;
+    throw error;
+  }
+  return { interpreter: fixture.editor.getInterpreter() as unknown as Interpreter, dispose: async () => { try { await fixture.dispose(); } finally { process.env.HOME = home; rmSync(own, { recursive: true, force: true }); } } };
+}
+
 /** A fresh editor with its core loaded, as the editor binds the names; `dispose` is called by the row. */
 async function freshEditor(): Promise<{ interpreter: Interpreter; dispose(): Promise<void> }> {
-  const fixture = await createEditorFixture({ initialContent: "one\n", bufferName: "a.txt" });
-  return { interpreter: fixture.editor.getInterpreter() as unknown as Interpreter, dispose: async () => { await fixture.dispose(); } };
+  return editorUnderAFreshHome("one\n");
 }
 
 /** Evaluate a form where it runs: under the evaluator that awaits when it holds an `async-let` that is evaluated, else as the REPL runs it. */
@@ -696,8 +715,6 @@ interface Piece {
   withAServer: string[];
   /** The names whose examples start the timer of the editor: the row stops it when the entry is done. */
   withTheTimer: string[];
-  /** The names whose examples write under the HOME: the row gives each editor it makes for the name a private HOME, an empty folder, and puts the HOME back after. */
-  inAPrivateHome: string[];
   /** The names whose entry documents a second form of call by keywords, apart from the words of its line: the name, then the keywords of that form. */
   secondForm: Record<string, string[]>;
   /** The names that start work the editor goes on with, known by the number a successful start returns. */
@@ -722,7 +739,6 @@ const PIECE_2_PIECE: Piece = {
   withABuffer: ["find-heading-ranges", "fold-toggle", "fold-open", "fold-close", "fold-close-all", "fold-open-all", "fold-by-level", "fold-is-collapsed", "fold-get-ranges"],
   withAServer: ["http-request", "http-cancel"],
   withTheTimer: ["editor-transient-timer-start"],
-  inAPrivateHome: [],
   secondForm: { "log-program-run": ["category", "level", "text", "exit", "duration", "tail", "pid", "frame"] },
   starts: ["make-process", "http-request"],
   controls: ["signal", "process-close-stdin", "http-cancel"],
@@ -755,7 +771,6 @@ const PIECE_3_PIECE: Piece = {
   withABuffer: ["buffer-get-line", "buffer-fixed-lines", "buffer-append", "buffer-append-to", "buffer-set-fixed-lines", "undo-begin", "undo-commit", "undo-visit-end", "undo-history-forget"],
   withAServer: [],
   withTheTimer: [],
-  inAPrivateHome: [],
   secondForm: {},
   starts: [],
   controls: [],
@@ -792,7 +807,6 @@ const PIECE_5_PIECE: Piece = {
     "buffer-faces", "buffer-set-face", "buffer-face-clear", "buffer-languages", "buffer-set-languages"],
   withAServer: [],
   withTheTimer: [],
-  inAPrivateHome: ["cache-save", "cache-load"],
   secondForm: {},
   starts: [],
   controls: [],
@@ -851,18 +865,11 @@ const REQUEST_MARKER = /^;; a request of the source "([^"]*)" waits, scope "([^"
 const TOKEN_MARKER = /^;; a token of the source "([^"]*)", scope "([^"]*)", is bound to ([a-z][a-zA-Z0-9-]*):$/;
 /** The comment of the examples that says they are typed in an empty folder. */
 const EMPTY_FOLDER_MARKER = ";; in an empty folder:";
-/** The names of every piece whose examples write under the HOME: each editor the rows make for one of them has a private HOME. */
-const PRIVATE_HOME = new Set([...PIECE_2_PIECE.inAPrivateHome, ...PIECE_3_PIECE.inAPrivateHome, ...PIECE_5_PIECE.inAPrivateHome]);
-/** A form of the examples that names a file under the HOME, by a tilde or by the folder of the configuration of tmax.  A name that writes there WITHOUT naming a file (`cache-save`, `cache-load`) is not seen by this: the list of its piece declares it. */
-const UNDER_THE_HOME = /("~\/|\/\.config\/tmax\/)/;
-/** A private HOME for the editors the rows make for NAME, when its examples write under the HOME: an empty folder stands for the HOME of the user until `restore` is called.  Null when NAME is not one of them. */
-function privateHome(name: string): { restore(): void } | null {
-  if (!PRIVATE_HOME.has(name)) return null;
-  const folder = mkdtempSync(join(tmpdir(), "tlisp-reference-469-home-"));
-  const home = process.env.HOME;
-  process.env.HOME = folder;
-  return { restore: () => { process.env.HOME = home; rmSync(folder, { recursive: true, force: true }); } };
-}
+/** A private HOME for the WHOLE FILE (the decision of the user of 2026-12-16 on point 18 of Open, SPEC-469): an empty folder stands for the HOME of the user from the first row to the last, and is removed after.  The wrapper of the unit suite makes no private HOME: an example that writes under the HOME would write under that of whoever runs the test. */
+const PRIVATE_HOME = mkdtempSync(join(tmpdir(), "tlisp-reference-469-home-"));
+const HOME_OF_THE_PROCESS = process.env.HOME;
+beforeAll(() => { process.env.HOME = PRIVATE_HOME; });
+afterAll(() => { process.env.HOME = HOME_OF_THE_PROCESS; rmSync(PRIVATE_HOME, { recursive: true, force: true }); });
 /** A name as the line of an entry writes it. */
 const NAME = /^[a-z][a-zA-Z0-9-]*$/;
 /** One value: the literal 1. */
@@ -986,8 +993,6 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
   // the service of the confirmations is one for the process: each probe of one of its names starts from its start
   const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
   if (ofTheService) resetTheService();
-  // an editor made for a name whose examples write under the HOME has a private HOME
-  const privateHOME = privateHome(name);
   try {
     const editor = await freshEditorWith(content);
     try {
@@ -998,7 +1003,6 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
       if (ofTheService) resetTheService();
     }
   } finally {
-    privateHOME?.restore();
     if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
   }
 }
@@ -1238,8 +1242,7 @@ async function until(deadline: number, condition: () => boolean | Promise<boolea
 
 /** A fresh editor with its core loaded, whose buffer holds CONTENT; `dispose` is called by the row. */
 async function freshEditorWith(content: string): Promise<{ interpreter: Interpreter; dispose(): Promise<void> }> {
-  const fixture = await createEditorFixture({ initialContent: content, bufferName: "a.txt" });
-  return { interpreter: fixture.editor.getInterpreter() as unknown as Interpreter, dispose: async () => { await fixture.dispose(); } };
+  return editorUnderAFreshHome(content);
 }
 
 /** The value a form gives in an editor under the evaluator of a key binding; undefined when it is an error. */
@@ -1303,7 +1306,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
     expect(piece.names.filter((name) => PIECE_1.includes(name)), "a name of the piece that is in piece 1").toEqual([]);
     // the identity of the piece, not only its size: another name of the editor API in the place of one of its names fails
     expect({ names: piece.names.length, digest: createHash("sha256").update([...piece.names].sort().join("\n")).digest("hex") }, "the names of the piece against those of main " + piece.main).toEqual({ names: piece.names.length, digest: piece.onMain });
-    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.inAPrivateHome, ...piece.starts, ...piece.controls, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
+    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.starts, ...piece.controls, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
     expect(piece.starts.filter((name) => piece.controls.includes(name)), "a name that starts work and controls it").toEqual([]);
     expect(piece.withTheTimer.filter((name) => [...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.starts, ...piece.controls].includes(name)), "a name of the timer and of a setup or a wait").toEqual([]);
     const wrong = piece.names.filter((name) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== "Function");
@@ -1434,9 +1437,6 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
       const texts = entry.exampleLines.map((raw) => texinfo(raw).trim());
       if (piece.inAnEmptyFolder.includes(name) && !texts.includes(EMPTY_FOLDER_MARKER)) failures.push(`${name}: no comment of its examples is "${EMPTY_FOLDER_MARKER}"`);
       if (piece.withABuffer.includes(name) && texts.find((text) => text.startsWith(";;")) !== BUFFER_MARKER) failures.push(`${name}: the first comment of its examples is not "${BUFFER_MARKER}"`);
-      // an example that names a file under the HOME never writes under the HOME of whoever runs the test
-      const underTheHome = entry.exampleLines.some((raw) => { const parsed = parseExampleLine(raw); return parsed !== null && !("malformed" in parsed) && UNDER_THE_HOME.test(parsed.form); });
-      if (underTheHome && !piece.inAPrivateHome.includes(name)) { failures.push(`${name}: a form of its examples names a file under the HOME, and the row gives its editor no private HOME`); continue; }
       const occurrences = entry.block.split(PORT_TEXT).length - 1;
       if (piece.withAServer.includes(name)) {
         // the port of the example is a placeholder, and it is counted in the address a request is given: a string in the place of the address, or the value bound to its name there.  A comment, the prose or another argument counts for nothing.
@@ -1468,7 +1468,6 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
       const folder = piece.inAnEmptyFolder.includes(name) ? mkdtempSync(join(tmpdir(), "tlisp-reference-469-")) : null;
       let server: ReturnType<typeof Bun.serve> | null = null;
       let editor: { interpreter: Interpreter; dispose(): Promise<void> } | null = null;
-      let privateHOME: { restore(): void } | null = null;
       // the service of the confirmations is one for the process: the entry starts from its start, and what it leaves goes after it
       const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
       try {
@@ -1478,7 +1477,6 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
         if (ofTheService) resetTheService();
         const content = piece.withABuffer.includes(name) ? bufferOf(entry) ?? "" : "one\n";
         if (piece.withABuffer.includes(name) && content === "") failures.push(`${name}: the first comment of its examples does not name the lines of the buffer ("${BUFFER_MARKER}")`);
-        privateHOME = privateHome(name);
         editor = await freshEditorWith(content);
         const interpreter = editor.interpreter;
         // the line of the examples that runs, for all that is recorded under it
@@ -1680,7 +1678,6 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
           await editor.dispose();
           if (ofTheService) resetTheService();
         }
-        privateHOME?.restore();
         server?.stop(true);
         if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
       }

@@ -4750,7 +4750,9 @@ and whether a buffer is one is read with ‘comint-buffer-p’.
      ARGS that is not a string is passed as the empty string.  A program
      that is not found is the error of Bun, which starts the program:
      the text is Bun's, and the buffer is made before the start is
-     tried, so it stays.
+     tried, so it stays.  The commands ‘run-node’ and ‘run-python’ of
+     the core pass this name three arguments, and fail on this head
+     (#500).
           (let ((command "sh") (args (list "-c" "echo hi"))) (comint-run command args))  ; => "*sh*"
           (comint-list)                                 ; => ("*sh*")
           (comint-buffer-p "*sh*")                      ; => t
@@ -4784,13 +4786,14 @@ which also puts what it writes into a buffer.
      not change its mode: the command ‘shell-start’ of the core does.
      ‘shell-kill’ ends the terminal by its number; on this head the
      program of the terminal outlives it when that program is an
-     interactive ‘zsh’ (see ‘shell-kill’).  CWD is not checked: a value
-     that is not a string is not read.  A folder that does not exist is
-     an error whose text is the system's, raised by Bun when it starts
-     the program; the text names the program of the variable ‘SHELL’.
-     On a machine whose ‘SHELL’ is ‘/bin/zsh’ it is ‘ENOENT: no such
-     file or directory, posix_spawn '/bin/zsh'’: it is not written in
-     the examples, for it is not the same on another machine.
+     interactive ‘zsh’ (see ‘shell-kill’; the defect is #498).  CWD is
+     not checked: a value that is not a string is not read.  A folder
+     that does not exist is an error whose text is the system's, raised
+     by Bun when it starts the program; the text names the program of
+     the variable ‘SHELL’.  On a machine whose ‘SHELL’ is ‘/bin/zsh’ it
+     is ‘ENOENT: no such file or directory, posix_spawn '/bin/zsh'’: it
+     is not written in the examples, for it is not the same on another
+     machine.
           (shell-kill (shell))                          ; => nil
           (shell-kill (let ((cwd ".")) (shell cwd)))    ; => nil
 
@@ -4876,7 +4879,8 @@ which also puts what it writes into a buffer.
      the same way.  On this head the program of the terminal is not
      ended when it is an interactive ‘zsh’: the name sends ‘SIGTERM’,
      which that shell ignores (measured with ‘/bin/zsh’ on macOS), and
-     the program ends when the process of the editor ends.
+     the program ends when the process of the editor ends.  The defect
+     is #498.
           (let ((id "term-no-such")) (shell-kill id))  ; => nil
           (defvar my-shell (shell))
           (shell-kill my-shell)                        ; => nil
@@ -6805,8 +6809,8 @@ note is read with ‘hashmap-get’ and ‘car’.
      Write PROMPT, a string, to the message of the status line and give
      the empty string.  The name asks nothing: no prompt opens, no key
      is read and nothing waits; a caller that needs the string of the
-     user gets the empty string.  The message is read with
-     ‘editor-status’.  An argument after PROMPT is not read.
+     user gets the empty string.  The defect is #499.  The message is
+     read with ‘editor-status’.  An argument after PROMPT is not read.
           (let ((prompt "Name: ")) (read-string prompt))  ; => ""
           (read-string "Name: ")                ; => ""
           (editor-status)                       ; => "Name: "
@@ -7466,6 +7470,13 @@ File: tlisp.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- 
 T-Lisp includes a built-in testing framework for writing and running
 tests.
 
+   On this version, six of the entries of this chapter (‘test-run’,
+‘test-run-all’, ‘assert-true’, ‘assert-false’, ‘assert-equal’ and
+‘assert-not-equal’) name functions that nothing defines.  The testing
+framework defines ‘deftest’, ‘trt-run’, ‘trt-run-all’, and the
+assertions of the module ‘editor/trt/assertions’ (‘should-equal’ and its
+kind).  The chapter is rewritten in its own piece of work (#501).
+
  -- Function: deftest name () body...
      Define a named test.
           (deftest "addition works" ()
@@ -7675,7 +7686,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  532)
+                                                             (line  534)
 * signaling an error:                    Standard Library.   (line  642)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
@@ -7694,7 +7705,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  532)
+                                                             (line  534)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -7748,31 +7759,31 @@ Node: Editor API --- Modes186164
 Node: Editor API --- Files187353
 Node: Editor API --- JSON203689
 Node: Editor API --- Processes208786
-Node: Editor API --- Folds248152
-Node: Editor API --- Key Bindings255605
-Node: Editor API --- Modules255971
-Node: Editor API --- Hooks262522
-Node: Editor API --- Loading263312
-Node: Editor API --- Syntax264227
-Node: Editor API --- Major Modes281007
-Node: Editor API --- Minor Modes297187
-Node: Editor API --- Plugins303298
-Node: Editor API --- Windows304267
-Node: Editor API --- Registers305062
-Node: Editor API --- LSP305861
-Node: Editor API --- Navigation307855
-Node: Editor API --- Count Prefix310081
-Node: Editor API --- Dired310534
-Node: Editor API --- Replace311253
-Node: Editor API --- Indent312073
-Node: Editor API --- Miscellaneous312698
-Node: Editor API --- AST359776
-Node: Editor API --- Clipboard362648
-Node: Editor API --- Terminal & Viewport363385
-Node: Editor API --- Browse URL364270
-Node: Editor API --- Confirmations368618
-Node: Testing Framework385886
-Node: Index386814
+Node: Editor API --- Folds248338
+Node: Editor API --- Key Bindings255791
+Node: Editor API --- Modules256157
+Node: Editor API --- Hooks262708
+Node: Editor API --- Loading263498
+Node: Editor API --- Syntax264413
+Node: Editor API --- Major Modes281193
+Node: Editor API --- Minor Modes297373
+Node: Editor API --- Plugins303484
+Node: Editor API --- Windows304453
+Node: Editor API --- Registers305248
+Node: Editor API --- LSP306047
+Node: Editor API --- Navigation308041
+Node: Editor API --- Count Prefix310267
+Node: Editor API --- Dired310720
+Node: Editor API --- Replace311439
+Node: Editor API --- Indent312259
+Node: Editor API --- Miscellaneous312884
+Node: Editor API --- AST359983
+Node: Editor API --- Clipboard362855
+Node: Editor API --- Terminal & Viewport363592
+Node: Editor API --- Browse URL364477
+Node: Editor API --- Confirmations368825
+Node: Testing Framework386093
+Node: Index387472
 
 End Tag Table
 

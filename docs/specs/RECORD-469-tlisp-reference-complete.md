@@ -655,3 +655,23 @@ Under "out of this piece", not counted: the comment of the test called the priva
   - D: `project-detect-root` says that an argument after `start` is not read; the three names that write a face name the error of a buffer that cannot hold one, and the two that read say they give `()` there.
 - **The splice after the commit:** the manual was spliced again from the blocks, into the manual of `69e44714`, the commit before the text (`splice.ts --base`). A first attempt spliced into the manual of the head, which holds the piece: 672 entries. Nothing of it was committed; the script refuses that now.
 - **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round1-1.log`), before the commit of the same text.
+
+### The decisions of the user between round 1 and round 2 — 2026-12-16 (02:41 and 02:48)
+
+This corrects the section "Piece 5 — the build, before round 1" above, which says that the user has not been asked on the five points: three of
+them are decided now, by the word of the lead (`MANUALS-ORDER.md`, words 18 and 19).
+
+- **Point 18, the private HOME:** "Whole file private (Recommended)" (about 02:41). The reference test file runs under a private HOME for the
+  WHOLE file; the list of the two names of the cache and the fence on the forms of the examples were taken out.
+- **What that made necessary:** with one HOME for the file, the example of `cache-save` leaves a file of the cache there, and the "fresh" editor
+  of `cache-load` finds it: the rows failed on `cache-load` (`GRADE/469/piece-5/green-whole-home-1.log`). An editor the rows make has a HOME
+  of ITS OWN now, an empty folder under the private HOME of the file (`editorUnderAFreshHome`: the one door through which the rows make an
+  editor). No list of names; every editor covered; each editor fresh. The rows pass again (`green-whole-home-2.log`: 8 of 8).
+- **Point 15, the Testing chapter:** "Leave for later (Recommended)" (about 02:48). The six entries stay, pinned by the test; the chapter is
+  rewritten in its own piece of work, issue #501. The introduction of the chapter says now which of its entries nothing defines.
+- **Point 16, the shell that is not ended:** "Keep and say so (Recommended)" (about 02:48). The examples stay; the entries say so; the defect is
+  issue #498, named in the entries of `shell` and `shell-kill`.
+- **Points 17 and 19 were not put to the user:** they stand as their first option and are not a decision.
+- **The issues the lead filed by the word of the user:** #498 (`shell-kill` ends the terminal and not its program), #499 (`read-string` asks
+  nothing; named in its entry), #500 (`run-node` and `run-python` call `comint-run` with three arguments; named in the entry of
+  `comint-run`), #501 (the chapter Testing Framework).

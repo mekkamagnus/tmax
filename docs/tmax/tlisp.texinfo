@@ -5454,7 +5454,8 @@ buffer name is ended first.  The program runs in the working folder of the
 editor.  An element of @var{args} that is not a string is passed as the empty
 string.  A program that is not found is the error of Bun, which starts the
 program: the text is Bun's, and the buffer is made before the start is tried,
-so it stays.
+so it stays.  The commands @code{run-node} and @code{run-python} of the core
+pass this name three arguments, and fail on this head (#500).
 @example
 (let ((command "sh") (args (list "-c" "echo hi"))) (comint-run command args))  ; => "*sh*"
 (comint-list)                                 ; => ("*sh*")
@@ -5491,7 +5492,7 @@ terminal has the width of the terminal of the editor and one row less than its
 height.  The editor does not change its mode: the command @code{shell-start} of
 the core does.  @code{shell-kill} ends the terminal by its number; on this head
 the program of the terminal outlives it when that program is an interactive
-@code{zsh} (see @code{shell-kill}).  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
+@code{zsh} (see @code{shell-kill}; the defect is #498).  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
 not exist is an error whose text is the system's, raised by Bun when it starts
 the program; the text names the program of the variable @code{SHELL}.  On a
 machine whose @code{SHELL} is @code{/bin/zsh} it is @samp{ENOENT: no such file or
@@ -5598,7 +5599,7 @@ that is not that of a terminal gives @code{nil} in the same way.  On this head
 the program of the terminal is not ended when it is an interactive
 @code{zsh}: the name sends @code{SIGTERM}, which that shell ignores (measured
 with @code{/bin/zsh} on macOS), and the program ends when the process of the
-editor ends.
+editor ends.  The defect is #498.
 @example
 (let ((id "term-no-such")) (shell-kill id))  ; => nil
 (defvar my-shell (shell))
@@ -7804,7 +7805,7 @@ the form that turned the mode of the line numbers on.  No argument is read.
 Write @var{prompt}, a string, to the message of the status line and give the
 empty string.  The name asks nothing: no prompt opens, no key is read and
 nothing waits; a caller that needs the string of the user gets the empty
-string.  The
+string.  The defect is #499.  The
 message is read with @code{editor-status}.  An argument after @var{prompt}
 is not read.
 @example
@@ -8508,6 +8509,13 @@ position 1}.
 @cindex assertions
 
 T-Lisp includes a built-in testing framework for writing and running tests.
+
+On this version, six of the entries of this chapter (@code{test-run},
+@code{test-run-all}, @code{assert-true}, @code{assert-false}, @code{assert-equal}
+and @code{assert-not-equal}) name functions that nothing defines.  The testing
+framework defines @code{deftest}, @code{trt-run}, @code{trt-run-all}, and the
+assertions of the module @code{editor/trt/assertions} (@code{should-equal} and
+its kind).  The chapter is rewritten in its own piece of work (#501).
 
 @deffn Function deftest name () body...
 Define a named test.
