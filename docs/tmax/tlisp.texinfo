@@ -183,7 +183,7 @@ Identifiers that name variables: @code{x}, @code{buffer-insert}
 Ordered collections: @code{'(1 2 3)}, @code{(list 1 2 3)}
 
 @item Booleans
-@code{#t} (true), @code{#f} (false)
+@code{t} (true) and @code{nil} (false): the two words the reader reads for them and the two the printer writes
 
 @item Nil
 Empty list / false: @code{nil} or @code{'()}
@@ -504,24 +504,50 @@ Standalone compatibility alias for @code{expt}.
 @section Comparison
 
 @deffn Function = a b
-Numeric equality.
+Give @code{t} when @var{a} and @var{b} are of one type and have one value, else
+@code{nil}.  Two values of two types are never equal.  Two numbers are equal when
+their values are (@code{3} and @code{3.0} are); two strings, and two symbols, when
+their texts are; @code{nil} is equal to @code{nil} and @code{t} to @code{t}.  Two
+lists are equal only when they are one list: two lists of the same elements give
+@code{nil}, where @code{equal} gives @code{t}.  Any other count of arguments is the
+error @samp{= requires exactly 2 arguments}.
 @example
-(= 3 3)      ; => #t
-(= 1 2)      ; => #f
+(= 3 3)      ; => t
+(= 1 2)      ; => nil
+(= 3 3.0)    ; => t
+(= "a" "a")  ; => t
+(= "a" 1)    ; => nil
+(= (list 1) (list 1))  ; => nil
+(= 1)        ; => error "= requires exactly 2 arguments"
+(= 1 2 3)    ; => error "= requires exactly 2 arguments"
 @end example
 @end deffn
 
 @deffn Function < a b
-Less than.
+Give @code{t} when @var{a} is less than @var{b}, else @code{nil}.  Both arguments
+must be numbers: any other count of arguments is the error @samp{< requires exactly
+2 arguments}, and an argument that is not a number is the error @samp{< requires
+numeric arguments}.
 @example
-(< 1 2)      ; => #t
+(< 1 2)      ; => t
+(< 2 1)      ; => nil
+(< 1 1.5)    ; => t
+(< "a" "b")  ; => error "< requires numeric arguments"
+(< 1)        ; => error "< requires exactly 2 arguments"
 @end example
 @end deffn
 
 @deffn Function > a b
-Greater than.
+Give @code{t} when @var{a} is greater than @var{b}, else @code{nil}.  Both arguments
+must be numbers: any other count of arguments is the error @samp{> requires exactly
+2 arguments}, and an argument that is not a number is the error @samp{> requires
+numeric arguments}.
 @example
-(> 3 2)      ; => #t
+(> 3 2)      ; => t
+(> 2 3)      ; => nil
+(> 2.5 2)    ; => t
+(> "b" "a")  ; => error "> requires numeric arguments"
+(> 1)        ; => error "> requires exactly 2 arguments"
 @end example
 @end deffn
 

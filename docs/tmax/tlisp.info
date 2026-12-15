@@ -1,4 +1,4 @@
-This is built.info, produced by makeinfo version 7.3 from tlisp.texinfo.
+This is tlisp.info, produced by makeinfo version 7.3 from tlisp.texinfo.
 
 This manual is the T-Lisp Language and API Reference for tmax (version
 0.2.0).
@@ -12,7 +12,7 @@ This manual is the T-Lisp Language and API Reference for tmax (version
      no Back-Cover Texts.
 
 
-File: built.info,  Node: Top,  Next: Introduction,  Up: (dir)
+File: tlisp.info,  Node: Top,  Next: Introduction,  Up: (dir)
 
 T-Lisp Reference
 ****************
@@ -85,7 +85,7 @@ for tmax, the extensible terminal-based text editor.
 * Index::                     Function and concept index
 
 
-File: built.info,  Node: Introduction,  Next: Lexical Structure,  Prev: Top,  Up: Top
+File: tlisp.info,  Node: Introduction,  Next: Lexical Structure,  Prev: Top,  Up: Top
 
 1 Introduction
 **************
@@ -104,7 +104,7 @@ comprehensive API.
    • *Testing framework* -- built-in test definitions and assertions
 
 
-File: built.info,  Node: Lexical Structure,  Next: Data Types,  Prev: Introduction,  Up: Top
+File: tlisp.info,  Node: Lexical Structure,  Next: Data Types,  Prev: Introduction,  Up: Top
 
 2 Lexical Structure
 *******************
@@ -154,7 +154,7 @@ Double-quoted with escape sequences:
      Unquote-splice -- splice list elements within quasiquote
 
 
-File: built.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure,  Up: Top
+File: tlisp.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure,  Up: Top
 
 3 Data Types
 ************
@@ -172,7 +172,8 @@ File: built.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure
      Ordered collections: ‘'(1 2 3)’, ‘(list 1 2 3)’
 
 ‘Booleans’
-     ‘#t’ (true), ‘#f’ (false)
+     ‘t’ (true) and ‘nil’ (false): the two words the reader reads for
+     them and the two the printer writes
 
 ‘Nil’
      Empty list / false: ‘nil’ or ‘'()’
@@ -187,7 +188,7 @@ File: built.info,  Node: Data Types,  Next: Evaluation,  Prev: Lexical Structure
      Created with ‘defmacro’
 
 
-File: built.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  Up: Top
+File: tlisp.info,  Node: Evaluation,  Next: Special Forms,  Prev: Data Types,  Up: Top
 
 4 Evaluation
 ************
@@ -235,7 +236,7 @@ the form prints stays without a face when one of those lines begins with
 ‘TLISP>’ and holds no form.
 
 
-File: built.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
+File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
 
 5 Special Forms
 ***************
@@ -321,7 +322,7 @@ File: built.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
           (set! tab-width 2)
 
 
-File: built.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
+File: tlisp.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
 
 6 Quasiquote System
 *******************
@@ -341,7 +342,7 @@ File: built.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Spec
             `(before ,@nums after))  ; => (before 1 2 3 after)
 
 
-File: built.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquote System,  Up: Top
+File: tlisp.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquote System,  Up: Top
 
 7 Standard Library
 ******************
@@ -414,17 +415,44 @@ File: built.info,  Node: Standard Library,  Next: Macro System,  Prev: Quasiquot
 ==============
 
  -- Function: = a b
-     Numeric equality.
-          (= 3 3)      ; => #t
-          (= 1 2)      ; => #f
+     Give ‘t’ when A and B are of one type and have one value, else
+     ‘nil’.  Two values of two types are never equal.  Two numbers are
+     equal when their values are (‘3’ and ‘3.0’ are); two strings, and
+     two symbols, when their texts are; ‘nil’ is equal to ‘nil’ and ‘t’
+     to ‘t’.  Two lists are equal only when they are one list: two lists
+     of the same elements give ‘nil’, where ‘equal’ gives ‘t’.  Any
+     other count of arguments is the error ‘= requires exactly 2
+     arguments’.
+          (= 3 3)      ; => t
+          (= 1 2)      ; => nil
+          (= 3 3.0)    ; => t
+          (= "a" "a")  ; => t
+          (= "a" 1)    ; => nil
+          (= (list 1) (list 1))  ; => nil
+          (= 1)        ; => error "= requires exactly 2 arguments"
+          (= 1 2 3)    ; => error "= requires exactly 2 arguments"
 
  -- Function: < a b
-     Less than.
-          (< 1 2)      ; => #t
+     Give ‘t’ when A is less than B, else ‘nil’.  Both arguments must be
+     numbers: any other count of arguments is the error ‘< requires
+     exactly 2 arguments’, and an argument that is not a number is the
+     error ‘< requires numeric arguments’.
+          (< 1 2)      ; => t
+          (< 2 1)      ; => nil
+          (< 1 1.5)    ; => t
+          (< "a" "b")  ; => error "< requires numeric arguments"
+          (< 1)        ; => error "< requires exactly 2 arguments"
 
  -- Function: > a b
-     Greater than.
-          (> 3 2)      ; => #t
+     Give ‘t’ when A is greater than B, else ‘nil’.  Both arguments must
+     be numbers: any other count of arguments is the error ‘> requires
+     exactly 2 arguments’, and an argument that is not a number is the
+     error ‘> requires numeric arguments’.
+          (> 3 2)      ; => t
+          (> 2 3)      ; => nil
+          (> 2.5 2)    ; => t
+          (> "b" "a")  ; => error "> requires numeric arguments"
+          (> 1)        ; => error "> requires exactly 2 arguments"
 
  -- Function: <= a b
      Give ‘t’ when A is less than or equal to B, else ‘nil’.  Both
@@ -1615,7 +1643,7 @@ examples below are measured in the standalone.
           (async-let ((x 1)) (promise-resolved-p (make-promise (lambda () 7))))  ; => error "promise-resolved-p requires a promise"
 
 
-File: built.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
+File: tlisp.info,  Node: Macro System,  Next: Tail Call Optimization,  Prev: Standard Library,  Up: Top
 
 8 Macro System
 **************
@@ -1639,7 +1667,7 @@ arguments and produce new code to be evaluated.
      expansions
 
 
-File: built.info,  Node: Tail Call Optimization,  Next: Standalone Runtime,  Prev: Macro System,  Up: Top
+File: tlisp.info,  Node: Tail Call Optimization,  Next: Standalone Runtime,  Prev: Macro System,  Up: Top
 
 9 Tail Call Optimization
 ************************
@@ -1663,7 +1691,7 @@ does.
 the result of the ‘if’ expression in the else branch.
 
 
-File: built.info,  Node: Standalone Runtime,  Next: Module System,  Prev: Tail Call Optimization,  Up: Top
+File: tlisp.info,  Node: Standalone Runtime,  Next: Module System,  Prev: Tail Call Optimization,  Up: Top
 
 10 Standalone Runtime
 *********************
@@ -2002,7 +2030,7 @@ bind them alike.
           (trace-list 1)  ; => ("abs")
 
 
-File: built.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
+File: tlisp.info,  Node: Module System,  Next: Editor API --- Buffer,  Prev: Standalone Runtime,  Up: Top
 
 11 Module System
 ****************
@@ -2053,7 +2081,7 @@ standalone runtime, ‘loaded-modules’, ‘doc’, and ‘apropos’ provide b
 discovery helpers.
 
 
-File: built.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  Prev: Module System,  Up: Top
+File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  Prev: Module System,  Up: Top
 
 12 Editor API -- Buffer
 ***********************
@@ -2592,7 +2620,7 @@ shows it.
           (buffer-switch-silent "three" "a.txt")  ; => error "buffer-switch-silent requires exactly 1 argument"
 
 
-File: built.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
+File: tlisp.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editing,  Prev: Editor API --- Buffer,  Up: Top
 
 13 Editor API -- Cursor
 ***********************
@@ -2639,7 +2667,7 @@ File: built.info,  Node: Editor API --- Cursor,  Next: Editor API --- Text Editi
      such a key never overwrites the next character.
 
 
-File: built.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
+File: tlisp.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Strings and Arrays,  Prev: Editor API --- Cursor,  Up: Top
 
 14 Editor API -- Text Editing
 *****************************
@@ -2705,7 +2733,7 @@ File: built.info,  Node: Editor API --- Text Editing,  Next: Editor API --- Stri
      Change from cursor to end of line (c$).
 
 
-File: built.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
+File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
 15 Editor API -- Strings and Arrays
 ***********************************
@@ -2822,7 +2850,7 @@ primitives of the editor: the editor binds them, and no standalone does.
           (aset '(1 2) "0" 5)     ; => error "aset index must be a number"
 
 
-File: built.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
+File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
 
 16 Editor API -- Search
 ***********************
@@ -2881,7 +2909,7 @@ File: built.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Ex
      Cancel incremental search.
 
 
-File: built.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
+File: tlisp.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
 
 17 Editor API -- Regular Expressions
 ************************************
@@ -3076,7 +3104,7 @@ binds them, and no standalone does.
           (replace-regexp-in-string 5 "x" "a")         ; => error "regex must be a string"
 
 
-File: built.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
+File: tlisp.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objects,  Prev: Editor API --- Regular Expressions,  Up: Top
 
 18 Editor API -- Visual
 ***********************
@@ -3117,7 +3145,7 @@ File: built.info,  Node: Editor API --- Visual,  Next: Editor API --- Text Objec
      start-col end-line end-col mode)’.  Errors when not in visual mode.
 
 
-File: built.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
+File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill Ring,  Prev: Editor API --- Visual,  Up: Top
 
 19 Editor API -- Text Objects
 *****************************
@@ -3162,7 +3190,7 @@ File: built.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill
      Delete HTML/XML tag content (dit).
 
 
-File: built.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
+File: tlisp.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
 
 20 Editor API -- Kill Ring
 **************************
@@ -3195,7 +3223,7 @@ File: built.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Re
      Reset yank-pop state.
 
 
-File: built.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
+File: tlisp.info,  Node: Editor API --- Undo/Redo,  Next: Editor API --- Modes,  Prev: Editor API --- Kill Ring,  Up: Top
 
 21 Editor API -- Undo/Redo
 **************************
@@ -3510,7 +3538,7 @@ the status line.
           (undo-history-forget nil)       ; => error "undo-history-forget requires 0 arguments"
 
 
-File: built.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
+File: tlisp.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Prev: Editor API --- Undo/Redo,  Up: Top
 
 22 Editor API -- Modes
 **********************
@@ -3551,7 +3579,7 @@ File: built.info,  Node: Editor API --- Modes,  Next: Editor API --- Files,  Pre
      Handle ‘C-x’ key prefix for window commands.
 
 
-File: built.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
+File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev: Editor API --- Modes,  Up: Top
 
 23 Editor API -- Files
 **********************
@@ -3844,7 +3872,7 @@ File: built.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
           (string-suffix-p "/tmax-mcp-confirmation.ts" (tmax-mcp-bridge-path))  ; => t
 
 
-File: built.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
+File: tlisp.info,  Node: Editor API --- JSON,  Next: Editor API --- Processes,  Prev: Editor API --- Files,  Up: Top
 
 24 Editor API -- JSON
 *********************
@@ -3932,7 +3960,7 @@ below say which of the two a name gives or takes.
           (json-read-from-string)         ; => error "json-read-from-string requires 1 argument: string"
 
 
-File: built.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
+File: tlisp.info,  Node: Editor API --- Processes,  Next: Editor API --- Folds,  Prev: Editor API --- JSON,  Up: Top
 
 25 Editor API -- Processes
 **************************
@@ -4304,7 +4332,7 @@ process with pid N’ for it, where N is the number.
           my-seen                         ; => t
 
 
-File: built.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
+File: tlisp.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
 
 26 Editor API -- Folds
 **********************
@@ -4487,7 +4515,7 @@ the last one named are ignored.  The folds are read with
           (fold-get-ranges)              ; => ((0 1) (2 3))
 
 
-File: built.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
+File: tlisp.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modules,  Prev: Editor API --- Folds,  Up: Top
 
 27 Editor API -- Key Bindings
 *****************************
@@ -4499,7 +4527,7 @@ File: built.info,  Node: Editor API --- Key Bindings,  Next: Editor API --- Modu
      Execute the current command line content as a command.
 
 
-File: built.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
+File: tlisp.info,  Node: Editor API --- Modules,  Next: Editor API --- Hooks,  Prev: Editor API --- Key Bindings,  Up: Top
 
 28 Editor API -- Modules
 ************************
@@ -4530,7 +4558,7 @@ They do not resolve packages themselves; loading is handled by
      nil.
 
 
-File: built.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
+File: tlisp.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  Prev: Editor API --- Modules,  Up: Top
 
 29 Editor API -- Hooks
 **********************
@@ -4552,7 +4580,7 @@ File: built.info,  Node: Editor API --- Hooks,  Next: Editor API --- Loading,  P
      values such as ‘#<lambda>’ rather than raw object strings.
 
 
-File: built.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
+File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  Prev: Editor API --- Hooks,  Up: Top
 
 30 Editor API -- Loading
 ************************
@@ -4579,7 +4607,7 @@ File: built.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  
      only when evaluation provides the requested feature.
 
 
-File: built.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
+File: tlisp.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Modes,  Prev: Editor API --- Loading,  Up: Top
 
 31 Editor API -- Syntax Highlighting
 ************************************
@@ -4612,7 +4640,7 @@ File: built.info,  Node: Editor API --- Syntax,  Next: Editor API --- Major Mode
      Return highlight spans for line LINENUM.
 
 
-File: built.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
+File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor Modes,  Prev: Editor API --- Syntax,  Up: Top
 
 32 Editor API -- Major Modes
 ****************************
@@ -4892,7 +4920,7 @@ File: built.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      Run hooks for major mode NAME.
 
 
-File: built.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
+File: tlisp.info,  Node: Editor API --- Minor Modes,  Next: Editor API --- Plugins,  Prev: Editor API --- Major Modes,  Up: Top
 
 33 Editor API -- Minor Modes
 ****************************
@@ -5011,7 +5039,7 @@ and ‘nil’, zero, or a negative number disables.
      Return active global minor mode names.
 
 
-File: built.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
+File: tlisp.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows,  Prev: Editor API --- Minor Modes,  Up: Top
 
 34 Editor API -- Plugins
 ************************
@@ -5047,7 +5075,7 @@ File: built.info,  Node: Editor API --- Plugins,  Next: Editor API --- Windows, 
      Clear all plugin submissions.
 
 
-File: built.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
+File: tlisp.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers,  Prev: Editor API --- Plugins,  Up: Top
 
 35 Editor API -- Windows
 ************************
@@ -5080,7 +5108,7 @@ File: built.info,  Node: Editor API --- Windows,  Next: Editor API --- Registers
      Resize current window width by DELTA.
 
 
-File: built.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
+File: tlisp.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  Prev: Editor API --- Windows,  Up: Top
 
 36 Editor API -- Registers
 **************************
@@ -5107,7 +5135,7 @@ File: built.info,  Node: Editor API --- Registers,  Next: Editor API --- LSP,  P
      Paste content from register NAME.
 
 
-File: built.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
+File: tlisp.info,  Node: Editor API --- LSP,  Next: Editor API --- Navigation,  Prev: Editor API --- Registers,  Up: Top
 
 37 Editor API -- LSP
 ********************
@@ -5168,7 +5196,7 @@ buffer.
      hashmaps, or nil.
 
 
-File: built.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
+File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count Prefix,  Prev: Editor API --- LSP,  Up: Top
 
 38 Editor API -- Navigation
 ***************************
@@ -5252,7 +5280,7 @@ moving the cursor (nil when no target is found).
      as a paragraph boundary.  Returns ‘(line column)’.
 
 
-File: built.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
+File: tlisp.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dired,  Prev: Editor API --- Navigation,  Up: Top
 
 39 Editor API -- Count Prefix
 *****************************
@@ -5270,7 +5298,7 @@ File: built.info,  Node: Editor API --- Count Prefix,  Next: Editor API --- Dire
      Return ‘#t’ if count prefix is active.
 
 
-File: built.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
+File: tlisp.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  Prev: Editor API --- Count Prefix,  Up: Top
 
 40 Editor API -- Dired
 **********************
@@ -5297,7 +5325,7 @@ File: built.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  P
      Refresh dired buffer contents.
 
 
-File: built.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
+File: tlisp.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
 
 41 Editor API -- Replace
 ************************
@@ -5327,7 +5355,7 @@ File: built.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  
      Show current replacement match.
 
 
-File: built.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
+File: tlisp.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellaneous,  Prev: Editor API --- Replace,  Up: Top
 
 42 Editor API -- Indent
 ***********************
@@ -5348,7 +5376,7 @@ File: built.info,  Node: Editor API --- Indent,  Next: Editor API --- Miscellane
      Apply auto-indentation to lines from START to END.
 
 
-File: built.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
+File: tlisp.info,  Node: Editor API --- Miscellaneous,  Next: Editor API --- AST,  Prev: Editor API --- Indent,  Up: Top
 
 43 Editor API -- Miscellaneous
 ******************************
@@ -5721,7 +5749,7 @@ section Messages tells of.
           (editor-transient-timer-stop)  ; => nil
 
 
-File: built.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
+File: tlisp.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
 
 44 Editor API -- AST
 ********************
@@ -5799,7 +5827,7 @@ is a hashmap with keys ‘kind’ (symbol),
      available.
 
 
-File: built.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
+File: tlisp.info,  Node: Editor API --- Clipboard,  Next: Editor API --- Terminal & Viewport,  Prev: Editor API --- AST,  Up: Top
 
 45 Editor API -- Clipboard
 **************************
@@ -5821,7 +5849,7 @@ history.
      error when no clipboard tool is available.
 
 
-File: built.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
+File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API --- Browse URL,  Prev: Editor API --- Clipboard,  Up: Top
 
 46 Editor API -- Terminal & Viewport
 ************************************
@@ -5849,7 +5877,7 @@ File: built.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      the new value.
 
 
-File: built.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
+File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
 
 47 Editor API -- Browse URL
 ***************************
@@ -5867,7 +5895,7 @@ File: built.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confir
      ‘(ok nil error details)’.
 
 
-File: built.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
+File: tlisp.info,  Node: Editor API --- Confirmations,  Next: Testing Framework,  Prev: Editor API --- Browse URL,  Up: Top
 
 48 Editor API -- Confirmations
 ******************************
@@ -6140,7 +6168,7 @@ first.
           (confirmation-set-resolve-policy "permissive" 1)  ; => error "confirmation-set-resolve-policy requires exactly 1 argument"
 
 
-File: built.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
+File: tlisp.info,  Node: Testing Framework,  Next: Index,  Prev: Editor API --- Confirmations,  Up: Top
 
 49 Testing Framework
 ********************
@@ -6175,7 +6203,7 @@ tests.
      Assert that FORM raises an error when evaluated.
 
 
-File: built.info,  Node: Index,  Prev: Testing Framework,  Up: Top
+File: tlisp.info,  Node: Index,  Prev: Testing Framework,  Up: Top
 
 Index
 *****
@@ -6189,43 +6217,43 @@ Index
 * arrays:                                Editor API --- Strings and Arrays.
                                                              (line    6)
 * assertions:                            Testing Framework.  (line    6)
-* assoc:                                 Standard Library.   (line  223)
-* association list:                      Standard Library.   (line  223)
+* assoc:                                 Standard Library.   (line  250)
+* association list:                      Standard Library.   (line  250)
 * AST:                                   Editor API --- AST. (line    6)
-* async-let:                             Standard Library.   (line 1191)
-* asynchronous value:                    Standard Library.   (line 1191)
+* async-let:                             Standard Library.   (line 1218)
+* asynchronous value:                    Standard Library.   (line 1218)
 * backtrace:                             Standalone Runtime. (line  223)
-* boundp:                                Standard Library.   (line  776)
+* boundp:                                Standard Library.   (line  803)
 * browse-url:                            Editor API --- Browse URL.
                                                              (line    6)
 * buffer API:                            Editor API --- Buffer.
                                                              (line    6)
 * buffer operations:                     Editor API --- Buffer.
                                                              (line    6)
-* candidates:                            Standard Library.   (line 1074)
-* case:                                  Standard Library.   (line  934)
+* candidates:                            Standard Library.   (line 1101)
+* case:                                  Standard Library.   (line  961)
 * change:                                Editor API --- Text Editing.
                                                              (line    6)
 * clipboard:                             Editor API --- Kill Ring.
                                                              (line    6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                              (line    6)
-* code as data:                          Standard Library.   (line  872)
+* code as data:                          Standard Library.   (line  899)
 * code folding:                          Editor API --- Folds.
                                                              (line    6)
 * code navigation:                       Editor API --- LSP. (line    6)
 * comments:                              Lexical Structure.  (line    6)
-* completion:                            Standard Library.   (line 1074)
+* completion:                            Standard Library.   (line 1101)
 * confirmations:                         Editor API --- Confirmations.
                                                              (line    6)
-* copy-list:                             Standard Library.   (line  223)
-* count:                                 Standard Library.   (line  223)
+* copy-list:                             Standard Library.   (line  250)
+* count:                                 Standard Library.   (line  250)
 * count prefix:                          Editor API --- Count Prefix.
                                                              (line    6)
 * cursor operations:                     Editor API --- Cursor.
                                                              (line    6)
 * data types:                            Data Types.         (line    6)
-* decf:                                  Standard Library.   (line  934)
+* decf:                                  Standard Library.   (line  961)
 * defmacro:                              Macro System.       (line    6)
 * defmodule:                             Module System.      (line    6)
 * delete:                                Editor API --- Text Editing.
@@ -6239,23 +6267,23 @@ Index
 * doc:                                   Standalone Runtime. (line  172)
 * documentation:                         Editor API --- Miscellaneous.
                                                              (line    6)
-* dotimes:                               Standard Library.   (line  934)
-* ecase:                                 Standard Library.   (line  934)
+* dotimes:                               Standard Library.   (line  961)
+* ecase:                                 Standard Library.   (line  961)
 * editor mode:                           Editor API --- Modes.
                                                              (line    6)
-* error:                                 Standard Library.   (line  615)
-* eval:                                  Standard Library.   (line  872)
+* error:                                 Standard Library.   (line  642)
+* eval:                                  Standard Library.   (line  899)
 * evaluation:                            Evaluation.         (line    6)
 * evaluation, interactive:               Evaluation.         (line   21)
 * features:                              Editor API --- Loading.
                                                              (line    6)
 * file operations:                       Editor API --- Files.
                                                              (line    6)
-* flet:                                  Standard Library.   (line  934)
+* flet:                                  Standard Library.   (line  961)
 * folds:                                 Editor API --- Folds.
                                                              (line    6)
 * format:                                Standalone Runtime. (line   71)
-* gensym:                                Standard Library.   (line  776)
+* gensym:                                Standard Library.   (line  803)
 * GitHub remote:                         Editor API --- Browse URL.
                                                              (line    6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -6263,13 +6291,13 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                              (line    6)
 * identifiers:                           Lexical Structure.  (line    6)
-* idioms:                                Standard Library.   (line  934)
-* incf:                                  Standard Library.   (line  934)
+* idioms:                                Standard Library.   (line  961)
+* incf:                                  Standard Library.   (line  961)
 * incremental search:                    Editor API --- Search.
                                                              (line    6)
 * indentation:                           Editor API --- Indent.
                                                              (line    6)
-* intern:                                Standard Library.   (line  776)
+* intern:                                Standard Library.   (line  803)
 * introduction:                          Introduction.       (line    6)
 * JSON:                                  Editor API --- JSON.
                                                              (line    6)
@@ -6277,23 +6305,23 @@ Index
                                                              (line    6)
 * kill ring:                             Editor API --- Kill Ring.
                                                              (line    6)
-* labels:                                Standard Library.   (line  934)
+* labels:                                Standard Library.   (line  961)
 * lexical structure:                     Lexical Structure.  (line    6)
 * load:                                  Editor API --- Loading.
                                                              (line    6)
 * loaded-modules:                        Standalone Runtime. (line  172)
 * LSP:                                   Editor API --- LSP. (line    6)
 * macro:                                 Quasiquote System.  (line    6)
-* macroexpand:                           Standard Library.   (line  872)
+* macroexpand:                           Standard Library.   (line  899)
 * macros:                                Macro System.       (line    6)
 * major modes:                           Editor API --- Major Modes.
                                                              (line    6)
 * matching:                              Editor API --- Regular Expressions.
                                                              (line    6)
-* memq:                                  Standard Library.   (line  223)
+* memq:                                  Standard Library.   (line  250)
 * messages:                              Editor API --- Miscellaneous.
                                                              (line    6)
-* minibuffer:                            Standard Library.   (line 1074)
+* minibuffer:                            Standard Library.   (line 1101)
 * minor modes:                           Editor API --- Minor Modes.
                                                              (line    6)
 * modes:                                 Editor API --- Modes.
@@ -6313,29 +6341,29 @@ Index
                                                              (line    6)
 * plugins:                               Editor API --- Plugins.
                                                              (line    6)
-* pop:                                   Standard Library.   (line  934)
-* position:                              Standard Library.   (line  223)
+* pop:                                   Standard Library.   (line  961)
+* position:                              Standard Library.   (line  250)
 * prin1-to-string:                       Standalone Runtime. (line   71)
 * processes:                             Editor API --- Processes.
                                                              (line    6)
-* prog1:                                 Standard Library.   (line  934)
-* prog2:                                 Standard Library.   (line  934)
-* promise:                               Standard Library.   (line 1191)
+* prog1:                                 Standard Library.   (line  961)
+* prog2:                                 Standard Library.   (line  961)
+* promise:                               Standard Library.   (line 1218)
 * provide:                               Editor API --- Loading.
                                                              (line    6)
-* push:                                  Standard Library.   (line  934)
+* push:                                  Standard Library.   (line  961)
 * quasiquote:                            Quasiquote System.  (line    6)
 * query replace:                         Editor API --- Replace.
                                                              (line    6)
-* read-from-string:                      Standard Library.   (line  872)
+* read-from-string:                      Standard Library.   (line  899)
 * redo:                                  Editor API --- Undo/Redo.
                                                              (line    6)
-* reduce:                                Standard Library.   (line  934)
+* reduce:                                Standard Library.   (line  961)
 * registers:                             Editor API --- Registers.
                                                              (line    6)
 * regular expressions:                   Editor API --- Regular Expressions.
                                                              (line    6)
-* remove:                                Standard Library.   (line  223)
+* remove:                                Standard Library.   (line  250)
 * REPL:                                  Standalone Runtime. (line    6)
 * REPL, in the editor:                   Evaluation.         (line   21)
 * replace:                               Editor API --- Replace.
@@ -6348,7 +6376,7 @@ Index
                                                              (line    6)
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
-* signaling an error:                    Standard Library.   (line  615)
+* signaling an error:                    Standard Library.   (line  642)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -6356,7 +6384,7 @@ Index
 * standard library:                      Standard Library.   (line    6)
 * strings:                               Editor API --- Strings and Arrays.
                                                              (line    6)
-* symbols:                               Standard Library.   (line  776)
+* symbols:                               Standard Library.   (line  803)
 * syntax highlighting:                   Editor API --- Syntax.
                                                              (line    6)
 * syntax tree:                           Editor API --- AST. (line    6)
@@ -6396,53 +6424,53 @@ Node: Top497
 Node: Introduction4289
 Node: Lexical Structure5017
 Node: Data Types6055
-Node: Evaluation6782
-Node: Special Forms8896
-Node: Quasiquote System12094
-Node: Standard Library12750
-Node: Macro System78476
-Node: Tail Call Optimization79259
-Node: Standalone Runtime79941
-Node: Module System97426
-Node: Editor API --- Buffer98880
-Node: Editor API --- Cursor128175
-Node: Editor API --- Text Editing130265
-Node: Editor API --- Strings and Arrays131906
-Node: Editor API --- Search138402
-Node: Editor API --- Regular Expressions140159
-Node: Editor API --- Visual151572
-Node: Editor API --- Text Objects152767
-Node: Editor API --- Kill Ring154007
-Node: Editor API --- Undo/Redo154864
-Node: Editor API --- Modes169662
-Node: Editor API --- Files170851
-Node: Editor API --- JSON187187
-Node: Editor API --- Processes192284
-Node: Editor API --- Folds214495
-Node: Editor API --- Key Bindings221948
-Node: Editor API --- Modules222314
-Node: Editor API --- Hooks223325
-Node: Editor API --- Loading224115
-Node: Editor API --- Syntax225030
-Node: Editor API --- Major Modes225969
-Node: Editor API --- Minor Modes242149
-Node: Editor API --- Plugins248260
-Node: Editor API --- Windows249229
-Node: Editor API --- Registers250024
-Node: Editor API --- LSP250823
-Node: Editor API --- Navigation252817
-Node: Editor API --- Count Prefix255043
-Node: Editor API --- Dired255496
-Node: Editor API --- Replace256215
-Node: Editor API --- Indent257035
-Node: Editor API --- Miscellaneous257660
-Node: Editor API --- AST277827
-Node: Editor API --- Clipboard280699
-Node: Editor API --- Terminal & Viewport281436
-Node: Editor API --- Browse URL282321
-Node: Editor API --- Confirmations283116
-Node: Testing Framework300384
-Node: Index301312
+Node: Evaluation6862
+Node: Special Forms8976
+Node: Quasiquote System12174
+Node: Standard Library12830
+Node: Macro System80250
+Node: Tail Call Optimization81033
+Node: Standalone Runtime81715
+Node: Module System99200
+Node: Editor API --- Buffer100654
+Node: Editor API --- Cursor129949
+Node: Editor API --- Text Editing132039
+Node: Editor API --- Strings and Arrays133680
+Node: Editor API --- Search140176
+Node: Editor API --- Regular Expressions141933
+Node: Editor API --- Visual153346
+Node: Editor API --- Text Objects154541
+Node: Editor API --- Kill Ring155781
+Node: Editor API --- Undo/Redo156638
+Node: Editor API --- Modes171436
+Node: Editor API --- Files172625
+Node: Editor API --- JSON188961
+Node: Editor API --- Processes194058
+Node: Editor API --- Folds216269
+Node: Editor API --- Key Bindings223722
+Node: Editor API --- Modules224088
+Node: Editor API --- Hooks225099
+Node: Editor API --- Loading225889
+Node: Editor API --- Syntax226804
+Node: Editor API --- Major Modes227743
+Node: Editor API --- Minor Modes243923
+Node: Editor API --- Plugins250034
+Node: Editor API --- Windows251003
+Node: Editor API --- Registers251798
+Node: Editor API --- LSP252597
+Node: Editor API --- Navigation254591
+Node: Editor API --- Count Prefix256817
+Node: Editor API --- Dired257270
+Node: Editor API --- Replace257989
+Node: Editor API --- Indent258809
+Node: Editor API --- Miscellaneous259434
+Node: Editor API --- AST279601
+Node: Editor API --- Clipboard282473
+Node: Editor API --- Terminal & Viewport283210
+Node: Editor API --- Browse URL284095
+Node: Editor API --- Confirmations284890
+Node: Testing Framework302158
+Node: Index303086
 
 End Tag Table
 
