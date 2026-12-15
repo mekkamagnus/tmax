@@ -620,3 +620,38 @@ begun on 2026-12-15 at about 18:00 on `docs-469-p5`, made from `main` `9a2ec15e`
 - **Notes for the chain of the end:** the reference file needs 327 seconds whole and times out under the cap of `GRADE/469/per-file.ts`
   (the cap is to be raised); one pass of the rows leaves idle shells (`zsh` ignores the `SIGTERM` of `shell-kill`: point 16 of Open)
   until the test process ends; no `zsh` was left after the runs of the tab.
+
+## Findings — piece 5
+
+One line by finding. A finding that is fixed stays here with the round that closed it.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| 5-1 | 1 | M-54 | MEDIUM | `shell`: an example wrote the error of Bun with the program of `$SHELL` as text; the row compares that text, so it fails on a machine whose `$SHELL` is not `/bin/zsh` | fixed `ba30d2d3` |
+| 5-2 | 1 | M-54 | MEDIUM | `editor-eval-tlisp`: `(buffer-text)` gave `"xone\n"`, which holds only in the buffer of the row (`one`), and the entry named no lines | fixed `ba30d2d3` |
+| 5-3 | 1 | M-54 | LOW | `module-reload`: `42` in the third block holds only because the block before ran in the same editor; said in a parenthesis alone | fixed `ba30d2d3` |
+| 5-4 | 1 | M-56 | LOW | `search-incremental-active-p`: 'Arguments are not read' contradicted its own error `requires 0 arguments` | fixed `ba30d2d3` |
+| 5-5 | 1 | M-53 | LOW | `project-detect-root`: a second argument is not read, and the entry did not say so | fixed `ba30d2d3` |
+| 5-6 | 1 | M-52 | LOW | `rg-event->hit`: `degraded-text` is given also for an offset past the end of the line, which the prose did not name (`grep-ops.ts:57-59`) | fixed `ba30d2d3` |
+| 5-7 | 1 | M-54 | LOW | `cache-save`: its first example, typed in a fresh editor, empties the cache file of the reader; the examples carried no comment | fixed `ba30d2d3` |
+| 5-8 | 1 | M-56 | LOW | `face-set-style`: 'a configuration that changes one leaves it changed' did not say plainly what a typed example changes | fixed `ba30d2d3` |
+| 5-9 | 1 | M-53 | LOW | `buffer-set-face`: the error `the current buffer cannot hold a face` (`face-ops.ts:65`) was not named; it stood nowhere in the manual | fixed `ba30d2d3` |
+
+Under "out of this piece", not counted: the comment of the test called the private HOME a decision of the user for this piece (it is the first option of point 18); corrected in `ba30d2d3`.
+
+## Piece 5 — the rounds
+
+### Round 1 — 2026-12-16 (02:18 to 02:24)
+
+- **Head:** `fe8fcfcc`. **Grader:** glm-5.4[1m] (codex answered its probe with its limit). The lighter loop holds. The prompt and its checker were made by `GRADE/469/round-p5-1/make-prompt.ts` (64 slices; `check-slices.log`: all in bounds).
+- **Verdict:** M-49 MET; M-50 MET; M-51 MET; M-52 MET; M-53 MET; M-54 MET; M-55 MET; M-56 MET on the sentences the grader read; M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. The whole answer: `GRADE/469/round-p5-1/grade.md`. The grader read the code of 1c only in part (the faces, comint, the case, grep and the projects by search), which it says.
+- **Coach:** none (round 1 of the lighter loop).
+- **Tokens (bytes / 4):** the prompt 5520 (22,080 bytes); the spec 19,912; the verdict 2,103; the coach none.
+- **Classes:** (A) an example whose text depends on the machine: 5-1. (B) an example whose setup the entry does not state: 5-2, 5-3, 5-7. (C) a sentence false or not whole: 5-4, 5-6, 5-8. (D) an argument not read and not said, an error not named: 5-5, 5-9.
+- **Fix:** measured first in a fresh editor (`GRADE/469/piece-5/probe-round-p5-1.log`; the error of 5-9 in `probe-faces-3.log`, the fact of 5-6 in `src/editor/api/grep-ops.ts:57-62`), then by class, in `ba30d2d3` (`GRADE/469/piece-5/fix-round-p5-1.ts`).
+  - A: the line of `shell` that held the text of Bun is taken out of the examples; the prose spells the text as measured, says that it names the program of `$SHELL`, and that it is not the same on another machine.
+  - B: `editor-eval-tlisp` names its lines (the marker, `one`) and the row makes them; the third block of `module-reload` says in a comment that it runs after the second in the same editor; the examples of `cache-save` say that the call replaces the file of the cache of the reader.
+  - C: `search-incremental-active-p` takes no argument (one is the error `requires 0 arguments`); the offset of a match of `rg-event->hit` is refused when it is not a whole number of bytes, is negative, is past the end of the line, or falls inside a character; `face-set-style` says what an example typed in a running editor changes, and until when.
+  - D: `project-detect-root` says that an argument after `start` is not read; the three names that write a face name the error of a buffer that cannot hold one, and the two that read say they give `()` there.
+- **The splice after the commit:** the manual was spliced again from the blocks, into the manual of `69e44714`, the commit before the text (`splice.ts --base`). A first attempt spliced into the manual of the head, which holds the piece: 672 entries. Nothing of it was committed; the script refuses that now.
+- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round1-1.log`), before the commit of the same text.
