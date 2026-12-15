@@ -15,6 +15,9 @@ The history of the rounds of pieces 1 and 2 (the findings, the verdicts, the coa
 evidence of the chains of the end) is in the record file beside this spec, `RECORD-469-tlisp-reference-complete.md`:
 it was moved there on 2026-12-15, in one commit that changed no word. The rounds of piece 3 are written there.
 
+**Piece 5 is BUILT on the branch
+`docs-469-p5`**, made from `main` `9a2ec15e`: the last 48 names of the editor API in twelve families, and the three rows that close the
+lists; not graded. Piece 4 is BUILT on `docs-469-p4` and NOT landed (it stopped at 8 of 10).
 - **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
   round 1 (`GRADE/469/QUESTIONS.md`). Twelve hours passed with no answer: no answer is no decision,
   each point stays as its first option and under Open. The lead said (14:25) that it files an issue
@@ -281,6 +284,135 @@ editor (`ALL LINES GIVE WHAT THEY SAY`); the parent read each block and ran the 
 M-32, M-33 and M-34 are marked `(record)`: they ask for the record of a run, are named in the prompt of every
 round, and are judged once, at the end, from the record file.
 
+## Piece 5 — the last 48 names of the editor API: the faces, comint, the shells, the cache, evaluation, grep, the projects, flash, the search, the cursor, the vault of markdown, and the rest; the lists are closed
+
+**State (2026-12-16):** BUILT in the working tree on the branch `docs-469-p5`, made from `main` `9a2ec15e`; NOT graded. The Makefile of the manuals
+was changed first, in a commit of its own (`a42de2c9`: the patch `1d361884` of piece 4 brought over unchanged, because piece 4 is not landed). The red
+rows were committed next (`6c9363d0`: on the manual of `main`, 7 of the 8 new rows fail), then the three old entries `=`, `<` and `>` and the item
+Booleans of Data Types (`69e44714`), then the two setups of the rows and the text with its `.info`. Piece 4 is BUILT on `docs-469-p4` and NOT landed: it
+stopped at 8 of 10. On `main` `9a2ec15e` the editor API has 469 names and 98 have no entry: the 50 of piece 4 and the 48 of piece 5
+(`GRADE/469/population-5.log`).
+
+### What it is
+
+The reader who needs these families most, after the text objects, the words, the comments, the snippets, dired, occur and the ghost text, is the one who
+gives a buffer its colours (a face, a declared language), runs a program that stays (a comint buffer, a terminal), evaluates T-Lisp from T-Lisp, greps a
+project, or asks the editor what it just did. The piece takes the 48 names that stay of list A, in twelve families:
+
+| Family | Names | Where |
+|---|---|---|
+| The cursor | `scan-visible-column` | the chapter Cursor, at its end |
+| The case of words | `ts-capitalize-word`, `ts-downcase-word`, `ts-upcase-word`, `ts-transpose-chars` | a new section of the chapter Text Editing, Changing Case |
+| The search | `search-incremental-active-p` | the chapter Search, after `search-incremental-start` |
+| Flash | `flash-region` | a new section of the chapter Visual, Flashing a Region |
+| Comint | `comint-buffer-p`, `comint-list`, `comint-process-status`, `comint-history-prev`, `comint-history-next`, `comint-send`, `comint-signal`, `comint-kill`, `comint-run` | a new section of the chapter Processes, Comint Buffers |
+| The shells | `shell`, `shell-list`, `shell-alive-p`, `shell-get-lines`, `shell-send`, `shell-resize`, `shell-kill` | a new section of the chapter Processes, Shells |
+| The modules | `module-reload` | the chapter Modules, at its end |
+| The faces | `buffer-faces`, `buffer-set-face`, `buffer-face-clear`, `face-style`, `face-set-style`, `buffer-languages`, `buffer-set-languages` | a new section of the chapter Syntax Highlighting, Faces |
+| A URL in the browser | `ts-open-external` | a new section of the chapter Browse URL, Opening a URL in the Browser |
+| Evaluation | `editor-eval-tlisp`, `buffer-sexp-before-point`, `buffer-top-level-form-at-point`, `tlisp-form-complete-p` | a new section of the chapter Miscellaneous, Evaluating T-Lisp |
+| The cache, grep, the projects | `cache-get`, `cache-set`, `cache-save`, `cache-load`; `exec-lookup`, `rg-event->hit`; `project-detect-root`, `project-files-walk`, `project-search` | two new sections of the chapter Miscellaneous, The Cache and Grep and Projects |
+| The rest | `last-command`, `read-string`, `markdown-vault-notes` | a new section of the chapter Miscellaneous |
+
+The cut was read from the code, not from the count: the twelve families hold 48 names (`GRADE/469/census.md`). Ten sections are new; no chapter is; the
+manual keeps its 51 nodes. No section of the piece stands where piece 4 appends one (the ends of the chapters Text Editing and Search, and the end of
+Miscellaneous after Time and Timers), so that the rebase of the second of the two pieces to land meets as little as may be.
+
+### The census
+
+One line by member is in `GRADE/469/census.md`, made by `GRADE/469/piece-5/census-5.ts` from `GRADE/469/census.json`
+(`GRADE/469/census.test.ts` on `9a2ec15e`: `GRADE/469/census-run-p5-0.log`): the name, the file and the line that define it, the calls written in the
+core (94) and in the tests (208). The list is the code's own. No function value of the piece carries a docstring or its parameters. The behaviour of each
+name was measured before a word was written, in a fresh editor under `executeAsync`, by four forks, one by group of families, under
+`GRADE/469/piece-5/RULES.md`; the probes are `GRADE/469/piece-5/probe-<family>-<n>` (files `.test.ts` and `.log`), and the last of each family reads its
+block and runs every line in a fresh editor (`ALL LINES GIVE WHAT THEY SAY`). The tab read each block and ran the rows on it.
+
+### What the piece changes beside the entries
+
+- **The Makefile of the manuals** (`docs/tmax/Makefile`): the two recipes of the `.info` say `makeinfo --no-split`, as the patch of piece 4 does; one row
+  pins them. On `main` `9a2ec15e` the committed `tlisp.info` is NOT the build of its source by that recipe: it was built into a file named `built.info`
+  by `932552fa` (#490), and its 104 node headers say `File: built.info`. The build of the reference that this piece commits names `tlisp.info` again.
+- The reference has 624 entries: the 576 of `main` and the 48 of the piece. Ten sections are new; the manual has 51 nodes.
+- **The three old entries `=`, `<` and `>` and the item Booleans of Data Types** are corrected (point 5 of Open, DECIDED): they wrote `#t` and `#f`,
+  which the reader does not read, and said of `=` that it is "numeric equality".
+- **Two setups of the rows** (`rowsOfAPiece`), each a change in the two generic rows, written as the first option of its point under Open (17 and 18)
+  and NOT pushed until the lead has answered:
+  - a private HOME for the two names of the cache (`inAPrivateHome`: the lines piece 4 wrote on `docs-469-p4`); `cache-save` writes
+    `~/.config/tmax/backlink-cache.json` and replaces the file that is there;
+  - the row of the line for a name whose value is not the same from one editor to the next AND whose line has words (`shell`, whose answer is the
+    name of a terminal): its one form and its boundaries are looked for inside the checked lines, which hold the call and give a fixed answer
+    (`(shell-kill (shell))`), and each of those lines runs whole, alone, and gives what it says. For such a name the row makes no call apart and none
+    with one argument more.
+- **Three rows close the lists** (the last piece; the decisions of the user of 2026-12-14 on points 5 and 6 of Open):
+  - every name of the editor API has its entry, save `NOT_LANDED`: the 50 names of piece 4. They alone may miss an entry, and each of them still misses
+    one, so the list is EMPTIED where the second of the two pieces is rebased on the first (then each half of the row fails until it is);
+  - each entry is the entry of a name that exists: the editor API has it, the standalone names it, the table of the special forms has it, or an editor
+    binds it (asked of the editor as its `fboundp` asks, for a function or a macro, with the testing framework loaded as the daemon loads it);
+    `NAMES_NOTHING_DEFINES` holds the six entries of the chapter Testing Framework whose name nothing defines on this head (point 15 of Open);
+  - no example writes `#t` or `#f`; `=`, `<` and `>` give `t` and `nil`; the chapter Data Types names `t` and `nil`.
+- No line of the new text holds the word `defun` (nine lines on `main`, nine here).
+
+### What the shape of piece 4 becomes here
+
+- **The same rules** for the line of an entry, its one named form, the calls at the boundaries of the optional words, the checked lines and the
+  observations (M-38 to M-41 of piece 4, as M-51 to M-54 here).
+- **The buffer an entry names**: 12 names read the lines of a buffer their first comment names (`withABuffer`): `scan-visible-column`, the four of
+  the case, `buffer-sexp-before-point`, `buffer-top-level-form-at-point`, and the five of the faces that read a buffer.
+- **An empty folder**: five names write or read files of the working folder (`inAnEmptyFolder`): `module-reload`, `project-detect-root`,
+  `project-files-walk`, `project-search`, `markdown-vault-notes`.
+- **A value that is not fixed**: `shell` alone (`term-` and eight letters or digits).
+- **`&optional`**: `shell` (`cwd`), `module-reload` (`path`), `editor-eval-tlisp` (`filename`), `project-detect-root` (`start`), `flash-region`
+  (`ttl-ms`). No name reads keywords or has a second form.
+- **A reader that depends on the machine** is compared, never written as text: the path of `project-detect-root` by `string-suffix-p`.
+
+### Facts measured for the text (the logs under `GRADE/469/piece-5/`)
+
+- The faces are nine and their styles one table for the process: a style set by `face-set-style` holds in every editor made after. A range follows the
+  text of the buffer through an edit. `buffer-set-languages` takes whole lines only, and the last of a range must have a cell. A buffer that visits a
+  file declares no language, whatever the name of the file.
+- `comint-run` reads exactly 2 arguments and gives the name of the buffer, `*COMMAND*`; the buffer is made before the program is started and stays when
+  the program is not found. The names of comint stay in `comint-list` after their program has ended and after `comint-kill`. Right after a start the
+  answer of `comint-process-status` is not stable, so no example writes `exited:N`.
+- `shell` starts the program that `$SHELL` names, in a terminal; with no argument it is the working folder. `shell-kill` sends `SIGTERM`, which an
+  interactive `zsh` ignores: the terminal is ended, its program is not (point 16 of Open). A killed terminal stays in `shell-list`.
+- `scan-visible-column` gives `col` back unless the major mode is `markdown`, the minor mode `wiki-link-display` is on and the file of the buffer has
+  an extension `.md`, `.markdown` or `.mdx`.
+- The four names of the case take no argument; their errors name the command without `ts-` (`upcase-word requires exactly 0 arguments`). The
+  transposition across two lines never happens on this head.
+- `flash-region` takes four or five numbers and gives `nil`; the flash lasts 300 ms by default. No name reads the flash back.
+- `ts-open-external` reads `BROWSER` alone and opens a URL in a browser: its examples are the calls that start nothing (three refusals).
+- `module-reload` refuses a module that is not loaded; a form that fails leaves the module as it was; `defvar` of a bound variable keeps its value.
+- `last-command` is changed only by a command run by name or by a key; in a fresh editor it is the form that turned the mode of the line numbers on.
+  `read-string` asks nothing: it writes the prompt to the status line and gives the empty string.
+- The cache is one file under the HOME; each editor has its own entries; `cache-load` adds to them without clearing.
+
+### Criteria of piece 5
+
+The rows of a piece keep the numbers piece 4 leaves: its five rows are rows 17 to 21 where it lands, so the five of piece 5 are rows 22 to 26 here,
+after the row of the Makefile.
+
+| Id | Criterion | Where it is checked |
+|---|---|---|
+| M-49 | Every name of the piece is a name of the editor API on this head and has exactly one entry of the kind Function. | `test/unit/tlisp-reference-469.test.ts`, row 22 |
+| M-50 | The piece is those 48 names and no others, and none of pieces 1, 2 or 3. | row 22 |
+| M-51 | The line of each entry agrees with the code: its words are the arguments as the code reads them (required, `&optional`, `...` for what is left). The entry holds the one form of its line; the setups of that form and its call, in a fresh editor, give what the entry says with the function reached; without what can be left out the call is an error with the function reached; with one argument more it is an error or gives the same answer. A successful checked call stands at each boundary of the line, and gives in a fresh editor what it says. For a name whose value is not fixed and whose line has words, its one form and its boundaries stand inside checked lines that give a fixed answer, and each of those lines gives in a fresh editor what it says. The roles of the arguments are read against the code by the grader. | row 23; the grader reads the code |
+| M-52 | Each entry says what the name gives, for every kind of argument it accepts. | row 24 (the value of each example); the grader reads the code |
+| M-53 | Each entry says its errors, when it has some, by their message: those of its own checks, those of a function it calls, and those of the engine or the system, named as such; and it says when an argument is not read or not checked. A name that cannot fail says nothing of errors. | row 24; the grader reads the code |
+| M-54 | Each entry has at least one example a reader can type, in every block of its examples, and every example gives what the entry says in a fresh editor, under the evaluator of a key binding. Every checked line calls the name of the entry, except a line that reads what the lines before it changed: that one comes after a successful checked line of its block that calls the name, gives a value, and reads a symbol the example assigned or a reader the entry or its introduction names. A value is never accepted where an error is asked for, nor the reverse; the call is observed, not read from the text. The setups the entry states are made by the row, and the entry states them in its examples: the lines of a buffer; an empty folder; a private HOME for the two names of the cache. | row 24 |
+| M-55 | Each entry stands under a node of the Editor API; the editor binds the name to a function, and the standalone binds it not. | row 25 |
+| M-56 | No sentence of an entry is wider than the code on this head: each is read from the code and, where it can be, measured. Row 24 checks the examples; the grader reads every other sentence of each entry against the code on this head, and measures each claim that can be measured with the examples or the probes under `GRADE/469/piece-5/`. | the grader reads the code beside each entry |
+| M-57 | `tlisp.info` is the build of `tlisp.texinfo` by the recipe of `docs/tmax/Makefile` (`makeinfo --no-split`), committed in the same commit as its source; the build makes one file. `(record)` | row 26; the chain of the end compares the committed file with a build, and counts the files the build makes (`GRADE/469/piece-5/info-build.sh`) |
+| M-58 | The test is red on `main` for what is missing, and fails again when an entry of the piece is removed or changed to say what the code does not give. `(record)` | `GRADE/469/piece-5/red-3.log` (red on `9a2ec15e`: 7 of the 8 new rows fail); the mutations of the fence on the head, and the rest of the evidence: the section "Evidence — piece 5" of the record file |
+| M-59 | The four typechecks pass; the rows of the piece pass; the tests that read the manual before this piece pass. `(record)` | the section "Evidence — piece 5" of the record file |
+| M-60 | Every point under Open is written as its first option, and stays named under Open. | the grader reads that section |
+| M-61 | Every name of the editor API has its entry, save the names of the piece that is not landed (`NOT_LANDED`): they alone may miss one, and each of them still misses one. | the row "every function of the editor's API has its entry, save the names of the piece that is not landed" |
+| M-62 | Each entry of the reference is the entry of a name that exists on this head; the names nothing defines are the six of `NAMES_NOTHING_DEFINES`, and they alone. | the row "each entry of the reference is the entry of a name that exists on this head" |
+| M-63 | No example of the reference writes `#t` or `#f`; `=`, `<` and `>` give `t` and `nil`, and each gives `t` in one example and `nil` in another; the chapter Data Types names `t` and `nil` and writes neither `#t` nor `#f`. | the row "no example writes a boolean the reader cannot read …" |
+| M-64 | The two recipes of `docs/tmax/Makefile` build each manual with `makeinfo --no-split`; each committed `.info` is byte for byte the build of its source by its recipe. | the row "the Makefile builds each manual into one .info file, with makeinfo --no-split"; `GRADE/469/piece-5/info-build.sh` on both manuals |
+
+M-57, M-58 and M-59 are marked `(record)`: they ask for the record of a run, are named in the prompt of every round, and are
+judged once, at the end, from the record file.
+
 ## Goal
 
 `docs/tmax/tlisp.texinfo` (the T-Lisp Language and API Reference) says in its introduction that it
@@ -325,8 +457,8 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 | 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | in work |
 | 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | in work |
 | 3 | Buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations | 39 | in work |
-| 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | not begun |
-| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 46 | not begun |
+| 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | not begun | (BUILT on `docs-469-p4`, stopped at 8 of 10, NOT landed)
+| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 46 | not begun | (BUILT on `docs-469-p5`, not graded; 48 names: the recount on `9a2ec15e`, `GRADE/469/population-5.log`)
 
 135 names of list A stay after piece 2 (`GRADE/469/population-30.log`): three pieces at about fifty,
 by the family cut read from the code at the start of each. The cut was read on `main` `fbee7efa`
@@ -457,7 +589,7 @@ and `apropos` is the one entry that speaks of the editor, in one sentence.
 M-8, M-9 and M-10 ask for the record of a run: they are named in the prompt of every round and
 judged once, in the chain of the end.
 
-## Open — the twelve points, decided by the user on 2026-12-14 and 2026-12-15 (no point here is a finding)
+## Open — the fourteen points decided by the user on 2026-12-14 and 2026-12-15, and the five of piece 5 that wait for a decision (no point here is a finding)
 
 The eleven points were proposals until the user decided them, on 2026-12-14 at about 03:45, in the
 dialog of the questions (`/ask-user-question`; recorded in the same words under the words of the user
@@ -564,6 +696,49 @@ text as it was written (M-35 holds).
     DECIDED 2026-12-15: the user chose "A: comment stands".
 
 
+15. **Six entries of the chapter Testing Framework name nothing that exists** (piece 5). Point 6 says that `deftest`, `test-run`, `test-run-all`,
+    `assert-true`, `assert-false`, `assert-equal` and `assert-not-equal` "name nothing that exists until the modules of trt are loaded", and the user
+    chose "Exist when loaded" on that. Measured on `9a2ec15e` (`GRADE/469/piece-5/probe-closing-1.log`, `probe-closing-2.log`): only `deftest` is
+    defined, and it is a macro (`src/tlisp/core/trt/trt.tlisp:83`), which the daemon loads at its start. The other six are defined NOWHERE, loaded or
+    not: not under `src`, `bin`, `scripts` or `examples`. The real names are `trt-run`, `trt-run-all`, `trt-results`, and `should-equal` and its kind,
+    which the module `editor/trt/assertions` exports. (A, written) The row pins the six by name (`NAMES_NOTHING_DEFINES`): they alone may stand, the
+    chapter is left as it is, and its correction is a new issue (the names of the modules of the core are the row 5, #472). (B) Piece 5 rewrites the
+    chapter to the names of trt. (C) The six entries are removed in piece 5.
+    NOT DECIDED: written as its first option; posted before round 1.
+
+16. **A terminal that cannot be ended** (piece 5). The examples of the six names of the shells each start a terminal with `(shell)`. `shell-kill`
+    sends `SIGTERM`, and an interactive `zsh` (the `$SHELL` of this machine) ignores it: `shell-alive-p` gives `nil` while the `zsh` lives, and it ends
+    when the process of the editor ends (`src/core/pty.ts:102-108`; `GRADE/469/piece-5/probe-shells-2.log`, `-3.log`). So what the last line of those
+    examples starts has not ended when the entry is done, and one pass of the rows leaves about six idle shells until the test process ends. (A,
+    written) Each entry ends its terminal with `shell-kill`, whose call succeeds, and the entry of `shell-kill` and that of `shell` say that on this
+    head the `zsh` is not ended. (B) No typed example that starts a terminal for the six names: the refusals and the names that answer without a
+    terminal alone, and the prose says the rest. Under B the row of the line needs an exemption for `shell`.
+    NOT DECIDED: written as its first option; posted before round 1.
+
+17. **A name whose value is not fixed and whose line has words** (piece 5: `shell`). `shell` gives the name of the terminal it starts, `term-` and
+    eight letters or digits, never the same; its line is `shell &optional cwd`. The row of the line asks for a checked line that IS the one form
+    with a fixed answer, and for the bare call alone with a fixed answer: neither can exist. No name of the pieces before was of this kind (the
+    names whose value was not fixed had no words). (A, written) The one form and each boundary are looked for INSIDE the checked lines, which hold
+    the call and give a fixed answer (`(shell-kill (shell))`, `(shell-kill (let ((cwd ".")) (shell cwd)))`); each of those lines runs whole, alone,
+    and gives what it says; for such a name the row makes no call apart and none with one argument more. This is a change in the two generic rows.
+    (B) `shell` is declared in a list of names the row of the line does not read at all; the grader reads its line and its form.
+    NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead (`MANUALS: WAITING FOR THE LEAD`).
+
+18. **A private HOME for the names of the cache, and what the fence does not see** (piece 5). `cache-save` writes
+    `~/.config/tmax/backlink-cache.json` and replaces the file that is there; `cache-load` reads it. A line without words must have a successful
+    bare call, so `cache-save` cannot be shown without writing. The wrapper of the unit suite makes no private HOME: committed without a setup, the
+    row would empty the cache of whoever runs the test. (A, written) As point 14: the two names are declared in the list of their piece
+    (`inAPrivateHome`), with the lines piece 4 wrote. The fence of point 14 refuses an entry whose FORMS name a file under the HOME; `cache-save`
+    names none, so the fence does not see it: only its declaration in the list protects against it. (B) The whole file of the test runs under a
+    private HOME (one door for every piece), and the list of a piece is not needed.
+    NOT DECIDED: written as its first option; a change in the two generic rows, so it is posted to the lead.
+
+19. **A flash that outlives the editor of the row** (piece 5: `flash-region`). The row requires a successful checked line with its four required
+    words, and that line draws the flash of 300 ms; the editor of the row is disposed before it ends (no error follows: `probe-flash-2.log`). (A,
+    written) That line stands last in the block, with flashes of 60 ms before it. (B) Declare the default flash in the rows, which changes the two
+    generic rows.
+    NOT DECIDED: written as its first option; posted before round 1.
+
 ## Out of this issue
 
 Found while the text of piece 2 was measured; the entries say what the code does on this head, and
@@ -622,3 +797,30 @@ head):
   `buffer-append`, `buffer-fixed-lines`, `buffer-set-fixed-lines`) still act on the buffer that was shown, which is
   no longer in the table of the editor; `buffer-kill`, `buffer-bury` and `buffer-rename` give an error there
   (`GRADE/469/piece-3/probe-round-p3-3.log`, section 3).
+
+Found while the text of piece 5 was measured (`GRADE/469/piece-5/`; the entries say what the code does on this head):
+
+- `run-node` and `run-python` of the core cannot work: they call `comint-run` with three arguments (`src/tlisp/core/commands/comint.tlisp:12`,
+  `:19`), and the name reads exactly two.
+- `shell-kill` ends the terminal and not its program: it sends `SIGTERM`, which an interactive `zsh` ignores (`src/core/pty.ts:102-108`).
+  `dispose()` of an editor leaves its terminals running; `TerminalManager.destroyAll` (`src/core/terminal-manager.ts:172`) is called by
+  nothing under `src`.
+- `project-files-walk` and `project-search` refuse a second and a third argument, and the core passes them an ignores list
+  (`src/tlisp/core/commands/project.tlisp:41`, `:68`): `project-find-file` and `project-search-cmd` fail at that call.
+- `read-string` asks nothing: it writes the prompt to the status line and gives the empty string. Six commands of the core call it (the search
+  of a project, the links and the names of markdown) and get the empty string.
+- The four names of the cache have no caller under `src`. `buffer-sexp-before-point` and `last-command` accept any number of arguments;
+  `cache-get` and `cache-set` accept one more.
+- The transposition across two lines never happens on this head (`src/editor/api/case-ops.ts:101-127`, `:141-143`), where the comment of the
+  code and the docstring of the command say it does. A word is ASCII alone for the four names of the case.
+- `comint-run` passes an element of `args` that is not a string as the empty string (`src/editor/api/comint-ops.ts:192`). `comint-ops.ts:193-194`
+  reads a name of a buffer and a folder that are never reached.
+- `buffer-set-languages` says "the first line is after the last" for a first line that is not a whole number
+  (`src/editor/api/face-ops.ts:153-155`). `buffer-set-face` adds a range to a buffer marked read-only without a refusal (`:86-108`).
+- Sixteen old entries name things that an editor binds and that neither list A nor list B has: the nine of the windows (`split-window`,
+  `window-next`, `window-prev`, `window-close`, `window-list`, `window-current`, `window-count`, `window-resize-height`,
+  `window-resize-width`), the four of the count (`count-get`, `count-set`, `count-reset`, `count-active`), `keymap-set`, `keymap-keys` and
+  `keymap-active`. `count-get` is bound by `defineRaw` (`src/editor/editor.ts:1483`), apart from the editor API that `createEditorAPI` gives.
+- Old entries the code contradicts, older than this issue and not touched: `buffer-replace-range start end text` (the code reads five
+  arguments). Eight old entries say in their prose that a name returns `#t`, a word the reader does not read; the decision on point 5 names the
+  three entries of Comparison and the sentence of Data Types alone.
