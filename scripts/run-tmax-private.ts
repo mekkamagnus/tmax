@@ -5,7 +5,7 @@
  * rules "every tmax call carries its socket in the same command line" and "never poll
  * a user's socket with `tmax -e` (it spawns a daemon)".
  *
- * Usage: bun scripts/tmax-priv.ts <tmax args...>
+ * Usage: bun scripts/run-tmax-private.ts <tmax args...>
  *   TMAX_PRIV_KEEP=1  keep the private folders and print them (for debugging a run)
  *
  * What it does: creates one temp dir per run; TMAX_SOCKET=<dir>/s, TMPDIR=<dir>,

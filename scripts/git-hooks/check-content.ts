@@ -22,8 +22,16 @@
  * Exit 0 when nothing is wrong; exit 1 with one line a problem, each naming
  * the fix; exit 2 when the check itself could not run.
  *
+ * WHAT IS READ. When git names the files, their content is read from git, not
+ * from the disk: `--staged` reads the index (what the commit will hold), a range
+ * reads the commit `--to` names. A file repaired or removed on the disk after
+ * `git add` does not hide what is staged, and a file changed on the disk alone
+ * does not refuse a clean commit (both measured 2026-12-16). A file that cannot
+ * be read is an error of the check (exit 2), never a silent pass.
+ *
  * `--from` may be a revision this checkout does not know (CI gives the zero SHA
- * for a new branch): the tip commit alone is checked then.
+ * for a new branch): the tip commit alone is checked then, a merge commit against
+ * its first parent.
  *
  * EXCEPTIONS (the `correct` skill: "Exceptions go on the offending line with a
  * reason, an expiry date, and a human's approval"). A conflict marker cannot
@@ -110,7 +118,7 @@ export const scanText = (bytes: Uint8Array, path: string): readonly Problem[] =>
   if (bytes.includes(0)) {
     return [{
       path, line: null,
-      text: `${path}: contains a RAW NUL byte. Fix: write it as an escape (String.fromCharCode(0), or "\\0" in a string), not as the byte itself; rg skips such a file as binary.`,
+      text: `${path}: contains a RAW NUL byte. Fix: write it as an escape (String.fromCharCode(0), or "\\0" in a string), not as the byte itself; rg skips such a file as binary. If the file is a binary type (an image, an archive), its extension belongs in the list BINARY_EXTENSIONS of scripts/git-hooks/check-content.ts.`,
     }];
   }
   const lines = new TextDecoder().decode(bytes).split("\n");
@@ -123,11 +131,54 @@ export const scanText = (bytes: Uint8Array, path: string): readonly Problem[] =>
   });
 };
 
-/** Scan one file on disk. A file of a binary type is not read; a file that cannot be read is left to git. */
-const scanFile = (absolutePath: string, path: string): readonly Problem[] => {
-  if (isBinaryPath(path)) return [];
-  const bytes = tryCatch(() => readFileSync(absolutePath), () => "");
-  return isRight(bytes) ? scanText(bytes.right, path) : [];
+/** Scan one file on the disk, by the name it was given with (a file of a binary type is not read). */
+const scanDiskFile = (path: string): Either<string, readonly Problem[]> => isBinaryPath(path)
+  ? right([])
+  : map(tryCatch(() => readFileSync(path), (error) => `cannot read "${path}": ${String(error)}`), (bytes) => scanText(bytes, path));
+
+/**
+ * Read many files as git holds them, in ONE call: `git cat-file --batch` takes a line
+ * `<revision>:<path>` and answers the header `<sha> <type> <size>`, the content, a newline.
+ * A line that ends in "missing" (a submodule has no content of its own here) gives null.
+ */
+const readFromGit = (specs: readonly string[]): Either<string, readonly (Uint8Array | null)[]> => {
+  if (specs.length === 0) return right([]);
+  const run = tryCatch(
+    () => spawnSync("git", ["cat-file", "--batch"], { input: specs.join("\n") + "\n", maxBuffer: 1024 * 1024 * 1024 }),
+    (error) => `git cat-file --batch: ${String(error)}`,
+  );
+  if (!isRight(run)) return left(run.left);
+  if (run.right.status !== 0) return left((run.right.stderr ?? "").toString().trim());
+  const out = run.right.stdout;
+  const contents: (Uint8Array | null)[] = [];
+  let at = 0;
+  for (const spec of specs) {
+    const end = out.indexOf(0x0a, at);
+    if (end < 0) return left(`git cat-file --batch: no answer for "${spec}"`);
+    const header = out.subarray(at, end).toString("utf8");
+    at = end + 1;
+    if (header.endsWith(" missing")) { contents.push(null); continue; }
+    const size = Number(header.split(" ")[2]);
+    if (!header.includes(" blob ") || !Number.isSafeInteger(size) || at + size > out.length) {
+      return left(`git cat-file --batch: an answer this check cannot read for "${spec}": ${header}`);
+    }
+    contents.push(out.subarray(at, at + size));
+    at += size + 1;
+  }
+  return right(contents);
+};
+
+/** The problems of the files git names, read from `revision` (the index for `--staged`, a commit for a range). */
+const scanGitPaths = (paths: readonly string[], revision: string): Either<string, readonly Problem[]> => {
+  // The protocol takes one path a line: a path with a newline would shift every answer after it.
+  const unreadable = paths.find((path) => path.includes("\n"));
+  if (unreadable !== undefined) return left(`cannot read a path with a newline in its name: ${JSON.stringify(unreadable)}`);
+  const text = paths.filter((path) => !isBinaryPath(path));
+  const contents = readFromGit(text.map((path) => `${revision}:${path}`));
+  if (!isRight(contents)) return left(contents.left);
+  const problems: Problem[] = [];
+  contents.right.forEach((bytes, index) => { if (bytes !== null) problems.push(...scanText(bytes, text[index] ?? "")); });
+  return right(problems);
 };
 
 /** Parse a day written YYYY-MM-DD. Pure. */
@@ -212,21 +263,30 @@ const isNoRev = (rev: string | undefined): boolean => rev === undefined || /^0*$
 const listStaged = (): Either<string, readonly string[]> =>
   map(git(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]), splitZ);
 
-/** The files two commits differ in; when `from` names nothing, the files of the tip commit alone. */
+/**
+ * The files two commits differ in; when `from` names nothing, the files of the tip commit alone.
+ * A merge commit is read against its first parent: that is what it brings in (on CI a pull
+ * request is checked out as a merge commit, and `diff-tree` names no file of a merge by itself).
+ */
 const listRange = (from: string | undefined, to: string): Either<string, readonly string[]> => {
-  const start = from !== undefined && !isNoRev(from) && revExists(from) ? from : undefined;
+  const start = from !== undefined && !isNoRev(from) && revExists(from)
+    ? from
+    : revExists(`${to}^2`) ? `${to}^1` : undefined;
   const args = start === undefined
     ? ["diff-tree", "--root", "--no-commit-id", "--name-only", "--diff-filter=ACMR", "-z", "-r", to]
     : ["diff", "--name-only", "--diff-filter=ACMR", "-z", start, to];
   return map(git(args), splitZ);
 };
 
-/** The root of the working tree the check runs in. */
-const repoRoot = (): Either<string, string> => map(git(["rev-parse", "--show-toplevel"]), (out) => out.trim());
-
 /* ------------------------------------------------------------------ */
 /* The command                                                        */
 /* ------------------------------------------------------------------ */
+
+/** What was asked: the index (the hook), a range (CI), or files by name. */
+type Request =
+  | { readonly kind: "staged"; readonly paths: readonly string[] }
+  | { readonly kind: "range"; readonly paths: readonly string[]; readonly to: string }
+  | { readonly kind: "files"; readonly paths: readonly string[] };
 
 /** The value after a flag, or undefined when the flag is absent or has no value. Pure. */
 const option = (argv: readonly string[], flag: string): string | undefined => {
@@ -235,22 +295,33 @@ const option = (argv: readonly string[], flag: string): string | undefined => {
   return value === undefined || value.startsWith("--") ? undefined : value;
 };
 
-/** The files to check, by the mode the arguments ask for. */
-const filesToCheck = (argv: readonly string[]): Either<string, readonly string[]> => {
-  const staged = argv.includes("--staged");
-  const ranged = argv.includes("--from") || argv.includes("--to");
-  if (staged) return listStaged();
-  if (ranged) return listRange(option(argv, "--from"), option(argv, "--to") ?? "HEAD");
-  return right(argv);
+/** What the arguments ask for, with the files of it. */
+const requestOf = (argv: readonly string[]): Either<string, Request> => {
+  if (argv.includes("--staged")) return map(listStaged(), (paths): Request => ({ kind: "staged", paths }));
+  const to = option(argv, "--to") ?? "HEAD";
+  if (argv.includes("--from") || argv.includes("--to")) return map(listRange(option(argv, "--from"), to), (paths): Request => ({ kind: "range", paths, to }));
+  return right<Request, string>({ kind: "files", paths: argv });
 };
 
-/** Scan the files git named and apply the exceptions. */
-const find = (files: readonly string[]): Either<string, readonly Problem[]> => {
-  const root = repoRoot();
-  const problems = files.flatMap((path) => scanFile(isRight(root) ? join(root.right, path) : path, path));
-  const text = tryCatch(() => readFileSync(EXCEPTIONS_FILE, "utf8"), () => "");
-  const rules: Either<string, readonly ExceptionRule[]> = isRight(text) ? parseExceptions(text.right) : right([]);
-  return isRight(rules) ? right(applyExceptions(problems, rules.right, Date.now())) : left(rules.left);
+/** The problems of the files given by name, read on the disk; the first one that cannot be read stops the check. */
+const scanNamed = (paths: readonly string[]): Either<string, readonly Problem[]> => {
+  const problems: Problem[] = [];
+  for (const path of paths) {
+    const found = scanDiskFile(path);
+    if (!isRight(found)) return left(found.left);
+    problems.push(...found.right);
+  }
+  return right(problems);
+};
+
+/** The problems of the request, the exceptions applied. */
+const find = (request: Request): Either<string, readonly Problem[]> => {
+  const problems = request.kind === "files" ? scanNamed(request.paths) : scanGitPaths(request.paths, request.kind === "staged" ? "" : request.to);
+  if (!isRight(problems)) return left(problems.left);
+  const text = tryCatch(() => readFileSync(EXCEPTIONS_FILE, "utf8"), (error) => `cannot read ${EXCEPTIONS_FILE}: ${String(error)}`);
+  if (!isRight(text)) return left(text.left);
+  const rules = parseExceptions(text.right);
+  return isRight(rules) ? right(applyExceptions(problems.right, rules.right, Date.now())) : left(rules.left);
 };
 
 /** The usage text. */
@@ -272,11 +343,11 @@ export const report = (problems: readonly Problem[]): number => {
 
 /** The command line. */
 export const main = async (argv: readonly string[]): Promise<number> => {
-  const files = filesToCheck(argv);
-  if (!isRight(files)) { console.error(`CHECK COULD NOT RUN: ${files.left}\n${USAGE}`); return 2; }
+  const request = requestOf(argv);
+  if (!isRight(request)) { console.error(`CHECK COULD NOT RUN: ${request.left}\n${USAGE}`); return 2; }
   const from = option(argv, "--from");
-  if (from !== undefined && isNoRev(from)) console.error(`Note: the revision "${from}" names nothing here; the tip commit alone is checked.`);
-  const found = find(files.right);
+  if (from !== undefined && isNoRev(from)) console.error(`Note: the revision "${from}" names nothing here; the tip commit alone is checked (a merge commit: against its first parent).`);
+  const found = find(request.right);
   if (!isRight(found)) { console.error(`CHECK COULD NOT RUN: ${found.left}`); return 2; }
   return report(found.right);
 };

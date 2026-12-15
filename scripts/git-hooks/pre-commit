@@ -1,12 +1,26 @@
-#!/usr/bin/env bun
-/**
- * pre-commit — the git hook. It only calls the check that CI runs too:
- * scripts/git-hooks/check-content.ts (RFC-057).
- *
- * Switch it on in a clone with:  bun scripts/git-hooks/install.ts
- * (The setting lives in the shared .git/config, so every worktree of a clone has it;
- * the hook file itself comes from the tree that is checked out.)
- */
-import { main } from "./check-content.ts";
+#!/bin/sh
+# pre-commit — the git hook. It only calls the check that CI runs too:
+# scripts/git-hooks/check-content.ts (RFC-057).
+#
+# Switch it on in a clone with:  bun scripts/git-hooks/install.ts
+# (The setting lives in the shared .git/config, so every worktree of a clone has it;
+# the hook file itself comes from the tree that is checked out.)
+#
+# This is a shell file because a program that runs git without bun on its PATH (a
+# GUI client, cron) would be refused with "bun: No such file or directory": a
+# refusal that names no fix. Where the installer of bun puts it is tried first,
+# and when bun is nowhere the refusal says what to do.
 
-process.exit(await main(["--staged"]));
+# bun was not found on the PATH: try where its installer puts it.
+if ! command -v bun >/dev/null 2>&1 && [ -x "$HOME/.bun/bin/bun" ]; then
+  PATH="$HOME/.bun/bin:$PATH"
+  export PATH
+fi
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "CHECK COULD NOT RUN: bun was not found on the PATH, so the commit check did not run." >&2
+  echo "Fix: install bun (https://bun.sh) or put it on the PATH of the program that runs git, then commit again." >&2
+  exit 2
+fi
+
+exec bun "$(dirname "$0")/check-content.ts" --staged

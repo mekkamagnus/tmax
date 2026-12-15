@@ -393,3 +393,20 @@ A grading loop is `grader → fix`, repeated. On one issue a tab fixed one examp
 Three waiters of mine waited for the end of a test run with `until <check>; do :; done` — a loop with an empty body, which runs the check as fast as the machine allows. Two ran in the background for as long as the run (tens of minutes) and burned a core each, on a machine other workers share, under the rule "one heavy run at a time". The tests themselves were fine; the waiting was the cost.
 
 **Rule:** a loop that waits puts a `sleep` in its body — seconds, not fractions, for a run that takes minutes: `until grep -q DONE SUMMARY.txt; do sleep 20; done`. For one notification, run that in the background and let it end the task; do not poll a running job's output by hand, and do not hold a foreground shell in a busy loop either. A monitor that watches a log is written so that it is woken by a line, not by asking.
+
+## The commit check: what it reads, and what a proof of a hook must do (RFC-057, 2026-12-16)
+
+The check of `scripts/git-hooks/check-content.ts` was reviewed by a second agent on 2026-12-16, by measurement in throwaway repositories. What it got wrong first, and what the measurements taught:
+
+1. **A hook reads the index, never the file on the disk.** The first version opened the file on the disk. A marker staged and repaired on the disk afterwards (`git add -p`, an edit after `git add`) was COMMITTED; a marker staged and its file removed was committed; a clean file with a marker on the disk alone was refused. Read the content from git: `git cat-file --batch` with `:<path>` for the index, `<rev>:<path>` for a range (CI).
+2. **A file that cannot be read is an error of the check, never a silent pass.** A name joined onto the wrong root did not exist, and the check answered 0 without a word.
+3. **A refusal is not the check.** A hook that crashes refuses every commit too (an import removed by mistake made every refusal of a probe "right"). A test of a hook asserts the WORDS of the check (the file and the line) and that its own setup happened (a first commit through the hook, exit 0).
+4. **git runs a hook only when its file is executable, and says nothing when it is not.** A file exported with `git show … > file` has no executable bit, and a whole probe run "passed" with no hook at all. Prove a hook through git: `git hook run pre-commit` (git 2.36 or later) answers exit 1 with git's hint for such a file.
+5. **`git rebase --continue` runs no `pre-commit` hook.** A marker left in a resolved conflict is committed with exit 0. `git merge --continue` and `git cherry-pick --continue` do run it. The range form of the check (CI) catches the commit at the push.
+6. **`git diff-tree -r <merge>` names no file of a merge commit by itself.** "The tip commit alone" read nothing when the tip was a merge (on CI a pull request is checked out as a merge commit). A merge is read against its first parent.
+7. **The first run of a NEW executable file is slow on macOS**: about a second, more under load. A test that copies a hook file for each of its tests pays it each time (31 s for one file); one shared copy paid it once (9 s).
+8. **`xargs` answers 1 for any non-zero exit of its command, and runs nothing on an empty list.** A verdict taken through `xargs` said "exit 0" for a check that never ran. Give the witness IN the list, and take the exit code from the command itself.
+9. **`bun run typecheck` reads `src`, `test`, `tmax-use` and `bench`.** Nothing typechecks `scripts/` unless a test imports it. A temporary tsconfig with `typeRoots` on the worktree's `node_modules/@types` and the scripts in `files` does.
+10. **A probe makes its folder after everything that can fail, or removes it in a `finally`.** Three probes of one session crashed before their own cleanup (a name used and not imported) and each left a folder in the temp area.
+
+**Rule:** a check that guards a commit is proven on what the COMMIT holds (read from git), through the program that will run it (git), with the words of the check asserted — and its tests are seen to fail on the code they replace.
