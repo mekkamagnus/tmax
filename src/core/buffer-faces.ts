@@ -17,6 +17,56 @@
  */
 
 import type { Position } from "./contracts/primitives.ts";
+import type { BufferRange } from "./contracts/buffer.ts";
+
+const whole = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value);
+
+/** Whether a value is a position: an object whose line and column are whole numbers. */
+const isPosition = (value: unknown): value is Position => {
+  if (typeof value !== "object" || value === null) return false;
+  const { line, column } = value as { line?: unknown; column?: unknown };
+  return whole(line) && whole(column);
+};
+
+/**
+ * The ranges a buffer made again keeps when it is made from LINES (SPEC-495): each range of RANGES as
+ * far as the cells of the new text go.
+ *
+ *  - A range is an object with a start and an end that are positions, and ONE name: a string `face`
+ *    or a string `language`. Anything else (a non-object, a position that is not one, a name that is
+ *    missing, not a string, or two) is not a range: none. Nothing is thrown: the list comes from a
+ *    file as well as from a buffer.
+ *  - The first cell of the range must be a cell of the new text (a column at most the length of its
+ *    line: a range may begin after the last cell of a line and end on the next one). A range that
+ *    begins past the text is dropped.
+ *  - The end is cut to the text: an end on a line the text no longer has is the last cell of the
+ *    last line of the text; a column past the length of its line is that length. A range left with
+ *    no cell (its end at or before its first cell) is dropped.
+ * The positions are new objects: the buffer shares none with what it was made from.
+ */
+export function rangesWithin(ranges: readonly unknown[], lines: ReadonlyArray<string>): BufferRange[] {
+  if (ranges.length === 0 || lines.length === 0) return [];
+  const out: BufferRange[] = [];
+  for (const range of ranges) {
+    if (typeof range !== "object" || range === null) continue;
+    const { start: from, end: to, face, language } = range as Record<string, unknown>;
+    const hasFace = typeof face === "string" && !("language" in range);
+    const hasLanguage = typeof language === "string" && !("face" in range);
+    if (!hasFace && !hasLanguage) continue;
+    if (!isPosition(from) || !isPosition(to)) continue;
+    const startLine = lines[from.line];
+    // the first cell: a cell of the text
+    if (startLine === undefined || from.column < 0 || from.column > startLine.length || to.column < 0) continue;
+    // the end: a line the text no longer has is the last line, and its end is that line's last cell
+    const endLine = Math.min(to.line, lines.length - 1);
+    const endColumn = to.line >= lines.length ? lines[endLine]!.length : Math.min(to.column, lines[endLine]!.length);
+    if (from.line > endLine || (from.line === endLine && from.column >= endColumn)) continue;
+    const start = { line: from.line, column: from.column };
+    const end = { line: endLine, column: endColumn };
+    out.push(hasFace ? { start, end, face: face as string } : { start, end, language: language as string });
+  }
+  return out;
+}
 
 /** The zone of an edit of a buffer. Lines and columns are those of the OLD buffer. */
 export interface EditZone {

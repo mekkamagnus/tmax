@@ -75,8 +75,9 @@ export interface TextBuffer {
 
 /**
  * SPEC-423: a range of a buffer marked with the name of a face. The end is the first cell
- * after the range. A range lives on the buffer as its text does: it is moved by the edits
- * of the buffer and it is not kept by a buffer made anew from a text.
+ * after the range. A range lives on the buffer as its text does: it is moved by the edits of
+ * the buffer, and a buffer made again from the text of another keeps it, as far as the cells of
+ * its new text go (SPEC-495; `TextBufferImpl.again` and `rangesWithin`). A NEW buffer has none.
  */
 export interface FaceRange {
   readonly start: Position;
@@ -131,3 +132,11 @@ export const facesOf = (buffer: TextBuffer | null | undefined): readonly FaceRan
 /** The ranges declared in a language of a buffer (SPEC-423, piece 2): its own, none otherwise. */
 export const languagesOf = (buffer: TextBuffer | null | undefined): readonly LanguageRange[] =>
   isFacedBuffer(buffer) ? buffer.getLanguages() : [];
+
+/**
+ * The ranges of a buffer for the one list of a buffer made again from it (SPEC-495): its faces, then
+ * its languages, each list in its order. That is the order `withFaces` and `withLanguages` give, and
+ * no reader reads across the two lists. None for a buffer that cannot hold ranges.
+ */
+export const rangesOf = (buffer: TextBuffer | null | undefined): BufferRange[] =>
+  isFacedBuffer(buffer) ? [...buffer.getFaces(), ...buffer.getLanguages()] : [];

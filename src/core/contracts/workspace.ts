@@ -8,7 +8,7 @@
  */
 
 import type { Position } from "./primitives.ts";
-import type { TextBuffer } from "./buffer.ts";
+import { facesOf, languagesOf, type BufferRange, type FaceRange, type LanguageRange, type TextBuffer } from "./buffer.ts";
 import type {
   Window,
   Tab,
@@ -121,6 +121,10 @@ export interface WorkspaceData {
     fixedLines?: number;
     /** #393: how many characters at the start of the first line that is free are fixed too (0 when absent). */
     fixedPrefixColumns?: number;
+    /** SPEC-495: the ranges of the buffer with a face, as plain JSON; ABSENT when it has none. */
+    faces?: FaceRange[];
+    /** SPEC-495: the ranges of lines declared in a language, as plain JSON; ABSENT when it has none. */
+    languages?: LanguageRange[];
   }>;
   windows: Array<{  // Serialized window list
     id: string;
@@ -174,6 +178,35 @@ export interface WorkspaceData {
  * Increment when `WorkspaceData` schema changes incompatibly.
  */
 export const CURRENT_WORKSPACE_FORMAT_VERSION = 1;
+
+/** The fields of the data of a buffer that hold its ranges (SPEC-495). */
+export type BufferRangesData = Pick<WorkspaceData["buffers"][number], "faces" | "languages">;
+
+/**
+ * The fields of the data of a saved buffer that hold its ranges (SPEC-495). NONE when the buffer has
+ * no range: an absent field is not written to the file, so the file of a workspace whose buffers
+ * have no range is what it was. The positions are copies.
+ */
+export const rangesToData = (buffer: TextBuffer): BufferRangesData => {
+  const faces = facesOf(buffer);
+  const languages = languagesOf(buffer);
+  if (faces.length === 0 && languages.length === 0) return {};
+  const copy = <T extends Position>(p: T): Position => ({ line: p.line, column: p.column });
+  return {
+    faces: faces.map((range) => ({ start: copy(range.start), end: copy(range.end), face: range.face })),
+    languages: languages.map((range) => ({ start: copy(range.start), end: copy(range.end), language: range.language })),
+  };
+};
+
+/**
+ * The ranges the data of a buffer holds (SPEC-495): its faces, then its languages. Data saved
+ * before has no such field: none. A field that is not an array is none; what each element is,
+ * `rangesWithin` decides when the buffer is made.
+ */
+export const rangesOfData = (data: BufferRangesData): BufferRange[] => [
+  ...(Array.isArray(data.faces) ? data.faces : []),
+  ...(Array.isArray(data.languages) ? data.languages : []),
+];
 
 /**
  * Who is behind a connection: a human at a terminal, or an agent. A request

@@ -4,6 +4,7 @@ import { getWrappedViewportTop, wordWrapActive } from "../frontend/render/buffer
 import { getVisibleViewportTop } from "../core/viewport.ts";
 import type { EditorState, Tab, Window } from "../core/contracts/editor.ts";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
+import { rangesOfData, rangesToData, type BufferRangesData } from "../core/contracts/workspace.ts";
 import { Either } from "../utils/task-either.ts";
 import type { WorkspaceState, WorkspaceData, BufferMetadata, BufferModeState } from "../core/contracts/workspace.ts";
 import type { SerializedEditorState } from "./rpc/types.ts";
@@ -556,6 +557,8 @@ export function workspaceToData(workspace: WorkspaceState): WorkspaceData {
       // #393: the fixed lines and the fixed prefix go with the text (TextBufferImpl.withFixedLines).
       fixedLines: buffer.getFixedLines(),
       fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0,
+      // SPEC-495: the ranges go with the text; no field when the buffer has none.
+      ...rangesToData(buffer),
     });
   }
 
@@ -627,7 +630,7 @@ export function dataToWorkspace(data: WorkspaceData): WorkspaceState {
   const bufferModeStates = new Map<string, BufferModeState>();
 
   for (const bufferData of data.buffers ?? []) {
-    const buffer = TextBufferImpl.create(bufferData.content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0);
+    const buffer = TextBufferImpl.create(bufferData.content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0, rangesOfData(bufferData));
     buffers.set(bufferData.name, buffer);
     bufferMetadata.set(bufferData.name, {
       name: bufferData.name,
@@ -742,7 +745,7 @@ export function deserializeBufferList(raw: unknown[]): Map<string, ReturnType<ty
     const record = item as Record<string, unknown>;
 
     if (typeof record.name === "string" && typeof record.content === "string") {
-      buffers.set(record.name, TextBufferImpl.create(record.content, typeof record.fixedLines === "number" ? record.fixedLines : 0, typeof record.fixedPrefixColumns === "number" ? record.fixedPrefixColumns : 0));
+      buffers.set(record.name, TextBufferImpl.create(record.content, typeof record.fixedLines === "number" ? record.fixedLines : 0, typeof record.fixedPrefixColumns === "number" ? record.fixedPrefixColumns : 0, rangesOfData(record as BufferRangesData)));
     }
   }
 

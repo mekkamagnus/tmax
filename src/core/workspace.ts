@@ -23,6 +23,7 @@ import { createHash } from 'crypto';
 
 // N9: single source of truth for format version (defined in types.ts)
 import { CURRENT_WORKSPACE_FORMAT_VERSION } from './types.ts';
+import { rangesOfData, rangesToData } from './contracts/workspace.ts';
 export { CURRENT_WORKSPACE_FORMAT_VERSION };
 const CURRENT_FORMAT_VERSION = CURRENT_WORKSPACE_FORMAT_VERSION;
 
@@ -348,6 +349,9 @@ export class WorkspaceManager {
         lighters: buffer.lighters ?? [],
         fixedLines: buffer.fixedLines ?? 0,
         fixedPrefixColumns: buffer.fixedPrefixColumns ?? 0,
+        // SPEC-495: the ranges are part of what a save writes: a change of a range alone is a change.
+        faces: buffer.faces ?? [],
+        languages: buffer.languages ?? [],
       }));
       hash.update('\n');
     }
@@ -580,6 +584,9 @@ export class WorkspaceManager {
 
         for (const bufferData of buffersList) {
           let content = bufferData.content;
+          // SPEC-495: true when the text is taken from the disk and is not the text of the workspace: the
+          // ranges were declared for the text of the workspace, so that buffer has none.
+          let fromDisk = false;
           if (bufferData.filename) {
             try {
               const diskContent = await fs.readFile(bufferData.filename, 'utf-8');
@@ -589,13 +596,14 @@ export class WorkspaceManager {
                 }
               } else {
                 content = diskContent;
+                fromDisk = diskContent !== bufferData.content;
               }
             } catch {
               // Missing/unreadable files fall back to serialized content.
             }
           }
 
-          const buffer = TextBufferImpl.create(content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0);
+          const buffer = TextBufferImpl.create(content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0, fromDisk ? [] : rangesOfData(bufferData));
           buffers.set(bufferData.name, buffer);
           bufferMetadata.set(bufferData.name, {
             name: bufferData.name,
@@ -797,7 +805,9 @@ export class WorkspaceManager {
             // #393: the fixed lines and the fixed prefix go with the text.
             fixedLines: buffer.getFixedLines(),
             // #393: and the prefix of the line after them.
-            fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0
+            fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0,
+            // SPEC-495: the ranges go with the text; no field when the buffer has none.
+            ...rangesToData(buffer)
           });
         }
 

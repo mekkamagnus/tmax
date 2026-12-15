@@ -610,7 +610,7 @@ describe("SPEC-490 C-8: made again from the text, and nothing added twice", () =
     } finally { dispose(); }
   });
 
-  test("C-8 THE REAL PATH: a buffer brought back by a workspace (taken out of the editor and brought into it again) has no range; it has them again at A, at tlisp-repl, and at an Enter pressed with no key of the mode before it", async () => {
+  test("C-8 THE REAL PATH: a buffer brought back by a workspace (taken out of the editor and brought into it again) has the same ranges as before (SPEC-495); A, tlisp-repl and an Enter add none", async () => {
     const { editor, ev, keys, text, dispose } = await repl();
     try {
       for (const form of WITH_ERROR) await keys(form + "\r");
@@ -618,8 +618,8 @@ describe("SPEC-490 C-8: made again from the text, and nothing added twice", () =
       expect((before[0] as unknown[]).length).toBeGreaterThan(0); // the premise: the ranges are those of the spec
       // A brings the user back to the prompt (a workspace brought in leaves the editor in the normal mode)
       editor.applyWorkspace(editor.exportWorkspace());
-      // the ranges do not go with the text when the buffer is made again
-      expect([ev("(buffer-current)"), text(), languages(ev), faces(ev)]).toEqual(["*tlisp-repl*", FIVE_TEXT, [], []]);
+      // the ranges go with the text when the buffer is made again (SPEC-495)
+      expect([ev("(buffer-current)"), text(), languages(ev), faces(ev)]).toEqual(["*tlisp-repl*", FIVE_TEXT, ...before]);
       await keys("A");
       expect([ev("(editor-mode)"), languages(ev), faces(ev)]).toEqual(["insert", ...before]);
       // the command again
@@ -629,7 +629,7 @@ describe("SPEC-490 C-8: made again from the text, and nothing added twice", () =
       // an Enter at the prompt with no key of the mode before it: the insert mode and the cursor are set by primitives, so
       // the print goes through the selection and the mode on a plain buffer; every entry is declared, the new one too
       editor.applyWorkspace(editor.exportWorkspace());
-      expect([languages(ev), faces(ev)]).toEqual([[], []]);
+      expect([languages(ev), faces(ev)]).toEqual(before);
       ev('(editor-set-mode "insert")');
       ev("(cursor-move 8 7)");
       await keys("42\r");
@@ -677,7 +677,7 @@ describe("SPEC-490 C-9: what a print reads", () => {
 });
 
 describe("SPEC-490 C-11: the manual says what the buffer shows", () => {
-  test("C-11 the chapter Evaluation of the T-Lisp reference has a section on the REPL of the editor that names the buffer, its prompt, its marker, the face of the prompt and the face of an error, the wait after a buffer is made again, and the limit of an input of several forms; its .info has the section", () => {
+  test("C-11 the chapter Evaluation of the T-Lisp reference has a section on the REPL of the editor that names the buffer, its prompt, its marker, the face of the prompt and the face of an error, the colours after a buffer is made again, and the limit of an input of several forms; its .info has the section", () => {
     const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8");
     const start = manual.indexOf("@node Evaluation\n");
     expect(start).toBeGreaterThanOrEqual(0);
@@ -685,7 +685,7 @@ describe("SPEC-490 C-11: the manual says what the buffer shows", () => {
     const section = /@(?:section|subsection)\s+([^\n]*REPL[^\n]*)\n/.exec(chapter);
     expect(section).not.toBeNull();
     const body = chapter.slice(section!.index + section![0].length);
-    for (const word of ["*tlisp-repl*", "TLISP>", "=>", "@code{help-link}", "plain until then", "first complete form"]) expect(body).toContain(word);
+    for (const word of ["*tlisp-repl*", "TLISP>", "=>", "@code{help-link}", "as soon as it is shown", "first complete form"]) expect(body).toContain(word);
     expect(body).toMatch(/face\s+@code\{error\}/);
     const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8");
     expect(info).toContain(section![1]!.trim());
