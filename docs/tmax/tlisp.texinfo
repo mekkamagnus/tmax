@@ -3161,9 +3161,15 @@ Change from cursor to end of line (c$).
 The four names below comment and uncomment lines with the comment prefix of
 the major mode of the buffer shown: @code{;} for @code{lisp}, @code{//} for
 @code{typescript}, @code{#} for @code{python}.  @code{major-mode-get} names
-the mode, and @code{major-mode-set} sets it.  The modes @code{fundamental}
-and @code{markdown} have no comment syntax, so the three names that change a
-line refuse there.  The command bound to @kbd{M-;} in the normal and the
+the mode, and @code{major-mode-set} sets it.  A comment syntax is given to the modes of a table of the code, by
+the name of the mode: @code{;} for @code{lisp}, @code{clojure} and @code{scheme};
+@code{//} for @code{typescript}, @code{javascript}, @code{tsx}, @code{js},
+@code{c}, @code{cpp}, @code{c++}, @code{java}, @code{go}, @code{rust},
+@code{swift}, @code{kotlin} and @code{php}; @code{#} for @code{python},
+@code{shell}, @code{bash}, @code{sh}, @code{zsh}, @code{ruby}, @code{yaml},
+@code{toml}, @code{perl}, @code{ini} and @code{conf}.  Every other mode
+(@code{fundamental}, @code{markdown}, @code{html}, @code{text}) has none, and
+the three names that change a line refuse there.  The command bound to @kbd{M-;} in the normal and the
 visual modes is @code{comment-dwim}, of the core; these names are what it is
 made of.  A fresh editor is in @code{fundamental}: the examples of the three names
 that change a line hold the comment @code{;; the major mode of the editor is
@@ -3247,8 +3253,10 @@ negative one is line 0.
 
 When a line of the range is past the last line of the buffer, nothing
 changes: the error is @samp{comment-region-lines: line N: Line number N is
-out of bounds (0-L)}, where @var{n} is that line and @var{l} the last line
-of the buffer.  A count of arguments other than two is the error
+out of bounds (0-L)}, where @var{n} is that line and @var{l} the last line of the buffer.
+The buffer of the examples ends with a newline, so an empty line follows
+its fourth: the first line past the end is line 5.  A buffer of the four
+lines without it refuses at line 4, with @samp{(0-3)}.  A count of arguments other than two is the error
 @samp{comment-region-lines requires exactly 2 arguments}.  An argument that
 is not a number gives @samp{comment-region requires a number for argument at
 position 1}, or @samp{position 2} for the second: the message names
@@ -3257,8 +3265,6 @@ mode without a comment syntax the error is @samp{No comment syntax for major
 mode 'MODE'}; a buffer that is read-only is not changed: @samp{Buffer is
 read-only}.
 
-In the examples the mode is set in the form itself, so that the form gives
-what is said in a fresh editor too.
 @example
 ;; the buffer holds these lines:
 ;; one
@@ -3295,8 +3301,10 @@ rounded down, and a negative one is line 0.
 
 When a line of the range is past the last line of the buffer, nothing
 changes: the error is @samp{uncomment-region-lines: line N: Line number N is
-out of bounds (0-L)}, where @var{n} is that line and @var{l} the last line
-of the buffer.  A count of arguments other than two is the error
+out of bounds (0-L)}, where @var{n} is that line and @var{l} the last line of the buffer.
+The buffer of the examples ends with a newline, so an empty line follows
+its fourth: the first line past the end is line 5.  A buffer of the four
+lines without it refuses at line 4, with @samp{(0-3)}.  A count of arguments other than two is the error
 @samp{uncomment-region-lines requires exactly 2 arguments}.  An argument
 that is not a number is @samp{uncomment-region-lines requires a number for
 argument at position 1}, or @samp{position 2} for the second.  In a mode
@@ -3304,8 +3312,6 @@ without a comment syntax the error is @samp{No comment syntax for major mode
 'MODE'}; a buffer that is read-only is not changed: @samp{Buffer is
 read-only}.
 
-In the examples the mode is set in the form itself, so that the form gives
-what is said in a fresh editor too.
 @example
 ;; the buffer holds these lines:
 ;; ; one
@@ -3975,8 +3981,9 @@ computes for its object.
 A @emph{word} is a run of ASCII letters, digits and underscores.
 @code{inner} takes the word alone; @code{around} takes the word and the
 blanks that follow it on the line.  The blanks before a word are never
-taken.  With the cursor on blanks, the word after them on the line is taken;
-on the blanks that end the line, the last word with its blanks.  With the
+taken.  With the cursor on blanks, the word after them on the line is taken.
+On the blanks that end the line no word follows: nothing is taken there, the
+region is empty, and a delete removes nothing.  With the
 cursor on a character that is neither a word character nor a blank (a
 hyphen, a dot), the run of word characters before it is taken.
 
@@ -3999,13 +4006,18 @@ For a @emph{tag}, the opening tag is the nearest one at or before the cursor
 on the line, and its closing tag is the first one of that name after it.
 @code{inner} takes what is between the two; @code{around} takes them too.
 With the cursor on a closing tag whose line holds another opening tag after
-it, the region begins at that closing tag and ends at the closing tag of
-that other element.
+it, the region ends at the closing tag of that other element: @code{around}
+begins at that closing tag, and @code{inner} at its last character.
 
 A @code{change} deletes the region and puts the editor in the insert mode; a
 @code{delete} deletes only.  Neither moves the cursor, and the text removed
 is put in the delete register.  When nothing is found on the line, a delete
-and a change give @code{nil}, change nothing and leave the mode as it is.
+and a change give @code{nil}, change nothing and leave the mode as it is.  An
+empty region (two quotes side by side, two delimiters, an element with
+nothing in it) is not nothing found: a delete removes nothing, and a change
+gives @code{INSERT} and enters the insert mode.  For the word, the entries of
+@code{change-inner-word} and @code{change-around-word} say the two cases that
+give @code{nil}.
 
 In the examples, the line of the cursor is read with @code{buffer-line} and
 @code{cursor-line}, the column of the cursor with @code{cursor-column}, and
@@ -4243,7 +4255,8 @@ entered all the same.  A read-only buffer is refused with the error
 (change-inner-tag)  ; => INSERT
 (buffer-line 2)  ; => "<a><b></b></a>"
 ;; the cursor on a closing tag, with another opening tag after it on the line:
-;; the region begins there and ends at the closing tag of that other element
+;; the region ends at the closing tag of that other element; it begins there
+;; for around, and at the last character of the closing tag for inner
 (cursor-move 3 4)
 (change-inner-tag)  ; => INSERT
 (buffer-line 3)  ; => "<p>a</p</b>"
@@ -4273,8 +4286,10 @@ or a number below 1, one word is taken; a number that is not a whole number
 is rounded down.  Arguments after the first are not read.
 
 When the line of the cursor holds no word character, nothing is removed, and
-the insert mode is entered all the same.  An empty buffer gives @code{nil},
-changes nothing and leaves the mode as it was.  A read-only buffer is
+the insert mode is entered all the same: on a line of punctuation, on a line
+of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
+leave the mode as it was: an empty buffer, and the cursor on white characters
+when no line of the buffer follows the line of the cursor.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4522,7 +4537,8 @@ entered all the same.  A read-only buffer is refused with the error
 (change-around-tag)  ; => INSERT
 (buffer-line 2)  ; => "<a></a>"
 ;; the cursor on a closing tag, with another opening tag after it on the line:
-;; the region begins there and ends at the closing tag of that other element
+;; the region ends at the closing tag of that other element; it begins there
+;; for around, and at the last character of the closing tag for inner
 (cursor-move 3 4)
 (change-around-tag)  ; => INSERT
 (buffer-line 3)  ; => "<p>a"
@@ -4552,8 +4568,10 @@ number or a number below 1, one word is taken; a number that is not a whole
 number is rounded down.  Arguments after the first are not read.
 
 When the line of the cursor holds no word character, nothing is removed, and
-the insert mode is entered all the same.  An empty buffer gives @code{nil},
-changes nothing and leaves the mode as it was.  A read-only buffer is
+the insert mode is entered all the same: on a line of punctuation, on a line
+of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
+leave the mode as it was: an empty buffer, and the cursor on white characters
+when no line of the buffer follows the line of the cursor.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4949,7 +4967,8 @@ Arguments are not read.
 (delete-around-tag)  ; => nil
 (buffer-line 2)  ; => "<a></a>"
 ;; the cursor on a closing tag, with another opening tag after it on the line:
-;; the region begins there and ends at the closing tag of that other element
+;; the region ends at the closing tag of that other element; it begins there
+;; for around, and at the last character of the closing tag for inner
 (cursor-move 3 4)
 (delete-around-tag)  ; => nil
 (buffer-line 3)  ; => "<p>a"
@@ -7247,8 +7266,10 @@ characters that are not white, on one line.  On a character that is not
 white the cursor goes to the last character of that WORD; on a white
 character, or already at the last character of a WORD, to the last character
 of the next WORD, on the next line when this one holds no character that is
-not white.  An empty line is passed.  At the end of the buffer the cursor
-stays where the motion left it.  Give @code{nil}.
+not white.  An empty line is passed.  When no WORD is left, the cursor goes to the last
+line of the buffer and stays there: at its last character when that line is
+not empty, white or not, and at its first column when it is empty (a buffer
+that ends with a newline has an empty last line).  Give @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
 as many times as the next whole number.  Two arguments or more are the error
@@ -7268,6 +7289,7 @@ position 1}.
 (cursor-position)                          ; => (0 10)
 (let ((count 2)) (word-end-WORD count))    ; => nil
 (cursor-position)                          ; => (1 6)
+;; the buffer ends with a newline: an empty third line follows the two:
 (word-end-WORD)                            ; => nil
 (cursor-position)                          ; => (2 0)
 (word-end-WORD)                            ; => nil
@@ -7290,8 +7312,9 @@ cursor is passed, then the white characters; the cursor stops at the first
 character after them that is not white, on a later line when the rest of
 this one is white.  An empty line is passed.  When no character that is not
 white is left, the cursor stands on the last line of the buffer, at its
-first column when that line is empty (a buffer that ends with a newline has
-an empty last line), and stays there.  Give @code{nil}.
+last character when that line is not empty, white or not, and at its first
+column when it is empty (a buffer that ends with a newline has an empty
+last line); and it stays there.  Give @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
 as many times as the next whole number.  Two arguments or more are the error
@@ -7374,14 +7397,13 @@ for argument at position 1}.
 Move the cursor to the last character of the word before the cursor,
 @var{count} times (once when no count is given); the keys @kbd{g e}.  A word
 is a run of ASCII letters, digits and underscores, as for @code{word-next};
-punctuation and white characters are passed.  The character before the
-cursor is read first: one step back, to the end of the line before when the
-cursor is at the first column of its line.  The characters that are not of a
-word are passed backwards, and the cursor stops at the last character of the
-word.  So from inside a word the cursor goes to the last character of the
-word before it, not to the end of the word it is in; and called again from
-the last character of a word, it goes to the character before, in the same
-word.  At the start of the buffer the cursor stays.  Give @code{nil}.
+punctuation and white characters are passed.  The cursor goes two characters back, to the end of the line before when it
+must leave its line; then the characters that are not of a word are passed
+backwards, and the cursor stops on the character it reaches, the last
+character of a word.  So from inside a word, from its second character on,
+the cursor goes two characters back; from the first character of a word, or
+from a character that is not of a word, it goes to the last character of the
+word before.  At the start of the buffer the cursor stays.  Give @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
 as many times as the next whole number.  Two arguments or more are the error
@@ -7420,14 +7442,14 @@ for argument at position 1}.
 @deffn Function word-previous-end-WORD &optional count
 Move the cursor to the last character of the WORD before the cursor,
 @var{count} times (once when no count is given); the keys @kbd{g E}.  A WORD
-is a run of characters that are not white, on one line.  The character
-before the cursor is read first: one step back, to the end of the line
-before when the cursor is at the first column of its line.  The white
-characters are passed backwards, and the cursor stops at the last character
-of the WORD; a punctuation character is part of the WORD, so the last
-character of @code{foo.bar} is @code{r}.  Called again from the last
-character of a WORD, the cursor goes to the character before, in the same
-WORD.  At the start of the buffer the cursor stays.  Give @code{nil}.
+is a run of characters that are not white, on one line.  The cursor goes two characters back, to the end of the line before when it
+must leave its line; then the white characters are passed backwards, and the
+cursor stops on the character it reaches.  A punctuation character is part
+of the WORD, so the last character of @code{foo.bar} is @code{r}.  So from
+inside a WORD, from its second character on, the cursor goes two characters
+back: from the @code{a} of @code{foo.bar} to its dot.  From the first
+character of a WORD, or from a white character, it goes to the last
+character of the WORD before.  At the start of the buffer the cursor stays.  Give @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
 as many times as the next whole number.  Two arguments or more are the error
@@ -8267,9 +8289,11 @@ folder by mode, named as the mode (@file{text-mode},
 @file{emacs-lisp-mode}).  A file begins with lines of header, each a comment
 that starts with @code{#}: @code{key:} gives the key, @code{name:} the name
 shown in a list.  A line @code{# --} ends the header, and what follows is the
-body.  A line @code{# condition:} is read and used by nothing.  A file without @code{# --} is a body whole, and its key is the name of
-the file; a file without @code{key:} takes the name of the file for its key,
-and one without @code{name:} takes its key for its name.  The body is the
+body.  A line @code{# condition:} is read and used by nothing.  In a file without @code{# --} the body begins at the first line that does
+not start with @code{#}: a @code{key:} or @code{name:} line read before it is
+kept, and without a @code{key:} line the key is the name of the file.  A
+file without @code{name:} takes its key for its name; a file whose lines all
+start with @code{#} has no body and is not a snippet.  The body is the
 text to insert, where @code{$1}, @code{$2} and so on are the fields in the
 order of their numbers, @code{@{1:text@}} is a field whose default text is
 @code{text}, and @code{$0} is the place the cursor goes to last.  The folder
@@ -8568,8 +8592,9 @@ name, and moves the cursor to the field @code{snippet-current-field}
 gives.
 
 @var{fields} that is not a list gives @code{nil} and begins nothing.  The
-items of @var{fields} are not checked either: a list that holds something
-else than a field is an error of the engine.  A
+items of @var{fields} are not checked either: an item that is not a list is
+an error of the engine, whose text is the engine's own (the last line of
+the example).  A
 list that is empty, or holds no field with a position, begins an expansion
 without a field: @code{snippet-field-active-p} gives @code{t}, and
 @code{snippet-current-field} gives @code{nil}.  The kinds of the three
@@ -8589,6 +8614,7 @@ is the error @samp{snippet-start-expansion requires exactly 3 arguments}.
 (snippet-start-expansion)  ; => error "snippet-start-expansion requires exactly 3 arguments"
 (snippet-start-expansion (list) 0)  ; => error "snippet-start-expansion requires exactly 3 arguments"
 (snippet-start-expansion (list) 0 0 1)  ; => error "snippet-start-expansion requires exactly 3 arguments"
+(snippet-start-expansion (list 1) 0 0)  ; => error "undefined is not an object (evaluating 'items[0].value')"
 @end example
 @end deffn
 
