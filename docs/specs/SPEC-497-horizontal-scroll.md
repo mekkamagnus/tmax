@@ -151,11 +151,14 @@ put to the user before round 1.
   spaces (before: the tab character), and a highlight after a tab lands three cells to the left of its text
   (the span of `col2` paints `   c`), which needs an index map between the line and the row. State: DECIDED by the lead's
   rule of 00:57 — OUT of this issue, the three rows stay skipped with their reason in the two files
-  (`tabRowReasonOf`), and a new issue carries them (to be filed at the landing).
+  (`tabRowReasonOf`), and a new issue carries them: the lead accepted OUT on 2026-12-16 at 04:26, files that
+  issue and names the patch of the trial (`scratch-hscroll/tab-trial.patch`).
 - **Q-4 (asks) The two files of the tab on the branch.** `HSCROLL-ORDER.md` and `HSCROLL-HANDOFF.md` are
   committed on `issue-497` (`f0364985`, `f1b66f1e`); in #490 the order was not committed. (a) they land on
   `main` with the piece; (b) they are left out at the rebase and kept in the captures of the lead.
-  Recommended: (b). State: open, the lead's.
+  Recommended: (b). State: DECIDED 2026-12-16, 04:26, by the lead: (b) — "an order and a record are the
+  papers of a tab, not of the repository"; both files are left out at the rebase before the push and stay in
+  the worktree, untracked, from then on.
 
 ## Out of this piece
 
