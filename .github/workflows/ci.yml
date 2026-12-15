@@ -39,6 +39,24 @@ jobs:
           bun-version: 1.4.4
       - run: bun install
       - run: bun run typecheck
+  content-check:
+    # The check of the pre-commit hook (scripts/git-hooks/check-content.ts), run
+    # on the files a push or a pull request changes: RFC-057, step 1. The same
+    # command as the hook, so the rule also holds on a machine that never
+    # switched the hook on. It needs no dependency: no `bun install` here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, so the commit before the push is known.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      # A pull request: from its base. A push: from the commit before it (the
+      # zero SHA for a new branch: the tip alone is checked then).
+      - run: bun scripts/git-hooks/check-content.ts --from "${{ github.event.pull_request.base.sha || github.event.before }}" --to HEAD
   test-bun:
     runs-on: ubuntu-latest
     # Hard ceiling: the raw `bun test` this job used to run hung for HOURS
