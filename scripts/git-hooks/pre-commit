@@ -1,0 +1,55 @@
+#!/usr/bin/env bun
+/**
+ * Pre-commit hook: reject commits that carry known agent-mistake classes.
+ *
+ * Class C1 (docs/learnings.md "Type Safety: Bun does not enforce TypeScript" + the
+ * 2026-12-15 self-reported tab commits): conflict markers committed, type errors
+ * committed. This hook enforces the two checks that are fast enough to run on every
+ * commit; the full typecheck stays in CI and in the landing chain.
+ *
+ * Checks (each names the fix in its error):
+ *   1. Conflict markers (^<<<<<<<, ^=======$, ^>>>>>>> …) in a staged text file.
+ *   2. A raw NUL byte in a staged text file (learnings: "emitting \0 in Edit/Write
+ *      tool calls can write a RAW byte"; rg silently skips such files as binary).
+ *
+ * An intentional fixture with markers may pass by putting the line
+ *   conflict-markers-ok: <reason>
+ * in the commit message body (a visible, human-approved exception, per the correct
+ * skill). There is no exception for NUL bytes.
+ *
+ * Install (local, this clone): git config core.hooksPath scripts/git-hooks
+ */
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const staged = spawnSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR"], { encoding: "utf8" });
+const files = (staged.stdout ?? "").split("\n").map((s) => s.trim()).filter((s) => s.length > 0);
+const problems: string[] = [];
+
+for (const file of files) {
+  let bytes: Buffer;
+  try { bytes = readFileSync(file); } catch { continue; } // deleted or unreadable: not this hook's concern
+  if (bytes.includes(0)) {
+    problems.push(`${file}: contains a RAW NUL byte. Fix: write "\\0" as String.fromCharCode(0) (or an escaped "\\0") and re-stage. rg silently skips such files as binary.`);
+    continue;
+  }
+  const text = bytes.toString("utf8");
+  const lines = text.split("\n");
+  lines.forEach((line, i) => {
+    if (/^<{7}( |$)/.test(line) || /^={7}$/.test(line) || /^>{7}( |$)/.test(line)) {
+      problems.push(`${file}:${i + 1}: conflict marker committed. Fix: resolve the conflict and re-stage; if the markers are intentional (a test fixture), add "conflict-markers-ok: <reason>" to the commit message body.`);
+    }
+  });
+}
+
+if (problems.length > 0) {
+  const msg = spawnSync("git", ["log", "-1", "--pretty=%B"], { encoding: "utf8" }).stdout ?? "";
+  const waived = /conflict-markers-ok:/.test(msg) && problems.every((p) => p.includes("conflict marker"));
+  if (!waived) {
+    console.error("PRE-COMMIT: the staged files carry known mistake classes:\n");
+    for (const p of problems) console.error("  " + p);
+    console.error("\nFix every line above and re-stage. The full typecheck runs in CI; this hook only catches what is fast and final.");
+    process.exit(1);
+  }
+}
+process.exit(0);
