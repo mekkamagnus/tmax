@@ -837,6 +837,7 @@ gives what the code gives. The fix of the tab is read against the measure before
 | 4-22 | 4 | LOW | `change-inner-word`, `change-around-word` | "when nothing but white characters follows them": a newline is white for the editor (a sentence of the fix of round 3) | CLOSED in the fix of round 4 (not graded) |
 | 4-23 | 4 | LOW | the introduction of Text Objects | it said the examples read the line with `cursor-line`; none does | CLOSED in the fix of round 4 (not graded) |
 | 4-24 | 4 | LOW | `occur-buffer-name` | its example was said to need a buffer with a line holding an `o` | DOES NOT HOLD (`probe-round-p4-4.log`: `occur` shows its listing in any buffer, an empty one included) |
+| 4-25 | 5 | LOW | `change-inner-word`, `change-around-word` | the list of the cases that give `nil` still held "the blanks that end such a buffer" (a newline follows them, so something follows): a case of the fix of round 4 | CLOSED in the fix of round 5 (not graded) |
 
 ## Piece 4 — the rounds
 
@@ -988,3 +989,28 @@ gives what the code gives. The fix of the tab is read against the measure before
   on the tab's own; nothing is graded and nothing lands. The tab posts `MANUALS: 469 AT THE CAP 8` and the decision is the
   user's again.
 - **The word of the user after the fourth round** (2026-12-15, about 14:40, in the dialog of the tab): "One round more" again. A FIFTH round, a second exception for this piece alone, on the fix of round 4 that stands on the head: if it gives 9, the chain of the end and the landing follow; if it does not, the piece stops and the tab does not ask again.
+
+### Round 5 — 2026-12-15 (17:11 to 17:15): THE STOP of the piece
+
+- **The word of the user after the fourth round:** "One round more" again (about 14:40, word 17 of `MANUALS-ORDER.md`), with
+  "if it does not give 9, the piece stops and the tab does not ask again".
+- **The first beginning of the round (14:43) had no verdict:** the verifier was refused by the limit of five hours of GLM
+  (reset 16:43); a rerun begun at 16:51 was stopped when the tab was put back on GLM (16:54). By the word of the lead (17:09)
+  the round ran again, from its start, on the head `6bbbdbef` with the same prompt (sha `9d952bd75260`).
+- **The verifier:** glm-5.4[1m] (codex answered its probe with its limit). **GRADE: 8 of 10.** ONE finding, LOW; no MEDIUM, no
+  HIGH. M-43 NOT MET; the other criteria MET. Nineteen of the twenty-four findings judged CLOSED per the record, 4-22 PARTLY
+  (through this finding), 4-24 agreed not to hold. The grader: "Nothing else that I read is wrong." It read the six
+  introductions and about a third of the 50 entries, and said so.
+- **Tokens (bytes / 4):** the prompt 5,940 (23,760 bytes); the spec 19,153 (76,614 bytes); the verdict 1,953 (7,814 bytes);
+  the coach: none.
+- **The finding, measured:** it is the tab's own log (`probe-round-p4-3.log`): `x   ` with a newline after it, the cursor at
+  its last blank, gives `INSERT` — the newline follows the blanks, so something follows them. The governing clause of the
+  sentence ("when nothing follows them in the buffer, a newline included") is exact; the third case of the list that the fix of
+  round 4 wrote was false.
+- **The fix** (`fix-round-p4-5.py` was not needed: two lines, made in one command; in the block and in the manual alike): the
+  third case of the list is dropped. Commit after the whole file passes.
+- **THE STOP.** Five rounds gave 7, 8, 8, 8, 8. By the word of the user, the loop of this piece ends here and the tab does not
+  ask again: no sixth round begins on the tab's own, and the piece is NOT landed. The branch `docs-469-p4` stays with the text
+  of the piece, every finding but none open in the text (the last one closed by this fix, ungraded). The comment on the issue
+  carries the last verdict. The next row of the queue is piece 5 of #469 (48 names), on a fresh branch from the `origin/main`
+  of its moment.
