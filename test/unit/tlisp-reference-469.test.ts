@@ -169,6 +169,12 @@
  *   live, which a fresh editor has not.  The row cannot see that the request was made with the token the comment
  *   stands for beyond its scope, nor which handler answered.
  * - Rows 15 and 16: as rows 10 and 11.
+ *
+ * PIECE 4 — the text objects, the words, the comments, the snippets, dired, occur, the ghost text (`PIECE_4`, 50 names).
+ * Its five rows (17 to 21) are the five rows of piece 2 run once more, by `rowsOfAPiece`.  What is its own:
+ * - Row 17: 50 names, each with ONE entry of the kind Function; none of piece 1 (a digest).
+ * - Rows 18 and 19: as rows 8 and 9.  No name of the piece starts a process or a request, reads a pair of keywords or has
+ * a second form.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -710,6 +716,39 @@ const PIECE_3_PIECE: Piece = {
   notAFixedValue: ["buffer-count", "buffer-id", "tmax-root", "tmax-mcp-bridge-path"],
   inAnEmptyFolder: [],
   withABuffer: ["buffer-get-line", "buffer-fixed-lines", "buffer-append", "buffer-append-to", "buffer-set-fixed-lines", "undo-begin", "undo-commit", "undo-visit-end", "undo-history-forget"],
+  withAServer: [],
+  withTheTimer: [],
+  secondForm: {},
+  starts: [],
+  controls: [],
+};
+
+/** Piece 4: 50 names of the editor API that had no entry on main ec0f9ec9, in the order of the manual: the comments, the ghost text, occur, the text objects, the words, dired, the snippets. */
+const PIECE_4 = [
+  "comment-region-active-p", "comment-region-lines", "comment-toggle-line", "uncomment-region-lines",
+  "ghost-anchor-set", "ghost-text-clear", "ghost-text-set",
+  "occur-buffer-name", "occur-set-source", "occur-source-get",
+  "text-object-region", "change-inner-angle", "change-inner-bracket", "change-inner-tag", "change-inner-word", "change-around-angle", "change-around-brace", "change-around-bracket", "change-around-paren", "change-around-tag", "change-around-word", "delete-inner-double-quote", "delete-inner-single-quote", "delete-around-angle", "delete-around-brace", "delete-around-bracket", "delete-around-double-quote", "delete-around-paren", "delete-around-single-quote", "delete-around-tag",
+  "word-end-WORD", "word-next-WORD", "word-previous-WORD", "word-previous-end", "word-previous-end-WORD",
+  "dired-decode-name", "dired-encode-name", "dired-insert-lines", "dired-mark-rows",
+  "snippet-current-field", "snippet-exit-internal", "snippet-field-active-p", "snippet-list", "snippet-load-dir", "snippet-lookup", "snippet-next-field-internal", "snippet-parse-body", "snippet-prev-field-internal", "snippet-reload", "snippet-start-expansion",
+];
+/** The sha256 of the sorted names of piece 4 joined by a newline (`GRADE/469/population-4.ts`: names of the editor API without an entry on main ec0f9ec9, in the seven families of the piece). */
+const PIECE_4_ON_MAIN = "7594b861cc49d8377cf3efb9aae05f482cef13811752de71db070e770e75f017";
+/** Piece 4 as its rows read it. */
+const PIECE_4_PIECE: Piece = {
+  names: PIECE_4, onMain: PIECE_4_ON_MAIN, main: "ec0f9ec9",
+  title: "#469 — the T-Lisp reference: piece 4, text objects, words, comments, snippets, dired, occur, ghost text",
+  titles: {
+    one: "the piece is 50 names of the editor API, and each has one entry",
+    line: "the line of an entry fits its named form and the calls the row makes of it",
+    ex: "every checked line gives what the entry says, calls the name of its entry or reads an earlier result, and what it starts has ended",
+    where: "each name is bound in the editor, not in the standalone, and its entry is in the Editor API",
+    info: "tlisp.info names each function of piece 4 once",
+  },
+  notAFixedValue: [],
+  inAnEmptyFolder: [],
+  withABuffer: [],
   withAServer: [],
   withTheTimer: [],
   secondForm: {},
@@ -1588,6 +1627,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
 });
 rowsOfAPiece(PIECE_2_PIECE);
 rowsOfAPiece(PIECE_3_PIECE);
+rowsOfAPiece(PIECE_4_PIECE);
 
 describe("#469 — the build of the .info files", () => {
   const MAKEFILE = readFileSync(join(ROOT, "docs/tmax/Makefile"), "utf8");
