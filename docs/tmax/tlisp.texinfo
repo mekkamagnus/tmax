@@ -4032,6 +4032,7 @@ arguments other than zero or one gives
 ;; the buffer holds these lines:
 ;; one
 ;; two
+;; in an editor where occur has not listed yet, and no listing is named other:
 (occur-source-get)                               ; => nil
 (occur-source-get "other")                       ; => nil
 (occur-source-get nil)                           ; => nil
@@ -4675,9 +4676,9 @@ When the line of the cursor holds no word character, nothing is removed, and
 the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
-when the line of the cursor is the last line of the buffer: the empty last
-line of a buffer that ends with a newline, or a line of blanks that is the
-last.  A read-only buffer is
+when nothing but white characters follows them in the buffer: a line of
+blanks that is the last, the empty last line of a buffer that ends with a
+newline, or the blanks that end its last line.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4963,9 +4964,9 @@ When the line of the cursor holds no word character, nothing is removed, and
 the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
-when the line of the cursor is the last line of the buffer: the empty last
-line of a buffer that ends with a newline, or a line of blanks that is the
-last.  A read-only buffer is
+when nothing but white characters follows them in the buffer: a line of
+blanks that is the last, the empty last line of a buffer that ends with a
+newline, or the blanks that end its last line.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -9858,8 +9859,9 @@ text of its fields.  @kbd{Tab} then moves to the next field, until the last
 field is passed.
 
 The snippets stand in files under @file{~/.config/tmax/snippets/}, one
-folder by mode, named as the mode (@file{text-mode},
-@file{emacs-lisp-mode}).  A file begins with lines of header, each a comment
+folder by mode, named as the mode (the folder of @code{lisp} is
+@file{lisp}); the folder @file{text-mode} is read for every mode, and is no
+mode of this editor.  A file begins with lines of header, each a comment
 that starts with @code{#}: @code{key:} gives the key, @code{name:} the name
 shown in a list.  A line @code{# --} ends the header, and what follows is the
 body.  A line @code{# condition:} is read and used by nothing.  In a file without @code{# --} the body begins at the first line that does
@@ -9956,7 +9958,8 @@ Give the list of the snippets a mode can use, each as the list
 without it, the major mode of the buffer shown.  The snippets of the folder
 of the mode come first, then those of the folder @file{text-mode}, unless
 the mode is @code{text-mode} or @code{fundamental}.  A mode without a
-folder gives the empty list.  @code{snippet-load-dir} gives the same
+folder gives those of @file{text-mode} alone, and @code{fundamental} the
+empty list.  @code{snippet-load-dir} gives the same
 snippets with their bodies, for one folder.
 
 The snippets of a folder are read once for an editor, at the first ask:
