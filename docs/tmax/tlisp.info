@@ -225,15 +225,16 @@ submits it (the draft at the prompt has none until then), and only the
 form: a value and an error are plain text.  The prompt ‘TLISP>’ and the
 marker ‘=>’ of a value are blue: the face ‘help-link’ of
 ‘buffer-set-face’.  Every line an error prints is red: the face ‘error’.
-The colours are made again from the text of the buffer when the buffer
-is made again (killed, or brought back by a workspace), at ‘Enter’, ‘A’,
-‘o’ or ‘Up’ pressed in it, or at the next form printed in it: a buffer
-brought back by a workspace and only switched to is plain until then.  A
-form is coloured over its first complete form.  The lines typed after it
-in the same input are plain, unless one of them begins with ‘=>’ or with
-‘Error:’, which the buffer cannot tell from what the form prints.  What
-the form prints stays without a face when one of those lines begins with
-‘TLISP>’ and holds no form.
+The colours are kept with the buffer when the buffer is made again
+(killed, or brought back by a workspace): a buffer brought back by a
+workspace has its colours as soon as it is shown, and they are made
+again from the text of the buffer at ‘Enter’, ‘A’, ‘o’ or ‘Up’ pressed
+in it, or at the next form printed in it.  A form is coloured over its
+first complete form.  The lines typed after it in the same input are
+plain, unless one of them begins with ‘=>’ or with ‘Error:’, which the
+buffer cannot tell from what the form prints.  What the form prints
+stays without a face when one of those lines begins with ‘TLISP>’ and
+holds no form.
 
 
 File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
@@ -7800,52 +7801,52 @@ Node: Introduction4289
 Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
-Node: Special Forms8976
-Node: Quasiquote System12174
-Node: Standard Library12830
-Node: Macro System80250
-Node: Tail Call Optimization81033
-Node: Standalone Runtime81715
-Node: Module System99200
-Node: Editor API --- Buffer100654
-Node: Editor API --- Cursor129949
-Node: Editor API --- Text Editing135361
-Node: Editor API --- Strings and Arrays145365
-Node: Editor API --- Search151861
-Node: Editor API --- Regular Expressions154839
-Node: Editor API --- Visual166252
-Node: Editor API --- Text Objects169950
-Node: Editor API --- Kill Ring171190
-Node: Editor API --- Undo/Redo172047
-Node: Editor API --- Modes186845
-Node: Editor API --- Files188034
-Node: Editor API --- JSON204370
-Node: Editor API --- Processes209467
-Node: Editor API --- Folds250246
-Node: Editor API --- Key Bindings257699
-Node: Editor API --- Modules258065
-Node: Editor API --- Hooks264844
-Node: Editor API --- Loading265634
-Node: Editor API --- Syntax266549
-Node: Editor API --- Major Modes283735
-Node: Editor API --- Minor Modes299915
-Node: Editor API --- Plugins306026
-Node: Editor API --- Windows306995
-Node: Editor API --- Registers307790
-Node: Editor API --- LSP308589
-Node: Editor API --- Navigation310583
-Node: Editor API --- Count Prefix312809
-Node: Editor API --- Dired313262
-Node: Editor API --- Replace313981
-Node: Editor API --- Indent314801
-Node: Editor API --- Miscellaneous315426
-Node: Editor API --- AST363836
-Node: Editor API --- Clipboard366708
-Node: Editor API --- Terminal & Viewport367445
-Node: Editor API --- Browse URL368330
-Node: Editor API --- Confirmations372678
-Node: Testing Framework389946
-Node: Index391325
+Node: Special Forms9008
+Node: Quasiquote System12206
+Node: Standard Library12862
+Node: Macro System80282
+Node: Tail Call Optimization81065
+Node: Standalone Runtime81747
+Node: Module System99232
+Node: Editor API --- Buffer100686
+Node: Editor API --- Cursor129981
+Node: Editor API --- Text Editing135393
+Node: Editor API --- Strings and Arrays145397
+Node: Editor API --- Search151893
+Node: Editor API --- Regular Expressions154871
+Node: Editor API --- Visual166284
+Node: Editor API --- Text Objects169982
+Node: Editor API --- Kill Ring171222
+Node: Editor API --- Undo/Redo172079
+Node: Editor API --- Modes186877
+Node: Editor API --- Files188066
+Node: Editor API --- JSON204402
+Node: Editor API --- Processes209499
+Node: Editor API --- Folds250278
+Node: Editor API --- Key Bindings257731
+Node: Editor API --- Modules258097
+Node: Editor API --- Hooks264876
+Node: Editor API --- Loading265666
+Node: Editor API --- Syntax266581
+Node: Editor API --- Major Modes283767
+Node: Editor API --- Minor Modes299947
+Node: Editor API --- Plugins306058
+Node: Editor API --- Windows307027
+Node: Editor API --- Registers307822
+Node: Editor API --- LSP308621
+Node: Editor API --- Navigation310615
+Node: Editor API --- Count Prefix312841
+Node: Editor API --- Dired313294
+Node: Editor API --- Replace314013
+Node: Editor API --- Indent314833
+Node: Editor API --- Miscellaneous315458
+Node: Editor API --- AST363868
+Node: Editor API --- Clipboard366740
+Node: Editor API --- Terminal & Viewport367477
+Node: Editor API --- Browse URL368362
+Node: Editor API --- Confirmations372710
+Node: Testing Framework389978
+Node: Index391357
 
 End Tag Table
 

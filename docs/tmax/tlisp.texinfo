@@ -241,11 +241,12 @@ that submits it (the draft at the prompt has none until then), and only
 the form: a value and an error are plain text.  The prompt @code{TLISP>} and the
 marker @code{=>} of a value are blue: the face @code{help-link} of
 @code{buffer-set-face}.  Every line an error prints is red: the face
-@code{error}.  The colours are made again from the text of the buffer
-when the buffer is made again (killed, or brought back by a workspace),
-at @kbd{Enter}, @kbd{A}, @kbd{o} or @kbd{Up} pressed in it, or at the
-next form printed in it: a buffer brought
-back by a workspace and only switched to is plain until then.  A form is
+@code{error}.  The colours are kept with the buffer when the buffer is
+made again (killed, or brought back by a workspace): a buffer brought
+back by a workspace has its colours as soon as it is shown, and they
+are made again from the text of the buffer at @kbd{Enter}, @kbd{A},
+@kbd{o} or @kbd{Up} pressed in it, or at the next form printed in it.
+A form is
 coloured over its first complete form.  The lines typed after it in the
 same input are plain, unless one of them begins with @code{=>} or with
 @code{Error:}, which the buffer cannot tell from what the form prints.
