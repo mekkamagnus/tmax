@@ -4399,9 +4399,9 @@ gives @code{INSERT} and enters the insert mode.  For the word, the entries of
 @code{change-inner-word} and @code{change-around-word} say the two cases that
 give @code{nil}.
 
-In the examples, the line of the cursor is read with @code{buffer-line} and
-@code{cursor-line}, the column of the cursor with @code{cursor-column}, and
-the mode of the editor with @code{editor-mode}.
+In the examples, the line of the cursor is read with @code{buffer-line}, by
+its number; the column of the cursor with @code{cursor-column}; and the mode of
+the editor with @code{editor-mode}.
 
 @deffn Function text-object-region &optional class inner-or-around count
 Give the region of the text object @var{class} on the line of the cursor, as
@@ -4676,9 +4676,10 @@ When the line of the cursor holds no word character, nothing is removed, and
 the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
-when nothing but white characters follows them in the buffer: a line of
-blanks that is the last, the empty last line of a buffer that ends with a
-newline, or the blanks that end its last line.  A read-only buffer is
+when nothing follows them in the buffer, a newline included: a line of
+blanks that is the last line of a buffer without a newline after it, the
+empty last line of a buffer that ends with a newline, or the blanks that end
+such a buffer.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4964,9 +4965,10 @@ When the line of the cursor holds no word character, nothing is removed, and
 the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
-when nothing but white characters follows them in the buffer: a line of
-blanks that is the last, the empty last line of a buffer that ends with a
-newline, or the blanks that end its last line.  A read-only buffer is
+when nothing follows them in the buffer, a newline included: a line of
+blanks that is the last line of a buffer without a newline after it, the
+empty last line of a buffer that ends with a newline, or the blanks that end
+such a buffer.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -9860,8 +9862,8 @@ field is passed.
 
 The snippets stand in files under @file{~/.config/tmax/snippets/}, one
 folder by mode, named as the mode (the folder of @code{lisp} is
-@file{lisp}); the folder @file{text-mode} is read for every mode, and is no
-mode of this editor.  A file begins with lines of header, each a comment
+@file{lisp}); the folder @file{text-mode} is read for every mode but @code{text-mode}
+and @code{fundamental}, and is no mode of this editor.  A file begins with lines of header, each a comment
 that starts with @code{#}: @code{key:} gives the key, @code{name:} the name
 shown in a list.  A line @code{# --} ends the header, and what follows is the
 body.  A line @code{# condition:} is read and used by nothing.  In a file without @code{# --} the body begins at the first line that does
