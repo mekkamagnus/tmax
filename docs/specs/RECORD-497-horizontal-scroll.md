@@ -45,8 +45,8 @@ round needs to judge the spec.
   8 in the scroll's module). The three rows with a tab through the real client, against Neovim in the same run
   (`tab-compare.ts`): before, 0 of 3 MATCH (`tab-zl` tmax L1 C4 against Neovim L1 C7; `tab-zs` L9 C1 against
   L12 C4; `tab-g$` last cell `5` against `3`); with the trial, 3 of 3 MATCH. The renderer file with the trial:
-  55 pass, 1 fail (the 1 is `tab-g$: the file builds the cursor of a row with a tab from the case, not from
-  Neovim's answer). What the trial does to a row that is NOT scrolled (`tab-frame.ts`, `tab-frame.out`, a real
+  55 pass, 1 fail (the 1 is `tab-g$`; the diff of that run was not kept, and its cause was not read).
+  What the trial does to a row that is NOT scrolled (`tab-frame.ts`, `tab-frame.out`, a real
   frame, 24 columns): the row was `col1\tcol2\tcol3…` and is `col1    col2    col3`; the span of `col2`
   painted `col2` (cells 9 to 12) and paints `   c` now. So the three rows pass only by a change of the renderer
   outside the scroll: OUT, by the lead's rule of 00:57 (the spec, Q-3). The trial was taken back; the tree is
