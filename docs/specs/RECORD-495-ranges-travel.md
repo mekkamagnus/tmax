@@ -46,6 +46,28 @@ source. The folder is `GRADE/495/` (not committed).
   (`typecheck-test-red-1.log`), 25 of them the typing of the rows themselves, repaired; 12 left
   (`typecheck-test-red-2.log`), each naming the fourth argument of `create` or the fields `faces` and
   `languages` of the data. The file is committed with the change.
+- **M3, step e: the change in place** (`4f4ca67b`, `7ced9326`, `5d3bfffc`). The 17 rows: 17 pass
+  (`GRADE/495/green-4.log`), after 17 red. The three typechecks on the whole tree: 0 errors
+  (`typecheck-e-3.log`). `repl-colour-490.test.ts` with its two rewritten rows: 38 pass
+  (`alone-e-repl-colour-490.log`). The manual: ONE file of 317,956 bytes, byte for byte a build of
+  `/usr/local/bin/makeinfo --no-split` to its own name.
+  - Three green runs before the fourth (`green-1` to `green-3`), each read where its rows stopped. ONE
+    defect of the change, found by its row and closed before any commit: an end of a range on a line the
+    new text no longer has kept its column (`first("abc")` of C-2); it is now the last cell of the last
+    line, as the spec says. The rest were reasons of the TEST: a helper of the rows that lost the half
+    which declares the languages; the order of the faces (the order they were given in); the render of a
+    log that prefixes a timestamp; a text argument of a reading helper; the tokens past the prompt; the
+    terminal cursor left where an eval put it, pinned by `cursor-move 4 7` before each capture.
+  - **The neighbouring files, one at a time** (`alone-e-*.log`, under the load of another tab's full
+    suite, about 103): six pass whole (`repl-colour-490`, `buffer-faces`, `faces`,
+    `help-page-languages`, `workspace-serialization`, `tlisp-repl-393`); `fixed-lines-393` had one row
+    and `languages` two rows that timed out after 5 s.
+  - **The discriminator** (`alone-e3-*.log`, 03:24 on 2026-12-16, the load about 29, no other test
+    running; the script `GRADE/495/discriminate.sh`, the six files of the piece put back after and
+    compared): `fixed-lines-393` 39 pass on the tree AND 39 on the source of `main`; `languages` 35 pass
+    and 2 fail on the tree AND the same two rows (`F2-3 the capture`, `F2-3 the terminal client`, each
+    with two editors) by the same 5 s timeouts on the source of `main`. So they are not of this piece;
+    they are read again behind the gate at the end.
 
 ## Evidence (written once, at the end)
 
