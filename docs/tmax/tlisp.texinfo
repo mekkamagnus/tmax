@@ -4354,7 +4354,8 @@ a quoted string, what a pair of delimiters encloses, or what a tag encloses.
 Each name of this chapter deletes or changes that region; nothing crosses a
 line. @code{text-object-region} gives the region of any of the objects and
 changes nothing: every delete and every change here takes the region it
-computes for its object.
+computes for its object.  Under a self-closing tag @code{text-object-region}
+alone gives @code{nil}: the four names of the tag find an empty region there.
 
 A @emph{word} is a run of ASCII letters, digits and underscores.
 @code{inner} takes the word alone; @code{around} takes the word and the
@@ -4392,7 +4393,7 @@ A @code{change} deletes the region and puts the editor in the insert mode; a
 is put in the delete register.  When nothing is found on the line, a delete
 and a change give @code{nil}, change nothing and leave the mode as it is.  An
 empty region (two quotes side by side, two delimiters, an element with
-nothing in it) is not nothing found: a delete removes nothing, and a change
+nothing in it, a self-closing tag for its four names) is not nothing found: a delete removes nothing, and a change
 gives @code{INSERT} and enters the insert mode.  For the word, the entries of
 @code{change-inner-word} and @code{change-around-word} say the two cases that
 give @code{nil}.
@@ -4422,7 +4423,9 @@ for the quoted string; @code{(} or @code{)}, @code{@{} or @code{@}},
 not a string stands for no @var{class}, or for @code{inner}; without
 @var{class}, or with a value that is not one of those characters, give
 @code{nil}; a @var{count} that is not a number is one.  When the line holds
-no such object at the cursor, give @code{nil}.  Arguments after the third
+no such object at the cursor, give @code{nil}.  Under a self-closing tag
+(@code{<e/>}) give @code{nil} too, where the four names of the tag act on an
+empty region.  Arguments after the third
 are not read.
 @example
 ;; the buffer holds these lines:
@@ -4430,6 +4433,7 @@ are not read.
 ;; (a [b] @{c@})
 ;; 'one' "two"
 ;; <p>three</p>
+;; <p>a</p> <e/> x
 (text-object-region)  ; => nil
 (text-object-region "w")  ; => (0 0 0 3 "char")
 (text-object-region "w" "a")  ; => (0 0 0 4 "char")
@@ -4461,6 +4465,10 @@ are not read.
 ;; the cursor past the end of the line: the last word
 (cursor-move 0 13)
 (text-object-region "w")  ; => (0 8 0 13 "char")
+;; under a self-closing tag:
+(cursor-move 4 10)
+(text-object-region "t" "i")  ; => nil
+(text-object-region "t" "a")  ; => nil
 @end example
 @end deffn
 
@@ -4667,7 +4675,9 @@ When the line of the cursor holds no word character, nothing is removed, and
 the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
-when no line of the buffer follows the line of the cursor.  A read-only buffer is
+when the line of the cursor is the last line of the buffer: the empty last
+line of a buffer that ends with a newline, or a line of blanks that is the
+last.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4703,6 +4713,10 @@ refused with the error @samp{Buffer is read-only}.
 (cursor-move 4 0)
 (change-inner-word)  ; => INSERT
 (buffer-line 4)  ; => "!!!"
+;; the empty line that ends the buffer: nothing is found, and the mode stays
+(cursor-move 5 0)
+(change-inner-word)  ; => nil
+(editor-mode)  ; => "insert"
 @end example
 @example
 (buffer-set-read-only t)
@@ -4949,7 +4963,9 @@ When the line of the cursor holds no word character, nothing is removed, and
 the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
-when no line of the buffer follows the line of the cursor.  A read-only buffer is
+when the line of the cursor is the last line of the buffer: the empty last
+line of a buffer that ends with a newline, or a line of blanks that is the
+last.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4985,6 +5001,10 @@ refused with the error @samp{Buffer is read-only}.
 (cursor-move 4 0)
 (change-around-word)  ; => INSERT
 (buffer-line 4)  ; => "!!!"
+;; the empty line that ends the buffer: nothing is found, and the mode stays
+(cursor-move 5 0)
+(change-around-word)  ; => nil
+(editor-mode)  ; => "insert"
 @end example
 @example
 (buffer-set-read-only t)
@@ -8420,7 +8440,9 @@ the cursor is at the first column of its line.  The white characters are
 passed backwards, and the cursor stops at the first character of the run
 that is not white.  So from inside a WORD the cursor goes to its first
 character, and from the first character of a WORD to the first character of
-the WORD before.  At the start of the buffer the cursor stays.  Give
+the WORD before.  When the pass backwards reaches the first column of the first line of the
+buffer, the cursor goes to its first column and stays there: on a first line
+that begins with blanks, a WORD is not found at its first character.  Give
 @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
@@ -8432,8 +8454,13 @@ for argument at position 1}.
 ;; the buffer holds these lines:
 ;; foo.bar baz
 ;; one two
-(word-previous-WORD)                       ; => nil
-(cursor-position)                          ; => (0 0)
+(word-previous-WORD)  ; => nil
+(cursor-position)  ; => (0 0)
+;; from the second character of the first line the cursor goes to its first column:
+(cursor-move 0 2)
+(word-previous-WORD)  ; => nil
+(cursor-position)  ; => (0 0)
+
 (cursor-move 1 4)
 (word-previous-WORD)                       ; => nil
 (cursor-position)                          ; => (1 0)
@@ -8463,10 +8490,15 @@ is a run of ASCII letters, digits and underscores, as for @code{word-next};
 punctuation and white characters are passed.  The cursor goes two characters back, to the end of the line before when it
 must leave its line; then the characters that are not of a word are passed
 backwards, and the cursor stops on the character it reaches, the last
-character of a word.  So from inside a word, from its second character on,
-the cursor goes two characters back; from the first character of a word, or
-from a character that is not of a word, it goes to the last character of the
-word before.  At the start of the buffer the cursor stays.  Give @code{nil}.
+character of a word.  So it lands on the last character of a word at or before the second column
+before it: two back where that character is of a word, and further back
+where a character that is not of a word stands there, the dot and the blank
+alike.  In @code{foo.bar baz} it lands on column 1 from column 3 (the dot),
+on column 2 from columns 4 and 5 (from 5, the @code{a} of @code{bar}, the dot
+is passed), on column 4 from column 6, on column 5 from column 7, on column
+6 from columns 8 and 9, on column 8 from column 10 and on column 9 from
+column 11.  From the first character of a word it goes to the last character
+of the word before. When the pass backwards reaches the first column of the first line of the buffer, the cursor goes to its first column and stays there.  Give @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
 as many times as the next whole number.  Two arguments or more are the error
@@ -8477,8 +8509,13 @@ for argument at position 1}.
 ;; the buffer holds these lines:
 ;; foo.bar baz
 ;; one two
-(word-previous-end)                        ; => nil
-(cursor-position)                          ; => (0 0)
+(word-previous-end)  ; => nil
+(cursor-position)  ; => (0 0)
+;; from the second character of the first line the cursor goes to its first column:
+(cursor-move 0 2)
+(word-previous-end)  ; => nil
+(cursor-position)  ; => (0 0)
+
 (cursor-move 0 5)
 (word-previous-end)                        ; => nil
 (cursor-position)                          ; => (0 2)
@@ -8508,11 +8545,14 @@ Move the cursor to the last character of the WORD before the cursor,
 is a run of characters that are not white, on one line.  The cursor goes two characters back, to the end of the line before when it
 must leave its line; then the white characters are passed backwards, and the
 cursor stops on the character it reaches.  A punctuation character is part
-of the WORD, so the last character of @code{foo.bar} is @code{r}.  So from
-inside a WORD, from its second character on, the cursor goes two characters
-back: from the @code{a} of @code{foo.bar} to its dot.  From the first
-character of a WORD, or from a white character, it goes to the last
-character of the WORD before.  At the start of the buffer the cursor stays.  Give @code{nil}.
+of the WORD, so the last character of @code{foo.bar} is @code{r}.  So it lands on the last character that is not white at or before the second
+column before it: two back where that character is not white, and further
+back where a white character stands there.  In @code{foo.bar baz} it lands
+on column 1 from column 3, on column 2 from column 4, on column 3 (the dot)
+from column 5, on column 4 from column 6, on column 5 from column 7, on
+column 6 from columns 8 and 9, on column 8 from column 10 and on column 9
+from column 11.  From the first character of a WORD it goes to the last
+character of the WORD before. When the pass backwards reaches the first column of the first line of the buffer, the cursor goes to its first column and stays there.  Give @code{nil}.
 
 A count that is 0 or less moves the cursor not, and a fractional count moves
 as many times as the next whole number.  Two arguments or more are the error
@@ -8523,8 +8563,13 @@ number for argument at position 1}.
 ;; the buffer holds these lines:
 ;; foo.bar baz
 ;; one two
-(word-previous-end-WORD)                   ; => nil
-(cursor-position)                          ; => (0 0)
+(word-previous-end-WORD)  ; => nil
+(cursor-position)  ; => (0 0)
+;; from the second character of the first line the cursor goes to its first column:
+(cursor-move 0 2)
+(word-previous-end-WORD)  ; => nil
+(cursor-position)  ; => (0 0)
+
 (cursor-move 0 5)
 (word-previous-end-WORD)                   ; => nil
 (cursor-position)                          ; => (0 3)
@@ -9917,7 +9962,8 @@ snippets with their bodies, for one folder.
 The snippets of a folder are read once for an editor, at the first ask:
 @code{snippet-reload} makes the editor read them again.  A first argument
 that is not a string is not read: the major mode of the buffer shown is
-asked.  Arguments after the first are not read.
+asked, and the answer is that of that mode: the snippets of @file{text-mode}
+in @code{lisp}, and the empty list in @code{fundamental}.  Arguments after the first are not read.
 @example
 ;; the folder of the snippets holds no snippet yet:
 (snippet-list)  ; => ()
@@ -9931,8 +9977,11 @@ asked.  Arguments after the first are not read.
 (snippet-list "demo")  ; => (("greet" "a greeting") ("sign" "the signature"))
 (snippet-list "text-mode")  ; => (("sign" "the signature"))
 (snippet-list "no-such-mode")  ; => (("sign" "the signature"))
-(snippet-list 5)  ; => ()
 (snippet-list "demo" 1)  ; => (("greet" "a greeting") ("sign" "the signature"))
+@end example
+@example
+;; the major mode of the editor is lisp:
+(snippet-list 5)  ; => (("sign" "the signature"))
 @end example
 @end deffn
 
