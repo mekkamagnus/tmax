@@ -2956,6 +2956,232 @@ the buffer read-only and makes it writable again on its last line.
  -- Function: change-to-line-end
      Change from cursor to end of line (c$).
 
+14.6 Comments
+=============
+
+The four names below comment and uncomment lines with the comment prefix
+of the major mode of the buffer shown: ‘;’ for ‘lisp’, ‘//’ for
+‘typescript’, ‘#’ for ‘python’.  ‘major-mode-get’ names the mode, and
+‘major-mode-set’ sets it.  The modes ‘fundamental’ and ‘markdown’ have
+no comment syntax, so the three names that change a line refuse there.
+The command bound to ‘M-;’ in the normal and the visual modes is
+‘comment-dwim’, of the core; these names are what it is made of.  A
+fresh editor is in ‘fundamental’: the examples of the three names that
+change a line hold the comment ‘;; the major mode of the editor is
+lisp:’, which stands for ‘(major-mode-set "lisp")’, typed before the
+lines that follow it.  A line is commented by putting the prefix and one
+blank before its text, after its indentation; an empty line receives the
+prefix and the blank.  The lines of the buffer are read with
+‘buffer-line’.
+
+ -- Function: comment-region-active-p
+     Give ‘t’ when the editor is in the visual mode with a selection
+     active, and ‘nil’ when it is not.  On this head the name gives
+     ‘nil’ also in the visual mode with a selection active: it reads the
+     selection where the visual mode does not keep it.  The selection of
+     the visual mode is read with ‘visual-get-selection’.  So
+     ‘comment-dwim’, which asks this name whether a region is selected,
+     on this head always takes the path of the line of the cursor.
+
+     The function takes no argument: one argument or more is the error
+     ‘comment-region-active-p requires exactly 0 arguments’.
+          (comment-region-active-p)                  ; => nil
+          (visual-enter-char-mode)
+          (comment-region-active-p)                  ; => nil
+          (visual-get-selection)                     ; => (0 0 0 0 "char")
+          (visual-exit)
+          (comment-region-active-p)                  ; => nil
+          (comment-region-active-p 1)                ; => error "comment-region-active-p requires exactly 0 arguments"
+
+ -- Function: comment-toggle-line
+     Put the comment prefix of the major mode before the text of the
+     line of the cursor, or take it away when the line has it already;
+     give ‘nil’.  The prefix goes after the indentation of the line,
+     followed by one blank: a line ‘two’ becomes ‘; two’ in ‘lisp’, an
+     indented ‘ two’ becomes ‘ ; two’, and an empty line becomes ‘; ’.
+     A line is a comment when its first character that is not white
+     begins the prefix; the prefix is then taken away with the one blank
+     after it, so ‘;; two’ becomes ‘; two’.  The cursor stays on the
+     line and at its column, as is read with ‘cursor-position’.
+
+     The function takes no argument: one argument or more is the error
+     ‘comment-toggle-line requires exactly 0 arguments’.  In a mode
+     without a comment syntax the error is ‘No comment syntax for major
+     mode 'MODE'’, where MODE is the name of the major mode
+     (‘fundamental’ in a fresh editor).  A buffer that is read-only is
+     not changed: the error is ‘Buffer is read-only’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;;   two
+          ;;
+          ;; four
+          (comment-toggle-line)                      ; => error "No comment syntax for major mode 'fundamental'"
+          ;; the major mode of the editor is lisp:
+          (comment-toggle-line)                      ; => nil
+          (buffer-line 0)                            ; => "; one"
+          (comment-toggle-line)                      ; => nil
+          (buffer-line 0)                            ; => "one"
+          (cursor-move 1 1)
+          (comment-toggle-line)                      ; => nil
+          (buffer-line 1)                            ; => "  ; two"
+          (cursor-position)                          ; => (1 1)
+          (comment-toggle-line)                      ; => nil
+          (buffer-line 1)                            ; => "  two"
+          (comment-toggle-line 1)                    ; => error "comment-toggle-line requires exactly 0 arguments"
+
+ -- Function: comment-region-lines start end
+     Put the comment prefix and one blank before the text of every line
+     from line START to line END, both in the count; give ‘nil’.  The
+     lines are numbered from 0.  The prefix goes after the indentation
+     of each line, as ‘comment-toggle-line’ puts it, and an empty line
+     receives the prefix and the blank.  A line that is a comment
+     already is left as it is, so a second call over the same lines
+     changes nothing.  The cursor is not moved.  The two numbers are
+     read in either order; each is rounded down, and a negative one is
+     line 0.
+
+     When a line of the range is past the last line of the buffer,
+     nothing changes: the error is ‘comment-region-lines: line N: Line
+     number N is out of bounds (0-L)’, where N is that line and L the
+     last line of the buffer.  A count of arguments other than two is
+     the error ‘comment-region-lines requires exactly 2 arguments’.  An
+     argument that is not a number gives ‘comment-region requires a
+     number for argument at position 1’, or ‘position 2’ for the second:
+     the message names ‘comment-region’, the command of the core that
+     calls this name.  In a mode without a comment syntax the error is
+     ‘No comment syntax for major mode 'MODE'’; a buffer that is
+     read-only is not changed: ‘Buffer is read-only’.
+
+     In the examples the mode is set in the form itself, so that the
+     form gives what is said in a fresh editor too.
+          ;; the buffer holds these lines:
+          ;; one
+          ;;   two
+          ;;
+          ;; four
+          ;; the major mode of the editor is lisp:
+          (comment-region-lines 2 1)                 ; => nil
+          (buffer-line 1)                            ; => "  ; two"
+          (buffer-line 2)                            ; => "; "
+          (let ((start 0) (end 0)) (comment-region-lines start end))  ; => nil
+          (buffer-line 0)                            ; => "; one"
+          (comment-region-lines 0 3)                 ; => nil
+          (buffer-line 3)                            ; => "; four"
+          (comment-region-lines 0 3)                 ; => nil
+          (buffer-line 1)                            ; => "  ; two"
+          (comment-region-lines 0 9)                 ; => error "comment-region-lines: line 5: Line number 5 is out of bounds (0-4)"
+          (comment-region-lines 2)                   ; => error "comment-region-lines requires exactly 2 arguments"
+          (comment-region-lines 0 1 2)               ; => error "comment-region-lines requires exactly 2 arguments"
+          (comment-region-lines "0" 1)               ; => error "comment-region requires a number for argument at position 1"
+          (comment-region-lines 0 "1")               ; => error "comment-region requires a number for argument at position 2"
+
+ -- Function: uncomment-region-lines start end
+     Take the comment prefix away from every line from line START to
+     line END, both in the count, that has it; give ‘nil’.  The lines
+     are numbered from 0.  A line is a comment when its first character
+     that is not white begins the prefix; the prefix is taken away with
+     the one blank after it when there is one, and its indentation
+     stays.  A line that is not a comment is left as it is: a prefix
+     that stands later in the line is not one.  The cursor is not moved.
+     The two numbers are read in either order; each is rounded down, and
+     a negative one is line 0.
+
+     When a line of the range is past the last line of the buffer,
+     nothing changes: the error is ‘uncomment-region-lines: line N: Line
+     number N is out of bounds (0-L)’, where N is that line and L the
+     last line of the buffer.  A count of arguments other than two is
+     the error ‘uncomment-region-lines requires exactly 2 arguments’.
+     An argument that is not a number is ‘uncomment-region-lines
+     requires a number for argument at position 1’, or ‘position 2’ for
+     the second.  In a mode without a comment syntax the error is ‘No
+     comment syntax for major mode 'MODE'’; a buffer that is read-only
+     is not changed: ‘Buffer is read-only’.
+
+     In the examples the mode is set in the form itself, so that the
+     form gives what is said in a fresh editor too.
+          ;; the buffer holds these lines:
+          ;; ; one
+          ;;   ; two
+          ;; ;
+          ;; four
+          ;; the major mode of the editor is lisp:
+          (let ((start 1) (end 2)) (uncomment-region-lines start end))  ; => nil
+          (buffer-line 1)                            ; => "  two"
+          (buffer-line 2)                            ; => ""
+          (uncomment-region-lines 0 0)               ; => nil
+          (buffer-line 0)                            ; => "one"
+          (uncomment-region-lines 0 3)               ; => nil
+          (buffer-line 3)                            ; => "four"
+          (uncomment-region-lines 0 9)               ; => error "uncomment-region-lines: line 5: Line number 5 is out of bounds (0-4)"
+          (uncomment-region-lines 2)                 ; => error "uncomment-region-lines requires exactly 2 arguments"
+          (uncomment-region-lines 0 "1")             ; => error "uncomment-region-lines requires a number for argument at position 2"
+
+14.7 Ghost Text
+===============
+
+The ghost text is a suggestion the frontend draws after the cursor, dim,
+in the cell of the cursor: the inline completion of fikra, whose module
+‘fikra/ghost’ computes it and owns the keys that accept it (‘TAB’) and
+let it fall (‘C-n’ for its first word, ‘Escape’ in leaving the insert
+mode).  The three names below only write what the editor holds for the
+frame: the text and its anchor.  The frontend draws the text only while
+the cursor stands at the anchor, so a move of the cursor hides it at
+once.  No name of the editor API reads the ghost text back: each of the
+three gives what it gives, and the text is seen on the screen.  What the
+editor holds stays until one of the two names that clear it is called: a
+move of the cursor, a change of mode and an edit of the buffer do not
+clear it.
+
+ -- Function: ghost-text-set &optional text
+     Make TEXT the ghost text the editor holds, and give it.  Only the
+     first line of TEXT is kept: a newline ends the text.  An empty
+     first line clears the ghost text, and the empty string is given.
+     Without an argument, or with an argument that is not a string, the
+     ghost text is cleared and ‘nil’ is given; there is no error.
+     Arguments after the first are not read.  The anchor is not written
+     by this name: ‘ghost-anchor-set’ writes it, and without an anchor
+     the text is not drawn.
+          (ghost-text-set "tail")                   ; => "tail"
+          (let ((text "a\nb")) (ghost-text-set text))  ; => "a"
+          (ghost-text-set " two words ")             ; => " two words "
+          (ghost-text-set "a\n")                     ; => "a"
+          (ghost-text-set "\nb")                     ; => ""
+          (ghost-text-set "")                        ; => ""
+          (ghost-text-set)                           ; => nil
+          (ghost-text-set 5)                         ; => nil
+          (ghost-text-set "a" 1)                     ; => "a"
+
+ -- Function: ghost-anchor-set line column
+     Record LINE and COLUMN as the place the ghost text stands for: the
+     cursor is at that line and that column, and the frontend draws the
+     ghost text only while the cursor is there.  Give ‘nil’.  The anchor
+     is not cleared with the text: after ‘ghost-text-clear’ it stays,
+     and a text set afterwards is drawn there when the cursor is there.
+     The two numbers are not checked beyond being numbers: a negative or
+     fractional one is recorded as it is given, and it then equals no
+     place the cursor can be at.  Arguments after the second are not
+     read.
+
+     When one of the two numbers is missing or is not a number, the
+     error is ‘ghost-anchor-set requires (line, column)’ and the anchor
+     is not changed.
+          (let ((line 1) (column 2)) (ghost-anchor-set line column))  ; => nil
+          (ghost-anchor-set 0 3)                    ; => nil
+          (ghost-anchor-set -1 2.5)                 ; => nil
+          (ghost-anchor-set 0 3 1)                  ; => nil
+          (ghost-anchor-set 0)                      ; => error "ghost-anchor-set requires (line, column)"
+          (ghost-anchor-set)                        ; => error "ghost-anchor-set requires (line, column)"
+          (ghost-anchor-set "0" 1)                  ; => error "ghost-anchor-set requires (line, column)"
+          (ghost-anchor-set 0 "1")                  ; => error "ghost-anchor-set requires (line, column)"
+
+ -- Function: ghost-text-clear
+     Clear the ghost text the editor holds, and give ‘nil’.  The anchor
+     is not cleared (‘ghost-anchor-set’).  Arguments are not read.  This
+     name cannot fail.
+          (ghost-text-clear)                        ; => nil
+          (ghost-text-clear 1)                      ; => nil
+          (ghost-text-clear "x" "y")                ; => nil
+
 
 File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
@@ -3155,6 +3381,90 @@ File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Ex
 
  -- Function: search-incremental-cancel
      Cancel incremental search.
+
+16.1 Occur
+==========
+
+The command ‘occur’ takes a pattern and lists in one buffer every line
+of the buffer shown that matches it: one line of the listing for each,
+with its number in the buffer, under a first line that says how many
+were found.  That buffer is named ‘*Occur*’.  The names of this section
+give its name, and keep and give the name of the buffer the lines came
+from, so that a jump from a line of the listing (‘occur-jump’) knows
+where to go.  The examples ask the name of the buffer shown with
+‘buffer-current’ and read a line of a buffer with ‘buffer-line’.
+
+ -- Function: occur-buffer-name
+     Give the name of the buffer where ‘occur’ lists the lines it found,
+     ‘*Occur*’, as a string: the same in every editor and at every call.
+     The name takes no argument: a call with one, ‘nil’ included, is the
+     error ‘occur-buffer-name takes no arguments’.
+          (occur-buffer-name)                              ; => "*Occur*"
+          (equal (occur-buffer-name) (occur-buffer-name))  ; => t
+          (occur "o")
+          (equal (buffer-current) (occur-buffer-name))    ; => t
+          (occur-buffer-name 1)                            ; => error "occur-buffer-name takes no arguments"
+
+ -- Function: occur-set-source occur-buf-name source-buf-name
+     Record that the buffer named OCCUR-BUF-NAME, a listing of occur,
+     was built from the buffer named SOURCE-BUF-NAME, and give
+     OCCUR-BUF-NAME as a string.  ‘occur-source-get’ gives the source
+     recorded.  A call for a listing that has one already replaces the
+     record, and a source that is the empty string is given as none.
+     Neither name is checked: no buffer has to exist under it, and the
+     buffer shown (‘buffer-current’) is not read.  ‘occur’ makes the
+     record itself after it builds the listing.  The examples read the
+     source recorded with ‘occur-source-get’.
+
+     A count of arguments other than two is the error ‘occur-set-source
+     requires exactly 2 arguments’.  An argument that is not a string,
+     ‘nil’ included, gives ‘occur-set-source requires a string for
+     argument at position 1’, and ‘occur-set-source requires a string
+     for argument at position 2’ for the second.
+          (let ((occur-buf-name "*Occur*") (source-buf-name "notes.txt")) (occur-set-source occur-buf-name source-buf-name))  ; => "*Occur*"
+          (occur-source-get)                              ; => "notes.txt"
+          (occur-set-source "*Occur*" "two.txt")          ; => "*Occur*"
+          (occur-source-get)                              ; => "two.txt"
+          (occur-set-source "other" "notes.txt")          ; => "other"
+          (occur-source-get "other")                      ; => "notes.txt"
+          (occur-source-get)                              ; => "two.txt"
+          (occur-set-source "*Occur*" "")                 ; => "*Occur*"
+          (occur-source-get)                              ; => nil
+          (occur-source-get "other")                      ; => "notes.txt"
+          (occur-set-source)                              ; => error "occur-set-source requires exactly 2 arguments"
+          (occur-set-source "*Occur*" "a" "b")            ; => error "occur-set-source requires exactly 2 arguments"
+          (occur-set-source 1 "a")                        ; => error "occur-set-source requires a string for argument at position 1"
+          (occur-set-source "*Occur*" nil)                ; => error "occur-set-source requires a string for argument at position 2"
+
+ -- Function: occur-source-get &optional occur-buf-name
+     Give the name of the buffer a listing of occur was built from, as a
+     string.  ‘occur-set-source’ records it, and ‘occur’ records it for
+     the listing it builds; ‘buffer-switch’ with the name goes back to
+     that buffer.  The listing is the buffer named OCCUR-BUF-NAME, and
+     the buffer ‘*Occur*’ without the argument or when the argument is
+     ‘nil’.  Give ‘nil’ when no source was recorded for the listing and
+     when the source recorded is the empty string.  No buffer is looked
+     for: the name is given as it was recorded.
+
+     An argument that is neither a string nor ‘nil’ gives
+     ‘occur-source-get occur-buffer name must be a string’; a count of
+     arguments other than zero or one gives ‘occur-source-get requires 0
+     or 1 argument: optional occur-buffer name’.
+          ;; the buffer holds these lines:
+          ;; one
+          ;; two
+          (occur-source-get)                               ; => nil
+          (occur-source-get "other")                       ; => nil
+          (occur-source-get nil)                           ; => nil
+          (let ((occur-buf-name "other")) (occur-source-get occur-buf-name))  ; => nil
+          (occur "o")
+          (buffer-current)                                 ; => "*Occur*"
+          (buffer-switch (occur-source-get))
+          (buffer-line 0)                                  ; => "one"
+          (occur-set-source (occur-buffer-name) "notes.txt")
+          (occur-source-get)                               ; => "notes.txt"
+          (occur-source-get 1)                             ; => error "occur-source-get occur-buffer name must be a string"
+          (occur-source-get "a" "b")                       ; => error "occur-source-get requires 0 or 1 argument: optional occur-buffer name"
 
 
 File: tlisp.info,  Node: Editor API --- Regular Expressions,  Next: Editor API --- Visual,  Prev: Editor API --- Search,  Up: Top
@@ -3439,6 +3749,110 @@ File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill
 19 Editor API -- Text Objects
 *****************************
 
+A text object is a region of the line of the cursor: the word at the
+cursor, a quoted string, what a pair of delimiters encloses, or what a
+tag encloses.  Each name of this chapter deletes or changes that region;
+nothing crosses a line.  ‘text-object-region’ gives the region of any of
+the objects and changes nothing: every delete and every change here
+takes the region it computes for its object.
+
+   A _word_ is a run of ASCII letters, digits and underscores.  ‘inner’
+takes the word alone; ‘around’ takes the word and the blanks that follow
+it on the line.  The blanks before a word are never taken.  With the
+cursor on blanks, the word after them on the line is taken; on the
+blanks that end the line, the last word with its blanks.  With the
+cursor on a character that is neither a word character nor a blank (a
+hyphen, a dot), the run of word characters before it is taken.
+
+   A _quoted string_ ends at the next quote of the same kind: there is
+no escape.  The quotes of the line are paired in order, the first with
+the second and the third with the fourth; a last quote alone is ignored.
+The pair that holds the cursor, on a quote included, is taken, and when
+the cursor stands before it, the next pair.  ‘inner’ takes what is
+between the quotes; ‘around’ takes the quotes too.
+
+   For a _pair of delimiters_ (parentheses, brackets, braces, angle
+brackets), the opening delimiter is searched backward from the cursor
+and the closing one forward from the column after the cursor, each
+counting the delimiters it passes.  ‘inner’ takes what is between them,
+blanks included; ‘around’ takes the delimiters too, and not the blanks
+outside them.  With the cursor on a closing delimiter, the pair found is
+the one that encloses that delimiter.
+
+   For a _tag_, the opening tag is the nearest one at or before the
+cursor on the line, and its closing tag is the first one of that name
+after it.  ‘inner’ takes what is between the two; ‘around’ takes them
+too.  With the cursor on a closing tag whose line holds another opening
+tag after it, the region begins at that closing tag and ends at the
+closing tag of that other element.
+
+   A ‘change’ deletes the region and puts the editor in the insert mode;
+a ‘delete’ deletes only.  Neither moves the cursor, and the text removed
+is put in the delete register.  When nothing is found on the line, a
+delete and a change give ‘nil’, change nothing and leave the mode as it
+is.
+
+   In the examples, the line of the cursor is read with ‘buffer-line’
+and ‘cursor-line’, the column of the cursor with ‘cursor-column’, and
+the mode of the editor with ‘editor-mode’.
+
+ -- Function: text-object-region &optional class inner-or-around count
+     Give the region of the text object CLASS on the line of the cursor,
+     as a list of five elements: the line and the column where the
+     region begins, the line and the column after its last character,
+     and ‘"char"’: every region of a text object is on one line and is
+     taken by characters.  INNER-OR-AROUND is ‘"a"’ for the region that
+     a name ‘around’ takes; any other value, and no value, give the
+     region that a name ‘inner’ takes.  COUNT is read for the word
+     object alone, as the names of the word read it; for a quoted
+     string, a pair of delimiters or a tag it is not read.
+
+     The buffer, the cursor and the delete register are not changed, and
+     a read-only buffer is not refused.
+
+     CLASS is one character: ‘w’ for the word; ‘"’ or ‘'’ for the quoted
+     string; ‘(’ or ‘)’, ‘{’ or ‘}’, ‘[’ or ‘]’, ‘<’ or ‘>’ for the pair
+     of delimiters; ‘t’ for the tag.  The three arguments are not
+     checked: a value that is not a string stands for no CLASS, or for
+     ‘inner’; without CLASS, or with a value that is not one of those
+     characters, give ‘nil’; a COUNT that is not a number is one.  When
+     the line holds no such object at the cursor, give ‘nil’.  Arguments
+     after the third are not read.
+          ;; the buffer holds these lines:
+          ;; one two three
+          ;; (a [b] {c})
+          ;; 'one' "two"
+          ;; <p>three</p>
+          (text-object-region)  ; => nil
+          (text-object-region "w")  ; => (0 0 0 3 "char")
+          (text-object-region "w" "a")  ; => (0 0 0 4 "char")
+          (let ((class "w") (inner-or-around "i") (count 2)) (text-object-region class inner-or-around count))  ; => (0 0 0 7 "char")
+          (text-object-region "w" "i" 3)  ; => (0 0 0 13 "char")
+          ;; the buffer is not changed:
+          (buffer-line 0)  ; => "one two three"
+          ;; the brackets that enclose the cursor, and the parentheses around them:
+          (cursor-move 1 4)
+          (text-object-region "[" "i")  ; => (1 4 1 5 "char")
+          (text-object-region "]" "a")  ; => (1 3 1 6 "char")
+          (cursor-move 1 2)
+          (text-object-region "(" "a")  ; => (1 0 1 11 "char")
+          (cursor-move 1 8)
+          (text-object-region "{" "i")  ; => (1 8 1 9 "char")
+          ;; the quoted strings and the tag:
+          (cursor-move 2 0)
+          (text-object-region "'" "i")  ; => (2 1 2 4 "char")
+          (cursor-move 2 7)
+          (text-object-region "\"" "a")  ; => (2 6 2 11 "char")
+          (cursor-move 3 5)
+          (text-object-region "t" "a")  ; => (3 0 3 12 "char")
+          ;; what is not an object of this editor:
+          (cursor-move 0 0)
+          (text-object-region "x")  ; => nil
+          (text-object-region "W")  ; => nil
+          ;; the cursor past the end of the line: the last word
+          (cursor-move 0 13)
+          (text-object-region "w")  ; => (0 8 0 13 "char")
+
  -- Function: delete-inner-word
      Delete word inside surrounding delimiters (diw).
 
@@ -3477,6 +3891,752 @@ File: tlisp.info,  Node: Editor API --- Text Objects,  Next: Editor API --- Kill
 
  -- Function: delete-inner-tag
      Delete HTML/XML tag content (dit).
+
+ -- Function: change-inner-angle
+     Delete what stands between the angle brackets that enclose the
+     cursor, blanks included, and put the editor in the insert mode.
+     The pair is found as the introduction of this chapter says.  Give
+     the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; <a <b> c>
+          ;; <a <b> c>
+          ;; <a <b> c>
+          ;; <a <b> c>
+          (change-inner-angle)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => "<>"
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (change-inner-angle)  ; => INSERT
+          (buffer-line 1)  ; => "<a <> c>"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (change-inner-angle)  ; => INSERT
+          (buffer-line 2)  ; => "<>"
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (change-inner-angle)  ; => nil
+          (editor-mode)  ; => "insert"
+          (buffer-line 3)  ; => "<a <b> c>"
+          (buffer-set-read-only t)
+          (change-inner-angle)  ; => error "Buffer is read-only"
+
+ -- Function: change-inner-bracket
+     Delete what stands between the brackets that enclose the cursor,
+     blanks included, and put the editor in the insert mode.  The pair
+     is found as the introduction of this chapter says.  Give the symbol
+     ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; [a [b] c]
+          ;; [a [b] c]
+          ;; [a [b] c]
+          ;; [a [b] c]
+          (change-inner-bracket)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => "[]"
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (change-inner-bracket)  ; => INSERT
+          (buffer-line 1)  ; => "[a [] c]"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (change-inner-bracket)  ; => INSERT
+          (buffer-line 2)  ; => "[]"
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (change-inner-bracket)  ; => nil
+          (editor-mode)  ; => "insert"
+          (buffer-line 3)  ; => "[a [b] c]"
+          (buffer-set-read-only t)
+          (change-inner-bracket)  ; => error "Buffer is read-only"
+
+ -- Function: change-inner-tag
+     Delete what stands between the opening tag and its closing tag of
+     the element the cursor is in, and put the editor in the insert
+     mode.  The element is found as the introduction of this chapter
+     says.  Give the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening tag is found at or before the cursor, or no closing
+     tag of that name after it, give ‘nil’, change nothing and leave the
+     mode as it was.  Under a self-closing tag nothing is removed, and
+     the insert mode is entered all the same.  A read-only buffer is
+     refused with the error ‘Buffer is read-only’.  Arguments are not
+     read.
+          ;; the buffer holds these lines:
+          ;; <p>one</p>
+          ;; <a><b>two</b></a>
+          ;; <a><b>two</b></a>
+          ;; <p>a</p> <b>c</b>
+          ;; <e/> <b>x</b>
+          (change-inner-tag)  ; => INSERT
+          (buffer-line 0)  ; => "<p></p>"
+          (editor-mode)  ; => "insert"
+          ;; the cursor on the opening tag of the inner element:
+          (cursor-move 1 3)
+          (change-inner-tag)  ; => INSERT
+          (buffer-line 1)  ; => "<a><b></b></a>"
+          ;; the cursor on the closing tag of that element: the element is still that one
+          (cursor-move 2 9)
+          (change-inner-tag)  ; => INSERT
+          (buffer-line 2)  ; => "<a><b></b></a>"
+          ;; the cursor on a closing tag, with another opening tag after it on the line:
+          ;; the region begins there and ends at the closing tag of that other element
+          (cursor-move 3 4)
+          (change-inner-tag)  ; => INSERT
+          (buffer-line 3)  ; => "<p>a</p</b>"
+          ;; the cursor on a self-closing tag:
+          (cursor-move 4 0)
+          (change-inner-tag)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 4)  ; => "<e/> <b>x</b>"
+          (buffer-set-read-only t)
+          (change-inner-tag)  ; => error "Buffer is read-only"
+
+ -- Function: change-inner-word &optional count
+     Delete the word at the cursor, without the blanks around it, and
+     put the editor in the insert mode.  The word is found as the
+     introduction of this chapter says.  Give the symbol ‘INSERT’.  The
+     cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     COUNT is the number of words taken with the first: the blanks
+     between them are taken, and the blanks after the last word are not
+     taken.  COUNT is not checked: without it, and for a value that is
+     not a number or a number below 1, one word is taken; a number that
+     is not a whole number is rounded down.  Arguments after the first
+     are not read.
+
+     When the line of the cursor holds no word character, nothing is
+     removed, and the insert mode is entered all the same.  An empty
+     buffer gives ‘nil’, changes nothing and leaves the mode as it was.
+     A read-only buffer is refused with the error ‘Buffer is read-only’.
+          ;; the buffer holds these lines:
+          ;; one two three four
+          ;;   lead word
+          ;; a-b c
+          ;; one two three four
+          ;; !!!
+          (change-inner-word)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => " two three four"
+          ;; the cursor on the blanks before the first word of the line:
+          (cursor-move 1 0)
+          (change-inner-word)  ; => INSERT
+          (buffer-line 1)  ; => "   word"
+          ;; the cursor on a hyphen between two letters: the letters before it
+          (cursor-move 2 1)
+          (change-inner-word)  ; => INSERT
+          (buffer-line 2)  ; => "-b c"
+          ;; the count, on a line that still holds its four words:
+          (cursor-move 3 0)
+          (let ((count 2)) (change-inner-word count))  ; => INSERT
+          (buffer-line 3)  ; => " three four"
+          ;; one word, the cursor on the first character of the line as it stands now:
+          (change-inner-word 1)  ; => INSERT
+          (buffer-line 3)  ; => "  four"
+          ;; a count below 1 is one word:
+          (change-inner-word 0)  ; => INSERT
+          (buffer-line 3)  ; => "  "
+          ;; a line without a word character:
+          (cursor-move 4 0)
+          (change-inner-word)  ; => INSERT
+          (buffer-line 4)  ; => "!!!"
+          (buffer-set-read-only t)
+          (change-inner-word)  ; => error "Buffer is read-only"
+
+ -- Function: change-around-angle
+     Delete the angle brackets that enclose the cursor and what stands
+     between them, and put the editor in the insert mode.  The blanks
+     outside the delimiters are not taken.  The pair is found as the
+     introduction of this chapter says.  Give the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; <a <b> c>
+          ;; <a <b> c>
+          ;; <a <b> c>
+          ;; <a <b> c>
+          (change-around-angle)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (change-around-angle)  ; => INSERT
+          (buffer-line 1)  ; => "<a  c>"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (change-around-angle)  ; => INSERT
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (change-around-angle)  ; => nil
+          (editor-mode)  ; => "insert"
+          (buffer-line 3)  ; => "<a <b> c>"
+          (buffer-set-read-only t)
+          (change-around-angle)  ; => error "Buffer is read-only"
+
+ -- Function: change-around-brace
+     Delete the braces that enclose the cursor and what stands between
+     them, and put the editor in the insert mode.  The blanks outside
+     the delimiters are not taken.  The pair is found as the
+     introduction of this chapter says.  Give the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; {a {b} c}
+          ;; {a {b} c}
+          ;; {a {b} c}
+          ;; {a {b} c}
+          (change-around-brace)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (change-around-brace)  ; => INSERT
+          (buffer-line 1)  ; => "{a  c}"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (change-around-brace)  ; => INSERT
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (change-around-brace)  ; => nil
+          (editor-mode)  ; => "insert"
+          (buffer-line 3)  ; => "{a {b} c}"
+          (buffer-set-read-only t)
+          (change-around-brace)  ; => error "Buffer is read-only"
+
+ -- Function: change-around-bracket
+     Delete the brackets that enclose the cursor and what stands between
+     them, and put the editor in the insert mode.  The blanks outside
+     the delimiters are not taken.  The pair is found as the
+     introduction of this chapter says.  Give the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; [a [b] c]
+          ;; [a [b] c]
+          ;; [a [b] c]
+          ;; [a [b] c]
+          (change-around-bracket)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (change-around-bracket)  ; => INSERT
+          (buffer-line 1)  ; => "[a  c]"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (change-around-bracket)  ; => INSERT
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (change-around-bracket)  ; => nil
+          (editor-mode)  ; => "insert"
+          (buffer-line 3)  ; => "[a [b] c]"
+          (buffer-set-read-only t)
+          (change-around-bracket)  ; => error "Buffer is read-only"
+
+ -- Function: change-around-paren
+     Delete the parentheses that enclose the cursor and what stands
+     between them, and put the editor in the insert mode.  The blanks
+     outside the delimiters are not taken.  The pair is found as the
+     introduction of this chapter says.  Give the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; (a (b) c)
+          ;; (a (b) c)
+          ;; (a (b) c)
+          ;; (a (b) c)
+          (change-around-paren)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (change-around-paren)  ; => INSERT
+          (buffer-line 1)  ; => "(a  c)"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (change-around-paren)  ; => INSERT
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (change-around-paren)  ; => nil
+          (editor-mode)  ; => "insert"
+          (buffer-line 3)  ; => "(a (b) c)"
+          (buffer-set-read-only t)
+          (change-around-paren)  ; => error "Buffer is read-only"
+
+ -- Function: change-around-tag
+     Delete the opening tag, what stands after it and the closing tag of
+     the element the cursor is in, and put the editor in the insert
+     mode.  The element is found as the introduction of this chapter
+     says.  Give the symbol ‘INSERT’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening tag is found at or before the cursor, or no closing
+     tag of that name after it, give ‘nil’, change nothing and leave the
+     mode as it was.  Under a self-closing tag nothing is removed, and
+     the insert mode is entered all the same.  A read-only buffer is
+     refused with the error ‘Buffer is read-only’.  Arguments are not
+     read.
+          ;; the buffer holds these lines:
+          ;; <p>one</p>
+          ;; <a><b>two</b></a>
+          ;; <a><b>two</b></a>
+          ;; <p>a</p> <b>c</b>
+          ;; <e/> <b>x</b>
+          (change-around-tag)  ; => INSERT
+          (buffer-line 0)  ; => ""
+          (editor-mode)  ; => "insert"
+          ;; the cursor on the opening tag of the inner element:
+          (cursor-move 1 3)
+          (change-around-tag)  ; => INSERT
+          (buffer-line 1)  ; => "<a></a>"
+          ;; the cursor on the closing tag of that element: the element is still that one
+          (cursor-move 2 9)
+          (change-around-tag)  ; => INSERT
+          (buffer-line 2)  ; => "<a></a>"
+          ;; the cursor on a closing tag, with another opening tag after it on the line:
+          ;; the region begins there and ends at the closing tag of that other element
+          (cursor-move 3 4)
+          (change-around-tag)  ; => INSERT
+          (buffer-line 3)  ; => "<p>a"
+          ;; the cursor on a self-closing tag:
+          (cursor-move 4 0)
+          (change-around-tag)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 4)  ; => "<e/> <b>x</b>"
+          (buffer-set-read-only t)
+          (change-around-tag)  ; => error "Buffer is read-only"
+
+ -- Function: change-around-word &optional count
+     Delete the word at the cursor and the blanks that follow it on the
+     line, and put the editor in the insert mode.  The word is found as
+     the introduction of this chapter says.  Give the symbol ‘INSERT’.
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     COUNT is the number of words taken with the first: the blanks
+     between them are taken, and the blanks after the last word too,
+     when the line has them.  COUNT is not checked: without it, and for
+     a value that is not a number or a number below 1, one word is
+     taken; a number that is not a whole number is rounded down.
+     Arguments after the first are not read.
+
+     When the line of the cursor holds no word character, nothing is
+     removed, and the insert mode is entered all the same.  An empty
+     buffer gives ‘nil’, changes nothing and leaves the mode as it was.
+     A read-only buffer is refused with the error ‘Buffer is read-only’.
+          ;; the buffer holds these lines:
+          ;; one two three four
+          ;;   lead word
+          ;; a-b c
+          ;; one two three four
+          ;; !!!
+          (change-around-word)  ; => INSERT
+          (editor-mode)  ; => "insert"
+          (buffer-line 0)  ; => "two three four"
+          ;; the cursor on the blanks before the first word of the line:
+          (cursor-move 1 0)
+          (change-around-word)  ; => INSERT
+          (buffer-line 1)  ; => "  word"
+          ;; the cursor on a hyphen between two letters: the letters before it
+          (cursor-move 2 1)
+          (change-around-word)  ; => INSERT
+          (buffer-line 2)  ; => "-b c"
+          ;; the count, on a line that still holds its four words:
+          (cursor-move 3 0)
+          (let ((count 2)) (change-around-word count))  ; => INSERT
+          (buffer-line 3)  ; => "three four"
+          ;; one word, the cursor on the first character of the line as it stands now:
+          (change-around-word 1)  ; => INSERT
+          (buffer-line 3)  ; => "four"
+          ;; a count below 1 is one word:
+          (change-around-word 0)  ; => INSERT
+          (buffer-line 3)  ; => ""
+          ;; a line without a word character:
+          (cursor-move 4 0)
+          (change-around-word)  ; => INSERT
+          (buffer-line 4)  ; => "!!!"
+          (buffer-set-read-only t)
+          (change-around-word)  ; => error "Buffer is read-only"
+
+ -- Function: delete-inner-double-quote
+     Delete what stands between the double quotes that enclose the
+     cursor, and leave the mode as it is.  The string is found as the
+     introduction of this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When the line holds no pair of that quote at or after the cursor,
+     give ‘nil’, change nothing and leave the mode as it was.  A
+     read-only buffer is refused with the error ‘Buffer is read-only’.
+     Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; "one" two "three"
+          ;; a "b" c
+          ;; it's one "two"
+          ;; no quotes here
+          (delete-inner-double-quote)  ; => nil
+          (buffer-line 0)  ; => "\"\" two \"three\""
+          ;; the cursor before the quotes of the line: the next pair is taken
+          (cursor-move 1 0)
+          (delete-inner-double-quote)  ; => nil
+          (buffer-line 1)  ; => "a \"\" c"
+          ;; an apostrophe is not a double quote:
+          (cursor-move 2 0)
+          (delete-inner-double-quote)  ; => nil
+          (buffer-line 2)  ; => "it's one \"\""
+          ;; a line without a pair of quotes: nothing is found
+          (cursor-move 3 0)
+          (delete-inner-double-quote)  ; => nil
+          (buffer-line 3)  ; => "no quotes here"
+          (buffer-set-read-only t)
+          (delete-inner-double-quote)  ; => error "Buffer is read-only"
+
+ -- Function: delete-inner-single-quote
+     Delete what stands between the single quotes that enclose the
+     cursor, and leave the mode as it is.  The string is found as the
+     introduction of this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When the line holds no pair of that quote at or after the cursor,
+     give ‘nil’, change nothing and leave the mode as it was.  A
+     read-only buffer is refused with the error ‘Buffer is read-only’.
+     Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; 'one' two 'three'
+          ;; a 'b' c
+          ;; it's one 'two'
+          ;; no quotes here
+          (delete-inner-single-quote)  ; => nil
+          (buffer-line 0)  ; => "'' two 'three'"
+          ;; the cursor before the quotes of the line: the next pair is taken
+          (cursor-move 1 0)
+          (delete-inner-single-quote)  ; => nil
+          (buffer-line 1)  ; => "a '' c"
+          ;; an apostrophe is a single quote: it pairs with the next quote after it
+          (cursor-move 2 0)
+          (delete-inner-single-quote)  ; => nil
+          (buffer-line 2)  ; => "it''two'"
+          ;; a line without a pair of quotes: nothing is found
+          (cursor-move 3 0)
+          (delete-inner-single-quote)  ; => nil
+          (buffer-line 3)  ; => "no quotes here"
+          (buffer-set-read-only t)
+          (delete-inner-single-quote)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-angle
+     Delete the angle brackets that enclose the cursor and what stands
+     between them, and leave the mode as it is.  The blanks outside the
+     delimiters are not taken.  The pair is found as the introduction of
+     this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; <a <b> c>
+          ;; <a <b> c>
+          ;; <a <b> c>
+          ;; <a <b> c>
+          (delete-around-angle)  ; => nil
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (delete-around-angle)  ; => nil
+          (buffer-line 1)  ; => "<a  c>"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (delete-around-angle)  ; => nil
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (delete-around-angle)  ; => nil
+          (buffer-line 3)  ; => "<a <b> c>"
+          (buffer-set-read-only t)
+          (delete-around-angle)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-brace
+     Delete the braces that enclose the cursor and what stands between
+     them, and leave the mode as it is.  The blanks outside the
+     delimiters are not taken.  The pair is found as the introduction of
+     this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; {a {b} c}
+          ;; {a {b} c}
+          ;; {a {b} c}
+          ;; {a {b} c}
+          (delete-around-brace)  ; => nil
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (delete-around-brace)  ; => nil
+          (buffer-line 1)  ; => "{a  c}"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (delete-around-brace)  ; => nil
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (delete-around-brace)  ; => nil
+          (buffer-line 3)  ; => "{a {b} c}"
+          (buffer-set-read-only t)
+          (delete-around-brace)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-bracket
+     Delete the brackets that enclose the cursor and what stands between
+     them, and leave the mode as it is.  The blanks outside the
+     delimiters are not taken.  The pair is found as the introduction of
+     this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; [a [b] c]
+          ;; [a [b] c]
+          ;; [a [b] c]
+          ;; [a [b] c]
+          (delete-around-bracket)  ; => nil
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (delete-around-bracket)  ; => nil
+          (buffer-line 1)  ; => "[a  c]"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (delete-around-bracket)  ; => nil
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (delete-around-bracket)  ; => nil
+          (buffer-line 3)  ; => "[a [b] c]"
+          (buffer-set-read-only t)
+          (delete-around-bracket)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-double-quote
+     Delete the double quotes that enclose the cursor and what stands
+     between them, and leave the mode as it is.  The blanks outside the
+     quotes are not taken.  The string is found as the introduction of
+     this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When the line holds no pair of that quote at or after the cursor,
+     give ‘nil’, change nothing and leave the mode as it was.  A
+     read-only buffer is refused with the error ‘Buffer is read-only’.
+     Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; "one" two "three"
+          ;; a "b" c
+          ;; it's one "two"
+          ;; no quotes here
+          (delete-around-double-quote)  ; => nil
+          (buffer-line 0)  ; => " two \"three\""
+          ;; the cursor before the quotes of the line: the next pair is taken
+          (cursor-move 1 0)
+          (delete-around-double-quote)  ; => nil
+          (buffer-line 1)  ; => "a  c"
+          ;; an apostrophe is not a double quote:
+          (cursor-move 2 0)
+          (delete-around-double-quote)  ; => nil
+          (buffer-line 2)  ; => "it's one "
+          ;; a line without a pair of quotes: nothing is found
+          (cursor-move 3 0)
+          (delete-around-double-quote)  ; => nil
+          (buffer-line 3)  ; => "no quotes here"
+          (buffer-set-read-only t)
+          (delete-around-double-quote)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-paren
+     Delete the parentheses that enclose the cursor and what stands
+     between them, and leave the mode as it is.  The blanks outside the
+     delimiters are not taken.  The pair is found as the introduction of
+     this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening delimiter is found before the cursor, or no closing
+     one after it, give ‘nil’, change nothing and leave the mode as it
+     was.  A read-only buffer is refused with the error ‘Buffer is
+     read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; (a (b) c)
+          ;; (a (b) c)
+          ;; (a (b) c)
+          ;; (a (b) c)
+          (delete-around-paren)  ; => nil
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening delimiter of the inner pair:
+          (cursor-move 1 3)
+          (delete-around-paren)  ; => nil
+          (buffer-line 1)  ; => "(a  c)"
+          (cursor-column)  ; => 3
+          ;; the cursor on the closing delimiter of the inner pair: the outer pair
+          (cursor-move 2 5)
+          (delete-around-paren)  ; => nil
+          (buffer-line 2)  ; => ""
+          ;; the cursor on the last closing delimiter of the line: nothing is found
+          (cursor-move 3 8)
+          (delete-around-paren)  ; => nil
+          (buffer-line 3)  ; => "(a (b) c)"
+          (buffer-set-read-only t)
+          (delete-around-paren)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-single-quote
+     Delete the single quotes that enclose the cursor and what stands
+     between them, and leave the mode as it is.  The blanks outside the
+     quotes are not taken.  The string is found as the introduction of
+     this chapter says.  Give ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When the line holds no pair of that quote at or after the cursor,
+     give ‘nil’, change nothing and leave the mode as it was.  A
+     read-only buffer is refused with the error ‘Buffer is read-only’.
+     Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; 'one' two 'three'
+          ;; a 'b' c
+          ;; it's one 'two'
+          ;; no quotes here
+          (delete-around-single-quote)  ; => nil
+          (buffer-line 0)  ; => " two 'three'"
+          ;; the cursor before the quotes of the line: the next pair is taken
+          (cursor-move 1 0)
+          (delete-around-single-quote)  ; => nil
+          (buffer-line 1)  ; => "a  c"
+          ;; an apostrophe is a single quote: it pairs with the next quote after it
+          (cursor-move 2 0)
+          (delete-around-single-quote)  ; => nil
+          (buffer-line 2)  ; => "ittwo'"
+          ;; a line without a pair of quotes: nothing is found
+          (cursor-move 3 0)
+          (delete-around-single-quote)  ; => nil
+          (buffer-line 3)  ; => "no quotes here"
+          (buffer-set-read-only t)
+          (delete-around-single-quote)  ; => error "Buffer is read-only"
+
+ -- Function: delete-around-tag
+     Delete the opening tag, what stands after it and the closing tag of
+     the element the cursor is in, and leave the mode as it is.  The
+     element is found as the introduction of this chapter says.  Give
+     ‘nil’.
+
+     The cursor does not move, and the text removed is in the delete
+     register, which is read with ‘delete-register-get’.
+
+     When no opening tag is found at or before the cursor, or no closing
+     tag of that name after it, give ‘nil’, change nothing and leave the
+     mode as it was.  Under a self-closing tag nothing is removed and
+     nothing changes.  A read-only buffer is refused with the error
+     ‘Buffer is read-only’.  Arguments are not read.
+          ;; the buffer holds these lines:
+          ;; <p>one</p>
+          ;; <a><b>two</b></a>
+          ;; <a><b>two</b></a>
+          ;; <p>a</p> <b>c</b>
+          ;; <e/> <b>x</b>
+          (delete-around-tag)  ; => nil
+          (buffer-line 0)  ; => ""
+          ;; the cursor on the opening tag of the inner element:
+          (cursor-move 1 3)
+          (delete-around-tag)  ; => nil
+          (buffer-line 1)  ; => "<a></a>"
+          ;; the cursor on the closing tag of that element: the element is still that one
+          (cursor-move 2 9)
+          (delete-around-tag)  ; => nil
+          (buffer-line 2)  ; => "<a></a>"
+          ;; the cursor on a closing tag, with another opening tag after it on the line:
+          ;; the region begins there and ends at the closing tag of that other element
+          (cursor-move 3 4)
+          (delete-around-tag)  ; => nil
+          (buffer-line 3)  ; => "<p>a"
+          ;; the cursor on a self-closing tag:
+          (cursor-move 4 0)
+          (delete-around-tag)  ; => nil
+          (buffer-line 4)  ; => "<e/> <b>x</b>"
+          (buffer-set-read-only t)
+          (delete-around-tag)  ; => error "Buffer is read-only"
 
 
 File: tlisp.info,  Node: Editor API --- Kill Ring,  Next: Editor API --- Undo/Redo,  Prev: Editor API --- Text Objects,  Up: Top
@@ -6104,6 +7264,234 @@ File: tlisp.info,  Node: Editor API --- Navigation,  Next: Editor API --- Count 
  -- Function: word-end
      Move cursor to end of current word.
 
+   The three names above move by a _word_: a run of ASCII letters,
+digits and underscores.  In ‘foo.bar baz’ they are ‘foo’, ‘bar’ and
+‘baz’, three words.  The five names below move by a _WORD_, which is
+what ‘W’, ‘B’ and ‘E’ take in Vim: a run of characters that are not
+white, on one line.  In the same text ‘foo.bar’ and ‘baz’ are two WORDs,
+and a punctuation character is part of the WORD it stands in.  The upper
+case of a name is that of its key.  Each of the five takes an optional
+count, moves as many times, and gives ‘nil’; where the cursor stands
+afterwards is read with ‘cursor-position’.  A count of 0 or less moves
+the cursor not, and a fractional count moves as many times as the next
+whole number.  In the visual mode the end of the selection follows the
+cursor, as the selection is read with ‘visual-get-selection’.
+
+ -- Function: word-end-WORD &optional count
+     Move the cursor to the last character of the WORD at the cursor,
+     COUNT times (once when no count is given); the key ‘E’.  A WORD is
+     a run of characters that are not white, on one line.  On a
+     character that is not white the cursor goes to the last character
+     of that WORD; on a white character, or already at the last
+     character of a WORD, to the last character of the next WORD, on the
+     next line when this one holds no character that is not white.  An
+     empty line is passed.  At the end of the buffer the cursor stays
+     where the motion left it.  Give ‘nil’.
+
+     A count that is 0 or less moves the cursor not, and a fractional
+     count moves as many times as the next whole number.  Two arguments
+     or more are the error ‘word-end-WORD requires 0 or 1 argument:
+     optional count’; an argument that is not a number is ‘word-end-WORD
+     requires a number for argument at position 1’.
+          ;; the buffer holds these lines:
+          ;; foo.bar baz
+          ;; one two
+          (word-end-WORD)                            ; => nil
+          (cursor-position)                          ; => (0 6)
+          (word-end-WORD)                            ; => nil
+          (cursor-position)                          ; => (0 10)
+          (cursor-move 0 0)
+          (word-end-WORD 2)                          ; => nil
+          (cursor-position)                          ; => (0 10)
+          (let ((count 2)) (word-end-WORD count))    ; => nil
+          (cursor-position)                          ; => (1 6)
+          (word-end-WORD)                            ; => nil
+          (cursor-position)                          ; => (2 0)
+          (word-end-WORD)                            ; => nil
+          (cursor-position)                          ; => (2 0)
+          (cursor-move 0 0)
+          (word-end-WORD 0)                          ; => nil
+          (cursor-position)                          ; => (0 0)
+          (word-end-WORD 1.5)                        ; => nil
+          (cursor-position)                          ; => (0 10)
+          (word-end-WORD "2")                        ; => error "word-end-WORD requires a number for argument at position 1"
+          (word-end-WORD 2 1)                        ; => error "word-end-WORD requires 0 or 1 argument: optional count"
+
+ -- Function: word-next-WORD &optional count
+     Move the cursor to the first character of the next WORD, COUNT
+     times (once when no count is given); the key ‘W’.  A WORD is a run
+     of characters that are not white, on one line.  The rest of the
+     WORD at the cursor is passed, then the white characters; the cursor
+     stops at the first character after them that is not white, on a
+     later line when the rest of this one is white.  An empty line is
+     passed.  When no character that is not white is left, the cursor
+     stands on the last line of the buffer, at its first column when
+     that line is empty (a buffer that ends with a newline has an empty
+     last line), and stays there.  Give ‘nil’.
+
+     A count that is 0 or less moves the cursor not, and a fractional
+     count moves as many times as the next whole number.  Two arguments
+     or more are the error ‘word-next-WORD requires 0 or 1 argument:
+     optional count’; an argument that is not a number is
+     ‘word-next-WORD requires a number for argument at position 1’.
+          ;; the buffer holds these lines:
+          ;; foo.bar baz
+          ;; one two
+          (word-next-WORD)                           ; => nil
+          (cursor-position)                          ; => (0 8)
+          (word-next-WORD)                           ; => nil
+          (cursor-position)                          ; => (1 0)
+          (cursor-move 0 0)
+          (word-next-WORD 2)                         ; => nil
+          (cursor-position)                          ; => (1 0)
+          (let ((count 3)) (word-next-WORD count))   ; => nil
+          (cursor-position)                          ; => (2 0)
+          (word-next-WORD)                           ; => nil
+          (cursor-position)                          ; => (2 0)
+          (cursor-move 0 3)
+          (word-next-WORD)                           ; => nil
+          (cursor-position)                          ; => (0 8)
+          (word-next-WORD 0)                         ; => nil
+          (cursor-position)                          ; => (0 8)
+          (word-next-WORD 1.5)                       ; => nil
+          (cursor-position)                          ; => (1 4)
+          (word-next-WORD "2")                       ; => error "word-next-WORD requires a number for argument at position 1"
+          (word-next-WORD 2 1)                       ; => error "word-next-WORD requires 0 or 1 argument: optional count"
+
+ -- Function: word-previous-WORD &optional count
+     Move the cursor to the first character of the WORD before the
+     cursor, COUNT times (once when no count is given); the key ‘B’.  A
+     WORD is a run of characters that are not white, on one line.  The
+     character before the cursor is read first: one step back, to the
+     end of the line before when the cursor is at the first column of
+     its line.  The white characters are passed backwards, and the
+     cursor stops at the first character of the run that is not white.
+     So from inside a WORD the cursor goes to its first character, and
+     from the first character of a WORD to the first character of the
+     WORD before.  At the start of the buffer the cursor stays.  Give
+     ‘nil’.
+
+     A count that is 0 or less moves the cursor not, and a fractional
+     count moves as many times as the next whole number.  Two arguments
+     or more are the error ‘word-previous-WORD requires 0 or 1 argument:
+     optional count’; an argument that is not a number is
+     ‘word-previous-WORD requires a number for argument at position 1’.
+          ;; the buffer holds these lines:
+          ;; foo.bar baz
+          ;; one two
+          (word-previous-WORD)                       ; => nil
+          (cursor-position)                          ; => (0 0)
+          (cursor-move 1 4)
+          (word-previous-WORD)                       ; => nil
+          (cursor-position)                          ; => (1 0)
+          (word-previous-WORD)                       ; => nil
+          (cursor-position)                          ; => (0 8)
+          (cursor-move 1 4)
+          (word-previous-WORD 2)                     ; => nil
+          (cursor-position)                          ; => (0 8)
+          (let ((count 1)) (word-previous-WORD count))  ; => nil
+          (cursor-position)                          ; => (0 0)
+          (cursor-move 0 11)
+          (word-previous-WORD)                       ; => nil
+          (cursor-position)                          ; => (0 8)
+          (word-previous-WORD 0)                     ; => nil
+          (cursor-position)                          ; => (0 8)
+          (word-previous-WORD 1.5)                   ; => nil
+          (cursor-position)                          ; => (0 0)
+          (word-previous-WORD "2")                   ; => error "word-previous-WORD requires a number for argument at position 1"
+          (word-previous-WORD 2 1)                   ; => error "word-previous-WORD requires 0 or 1 argument: optional count"
+
+ -- Function: word-previous-end &optional count
+     Move the cursor to the last character of the word before the
+     cursor, COUNT times (once when no count is given); the keys ‘g e’.
+     A word is a run of ASCII letters, digits and underscores, as for
+     ‘word-next’; punctuation and white characters are passed.  The
+     character before the cursor is read first: one step back, to the
+     end of the line before when the cursor is at the first column of
+     its line.  The characters that are not of a word are passed
+     backwards, and the cursor stops at the last character of the word.
+     So from inside a word the cursor goes to the last character of the
+     word before it, not to the end of the word it is in; and called
+     again from the last character of a word, it goes to the character
+     before, in the same word.  At the start of the buffer the cursor
+     stays.  Give ‘nil’.
+
+     A count that is 0 or less moves the cursor not, and a fractional
+     count moves as many times as the next whole number.  Two arguments
+     or more are the error ‘word-previous-end requires 0 or 1 argument:
+     optional count’; an argument that is not a number is
+     ‘word-previous-end requires a number for argument at position 1’.
+          ;; the buffer holds these lines:
+          ;; foo.bar baz
+          ;; one two
+          (word-previous-end)                        ; => nil
+          (cursor-position)                          ; => (0 0)
+          (cursor-move 0 5)
+          (word-previous-end)                        ; => nil
+          (cursor-position)                          ; => (0 2)
+          (cursor-move 0 8)
+          (word-previous-end)                        ; => nil
+          (cursor-position)                          ; => (0 6)
+          (cursor-move 1 4)
+          (word-previous-end 2)                      ; => nil
+          (cursor-position)                          ; => (1 0)
+          (let ((count 1)) (word-previous-end count))  ; => nil
+          (cursor-position)                          ; => (0 10)
+          (word-previous-end)                        ; => nil
+          (cursor-position)                          ; => (0 8)
+          (cursor-move 1 4)
+          (word-previous-end 0)                      ; => nil
+          (cursor-position)                          ; => (1 4)
+          (word-previous-end 1.5)                    ; => nil
+          (cursor-position)                          ; => (1 0)
+          (word-previous-end "2")                    ; => error "word-previous-end requires a number for argument at position 1"
+          (word-previous-end 2 1)                    ; => error "word-previous-end requires 0 or 1 argument: optional count"
+
+ -- Function: word-previous-end-WORD &optional count
+     Move the cursor to the last character of the WORD before the
+     cursor, COUNT times (once when no count is given); the keys ‘g E’.
+     A WORD is a run of characters that are not white, on one line.  The
+     character before the cursor is read first: one step back, to the
+     end of the line before when the cursor is at the first column of
+     its line.  The white characters are passed backwards, and the
+     cursor stops at the last character of the WORD; a punctuation
+     character is part of the WORD, so the last character of ‘foo.bar’
+     is ‘r’.  Called again from the last character of a WORD, the cursor
+     goes to the character before, in the same WORD. At the start of the
+     buffer the cursor stays.  Give ‘nil’.
+
+     A count that is 0 or less moves the cursor not, and a fractional
+     count moves as many times as the next whole number.  Two arguments
+     or more are the error ‘word-previous-end-WORD requires 0 or 1
+     argument: optional count’; an argument that is not a number is
+     ‘word-previous-end-WORD requires a number for argument at position
+     1’.
+          ;; the buffer holds these lines:
+          ;; foo.bar baz
+          ;; one two
+          (word-previous-end-WORD)                   ; => nil
+          (cursor-position)                          ; => (0 0)
+          (cursor-move 0 5)
+          (word-previous-end-WORD)                   ; => nil
+          (cursor-position)                          ; => (0 3)
+          (cursor-move 0 8)
+          (word-previous-end-WORD)                   ; => nil
+          (cursor-position)                          ; => (0 6)
+          (cursor-move 1 4)
+          (word-previous-end-WORD 2)                 ; => nil
+          (cursor-position)                          ; => (1 0)
+          (let ((count 1)) (word-previous-end-WORD count))  ; => nil
+          (cursor-position)                          ; => (0 10)
+          (word-previous-end-WORD)                   ; => nil
+          (cursor-position)                          ; => (0 8)
+          (cursor-move 1 4)
+          (word-previous-end-WORD 0)                 ; => nil
+          (cursor-position)                          ; => (1 4)
+          (word-previous-end-WORD 1.5)               ; => nil
+          (cursor-position)                          ; => (1 0)
+          (word-previous-end-WORD "2")               ; => error "word-previous-end-WORD requires a number for argument at position 1"
+          (word-previous-end-WORD 2 1)               ; => error "word-previous-end-WORD requires 0 or 1 argument: optional count"
+
 38.2 Line Navigation
 ====================
 
@@ -6214,6 +7602,160 @@ File: tlisp.info,  Node: Editor API --- Dired,  Next: Editor API --- Replace,  P
 
  -- Function: dired-refresh
      Refresh dired buffer contents.
+
+ -- Function: dired-decode-name name
+     Give the name of a file as it is on the disk, from NAME as a row of
+     a dired listing writes it: the encoding of ‘dired-encode-name’ is
+     read back.  In NAME, a backslash followed by ‘n’, ‘t’ or ‘r’
+     becomes a newline, a tab or a carriage return, and two backslashes
+     become one.  A backslash followed by any other character, or
+     standing last, is kept as it is.  Nothing is read from the disk and
+     nothing is checked: a name without a backslash is given as it is,
+     and the empty string gives the empty string.  ‘dired-mark-rows’ and
+     ‘dired-parse-current-entry’ read the name of a row through this
+     encoding.
+
+     The reader of T-Lisp unescapes a string twice, as the chapter of
+     the regular expressions says: in the examples a backslash is
+     written with four before another character and with two at the end
+     of a string.  The value of a tab is asked of ‘equal’ and ‘length’,
+     for the printer writes a tab as itself.
+          (dired-decode-name "a.txt")                      ; => "a.txt"
+          (let ((name "a\\\\nb")) (dired-decode-name name))  ; => "a\nb"
+          (dired-decode-name "a\\\\nb")                    ; => "a\nb"
+          (dired-decode-name "a\\\\xb")                    ; => "a\xb"
+          (equal (dired-decode-name "a\\\\tb") "a\tb")     ; => t
+          (equal (dired-decode-name "a\\\\rb") "a\rb")     ; => t
+          (equal (dired-decode-name "a\\\\\\\\b") "a\\\\b")  ; => t
+          (length (dired-decode-name "a\\"))               ; => 2
+          (dired-decode-name "")                           ; => ""
+          (dired-decode-name)                              ; => error "dired-decode-name requires 1 string"
+          (dired-decode-name 1)                            ; => error "dired-decode-name requires 1 string"
+          (dired-decode-name "a" 1)                        ; => error "dired-decode-name requires 1 string"
+
+ -- Function: dired-encode-name name
+     Give NAME, the name of a file as it is on the disk, as a row of a
+     dired listing writes it: a backslash becomes two, and a newline, a
+     tab and a carriage return become a backslash followed by ‘n’, ‘t’
+     and ‘r’.  Every other character is kept.  The encoding keeps one
+     entry on one row of the listing, and ‘dired-decode-name’ gives the
+     name back.  The slash that marks a directory on a row is not part
+     of the name and is not encoded.  Nothing is read from the disk and
+     nothing is checked; the empty string gives the empty string.
+
+     The reader of T-Lisp unescapes a string twice, as the chapter of
+     the regular expressions says: in the examples a backslash is
+     written with four before another character.  The value of a name
+     with a newline is asked of ‘equal’ and ‘length’, for the printer
+     writes a newline as itself.
+          (dired-encode-name "a.txt")                      ; => "a.txt"
+          (let ((name "a b")) (dired-encode-name name))    ; => "a b"
+          (dired-encode-name "a\\\\b")                     ; => "a\\b"
+          (equal (dired-encode-name "a\tb") "a\\\\tb")      ; => t
+          (equal (dired-encode-name "a\rb") "a\\\\rb")      ; => t
+          (length (dired-encode-name "a\nb"))              ; => 4
+          (equal (dired-encode-name "a\nb") "a\\\\nb")      ; => t
+          (dired-encode-name "")                           ; => ""
+          (dired-encode-name)                              ; => error "dired-encode-name requires 1 string"
+          (dired-encode-name 1)                            ; => error "dired-encode-name requires 1 string"
+          (dired-encode-name "a" 1)                        ; => error "dired-encode-name requires 1 string"
+
+ -- Function: dired-insert-lines lines
+     Replace the whole text of the buffer shown with LINES, a list of
+     strings: they become the lines of the buffer, in their order, and
+     the buffer does not end with a newline.  An element of LINES that
+     is not a string is left out, and the empty list leaves one empty
+     line.  Give ‘nil’.  The buffer is not marked as changed
+     (‘buffer-modified-p’ gives ‘nil’ after the call) and the cursor is
+     not moved.  The examples read a line of the buffer with
+     ‘buffer-line’, their number with ‘buffer-line-count’, and the name
+     of the buffer shown with ‘buffer-current’.
+
+     The buffer shown is asked, whatever its name: the call writes in
+     another buffer after ‘buffer-switch’.  A read-only buffer is
+     refused with ‘Buffer is read-only’, and nothing is written.  The
+     listing of dired is read-only: its command that reads the directory
+     again (‘g’ in a dired buffer) lifts the flag around its own calls.
+
+     A count of arguments other than one is the error
+     ‘dired-insert-lines requires exactly 1 argument’; an argument that
+     is not a list, ‘nil’ and a string included, gives
+     ‘dired-insert-lines requires a list for argument at position 1’.
+          ;; the buffer holds these lines:
+          ;; one
+          (let ((lines (list "  .." "  a.txt"))) (dired-insert-lines lines))  ; => nil
+          (buffer-line 0)                                  ; => "  .."
+          (buffer-line 1)                                  ; => "  a.txt"
+          (buffer-line-count)                              ; => 2
+          (dired-insert-lines (list "x"))                  ; => nil
+          (buffer-line-count)                              ; => 1
+          (dired-insert-lines (list "a" 1 "b" nil))        ; => nil
+          (buffer-line 0)                                  ; => "a"
+          (buffer-line 1)                                  ; => "b"
+          (dired-insert-lines (list))                      ; => nil
+          (buffer-line 0)                                  ; => ""
+          (dired-insert-lines "a")                         ; => error "dired-insert-lines requires a list for argument at position 1"
+          (dired-insert-lines)                             ; => error "dired-insert-lines requires exactly 1 argument"
+          (dired-insert-lines (list "x") 1)                ; => error "dired-insert-lines requires exactly 1 argument"
+          (buffer-create "two")
+          (buffer-switch "two")
+          (let ((lines (list "p" "q"))) (dired-insert-lines lines))  ; => nil
+          (buffer-current)                                 ; => "two"
+          (buffer-line 1)                                  ; => "q"
+          (buffer-set-read-only t)
+          (dired-insert-lines (list "x"))                  ; => error "Buffer is read-only"
+
+ -- Function: dired-mark-rows names
+     Put the mark ‘D’ on each row of the buffer shown whose name is one
+     of NAMES, a list of strings, and give ‘nil’.  A row is a line that
+     begins with two spaces or with ‘D’ and a space; its name is the
+     rest of the line without one slash at the end (the sign of a
+     directory), read through ‘dired-decode-name’.  The first character
+     of the row becomes ‘D’; a row that carries it already stays as it
+     is.  A row whose name is not in NAMES is not touched, a mark on it
+     included: the call puts marks on and takes none off.  The empty
+     name marks no row, and an element of NAMES that is not a string is
+     not read.
+
+     The call first empties the set of the marked lines the editor
+     keeps, the set ‘dired-toggle-mark’ fills and ‘dired-format-listing’
+     reads, and then puts in it the lines it marked.  ‘dired-get-marked’
+     reads the text of the buffer: after a call that leaves ‘D’ on a row
+     whose name was not given, it still gives that name.  The examples
+     read the rows of the buffer with ‘buffer-line’, and the names of
+     the marked rows with ‘dired-get-marked’.
+
+     A read-only buffer is refused with ‘Buffer is read-only’ before
+     anything is touched; the listing of dired is read-only, and its
+     command that reads the directory again (‘g’ in a dired buffer)
+     lifts the flag around its own call.  A count of arguments other
+     than one, or an argument that is not a list (‘nil’ included), is
+     the error ‘dired-mark-rows requires 1 list’.
+          ;; the buffer holds these lines:
+          ;;   ..
+          ;;   a.txt
+          ;; D b.txt
+          ;;   dir/
+          (let ((names (list "a.txt" "dir"))) (dired-mark-rows names))  ; => nil
+          (buffer-line 1)                                  ; => "D a.txt"
+          (buffer-line 3)                                  ; => "D dir/"
+          (buffer-line 0)                                  ; => "  .."
+          (dired-get-marked)                               ; => ("a.txt" "b.txt" "dir")
+          (dired-mark-rows (list "no-such"))               ; => nil
+          (buffer-line 1)                                  ; => "D a.txt"
+          (dired-mark-rows (list))                         ; => nil
+          (dired-get-marked)                               ; => ("a.txt" "b.txt" "dir")
+          (dired-mark-rows (list "a.txt" 1 nil))           ; => nil
+          (dired-mark-rows)                                ; => error "dired-mark-rows requires 1 list"
+          (dired-mark-rows "a.txt")                        ; => error "dired-mark-rows requires 1 list"
+          (dired-mark-rows (list "a.txt") 1)               ; => error "dired-mark-rows requires 1 list"
+          (dired-insert-lines (list "  a\\\\nb" "  x/" "no mark field"))
+          (dired-mark-rows (list "a\nb" "x"))         ; => nil
+          (buffer-line 1)                                  ; => "D x/"
+          (buffer-line 2)                                  ; => "no mark field"
+          (dired-get-marked)                               ; => ("a\nb" "x")
+          (buffer-set-read-only t)
+          (dired-mark-rows (list "x"))                     ; => error "Buffer is read-only"
 
 
 File: tlisp.info,  Node: Editor API --- Replace,  Next: Editor API --- Indent,  Prev: Editor API --- Dired,  Up: Top
@@ -7056,6 +8598,318 @@ section Messages tells of.
      nil, also when no timer runs.  The arguments are not read.
           (editor-transient-timer-stop)  ; => nil
 
+43.10 Snippets
+==============
+
+A snippet is a piece of text with fields, kept in a file, that the
+editor inserts for a short key.  With the minor mode ‘snippet’ on, ‘Tab’
+in the insert mode expands the word before the cursor when that word is
+the key of a snippet: the command ‘snippet-try-expand’ of the core looks
+the key up, removes the word and inserts the body of the snippet with
+the default text of its fields.  ‘Tab’ then moves to the next field,
+until the last field is passed.
+
+   The snippets stand in files under ‘~/.config/tmax/snippets/’, one
+folder by mode, named as the mode (‘text-mode’, ‘emacs-lisp-mode’).  A
+file begins with lines of header, each a comment that starts with ‘#’:
+‘key:’ gives the key, ‘name:’ the name shown in a list.  A line ‘# --’
+ends the header, and what follows is the body.  A line ‘# condition:’ is
+read and used by nothing.  A file without ‘# --’ is a body whole, and
+its key is the name of the file; a file without ‘key:’ takes the name of
+the file for its key, and one without ‘name:’ takes its key for its
+name.  The body is the text to insert, where ‘$1’, ‘$2’ and so on are
+the fields in the order of their numbers, ‘{1:text}’ is a field whose
+default text is ‘text’, and ‘$0’ is the place the cursor goes to last.
+The folder ‘text-mode’ holds the snippets of every mode: they come after
+those of the mode itself, for every mode but ‘text-mode’ and
+‘fundamental’.
+
+   The names of this section are what those commands use.  They read the
+folders, give the fields of a body and keep the field that is current.
+They move no cursor and change no text: a command does.  In the
+examples, the state of an expansion is read with
+‘snippet-field-active-p’, ‘snippet-current-field’,
+‘snippet-next-field-internal’ and ‘snippet-prev-field-internal’.  The
+examples of the four names that read the folders (‘snippet-list’,
+‘snippet-load-dir’, ‘snippet-lookup’, ‘snippet-reload’) write files
+under ‘~/.config/tmax/snippets/’ from T-Lisp, with ‘file-mkdir’ and
+‘write-file-content’, and suppose that no snippet stood there before:
+remove ‘demo/greet’, ‘demo2/bye’ and ‘text-mode/sign’ afterwards, unless
+you want them.
+
+ -- Function: snippet-current-field
+     Give the line and the column of the current field of the snippet
+     expansion in course, as the list ‘(line column)’.  Give ‘nil’ when
+     no expansion is in course, and when the expansion in course has no
+     field that stands somewhere (‘snippet-start-expansion’).  Arguments
+     are not read.
+
+     The name reads what ‘snippet-start-expansion’ recorded:
+     ‘snippet-next-field-internal’ and ‘snippet-prev-field-internal’
+     choose the current field, and ‘snippet-exit-internal’ ends the
+     expansion.  The cursor is not moved.
+          (snippet-current-field)  ; => nil
+          (snippet-start-expansion (nth 1 (snippet-parse-body "${1:first} ${2:second}\n$0")) 0 0)
+          (snippet-current-field)  ; => (0 0)
+          (snippet-next-field-internal)
+          (snippet-current-field)  ; => (0 6)
+          (snippet-current-field 1)  ; => (0 6)
+
+ -- Function: snippet-exit-internal
+     End the snippet expansion in course, when one is: after it no field
+     is current and ‘snippet-field-active-p’ gives ‘nil’.  Give ‘nil’,
+     with an expansion in course and without one.  Arguments are not
+     read.
+
+     Only the state of the fields is forgotten: the text of the buffer
+     is not changed and the cursor is not moved.
+          (snippet-exit-internal)  ; => nil
+          (snippet-start-expansion (nth 1 (snippet-parse-body "${1:first} ${2:second}\n$0")) 0 0)
+          (snippet-field-active-p)  ; => t
+          (snippet-exit-internal)  ; => nil
+          (snippet-field-active-p)  ; => nil
+          (snippet-exit-internal 1)  ; => nil
+
+ -- Function: snippet-field-active-p
+     Give ‘t’ when a snippet expansion is in course, and ‘nil’ when none
+     is.  Arguments are not read.
+
+     An expansion is in course from the call of
+     ‘snippet-start-expansion’ that begins it until one of two ends: the
+     ‘snippet-next-field-internal’ that passes its last field, or a call
+     of ‘snippet-exit-internal’.  An expansion whose fields stand
+     nowhere is in course too.  ‘Tab’ in the insert mode asks this name,
+     when the minor mode ‘snippet’ is on, to know whether to go to the
+     next field or to try an expansion.
+          (snippet-field-active-p)  ; => nil
+          (snippet-start-expansion (nth 1 (snippet-parse-body "${1:first} ${2:second}\n$0")) 0 0)
+          (snippet-field-active-p)  ; => t
+          (snippet-next-field-internal)
+          (snippet-next-field-internal)
+          (snippet-next-field-internal)
+          (snippet-field-active-p)  ; => nil
+          (snippet-start-expansion (list) 0 0)
+          (snippet-field-active-p)  ; => t
+
+ -- Function: snippet-list &optional mode
+     Give the list of the snippets a mode can use, each as the list
+     ‘(key name)’.  The mode is the one named by the string MODE;
+     without it, the major mode of the buffer shown.  The snippets of
+     the folder of the mode come first, then those of the folder
+     ‘text-mode’, unless the mode is ‘text-mode’ or ‘fundamental’.  A
+     mode without a folder gives the empty list.  ‘snippet-load-dir’
+     gives the same snippets with their bodies, for one folder.
+
+     The snippets of a folder are read once for an editor, at the first
+     ask: ‘snippet-reload’ makes the editor read them again.  A first
+     argument that is not a string is not read: the major mode of the
+     buffer shown is asked.  Arguments after the first are not read.
+          ;; the folder of the snippets holds no snippet yet:
+          (snippet-list)  ; => ()
+          (let ((mode "fundamental")) (snippet-list mode))  ; => ()
+          (snippet-list "fundamental")  ; => ()
+          (defvar root "~/.config/tmax/snippets/")
+          (file-mkdir (concat root "demo"))
+          (write-file-content (concat root "demo/greet") "# key: greet\n# name: a greeting\n# --\nhello ${1:name}!\n")
+          (file-mkdir (concat root "text-mode"))
+          (write-file-content (concat root "text-mode/sign") "# key: sign\n# name: the signature\n# --\n-- ${1:me}\n")
+          (snippet-list "demo")  ; => (("greet" "a greeting") ("sign" "the signature"))
+          (snippet-list "text-mode")  ; => (("sign" "the signature"))
+          (snippet-list "no-such-mode")  ; => (("sign" "the signature"))
+          (snippet-list 5)  ; => ()
+          (snippet-list "demo" 1)  ; => (("greet" "a greeting") ("sign" "the signature"))
+
+ -- Function: snippet-load-dir mode
+     Give the snippets of the folder of the mode named by the string
+     MODE, each as the list ‘(key name body)’, in the order the system
+     lists the files of the folder.  Give the empty list for a mode
+     without a folder.  The snippets of ‘text-mode’ are not added, and
+     nothing else is read from the body: ‘snippet-lookup’ gives a
+     snippet with its body for a key.
+
+     The argument is a mode, not a folder, whatever the name says: the
+     folder is ‘~/.config/tmax/snippets/MODE/’.  The folder is read once
+     for an editor; ‘snippet-reload’ makes the editor read it again.
+
+     A count of arguments other than one is the error ‘snippet-load-dir
+     requires exactly 1 argument’; an argument that is not a string
+     gives ‘snippet-load-dir requires a string for argument at position
+     1’.
+          (let ((mode "fundamental")) (snippet-load-dir mode))  ; => ()
+          (snippet-load-dir)  ; => error "snippet-load-dir requires exactly 1 argument"
+          (snippet-load-dir "fundamental" 1)  ; => error "snippet-load-dir requires exactly 1 argument"
+          (snippet-load-dir 5)  ; => error "snippet-load-dir requires a string for argument at position 1"
+          (defvar root "~/.config/tmax/snippets/")
+          (file-mkdir (concat root "demo"))
+          (write-file-content (concat root "demo/greet") "# key: greet\n# name: a greeting\n# --\nhello ${1:name}!\n")
+          (file-mkdir (concat root "text-mode"))
+          (write-file-content (concat root "text-mode/sign") "# key: sign\n# name: the signature\n# --\n-- ${1:me}\n")
+          (snippet-load-dir "demo")  ; => (("greet" "a greeting" "hello ${1:name}!\n"))
+          (snippet-load-dir "text-mode")  ; => (("sign" "the signature" "-- ${1:me}\n"))
+          (snippet-load-dir "no-such-mode")  ; => ()
+
+ -- Function: snippet-lookup key mode
+     Give the snippet whose key is KEY for the mode named by MODE, as
+     the list ‘(key name body)’, and ‘nil’ when there is none.  The
+     folder of the mode is read first; then, when the mode is neither
+     ‘text-mode’ nor ‘fundamental’, the folder ‘text-mode’.  KEY and
+     MODE are strings.  The command ‘snippet-try-expand’ asks this name
+     for the word before the cursor.
+
+     The folders are read once for an editor; ‘snippet-reload’ makes the
+     editor read them again.
+
+     A count of arguments other than two is the error ‘snippet-lookup
+     requires exactly 2 arguments’; an argument that is not a string
+     gives ‘snippet-lookup requires a string for argument at position
+     1’, or ‘position 2’ for the second.
+          (let ((key "no-such-key") (mode "fundamental")) (snippet-lookup key mode))  ; => nil
+          (snippet-lookup)  ; => error "snippet-lookup requires exactly 2 arguments"
+          (snippet-lookup "no-such-key")  ; => error "snippet-lookup requires exactly 2 arguments"
+          (snippet-lookup "no-such-key" "fundamental" 1)  ; => error "snippet-lookup requires exactly 2 arguments"
+          (snippet-lookup 5 "fundamental")  ; => error "snippet-lookup requires a string for argument at position 1"
+          (snippet-lookup "no-such-key" 5)  ; => error "snippet-lookup requires a string for argument at position 2"
+          (defvar root "~/.config/tmax/snippets/")
+          (file-mkdir (concat root "demo"))
+          (write-file-content (concat root "demo/greet") "# key: greet\n# name: a greeting\n# --\nhello ${1:name}!\n")
+          (file-mkdir (concat root "text-mode"))
+          (write-file-content (concat root "text-mode/sign") "# key: sign\n# name: the signature\n# --\n-- ${1:me}\n")
+          (snippet-lookup "greet" "demo")  ; => ("greet" "a greeting" "hello ${1:name}!\n")
+          (snippet-lookup "sign" "demo")  ; => ("sign" "the signature" "-- ${1:me}\n")
+          (snippet-lookup "sign" "fundamental")  ; => nil
+          (snippet-lookup "no-such-key" "demo")  ; => nil
+
+ -- Function: snippet-next-field-internal
+     Give the line and the column of the field after the current one, as
+     the list ‘(line column)’, and make that field the current one.
+     Give ‘nil’ when no expansion is in course.  Arguments are not read.
+
+     The fields are in the order of their numbers, and the field ‘$0’ is
+     the last.  When the current field is the last one, the call gives
+     ‘nil’ and ends the expansion: no field is current after it, and
+     ‘snippet-field-active-p’ gives ‘nil’.  An expansion whose fields
+     stand nowhere ends at its first call.  The cursor is not moved: the
+     command ‘snippet-next-field’ of the core moves it to the field this
+     name gives.
+          (snippet-next-field-internal)  ; => nil
+          (snippet-start-expansion (nth 1 (snippet-parse-body "${1:first} ${2:second}\n$0")) 0 0)
+          (snippet-next-field-internal)  ; => (0 6)
+          (snippet-next-field-internal)  ; => (1 0)
+          (snippet-next-field-internal)  ; => nil
+          (snippet-field-active-p)  ; => nil
+          (snippet-next-field-internal 1)  ; => nil
+
+ -- Function: snippet-parse-body body
+     Read the fields of the body of a snippet, the string BODY, and give
+     the list ‘(expanded fields)’.  ‘expanded’ is the text to insert:
+     each field is replaced by its default text, or by nothing.
+     ‘fields’ is the list of the fields in the order
+     ‘snippet-next-field-internal’ walks them, the field ‘$0’ last, each
+     as the list ‘(id default positions)’: the number of the field; its
+     default text, or ‘nil’ when it has none or its default text is
+     empty; and the list of the ‘(line column)’ where the field stands
+     in ‘expanded’, from 0, a field written more than once (a mirror)
+     having one for each place.
+
+     A field is ‘$N’ or ‘{$N:text}’.  A ‘$’ that starts no such field is
+     a character of the text.  A default text holds no field: ‘{’ ends
+     at the first ‘}’.
+
+     The argument is not a body of a file but any string.
+          (let ((body "x = ${1:value}")) (snippet-parse-body body))  ; => ("x = value" ((1 "value" ((0 4)))))
+          (snippet-parse-body "hello")  ; => ("hello" ())
+          (snippet-parse-body "$3 $1")  ; => (" " ((1 nil ((0 1))) (3 nil ((0 0)))))
+          (snippet-parse-body "${1:first} ${2:second}\n$0")  ; => ("first second\n" ((1 "first" ((0 0))) (2 "second" ((0 6))) (0 nil ((1 0)))))
+          (snippet-parse-body "${1:}")  ; => ("" ((1 nil ((0 0)))))
+          (snippet-parse-body "${1:x} = ${1}")  ; => ("x = " ((1 "x" ((0 0) (0 4)))))
+          (snippet-parse-body "a $ b")  ; => ("a $ b" ())
+          (snippet-parse-body "${1:no close")  ; => ("${1:no close" ())
+          (snippet-parse-body)  ; => error "snippet-parse-body requires exactly 1 argument"
+          (snippet-parse-body "a" "b")  ; => error "snippet-parse-body requires exactly 1 argument"
+          (snippet-parse-body 5)  ; => error "snippet-parse-body requires a string for argument at position 1"
+
+ -- Function: snippet-prev-field-internal
+     Give the line and the column of the field before the current one,
+     as the list ‘(line column)’, and make that field the current one.
+     Give ‘nil’ when no expansion is in course, and when the current
+     field is the first: the expansion stays in course there, on its
+     first field.  Arguments are not read.
+
+     The fields are in the order of their numbers, and the field ‘$0’ is
+     the last.  The cursor is not moved.
+          (snippet-prev-field-internal)  ; => nil
+          (snippet-start-expansion (nth 1 (snippet-parse-body "${1:first} ${2:second}\n$0")) 0 0)
+          (snippet-prev-field-internal)  ; => nil
+          (snippet-field-active-p)  ; => t
+          (snippet-next-field-internal)
+          (snippet-next-field-internal)
+          (snippet-prev-field-internal)  ; => (0 6)
+          (snippet-prev-field-internal)  ; => (0 0)
+          (snippet-prev-field-internal)  ; => nil
+
+ -- Function: snippet-reload
+     Make the editor forget the snippets it read from the folders of
+     ‘~/.config/tmax/snippets/’, so that the next ask reads them again.
+     Give ‘nil’.  Arguments are not read.
+
+     The editor reads the folder of a mode once, at the first ask for
+     its snippets (‘snippet-list’, ‘snippet-load-dir’,
+     ‘snippet-lookup’), and keeps what it read as long as the editor
+     lives: a file added, changed or removed after that is not seen
+     until this name is called.  In the example the folder is read with
+     ‘snippet-lookup’.
+          (snippet-reload)  ; => nil
+          (defvar root "~/.config/tmax/snippets/")
+          (file-mkdir (concat root "demo2"))
+          (write-file-content (concat root "demo2/greet") "# key: greet\n# name: a greeting\n# --\nhello ${1:name}!\n")
+          (snippet-lookup "greet" "demo2")  ; => ("greet" "a greeting" "hello ${1:name}!\n")
+          (write-file-content (concat root "demo2/bye") "# key: bye\n# --\nbye\n")
+          (snippet-lookup "bye" "demo2")  ; => nil
+          (snippet-reload)  ; => nil
+          (snippet-lookup "bye" "demo2")  ; => ("bye" "bye" "bye\n")
+          (snippet-reload 1)  ; => nil
+
+ -- Function: snippet-start-expansion fields start-line start-col
+     Begin a snippet expansion at the line START-LINE and the column
+     START-COL, and make its first field the current one.  Give ‘nil’.
+     FIELDS is the second element of what ‘snippet-parse-body’ gives:
+     each field as ‘(id default positions)’, its positions counted from
+     the start.
+
+     The line and the column of a field are those of its first position,
+     moved by the start: the line of the start is added to the line of
+     the position, and the column of the start to the column of the
+     position when it stands on the first line of the text.  The other
+     positions of a field (a mirror) are kept, and no name of the editor
+     reads them.  A field without a position is not recorded.  An
+     expansion begun while one is in course replaces it.  The name
+     changes no text and moves no cursor: the command ‘snippet-expand’
+     of the core inserts the expanded text, calls this name, and moves
+     the cursor to the field ‘snippet-current-field’ gives.
+
+     FIELDS that is not a list gives ‘nil’ and begins nothing.  The
+     items of FIELDS are not checked either: a list that holds something
+     else than a field is an error of the engine.  A list that is empty,
+     or holds no field with a position, begins an expansion without a
+     field: ‘snippet-field-active-p’ gives ‘t’, and
+     ‘snippet-current-field’ gives ‘nil’.  The kinds of the three
+     arguments are not checked: the count alone is, and a count other
+     than three is the error ‘snippet-start-expansion requires exactly 3
+     arguments’.
+          (snippet-start-expansion "not a list" 0 0)  ; => nil
+          (snippet-field-active-p)  ; => nil
+          (snippet-start-expansion (list) 0 0)  ; => nil
+          (snippet-field-active-p)  ; => t
+          (snippet-current-field)  ; => nil
+          (let ((fields (nth 1 (snippet-parse-body "$1"))) (start-line 0) (start-col 0)) (snippet-start-expansion fields start-line start-col))  ; => nil
+          (snippet-current-field)  ; => (0 0)
+          (snippet-start-expansion (nth 1 (snippet-parse-body "a ${1:x}\nb ${2:y}\n$0")) 3 5)
+          (snippet-current-field)  ; => (3 7)
+          (snippet-next-field-internal)  ; => (4 2)
+          (snippet-start-expansion)  ; => error "snippet-start-expansion requires exactly 3 arguments"
+          (snippet-start-expansion (list) 0)  ; => error "snippet-start-expansion requires exactly 3 arguments"
+          (snippet-start-expansion (list) 0 0 1)  ; => error "snippet-start-expansion requires exactly 3 arguments"
+
 
 File: tlisp.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
 
@@ -7615,6 +9469,8 @@ Index
 * command interpreter:                   Editor API --- Processes.
                                                              (line  375)
 * comments:                              Lexical Structure.  (line    6)
+* comments <1>:                          Editor API --- Text Editing.
+                                                             (line  232)
 * completion:                            Standard Library.   (line 1101)
 * confirmations:                         Editor API --- Confirmations.
                                                              (line    6)
@@ -7658,6 +9514,8 @@ Index
                                                              (line    6)
 * format:                                Standalone Runtime. (line   71)
 * gensym:                                Standard Library.   (line  803)
+* ghost text:                            Editor API --- Text Editing.
+                                                             (line  392)
 * GitHub remote:                         Editor API --- Browse URL.
                                                              (line    6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -7671,6 +9529,8 @@ Index
                                                              (line    6)
 * indentation:                           Editor API --- Indent.
                                                              (line    6)
+* inline completion:                     Editor API --- Text Editing.
+                                                             (line  392)
 * intern:                                Standard Library.   (line  803)
 * introduction:                          Introduction.       (line    6)
 * JSON:                                  Editor API --- JSON.
@@ -7753,6 +9613,8 @@ Index
 * shell <1>:                             Editor API --- Processes.
                                                              (line  555)
 * signaling an error:                    Standard Library.   (line  642)
+* snippets:                              Editor API --- Miscellaneous.
+                                                             (line  793)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -7780,6 +9642,8 @@ Index
 * TLPA:                                  Editor API --- Plugins.
                                                              (line    6)
 * trace:                                 Standalone Runtime. (line  223)
+* uncomment:                             Editor API --- Text Editing.
+                                                             (line  232)
 * undo:                                  Editor API --- Undo/Redo.
                                                              (line    6)
 * unquote:                               Quasiquote System.  (line    6)
@@ -7813,42 +9677,42 @@ Node: Module System99416
 Node: Editor API --- Buffer100870
 Node: Editor API --- Cursor130165
 Node: Editor API --- Text Editing135577
-Node: Editor API --- Strings and Arrays145581
-Node: Editor API --- Search152077
-Node: Editor API --- Regular Expressions155055
-Node: Editor API --- Visual166468
-Node: Editor API --- Text Objects170166
-Node: Editor API --- Kill Ring171406
-Node: Editor API --- Undo/Redo172263
-Node: Editor API --- Modes187061
-Node: Editor API --- Files188250
-Node: Editor API --- JSON204586
-Node: Editor API --- Processes209683
-Node: Editor API --- Folds250462
-Node: Editor API --- Key Bindings257915
-Node: Editor API --- Modules258281
-Node: Editor API --- Hooks265060
-Node: Editor API --- Loading265850
-Node: Editor API --- Syntax266765
-Node: Editor API --- Major Modes283951
-Node: Editor API --- Minor Modes300131
-Node: Editor API --- Plugins306242
-Node: Editor API --- Windows307211
-Node: Editor API --- Registers308006
-Node: Editor API --- LSP308805
-Node: Editor API --- Navigation310799
-Node: Editor API --- Count Prefix313025
-Node: Editor API --- Dired313478
-Node: Editor API --- Replace314197
-Node: Editor API --- Indent315017
-Node: Editor API --- Miscellaneous315642
-Node: Editor API --- AST364052
-Node: Editor API --- Clipboard366924
-Node: Editor API --- Terminal & Viewport367661
-Node: Editor API --- Browse URL368546
-Node: Editor API --- Confirmations372894
-Node: Testing Framework390162
-Node: Index391541
+Node: Editor API --- Strings and Arrays159059
+Node: Editor API --- Search165555
+Node: Editor API --- Regular Expressions173983
+Node: Editor API --- Visual185396
+Node: Editor API --- Text Objects189094
+Node: Editor API --- Kill Ring229959
+Node: Editor API --- Undo/Redo230816
+Node: Editor API --- Modes245614
+Node: Editor API --- Files246803
+Node: Editor API --- JSON263139
+Node: Editor API --- Processes268236
+Node: Editor API --- Folds309015
+Node: Editor API --- Key Bindings316468
+Node: Editor API --- Modules316834
+Node: Editor API --- Hooks323613
+Node: Editor API --- Loading324403
+Node: Editor API --- Syntax325318
+Node: Editor API --- Major Modes342504
+Node: Editor API --- Minor Modes358684
+Node: Editor API --- Plugins364795
+Node: Editor API --- Windows365764
+Node: Editor API --- Registers366559
+Node: Editor API --- LSP367358
+Node: Editor API --- Navigation369352
+Node: Editor API --- Count Prefix385304
+Node: Editor API --- Dired385757
+Node: Editor API --- Replace396467
+Node: Editor API --- Indent397287
+Node: Editor API --- Miscellaneous397912
+Node: Editor API --- AST465004
+Node: Editor API --- Clipboard467876
+Node: Editor API --- Terminal & Viewport468613
+Node: Editor API --- Browse URL469498
+Node: Editor API --- Confirmations473846
+Node: Testing Framework491114
+Node: Index492493
 
 End Tag Table
 
