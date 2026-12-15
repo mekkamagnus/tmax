@@ -1,5 +1,5 @@
 (defmodule editor/commands/motions
-  (export cursor-step-column vim-begin-find vim-find-pending-p vim-reset-find-pending vim-opposite-direction vim-move-to-position vim-find-target-with vim-dispatch-find-target vim-repeat-find vim-repeat-find-reverse vim-match-bracket paragraph-previous paragraph-next scroll-cursor-top scroll-cursor-center scroll-cursor-bottom scroll-column-left scroll-column-right scroll-cursor-start scroll-cursor-end vim-gg vim-G vim-window-top vim-window-middle vim-window-bottom vim-scroll-line-down vim-scroll-line-up vim-sentence-next vim-sentence-previous vim-section-next vim-section-previous vim-section-end-next vim-section-end-previous cursor-skip-hidden cursor-move-visible)
+  (export cursor-step-column vim-begin-find vim-find-pending-p vim-reset-find-pending vim-opposite-direction vim-move-to-position vim-find-target-with vim-dispatch-find-target vim-repeat-find vim-repeat-find-reverse vim-match-bracket paragraph-previous paragraph-next scroll-cursor-top scroll-cursor-center scroll-cursor-bottom scroll-column-left scroll-column-right scroll-half-left scroll-half-right scroll-cursor-start scroll-cursor-end vim-g-zero vim-g-caret vim-g-middle vim-g-text-middle vim-g-dollar vim-gg vim-G vim-window-top vim-window-middle vim-window-bottom vim-scroll-line-down vim-scroll-line-up vim-sentence-next vim-sentence-previous vim-section-next vim-section-previous vim-section-end-next vim-section-end-previous cursor-skip-hidden cursor-move-visible)
 
 ;; motions.tlisp -- Vim motions and find-char state owned by T-Lisp
 
@@ -135,36 +135,161 @@
     (viewport-top-set (max 0 (- (cursor-line) (- (terminal-height-get) 2))))
     t))
 
+;; #497: the side-to-side scroll of Neovim 0.11.2, for lines that do not wrap.
+;; The facts come in CELLS (a column of the screen, counted from the first
+;; character of the line): `window-text-width`, `cursor-display-columns`,
+;; `column-at-display-column`, `line-display-width`. `viewport-left-set` moves
+;; the cursor into the text the window shows (Neovim's set_leftcol); after the
+;; key the editor makes the view follow the cursor (its curs_columns: the one
+;; calculation every renderer draws from). Nothing scrolls a buffer that wraps.
+;; The two settings are `sidescroll` (the least cells a follow moves) and
+;; `sidescrolloff` (the cells kept free beside the cursor).
+
+(defun hscroll-wraps-p ()
+  "t when the buffer shown wraps its lines: the keys of the side-to-side scroll do nothing then."
+  (or (minor-mode-active-p "visual-line") (minor-mode-active-p "auto-fill")))
+
+(defun hscroll-half-width ()
+  "Half the width of the text, in cells."
+  (floor (/ (window-text-width) 2)))
+
 (defun scroll-column-left ()
-  "Scroll viewport right by half screen width (content moves left)."
-  (interactive)
-  (let ((half (floor (/ (terminal-width-get) 2))))
-    (progn
-      (viewport-left-set (+ (viewport-left-get) half))
-      t)))
-
-(defun scroll-column-right ()
-  "Scroll viewport left by half screen width (content moves right)."
-  (interactive)
-  (let ((half (floor (/ (terminal-width-get) 2))))
-    (progn
-      (viewport-left-set (max 0 (- (viewport-left-get) half)))
-      t)))
-
-(defun scroll-cursor-start ()
-  "Set viewport left so cursor column is at the left edge."
+  "Scroll the view one cell to the right (the text moves left), COUNT cells with a count. zl, z<Right>."
   (interactive)
   (progn
-    (viewport-left-set (cursor-column))
+    (let ((n (vim-count-consume 1)))
+      (if (hscroll-wraps-p)
+        nil
+        (viewport-left-set (+ (viewport-left-get) n))))
+    t))
+
+(defun scroll-column-right ()
+  "Scroll the view one cell to the left (the text moves right), COUNT cells with a count. zh, z<Left>."
+  (interactive)
+  (progn
+    (let ((n (vim-count-consume 1)))
+      (if (hscroll-wraps-p)
+        nil
+        (viewport-left-set (max 0 (- (viewport-left-get) n)))))
+    t))
+
+(defun scroll-half-left ()
+  "Scroll the view half the text width to the right, COUNT times. zL."
+  (interactive)
+  (progn
+    (let ((n (vim-count-consume 1)))
+      (if (hscroll-wraps-p)
+        nil
+        (viewport-left-set (+ (viewport-left-get) (* n (hscroll-half-width))))))
+    t))
+
+(defun scroll-half-right ()
+  "Scroll the view half the text width to the left, COUNT times. zH."
+  (interactive)
+  (progn
+    (let ((n (vim-count-consume 1)))
+      (if (hscroll-wraps-p)
+        nil
+        (viewport-left-set (max 0 (- (viewport-left-get) (* n (hscroll-half-width)))))))
+    t))
+
+(defun scroll-cursor-start ()
+  "Scroll so the cursor's character is the first one shown, the margin (`sidescrolloff`) cells in. zs."
+  (interactive)
+  (progn
+    (vim-count-consume 1)
+    (if (hscroll-wraps-p)
+      nil
+      (let ((start (nth 0 (cursor-display-columns))) (off (sidescrolloff-get)))
+        (viewport-left-set (if (> start off) (- start off) 0))))
     t))
 
 (defun scroll-cursor-end ()
-  "Set viewport left so cursor column is at the right edge."
+  "Scroll so the cursor's character is the last one shown, the margin (`sidescrolloff`) cells in. ze."
   (interactive)
-  (let ((col (cursor-column)))
-    (progn
-      (viewport-left-set (max 0 (- col (floor (/ (terminal-width-get) 2)))))
-      t)))
+  (progn
+    (vim-count-consume 1)
+    (if (hscroll-wraps-p)
+      nil
+      (let ((end (nth 1 (cursor-display-columns))) (off (sidescrolloff-get)) (width (window-text-width)))
+        (viewport-left-set (if (< (+ end off) width) 0 (+ end off (- 0 width) 1)))))
+    t))
+
+;; g0, g^, gm, gM, g$: the first, the first non-blank, the middle of the
+;; window, halfway the text, and the last character of the screen line.
+(defun hscroll-screen-line-start ()
+  "The first cell of the screen line of the cursor: 0 or the first visible column when nothing wraps; when the buffer wraps, the cursor's cell less the rest of its division by the width."
+  (if (hscroll-wraps-p)
+    (let ((width (window-text-width)) (cell (nth 0 (cursor-display-columns))))
+      (if (>= cell width)
+        (* width (floor (/ cell width)))
+        0))
+    (viewport-left-get)))
+
+(defun hscroll-line ()
+  "The text of the line of the cursor."
+  (buffer-line (cursor-line)))
+
+(defun hscroll-blank-at-p (column)
+  "t when the character at COLUMN of the line of the cursor is a blank (a space or a tab)."
+  (let ((ch (substring (hscroll-line) column (+ column 1))))
+    (or (string= ch " ") (string= ch "\t"))))
+
+(defun vim-g-zero ()
+  "To the leftmost character of the line that is on the screen. g0."
+  (interactive)
+  (progn
+    (vim-count-consume 1)
+    (cursor-move (cursor-line) (column-at-display-column (hscroll-screen-line-start)))
+    t))
+
+(defun vim-g-caret ()
+  "To the leftmost non-blank character of the line that is on the screen. g^."
+  (interactive)
+  (progn
+    (vim-count-consume 1)
+    (let ((line (hscroll-line)) (column (column-at-display-column (hscroll-screen-line-start))))
+      (let ((at column) (last (- (length line) 1)))
+        (while (and (< at last) (hscroll-blank-at-p at))
+          (set! at (+ at 1)))
+        (cursor-move (cursor-line) at)))
+    t))
+
+(defun vim-g-middle ()
+  "To the character half the text width right of the first one shown. gm."
+  (interactive)
+  (progn
+    (vim-count-consume 1)
+    (cursor-move (cursor-line) (column-at-display-column (+ (hscroll-screen-line-start) (hscroll-half-width))))
+    t))
+
+(defun vim-g-text-middle ()
+  "To halfway the text of the line; with a count from 1 to 100, to that percentage of it. gM."
+  (interactive)
+  (progn
+    (if (vim-count-active-p)
+      (let ((n (vim-count-current)) (width (line-display-width)))
+        (vim-count-reset)
+        (cursor-move (cursor-line) (column-at-display-column (if (<= n 100) (floor (/ (* width n) 100)) (floor (/ width 2))))))
+      (progn
+        (vim-count-reset)
+        (cursor-move (cursor-line) (column-at-display-column (floor (/ (line-display-width) 2))))))
+    t))
+
+(defun vim-g-dollar ()
+  "To the rightmost character of the line that is on the screen. g$."
+  (interactive)
+  (progn
+    (vim-count-consume 1)
+    (let ((last-cell (- (+ (hscroll-screen-line-start) (window-text-width)) 1)))
+      (progn
+        (cursor-move (cursor-line) (column-at-display-column last-cell))
+        ;; a wide character that does not fit before the right edge: one back
+        (let ((cells (cursor-display-columns)) (line (hscroll-line)))
+          (if (> (nth 1 cells) last-cell)
+            (cursor-move (cursor-line) (column-before-chars line (cursor-column) 1))
+            nil))))
+    t))
 
 (defun vim-gg ()
   "Handle gg: with count jump to line N, without jump to first line."
@@ -490,9 +615,19 @@ char AFTER the boundary. Returns nil if none."
 (key-bind "z z" "(scroll-cursor-center)" "normal")
 (key-bind "z b" "(scroll-cursor-bottom)" "normal")
 (key-bind "z l" "(scroll-column-left)" "normal")
+(key-bind "z Right" "(scroll-column-left)" "normal")
 (key-bind "z h" "(scroll-column-right)" "normal")
+(key-bind "z Left" "(scroll-column-right)" "normal")
+(key-bind "z L" "(scroll-half-left)" "normal")
+(key-bind "z H" "(scroll-half-right)" "normal")
 (key-bind "z s" "(scroll-cursor-start)" "normal")
 (key-bind "z e" "(scroll-cursor-end)" "normal")
+;; #497: the Neovim meanings (decided by the user on 2026-12-16: none was taken).
+(key-bind "g 0" "(vim-g-zero)" "normal")
+(key-bind "g ^" "(vim-g-caret)" "normal")
+(key-bind "g m" "(vim-g-middle)" "normal")
+(key-bind "g M" "(vim-g-text-middle)" "normal")
+(key-bind "g $" "(vim-g-dollar)" "normal")
 
 (key-bind "g g" "(vim-gg)" "normal")
 (key-bind "g t" "(tab-next)" "normal")

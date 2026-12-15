@@ -10349,7 +10349,43 @@ Return the current viewport left column (horizontal scroll).
 @end deffn
 
 @deffn Function viewport-left-set left
-Set the viewport left column to @var{left} (clamped to @code{>= 0}) and return the new value.
+Scroll the buffer sideways so that @var{left} (a cell of the screen, counted from the first character of the line; clamped to @code{>= 0}) is the first visible column, and return the new value. The cursor is moved into the text the window shows when the scroll has left it outside: to the last visible character (less @code{sidescrolloff}) or to the first one (plus @code{sidescrolloff}); a wide character cut by an edge is left for its neighbour, and when the scroll passes the last character of the line the column comes back to that character. Nothing moves when the column does not change. (@code{set_leftcol} of Neovim.)
+@end deffn
+
+@deffn Function window-text-width
+Return the number of screen columns the text of the buffer has: the width of the terminal less the gutter. A buffer whose lines do not wrap is measured in these columns (@code{viewport-left-get}, @code{cursor-display-columns}).
+@end deffn
+
+@deffn Function cursor-display-columns
+Return a list of two numbers: the first and the last screen column of the cursor's character, counted from the first character of its line (a wide character covers two columns). Past the end of the line the two are the same.
+@end deffn
+
+@deffn Function column-at-display-column cell
+Return the column (an offset in the line) of the character that covers screen column @var{cell} of the cursor's line; the last character of the line when @var{cell} lies past its end. (@code{coladvance} of Neovim.)
+@end deffn
+
+@deffn Function line-display-width
+Return the number of screen columns the cursor's line takes (a wide character counts two).
+@end deffn
+
+@deffn Function sidescroll-set n
+Set the least number of columns a sideways scroll moves when the cursor would leave the window (the default is 1). With 0 the cursor is put in the middle of the window instead. Not used by @code{zl}, @code{zh}, @code{zL} and @code{zH}.
+@end deffn
+
+@deffn Function sidescroll-get
+Return the value of @code{sidescroll} (by default 1).
+@end deffn
+
+@deffn Function sidescrolloff-set n
+Set the number of screen columns kept free to the left and to the right of the cursor when lines do not wrap (the default is 0).
+@end deffn
+
+@deffn Function sidescrolloff-get
+Return the value of @code{sidescrolloff} (by default 0).
+@end deffn
+
+@deffn Command edge-marks-set arg
+Turn the edge marks on in every buffer when @var{arg} is @code{t} (or a positive number), and off otherwise. With the marks on, a row of a buffer whose lines do not wrap shows @code{>} in its last column when the line goes on past it and @code{<} over its first character when text is hidden to the left. The mode of one buffer is @code{edge-marks-mode} (@code{M-x edge-marks-mode} toggles it there).
 @end deffn
 
 @node Editor API --- Browse URL

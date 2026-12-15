@@ -2,6 +2,7 @@ import type { EditorState, FaceSpans, FoldState, HighlightSpan, Window } from ".
 import type { Range } from "../../core/contracts/primitives.ts";
 import { getVisibleViewportTop } from "../../core/viewport.ts";
 import { Either } from "../../utils/task-either.ts";
+import { cursorIndexInRow, edgeMarksOn, followedLeft, spansOfRow, windowRow } from "./horizontal-scroll.ts";
 import { style, type AnsiColor } from "../../steep/matcha.ts";
 import {
   renderGutterLine,
@@ -209,49 +210,12 @@ export function getWrappedViewportTop(state: EditorState, visibleLines: number, 
 }
 
 export function getVisibleViewportLeft(state: EditorState, contentWidth: number): number {
+  // #497: THE calculation of the first visible column (`followLeft`, Neovim's curs_columns), asked with the
+  // first column the editor holds and the two settings of the config. A buffer that wraps is never scrolled
+  // to the side: its rows do not come through here (renderBufferLines gives them the wrapped renderer, with 0).
   // #379 rule 1: the cursor's place on its row is a CELL — the visible width
-  // of the line before the column — not its column in code units. (Before: a
-  // line of characters that take several code units each, which fits its row,
-  // was taken for scrolled.)
-  const cursorCell = cursorCellOf(getLine(state, state.cursorPosition.line) ?? "", state.cursorPosition.column);
-  const viewportLeft = state.viewportLeft ?? 0;
-
-  if (cursorCell < viewportLeft) {
-    return Math.max(0, cursorCell);
-  }
-
-  if (cursorCell >= viewportLeft + contentWidth) {
-    return Math.max(0, cursorCell - contentWidth + 1);
-  }
-
-  return viewportLeft;
-}
-
-/**
- * Where a scrolled row really starts (#382). The editor asks for a cut at
- * cell VIEWPORTLEFT; the slice keeps whole characters only, so a cut that
- * falls inside a wide character drops that character and the row starts
- * one cell further right. The cursor's cell is counted from where the row
- * really starts, not from the cut that was asked for: else the block sat
- * one character right of the cursor's.
- */
-function retainedScroll(text: string, viewportLeft: number): number {
-  if (viewportLeft <= 0) return 0;
-  const sliced = sliceFromVisualOffset(text, viewportLeft);
-  const keptFrom = text.length - sliced.length;
-  // Nothing of the text is left (the cut lies past its end): the cut that
-  // was asked for stands.
-  return keptFrom <= 0 || keptFrom >= text.length ? viewportLeft : cursorCellOf(text, keptFrom);
-}
-
-/** The row the cursor's line is drawn as when nothing wraps it — the text
- *  the renderer paints the block on (renderSingleWindow): the line cut to
- *  the content width with dots, or, when the editor has scrolled it, from
- *  the scroll on, behind a `«`. */
-function cursorRowText(line: string, cw: number, viewportLeft: number): string {
-  if (viewportLeft <= 0) return fitToWidth(line, cw);
-  const sliced = sliceFromVisualOffset(line, viewportLeft);
-  return stringWidth(sliced) > cw - 1 ? "\u00AB" + sliceToVisualWidth(sliced, cw - 2) + "\u00BB" : fitToWidth("\u00AB" + sliced, cw);
+  // of the line before the column — not its column in code units.
+  return followedLeft(getLine(state, state.cursorPosition.line) ?? "", state.cursorPosition.column, state.viewportLeft ?? 0, contentWidth, state.config);
 }
 
 /** The cell of the unit the block cursor is painted on in a row (#379 rule
@@ -367,12 +331,11 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // byte-identical to the old behavior.
   const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
   const gw = gutterDisplayWidth(getLineCount(state), gutterCfg);
-  // The scroll the EDITOR gave the row — the renderer derives none (it cuts a
-  // long row with dots). The hardware cursor used to derive one by comparing
-  // the cursor's column with the row's width; on a line of characters that
-  // take several code units each it was moved left of the block.
-  const viewportLeft = wordWrapActive(state) ? 0 : (state.viewportLeft ?? 0);
+  // #497: the first column the rows are drawn from is the one the calculation gives (the same the rows
+  // take in renderBufferLines), and the row the cursor's cell is placed on is the row the renderer draws
+  // (`windowRow`): its text and its marks are the same, so the block and the hardware cursor agree.
   const cw = Math.max(1, contentWidth - gw);
+  const viewportLeft = wordWrapActive(state) ? 0 : getVisibleViewportLeft(state, cw);
   const row = Math.max(0, Math.min(bufferHeight - 1, state.cursorPosition.line - viewportTop));
   let cursorColumn = state.cursorPosition.column;
   // The text the cursor's line is rendered from (the display text when the
@@ -409,12 +372,11 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // same row text and the same unit (rule 1: a cell, not a character count;
   // rule 3: past the end of the row, its last unit). The ghost text is not
   // counted: it is spliced into the drawn row only.
-  // #382: a scrolled row starts with the `«` marker (one cell), which the
-  // row text has and the cell did not count: the block was painted one cell
-  // right of the hardware cursor.
-  const marker = viewportLeft > 0 ? 1 : 0;
-  const scroll = retainedScroll(lineText, viewportLeft);
-  const col = gw + blockCellOf(cursorRowText(lineText, cw, viewportLeft), marker + Math.max(0, cursorCellOf(lineText, cursorColumn) - scroll));
+  // #382: a scrolled row may start with a mark (a `<` over a character the left edge cuts, and over the
+  // first character with the marks on), which the row text has and the cell did not count:
+  // `cursorIndexInRow` places the block past it.
+  const rowText = windowRow(lineText, viewportLeft, cw, edgeMarksOn(state.activeMinorModes));
+  const col = gw + blockCellOf(rowText.text, cursorIndexInRow(rowText, cursorCellOf(lineText, cursorColumn), viewportLeft));
   return { row, col };
 }
 
@@ -813,6 +775,8 @@ function renderSingleWindow(
   // SPEC-421, SPEC-422: the spans under the tokens of each line: the selected cells of the visual
   // mode and the matches of the search.
   under?: UnderSpans,
+  // #497: whether the edge marks are drawn (`edgeMarksOn` of the buffer's modes)
+  edgeMarks?: boolean,
 ): string[] {
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, contentWidth - gw);
@@ -888,72 +852,22 @@ function renderSingleWindow(
 
     // #379 rule 1: the cursor's SCREEN CELL (the visible width of the text
     // before the column), then the horizontal scroll, which is in cells too.
-    // This is the cell in the UNSCROLLED row. A scrolled row starts with the
-    // `«` marker, which takes one cell: the block cursor there is painted at
-    // this cell + 1 (#382: it was painted one cell left of the character).
+    // This is the cell in the UNSCROLLED row.
     const effectiveCursorCol = isCurrentLine
-      ? Math.max(0, cursorCellOf(displayLine, displayCursor) - retainedScroll(rawLine, viewportLeft))
+      ? Math.max(0, cursorCellOf(displayLine, displayCursor))
       : -1;
 
-    if (displaySpans && displaySpans.length > 0) {
-      if (viewportLeft > 0) {
-        const sliced = sliceFromVisualOffset(rawLine, viewportLeft);
-        const sw = stringWidth(sliced);
-        const continuesRight = sw > cw - 1;
-        const truncated = continuesRight
-          ? sliceToVisualWidth(sliced, cw - 2) + "\u00BB"
-          : (sw <= cw - 1 ? sliced + " ".repeat(cw - 1 - sw) : sliceToVisualWidth(sliced, cw - 1));
-        const display = "\u00AB" + truncated;
-        const clamped = clampSpans(displaySpans, rawLine.length);
-        // A span is given in string indexes of the whole line; the row shows
-        // the line from the first character the slice kept, behind the `«`
-        // (one character). So: cut the span to the shown text (in indexes —
-        // the scroll is in cells, and the two differ when the line holds a
-        // wide character), drop what is not shown, then move it past the
-        // marker. The marker itself is never inside a span. (#382: the spans
-        // were moved by the scroll in CELLS, so with a wide character before
-        // the cut the colour sat one character left of its text.)
-        const keptFrom = rawLine.length - sliced.length;
-        // How much of the slice the row shows: up to the `»` when the line
-        // goes on, else the whole slice. A span never reaches the marker.
-        const shownLength = continuesRight ? truncated.length - 1 : sliced.length;
-        const shifted = clamped
-          .map(s => ({ ...s, start: s.start - keptFrom, end: s.end - keptFrom }))
-          .filter(s => s.end > 0 && s.start < shownLength)
-          .map(s => ({ ...s, start: 1 + Math.max(0, s.start), end: 1 + Math.min(s.end, shownLength) }));
-        const highlighted = applyHighlights(display, shifted);
-        const padded = padAnsiToWidth(highlighted, cw);
-        const rendered = isCurrentLine ? renderWithBlockCursorAnsi(padded, effectiveCursorCol + 1) : padded;
-        lines.push(gutter + rendered);
-      } else {
-        const truncated = stringWidth(displayLine) > cw
-          ? (cw > 3 ? sliceToVisualWidth(displayLine, cw - 3) + "..." : sliceToVisualWidth(displayLine, cw))
-          : displayLine;
-        const clamped = clampSpans(displaySpans, truncated.length);
-        const highlighted = applyHighlights(truncated, clamped);
-        const padded = padAnsiToWidth(highlighted, cw);
-        const rendered = isCurrentLine ? renderWithBlockCursorAnsi(padded, effectiveCursorCol) : padded;
-        lines.push(gutter + rendered);
-      }
-    } else {
-      if (viewportLeft > 0) {
-        const sliced = sliceFromVisualOffset(rawLine, viewportLeft);
-        const sw = stringWidth(sliced);
-        const continuesRight = sw > cw - 1;
-        let display: string;
-        if (continuesRight) {
-          display = "\u00AB" + sliceToVisualWidth(sliced, cw - 2) + "\u00BB";
-        } else {
-          display = fitToWidth("\u00AB" + sliced, cw);
-        }
-        const rendered = isCurrentLine ? renderWithBlockCursorAnsi(display, effectiveCursorCol + 1) : display;
-        lines.push(gutter + rendered);
-      } else {
-        const lineContent = fitToWidth(displayLine, cw);
-        const rendered = isCurrentLine ? renderWithBlockCursorAnsi(lineContent, effectiveCursorCol) : lineContent;
-        lines.push(gutter + rendered);
-      }
-    }
+    // #497: the row is the cells of the line from the first visible column on (`windowRow`): a `<` over
+    // a wide character the left edge cuts and a `>` over one the right edge cuts, always; with the
+    // edge marks on, a `<` over the first character when text is hidden to the left and a `>` in the
+    // last cell when the line goes on. The row is exactly `cw` cells.
+    const row = windowRow(displayLine, viewportLeft, cw, edgeMarks === true);
+    // A span is given in string indexes of the whole line; the row shows the line from its first
+    // character on, behind the marks: the spans are cut to the shown text and moved past them.
+    const rowSpans = displaySpans && displaySpans.length > 0 ? spansOfRow(clampSpans(displaySpans, displayLine.length), row) : [];
+    const painted = rowSpans.length > 0 ? applyHighlights(row.text, rowSpans) : row.text;
+    const rendered = isCurrentLine ? renderWithBlockCursorAnsi(painted, cursorIndexInRow(row, effectiveCursorCol, viewportLeft)) : painted;
+    lines.push(gutter + rendered);
   }
 
   return lines;
@@ -1349,7 +1263,6 @@ export function renderBufferLines(
   const windows = state.windows;
   const currentWindowIndex = state.currentWindowIndex ?? 0;
   const wordWrap = wordWrapActive(state);
-  const viewportLeft = wordWrap ? 0 : (state.viewportLeft ?? 0);
 
   // SPEC-119: the [[wiki-link]] display transform applies to the focused
   // buffer's windows when the minor mode is on (markdown buffers only).
@@ -1399,7 +1312,8 @@ export function renderBufferLines(
       state.cursorPosition.column,
       getLineCount(state),
       getVisibleViewportTop(state, height),
-      viewportLeft,
+      // #497: the first column the rows are drawn from is the one the calculation gives
+      getVisibleViewportLeft(state, cw),
       width,
       height,
       gutterCfg,
@@ -1408,6 +1322,7 @@ export function renderBufferLines(
       state.foldRanges,
       wikiDisp,
       underSpansOf(state, state.cursorPosition),
+      edgeMarksOn(state.activeMinorModes),
     );
     spliceGhost(rows, state, width, state.cursorPosition.line - getVisibleViewportTop(state, height));
     return rows;
@@ -1440,7 +1355,9 @@ export function renderBufferLines(
     const viewportTop = isFocused ? getVisibleViewportTop(state, cell.height) : win.viewportTop;
     // #334 audit: EACH pane derives wrap from the buffer it displays.
     const winWrap = windowWrapActive(state, win, isFocused, wordWrap);
-    const winViewportLeft = isFocused ? viewportLeft : (winWrap ? 0 : (win.viewportLeft ?? 0));
+    const winViewportLeft = isFocused
+      ? getVisibleViewportLeft(state, Math.max(1, cell.width - gutterDisplayWidth(totalLines, gutterCfg)))
+      : (winWrap ? 0 : (win.viewportLeft ?? 0));
 
     // SPEC-423: a pane draws the faces of the buffer IT shows (the window carries its buffer
     // here), never those of the focused buffer: `faceSpans` is for the single window above.
@@ -1468,7 +1385,7 @@ export function renderBufferLines(
       : renderSingleWindow(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,
           winViewportLeft, cell.width, cell.height, gutterCfg, isFocused, paneSpans,
-          undefined, isFocused && wikiDisp, paneUnder,
+          undefined, isFocused && wikiDisp, paneUnder, edgeMarksOn(state.activeMinorModes),
         );
 
     for (let row = 0; row < cell.height && row < cellLines.length; row++) {

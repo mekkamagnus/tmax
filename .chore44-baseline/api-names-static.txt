@@ -26,6 +26,9 @@
 # #374: 453 -> 454 — file-canonical-path (the path the SYSTEM says a path names: a link is
 # followed before `..` is taken; fs.realpathSync behind file-realpath folds `..` by hand. For
 # the folder dired lists.)
+# #497: 469 -> 477 — window-text-width, cursor-display-columns, column-at-display-column, line-display-width (the facts of
+# the side-to-side scroll in cells) and sidescroll-set/get, sidescrolloff-set/get (its two settings).
+
 add-hook
 append-file
 aref
@@ -497,3 +500,11 @@ yank-to-line-end
 yank-word
 editor-adw-timer-start
 editor-adw-timer-stop
+window-text-width
+cursor-display-columns
+column-at-display-column
+line-display-width
+sidescroll-set
+sidescroll-get
+sidescrolloff-set
+sidescrolloff-get

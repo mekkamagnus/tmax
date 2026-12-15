@@ -41,61 +41,59 @@ function stripAnsi(s: string): string {
   return s.replace(/\x1b\[[0-9;]*m/g, "");
 }
 
+// #497: a row that does not fit its window is cut without dots, and a scrolled row carries no mark at its
+// edges while the edge marks are off (`«` and `»` were drawn before). A cursor outside the window makes the
+// window follow it (Neovim's curs_columns), so the cursor is put inside the window in these rows.
 describe("Horizontal scroll: rendering", () => {
-  test("viewportLeft=0 renders identically to before (no regression)", () => {
+  test("viewportLeft=0: a long line fills the row, without dots", () => {
     const longLine = "a".repeat(200);
     const state = makeState(longLine, { viewportLeft: 0 });
     const lines = renderBufferLines(state, 80, 24);
     expect(lines.length).toBe(24);
     const first = stripAnsi(lines[0]!);
-    // Should end with "..." since the line is truncated
-    expect(first.endsWith("...") || first.length <= 80).toBe(true);
+    expect(first).toBe("a".repeat(80));
   });
 
-  test("viewportLeft > 0 slices line from offset", () => {
+  test("viewportLeft > 0 slices line from offset, with no mark at the edge", () => {
     const longLine = "abcdefghij".repeat(20); // 200 chars
-    const state = makeState(longLine, { viewportLeft: 10 });
+    const state = makeState(longLine, { viewportLeft: 10, cursorPosition: { line: 0, column: 50 } });
     const lines = renderBufferLines(state, 80, 24);
     const first = stripAnsi(lines[0]!);
-    // Should start with « indicator
-    expect(first.startsWith("\u00AB")).toBe(true);
-    // Offset 10 should skip first "abcdefghij" and show from second repetition
-    expect(first).toContain("abcdefghijabcdefgh");
+    expect(first.startsWith("«")).toBe(false);
+    // Offset 10 should skip the first "abcdefghij" and show from the second repetition
+    expect(first).toBe(longLine.slice(10, 90));
   });
 
-  test("« indicator appears when viewportLeft > 0", () => {
+  test("the edge marks off: neither < nor > is drawn on a scrolled row", () => {
     const longLine = "x".repeat(200);
-    const state = makeState(longLine, { viewportLeft: 40 });
-    const lines = renderBufferLines(state, 80, 24);
-    const first = stripAnsi(lines[0]!);
-    expect(first).toContain("\u00AB");
+    const state = makeState(longLine, { viewportLeft: 40, cursorPosition: { line: 0, column: 60 } });
+    const first = stripAnsi(renderBufferLines(state, 80, 24)[0]!);
+    expect(first).toBe("x".repeat(80));
   });
 
-  test("» indicator appears when line extends past visible area", () => {
-    const longLine = "a".repeat(200);
-    const state = makeState(longLine, { viewportLeft: 10 });
-    const lines = renderBufferLines(state, 80, 24);
-    const first = stripAnsi(lines[0]!);
-    expect(first).toContain("\u00BB");
+  test("the edge marks on: < over the first character of a scrolled row and > in the last cell", () => {
+    const state = makeState("x".repeat(200), { viewportLeft: 40, cursorPosition: { line: 0, column: 60 }, activeMinorModes: ["edge-marks"] });
+    const first = stripAnsi(renderBufferLines(state, 80, 24)[0]!);
+    expect(first).toBe("<" + "x".repeat(78) + ">");
   });
 
   test("CJK characters offset correctly with viewportLeft", () => {
     // CJK chars are width 2
     const line = "你好世界" + "a".repeat(100);
-    const state = makeState(line, { viewportLeft: 4 }); // skip "你好" (2 chars * 2 width = 4)
-    const lines = renderBufferLines(state, 80, 24);
-    const first = stripAnsi(lines[0]!);
-    expect(first).toContain("\u00AB");
-    // Should show "世界" which starts at visual offset 4
-    expect(first).toContain("世界");
+    // "世界" starts at visual offset 4
+    const whole = stripAnsi(renderBufferLines(makeState(line, { viewportLeft: 4, cursorPosition: { line: 0, column: 4 } }), 80, 24)[0]!);
+    expect(whole.startsWith("世界")).toBe(true);
+    // a cut that falls inside the wide character 好 (cells 2 and 3) drops it: a `<` stands on the cell it leaves
+    const cut = stripAnsi(renderBufferLines(makeState(line, { viewportLeft: 3, cursorPosition: { line: 0, column: 4 } }), 80, 24)[0]!);
+    expect(cut.startsWith("<世界")).toBe(true);
   });
 
-  test("short line with viewportLeft shows « and empty content", () => {
+  test("a short line with the cursor at its start: the window comes back to the cursor", () => {
     const shortLine = "hi";
     const state = makeState(shortLine, { viewportLeft: 50 });
     const lines = renderBufferLines(state, 80, 24);
     const first = stripAnsi(lines[0]!);
-    expect(first).toContain("\u00AB");
+    expect(first.trim()).toBe("hi");
   });
 });
 
@@ -135,19 +133,21 @@ describe("Horizontal scroll: cursor screen offset", () => {
       viewportLeft: 20,
     });
     const offset = getCursorScreenOffset(state, 24, 80);
-    // 25 - 20 for the scroll, + 1 for the `«` the scrolled row starts with (#382).
-    expect(offset.col).toBe(6);
+    // 25 - 20 for the scroll; no mark before the text (#497: before, a `«` took the first cell, #382).
+    expect(offset.col).toBe(5);
     expect(offset.row).toBe(0);
   });
 
-  test("getCursorScreenOffset clamps negative col to the first cell of the scrolled row", () => {
+  test("a cursor left of the window brings the window back to it: the hardware cursor is on the first cell", () => {
     const state = makeState("test", {
       cursorPosition: { line: 0, column: 5 },
       viewportLeft: 20,
     });
     const offset = getCursorScreenOffset(state, 24, 80);
-    // The scrolled row starts with `«`, which takes cell 0 (#382).
-    expect(offset.col).toBe(1);
+    // #497: the window scrolls back by the fifteen cells between them: the first visible column is the
+    // cursor's (before, the block was clamped to the `«` of a row that showed nothing of the line).
+    expect(getVisibleViewportLeft(state, 80)).toBe(5);
+    expect(offset.col).toBe(0);
   });
 });
 
@@ -201,15 +201,15 @@ describe("Word wrap: rendering", () => {
     expect(second.trim()).toContain("你");
   });
 
-  test("toggling wordWrap off restores truncation behavior", () => {
+  test("toggling wordWrap off restores the cut without wrap", () => {
     const longLine = "a".repeat(200);
     const state = makeState(longLine, {
       config: { theme: "dark", tabSize: 2, autoSave: false, keyBindings: {}, maxUndoLevels: 100, showLineNumbers: false, relativeLineNumbers: false, wordWrap: false },
     });
     const lines = renderBufferLines(state, 80, 24);
     const first = stripAnsi(lines[0]!);
-    // Truncation mode: should have "..." at end
-    expect(first.endsWith("...")).toBe(true);
+    // Truncation mode: the row is the first 80 characters, without dots (#497: before, 77 and `...`)
+    expect(first).toBe("a".repeat(80));
     // Should only occupy one screen row for this line
     const second = stripAnsi(lines[1]!);
     expect(second.trim()).toBe("~");

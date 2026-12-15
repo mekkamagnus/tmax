@@ -290,10 +290,14 @@ describe("#379 — the checks on correct screens of every row kind (controls)", 
   test("a row that is exactly full, and the cursor at its end (rule 3)", () => {
     const line = "x".repeat(WIDTH);
     expect(defectsOf(screen(line, 0), line, 0)).toEqual([]);
-    expect(defectsOf(screen(line, WIDTH), line, WIDTH)).toEqual([]);
-    // With line numbers the gutter takes four cells: a wide character fills the last two.
+    expect(defectsOf(screen(line, WIDTH - 1), line, WIDTH - 1)).toEqual([]); // the block is on the last character
+    // #497: a cursor one past a full row makes the window follow it (Neovim's curs_columns: one missing cell
+    // scrolls one cell). The row then shows the line from its second character, with the block on the padding
+    // after it — a scrolled row, which these checks (made for a row that is not scrolled) do not model.
+    expect(stripAnsi(screen(line, WIDTH)[0]!)).toBe(line.slice(1) + " ");
+    // With line numbers the gutter takes four cells: a wide character fills the last two, and the cursor is on it.
     const wide = "x".repeat(WIDTH - 6) + "中";
-    expect(defectsOf(screen(wide, WIDTH - 5, { lineNumbers: true }), wide, WIDTH - 5, { lineNumbers: true })).toEqual([]);
+    expect(defectsOf(screen(wide, WIDTH - 6, { lineNumbers: true }), wide, WIDTH - 6, { lineNumbers: true })).toEqual([]);
   });
 
   test("a wide unit at a wrap boundary, every column, with and without line numbers", () => {
@@ -506,8 +510,13 @@ describe("#379 — the checks on the ghost text", () => {
       { ghost: true, width: 10, lineNumbers: true }, { ghost: true, width: 7, wrap: true }, { ghost: true, width: 10, highlight: [0, 1] as [number, number] },
     ]) {
       for (const line of ["abc", "x😀y", "ab《cd", "e\u0301x", "中中中中", ""]) {
-        if (Bun.stringWidth(line) > (options.width ?? WIDTH) - (options.lineNumbers ? 4 : 0)) continue;
+        const textWidth = (options.width ?? WIDTH) - (options.lineNumbers ? 4 : 0);
+        if (Bun.stringWidth(line) > textWidth) continue;
         for (let column = 0; column <= line.length + 1; column++) {
+          // #497: a cursor on or past the last cell of the window makes the window follow it: a scrolled row,
+          // which these checks (made for a row that is not scrolled) do not model
+          const cell = Bun.stringWidth(line.slice(0, Math.min(column, line.length))) + Math.max(0, column - line.length);
+          if (cell >= textWidth) continue;
           expect(defectsOf(screen(line, column, options), line, column, options), `${JSON.stringify(line)} col ${column} ${JSON.stringify(options)}`).toEqual([]);
         }
       }

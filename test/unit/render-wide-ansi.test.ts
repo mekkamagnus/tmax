@@ -259,7 +259,9 @@ describe("#379 — the acceptance matrix of the render family (704 states)", () 
     // config.wordWrap for wrap and the four checks D1 to D4, as the lead ran
     // it. Not the acceptance bar: the tests below are.
     const { A, B, C } = LEAD_MATRIX.families;
-    expect(A + B + C).toBeGreaterThan(0);
+    // #497: this matrix asked for more than zero defects (the old renderer had some in it). A row that does not
+    // fit its window is now cut without dots, and the matrix finds none: the reference and the bar agree.
+    expect(A + B + C).toBe(0);
   });
 
   test(`no state renders a defect — ${counts()}`, () => {

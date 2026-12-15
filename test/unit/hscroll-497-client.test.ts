@@ -25,6 +25,8 @@ import { givenOf, readTable, runTmaxCase, startHscrollSession, stopHscrollSessio
 /** The rows of the table this test runs, and what each is here for. */
 const RUN: readonly [id: string, what: string][] = [
   ["long-zh", "zl and zh with a count"],
+  ["long-z<Right>", "z then the Right arrow of the terminal"],
+  ["long-z<Left>", "5zl, then z and the Left arrow of the terminal"],
   ["marks-off-long", "the marks are off: no mark at either edge"],
   ["long-ze", "the marks are off: a long line not scrolled has no dots at its end"],
   ["marks-on-right", "the marks are on: > over the last cell"],

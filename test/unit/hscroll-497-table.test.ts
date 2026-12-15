@@ -8,11 +8,23 @@
  * reads it: the first visible column the editor holds, the column of the cursor on the screen, and the
  * characters in the first and the last column of the text area on the row of the cursor.
  *
- * The rows whose keys hold a `g` key (`g0`, `g^`, `gm`, `gM`, `g$`) are not run: the user has not said whether
- * tmax may bind them (decision 4 of the order). The rows with a tab are not run either: tmax gives a tab no
- * width of its own, and that is the lead's question. Both are skipped with their reason, and their answers are
- * in the table; the renderer half of every row is pinned by `hscroll-497-render.test.ts`, which needs no key.
- * `G_KEYS_ALLOWED` and `TAB_ROWS_IN_SCOPE` turn them on.
+ * The rows with a tab are not run yet, and are skipped with their reason: a tab has no width of its own in
+ * tmax (Neovim counts it to the next multiple of 8) — the lead's question. Their answers are in the table, and
+ * the renderer half of every row is pinned by `hscroll-497-render.test.ts`, which needs no key.
+ * `TAB_ROWS_IN_SCOPE` turns them on.
+ *
+ * The `g` keys (`g0`, `g^`, `gm`, `gM`, `g/**
+ * @file hscroll-497-table.test.ts
+ * @description #497 — every row of the table Neovim 0.11.2 answered
+ * (`test/fixtures/hscroll-497/expected-table.json`), run in an editor: the same text, the same width of the
+ * text area, the cursor on the same character, the same settings, and the keys as a terminal sends them.
+ *
+ * Neovim is the oracle: nothing here says what the answer should be, the table does. A row is read as Neovim
+ * reads it: the first visible column the editor holds, the column of the cursor on the screen, and the
+ * characters in the first and the last column of the text area on the row of the cursor.
+ *
+) are bound with the Neovim meanings by the word of the user
+ * (2026-12-16, "Bind all five").
  */
 
 import { describe, expect, test } from "bun:test";
@@ -23,8 +35,6 @@ import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
 import { answerOf, givenOf, readTable, screenOfEditor, type Given, type TableRow } from "../helpers/hscroll-497.ts";
 
-/** Whether the `g` keys of the table may be bound (decision 4: the user's word, through the lead). */
-const G_KEYS_ALLOWED = false;
 /** Whether the rows with a tab are in the issue (the lead's word: a tab has no width of its own in tmax today,
  *  and Neovim counts it to the next multiple of 8). */
 const TAB_ROWS_IN_SCOPE = false;
@@ -44,8 +54,6 @@ const text = (value: unknown): string => String((value as { value?: unknown }).v
 
 /** Why a row of the table is not run yet; undefined when it runs. */
 const waitingReasonOf = (row: TableRow): string | undefined => {
-  const gKey = /g[0^mM$]/.exec(row.case.keysTmax)?.[0];
-  if (gKey && !G_KEYS_ALLOWED) return `waits for the user's word on the g keys (${gKey})`;
   if (!TAB_ROWS_IN_SCOPE && row.case.lines.some((line) => line.includes("\t"))) return "waits for the lead's word on tab stops";
   return undefined;
 };
@@ -112,23 +120,9 @@ describe("#497 — the table itself: what the editor test names is read from the
     // A list written by hand: when a row is added to the table, this says so.
     expect(readTable().filter((row) => waitingReasonOf(row)).map((row) => [row.id, waitingReasonOf(row)]))
       .toEqual([
-        ["short-g$", "waits for the user's word on the g keys (g$)"],
-        ["long-g0", "waits for the user's word on the g keys (g0)"],
-        ["long-g^", "waits for the user's word on the g keys (g^)"],
-        ["long-gm", "waits for the user's word on the g keys (gm)"],
-        ["long-gM", "waits for the user's word on the g keys (gM)"],
-        ["long-g$", "waits for the user's word on the g keys (g$)"],
-        ["count3-gM", "waits for the user's word on the g keys (gM)"],
-        ["count90-gM", "waits for the user's word on the g keys (gM)"],
-        ["cjk-g$", "waits for the user's word on the g keys (g$)"],
         ["tab-zl", "waits for the lead's word on tab stops"],
         ["tab-zs", "waits for the lead's word on tab stops"],
-        ["tab-g$", "waits for the user's word on the g keys (g$)"],
-        ["word-g$", "waits for the user's word on the g keys (g$)"],
-        ["wrap-g0", "waits for the user's word on the g keys (g0)"],
-        ["wrap-g$", "waits for the user's word on the g keys (g$)"],
-        ["wrap-gm", "waits for the user's word on the g keys (gm)"],
-        ["sso2-g$", "waits for the user's word on the g keys (g$)"],
+        ["tab-g$", "waits for the lead's word on tab stops"],
       ]);
   });
 

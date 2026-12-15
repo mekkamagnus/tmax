@@ -676,10 +676,11 @@ describe("SPEC-411 piece 1: --size WIDTHxHEIGHT for a capture", () => {
     expect(cells(tall[4]!)).toBe("");
     expect(cells(tall[5]!)).toBe("--TERMINAL");
     allWithin(captureFrame(state({ mode: "terminal", terminalLines: ["\x1b[31m" + "x".repeat(20) + "\x1b[0m", "y"] }), 10, 4), 10);
-    // a wide character that does not fit before the edge is left out whole
+    // a wide character that does not fit before the edge is left out whole. #497: five wide characters
+    // fill the ten cells (before, three cells were given to `...`)
     const wideRows = captureFrame(state({ currentBuffer: TextBufferImpl.create("漢字漢字漢字漢字\nab\n") }), 10, 4);
     allWithin(wideRows, 10);
-    expect(wideRows[0]).toBe("\x1b[38;5;16m\x1b[48;5;231m漢\x1b[0m字漢... ");
+    expect(wideRows[0]).toBe("\x1b[38;5;16m\x1b[48;5;231m漢\x1b[0m字漢字漢");
     expect(cells(wideRows[1]!)).toBe("ab        ");
   });
 
@@ -727,12 +728,12 @@ describe("SPEC-411 piece 1: --size WIDTHxHEIGHT for a capture", () => {
     const at80 = cells(narrow[LONG_LINE - 1]!).trimEnd();
     const at160 = cells(wide[LONG_LINE - 1]!).trimEnd();
     expect(showsLineFromStart(at160, LONG_LINE)).toBe(true);
-    // The line has 100 characters and more: at 80 it is cut with "...", at 160 it is whole.
+    // The line has 100 characters and more: at 80 it is cut (without a mark: #497, the edge marks are off by
+    // default), at 160 it is whole.
     const whole = FILE_LINES[LONG_LINE - 1]!.trimEnd();
     expect(at160).toBe(gutter(LONG_LINE) + whole);
-    expect(at80).toContain("...");
-    expect(at80).not.toContain(whole);
-    expect(at160).not.toContain("...");
+    expect(at80).toBe(gutter(LONG_LINE) + whole.slice(0, 80 - gutter(LONG_LINE).length));
+    expect(at80).not.toContain("...");
   });
 
   test("P1-6 (d): on a frame of a terminal client whose viewport top has been set (after zz), a taller capture keeps the first row of the frame and shows more rows below", async () => {

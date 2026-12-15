@@ -31,6 +31,11 @@ export interface EditorConfig {
   showLineNumbers: boolean;
   relativeLineNumbers: boolean;
   wordWrap: boolean;
+  /** #497: the least number of cells a side-to-side scroll moves (0: the cursor is put in the middle of the
+   *  window). Absent in a config written before #497: 1, Neovim's default (`sidescroll`). */
+  sidescroll?: number;
+  /** #497: the cells kept free beside the cursor when lines do not wrap. Absent: 0 (`sidescrolloff`). */
+  sidescrolloff?: number;
 }
 
 /**

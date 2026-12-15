@@ -127,14 +127,14 @@ describe("#449 (M5): no word of a page is lost at 80, 120 and 200 columns, read 
     for (const width of WIDTHS) {
       const first = bufferRows(ed, at, width)[0];
       expect("number" in first! && first.text.trimEnd()).not.toBe(value); // the line is cut at the edge of the window
-      // The edge of the window carries a mark: `...` at the end of the line while more of it is to the right, and
-      // `«` and `»` when the window is scrolled to the side. Each capture gives the characters between the marks;
-      // the next capture begins where this one ended
+      // The edge of the window carries no mark (#497: the edge marks are off by default; before: `...` at the end
+      // of the line and `«` and `»` when the window is scrolled to the side). Each capture gives the characters of
+      // the line in its window; the next capture begins where this one ended
       let left = 0; let whole = ""; let steps = 0;
       while (left <= value.length && steps < 300) {
         const row = bufferRows(ed, at, width, left)[0];
         expect(row !== undefined && "number" in row).toBe(true);
-        const shown = (row && "number" in row ? row.text : "").trimEnd().replace(/^«/, "").replace(/(»|\.\.\.)$/, "").trimEnd();
+        const shown = (row && "number" in row ? row.text : "").trimEnd();
         whole += shown; left += shown.length; steps++;
         if (shown.length === 0) break;
       }
@@ -274,8 +274,15 @@ describe("#449 (M5) through a real client: the end of a page that wraps is on th
       .toEqual({ openedWrapped: true, nextRow: true });
     // v: the page is written again with the value in one line, which does not wrap and is cut at the edge of the window
     const cut = await press("v", "the value in one line", (f) => rowNumbered(f, number) !== before);
+    // #497: a scroll stops at the last character of the line of the CURSOR (Neovim's set_leftcol), and the cursor
+    // is on the title of the page, a line of 24 characters: it goes to the line of the value first
+    const valueLine = String(ev(editor, "(buffer-text)")).split("\n").findIndex((l) => l.startsWith("zz-v449-client is"));
+    expect(valueLine).toBeGreaterThan(0);
+    await press("j".repeat(valueLine), "the cursor on the line of the value", (f) => new RegExp(`L${valueLine + 1} C`).test(f.text));
     const rowOfTheCut = rowNumbered(cut, number)!;
-    expect({ cut: rowOfTheCut.trimEnd().endsWith("..."), begins: rowOfTheCut.startsWith('zz-v449-client is ("long-name-number-0-of-the-value" "long-name-number-1-of-the-value"') }).toEqual({ cut: true, begins: true });
+    // the row fills the text width of the screen (96 cells: the page has a gutter of four) and does not reach
+    // the end of the line: #497 draws no mark at an edge while the edge marks are off (before: three dots)
+    expect({ cut: rowOfTheCut.trimEnd().length > COLS - 6 && !rowOfTheCut.includes("20 more"), begins: rowOfTheCut.startsWith('zz-v449-client is ("long-name-number-0-of-the-value" "long-name-number-1-of-the-value"') }).toEqual({ cut: true, begins: true });
     // the line of the value as the page holds it after v, read from an editor of the test that was given the same page
     const pageOf = await createStartedEditor("");
     {
@@ -286,22 +293,22 @@ describe("#449 (M5) through a real client: the end of a page that wraps is on th
       // the page gives the first fifty names and says "... 20 more)": measured 1771 characters on one line
       expect({ last: value!.endsWith('"long-name-number-49-of-the-value" ... 20 more)'), length: value!.length > 1500 }).toEqual({ last: true, length: true });
       const line: string = value!; // the line of the page after v, whole
-      // A screen gives the characters of the line between the marks of its edges (`...` at the edge of a window
-      // that is not scrolled, `«` and `»` at the edges of one that is). The scroll is half the width of the frame
-      // (50 columns), which is less than what a screen shows: two screens OVERLAP, so each piece is found in the
-      // line where it stands, and the pieces must cover the line from its first character to its last.
+      // A screen gives the characters of the line from its first column to its last (#497: nothing is drawn at
+      // the edges while the edge marks are off). The scroll of `z L` is half the width of the frame (50 columns),
+      // which is less than what a screen shows: two screens OVERLAP, so each piece is found in the line where it
+      // stands, and the pieces must cover the line from its first character to its last.
       let covered = 0; let row = rowOfTheCut; let steps = 0;
       const pieces: { at: number; joined: boolean; found: boolean }[] = [];
-      while (steps < 80) { // measured (2026-12-14): 35 screens, each scroll 50 columns
-        const text = row.trimEnd().replace(/^«/, "").replace(/(»|\.\.\.)$/, "").trimEnd();
+      while (steps < 80) { // measured (2026-12-14): 35 screens, each scroll of 50 columns (#497: zl is one column, z L is the half)
+        const text = row.trimEnd();
         const at = line.indexOf(text, Math.max(0, covered - text.length));
-        pieces.push({ at, found: at >= 0, joined: at >= 0 && at <= covered + 2 }); // +2: a mark or a space at the edge
+        pieces.push({ at, found: at >= 0, joined: at >= 0 && at <= covered + 2 }); // +2: a space at the end of the line
         covered = Math.max(covered, at + text.length);
         steps++;
         if (covered >= line.length) break;
         const previous = row;
         client!.mark();
-        client!.write("zl");
+        client!.write("zL"); // half the text width: 50 columns (#497)
         const next = await client!.waitForFrame((f) => rowNumbered(f, number) !== undefined && rowNumbered(f, number) !== previous, `the screen after the scroll ${steps}`, client!.mark(), 3000).catch(() => undefined);
         if (next === undefined) break; // the window moved no more
         row = rowNumbered(next, number)!;

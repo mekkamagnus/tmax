@@ -1,13 +1,16 @@
 #!/usr/bin/env bun
-// probe-row.ts — asks Neovim 0.11.2 for WHOLE screen rows (every cell of row 1), to
-// read rules the four-cell answers of expected-table.json cannot show. The rows
-// it asked for on 2026-12-16, and what Neovim answered, are in probe-row.out;
-// the measured truths they give are in HSCROLL-HANDOFF.md:
+// probe-row.ts — asks Neovim 0.11.2 for WHOLE screen rows (every cell of row 1, and of
+// the rows under it when the text has several lines), to read rules the four-cell
+// answers of expected-table.json cannot show. What Neovim answered on 2026-12-16 is
+// in probe-row.out; the measured truths they give are in HSCROLL-HANDOFF.md:
 //   - with 'list' on: `<` and `>` REPLACE the cell of the text (the character
 //     under them is not drawn);
 //   - a wide character cut by an edge draws `<` / `>` with the marks off;
 //   - the limit of the scroll is the line of the cursor;
-//   - sidescroll rounds the first visible column; the tab.
+//   - sidescroll rounds the first visible column; the tab;
+//   - (second batch) ze on a scrolled view, the margin with zs and ze, moving
+//     left with a step, a wide character at the left edge, a short line under
+//     a scrolled one.
 // The form of the call is that of compare.ts in this folder (`+edit! file`
 // first, the file never as an argument: with a file argument the first Neovim
 // sat 12 minutes at 0% CPU). Every Neovim is killed after 20 s.
@@ -21,15 +24,16 @@ const LONG = "the quick brown fox jumps over the lazy dog and keeps running far 
 const CJK = "中文文本很宽确实每一行都超过窗口的宽度很多字符";
 const TABLINE = "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8";
 
-interface Row { cols: string[]; leftcol: number; virtcol: number; wincol: number; len: number }
+interface Answer { rows: string[][]; leftcol: number; virtcol: number; wincol: number; len: number }
 
-const probe = async (text: string, cols: number, charIdx: number, keys: string, settings = ""): Promise<Row | string> => {
+const probe = async (text: string, cols: number, charIdx: number, keys: string, settings = ""): Promise<Answer | string> => {
   const work = mkdtempSync(join(tmpdir(), "hscroll-probe-"));
   try {
     const file = join(work, "case.txt");
     writeFileSync(file, text + "\n");
     const answer = join(work, "answer.json");
     const byteCol = Buffer.byteLength(text.slice(0, charIdx)) + 1;
+    const lua = `local t={} for r=1,vim.fn.line('$') do local row={} for c=1,vim.fn.winwidth(0) do row[c]=vim.fn.screenstring(r,c) end t[r]=row end vim.fn.writefile({vim.fn.json_encode({rows=t,leftcol=vim.fn.winsaveview().leftcol,virtcol=vim.fn.virtcol('.'),wincol=vim.fn.wincol(),len=vim.fn.strlen(vim.fn.getline(1))})}, '${answer}')`;
     const script = [
       `edit! ${file}`,
       `set columns=${cols}`,
@@ -37,28 +41,32 @@ const probe = async (text: string, cols: number, charIdx: number, keys: string, 
       `call cursor(1, ${byteCol})`,
       `execute "normal! ${keys.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`,
       "redraw!",
-      `call writefile([json_encode({'cols': map(range(1, winwidth(0)), 'screenstring(1, v:val)'), 'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'len': strlen(getline(1))})], '${answer}')`,
+      `lua ${lua}`,
       "qa!",
     ].map((line) => `+${line}`);
     const proc = Bun.spawn([NVIM, "--headless", "-u", "NONE", ...script], { stdout: "pipe", stderr: "pipe", stdin: "ignore", timeout: 20_000 });
     const [code, err] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
     if (code !== 0) return `NVIM EXIT ${code}: ${err.trim()}`;
-    return JSON.parse(readFileSync(answer, "utf8")) as Row;
+    return JSON.parse(readFileSync(answer, "utf8")) as Answer;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 };
 
-const show = (title: string, r: Row | string): void => {
+const show = (title: string, r: Answer | string): void => {
   console.log(`\n${title}`);
   if (typeof r === "string") { console.log(`  ${r}`); return; }
   console.log(`  leftcol ${r.leftcol}  virtcol ${r.virtcol}  wincol ${r.wincol}  strlen ${r.len}`);
-  console.log(`  row |${r.cols.join("")}|  (${r.cols.length} cells)`);
-  console.log(`  by cell: ${r.cols.map((c, i) => `${i + 1}:${c === "" ? "∅" : c}`).join(" ")}`);
+  for (const [i, cols] of r.rows.entries()) {
+    if (i > 0 && cols.every((c) => c === " ") && i >= 2) break;
+    console.log(`  row ${i + 1} |${cols.join("")}|  (${cols.length} cells)`);
+    if (i === 0) console.log(`  by cell: ${cols.map((c, k) => `${k + 1}:${c === "" ? "∅" : c}`).join(" ")}`);
+  }
 };
 
 const LCS = "set list listchars=extends:>,precedes:<";
-const CASES: Array<[string, Parameters<typeof probe>]> = [
+type Args = [text: string, cols: number, charIdx: number, keys: string, settings?: string];
+const CASES: Array<[string, Args]> = [
   ["A. marks ON, 5zl on the LONG line (cursor 3, width 20)", [LONG, 20, 3, "5zl", LCS]],
   ["B. marks ON, zl (cursor 3, width 20)", [LONG, 20, 3, "zl", LCS]],
   ["C. marks OFF, 5zl (cursor 3, width 20)", [LONG, 20, 3, "5zl"]],
@@ -87,10 +95,34 @@ const CASES: Array<[string, Parameters<typeof probe>]> = [
   ["Z. sidescroll=5, 17l (cursor 3)", [LONG, 20, 3, "17l", "set sidescroll=5"]],
   ["Z2. sidescroll=5, 16l (cursor 3)", [LONG, 20, 3, "16l", "set sidescroll=5"]],
   ["Z3. sidescroll=5, 21l (cursor 3)", [LONG, 20, 3, "21l", "set sidescroll=5"]],
-  ["Z4. 16l then h (cursor 3), sidescroll=1", [LONG, 20, 3, "20lh"]],
+  ["Z4. 20l then h (cursor 3), sidescroll=1", [LONG, 20, 3, "20lh"]],
   ["Z5. sidescroll=2, 20l then 17h", [LONG, 20, 3, "20l17h", "set sidescroll=2"]],
   ["Z6. marks ON, an UNSCROLLED long line (cursor 3, width 20)", [LONG, 20, 3, "", LCS]],
   ["Z7. marks ON, an unscrolled long line, a count past the end to the left: 999zl then 999zh", [LONG, 20, 3, "999zl999zh", LCS]],
+
+  // ---- the second batch (2026-12-16, before step 6) ----
+  ["AA. ze on a view scrolled past the cursor: cursor 25, 10zl, then ze", [LONG, 20, 25, "10zlze"]],
+  ["AB. ze when the view is scrolled and the cursor is on screen: cursor 12, 5zl, then ze", [LONG, 20, 12, "5zlze"]],
+  ["AC. ze with sidescrolloff=2 (cursor 25)", [LONG, 20, 25, "ze", "set sidescrolloff=2"]],
+  ["AD. zs with sidescrolloff=2 (cursor 25)", [LONG, 20, 25, "zs", "set sidescrolloff=2"]],
+  ["AE. zl past the cursor: cursor 60, 30zl (does the view follow the cursor back?)", [LONG, 20, 60, "30zl"]],
+  ["AF. moving left with sidescroll=5: 40zl from cursor 62, then 43h", [LONG, 20, 62, "40zl43h", "set sidescroll=5"]],
+  ["AG. moving left with sidescrolloff=2: 20l (L5), then 18h", [LONG, 20, 3, "20l18h", "set sidescrolloff=2"]],
+  ["AH. moving left with sidescroll=5 and sidescrolloff=2: 40zl from cursor 62, then 43h", [LONG, 20, 62, "40zl43h", "set sidescroll=5 sidescrolloff=2"]],
+  ["AI. CJK: the left column inside a wide character under the cursor: cursor on 文 (idx 2), 4zl", [CJK, 12, 2, "4zl"]],
+  ["AJ. CJK: 3zl (the cut just before the cursor's character)", [CJK, 12, 2, "3zl"]],
+  ["AK. CJK: 5zl, the cursor on the first 文 (idx 1)", [CJK, 12, 1, "5zl"]],
+  ["AL. a short line and an empty line under a scrolled one, marks OFF: LONG, short, empty; 5zl", [LONG + "\nshort\n", 20, 3, "5zl"]],
+  ["AM. the same, marks ON", [LONG + "\nshort\n", 20, 3, "5zl", LCS]],
+  ["AN. marks ON, scrolled to the end of the line (67zl)", [LONG, 20, 3, "67zl", LCS]],
+  ["AO. marks ON, scrolled past a LONGER line 2 while the cursor is on the short line 1", ["short\n" + LONG, 20, 0, "999zl", LCS]],
+  ["AP. 10zL then 3zH (cursor 3)", [LONG, 20, 3, "10zL3zH"]],
+  ["AQ. a line that ends exactly at the right edge, marks ON, unscrolled: 19 x", ["x".repeat(19), 20, 3, "", LCS]],
+  ["AR. a line of exactly 20 characters, marks ON, unscrolled", ["y".repeat(20), 20, 3, "", LCS]],
+  ["AS. g0, g^, gm, g$ on a scrolled view with the margin 2: cursor 30, 5zl, g$", [LONG, 20, 30, "5zlg$", "set sidescrolloff=2"]],
+  ["AT. g^ on a scrolled view whose first column is a blank: cursor 3, 3zl, g^", [LONG, 20, 3, "3zlg^"]],
+  ["AU. g$ on a line that ends inside the view: cursor 3, 10zl, g$ (LONG ends at 71)", [LONG, 20, 60, "10zlg$"]],
+  ["AV. g$ then the cursor's column afterwards: j and k keep it?", ["x".repeat(72) + "\n" + "the quick brown fox", 20, 3, "g$jk"]],
 ];
 for (const [title, args] of CASES) show(title, await probe(...args));
 console.log("\nPROBE DONE");

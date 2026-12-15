@@ -162,6 +162,21 @@ function setModeOf(getModel: () => EditorModel, write: (msg: Msg) => void, to: E
   write({ type: "SetMode", mode: to });
 }
 
+/** #497: the minor modes in force in the buffer shown — its own state merged with the globalized modes,
+ *  the list every renderer reads (`getCurrentModeState`). Without the context getters (a context built
+ *  by hand) the model's own list. */
+function minorModesOf(ctx: EditorAPIContext): { activeMinorModes: readonly string[] } {
+  const getBMS = ctx.getBufferModeStates;
+  const getKey = ctx.getCurrentBufferKey;
+  const getGlobal = ctx.getGlobalizedMinorModes;
+  if (getBMS && getKey && getGlobal) {
+    // The context getter is loosely typed (Map<string, unknown>); the editor supplies real BufferModeState maps.
+    const states = getBMS() as Map<string, BufferModeState>;
+    return applyGlobalMinorModes(getOrCreateModeState(states, getKey()), getGlobal());
+  }
+  return { activeMinorModes: ctx.access.getModel().activeMinorModes ?? [] };
+}
+
 function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
   return [
     // ── tmax runtime ───────────────────────────────────────────────────
@@ -656,6 +671,9 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           () => ctx.terminal.getSize().height,
           (left: number) => { write({ type: "SetViewportLeft", left }); },
           () => ctx.terminal.getSize().width,
+          // #497: the minor modes in force, as the renderer sees them (the gutter gives the text its width)
+          () => minorModesOf(ctx).activeMinorModes,
+          (config) => { write({ type: "SetConfig", config }); },
         );
       },
     },

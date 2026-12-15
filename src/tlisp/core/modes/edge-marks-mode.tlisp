@@ -1,0 +1,59 @@
+(defmodule editor/modes/edge-marks
+  (export edge-marks-mode global-edge-marks-mode edge-marks-set)
+
+;; edge-marks-mode.tlisp — the marks at the edges of a row when lines do not wrap (#497)
+;;
+;; With the mode ON, a row of a buffer whose lines do not wrap shows `>` in its
+;; last cell when the line goes on past it, and `<` over its first character
+;; when text is hidden to the left of the window (the first visible column is
+;; past the first character). Nothing of the kind is drawn with the mode OFF —
+;; except over a wide character that an edge cuts: there `<` and `>` are drawn
+;; always, because the character itself cannot be (Neovim's rule too).
+;;
+;; Default OFF, as Neovim's `list`. `edge-marks-set` turns it on or off in
+;; every buffer (t or nil).
+
+(define-minor-mode "edge-marks" "Marks where a row is cut (> and <)" "Marks" nil)
+
+(defun edge-marks-mode (&optional (arg nil arg-supplied-p))
+  "Toggle edge-marks mode in this buffer.
+With no argument, toggle.
+With t, enable.
+With positive number, enable.
+With 0 or negative number, disable."
+  (interactive)
+  (if (not arg-supplied-p)
+    (minor-mode-toggle "edge-marks")
+    (if (equal arg t)
+      (minor-mode-set "edge-marks" t)
+      (if (numberp arg)
+        (if (> arg 0)
+          (minor-mode-set "edge-marks" t)
+          (minor-mode-set "edge-marks" nil))
+        (minor-mode-set "edge-marks" nil)))))
+
+(defun global-edge-marks-mode (&optional (arg nil arg-supplied-p))
+  "Toggle edge-marks mode globally (all buffers). No arg toggle; t/positive on; 0/negative off."
+  (interactive)
+  (if (not arg-supplied-p)
+    (global-minor-mode-set "edge-marks" (not (global-minor-mode-active-p "edge-marks")))
+    (if (equal arg t)
+      (global-minor-mode-set "edge-marks" t)
+      (if (numberp arg)
+        (if (> arg 0)
+          (global-minor-mode-set "edge-marks" t)
+          (global-minor-mode-set "edge-marks" nil))
+        (global-minor-mode-set "edge-marks" nil)))))
+
+(defun edge-marks-set (arg)
+  "Turn the edge marks on in every buffer when ARG is t (or a positive number), and off otherwise."
+  (if (equal arg t)
+    (global-minor-mode-set "edge-marks" t)
+    (if (numberp arg)
+      (if (> arg 0)
+        (global-minor-mode-set "edge-marks" t)
+        (global-minor-mode-set "edge-marks" nil))
+      (global-minor-mode-set "edge-marks" nil))))
+
+(provide "edge-marks-mode")
+)

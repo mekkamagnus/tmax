@@ -11,7 +11,7 @@ export function gutterWidth(totalLines: number): number {
   return Math.max(3, totalLines.toString().length + 1);
 }
 
-export function gutterConfigFromState(modes: string[] | undefined, fallback: { showLineNumbers: boolean; relativeLineNumbers: boolean }): GutterConfig {
+export function gutterConfigFromState(modes: readonly string[] | undefined, fallback: { showLineNumbers: boolean; relativeLineNumbers: boolean }): GutterConfig {
   const active = modes ?? [];
   const showLineNumbers = active.includes("line-numbers") || fallback.showLineNumbers;
   const relativeLineNumbers = active.includes("relative-line-numbers") || fallback.relativeLineNumbers;

@@ -1,162 +1,280 @@
 
 A. marks ON, 5zl on the LONG line (cursor 3, width 20)
   leftcol 5  virtcol 6  wincol 1  strlen 72
-  row |<ick brown fox jump>|  (20 cells)
+  row 1 |<ick brown fox jump>|  (20 cells)
   by cell: 1:< 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:>
 
 B. marks ON, zl (cursor 3, width 20)
   leftcol 1  virtcol 4  wincol 3  strlen 72
-  row |<e quick brown fox >|  (20 cells)
+  row 1 |<e quick brown fox >|  (20 cells)
   by cell: 1:< 2:e 3:  4:q 5:u 6:i 7:c 8:k 9:  10:b 11:r 12:o 13:w 14:n 15:  16:f 17:o 18:x 19:  20:>
 
 C. marks OFF, 5zl (cursor 3, width 20)
   leftcol 5  virtcol 6  wincol 1  strlen 72
-  row |uick brown fox jumps|  (20 cells)
+  row 1 |uick brown fox jumps|  (20 cells)
   by cell: 1:u 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:s
 
 D. CJK, g$ (cursor 1, width 12), marks off
   leftcol 0  virtcol 12  wincol 11  strlen 69
-  row |中文文本很宽|  (12 cells)
+  row 1 |中文文本很宽|  (12 cells)
   by cell: 1:中 2:∅ 3:文 4:∅ 5:文 6:∅ 7:本 8:∅ 9:很 10:∅ 11:宽 12:∅
 
 E. CJK, zs (cursor 4, width 12)
   leftcol 8  virtcol 10  wincol 1  strlen 69
-  row |很宽确实每一|  (12 cells)
+  row 1 |很宽确实每一|  (12 cells)
   by cell: 1:很 2:∅ 3:宽 4:∅ 5:确 6:∅ 7:实 8:∅ 9:每 10:∅ 11:一 12:∅
 
 F. CJK, zl (cursor 2, width 12)
   leftcol 1  virtcol 6  wincol 4  strlen 69
-  row |<文文本很宽>|  (12 cells)
+  row 1 |<文文本很宽>|  (12 cells)
   by cell: 1:< 2:文 3:∅ 4:文 5:∅ 6:本 7:∅ 8:很 9:∅ 10:宽 11:∅ 12:>
 
 G. CJK, width 11, cursor 0, no key
   leftcol 0  virtcol 2  wincol 1  strlen 69
-  row |中文文本很宽确实每一行都超过窗口的宽度很多字符                                  |  (80 cells)
+  row 1 |中文文本很宽确实每一行都超过窗口的宽度很多字符                                  |  (80 cells)
   by cell: 1:中 2:∅ 3:文 4:∅ 5:文 6:∅ 7:本 8:∅ 9:很 10:∅ 11:宽 12:∅ 13:确 14:∅ 15:实 16:∅ 17:每 18:∅ 19:一 20:∅ 21:行 22:∅ 23:都 24:∅ 25:超 26:∅ 27:过 28:∅ 29:窗 30:∅ 31:口 32:∅ 33:的 34:∅ 35:宽 36:∅ 37:度 38:∅ 39:很 40:∅ 41:多 42:∅ 43:字 44:∅ 45:符 46:∅ 47:  48:  49:  50:  51:  52:  53:  54:  55:  56:  57:  58:  59:  60:  61:  62:  63:  64:  65:  66:  67:  68:  69:  70:  71:  72:  73:  74:  75:  76:  77:  78:  79:  80: 
 
 H. CJK, width 13, cursor 0, no key
   leftcol 0  virtcol 2  wincol 1  strlen 69
-  row |中文文本很宽>|  (13 cells)
+  row 1 |中文文本很宽>|  (13 cells)
   by cell: 1:中 2:∅ 3:文 4:∅ 5:文 6:∅ 7:本 8:∅ 9:很 10:∅ 11:宽 12:∅ 13:>
 
 I. CJK, marks ON, width 13, zl from cursor 1
   leftcol 1  virtcol 4  wincol 2  strlen 69
-  row |<文文本很宽确|  (13 cells)
+  row 1 |<文文本很宽确|  (13 cells)
   by cell: 1:< 2:文 3:∅ 4:文 5:∅ 6:本 7:∅ 8:很 9:∅ 10:宽 11:∅ 12:确 13:∅
 
 J. 90gM (cursor 3, width 20)
   leftcol 54  virtcol 65  wincol 11  strlen 72
-  row |running far beyond  |  (20 cells)
+  row 1 |running far beyond  |  (20 cells)
   by cell: 1:r 2:u 3:n 4:n 5:i 6:n 7:g 8:  9:f 10:a 11:r 12:  13:b 14:e 15:y 16:o 17:n 18:d 19:  20: 
 
 K. tab line, zs (cursor on the 2nd tab, width 20)
   leftcol 12  virtcol 16  wincol 4  strlen 39
-  row |    col3    col4    |  (20 cells)
+  row 1 |    col3    col4    |  (20 cells)
   by cell: 1:  2:  3:  4:  5:c 6:o 7:l 8:3 9:  10:  11:  12:  13:c 14:o 15:l 16:4 17:  18:  19:  20: 
 
 L. tab line, 11zl (cursor 4, width 20)
   leftcol 11  virtcol 12  wincol 1  strlen 39
-  row |2    col3    col4   |  (20 cells)
+  row 1 |2    col3    col4   |  (20 cells)
   by cell: 1:2 2:  3:  4:  5:  6:c 7:o 8:l 9:3 10:  11:  12:  13:  14:c 15:o 16:l 17:4 18:  19:  20: 
 
 M. tab line, 12zl (cursor 4, width 20)
   leftcol 12  virtcol 16  wincol 4  strlen 39
-  row |    col3    col4    |  (20 cells)
+  row 1 |    col3    col4    |  (20 cells)
   by cell: 1:  2:  3:  4:  5:c 6:o 7:l 8:3 9:  10:  11:  12:  13:c 14:o 15:l 16:4 17:  18:  19:  20: 
 
 N. tab line, 13zl (cursor 4, width 20)
   leftcol 13  virtcol 17  wincol 4  strlen 39
-  row |   col3    col4    c|  (20 cells)
+  row 1 |   col3    col4    c|  (20 cells)
   by cell: 1:  2:  3:  4:c 5:o 6:l 7:3 8:  9:  10:  11:  12:c 13:o 14:l 15:4 16:  17:  18:  19:  20:c
 
 O. tab line, 15zl (cursor 4, width 20)
   leftcol 15  virtcol 17  wincol 2  strlen 39
-  row | col3    col4    col|  (20 cells)
+  row 1 | col3    col4    col|  (20 cells)
   by cell: 1:  2:c 3:o 4:l 5:3 6:  7:  8:  9:  10:c 11:o 12:l 13:4 14:  15:  16:  17:  18:c 19:o 20:l
 
 P. tab line, 16zl (cursor 4, width 20)
   leftcol 16  virtcol 17  wincol 1  strlen 39
-  row |col3    col4    col5|  (20 cells)
+  row 1 |col3    col4    col5|  (20 cells)
   by cell: 1:c 2:o 3:l 4:3 5:  6:  7:  8:  9:c 10:o 11:l 12:4 13:  14:  15:  16:  17:c 18:o 19:l 20:5
 
 Q. 999zl (cursor 3, width 20)
   leftcol 71  virtcol 72  wincol 1  strlen 72
-  row |d                   |  (20 cells)
+  row 1 |d                   |  (20 cells)
   by cell: 1:d 2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
 
 R. two lines, short first and long second; 999zl with the cursor on line 2
   leftcol 71  virtcol 72  wincol 1  strlen 5
-  row |                    |  (20 cells)
+  row 1 |                    |  (20 cells)
   by cell: 1:  2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
+  row 2 |d                   |  (20 cells)
 
 S. long first, short second; 999zl on line 1
   leftcol 71  virtcol 72  wincol 1  strlen 72
-  row |d                   |  (20 cells)
+  row 1 |d                   |  (20 cells)
   by cell: 1:d 2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
+  row 2 |                    |  (20 cells)
 
 T. 72-char line 1 and a 100-char line 2; 999zl on line 1
   leftcol 71  virtcol 72  wincol 1  strlen 72
-  row |d                   |  (20 cells)
+  row 1 |d                   |  (20 cells)
   by cell: 1:d 2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
+  row 2 |yyyyyyyyyyyyyyyyyyyy|  (20 cells)
 
 U. cursor at the end (idx 71), 999zl
   leftcol 71  virtcol 72  wincol 1  strlen 72
-  row |d                   |  (20 cells)
+  row 1 |d                   |  (20 cells)
   by cell: 1:d 2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
 
 V. 60zl then 5zh (cursor 3)
   leftcol 55  virtcol 61  wincol 6  strlen 72
-  row |unning far beyond   |  (20 cells)
+  row 1 |unning far beyond   |  (20 cells)
   by cell: 1:u 2:n 3:n 4:i 5:n 6:g 7:  8:f 9:a 10:r 11:  12:b 13:e 14:y 15:o 16:n 17:d 18:  19:  20: 
 
 W. 60zl: where is the cursor?
   leftcol 60  virtcol 61  wincol 1  strlen 72
-  row |g far beyond        |  (20 cells)
+  row 1 |g far beyond        |  (20 cells)
   by cell: 1:g 2:  3:f 4:a 5:r 6:  7:b 8:e 9:y 10:o 11:n 12:d 13:  14:  15:  16:  17:  18:  19:  20: 
 
 X. sidescroll=5, 20l (cursor 3)
   leftcol 5  virtcol 24  wincol 19  strlen 72
-  row |uick brown fox jumps|  (20 cells)
+  row 1 |uick brown fox jumps|  (20 cells)
   by cell: 1:u 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:s
 
 Y. sidescroll=5, 3l (cursor 3)
   leftcol 0  virtcol 7  wincol 7  strlen 72
-  row |the quick brown fox |  (20 cells)
+  row 1 |the quick brown fox |  (20 cells)
   by cell: 1:t 2:h 3:e 4:  5:q 6:u 7:i 8:c 9:k 10:  11:b 12:r 13:o 14:w 15:n 16:  17:f 18:o 19:x 20: 
 
 Z. sidescroll=5, 17l (cursor 3)
   leftcol 5  virtcol 21  wincol 16  strlen 72
-  row |uick brown fox jumps|  (20 cells)
+  row 1 |uick brown fox jumps|  (20 cells)
   by cell: 1:u 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:s
 
 Z2. sidescroll=5, 16l (cursor 3)
   leftcol 0  virtcol 20  wincol 20  strlen 72
-  row |the quick brown fox |  (20 cells)
+  row 1 |the quick brown fox |  (20 cells)
   by cell: 1:t 2:h 3:e 4:  5:q 6:u 7:i 8:c 9:k 10:  11:b 12:r 13:o 14:w 15:n 16:  17:f 18:o 19:x 20: 
 
 Z3. sidescroll=5, 21l (cursor 3)
   leftcol 5  virtcol 25  wincol 20  strlen 72
-  row |uick brown fox jumps|  (20 cells)
+  row 1 |uick brown fox jumps|  (20 cells)
   by cell: 1:u 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:s
 
-Z4. 16l then h (cursor 3), sidescroll=1
+Z4. 20l then h (cursor 3), sidescroll=1
   leftcol 4  virtcol 23  wincol 19  strlen 72
-  row |quick brown fox jump|  (20 cells)
+  row 1 |quick brown fox jump|  (20 cells)
   by cell: 1:q 2:u 3:i 4:c 5:k 6:  7:b 8:r 9:o 10:w 11:n 12:  13:f 14:o 15:x 16:  17:j 18:u 19:m 20:p
 
 Z5. sidescroll=2, 20l then 17h
   leftcol 4  virtcol 7  wincol 3  strlen 72
-  row |quick brown fox jump|  (20 cells)
+  row 1 |quick brown fox jump|  (20 cells)
   by cell: 1:q 2:u 3:i 4:c 5:k 6:  7:b 8:r 9:o 10:w 11:n 12:  13:f 14:o 15:x 16:  17:j 18:u 19:m 20:p
 
 Z6. marks ON, an UNSCROLLED long line (cursor 3, width 20)
   leftcol 0  virtcol 4  wincol 4  strlen 72
-  row |the quick brown fox>|  (20 cells)
+  row 1 |the quick brown fox>|  (20 cells)
   by cell: 1:t 2:h 3:e 4:  5:q 6:u 7:i 8:c 9:k 10:  11:b 12:r 13:o 14:w 15:n 16:  17:f 18:o 19:x 20:>
 
 Z7. marks ON, an unscrolled long line, a count past the end to the left: 999zl then 999zh
   leftcol 0  virtcol 20  wincol 20  strlen 72
-  row |the quick brown fox>|  (20 cells)
+  row 1 |the quick brown fox>|  (20 cells)
   by cell: 1:t 2:h 3:e 4:  5:q 6:u 7:i 8:c 9:k 10:  11:b 12:r 13:o 14:w 15:n 16:  17:f 18:o 19:x 20:>
 
+AA. ze on a view scrolled past the cursor: cursor 25, 10zl, then ze
+  leftcol 6  virtcol 26  wincol 20  strlen 72
+  row 1 |ick brown fox jumps |  (20 cells)
+  by cell: 1:i 2:c 3:k 4:  5:b 6:r 7:o 8:w 9:n 10:  11:f 12:o 13:x 14:  15:j 16:u 17:m 18:p 19:s 20: 
+
+AB. ze when the view is scrolled and the cursor is on screen: cursor 12, 5zl, then ze
+  leftcol 0  virtcol 13  wincol 13  strlen 72
+  row 1 |the quick brown fox |  (20 cells)
+  by cell: 1:t 2:h 3:e 4:  5:q 6:u 7:i 8:c 9:k 10:  11:b 12:r 13:o 14:w 15:n 16:  17:f 18:o 19:x 20: 
+
+AC. ze with sidescrolloff=2 (cursor 25)
+  leftcol 8  virtcol 26  wincol 18  strlen 72
+  row 1 |k brown fox jumps ov|  (20 cells)
+  by cell: 1:k 2:  3:b 4:r 5:o 6:w 7:n 8:  9:f 10:o 11:x 12:  13:j 14:u 15:m 16:p 17:s 18:  19:o 20:v
+
+AD. zs with sidescrolloff=2 (cursor 25)
+  leftcol 23  virtcol 26  wincol 3  strlen 72
+  row 1 |ps over the lazy dog|  (20 cells)
+  by cell: 1:p 2:s 3:  4:o 5:v 6:e 7:r 8:  9:t 10:h 11:e 12:  13:l 14:a 15:z 16:y 17:  18:d 19:o 20:g
+
+AE. zl past the cursor: cursor 60, 30zl (does the view follow the cursor back?)
+  leftcol 71  virtcol 72  wincol 1  strlen 72
+  row 1 |d                   |  (20 cells)
+  by cell: 1:d 2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
+
+AF. moving left with sidescroll=5: 40zl from cursor 62, then 43h
+  leftcol 18  virtcol 29  wincol 11  strlen 72
+  row 1 |x jumps over the laz|  (20 cells)
+  by cell: 1:x 2:  3:j 4:u 5:m 6:p 7:s 8:  9:o 10:v 11:e 12:r 13:  14:t 15:h 16:e 17:  18:l 19:a 20:z
+
+AG. moving left with sidescrolloff=2: 20l (L5), then 18h
+  leftcol 3  virtcol 6  wincol 3  strlen 72
+  row 1 | quick brown fox jum|  (20 cells)
+  by cell: 1:  2:q 3:u 4:i 5:c 6:k 7:  8:b 9:r 10:o 11:w 12:n 13:  14:f 15:o 16:x 17:  18:j 19:u 20:m
+
+AH. moving left with sidescroll=5 and sidescrolloff=2: 40zl from cursor 62, then 43h
+  leftcol 18  virtcol 29  wincol 11  strlen 72
+  row 1 |x jumps over the laz|  (20 cells)
+  by cell: 1:x 2:  3:j 4:u 5:m 6:p 7:s 8:  9:o 10:v 11:e 12:r 13:  14:t 15:h 16:e 17:  18:l 19:a 20:z
+
+AI. CJK: the left column inside a wide character under the cursor: cursor on 文 (idx 2), 4zl
+  leftcol 4  virtcol 6  wincol 1  strlen 69
+  row 1 |文本很宽确实|  (12 cells)
+  by cell: 1:文 2:∅ 3:本 4:∅ 5:很 6:∅ 7:宽 8:∅ 9:确 10:∅ 11:实 12:∅
+
+AJ. CJK: 3zl (the cut just before the cursor's character)
+  leftcol 3  virtcol 6  wincol 2  strlen 69
+  row 1 |<文本很宽确>|  (12 cells)
+  by cell: 1:< 2:文 3:∅ 4:本 5:∅ 6:很 7:∅ 8:宽 9:∅ 10:确 11:∅ 12:>
+
+AK. CJK: 5zl, the cursor on the first 文 (idx 1)
+  leftcol 5  virtcol 8  wincol 2  strlen 69
+  row 1 |<本很宽确实>|  (12 cells)
+  by cell: 1:< 2:本 3:∅ 4:很 5:∅ 6:宽 7:∅ 8:确 9:∅ 10:实 11:∅ 12:>
+
+AL. a short line and an empty line under a scrolled one, marks OFF: LONG, short, empty; 5zl
+  leftcol 5  virtcol 6  wincol 1  strlen 72
+  row 1 |uick brown fox jumps|  (20 cells)
+  by cell: 1:u 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:s
+  row 2 |                    |  (20 cells)
+
+AM. the same, marks ON
+  leftcol 5  virtcol 6  wincol 1  strlen 72
+  row 1 |<ick brown fox jump>|  (20 cells)
+  by cell: 1:< 2:i 3:c 4:k 5:  6:b 7:r 8:o 9:w 10:n 11:  12:f 13:o 14:x 15:  16:j 17:u 18:m 19:p 20:>
+  row 2 |                    |  (20 cells)
+
+AN. marks ON, scrolled to the end of the line (67zl)
+  leftcol 67  virtcol 68  wincol 1  strlen 72
+  row 1 |<yond               |  (20 cells)
+  by cell: 1:< 2:y 3:o 4:n 5:d 6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
+
+AO. marks ON, scrolled past a LONGER line 2 while the cursor is on the short line 1
+  leftcol 4  virtcol 5  wincol 1  strlen 5
+  row 1 |<                   |  (20 cells)
+  by cell: 1:< 2:  3:  4:  5:  6:  7:  8:  9:  10:  11:  12:  13:  14:  15:  16:  17:  18:  19:  20: 
+  row 2 |<uick brown fox jum>|  (20 cells)
+
+AP. 10zL then 3zH (cursor 3)
+  leftcol 41  virtcol 61  wincol 20  strlen 72
+  row 1 |og and keeps running|  (20 cells)
+  by cell: 1:o 2:g 3:  4:a 5:n 6:d 7:  8:k 9:e 10:e 11:p 12:s 13:  14:r 15:u 16:n 17:n 18:i 19:n 20:g
+
+AQ. a line that ends exactly at the right edge, marks ON, unscrolled: 19 x
+  leftcol 0  virtcol 4  wincol 4  strlen 19
+  row 1 |xxxxxxxxxxxxxxxxxxx |  (20 cells)
+  by cell: 1:x 2:x 3:x 4:x 5:x 6:x 7:x 8:x 9:x 10:x 11:x 12:x 13:x 14:x 15:x 16:x 17:x 18:x 19:x 20: 
+
+AR. a line of exactly 20 characters, marks ON, unscrolled
+  leftcol 0  virtcol 4  wincol 4  strlen 20
+  row 1 |yyyyyyyyyyyyyyyyyyyy|  (20 cells)
+  by cell: 1:y 2:y 3:y 4:y 5:y 6:y 7:y 8:y 9:y 10:y 11:y 12:y 13:y 14:y 15:y 16:y 17:y 18:y 19:y 20:y
+
+AS. g0, g^, gm, g$ on a scrolled view with the margin 2: cursor 30, 5zl, g$
+  leftcol 27  virtcol 45  wincol 18  strlen 72
+  row 1 |ver the lazy dog and|  (20 cells)
+  by cell: 1:v 2:e 3:r 4:  5:t 6:h 7:e 8:  9:l 10:a 11:z 12:y 13:  14:d 15:o 16:g 17:  18:a 19:n 20:d
+
+AT. g^ on a scrolled view whose first column is a blank: cursor 3, 3zl, g^
+  leftcol 3  virtcol 5  wincol 2  strlen 72
+  row 1 | quick brown fox jum|  (20 cells)
+  by cell: 1:  2:q 3:u 4:i 5:c 6:k 7:  8:b 9:r 10:o 11:w 12:n 13:  14:f 15:o 16:x 17:  18:j 19:u 20:m
+
+AU. g$ on a line that ends inside the view: cursor 3, 10zl, g$ (LONG ends at 71)
+  leftcol 60  virtcol 72  wincol 12  strlen 72
+  row 1 |g far beyond        |  (20 cells)
+  by cell: 1:g 2:  3:f 4:a 5:r 6:  7:b 8:e 9:y 10:o 11:n 12:d 13:  14:  15:  16:  17:  18:  19:  20: 
+
+AV. g$ then the cursor's column afterwards: j and k keep it?
+  leftcol 0  virtcol 20  wincol 20  strlen 72
+  row 1 |xxxxxxxxxxxxxxxxxxxx|  (20 cells)
+  by cell: 1:x 2:x 3:x 4:x 5:x 6:x 7:x 8:x 9:x 10:x 11:x 12:x 13:x 14:x 15:x 16:x 17:x 18:x 19:x 20:x
+  row 2 |the quick brown fox |  (20 cells)
+
 PROBE DONE
+exit 0

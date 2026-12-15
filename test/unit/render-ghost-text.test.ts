@@ -162,10 +162,12 @@ describe("#379 member 6 — the ghost text at the right edge", () => {
   });
 
   test("no room beside the cursor: the ghost is not drawn, the cursor stays", () => {
-    // Content width 4: `abcde` is truncated to `abc…`; the block is on the last
-    // cell (a full row), so there is no cell for the ghost.
-    const line = "abcde";
-    expect(render(line, 5, { ghost: "g" }, 4)).toBe(render(line, 5, { ghost: "g" }, 4, false));
+    // Content width 4: `abcd` fills the row and the cursor is on its last
+    // character: the block takes that cell, so there is no cell for the ghost.
+    // (#497: before, the cursor sat past `abc…`; now the window follows a cursor
+    // that is outside it, and the ghost has room there.)
+    const line = "abcd";
+    expect(render(line, 3, { ghost: "g" }, 4)).toBe(render(line, 3, { ghost: "g" }, 4, false));
   });
 });
 
@@ -184,9 +186,15 @@ describe("#379 member 6 — what the ghost row kept", () => {
     expect(showEsc(row)).toBe("abESC[2mESC[3mghESC[0mESC[38;5;16mESC[48;5;231m ESC[0m" + " ".repeat(15));
   });
 
-  test("a cursor past a truncated row: the ghost is not drawn and the row is unchanged", () => {
+  test("a cursor past the end of a long line: the view follows it and the ghost is drawn beside it", () => {
+    // #497: the cursor (cell 30) is more than half a window past a window of 10 cells: the view puts it in
+    // the middle, at column 25. The row shows `z`, the ghost, the block on the padding, and padding. (Before,
+    // the row was cut with dots and the block sat on the last dot: no room for a ghost.)
     const line = "abcdefghijklmnopqrstuvwxyz";
-    expect(render(line, 30, { ghost: "gh" }, 10)).toBe(render(line, 30, { ghost: "gh" }, 10, false));
+    const row = render(line, 30, { ghost: "gh" }, 10);
+    expectWholeRow(row, 10);
+    expect(stripAnsi(row)).toBe("z" + " ".repeat(4) + "gh" + " ".repeat(3));
+    expect(cursorCell(row)).toEqual({ text: " ", at: 7 });
   });
 });
 

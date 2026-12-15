@@ -73,7 +73,7 @@ function expectCells(row: string, plain: string, count: number, kindOf: (cell: n
   expect(plainText(row)).toBe(plainText(plain)); // the same row: a match draws no text
   for (let i = 0; i < count; i++) {
     const kind = kindOf(i);
-    const had = without[i]?.codes ?? [];
+    const had = (without[i]?.codes ?? []).filter((code) => code !== CURSOR_FG && code !== CURSOR_BG); // #497: the reference editor's cursor can sit on the compared row: its block is no part of the reference
     const under = kind === "match" ? MATCH : kind === "cursor" || kind === "current" ? CURRENT : undefined;
     const codes = kind === "cursor" || kind === "cursor-bare" ? [...new Set([...had, ...(under ? [under] : [])]), CURSOR_FG, CURSOR_BG] : under ? [...new Set([...had, under])] : had;
     const got = withMatch[i]?.codes ?? ["NO CELL"];
@@ -392,19 +392,30 @@ describe("SPEC-422 S-5: the ways a row is drawn", () => {
   test("S-5 a scrolled row: the marker has nothing; a match behind it has the background where the row shows it", async () => {
     const p = await pair((ed) => { search(ed, "d", "e", "f", "u", "n"); executeTlisp(ed, "(progn (viewport-left-set 4))"); });
     try {
-      executeTlisp(p.plain, "(viewport-left-set 4)");
+      // #497: a scroll moves the cursor into the window, and comes back to a cursor it would pass (the last
+      // character of the line): the reference editor's cursor goes to a long line, where the scroll holds
+      executeTlisp(p.plain, "(progn (cursor-move 3 9) (viewport-left-set 4))");
+      // the cursor of the found editor goes to a cell of the window that is in no match (column 8: the match
+      // of line 1 is on columns 1 to 5), so that the cells of the match are read as they are
+      executeTlisp(p.found, "(cursor-move 0 8)");
       expect(p.found.getModel().viewportLeft).toBe(4);
       const { with: rows, without: plain } = p.rows(30);
-      // the cut falls inside every match: the cells left of it are not shown, the cells behind the marker are
-      expect(plainText(rows[2]!).trimEnd()).toBe("«efun comment"); // `;; defun comment`: its match on columns 4 to 8; the d is left of the cut
-      expectCells(rows[2]!, plain[2]!, 13, span(1, 4), "line 3 scrolled");
-      expect(plainText(rows[3]!).trimEnd()).toBe("«un two ())"); // `(defun two ()`: its match on columns 2 to 6
-      expectCells(rows[3]!, plain[3]!, 11, span(1, 2), "line 4 scrolled");
-      // line 1: the match the cursor is on; the block one cell right of the marker (#382)
-      expect(plainText(rows[0]!).trimEnd()).toBe("«un one ()");
-      expectCells(rows[0]!, plain[0]!, 10, (c) => (c === 1 ? "cursor" : c === 2 ? "current" : "none"), "line 1 scrolled");
-      expect(plainText(rows[1]!).trimEnd()).toBe('«wo words")'); // no match on that line
-      expectCells(rows[1]!, plain[1]!, 11, all("none"), "line 2 scrolled");
+      // #497: the scrolled row begins with its text (before: a `«` took the first cell), and `viewport-left-set`
+      // has moved the cursor into the window: from column 0 to column 4, the first shown character.
+      const cursorOf = (ed: Editor): number[] => (executeTlisp(ed, "(cursor-position)") as { value: { value: unknown }[] }).value.map((v) => Number(v.value));
+      expect([cursorOf(p.found), cursorOf(p.plain), p.plain.getModel().viewportLeft]).toEqual([[0, 8], [3, 9], 4]);
+      // the cut falls inside every match: the cells left of it are not shown, the cells right of it are
+      expect(plainText(rows[2]!).trimEnd()).toBe("efun comment"); // `;; defun comment`: its match on columns 4 to 8; the d is left of the cut
+      expectCells(rows[2]!, plain[2]!, 12, span(0, 3), "line 3 scrolled");
+      expect(plainText(rows[3]!).trimEnd()).toBe("un two ())"); // `(defun two ()`: its match on columns 2 to 6
+      expectCells(rows[3]!, plain[3]!, 10, span(0, 1), "line 4 scrolled");
+      // line 1: the cursor is on column 8, the fourth cell of the row, in no match; a match is the current one
+      // only when the cursor is on its first character (#497: the cursor cannot be left of the window any more,
+      // so the current match is never cut by the left edge; here the match is an ordinary one)
+      expect(plainText(rows[0]!).trimEnd()).toBe("un one ()");
+      expectCells(rows[0]!, plain[0]!, 9, (c) => (c === 4 ? "cursor" : c <= 1 ? "match" : "none"), "line 1 scrolled");
+      expect(plainText(rows[1]!).trimEnd()).toBe('wo words")'); // no match on that line
+      expectCells(rows[1]!, plain[1]!, 10, all("none"), "line 2 scrolled");
     } finally { p.done(); }
   });
 

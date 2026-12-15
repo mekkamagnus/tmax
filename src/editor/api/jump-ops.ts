@@ -35,6 +35,9 @@ import {
  * @returns Column index of first non-blank character
  */
 import { findFirstNonBlankColumn } from "./text-utils.ts";
+import type { EditorConfig } from "../../core/contracts/editor.ts";
+import { columnAtCell, cursorCellsOf, scrolledTo as scrollToLeft, sidescrollOf, sidescrolloffOf, textWidthOf } from "../../frontend/render/horizontal-scroll.ts";
+import { stringWidth } from "../../frontend/render/width.ts";
 
 /**
  * Get terminal height for page size calculation
@@ -63,6 +66,9 @@ export function createJumpOps(
   getTerminalHeightFn?: () => number,
   setViewportLeft?: (left: number) => void,
   getTerminalWidthFn?: () => number,
+  // #497: the minor modes in force (the gutter), and the writer of the editor config (the two settings).
+  getMinorModes?: () => readonly string[],
+  setConfig?: (config: EditorConfig) => void,
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: cursor/buffer/viewport reads flow through the State monad
   // against EditorModel; writes + terminal-size accessors stay on callbacks.
@@ -645,6 +651,26 @@ export function createJumpOps(
     return Either.right(createNumber(terminalHeight()));
   });
 
+  // ── #497: the side-to-side scroll (the facts; the keys are T-Lisp: motions.tlisp) ──
+  const config = (): EditorConfig => runModel(access, readModelField("config"));
+  const cursorLineText = (): string => {
+    const line = getCurrentBuffer()?.getLine(getCursorLine());
+    return line && Either.isRight(line) ? line.right : "";
+  };
+  /** The columns the text of the buffer has: the terminal's width less the gutter. */
+  const textWidth = (): number => {
+    const count = getCurrentBuffer()?.getLineCount();
+    return textWidthOf(getTerminalWidthFn?.() ?? 80, count && Either.isRight(count) ? count.right : 0, getMinorModes?.() ?? [], config());
+  };
+  const number = (value: number): Either<AppError, TLispValue> => Either.right(createNumber(value));
+  const numberArg = (args: TLispValue[], name: string): number | Either<AppError, TLispValue> => {
+    const count = validateArgsCount(args, 1, name);
+    if (Either.isLeft(count)) return Either.left(count.left);
+    const type = validateArgType(args[0]!, "number", 0, name);
+    if (Either.isLeft(type)) return Either.left(type.left);
+    return args[0]!.value as number;
+  };
+
   api.set("viewport-left-get", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const argsValidation = validateArgsCount(args, 0, "viewport-left-get");
     if (Either.isLeft(argsValidation)) {
@@ -665,10 +691,52 @@ export function createJumpOps(
       return Either.left(leftValidation.left);
     }
 
-    const left = Math.max(0, leftArg.value as number);
-    setViewportLeft?.(left);
-    return Either.right(createNumber(left));
+    // #497: Neovim's set_leftcol: the column is set, and the cursor is moved into the text the
+    // window shows (a wide character cut by an edge is left, and when the scroll passes the last
+    // character of the line the column comes back to it).
+    const asked = Math.max(0, leftArg.value as number);
+    if (!setViewportLeft) return Either.right(createNumber(asked));
+    const line = cursorLineText();
+    const column = getCursorColumn();
+    const shown = scrollToLeft(line, column, getViewportLeft(), asked, textWidth(), config());
+    setViewportLeft(shown.left);
+    if (shown.column !== column) setCursorColumn(shown.column);
+    return Either.right(createNumber(shown.left));
   });
+
+  api.set("window-text-width", (args) => {
+    const count = validateArgsCount(args, 0, "window-text-width");
+    if (Either.isLeft(count)) return Either.left(count.left);
+    return number(textWidth());
+  });
+  api.set("cursor-display-columns", (args) => {
+    const count = validateArgsCount(args, 0, "cursor-display-columns");
+    if (Either.isLeft(count)) return Either.left(count.left);
+    const cells = cursorCellsOf(cursorLineText(), getCursorColumn());
+    return Either.right(createList([createNumber(cells.start), createNumber(cells.end)]));
+  });
+  api.set("column-at-display-column", (args) => {
+    const cell = numberArg(args, "column-at-display-column");
+    if (typeof cell !== "number") return cell;
+    return number(columnAtCell(cursorLineText(), cell));
+  });
+  api.set("line-display-width", (args) => {
+    const count = validateArgsCount(args, 0, "line-display-width");
+    if (Either.isLeft(count)) return Either.left(count.left);
+    return number(stringWidth(cursorLineText()));
+  });
+  /** A setting of the scroll written into the editor config: the rest of the config stays. */
+  const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff", primitive: string): Either<AppError, TLispValue> => {
+    const value = numberArg(args, primitive);
+    if (typeof value !== "number") return value;
+    if (!Number.isFinite(value) || value < 0) return Either.left(createValidationError("RangeError", `${name} must be a number of 0 or more`, name, value));
+    setConfig?.({ ...config(), [name]: Math.floor(value) });
+    return number(Math.floor(value));
+  };
+  api.set("sidescroll-set", (args) => setSetting(args, "sidescroll", "sidescroll-set"));
+  api.set("sidescrolloff-set", (args) => setSetting(args, "sidescrolloff", "sidescrolloff-set"));
+  api.set("sidescroll-get", () => number(sidescrollOf(config())));
+  api.set("sidescrolloff-get", () => number(sidescrolloffOf(config())));
 
   api.set("terminal-width-get", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const argsValidation = validateArgsCount(args, 0, "terminal-width-get");

@@ -38,6 +38,8 @@
   (require-module editor/modes/visual-line)
   ;; SPEC-119: [[wiki-link]] display transform toggle (default ON).
   (require-module editor/modes/wiki-link-display)
+  ;; #497: the marks at the edges of a row when lines do not wrap (default OFF).
+  (require-module editor/modes/edge-marks)
   ;; SPEC-120: instant fuzzy [[ note finder (default ON).
   (require-module editor/modes/wiki-link-complete)
   (require-module editor/modes/show-paren)

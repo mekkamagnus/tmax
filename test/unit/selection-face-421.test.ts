@@ -107,7 +107,7 @@ function expectCells(row: string, plain: string, count: number, kindOf: (cell: n
   expect(plainText(row)).toBe(plainText(plain)); // the same row: the selection draws no text
   for (let i = 0; i < count; i++) {
     const kind = kindOf(i);
-    const had = without[i]?.codes ?? [];
+    const had = (without[i]?.codes ?? []).filter((code) => code !== CURSOR_FG && code !== CURSOR_BG); // #497: the reference editor's cursor can sit on the compared row: its block is no part of the reference
     const over = kind === "selection" || kind === "cursor" ? [...new Set([...had, SEL])] : had;
     const isCursor = kind === "cursor" || kind === "cursor-bare";
     const codes = isCursor ? [...over, CURSOR_FG, CURSOR_BG] : over;
@@ -441,17 +441,16 @@ describe("SPEC-421 V-6: the ways a row is drawn", () => {
     } finally { p.done(); }
   });
 
-  test("V-6 a cut row: the background covers what the row shows, the three dots included, and no cell of the padding", async () => {
-    const width = 10; // `;; thre...` on the third line
+  test("V-6 a cut row: the background covers the ten cells the row shows, and no cell of the padding", async () => {
+    const width = 10; // `;; three c` on the third line (#497: the row is cut without dots)
     const selected = await open(0, 0);
     const plain = await open(PLAIN_CURSOR_LINE, 0);
     try {
       await press(selected.editor, "V", "j", "j"); // the cursor on line 3, its first cell
       const rows = rowsOf(stateOf(selected.editor), width);
       const plainRows = rowsOf(stateOf(plain.editor), width);
-      expect(plainText(rows[2]!).trimEnd()).toBe(";; thre...");
-      expectCells(rows[2]!, plainRows[2]!, 7, range(0, 6, 0), "the shown cells");
-      expectCells(rows[2]!, plainRows[2]!, width, (c) => (c === 0 ? "cursor" : "selection"), "the shown cells and the three dots");
+      expect(plainText(rows[2]!).trimEnd()).toBe(";; three c");
+      expectCells(rows[2]!, plainRows[2]!, width, (c) => (c === 0 ? "cursor" : "selection"), "the shown cells");
       expect(cells(rows[2]!).slice(width).some((c) => c.codes.includes(SEL))).toBe(false); // the padding
     } finally { selected.dispose(); plain.dispose(); }
   });
@@ -462,21 +461,25 @@ describe("SPEC-421 V-6: the ways a row is drawn", () => {
     try {
       await press(selected.editor, "V", "j"); // the cursor on line 2: lines 1 and 3 are read
       executeTlisp(selected.editor, "(progn (viewport-left-set 4))");
-      executeTlisp(plain.editor, "(viewport-left-set 4)");
+      // #497: a scroll moves the cursor into the window, and comes back to a cursor it would pass (the last
+      // character of the line): the reference editor's cursor goes to a long line, where the scroll holds
+      executeTlisp(plain.editor, "(progn (cursor-move 2 9) (viewport-left-set 4))");
       expect(selected.editor.getModel().viewportLeft).toBe(4);
       const rows = rowsOf(stateOf(selected.editor), 30);
       const plainRows = rowsOf(stateOf(plain.editor), 30);
-      expect(plainText(rows[0]!).trimEnd()).toBe("«un one ()");
-      // line 1 (no cursor on it), and line 2, the line of the cursor: the block sits on the first shown cell,
-      // one cell right of the marker (#382); the cut falls inside the string (`  "t` is left of it)
-      expect(plainText(rows[1]!).trimEnd()).toBe("«wo words\")");
-      for (const [i, what, kinds] of [[0, "line 1 scrolled", range(1, 9)], [1, "line 2 scrolled", range(1, 10, 1)]] as const) {
+      // #497: the scrolled row begins with its text (before: a `«` took the first cell), and `viewport-left-set`
+      // has moved the cursor into the window, to the first shown character
+      expect(plainText(rows[0]!).trimEnd()).toBe("un one ()");
+      // line 1 (no cursor on it), and line 2, the line of the cursor: the block sits on the first shown cell
+      // (#382); the cut falls inside the string (`  "t` is left of it)
+      expect(plainText(rows[1]!).trimEnd()).toBe("wo words\")");
+      for (const [i, what, kinds] of [[0, "line 1 scrolled", range(0, 8)], [1, "line 2 scrolled", range(0, 9, 0)]] as const) {
         expectCells(rows[i]!, plainRows[i]!, 13, kinds, what);
       }
       // the line below the selection (line 3), scrolled too: nothing
-      expect(plainText(rows[2]!).trimEnd()).toBe("«hree comment");
+      expect(plainText(rows[2]!).trimEnd()).toBe("hree comment");
       expectCells(rows[2]!, plainRows[2]!, 13, all("none"), "line 3 scrolled");
-      // line 4 (`x`) is shorter than the scroll: the marker and padding, nothing else
+      // line 4 (`x`) is shorter than the scroll: padding, nothing else
       expectCells(rows[3]!, plainRows[3]!, 13, all("none"), "line 4 scrolled");
     } finally { selected.dispose(); plain.dispose(); }
   });

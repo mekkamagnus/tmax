@@ -320,18 +320,21 @@ describe("#379 member 4 — the block cursor on a wide character covers both of 
 });
 
 describe("#379 member 4 — when no position is found, the block goes on the last unit of the row", () => {
-  test("a cursor past a truncated row: the first byte of the row is not painted over; the block is the last cell", () => {
+  test("a cursor past the end of a line: the view follows it and the block is on the padding after the text", () => {
     // CHANGED ON PURPOSE (step 4 of the order): the block used to be APPENDED
     // after the row, which made the row one cell too long and the terminal
-    // wrapped it. The row is full, so the block goes on its last unit; the row
-    // keeps the content width.
+    // wrapped it. The block is never appended: the row keeps the content width.
+    // #497: a cursor the window does not show makes the view follow it (Neovim's curs_columns: in the middle
+    // of the window when it is more than half the window away). The cursor at cell 26 of a window of 10 cells
+    // puts the first visible column at 21: the row shows the last five letters, and the block is on the padding.
     const line = "abcdefghijklmnopqrstuvwxyz";
-    const without = stripAnsi(renderBufferLines(state(line, 1), 10, 3)[0]!);
+    const fits = stripAnsi(renderBufferLines(state(line, 1), 10, 3)[0]!);
     const r = row(line, 26, {}, 10);
     const cell = cursorCell(r);
-    expect(stripAnsi(r)).toBe(without); // before: the block replaced the first character
-    expect(cell?.text).toBe("."); // the last cell of the truncated row
-    expect(cell?.at).toBe(cells(without) - 1);
+    expect(fits.slice(0, 10)).toBe("abcdefghij"); // a cursor inside the window: the row is the first ten letters
+    expect(stripAnsi(r)).toBe("vwxyz     ");
+    expect(cells(stripAnsi(r))).toBe(10);
+    expect(cell).toEqual({ text: " ", at: 5 });
   });
 
   test("a cursor past the end of a row that has room: the block is on the padding after the text", () => {
@@ -495,9 +498,10 @@ describe("#379 — a highlight that begins or ends inside a character unit (grad
   });
 
   test("at the right edge: the row is cut after the whole unit", () => {
-    // Width 6: `ab`, the unit, three dots. The cursor on the unit.
+    // Width 6: `ab`, the unit, then `cde` (#497: a row that goes on past the window is cut without dots).
+    // The cursor on the unit.
     const r = rowSpans("abécdef", 2, [[2, 3]], {}, 6);
-    expect(stripAnsi(r)).toBe("abé...");
+    expect(stripAnsi(r)).toBe("abécde");
     expect(cursorCell(r)).toEqual({ text: "é", at: 2 });
     expect(cells(stripAnsi(r))).toBe(6);
   });
@@ -560,52 +564,60 @@ describe("#379 — the hardware cursor is where the block is (grading round 5, f
     for (const column of [1, 7, 15 - 1]) expectTogether(state(line, column, { lineNumbers: true }), `column ${column}`, 4 + 1, FLAG);
   });
 
-  test("a long line of joined characters is cut with dots, as any long line; block and hardware cursor are on the last dot", () => {
+  test("a long line of joined characters, the cursor past its end: the view follows the cursor; block and hardware cursor are together", () => {
+    // #497: the row is cut without dots, and a cursor the window does not show makes the view follow it. The
+    // cursor is at cell 24. Without a gutter (20 cells) the view scrolls by the five missing cells: the first
+    // visible column, 5, falls inside the third family, which is not drawn: a `<` stands on the cell it leaves
+    // and nine families follow. With a gutter (16 cells) nine missing cells are more than half the window: the
+    // cursor is put in the middle, at column 16, and the row shows the last four families.
     const line = FAMILY.repeat(12); // 24 cells, 96 code units
     for (const lineNumbers of [false, true]) {
-      const cw = 20 - g(lineNumbers);
       const s = state(line, line.length, { lineNumbers });
-      // Eight families fit before the dots (six with line numbers); the ninth
-      // needs two cells and one is left: a blank follows the dots.
-      expect(stripAnsi(renderBufferLines(s, 20, 3)[0]!)).toBe(`${lineNumbers ? " 1 │" : ""}${FAMILY.repeat((cw - 4) / 2)}... `);
-      expectTogether(s, `ln=${+lineNumbers}`, g(lineNumbers) + cw - 1, " ");
+      expect(stripAnsi(renderBufferLines(s, 20, 3)[0]!)).toBe(lineNumbers ? ` 1 │${FAMILY.repeat(4)}${" ".repeat(8)}` : `<${FAMILY.repeat(9)} `);
+      // past the end of the row's text the block is on the padding: cell 19 of the row without a gutter, cell 12 with one
+      expectTogether(s, `ln=${+lineNumbers}`, lineNumbers ? g(lineNumbers) + 8 : 19, " ");
     }
   });
 
-  test("the cursor inside a joined character that lies beyond the cut: the last cell", () => {
+  test("the cursor inside a joined character that lies outside the window: the view scrolls to it; block and hardware cursor are on the whole unit", () => {
+    // #497: the view follows the cursor by the missing cells (two without a gutter, six with one); the block is
+    // the whole family the cursor is inside of (its cells are 20 and 21), and the hardware cursor is on its
+    // first cell: cell 18 of the row, with and without a gutter.
     const line = FAMILY.repeat(12);
     const column = 10 * FAMILY.length + 3; // inside the eleventh family
     for (const lineNumbers of [false, true]) {
-      expectTogether(state(line, column, { lineNumbers }), `ln=${+lineNumbers}`, g(lineNumbers) + (20 - g(lineNumbers)) - 1, " ");
+      expectTogether(state(line, column, { lineNumbers }), `ln=${+lineNumbers}`, 18, FAMILY);
     }
   });
 
-  test("kept: a plain long line is cut with dots; block and hardware cursor on the last dot", () => {
+  test("a plain long line, the cursor past its end: the view puts the cursor in the middle of the window; block and hardware cursor are on the padding", () => {
+    // #497: the cursor is at cell 40, more than half a window past it: the first visible column is 40 less half
+    // the text width (30 without a gutter, 32 with one), and the block is on the padding after the text.
     const line = "x".repeat(40);
     for (const lineNumbers of [false, true]) {
       const cw = 20 - g(lineNumbers);
       const s = state(line, line.length, { lineNumbers });
-      expect(stripAnsi(renderBufferLines(s, 20, 3)[0]!)).toBe(`${lineNumbers ? " 1 │" : ""}${"x".repeat(cw - 3)}...`);
-      expectTogether(s, `ln=${+lineNumbers}`, g(lineNumbers) + cw - 1, ".");
+      expect(stripAnsi(renderBufferLines(s, 20, 3)[0]!)).toBe(`${lineNumbers ? " 1 │" : ""}${"x".repeat(cw / 2)}${" ".repeat(cw / 2)}`);
+      expectTogether(s, `ln=${+lineNumbers}`, g(lineNumbers) + cw / 2, " ");
     }
   });
 
-  test("kept: a row the editor has scrolled", () => {
+  test("a row the editor has scrolled, the cursor inside it", () => {
     for (const lineNumbers of [false, true]) {
       const s = state("x".repeat(40), 25, { lineNumbers });
       (s as { viewportLeft?: number }).viewportLeft = 10;
       const rows = renderBufferLines(s, 20, 3);
-      // The row starts with `«`, which takes one cell. The cursor's character
-      // (column 25, scrolled by 10) is the 16th cell of the content. Without a
-      // gutter the row (20 cells) shows it: the block is there. With a gutter
-      // the row has 16 cells and shows 14 characters and then `»`: the
-      // character lies beyond the right edge, so the block goes on the row's
-      // last unit, the `»` (rule 3). In both the hardware cursor is on the
-      // block's cell. (#382 fixed the cell the block is painted at in a
-      // scrolled row; before, it was one cell left of the cursor's character.)
-      expect(stripAnsi(rows[0]!).includes("«")).toBe(true);
+      // The row shows the line from its tenth character on, with no mark at its
+      // edges (#497: the edge marks are off by default; before, `«` took the
+      // first cell and `»` the last). The cursor's character (column 25) is
+      // the 16th cell of the text: the block is there, with and without a
+      // gutter (the cursor is inside the window, so the view does not move).
+      // In both the hardware cursor is on the block's cell. (#382 fixed the
+      // cell the block is painted at in a scrolled row.)
+      expect(stripAnsi(rows[0]!).startsWith(`${lineNumbers ? " 1 │" : ""}${"x".repeat(10)}`)).toBe(true);
+      expect(stripAnsi(rows[0]!).includes("«")).toBe(false);
       const at = cursorCell(rows[0]!)!.at;
-      expect(at).toBe(lineNumbers ? g(lineNumbers) + 15 : 16);
+      expect(at).toBe(g(lineNumbers) + 15);
       expect(getCursorScreenOffset(s, 3, 20).col).toBe(at);
     }
   });
