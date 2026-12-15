@@ -79,6 +79,10 @@
  *   gives what it says in a fresh editor (a count error is no evidence that an optional word is accepted);
  *   for a name with a second form that call begins with a string literal.  What a function DOES with the
  *   arguments the probes hand it, the grader reads in the code.
+ *   A name whose value is not the same from one editor to the next AND whose line has words (piece 5: `shell`, whose answer is the
+ *   name of a terminal) has no text to compare for its call alone: its one form and its boundaries are looked for INSIDE the checked lines,
+ *   which hold the call and give a fixed answer (`(shell-kill (shell))`), and each of those lines runs whole, alone, and gives what it
+ *   says.  For such a name the row makes no call apart and none with one argument more.
  *   The keywords are not read from the text here: the row of the examples reads the keyword pairs that REACHED
  *   the function in calls of the checked lines, and compares them with the line, form by form (`SECOND_FORM`).
  *   A line
@@ -182,6 +186,11 @@
  * - The names that exist: each entry is the entry of a name that the editor API has, the standalone names, the table of the
  *   special forms has, or an editor binds (asked of the editor as its `fboundp` asks, for a function or a macro, with the testing
  *   daemon loads it).  `NAMES_NOTHING_DEFINES` are the entries older than this issue whose name nothing defines; they alone may stand.
+ * - A private HOME (`inAPrivateHome`, the decision of the user of 2026-12-15 on point 14 of Open, as piece 4 wrote it): the
+ *   examples of `cache-save` and `cache-load` of piece 5 write `~/.config/tmax/backlink-cache.json`; the row gives each editor
+ *   it makes for one of them a private HOME, an empty folder, and puts the HOME back after.  A fence: the row refuses to run an
+ *   entry whose FORMS name a file under the HOME when the piece does not declare the name.  The fence does not see a name that
+   writes there without naming a file: the list of the piece declares it.
  * - The two booleans: the reader has no word `#t` or `#f` and the printer writes `t` and `nil`.  No example writes them; `=`, `<`
  *   and `>` give what their examples say, and each gives `t` in one and `nil` in another; the chapter Data Types names `t` and
  *   `nil` and writes neither `#t` nor `#f`.
@@ -361,6 +370,18 @@ function readNode(text: string): Node {
   return read();
 }
 const printNode = (node: Node | undefined): string => (isList(node) ? (node[0] === "quote" ? `'${printNode(node[1])}` : `(${node.map(printNode).join(" ")})`) : node ?? "");
+/** Inside FORM, the first call of NAME and the `let` whose call it is (null when FORM holds no such call): the text of each, read again as written. */
+function innermost(form: string, name: string): { call: string | null; let: string | null } {
+  const found: { call: string | null; let: string | null } = { call: null, let: null };
+  const walk = (node: Node, holder: Node | null): void => {
+    if (found.call !== null || !isList(node)) return;
+    if (node[0] === name) { found.call = printNode(node); found.let = holder ? printNode(holder) : null; return; }
+    const own = node[0] === "let" && isList(node[2]) && node[2]![0] === name ? node : null;
+    for (const child of node) { walk(child, own ?? holder); if (found.call !== null) return; }
+  };
+  walk(readNode(form), null);
+  return found;
+}
 const escaped = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isSymbol = (node: Node | undefined): node is string => typeof node === "string" && /^[a-z][a-zA-Z0-9!?*<>=+\/-]*$/.test(node);
 
@@ -674,6 +695,8 @@ interface Piece {
   withAServer: string[];
   /** The names whose examples start the timer of the editor: the row stops it when the entry is done. */
   withTheTimer: string[];
+  /** The names whose examples write under the HOME: the row gives each editor it makes for the name a private HOME, an empty folder, and puts the HOME back after. */
+  inAPrivateHome: string[];
   /** The names whose entry documents a second form of call by keywords, apart from the words of its line: the name, then the keywords of that form. */
   secondForm: Record<string, string[]>;
   /** The names that start work the editor goes on with, known by the number a successful start returns. */
@@ -698,6 +721,7 @@ const PIECE_2_PIECE: Piece = {
   withABuffer: ["find-heading-ranges", "fold-toggle", "fold-open", "fold-close", "fold-close-all", "fold-open-all", "fold-by-level", "fold-is-collapsed", "fold-get-ranges"],
   withAServer: ["http-request", "http-cancel"],
   withTheTimer: ["editor-transient-timer-start"],
+  inAPrivateHome: [],
   secondForm: { "log-program-run": ["category", "level", "text", "exit", "duration", "tail", "pid", "frame"] },
   starts: ["make-process", "http-request"],
   controls: ["signal", "process-close-stdin", "http-cancel"],
@@ -730,6 +754,7 @@ const PIECE_3_PIECE: Piece = {
   withABuffer: ["buffer-get-line", "buffer-fixed-lines", "buffer-append", "buffer-append-to", "buffer-set-fixed-lines", "undo-begin", "undo-commit", "undo-visit-end", "undo-history-forget"],
   withAServer: [],
   withTheTimer: [],
+  inAPrivateHome: [],
   secondForm: {},
   starts: [],
   controls: [],
@@ -743,9 +768,9 @@ const PIECE_5 = [
   "flash-region", "comint-buffer-p", "comint-list", "comint-process-status", "comint-history-prev", "comint-history-next", "comint-send",
   "comint-signal", "comint-kill", "comint-run", "shell", "shell-list", "shell-alive-p", "shell-get-lines", "shell-send", "shell-resize",
   "shell-kill", "module-reload", "buffer-faces", "buffer-set-face", "buffer-face-clear", "face-style", "face-set-style", "buffer-languages",
-  "buffer-set-languages", "ts-open-external", "editor-eval-tlisp", "buffer-sexp-before-point", "buffer-top-level-form-at-point",
-  "tlisp-form-complete-p", "cache-get", "cache-set", "cache-save", "cache-load", "exec-lookup", "rg-event->hit", "project-detect-root",
-  "project-files-walk", "project-search", "last-command", "read-string", "markdown-vault-notes",
+  "buffer-set-languages", "editor-eval-tlisp", "buffer-sexp-before-point", "buffer-top-level-form-at-point", "tlisp-form-complete-p", "cache-get",
+  "cache-set", "cache-save", "cache-load", "exec-lookup", "rg-event->hit", "project-detect-root", "project-files-walk", "project-search",
+  "last-command", "read-string", "markdown-vault-notes", "ts-open-external"
 ];
 /** The sha256 of the sorted names of piece 5 joined by a newline (`GRADE/469/population-5.ts`: names of the editor API without an entry on main 9a2ec15e, less the 50 of piece 4). */
 const PIECE_5_ON_MAIN = "1e266bf20b824be76a9ce3025cb17b05022ae14de59f3c0d25e567d1a27ffb9e";
@@ -760,11 +785,13 @@ const PIECE_5_PIECE: Piece = {
     where: "the editor supplies each function and the standalone does not, and each entry is inside the Editor API",
     info: "the built reference mentions each function of piece 5 a single time",
   },
-  notAFixedValue: [],
-  inAnEmptyFolder: [],
-  withABuffer: [],
+  notAFixedValue: ["shell"],
+  inAnEmptyFolder: ["module-reload", "project-detect-root", "project-files-walk", "project-search", "markdown-vault-notes"],
+  withABuffer: ["buffer-sexp-before-point", "buffer-top-level-form-at-point", "scan-visible-column", "ts-capitalize-word", "ts-downcase-word", "ts-upcase-word", "ts-transpose-chars",
+    "buffer-faces", "buffer-set-face", "buffer-face-clear", "buffer-languages", "buffer-set-languages"],
   withAServer: [],
   withTheTimer: [],
+  inAPrivateHome: ["cache-save", "cache-load"],
   secondForm: {},
   starts: [],
   controls: [],
@@ -823,6 +850,18 @@ const REQUEST_MARKER = /^;; a request of the source "([^"]*)" waits, scope "([^"
 const TOKEN_MARKER = /^;; a token of the source "([^"]*)", scope "([^"]*)", is bound to ([a-z][a-zA-Z0-9-]*):$/;
 /** The comment of the examples that says they are typed in an empty folder. */
 const EMPTY_FOLDER_MARKER = ";; in an empty folder:";
+/** The names of every piece whose examples write under the HOME: each editor the rows make for one of them has a private HOME. */
+const PRIVATE_HOME = new Set([...PIECE_2_PIECE.inAPrivateHome, ...PIECE_3_PIECE.inAPrivateHome, ...PIECE_5_PIECE.inAPrivateHome]);
+/** A form of the examples that names a file under the HOME, by a tilde or by the folder of the configuration of tmax.  A name that writes there WITHOUT naming a file (`cache-save`, `cache-load`) is not seen by this: the list of its piece declares it. */
+const UNDER_THE_HOME = /("~\/|\/\.config\/tmax\/)/;
+/** A private HOME for the editors the rows make for NAME, when its examples write under the HOME: an empty folder stands for the HOME of the user until `restore` is called.  Null when NAME is not one of them. */
+function privateHome(name: string): { restore(): void } | null {
+  if (!PRIVATE_HOME.has(name)) return null;
+  const folder = mkdtempSync(join(tmpdir(), "tlisp-reference-469-home-"));
+  const home = process.env.HOME;
+  process.env.HOME = folder;
+  return { restore: () => { process.env.HOME = home; rmSync(folder, { recursive: true, force: true }); } };
+}
 /** A name as the line of an entry writes it. */
 const NAME = /^[a-z][a-zA-Z0-9-]*$/;
 /** One value: the literal 1. */
@@ -946,6 +985,8 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
   // the service of the confirmations is one for the process: each probe of one of its names starts from its start
   const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
   if (ofTheService) resetTheService();
+  // an editor made for a name whose examples write under the HOME has a private HOME
+  const privateHOME = privateHome(name);
   try {
     const editor = await freshEditorWith(content);
     try {
@@ -956,6 +997,7 @@ async function inAFreshEditor<T>(name: string, content: string, empty: boolean, 
       if (ofTheService) resetTheService();
     }
   } finally {
+    privateHOME?.restore();
     if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
   }
 }
@@ -1260,7 +1302,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
     expect(piece.names.filter((name) => PIECE_1.includes(name)), "a name of the piece that is in piece 1").toEqual([]);
     // the identity of the piece, not only its size: another name of the editor API in the place of one of its names fails
     expect({ names: piece.names.length, digest: createHash("sha256").update([...piece.names].sort().join("\n")).digest("hex") }, "the names of the piece against those of main " + piece.main).toEqual({ names: piece.names.length, digest: piece.onMain });
-    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.starts, ...piece.controls, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
+    expect([...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.withTheTimer, ...piece.inAPrivateHome, ...piece.starts, ...piece.controls, ...Object.keys(piece.secondForm)].filter((name) => !piece.names.includes(name)), "a list of the piece that names a name outside it").toEqual([]);
     expect(piece.starts.filter((name) => piece.controls.includes(name)), "a name that starts work and controls it").toEqual([]);
     expect(piece.withTheTimer.filter((name) => [...piece.notAFixedValue, ...piece.inAnEmptyFolder, ...piece.withABuffer, ...piece.withAServer, ...piece.starts, ...piece.controls].includes(name)), "a name of the timer and of a setup or a wait").toEqual([]);
     const wrong = piece.names.filter((name) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== "Function");
@@ -1296,13 +1338,37 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
         else if (!more.isLeft && !piece.notAFixedValue.includes(name) && (plain.isLeft || more.text !== plain.text)) failures.push(`${name}: with one argument more it gives ${JSON.stringify(more.text)}, neither an error nor what the bare call gives`);
         continue;
       }
-      const witness = witness2(entry, line, checked);
+      // a name whose value is not the same from one editor to the next and whose line has words (its call alone has no text to compare): its one form
+      // and its boundaries are looked for INSIDE the checked lines, which hold the call and give a fixed answer
+      const unfixed = piece.notAFixedValue.includes(name);
+      const inner = unfixed ? checked.map((parsed) => innermost(parsed.form, name)) : [];
+      const viewed = unfixed ? checked.map((parsed, at) => ({ ...parsed, form: inner[at]!.let ?? inner[at]!.call ?? parsed.form })) : checked;
+      const calls = unfixed ? checked.map((parsed, at) => ({ ...parsed, form: inner[at]!.call ?? parsed.form })) : checked;
+      const witness = witness2(entry, line, viewed);
       if (!witness) {
         const spelled = `(let ((${[...words, ...line.keys].map((word) => `(${word} ...)`).join(" ")})) (${name} ${words.join(" ")}${line.keys.length ? " ..." : ""}${line.rest ? ` ${line.rest}` : ""}))`;
         failures.push(`${name}: no checked line is the one form of its line (${spelled})`);
         continue;
       }
       // a keyword stands in the call before the word it names: two entries of the values for that word
+      if (unfixed) {
+        // the whole checked line runs alone, in a fresh editor, and gives what it says.  The row makes no call of the name apart and none with one
+        // argument more for such a name: it has no text to compare there, and what the call starts is not ended by the row.
+        const run = async (at: number, what: string): Promise<void> => {
+          const whole = checked[at]!;
+          const alone = await literally(name, whole.form, content, empty);
+          if (!alone.invoked) failures.push(`${name}: ${what}, the line ${whole.form}, does not reach the function in a fresh editor`);
+          else if (alone.isLeft !== whole.error || alone.text !== whole.text) failures.push(`${name}: ${what}, the line ${whole.form}, gives ${JSON.stringify(alone.text)} in a fresh editor and the entry says ${JSON.stringify(whole.text)}`);
+        };
+        await run(viewed.indexOf(witness.parsed), "the one form of its line");
+        for (let p = 0; p <= line.optional.length; p++) {
+          const count = line.required.length + p;
+          const at = calls.findIndex((parsed) => { const given = positionalOf(parsed.form, name); return !parsed.error && given !== null && given.count === count && !given.keys; });
+          if (at < 0) { failures.push(`${name}: no successful checked line holds a call with its ${line.required.length} required words and ${p} of its ${line.optional.length} optional words`); continue; }
+          await run(at, `a call with ${p} of its ${line.optional.length} optional words`);
+        }
+        continue;
+      }
       const spans = witness.slots.map((slot) => (slot.keyword ? 2 : 1));
       const offsets: number[] = [];
       let total = 0;
@@ -1367,6 +1433,9 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
       const texts = entry.exampleLines.map((raw) => texinfo(raw).trim());
       if (piece.inAnEmptyFolder.includes(name) && !texts.includes(EMPTY_FOLDER_MARKER)) failures.push(`${name}: no comment of its examples is "${EMPTY_FOLDER_MARKER}"`);
       if (piece.withABuffer.includes(name) && texts.find((text) => text.startsWith(";;")) !== BUFFER_MARKER) failures.push(`${name}: the first comment of its examples is not "${BUFFER_MARKER}"`);
+      // an example that names a file under the HOME never writes under the HOME of whoever runs the test
+      const underTheHome = entry.exampleLines.some((raw) => { const parsed = parseExampleLine(raw); return parsed !== null && !("malformed" in parsed) && UNDER_THE_HOME.test(parsed.form); });
+      if (underTheHome && !piece.inAPrivateHome.includes(name)) { failures.push(`${name}: a form of its examples names a file under the HOME, and the row gives its editor no private HOME`); continue; }
       const occurrences = entry.block.split(PORT_TEXT).length - 1;
       if (piece.withAServer.includes(name)) {
         // the port of the example is a placeholder, and it is counted in the address a request is given: a string in the place of the address, or the value bound to its name there.  A comment, the prose or another argument counts for nothing.
@@ -1398,6 +1467,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
       const folder = piece.inAnEmptyFolder.includes(name) ? mkdtempSync(join(tmpdir(), "tlisp-reference-469-")) : null;
       let server: ReturnType<typeof Bun.serve> | null = null;
       let editor: { interpreter: Interpreter; dispose(): Promise<void> } | null = null;
+      let privateHOME: { restore(): void } | null = null;
       // the service of the confirmations is one for the process: the entry starts from its start, and what it leaves goes after it
       const ofTheService = OF_THE_CONFIRMATION_SERVICE.includes(name);
       try {
@@ -1407,6 +1477,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
         if (ofTheService) resetTheService();
         const content = piece.withABuffer.includes(name) ? bufferOf(entry) ?? "" : "one\n";
         if (piece.withABuffer.includes(name) && content === "") failures.push(`${name}: the first comment of its examples does not name the lines of the buffer ("${BUFFER_MARKER}")`);
+        privateHOME = privateHome(name);
         editor = await freshEditorWith(content);
         const interpreter = editor.interpreter;
         // the line of the examples that runs, for all that is recorded under it
@@ -1608,6 +1679,7 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
           await editor.dispose();
           if (ofTheService) resetTheService();
         }
+        privateHOME?.restore();
         server?.stop(true);
         if (folder) { process.chdir(home); rmSync(folder, { recursive: true, force: true }); }
       }

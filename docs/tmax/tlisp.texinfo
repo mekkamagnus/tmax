@@ -3135,6 +3135,62 @@ Return the column @var{count} characters before @var{column} of @var{text}: the 
 Return @code{t} when @var{key}, put at @var{column} of @var{text}, completes the character before it instead of starting a new one: a combining mark, a zero-width joiner, an emoji modifier, a variation selector, the second half of a flag.  The replace mode (@kbd{R}) asks it, so that such a key never overwrites the next character.
 @end deffn
 
+@deffn Function scan-visible-column line col dir
+Give, as a number, the column of the line @var{line} of the current buffer
+that is at @var{col} or nearest to it and has a cell of its own on screen.  A
+negative @var{dir} looks at @var{col} and before it; any other number looks
+at @var{col} and after it.  The name moves nothing: the cursor stays where it
+is, and the commands of the core that move it by a column call this name and
+move it to the column given.
+
+A column has no cell of its own when the wiki-link display is at work: it
+draws a link of a markdown buffer without its delimiters.  In
+@code{[[target|alias]]} nothing is drawn for @code{[[target|} and for
+@code{]]}, and @code{alias} is drawn; the columns of the two parts that are
+not drawn are given as the first column of @code{alias} when @var{dir} is
+negative and as the column after @code{]]} otherwise.
+
+The wiki-link display is at work only when the major mode is @code{markdown},
+the minor mode @code{wiki-link-display} is on and, when the buffer has a file
+name, the extension of that name is @code{.md}, @code{.markdown} or
+@code{.mdx}.  Else the name gives @var{col} back.  It gives @var{col} back
+also for a line that holds no such link, for a line number past the last
+line, and for a column that has its own cell.
+
+The numbers are not rounded and @var{col} is not checked against the length
+of the line: a fractional column is given back as it is when the scan is the
+identity.
+@example
+;; the buffer holds these lines:
+;; [[target|alias]] tail
+;; plain
+(scan-visible-column 0 2 -1)   ; => 2
+(let ((line 0) (col 2) (dir -1)) (scan-visible-column line col dir))  ; => 2
+(scan-visible-column 0 2 1)     ; => 2
+(scan-visible-column 0 14 -1)   ; => 14
+(scan-visible-column 9 3 1)     ; => 3
+(scan-visible-column 0 1.5 -1)  ; => 1.5
+(scan-visible-column 0 "2" -1)  ; => error "scan-visible-column requires a number for argument at position 2"
+(scan-visible-column 0 2)       ; => error "scan-visible-column requires exactly 3 arguments"
+@end example
+@example
+(major-mode-set "markdown")
+(minor-mode-set "wiki-link-display" t)
+(scan-visible-column 0 2 -1)    ; => 0
+(scan-visible-column 0 2 1)     ; => 9
+(scan-visible-column 0 9 -1)    ; => 9
+(scan-visible-column 0 14 -1)   ; => 13
+(scan-visible-column 0 14 1)    ; => 16
+(scan-visible-column 1 0 -1)    ; => 0
+(minor-mode-set "wiki-link-display" nil)
+(scan-visible-column 0 2 -1)    ; => 2
+@end example
+A count of arguments other than three is the error @samp{scan-visible-column
+requires exactly 3 arguments}; an argument that is not a number gives
+@samp{scan-visible-column requires a number for argument at position N},
+where N is 1, 2 or 3.
+@end deffn
+
 @node Editor API --- Text Editing
 @chapter Editor API --- Text Editing
 
@@ -3201,6 +3257,183 @@ Paste after cursor @var{count} times (p).
 Paste before cursor @var{count} times (P).
 @end deffn
 
+
+@section Changing Case
+
+The four names of this section change the text of the current buffer at the
+cursor and give the text they wrote.  They take no argument.  Each is the
+function of a command of the core whose name is the same without
+@code{ts-}: @code{capitalize-word}, @code{downcase-word}, @code{upcase-word}
+and @code{transpose-chars}.  A command gives what its function gives and
+changes the same text; the messages of the errors of the count of arguments
+name the command.  The examples read the line and the cursor with
+@code{buffer-line} and @code{cursor-column}.
+
+@deffn Function ts-capitalize-word
+Give the word at the cursor of the current buffer with its first character in
+upper case and the others in lower case, as a string, and write that text in
+the buffer.  The cursor is put after the word, so that a call after a call
+takes the next word.  A word is a run of ASCII letters, digits and
+underscores.  When the cursor is not on a word, the next word of the line is
+taken; when it is inside a word, the part of the word from the cursor to its
+end is taken.  A first character that is not a letter stays as it is.
+
+When no word is at or after the cursor on the line of the cursor, the name
+gives @code{nil} and changes nothing: the lines after are not read.
+@example
+;; the buffer holds these lines:
+;; one Two three
+;;   last two
+(ts-capitalize-word)            ; => "One"
+(buffer-line 0)                 ; => "One Two three"
+(cursor-column)                 ; => 3
+(ts-capitalize-word)            ; => "Two"
+(ts-capitalize-word)            ; => "Three"
+(ts-capitalize-word)            ; => nil
+(ts-capitalize-word)            ; => nil
+(ts-capitalize-word 1)          ; => error "capitalize-word requires exactly 0 arguments"
+@end example
+@example
+(cursor-move 1 0)
+(ts-capitalize-word)            ; => "Last"
+(buffer-line 1)                 ; => "  Last two"
+(cursor-column)                 ; => 6
+(cursor-move 1 6)
+(ts-capitalize-word)            ; => "Two"
+(buffer-line 1)                 ; => "  Last Two"
+(cursor-column)                 ; => 10
+(ts-capitalize-word)            ; => nil
+@end example
+@example
+(buffer-set-read-only t)
+(ts-capitalize-word)            ; => error "Buffer is read-only"
+@end example
+A count of arguments other than zero is the error @samp{capitalize-word
+requires exactly 0 arguments}.  In a buffer that is read-only the error is
+@samp{Buffer is read-only}.
+@end deffn
+
+@deffn Function ts-downcase-word
+Give the word at the cursor of the current buffer in lower case, as a string,
+and write that text in the buffer.  The cursor is put after the word, so that
+a call after a call takes the next word.  A word is a run of ASCII letters,
+digits and underscores.  When the cursor is not on a word, the next word of
+the line is taken; when it is inside a word, the part of the word from the
+cursor to its end is taken.
+
+When no word is at or after the cursor on the line of the cursor, the name
+gives @code{nil} and changes nothing: the lines after are not read.
+@example
+;; the buffer holds these lines:
+;; one Two three
+;;   last two
+(ts-downcase-word)              ; => "one"
+(buffer-line 0)                 ; => "one Two three"
+(cursor-column)                 ; => 3
+(ts-downcase-word)              ; => "two"
+(ts-downcase-word)              ; => "three"
+(ts-downcase-word)              ; => nil
+(ts-downcase-word 1)            ; => error "downcase-word requires exactly 0 arguments"
+@end example
+@example
+(cursor-move 1 0)
+(ts-downcase-word)            ; => "last"
+(buffer-line 1)                 ; => "  last two"
+(cursor-column)                 ; => 6
+(cursor-move 1 6)
+(ts-downcase-word)            ; => "two"
+(buffer-line 1)                 ; => "  last two"
+(cursor-column)                 ; => 10
+(ts-downcase-word)            ; => nil
+@end example
+@example
+(buffer-set-read-only t)
+(ts-downcase-word)              ; => error "Buffer is read-only"
+@end example
+A count of arguments other than zero is the error @samp{downcase-word
+requires exactly 0 arguments}.  In a buffer that is read-only the error is
+@samp{Buffer is read-only}.
+@end deffn
+
+@deffn Function ts-upcase-word
+Give the word at the cursor of the current buffer in upper case, as a string,
+and write that text in the buffer.  The cursor is put after the word, so that
+a call after a call takes the next word.  A word is a run of ASCII letters,
+digits and underscores.  When the cursor is not on a word, the next word of
+the line is taken; when it is inside a word, the part of the word from the
+cursor to its end is taken.
+
+When no word is at or after the cursor on the line of the cursor, the name
+gives @code{nil} and changes nothing: the lines after are not read.
+@example
+;; the buffer holds these lines:
+;; one Two three
+;;   last two
+(ts-upcase-word)                ; => "ONE"
+(buffer-line 0)                 ; => "ONE Two three"
+(cursor-column)                 ; => 3
+(ts-upcase-word)                ; => "TWO"
+(ts-upcase-word)                ; => "THREE"
+(ts-upcase-word)                ; => nil
+(ts-upcase-word 1)              ; => error "upcase-word requires exactly 0 arguments"
+@end example
+@example
+(cursor-move 1 0)
+(ts-upcase-word)            ; => "LAST"
+(buffer-line 1)                 ; => "  LAST two"
+(cursor-column)                 ; => 6
+(cursor-move 1 6)
+(ts-upcase-word)            ; => "TWO"
+(buffer-line 1)                 ; => "  LAST TWO"
+(cursor-column)                 ; => 10
+(ts-upcase-word)            ; => nil
+@end example
+@example
+(buffer-set-read-only t)
+(ts-upcase-word)                ; => error "Buffer is read-only"
+@end example
+A count of arguments other than zero is the error @samp{upcase-word requires
+exactly 0 arguments}.  In a buffer that is read-only the error is
+@samp{Buffer is read-only}.
+@end deffn
+
+@deffn Function ts-transpose-chars
+Transpose, in the current buffer, the character before the cursor and the
+character at it, and give the two as they are now, as a string: the second
+comes first.  The cursor is put after the two.  At the end of a line the last
+two characters of the line are transposed and the cursor stays at the end.
+
+At column 0 the name gives @code{nil} and changes nothing, on any line: the
+last character of the line before is not transposed with the first of the
+line of the cursor.  The name gives @code{nil} also when the buffer holds
+fewer than two characters.  A character is what the terminal draws as one,
+not one code unit: of two characters that have two code units each, the two are
+transposed and the cursor is put four code units from the start of the line.
+@example
+;; the buffer holds these lines:
+;; ab
+;; cd
+(ts-transpose-chars)            ; => nil
+(ts-transpose-chars 1)          ; => error "transpose-chars requires exactly 0 arguments"
+@end example
+@example
+(cursor-move 0 1)
+(ts-transpose-chars)            ; => "ba"
+(buffer-line 0)                 ; => "ba"
+(cursor-column)                 ; => 2
+(cursor-move 1 2)
+(ts-transpose-chars)            ; => "dc"
+(buffer-line 1)                 ; => "dc"
+(cursor-column)                 ; => 2
+@end example
+@example
+(buffer-set-read-only t)
+(ts-transpose-chars)            ; => error "Buffer is read-only"
+@end example
+A count of arguments other than zero is the error
+@samp{transpose-chars requires exactly 0 arguments}.  In a buffer that is
+read-only the error is @samp{Buffer is read-only}.
+@end deffn
 @section Change Operations
 
 @deffn Function change-word count
@@ -3403,6 +3636,33 @@ Set highlight ranges for search display.
 
 @deffn Function search-incremental-start pattern
 Start incremental search with initial @var{pattern}.
+@end deffn
+
+@deffn Function search-incremental-active-p
+Give @code{t} while the search that grows is in progress, else @code{nil}.
+Arguments are not read.
+
+The search is in progress from a call of @code{search-incremental-start}
+until a call of @code{search-incremental-finish} or
+@code{search-incremental-cancel}.  A pattern that fails, a change of the mode
+of the editor and a switch of buffer do not end it.  While it is in progress
+the normal mode gives every key to the search.
+@example
+(search-incremental-active-p)   ; => nil
+(search-incremental-start "forward")
+(search-incremental-active-p)   ; => t
+(search-incremental-update "t")
+(search-incremental-active-p)   ; => t
+(search-incremental-finish)
+(search-incremental-active-p)   ; => nil
+(search-incremental-start "backward")
+(search-incremental-active-p)   ; => t
+(search-incremental-cancel)
+(search-incremental-active-p)   ; => nil
+(search-incremental-active-p 1) ; => error "search-incremental-active-p requires 0 arguments"
+@end example
+One argument or more is the error @samp{search-incremental-active-p requires
+0 arguments}.
 @end deffn
 
 @deffn Function search-incremental-update char
@@ -3675,6 +3935,47 @@ Convert visual selection to uppercase.
 
 @deffn Function visual-swap-endpoints
 Swap the anchor and active endpoint of the current visual selection and move the cursor to the new active end.  Returns @code{(start-line start-col end-line end-col mode)}.  Errors when not in visual mode.
+@end deffn
+
+@section Flashing a Region
+
+The flash is the grey background that the operators of the core draw for a
+moment over the text they changed: a yank, a paste, a line that is changed or
+deleted.  @code{flash-region} is the name that draws it.  An editor without a
+frame, as the editor of a test, holds the flash and draws nothing; the
+examples give what the name answers.
+
+@deffn Function flash-region start-line start-col end-line end-col &optional ttl-ms
+Draw the flash over the cells of the current buffer from column
+@var{start-col} of line @var{start-line} to column @var{end-col} of line
+@var{end-line}, the cell of @var{end-col} included, and give @code{nil}.
+The two positions may be given in either order: the smaller line and the
+smaller column are the start.  On one line the cells run from
+@var{start-col} to @var{end-col}; when the region covers several lines, the
+first line is flashed from @var{start-col} to its end, the last from column 0
+to @var{end-col}, and the lines between whole.
+
+The flash is taken off after @var{ttl-ms} milliseconds, 300 when the word is
+left out; a negative number acts as 0.  A new flash takes the place of one
+that is still shown.  The lines and the columns are not checked against the
+buffer and are not rounded; the cursor, the text and the mode change nothing
+and are not changed, and the name runs in a buffer that is read-only.  No
+name reads the flash back.
+@example
+(let ((start-line 0) (start-col 2) (end-line 0) (end-col 5) (ttl-ms 60)) (flash-region start-line start-col end-line end-col ttl-ms))  ; => nil
+(flash-region 0 2 0 5 60)       ; => nil
+(flash-region 0 5 0 2 60)       ; => nil
+(flash-region 0 0 1 3 60)       ; => nil
+(flash-region 0 0 0 3 -50)      ; => nil
+(flash-region 0 0 0 3 "60")     ; => error "flash-region argument 4 must be a number"
+(flash-region 0 "0" 0 3 60)     ; => error "flash-region argument 1 must be a number"
+(flash-region 0 0 0)            ; => error "flash-region requires 4 or 5 arguments: start-line start-col end-line end-col [ttl-ms]"
+(flash-region 0 2 0 5)          ; => nil
+@end example
+A count of arguments other than four or five is the error @samp{flash-region
+requires 4 or 5 arguments: start-line start-col end-line end-col [ttl-ms]};
+an argument that is not a number gives @samp{flash-region argument N must be
+a number}, where N is the position of the argument, from 0 to 4.
 @end deffn
 
 @node Editor API --- Text Objects
@@ -4985,6 +5286,329 @@ my-seen                         ; => t
 @end example
 @end deffn
 
+@section Comint Buffers
+@cindex comint
+@cindex command interpreter
+
+A comint buffer is an editor buffer behind which a program runs and stays
+running: a REPL, a build tool.  @code{comint-run} starts the program; what it
+writes on its output and on its errors goes into the buffer, one line at a
+time; @code{comint-send} writes to what the program reads.  The program is
+started with pipes, not with a terminal.  A program that needs a terminal of
+its own is started by @code{shell} (see the section Shells).  The names of the
+comint buffers are read with @code{comint-list}, and whether a buffer is one is
+read with @code{comint-buffer-p}.
+
+@deffn Function comint-buffer-p name
+Give @code{t} when a comint program was started for the buffer @var{name},
+else @code{nil}.  The name stays that of a comint buffer after its program has
+ended and after @code{comint-kill}: the program is not forgotten.  A buffer
+that @code{comint-run} made for a program it could not start is not one.
+@var{name} is a string; nothing else is accepted.
+@example
+(let ((name "*sh*")) (comint-buffer-p name))  ; => nil
+(comint-run "sh" (list "-c" "echo hi"))
+(comint-buffer-p "*sh*")                      ; => t
+(comint-buffer-p "no-such-buffer")            ; => nil
+(comint-kill "*sh*")
+(comint-buffer-p "*sh*")                      ; => t
+(comint-buffer-p)                             ; => error "comint-buffer-p requires exactly 1 argument"
+(comint-buffer-p 1)                           ; => error "comint-buffer-p requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function comint-list
+Give the list of the names of the comint buffers, in the order in which their
+programs were started.  A name stays in the list after its program has ended
+and after @code{comint-kill}.  The name reads no argument: one given is not an
+error and changes nothing.
+@example
+(comint-list)                                 ; => ()
+(comint-list 1)                               ; => ()
+(comint-run "sh" (list "-c" "echo hi"))
+(comint-run "cat" (list))
+(comint-list)                                 ; => ("*sh*" "*cat*")
+(comint-kill "*sh*")
+(comint-kill "*cat*")
+(comint-list)                                 ; => ("*sh*" "*cat*")
+@end example
+@end deffn
+
+@deffn Function comint-process-status name
+Give the state of the program of the comint buffer @var{name}: the string
+@code{"running"} while it runs, and @code{"exited:N"} after it has ended,
+where @var{N} is its exit code.  A program ended by a signal gives 128 and the
+number of the signal: 143 after @code{SIGTERM}, 130 after @code{SIGINT}.  Give
+@code{nil} when no comint program was started for @var{name}.  Between a
+@code{comint-kill} and the moment the editor sees the end, the state can be
+@code{"exited:null"}.
+@example
+(let ((name "*sh*")) (comint-process-status name))  ; => nil
+(comint-run "sh" (list "-c" "sleep 30"))
+(comint-process-status "*sh*")                ; => "running"
+(comint-kill "*sh*")
+(comint-process-status)                       ; => error "comint-process-status requires exactly 1 argument"
+(comint-process-status 1)                     ; => error "comint-process-status requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function comint-history-prev
+Give the input before the last one that @code{comint-send} wrote to the comint
+buffer shown, as a string; give @code{nil} when there is none.  Each call goes
+one input further back and stays at the first.  The inputs are kept by comint
+buffer, trimmed of the blanks at their ends; a buffer that is not a comint
+buffer has none.  The name reads no argument, and it does not change the editor.
+@example
+(comint-history-prev)                         ; => nil
+(comint-run "cat" (list))
+(comint-send "*cat*" "one\n")
+(comint-send "*cat*" "two\n")
+(buffer-switch "*cat*")
+(comint-history-prev)                         ; => "two"
+(comint-history-prev)                         ; => "one"
+(comint-history-prev)                         ; => "one"
+(comint-kill "*cat*")
+@end example
+@end deffn
+
+@deffn Function comint-history-next
+Give the input after the one that @code{comint-history-prev} last gave, as a
+string; give @code{nil} past the last input.  The inputs are those that
+@code{comint-send} wrote to the comint buffer shown.  The name reads no
+argument, and it does not change the editor.
+@example
+(comint-history-next)                         ; => nil
+(comint-run "cat" (list))
+(comint-send "*cat*" "one\n")
+(comint-send "*cat*" "two\n")
+(buffer-switch "*cat*")
+(comint-history-prev)
+(comint-history-prev)
+(comint-history-next)                         ; => "two"
+(comint-history-next)                         ; => nil
+(comint-kill "*cat*")
+@end example
+@end deffn
+
+@deffn Function comint-send name data
+Write @var{data} to what the program of the comint buffer @var{name} reads, and
+give @code{nil}.  Only a program that still runs is written to: one that has
+ended, a buffer that is not a comint buffer, and a buffer whose name is
+misspelled give @code{nil} in the same way, and nothing is written.  What is
+written is also kept as an input of that buffer, for @code{comint-history-prev}
+and @code{comint-history-next}.  What the program writes back goes into its
+buffer when it writes it.
+@example
+(let ((name "*cat*") (data "hello\n")) (comint-send name data))  ; => nil
+(comint-run "cat" (list))
+(comint-send "*cat*" "hello\n")               ; => nil
+(comint-send "no-such-buffer" "hello\n")      ; => nil
+(comint-send "*cat*")                         ; => error "comint-send requires exactly 2 arguments"
+(comint-send "*cat*" 1)                       ; => error "comint-send requires a string for argument at position 2"
+(comint-kill "*cat*")
+@end example
+@end deffn
+
+@deffn Function comint-signal name signal
+Send the signal @var{signal} to the program of the comint buffer @var{name},
+and give @code{nil}.  @var{signal} is a string with the name of the signal:
+@code{"SIGINT"} interrupts the program, @code{"SIGTERM"} ends it.  Only a
+program that still runs is signalled: a buffer that is not a comint buffer gives
+@code{nil} in the same way.  The name of the signal is not checked: one the
+system does not know gives @code{nil} and sends nothing, and an empty string
+ends the program as @code{"SIGTERM"} does.
+@example
+(let ((name "*sh*") (signal "SIGINT")) (comint-signal name signal))  ; => nil
+(comint-run "sh" (list "-c" "sleep 30"))
+(comint-signal "*sh*" "SIGINT")               ; => nil
+(comint-signal "no-such-buffer" "SIGINT")     ; => nil
+(comint-signal "*sh*")                        ; => error "comint-signal requires exactly 2 arguments"
+(comint-signal "*sh*" 1)                      ; => error "comint-signal requires a string for argument at position 2"
+(comint-kill "*sh*")
+@end example
+@end deffn
+
+@deffn Function comint-kill name
+End the program of the comint buffer @var{name} with @code{SIGTERM}, and give
+@code{nil}.  A program that has ended already, and a buffer that is not a
+comint buffer, give @code{nil} in the same way.  The buffer is kept and still is
+a comint buffer, as is read with @code{comint-buffer-p}.
+@example
+(let ((name "*sh*")) (comint-kill name))      ; => nil
+(comint-run "sh" (list "-c" "sleep 30"))
+(comint-kill "*sh*")                          ; => nil
+(comint-buffer-p "*sh*")                      ; => t
+(comint-kill "no-such-buffer")                ; => nil
+(comint-kill)                                 ; => error "comint-kill requires exactly 1 argument"
+(comint-kill 1)                               ; => error "comint-kill requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function comint-run command args
+Start the program @var{command} with the arguments @var{args}, a list of
+strings, and give the name of its comint buffer as a string:
+@code{*COMMAND*}.  The buffer is made when it does not exist, and what the
+program writes on its output and on its errors goes into it, one line at a
+time.  The buffer shown does not change.  A comint program started for the same
+buffer name is ended first.  The program runs in the working folder of the
+editor.  An element of @var{args} that is not a string is passed as the empty
+string.  A program that is not found is the error of Bun, which starts the
+program: the text is Bun's, and the buffer is made before the start is tried,
+so it stays.
+@example
+(let ((command "sh") (args (list "-c" "echo hi"))) (comint-run command args))  ; => "*sh*"
+(comint-list)                                 ; => ("*sh*")
+(comint-buffer-p "*sh*")                      ; => t
+(comint-run "cat" (list))                     ; => "*cat*"
+(comint-list)                                 ; => ("*sh*" "*cat*")
+(comint-run "no-such-program")                ; => error "comint-run requires exactly 2 arguments"
+(comint-run "echo" "hi")                      ; => error "comint-run requires a list for argument at position 2"
+(comint-run "no-such-program" (list))         ; => error "Executable not found in $PATH: \"no-such-program\""
+(comint-kill "*sh*")
+(comint-kill "*cat*")
+@end example
+@end deffn
+
+@section Shells
+@cindex shell
+@cindex terminal
+
+A shell is a terminal of the editor: a program that needs a terminal of its own
+runs in one, and what it draws is read back line by line.  @code{shell} starts
+one, @code{shell-send} writes to it, @code{shell-get-lines} reads what it shows
+and @code{shell-kill} ends it.  Each terminal is known by its number, a string
+that @code{shell} gives.  The command @code{shell-start} of the core (SPC !)
+starts one and gives the keys to it.  A program that needs no terminal is
+started by @code{comint-run} (see the section Comint Buffers), which also puts
+what it writes into a buffer.
+
+@deffn Function shell &optional cwd
+Start a terminal and give its number as a string: @code{term-} and eight
+letters or digits, another at each call.  The program of the terminal is the
+one the variable @code{SHELL} of the environment names, started in the folder
+@var{cwd} when it is given, else in the working folder of the editor.  The
+terminal has the width of the terminal of the editor and one row less than its
+height.  The editor does not change its mode: the command @code{shell-start} of
+the core does.  @code{shell-kill} ends the terminal by its number; on this head
+the program of the terminal outlives it when that program is an interactive
+@code{zsh} (see @code{shell-kill}).  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
+not exist is an error whose text is the system's, raised by Bun when it starts
+the program; the text names the program of the variable @code{SHELL}, which is
+@code{/bin/zsh} here.
+@example
+(shell-kill (shell))                          ; => nil
+(shell-kill (let ((cwd ".")) (shell cwd)))    ; => nil
+(shell "no-such-folder")                      ; => error "ENOENT: no such file or directory, posix_spawn '/bin/zsh'"
+@end example
+@end deffn
+
+@deffn Function shell-list
+Give the list of the numbers of the terminals, as strings, in the order in
+which they were started.  A terminal stays in the list after
+@code{shell-kill}.  The name reads no argument: one given is not an error and
+changes nothing.
+@example
+(shell-list)                                 ; => ()
+(shell-list 1)                               ; => ()
+(defvar my-shell (shell))
+(length (shell-list))                        ; => 1
+(shell-kill my-shell)
+(length (shell-list))                        ; => 1
+@end example
+@end deffn
+
+@deffn Function shell-alive-p id
+Give @code{t} while the terminal @var{id} is not ended, else @code{nil}: after
+@code{shell-kill}, and for a number that is not that of a terminal.  The name
+says whether the terminal was ended, not whether its program is gone (see
+@code{shell-kill}).
+@example
+(let ((id "term-no-such")) (shell-alive-p id))  ; => nil
+(defvar my-shell (shell))
+(shell-alive-p my-shell)                      ; => t
+(shell-kill my-shell)
+(shell-alive-p my-shell)                      ; => nil
+(shell-alive-p)                               ; => error "shell-alive-p requires exactly 1 argument"
+(shell-alive-p 1)                             ; => error "shell-alive-p requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function shell-get-lines id
+Give what the terminal @var{id} shows as a list of strings, one by row, without
+the colours; each row is as long as the terminal is wide.  The number of rows
+is the height of the terminal, which @code{shell-resize} changes.  A terminal
+that was ended still gives what it showed last.  A number that is not that of
+a terminal gives the empty list.
+@example
+(let ((id "term-no-such")) (shell-get-lines id))  ; => ()
+(defvar my-shell (shell))
+(listp (shell-get-lines my-shell))           ; => t
+(stringp (nth 0 (shell-get-lines my-shell)))  ; => t
+(shell-get-lines)                            ; => error "shell-get-lines requires exactly 1 argument"
+(shell-get-lines 1)                          ; => error "shell-get-lines requires a string for argument at position 1"
+(shell-kill my-shell)
+@end example
+@end deffn
+
+@deffn Function shell-send id data
+Write @var{data} to the terminal @var{id}, and give @code{nil}.  What is written
+is read by the program of the terminal as what a person types: a carriage
+return, @code{"\r"}, is the Enter key.  Only a terminal that is not ended is
+written to: a number that is not that of a terminal gives @code{nil} in the
+same way, and nothing is written.  What the program draws afterwards is read
+with @code{shell-get-lines}, when it has drawn it.
+@example
+(let ((id "term-no-such") (data "echo hi\r")) (shell-send id data))  ; => nil
+(defvar my-shell (shell))
+(shell-send my-shell "echo hi\r")            ; => nil
+(shell-send "term-no-such" "echo hi\r")      ; => nil
+(shell-send my-shell)                        ; => error "shell-send requires exactly 2 arguments"
+(shell-send my-shell 1)                      ; => error "shell-send requires a string for argument at position 2"
+(shell-kill my-shell)
+@end example
+@end deffn
+
+@deffn Function shell-resize id cols rows
+Give the terminal @var{id} @var{cols} columns and @var{rows} rows, and give
+@code{nil}.  Both are numbers; a fractional one is not checked (120.5 and 12.5
+gave 120 columns and 13 rows).  A number of columns that is 0 or less is the
+error of Bun, @samp{resize() requires valid cols argument}.  Only a terminal
+that is not ended is resized: a number that is not that of a terminal gives
+@code{nil} in the same way.  The new number of rows is read with
+@code{shell-get-lines}.
+@example
+(let ((id "term-no-such") (cols 80) (rows 24)) (shell-resize id cols rows))  ; => nil
+(defvar my-shell (shell))
+(shell-resize my-shell 100 10)               ; => nil
+(length (shell-get-lines my-shell))          ; => 10
+(shell-resize my-shell 0 10)                 ; => error "resize() requires valid cols argument"
+(shell-resize my-shell 80 "24")              ; => error "shell-resize requires a number for argument at position 3"
+(shell-resize my-shell 80 24 1)              ; => error "shell-resize requires exactly 3 arguments"
+(shell-kill my-shell)
+@end example
+@end deffn
+
+@deffn Function shell-kill id
+End the terminal @var{id}, and give @code{nil}: from then on the terminal is
+not written to and not resized, and whether it is ended is read with
+@code{shell-alive-p}.  The terminal is not removed: the numbers of the terminals
+are read with @code{shell-list}, and its own is still among them.  A number
+that is not that of a terminal gives @code{nil} in the same way.  On this head
+the program of the terminal is not ended when it is an interactive
+@code{zsh}: the name sends @code{SIGTERM}, which that shell ignores (measured
+with @code{/bin/zsh} on macOS), and the program ends when the process of the
+editor ends.
+@example
+(let ((id "term-no-such")) (shell-kill id))  ; => nil
+(defvar my-shell (shell))
+(shell-kill my-shell)                        ; => nil
+(shell-alive-p my-shell)                     ; => nil
+(length (shell-list))                        ; => 1
+(shell-kill)                                 ; => error "shell-kill requires exactly 1 argument"
+(shell-kill 1)                               ; => error "shell-kill requires a string for argument at position 1"
+@end example
+@end deffn
+
 @node Editor API --- Folds
 @chapter Editor API --- Folds
 
@@ -5239,6 +5863,76 @@ Return a readable description of module @var{name}, including exports.
 Return the current module name when evaluation is module-scoped, or nil.
 @end deffn
 
+@deffn Function module-reload name &optional path
+Load a module that the editor has loaded already again, from a file on the
+disk, and give a hashmap.  @var{name} is the name of the module; @code{nil}
+stands for the module the file declares.  @var{path} is the file to read.
+Without @var{path} the file is the one the module was loaded from, else the
+first that the loader of modules finds on the disk.
+The module must be in the registry of the editor: @code{require-module}
+loads a module the first time, and a name that is not loaded is refused.
+When the file is read, its forms are evaluated into a copy of the module,
+and the module is replaced only when every form succeeded: a form that
+fails leaves the module as it was.
+A function of the module is the one of the new file.  A variable of the
+module that is bound keeps its value when the new file writes @code{defvar}
+for it again: @code{defvar} does not change a bound variable, and
+@code{set!} in the file does.  A name the new file no longer defines stays
+bound.
+The answer is a hashmap, read with @code{hashmap-get}.  When the module is
+loaded again it has @code{ok} @code{t}, the @code{name} of the module and
+the @code{path} that was read: the path given, or else the file of the
+module, an absolute path.  From then on that file is the one of the module.
+Otherwise it has @code{ok} @code{nil}, @code{name}, @code{path} @code{nil},
+the @code{error} and a @code{diagnostic}: @code{nil}, or a hashmap with the
+@code{code}, the @code{message}, the @code{file}, the @code{line} and the
+@code{column} (both from 1) of the form that failed.
+A variable of the module is read with @code{module-lookup}.
+@example
+;; in an empty folder:
+(let ((name "p5/other") (path "p5/other.tlisp")) (module-reload name path))  ; => @{"ok" nil "name" "p5/other" "path" nil "error" "Module 'p5/other' is not loaded: require-module loads a module the first time" "diagnostic" nil@}
+(module-reload "no-such-module-469")  ; => @{"ok" nil "name" "no-such-module-469" "path" nil "error" "Module 'no-such-module-469' is not loaded: require-module loads a module the first time" "diagnostic" nil@}
+(module-reload "no-such-module-469" "no-such.tlisp")  ; => @{"ok" nil "name" "no-such-module-469" "path" nil "error" "Module 'no-such-module-469' is not loaded: require-module loads a module the first time" "diagnostic" nil@}
+(module-reload)                       ; => error "module-reload requires a module name (or nil) and an optional path"
+(module-reload "a" "b" "c")           ; => error "module-reload requires a module name (or nil) and an optional path"
+@end example
+
+A module of the reader's own, in the working folder: made, loaded the first
+time, then loaded again after its file changed.
+@example
+;; in an empty folder:
+(file-mkdir "p5")
+(write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n p5-more) (defvar p5-n 41))")
+(require-module "p5/v")
+(let ((name "p5/v") (path "p5/v.tlisp")) (module-reload name path))  ; => @{"ok" t "name" "p5/v" "path" "p5/v.tlisp"@}
+(module-lookup "p5/v" "p5-n")         ; => 41
+(module-reload nil "p5/v.tlisp")      ; => @{"ok" t "name" "p5/v" "path" "p5/v.tlisp"@}
+(write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n p5-more) (defvar p5-n 41) (set! p5-n 42) (defvar p5-more 7))")
+(module-reload "p5/v" "p5/v.tlisp")   ; => @{"ok" t "name" "p5/v" "path" "p5/v.tlisp"@}
+(module-lookup "p5/v" "p5-n")         ; => 42
+(module-lookup "p5/v" "p5-more")      ; => 7
+@end example
+
+A file that is refused leaves the module as it was (here, as the
+block before made it).
+@example
+;; in an empty folder:
+(file-mkdir "p5")
+(write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n) (defvar p5-n 41))")
+(require-module "p5/v")
+(write-file-content "p5/v.tlisp" "(defmodule p5/v (export p5-n) (set! p5-n 99) (defvar p5-boom (no-such-function-469 1)))")
+(module-reload "p5/v" "p5/v.tlisp")   ; => @{"ok" nil "name" "p5/v" "path" nil "error" "Undefined symbol: no-such-function-469" "diagnostic" @{"code" "TL1001" "message" "Undefined symbol: no-such-function-469" "file" "p5/v.tlisp" "line" 1 "column" 63@}@}
+(hashmap-get (module-reload "p5/v" "p5/v.tlisp") "ok")  ; => nil
+(module-lookup "p5/v" "p5-n")         ; => 42
+(write-file-content "p5/other.tlisp" "(defmodule p5/other (export p5-o))")
+(module-reload "p5/v" "p5/other.tlisp")  ; => @{"ok" nil "name" "p5/v" "path" nil "error" "The file 'p5/other.tlisp' declares the module 'p5/other', not 'p5/v': nothing was loaded" "diagnostic" nil@}
+(module-reload nil "p5/other.tlisp")  ; => @{"ok" nil "name" "p5/other" "path" nil "error" "Module 'p5/other' is not loaded: require-module loads a module the first time" "diagnostic" nil@}
+(write-file-content "p5/loose.tlisp" "(defvar p5-loose 1)")
+(module-reload "p5/v" "p5/loose.tlisp")  ; => @{"ok" nil "name" "p5/v" "path" nil "error" "The file 'p5/loose.tlisp' declares no module" "diagnostic" nil@}
+(module-reload "p5/v" "p5/no-such.tlisp")  ; => @{"ok" nil "name" "p5/v" "path" nil "error" "Cannot read 'p5/no-such.tlisp'" "diagnostic" nil@}
+@end example
+@end deffn
+
 @node Editor API --- Hooks
 @chapter Editor API --- Hooks
 
@@ -5338,6 +6032,252 @@ Clear all stored highlight spans.
 
 @deffn Function syntax-highlight-line lineNum
 Return highlight spans for line @var{lineNum}.
+@end deffn
+
+@section Faces
+@cindex faces
+@cindex colours of a range
+
+A range of a buffer can carry a @dfn{face}: a frame draws the cells of that
+range in the style of the face, under the colours the tokens of the buffer
+give them, so a token keeps its own colour.  The faces are nine, and their
+names are those of a table: @code{help-heading}, @code{help-link},
+@code{help-path}, @code{help-count}, @code{help-mode-name}, @code{help-key},
+@code{help-text}, @code{help-note} and @code{error}.  T-Lisp names a face and
+does not define one: a configuration changes the @dfn{style} of a face (its
+colours and its attributes) with @code{face-set-style}.  The pages of the
+help and the REPL of the editor set their faces with these names.
+
+A range is written @code{(start-line start-col end-line end-col "face")}:
+lines and columns are counted from 0, and the end is the cell after the last
+one of the range.  It belongs to the one buffer it was set in, and it follows
+the text of that buffer through an edit: text inserted before it moves it,
+text inserted inside it makes it longer, and a range left with no cell is
+removed.  The cursor is not read.
+
+A buffer can also declare that some of its lines are written in a language
+(@code{buffer-set-languages}): the tokens of those lines are coloured as a
+file of that language is.
+
+@deffn Function buffer-faces
+Give the ranges with a face of the buffer shown, in the order they were set,
+as a list of @code{(start-line start-col end-line end-col "face")}.  A buffer
+without a range gives @code{()}.  The name reads the buffer shown alone: the
+ranges of another buffer are read after @code{buffer-switch}.  It changes
+nothing.
+@example
+;; the buffer holds these lines:
+;; one
+;; two
+(buffer-faces)                  ; => ()
+(buffer-set-face 0 0 0 3 "help-heading")
+(buffer-faces)                  ; => ((0 0 0 3 "help-heading"))
+(buffer-set-face 1 0 1 2 "help-key")
+(buffer-faces)                  ; => ((0 0 0 3 "help-heading") (1 0 1 2 "help-key"))
+@end example
+@example
+(buffer-faces 1)                ; => error "buffer-faces requires no arguments"
+@end example
+@end deffn
+
+@deffn Function buffer-set-face start-line start-col end-line end-col face
+Give the face @var{face} to the cells of the buffer shown from
+@var{start-line}:@var{start-col} up to, and not including,
+@var{end-line}:@var{end-col}, and give @code{nil}.  The range is added after
+those the buffer has: the same range can be set twice and nothing is merged.
+The ranges are read with @code{buffer-faces}.  The text and the cursor are not
+changed, and a read-only buffer takes a face.  The arguments are checked in
+this order: their count, the four numbers, the name of the face, the range.
+With no buffer shown the error is @samp{buffer-set-face requires a current
+buffer}.
+
+The four numbers are read as follows: whole numbers, the start not after the
+end, both inside the buffer.  The end may be the cell after the last one of
+its line, and a range with no cell is kept and given back by
+@code{buffer-faces}.  The range follows the text of the buffer through an
+edit: in the last block @code{buffer-face-clear} removes the ranges with a face,
+@code{cursor-move} puts the cursor at the start of the line and
+@code{buffer-insert} inserts two cells before the range.
+@example
+;; the buffer holds these lines:
+;; one
+;; two
+(let ((start-line 0) (start-col 0) (end-line 0) (end-col 3) (face "help-heading")) (buffer-set-face start-line start-col end-line end-col face))  ; => nil
+(buffer-faces)                  ; => ((0 0 0 3 "help-heading"))
+(buffer-set-face 0 1 1 2 "help-key")  ; => nil
+(buffer-faces)                  ; => ((0 0 0 3 "help-heading") (0 1 1 2 "help-key"))
+(buffer-set-face 0 3 0 3 "help-note")  ; => nil
+(length (buffer-faces))         ; => 3
+@end example
+@example
+(buffer-set-face)               ; => error "buffer-set-face requires 5 arguments: start-line start-col end-line end-col face"
+(buffer-set-face "0" 0 0 3 "help-heading")  ; => error "buffer-set-face argument 1 must be a number"
+(buffer-set-face 0 0 0 3 "no-such-face")  ; => error "buffer-set-face: \"no-such-face\" is not a face. The faces are: help-heading, help-link, help-path, help-count, help-mode-name, help-key, help-text, help-note, error"
+(buffer-set-face 0 0 0 3 1)     ; => error "buffer-set-face argument 5 must be a string: the name of a face"
+(buffer-set-face 0 3 0 1 "help-heading")  ; => error "buffer-set-face: the range 0:3 to 0:1 is backwards"
+(buffer-set-face 0 0 0 4 "help-heading")  ; => error "buffer-set-face: the range 0:0 to 0:4 is outside the buffer: line 0 has 3 cells"
+(buffer-set-face 0 0 3 0 "help-heading")  ; => error "buffer-set-face: the range 0:0 to 3:0 is outside the buffer: Line number 3 is out of bounds (0-2)"
+(buffer-set-face 0.5 0 0 3 "help-heading")  ; => error "buffer-set-face: the range 0.5:0 to 0:3 has a number that is not a whole number"
+@end example
+@example
+(buffer-face-clear)
+(buffer-set-face 0 1 0 3 "help-heading")  ; => nil
+(buffer-faces)                  ; => ((0 1 0 3 "help-heading"))
+(cursor-move 0 0)
+(buffer-insert "ab")
+(buffer-faces)                  ; => ((0 3 0 5 "help-heading"))
+@end example
+@end deffn
+
+@deffn Function buffer-face-clear
+Remove every range with a face from the buffer shown, and give @code{nil}.
+A buffer without a range gives @code{nil} as well.  The text and the cursor
+are not changed, and the lines the buffer declares in a language stay.
+The ranges are read with @code{buffer-faces}, which gives @code{()}, and the
+declared lines with @code{buffer-languages}, which gives what the buffer declared.
+@example
+;; the buffer holds these lines:
+;; one
+;; two
+(buffer-set-face 0 0 0 3 "help-heading")
+(buffer-face-clear)             ; => nil
+(buffer-faces)                  ; => ()
+(buffer-set-languages (list (list 0 0 "lisp")))
+(buffer-set-face 0 0 0 3 "help-heading")
+(buffer-face-clear)             ; => nil
+(buffer-languages)              ; => ((0 0 "lisp"))
+@end example
+@example
+(buffer-face-clear 1)           ; => error "buffer-face-clear requires no arguments"
+@end example
+@end deffn
+
+@deffn Function face-style face
+Give the style in force of the face @var{face}, as a hashmap.  Its keys are
+the fields the style has: @code{fg} and @code{bg} (a colour) and
+@code{bold}, @code{underline} and @code{dim} (@code{t} or @code{nil}).  In a
+fresh editor every face has the style of the table, which is below;
+@code{face-set-style} changes the style of a face.  A style with nothing in
+it paints no cell: @code{help-text} is the colour of the text of the editor.
+@example
+(let ((face "help-heading")) (face-style face))  ; => @{"bold" t@}
+(face-style "help-link")        ; => @{"fg" "#61afef"@}
+(face-style "help-path")        ; => @{"fg" "#61afef" "underline" t@}
+(face-style "help-count")       ; => @{"dim" t@}
+(face-style "help-mode-name")   ; => @{"fg" "#c678dd" "bold" t@}
+(face-style "help-key")         ; => @{"fg" "#98c379"@}
+(face-style "help-text")        ; => @{@}
+(face-style "help-note")        ; => @{"fg" "#5c6370" "dim" t@}
+(face-style "error")            ; => @{"fg" "#e06c75"@}
+@end example
+@example
+(face-style)                    ; => error "face-style requires 1 argument: face"
+(face-style "help-heading" 1)   ; => error "face-style requires 1 argument: face"
+(face-style 'help-heading)      ; => error "face-style argument 1 must be a string: the name of a face"
+(face-style "no-such-face")     ; => error "face-style: \"no-such-face\" is not a face. The faces are: help-heading, help-link, help-path, help-count, help-mode-name, help-key, help-text, help-note, error"
+@end example
+@end deffn
+
+@deffn Function face-set-style face style
+Give the face @var{face} the style @var{style} in place of the style of the
+table, and give @code{nil}.  @var{style} is a hashmap whose keys are
+@code{fg} and @code{bg} (a string: it is not checked to be a colour) and
+@code{bold}, @code{underline} and @code{dim} (@code{t} or @code{nil}).  The
+style replaces the one before it: a field it does not name is not in it.
+@code{nil} gives the face the style of the table again.
+The style in force is read with @code{face-style}.
+
+The styles are one table for the process of the editor: a style set here holds
+for every buffer and for every editor made after, and a buffer that has a
+range with that face is drawn with the new style from its next frame.  Nothing
+in the core sets a style, so a fresh editor has the styles of the table: a
+configuration that changes one leaves it changed.  The name of the face must
+be one of the table, for a style is changed, not a face added.
+@example
+(let ((face "help-count") (style (hashmap "dim" t))) (face-set-style face style))  ; => nil
+(face-style "help-count")       ; => @{"dim" t@}
+(face-set-style "help-heading" (hashmap "fg" "#ff0000"))  ; => nil
+(face-style "help-heading")     ; => @{"fg" "#ff0000"@}
+(face-set-style "help-heading" (hashmap "bold" nil))  ; => nil
+(face-style "help-heading")     ; => @{"bold" nil@}
+(face-set-style "help-heading" (hashmap))  ; => nil
+(face-style "help-heading")     ; => @{@}
+(face-set-style "help-heading" nil)  ; => nil
+(face-style "help-heading")     ; => @{"bold" t@}
+(face-set-style "help-count" nil)  ; => nil
+@end example
+@example
+(face-set-style)                ; => error "face-set-style requires 2 arguments: face and style"
+(face-set-style 1 (hashmap "fg" "#ff0000"))  ; => error "face-set-style argument 1 must be a string: the name of a face"
+(face-set-style "no-such-face" (hashmap "fg" "#ff0000"))  ; => error "face-set-style: \"no-such-face\" is not a face. The faces are: help-heading, help-link, help-path, help-count, help-mode-name, help-key, help-text, help-note, error"
+(face-set-style "help-heading" "red")  ; => error "face-set-style argument 2 must be a hashmap (fg, bg, bold, underline, dim) or nil for the style of the table"
+(face-set-style "help-heading" (hashmap "no-such-field" "#ff0000"))  ; => error "face-set-style: \"no-such-field\" is not the field of a style. The fields are: fg, bg, bold, underline, dim"
+(face-set-style "help-heading" (hashmap "fg" 1))  ; => error "face-set-style: \"fg\" must be a string: a colour"
+(face-set-style "help-heading" (hashmap "bold" "yes"))  ; => error "face-set-style: \"bold\" must be t or nil"
+@end example
+@end deffn
+
+@deffn Function buffer-languages
+Give the ranges of lines the buffer shown declares written in a language, in
+the order they were declared, as a list of @code{(first last "language")}.
+A buffer that declares none gives @code{()}: a buffer that visits a file
+declares none, whatever the name of the file.  The name changes nothing.
+@example
+;; the buffer holds these lines:
+;; one
+;; two
+(buffer-languages)              ; => ()
+(buffer-set-languages (list (list 0 0 "lisp")))
+(buffer-languages)              ; => ((0 0 "lisp"))
+(buffer-set-languages (list (list 0 0 "lisp") (list 1 1 "markdown")))
+(buffer-languages)              ; => ((0 0 "lisp") (1 1 "markdown"))
+@end example
+@example
+(buffer-languages 1)            ; => error "buffer-languages requires no arguments"
+@end example
+@end deffn
+
+@deffn Function buffer-set-languages ranges
+Declare that the lines of the buffer shown named in @var{ranges} are written
+in a language, in place of those the buffer declared, and give @code{nil}.
+@var{ranges} is a list of @code{(first last "language")}: @var{first} and
+@var{last} are the first and the last line of one range, whole numbers counted
+from 0, the first not after the last, both lines of the buffer, and the last
+line having a cell.  The language is one the editor knows, by the name it
+gives to the files of an extension: @code{typescript}, @code{tsx},
+@code{javascript}, @code{jsx}, @code{python}, @code{tlisp}, @code{lisp},
+@code{go}, @code{c}, @code{h}, @code{cpp}, @code{clojure} and
+@code{markdown}.  The empty list declares none; what the buffer declares is
+read with @code{buffer-languages}.
+
+The tokens of the declared lines are coloured as a file of that language is,
+under the tokens of the language of the file the buffer visits.  The ranges
+follow the text of the buffer through an edit, as a range with a face does,
+and @code{buffer-face-clear} leaves them.  A range is refused as a whole with
+the others: a refused call declares nothing.  With no buffer shown the
+error is @samp{buffer-set-languages requires a current buffer}.
+@example
+;; the buffer holds these lines:
+;; one
+;; two
+(let ((ranges (list (list 0 0 "lisp")))) (buffer-set-languages ranges))  ; => nil
+(buffer-languages)              ; => ((0 0 "lisp"))
+(buffer-set-languages (list (list 0 1 "markdown")))  ; => nil
+(buffer-languages)              ; => ((0 1 "markdown"))
+(buffer-set-languages (list))   ; => nil
+(buffer-languages)              ; => ()
+@end example
+@example
+(buffer-set-languages)          ; => error "buffer-set-languages requires 1 argument: the list of (first last \"language\")"
+(buffer-set-languages "lisp")   ; => error "buffer-set-languages argument 1 must be a list of (first last \"language\")"
+(buffer-set-languages (list "lisp"))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): three elements"
+(buffer-set-languages (list (list 0 "lisp")))  ; => error "buffer-set-languages, range 1 must be (first last \"language\"): three elements"
+(buffer-set-languages (list (list 0 0 "no-such-language")))  ; => error "buffer-set-languages, range 1: \"no-such-language\" is not a language the editor knows. The languages are: typescript, tsx, javascript, jsx, python, tlisp, lisp, go, c, h, cpp, clojure, markdown"
+(buffer-set-languages (list (list 1 0 "lisp")))  ; => error "buffer-set-languages, range 1: the lines 1 to 0 are not lines of the buffer: the first line is after the last"
+(buffer-set-languages (list (list 0 9 "lisp")))  ; => error "buffer-set-languages, range 1: the lines 0 to 9 are not lines of the buffer: a line is not a whole number or is outside the buffer"
+(buffer-set-languages (list (list 0 2 "lisp")))  ; => error "buffer-set-languages, range 1: the last line 2 of the range is empty: a declared range ends on a line that has a cell"
+(buffer-set-languages (list (list 0 0 "lisp") (list 1 0 "markdown")))  ; => error "buffer-set-languages, range 2: the lines 1 to 0 are not lines of the buffer: the first line is after the last"
+@end example
 @end deffn
 
 @node Editor API --- Major Modes
@@ -6446,6 +7386,451 @@ Return list of all bound keys in @var{keymap}.
 Return currently active keymap.
 @end deffn
 
+
+@section Evaluating T-Lisp
+
+The commands that evaluate T-Lisp (@code{eval-expression},
+@code{eval-last-sexp}, the REPL of the editor) are built on four names:
+one evaluates a string in the interpreter of the editor, two find a form in
+the buffer, one tells whether a string is a whole form.
+@code{editor-eval-tlisp} and the two names that scan the buffer give a
+hashmap, read with @code{hashmap-get}; a line and a column of the buffer are
+counted from 0.
+
+@deffn Function editor-eval-tlisp form &optional filename
+Evaluate @var{form}, a string of T-Lisp, in the interpreter of the editor, as
+the daemon evaluates a form for @code{tmax -e}, and give a hashmap.  The
+evaluation changes the editor as any evaluation does: a form that inserts
+text inserts it in the buffer shown.
+@var{filename} is the name of the file the form is read as: the diagnostic of
+an error names it.  @code{nil} stands for no file.
+When the evaluation gives a value the hashmap has @code{ok} @code{t},
+@code{value} (the value as the printer of the REPL writes it) and
+@code{error} @code{nil}.  When the form fails it has @code{ok} @code{nil},
+@code{value} @code{nil}, @code{error} (the message) and @code{diagnostic}:
+@code{nil}, or a hashmap with the @code{code}, the @code{message}, the
+@code{file} and, when a file is named, the @code{line} and the
+@code{column} (both from 1) of the failure.  A form that fails is not an
+error of the call.
+@example
+(let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => @{"ok" t "value" "3" "error" nil@}
+(editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => @{"ok" t "value" "3" "error" nil@}
+(editor-eval-tlisp "(+ 1 2)")        ; => @{"ok" t "value" "3" "error" nil@}
+(editor-eval-tlisp "(list 1 2)")     ; => @{"ok" t "value" "(1 2)" "error" nil@}
+(editor-eval-tlisp "42")             ; => @{"ok" t "value" "42" "error" nil@}
+(editor-eval-tlisp "")               ; => @{"ok" t "value" "nil" "error" nil@}
+(editor-eval-tlisp "(no-such-469)")  ; => @{"ok" nil "value" nil "error" "Undefined symbol: no-such-469" "diagnostic" @{"code" "TL1001" "message" "Undefined symbol: no-such-469" "file" nil "line" nil "column" nil@}@}
+(editor-eval-tlisp "(+ 1")           ; => @{"ok" nil "value" nil "error" "Expected ')' to close list" "diagnostic" @{"code" "TL0001" "message" "Expected ')' to close list" "file" nil "line" nil "column" nil@}@}
+(hashmap-get (editor-eval-tlisp "(no-such-469)" "p5.tlisp") "diagnostic")  ; => @{"code" "TL1001" "message" "Undefined symbol: no-such-469" "file" "p5.tlisp" "line" 1 "column" 2@}
+(editor-eval-tlisp)                  ; => error "editor-eval-tlisp requires a form and an optional filename"
+(editor-eval-tlisp "(" "p5.tlisp" "x")  ; => error "editor-eval-tlisp requires a form and an optional filename"
+(editor-eval-tlisp 1)                ; => error "editor-eval-tlisp requires a string for argument at position 1"
+(editor-eval-tlisp "(+ 1 2)" 1)      ; => error "editor-eval-tlisp requires a string for argument at position 2"
+@end example
+What the form changes is seen by the next line; the text of the buffer is
+read with @code{buffer-text}.
+@example
+(editor-eval-tlisp "(buffer-insert \"x\")")  ; => @{"ok" t "value" "\"x\"" "error" nil@}
+(buffer-text)                       ; => "xone\n"
+(editor-eval-tlisp "(defvar p5-x 7)")  ; => @{"ok" t "value" "7" "error" nil@}
+p5-x                                ; => 7
+(editor-eval-tlisp "(error \"boom\")")  ; => @{"ok" nil "value" nil "error" "\"boom\"" "diagnostic" nil@}
+@end example
+@end deffn
+
+@deffn Function buffer-sexp-before-point
+Scan the line of the cursor, from the cursor left, and give a hashmap with the
+balanced form that closes at or before the cursor.  The scan stops at the
+line: a form that opens on an earlier line is not found.
+When a form is found the hashmap has @code{ok} @code{t}, the @code{start} and
+the @code{end} (the column after the closing parenthesis) of the form on its
+line, and @code{sexp}, the text of the form.  A parenthesis written inside a
+string literal counts as a parenthesis.  When the cursor is on a
+parenthesis that closes nothing, that parenthesis opens the form given.
+Otherwise the hashmap has @code{ok} @code{nil} and the @code{error}
+@samp{no-sexp-before-point}.  The cursor is moved with @code{cursor-move}.
+@example
+;; the buffer holds these lines:
+;; (+ 1 2) (* 3 4)
+;;
+;; (concat "a" "b")
+;; (+ 10
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 0 "end" 7 "sexp" "(+ 1 2)"@}
+(cursor-move 0 7)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 0 "end" 7 "sexp" "(+ 1 2)"@}
+(cursor-move 0 4)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 0 "end" 7 "sexp" "(+ 1 2)"@}
+(cursor-move 0 8)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 8 "end" 15 "sexp" "(* 3 4)"@}
+(cursor-move 0 9)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 8 "end" 15 "sexp" "(* 3 4)"@}
+(cursor-move 0 16)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 8 "end" 15 "sexp" "(* 3 4)"@}
+(cursor-move 1 0)
+(buffer-sexp-before-point)           ; => @{"ok" nil "error" "no-sexp-before-point"@}
+(cursor-move 2 9)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 0 "end" 16 "sexp" "(concat "a" "b")"@}
+(buffer-sexp-before-point 1)         ; => @{"ok" t "start" 0 "end" 16 "sexp" "(concat "a" "b")"@}
+(cursor-move 3 5)
+(buffer-sexp-before-point)           ; => @{"ok" t "start" 0 "end" 5 "sexp" "(+ 10"@}
+@end example
+@end deffn
+
+@deffn Function buffer-top-level-form-at-point
+Read the whole buffer as T-Lisp and give a hashmap with the first top-level
+form that ends after the cursor.
+When a form is found the hashmap has @code{ok} @code{t}, the @code{text} of
+the form, its @code{start-line}, @code{start-column}, @code{end-line} and
+@code{end-column} (the column after the form), and @code{source}: the text
+of the form again, put at its place in the buffer (as many newlines and
+blanks before it), so that it is evaluated with the line and the column it
+has there.  When the buffer does not read, or no form ends after the
+cursor, the hashmap has @code{ok}
+@code{nil} and the @code{error}: the message of the reader, or
+@samp{no-top-level-form-at-point}.  The cursor is moved with
+@code{cursor-move}.
+@example
+;; the buffer holds these lines:
+;; (+ 1 2) (* 3 4)
+;; (concat "a" "b")
+(buffer-top-level-form-at-point)     ; => @{"ok" t "text" "(+ 1 2)" "start-line" 0 "start-column" 0 "end-line" 0 "end-column" 7 "source" "(+ 1 2)"@}
+(cursor-move 0 7)
+(buffer-top-level-form-at-point)     ; => @{"ok" t "text" "(* 3 4)" "start-line" 0 "start-column" 8 "end-line" 0 "end-column" 15 "source" "        (* 3 4)"@}
+(cursor-move 1 0)
+(buffer-top-level-form-at-point)     ; => @{"ok" t "text" "(concat \"a\" \"b\")" "start-line" 1 "start-column" 0 "end-line" 1 "end-column" 16 "source" "\n(concat \"a\" \"b\")"@}
+(cursor-move 2 0)
+(buffer-top-level-form-at-point)     ; => @{"ok" nil "error" "no-top-level-form-at-point"@}
+(buffer-top-level-form-at-point 1)   ; => error "buffer-top-level-form-at-point requires exactly 0 arguments"
+@end example
+A buffer that does not read: the message of the reader is given.  The text
+is inserted with @code{buffer-insert}.
+@example
+(cursor-move 1 16)
+(buffer-insert " (+")
+(buffer-top-level-form-at-point)     ; => @{"ok" nil "error" "Expected ')' to close list"@}
+@end example
+@end deffn
+
+@deffn Function tlisp-form-complete-p text
+Give @code{t} when @var{text} reads as one or more whole forms of T-Lisp, and
+@code{nil} when no form is finished: a parenthesis or a string literal is
+not closed, or the text is empty or holds a comment alone.  A form that is
+finished but wrong (a closing parenthesis alone) gives @code{t}: it is given
+to the evaluation, which reports the error.
+@example
+(let ((text "(+ 1 2)")) (tlisp-form-complete-p text))  ; => t
+(tlisp-form-complete-p "(+ 1 2) ")    ; => t
+(tlisp-form-complete-p "x")           ; => t
+(tlisp-form-complete-p ")")           ; => t
+(tlisp-form-complete-p "")            ; => nil
+(tlisp-form-complete-p "(+ 1")        ; => nil
+(tlisp-form-complete-p "(+ 1 2) (+ ") ; => nil
+(tlisp-form-complete-p "\"abc")       ; => nil
+(tlisp-form-complete-p "; only a comment")  ; => nil
+(tlisp-form-complete-p)               ; => error "tlisp-form-complete-p requires exactly 1 argument"
+(tlisp-form-complete-p "x" "y")       ; => error "tlisp-form-complete-p requires exactly 1 argument"
+(tlisp-form-complete-p 1)             ; => error "tlisp-form-complete-p requires a string for argument at position 1"
+@end example
+@end deffn
+
+@section The Cache
+
+Four names keep strings by a key, in the file named as the cache of the
+backlinks of the notes of markdown.  No module of the core calls them on this
+head.  The editor holds the entries in its memory; @code{cache-save} writes
+them to one file and @code{cache-load} reads that file: the file is
+@file{~/.config/tmax/backlink-cache.json}, under the HOME of the user, in the
+notation of JSON (an object whose names are the keys and whose values are
+the values).  The folder of the HOME is read when the editor is made.  Each
+editor has its own entries: an editor that does not load the file does not
+see what another saved.  A value is read back with @code{cache-get}.
+
+@deffn Function cache-get key
+Give the value the editor holds for @var{key}, a string, or @code{nil} when
+it holds none.  A second argument is not read.
+@example
+(let ((key "key")) (cache-get key))   ; => nil
+(cache-get "key")                     ; => nil
+(cache-set "key" "value")
+(cache-get "key")                     ; => "value"
+(cache-get)                           ; => error "cache-get requires 1 argument: key"
+(cache-get 1)                         ; => error "key must be string"
+(cache-get "key" 1)                   ; => "value"
+@end example
+@end deffn
+
+@deffn Function cache-set key value
+Put @var{value}, a string, in the entries of the editor under @var{key}, a
+string, and give @code{nil}.  A key that is there is replaced; the empty
+string is a key.  Nothing is written to the file: @code{cache-save} writes
+it.  A third argument is not read.
+@example
+(let ((key "key") (value "value")) (cache-set key value))  ; => nil
+(cache-get "key")                     ; => "value"
+(cache-set "key" "again")
+(cache-get "key")                     ; => "again"
+(cache-set "key" "value" 1)           ; => nil
+(cache-set)                           ; => error "cache-set requires 2 arguments: key, value"
+(cache-set "key")                     ; => error "cache-set requires 2 arguments: key, value"
+(cache-set "key" 1)                   ; => error "both arguments must be strings"
+(cache-set 1 "value")                 ; => error "both arguments must be strings"
+@end example
+@end deffn
+
+@deffn Function cache-save
+Write the entries the editor holds to the file of the cache, in the notation
+of JSON, and give @samp{saved}.  The file that was there is replaced, whole:
+an editor that holds no entry writes an empty object.  The folder of the file
+is made when it is not there.  An argument is not read.
+The error is @samp{cache-save failed: MESSAGE}, where MESSAGE is the text of
+the system.
+@example
+(cache-save)                          ; => "saved"
+(cache-set "key" "value")
+(cache-save)                          ; => "saved"
+(cache-save 1)                        ; => "saved"
+@end example
+@end deffn
+
+@deffn Function cache-load
+Read the file of the cache into the entries of the editor and give
+@samp{loaded}; give @samp{no-cache} when the file is not there.  An entry
+that the editor holds already is replaced by the one of the file; the others
+stay.  A number in the file is kept as its text.  An argument is not read.
+The error is @samp{cache-load failed: MESSAGE}, where MESSAGE is the text of
+the system (a file that is not JSON).
+@example
+(cache-load)                          ; => "no-cache"
+(cache-set "key" "value")
+(cache-save)
+(cache-load)                          ; => "loaded"
+(cache-get "key")                     ; => "value"
+(cache-load 1)                        ; => "loaded"
+@end example
+@end deffn
+
+@section Grep and Projects
+
+The command that searches a project with ripgrep (@code{grep}) is built on two
+names: one tells whether the program is installed, one reads an event that
+ripgrep writes.  The commands of a project (@code{project-root},
+@code{project-find-file}, @code{project-search-cmd}) are built on three names
+that find the root of a project, list its files and search them.  The event
+of ripgrep is made here with @code{json-encode}; the result of
+@code{rg-event->hit} is a hashmap, read with @code{hashmap-get}, and a path
+that depends on the machine is compared with @code{string-suffix-p}.
+
+@deffn Function exec-lookup name
+Give @code{t} when a program of the name @var{name}, a string, is found in
+the directories of the PATH, and @code{nil} otherwise.  The program is not
+run.  The answer depends on the machine: @code{sh} is on every POSIX system.
+@example
+(let ((name "sh")) (exec-lookup name))  ; => t
+(exec-lookup "no-such-469")           ; => nil
+(exec-lookup)                         ; => error "exec-lookup requires 1 argument: the executable name"
+(exec-lookup 1)                       ; => error "exec-lookup requires 1 argument: the executable name"
+(exec-lookup "sh" "x")                ; => error "exec-lookup requires 1 argument: the executable name"
+@end example
+@end deffn
+
+@deffn Function rg-event->hit line
+Read @var{line}, a string: one event that ripgrep writes with
+@option{--json}, and give a hashmap with @code{hit} and @code{flag}.
+An event that is not of the type @code{match} gives @code{hit} @code{nil}
+and @code{flag} @code{nil}.  A match gives @code{hit}, a hashmap with the
+@code{file}, the @code{line} (from 1), the @code{col} (in characters, from 1:
+where the first match of the line begins) and the @code{text} of the line,
+without a newline at its end.  When the line is not JSON, or a field is
+missing, @code{hit} is @code{nil} and @code{flag} is @samp{malformed}.
+@code{flag} is @samp{degraded-text} when the text of the line could not be
+read as UTF-8 and was read with other characters in their place, or when the
+offset of the match is not a number or falls inside a character of several
+bytes: the column is then 1.  A path that cannot be read as UTF-8 gives
+@code{hit} @code{nil} and @code{flag} @samp{undecodable-path}.
+@example
+(let ((line "@{\"type\":\"begin\"@}")) (rg-event->hit line))  ; => @{"hit" nil "flag" nil@}
+(rg-event->hit "@{\"type\":\"match\",\"data\":@{@}@}")  ; => @{"hit" nil "flag" "malformed"@}
+(rg-event->hit "not json")            ; => @{"hit" nil "flag" "malformed"@}
+(defvar p5-match (json-encode (hashmap "type" "match" "data" (hashmap "path" (hashmap "text" "src/a.txt") "lines" (hashmap "text" "hello world") "line_number" 3 "submatches" (list (hashmap "start" 6 "end" 11))))))
+(rg-event->hit p5-match)              ; => @{"hit" @{"file" "src/a.txt" "line" 3 "col" 7 "text" "hello world"@} "flag" nil@}
+(hashmap-get (rg-event->hit p5-match) "hit")  ; => @{"file" "src/a.txt" "line" 3 "col" 7 "text" "hello world"@}
+(hashmap-get (rg-event->hit p5-match) "flag")  ; => nil
+(defvar p5-bytes (json-encode (hashmap "type" "match" "data" (hashmap "path" (hashmap "bytes" "YS50eHQ=") "lines" (hashmap "text" "x")))))
+(rg-event->hit p5-bytes)              ; => @{"hit" @{"file" "a.txt" "line" 1 "col" 1 "text" "x"@} "flag" nil@}
+(defvar p5-none (json-encode (hashmap "type" "match" "data" (hashmap "path" (hashmap "text" "a.txt") "lines" (hashmap "text" "x") "submatches" (list)))))
+(rg-event->hit p5-none)               ; => @{"hit" @{"file" "a.txt" "line" 1 "col" 1 "text" "x"@} "flag" nil@}
+(defvar p5-late (json-encode (hashmap "type" "match" "data" (hashmap "path" (hashmap "text" "a.txt") "lines" (hashmap "text" "x") "submatches" (list (hashmap "start" 9))))))
+(rg-event->hit p5-late)               ; => @{"hit" @{"file" "a.txt" "line" 1 "col" 1 "text" "x"@} "flag" "degraded-text"@}
+(rg-event->hit)                       ; => error "rg-event->hit requires 1 argument: the rg --json event line"
+(rg-event->hit 1)                     ; => error "rg-event->hit requires 1 argument: the rg --json event line"
+(rg-event->hit "x" "y")               ; => error "rg-event->hit requires 1 argument: the rg --json event line"
+@end example
+The offset of a match is a count of bytes; the column is a count of
+characters.
+@example
+(defvar p5-utf8 (json-encode (hashmap "type" "match" "data" (hashmap "path" (hashmap "text" "a") "lines" (hashmap "text" "aé x") "submatches" (list (hashmap "start" 4))))))
+(hashmap-get (hashmap-get (rg-event->hit p5-utf8) "hit") "col")  ; => 4
+(defvar p5-inside (json-encode (hashmap "type" "match" "data" (hashmap "path" (hashmap "text" "a") "lines" (hashmap "text" "aé x") "submatches" (list (hashmap "start" 2))))))
+(hashmap-get (rg-event->hit p5-inside) "flag")  ; => "degraded-text"
+@end example
+@end deffn
+
+@deffn Function project-detect-root &optional start
+Give the root of the project that holds @var{start}, a path: the nearest
+folder, from the folder of @var{start} upward, that holds a file that marks
+a project.  When @var{start} names a file, its folder is where the search
+begins; the file itself is not read.  Without @var{start}, the file of the
+buffer shown is the start, or the working folder when the buffer has no
+file.  Give @code{nil} when no folder above holds a marker, up to the root.
+The markers are @file{.git}, @file{.hg}, @file{.svn}, @file{package.json},
+@file{tsconfig.json}, @file{go.mod}, @file{Cargo.toml},
+@file{pyproject.toml}, @file{pom.xml}, @file{build.gradle}, @file{Makefile},
+@file{CMakeLists.txt}, @file{project.clj}, @file{mix.exs},
+@file{composer.json}, @file{Gemfile}, @file{Rakefile}, @file{setup.py},
+@file{requirements.txt} and @file{.tmax.project}.
+The answer is an absolute path, which depends on the machine: it is compared
+here with @code{string-suffix-p}.
+@example
+;; in an empty folder:
+(let ((start "no-such-469/x.txt")) (project-detect-root start))  ; => nil
+(project-detect-root)                 ; => nil
+(project-detect-root ".")             ; => nil
+(file-mkdir "proj")
+(project-detect-root "proj")          ; => nil
+(write-file-content "proj/package.json" "@{@}")
+(string-suffix-p "/proj" (project-detect-root "proj"))  ; => t
+(string-suffix-p "/proj" (project-detect-root "proj/a/b.txt"))  ; => t
+(string-suffix-p "/proj" (project-detect-root "proj/package.json"))  ; => t
+(file-mkdir "proj/sub")
+(write-file-content "proj/sub/.tmax.project" "")
+(string-suffix-p "/proj/sub" (project-detect-root "proj/sub/deep/x.txt"))  ; => t
+(project-detect-root 1)               ; => error "project-detect-root requires a string for argument at position 1"
+(project-detect-root "." "extra")     ; => nil
+@end example
+@end deffn
+
+@deffn Function project-files-walk root
+Give the list of the files under the folder @var{root}, a path, each as it is
+reached from @var{root} (a relative @var{root} gives relative paths), in the
+order the system gives the entries of a folder: sort the list when the order
+matters.  A folder that is not there gives the empty list.
+A folder is not entered, and a file is not listed, when its name is one of
+@code{node_modules}, @code{.git}, @code{dist}, @code{build}, @code{target},
+@code{bin}, @code{obj}, @code{.idea}, @code{.vscode},
+@code{__pycache__}, @code{.next}, @code{.nuxt}, @code{coverage},
+@code{.cache}, @code{.turbo}, @code{.DS_Store} or @code{Thumbs.db}, or
+ends as @code{*.pyc}, @code{*.o}, @code{*.so}, @code{*.dll},
+@code{*.exe}, @code{*.egg-info} or @code{*.class}.  The walk stops 20 folders below
+@var{root}, and a folder that cannot be read is passed over in silence.
+@example
+;; in an empty folder:
+(let ((root "no-such-469")) (project-files-walk root))  ; => ()
+(file-mkdir "walk")
+(file-mkdir "walk/bin")
+(write-file-content "walk/a.txt" "alpha")
+(write-file-content "walk/bin/c.txt" "ignored")
+(project-files-walk "walk")           ; => ("walk/a.txt")
+(file-mkdir "walk/sub")
+(write-file-content "walk/sub/b.txt" "beta")
+(length (project-files-walk "walk"))  ; => 2
+(project-files-walk)                  ; => error "project-files-walk requires exactly 1 argument"
+(project-files-walk 1)                ; => error "project-files-walk requires a string for argument at position 1"
+(project-files-walk "walk" (list "sub"))  ; => error "project-files-walk requires exactly 1 argument"
+@end example
+@end deffn
+
+@deffn Function project-search root pattern
+Give the list of the lines of the files under the folder @var{root} that
+hold @var{pattern}, a string of characters as it is written (no regular
+expression, and the case matters).  Each line found is a list of the path
+of the file (as @code{project-files-walk} gives it), its number (from 1)
+and its text without the blanks at its ends, in the order of
+@code{project-files-walk}.  An empty @var{pattern} is in every line.  The files are those of @code{project-files-walk}, read as UTF-8; a
+file that cannot be read is passed over in silence.
+@example
+;; in an empty folder:
+(let ((root "no-such-469") (pattern "a")) (project-search root pattern))  ; => ()
+(file-mkdir "walk")
+(file-mkdir "walk/sub")
+(write-file-content "walk/a.txt" "alpha has it")
+(write-file-content "walk/sub/b.txt" "beta")
+(project-search "walk" "has")          ; => (("walk/a.txt" 1 "alpha has it"))
+(project-search "walk" "HAS")          ; => ()
+(length (project-search "walk" ""))    ; => 2
+(write-file-content "walk/sub/c.txt" "gamma has it")
+(length (project-search "walk" "has")) ; => 2
+(project-search "walk")                ; => error "project-search requires exactly 2 arguments"
+(project-search "walk" 1)              ; => error "project-search requires a string for argument at position 2"
+(project-search 1 "a")                 ; => error "project-search requires a string for argument at position 1"
+@end example
+@end deffn
+
+@section The Last Command, a String Read and the Notes of a Vault
+
+Three names that share no purpose: the last command the editor ran, a string
+asked of the user, and the notes of a vault of markdown.  The message of the
+status line is read with @code{editor-status}; the name of a note is read
+with @code{hashmap-get} and @code{car}.
+
+@deffn Function last-command
+Give the last command the editor ran, as the text of its form.  A command
+run by name (@code{invoke-command}) gives @code{(name)} with its name; a key
+that is bound gives the form of its binding.  A form that a command or
+a binding evaluates in its turn does not change it.  In an editor that has just started it is
+the form that turned the mode of the line numbers on.  No argument is read.
+@example
+(last-command)                        ; => "(editor/modes/line-numbers/global-line-numbers-mode t)"
+(last-command 1)                      ; => "(editor/modes/line-numbers/global-line-numbers-mode t)"
+@end example
+@end deffn
+
+@deffn Function read-string prompt
+Write @var{prompt}, a string, to the message of the status line and give the
+empty string.  The name asks nothing: no prompt opens, no key is read and
+nothing waits; a caller that needs the string of the user gets the empty
+string.  The
+message is read with @code{editor-status}.  An argument after @var{prompt}
+is not read.
+@example
+(let ((prompt "Name: ")) (read-string prompt))  ; => ""
+(read-string "Name: ")                ; => ""
+(editor-status)                       ; => "Name: "
+(read-string)                         ; => error "read-string requires 1 argument: prompt"
+(read-string 1)                       ; => error "read-string prompt must be a string"
+(read-string "a" "b")                 ; => ""
+@end example
+@end deffn
+
+@deffn Function markdown-vault-notes
+Give the list of the notes of the vault of the buffer shown: every file
+whose name ends in @code{.md}, in the folder of the file of the buffer and
+in the folders under it.  The name of the file of the buffer is set with @code{set-buffer-filename}.
+Each note is a hashmap with the @code{name} (the name of the file without
+@code{.md}) and the @code{path} (the path as it is reached from the folder
+of the file: relative when that path is relative).  The list is sorted by
+name.  The folders @code{.git} and @code{node_modules} are not entered; a
+folder that cannot be read is passed over in silence.
+Give the empty list when the buffer has no file, or when the folder of its
+file is not there.  An argument is not read.
+@example
+(markdown-vault-notes)                ; => ()
+(markdown-vault-notes 1)              ; => ()
+@end example
+@example
+;; in an empty folder:
+(file-mkdir "vault")
+(file-mkdir "vault/sub")
+(file-mkdir "vault/node_modules")
+(write-file-content "vault/b.md" "")
+(write-file-content "vault/a.md" "")
+(write-file-content "vault/sub/c.md" "")
+(write-file-content "vault/d.txt" "")
+(write-file-content "vault/node_modules/e.md" "")
+(set-buffer-filename "vault/note.md")
+(markdown-vault-notes)                ; => (@{"name" "a" "path" "vault/a.md"@} @{"name" "b" "path" "vault/b.md"@} @{"name" "c" "path" "vault/sub/c.md"@})
+(hashmap-get (car (markdown-vault-notes)) "name")  ; => "a"
+@end example
+@end deffn
 @section The Log of Programs
 
 The programs the editor runs, by @code{shell-exec}, @code{shell-exec-argv}
@@ -6749,6 +8134,59 @@ Resolve a documentation @var{reference} of @var{kind} (@code{"rfc"} or @code{"sp
 
 @deffn Function browse-git-github-remote
 Walk up from the current buffer's file to find a @file{.git} directory and parse the GitHub remote (origin, upstream, or first match) from its config.  Returns @code{(ok t owner repo remote url worktree)}, or @code{(ok nil error details)}.
+@end deffn
+
+@section Opening a URL in the Browser
+
+The command @code{browse-url} opens a URL in the browser of the system
+through the function of this section, which starts a program and gives what
+came of it.  The examples below give only the calls that start nothing: with
+a URL whose scheme is allowed, the function opens the browser of the machine
+it runs on.  They read the answer with @code{hashmap-get}.
+
+@deffn Function ts-open-external url
+Give the URL @var{url} to a browser, as a program started without a shell,
+and give a hashmap that says what came of it.  The scheme of the URL is read
+without regard to its case, and four are allowed: @code{http}, @code{https},
+@code{mailto} and @code{file}.  A @code{file} URL is allowed only when it
+names a file, not a folder, under @code{docs/rfcs} or @code{docs/specs} of
+the working folder of the editor.
+
+The program is the first that can run among these: each entry of the
+variable @code{BROWSER} of the environment of the editor, read when the name
+is called, the entries separated by colons; @code{open} on macOS and
+@code{xdg-open} on another system; then @code{firefox}, @code{google-chrome},
+@code{chromium} and @code{brave-browser}, each looked up in @code{PATH}.  In
+an entry of @code{BROWSER} a @code{%s} or a @code{%u} is replaced by the URL;
+else the URL is the last argument of the program.
+
+The hashmap has @code{ok} with @code{t} and, with it, @code{url} (the URL as
+it was given), @code{command} (the path of the program), @code{argv} (the
+list of its arguments) and @code{pid} (the number of the process), when a
+program was started: the name does not wait for it and does not read its
+end.  Else the hashmap has @code{ok} with @code{nil}, @code{error} with the
+name of what refused, and @code{details}: @code{unsupported-scheme} gives
+@code{scheme} and the list @code{supported}; @code{file-url-not-allowed}
+gives @code{path} and the list @code{allowed-roots};
+@code{browser-not-found} gives the list @code{tried}, one hashmap by
+candidate; @code{browser-dispatch-failed} gives @code{command} and
+@code{message}.  A URL is not opened by a refusal, and nothing is written to
+the buffer or to the status line.
+@example
+(let ((url "ftp://example.com/x")) (ts-open-external url))  ; => @{"ok" nil "error" "unsupported-scheme" "details" @{"scheme" "ftp" "supported" ("http" "https" "mailto" "file")@}@}
+(hashmap-get (ts-open-external "ftp://example.com/x") "ok")   ; => nil
+(hashmap-get (ts-open-external "ftp://example.com/x") "error")  ; => "unsupported-scheme"
+(hashmap-get (hashmap-get (ts-open-external "ftp://example.com/x") "details") "supported")  ; => ("http" "https" "mailto" "file")
+(hashmap-get (ts-open-external "example.com") "error")        ; => "unsupported-scheme"
+(hashmap-get (ts-open-external "file:///etc/passwd") "error")  ; => "file-url-not-allowed"
+(ts-open-external)             ; => error "ts-open-external requires 1 argument: url"
+(ts-open-external 1)           ; => error "ts-open-external requires a string url"
+(ts-open-external "")          ; => error "ts-open-external requires a non-empty URL string"
+@end example
+A count of arguments other than one is the error @samp{ts-open-external
+requires 1 argument: url}; an argument that is not a string gives
+@samp{ts-open-external requires a string url}; the empty string gives
+@samp{ts-open-external requires a non-empty URL string}.
 @end deffn
 
 @node Editor API --- Confirmations
