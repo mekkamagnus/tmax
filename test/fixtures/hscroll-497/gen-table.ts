@@ -1,0 +1,115 @@
+#!/usr/bin/env bun
+/**
+ * gen-table.ts — generates the expected-values table for issue #497 (step 4)
+ * by ASKING NEOVIM: every case of the table runs through the same probe as
+ * compare.ts (same file, same width, same keys) and the answer is written to
+ * expected-table.json. tmax's opinion is NOT consulted: Neovim is the oracle.
+ *
+ * Run: bun test/fixtures/hscroll-497/gen-table.ts
+ *   → rewrites test/fixtures/hscroll-497/expected-table.json
+ */
+
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runNvim, type Case } from "./compare.ts";
+
+/** The full table: short line; a line longer than the window; each key alone;
+ *  each key with counts 1, 3, 10; a count that goes past the end of the line;
+ *  wide characters (CJK); tabs; a very long word; wrap on; the settings
+ *  non-default (sidescroll 0 and 5, sidescrolloff 2). */
+const LONG = "the quick brown fox jumps over the lazy dog and keeps running far beyond";
+const WORD = "supercalifragilisticexpialidociousandthensomemorelettersafterthatforever";
+const CJK = "中文文本很宽确实每一行都超过窗口的宽度很多字符";
+const TABLINE = "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8";
+
+const TABLE: readonly Case[] = [
+  // --- the ground: a short line (all keys are no-ops or harmless) ---
+  { id: "short-zl", lines: ["hi"], cursorCharIdx: 0, keysNvim: "zl", keysTmax: "zl", cols: 20 },
+  { id: "short-zh", lines: ["hi"], cursorCharIdx: 1, keysNvim: "zh", keysTmax: "zh", cols: 20 },
+  { id: "short-g$", lines: ["hi"], cursorCharIdx: 0, keysNvim: "g$", keysTmax: "g$", cols: 20 },
+
+  // --- a line longer than the window, each key ALONE ---
+  { id: "long-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20 },
+  { id: "long-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zlzh", keysTmax: "5zlzh", cols: 20 },
+  { id: "long-z<Right>", lines: [LONG], cursorCharIdx: 3, keysNvim: "z\\<Right>", keysTmax: "z\x1b[C", cols: 20 },
+  { id: "long-z<Left>", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zlz\\<Left>", keysTmax: "5zlz\x1b[D", cols: 20 },
+  { id: "long-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "zL", keysTmax: "zL", cols: 20 },
+  { id: "long-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "zLzH", keysTmax: "zLzH", cols: 20 },
+  { id: "long-zs", lines: [LONG], cursorCharIdx: 10, keysNvim: "zs", keysTmax: "zs", cols: 20 },
+  { id: "long-ze", lines: [LONG], cursorCharIdx: 10, keysNvim: "ze", keysTmax: "ze", cols: 20 },
+  { id: "long-g0", lines: [LONG], cursorCharIdx: 10, keysNvim: "5zlg0", keysTmax: "5zlg0", cols: 20 },
+  { id: "long-g^", lines: [LONG], cursorCharIdx: 10, keysNvim: "5zlg^", keysTmax: "5zlg^", cols: 20 },
+  { id: "long-gm", lines: [LONG], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 20 },
+  { id: "long-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "gM", keysTmax: "gM", cols: 20 },
+  { id: "long-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20 },
+
+  // --- each key with counts 1, 3, 10 ---
+  { id: "count1-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "1zl", keysTmax: "1zl", cols: 20 },
+  { id: "count3-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "3zl", keysTmax: "3zl", cols: 20 },
+  { id: "count10-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zl", keysTmax: "10zl", cols: 20 },
+  { id: "count3-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl3zh", keysTmax: "5zl3zh", cols: 20 },
+  { id: "count10-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zl10zh", keysTmax: "10zl10zh", cols: 20 },
+  { id: "count1-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "1zL", keysTmax: "1zL", cols: 20 },
+  { id: "count3-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "3zL", keysTmax: "3zL", cols: 20 },
+  { id: "count10-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL", keysTmax: "10zL", cols: 20 },
+  { id: "count3-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "3gM", keysTmax: "3gM", cols: 20 },
+  { id: "count90-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "90gM", keysTmax: "90gM", cols: 20 },
+
+  // --- a count that goes past the end of the line ---
+  { id: "pastend-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl", keysTmax: "999zl", cols: 20 },
+  { id: "pastend-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zL", keysTmax: "999zL", cols: 20 },
+  { id: "pastend-ze-short", lines: ["abc"], cursorCharIdx: 1, keysNvim: "ze", keysTmax: "ze", cols: 20 },
+
+  // --- wide characters (CJK) ---
+  { id: "cjk-zl", lines: [CJK], cursorCharIdx: 2, keysNvim: "zl", keysTmax: "zl", cols: 12 },
+  { id: "cjk-zs", lines: [CJK], cursorCharIdx: 4, keysNvim: "zs", keysTmax: "zs", cols: 12 },
+  { id: "cjk-g$", lines: [CJK], cursorCharIdx: 1, keysNvim: "g$", keysTmax: "g$", cols: 12 },
+  { id: "cjk-zL", lines: [CJK], cursorCharIdx: 1, keysNvim: "zL", keysTmax: "zL", cols: 12 },
+
+  // --- tabs ---
+  { id: "tab-zl", lines: [TABLINE], cursorCharIdx: 4, keysNvim: "zl", keysTmax: "zl", cols: 20 },
+  { id: "tab-zs", lines: [TABLINE], cursorCharIdx: 9, keysNvim: "zs", keysTmax: "zs", cols: 20 },
+  { id: "tab-g$", lines: [TABLINE], cursorCharIdx: 4, keysNvim: "g$", keysTmax: "g$", cols: 20 },
+
+  // --- a very long word ---
+  { id: "word-g$", lines: [WORD], cursorCharIdx: 5, keysNvim: "g$", keysTmax: "g$", cols: 20 },
+  { id: "word-zs", lines: [WORD], cursorCharIdx: 30, keysNvim: "zs", keysTmax: "zs", cols: 20 },
+  { id: "word-zL", lines: [WORD], cursorCharIdx: 5, keysNvim: "zL", keysTmax: "zL", cols: 20 },
+
+  // --- wrap ON (measure what Neovim does; do not guess) ---
+  { id: "wrap-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20, wrap: true },
+  { id: "wrap-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "zL", keysTmax: "zL", cols: 20, wrap: true },
+  { id: "wrap-g0", lines: [LONG], cursorCharIdx: 3, keysNvim: "g0", keysTmax: "g0", cols: 20, wrap: true },
+  { id: "wrap-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20, wrap: true },
+  { id: "wrap-gm", lines: [LONG], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 20, wrap: true },
+
+  // --- the settings non-default ---
+  { id: "ss0-l-move", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l", keysTmax: "20l", cols: 20, settingsNvim: "set sidescroll=0", settingsTmax: "(sidescroll-set 0)" },
+  { id: "ss5-l-move", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l", keysTmax: "20l", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
+  { id: "ss5-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
+  { id: "sso2-l-move", lines: [LONG], cursorCharIdx: 3, keysNvim: "19l", keysTmax: "19l", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  { id: "sso2-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+
+  // --- the marks setting (Neovim: extends/precedes draw only when 'list' is ON — measured) ---
+  { id: "marks-off-long", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20 },
+  { id: "marks-on-right", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
+  { id: "marks-on-left", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
+];
+
+const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
+try {
+  const rows: Array<{ id: string; answer: unknown; case: Case }> = [];
+  for (const c of TABLE) {
+    const caseFile = join(work, `case-${c.id}.txt`);
+    writeFileSync(caseFile, c.lines.join("\n") + "\n");
+    const answer = runNvim(c, work, caseFile);
+    rows.push({ id: c.id, answer, case: c });
+    console.log(`${c.id}: ${answer.firstVisibleCol} ${answer.cursorScreenCol} [${answer.firstCell}]..[${answer.lastCell}]`);
+  }
+  const out = join(import.meta.dir, "expected-table.json");
+  writeFileSync(out, JSON.stringify(rows, null, 1) + "\n");
+  console.log(`\nwrote ${out} (${rows.length} rows)`);
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
