@@ -78,7 +78,11 @@ without the editor changing at all (`frameToEditorState`). A hook would have to 
 
 ## Criteria
 
-The rows are in `test/unit/ranges-travel-495.test.ts` unless another file is named.
+The rows are in `test/unit/ranges-travel-495.test.ts` unless another file is named. Shown red on
+`main` `3641eae9` before the change (step c; `GRADE/495/red-on-main-6.log`): 17 rows, 17 fail, each on
+the assertion of its criterion. The file of the rows is committed with the change: on the source of `main`
+it fails the typecheck of the tests by 12 errors, each naming the fourth argument of `create` or a field of
+the data that `main` does not have (`GRADE/495/typecheck-test-red-2.log`).
 
 | ID | Criterion | Evidence |
 |---|---|---|

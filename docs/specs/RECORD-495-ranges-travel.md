@@ -35,6 +35,17 @@ source. The folder is `GRADE/495/` (not committed).
     of the first.
   - **A finding beside the issue:** the file the save wrote has no `majorMode` for the REPL (the
     spec, "Out of this piece").
+- **M2, step c: the rows shown red on `main`** (`GRADE/495/red-on-main-6.log`;
+  `test/unit/ranges-travel-495.test.ts`). 17 rows: 17 fail, each on the assertion of its criterion, read
+  where each stops. Five runs before (`red-on-main-1` to `-5`) had rows red for a reason of the TEST, each
+  repaired before it was called red: a helper that read the cursor on the mode line of an M-x prompt (which
+  says L1 C1); a list with a bracket too few; the answer of a save read as a value and not as a result; the
+  eval request read as a text and not as a JSON value; `buffer-line` asked with the name of a buffer; the
+  premise of the real path, which left out the form of the second entry and a token the tokenizer does not
+  give. `typecheck:test` on that file and the source of `main`: 37 errors at first
+  (`typecheck-test-red-1.log`), 25 of them the typing of the rows themselves, repaired; 12 left
+  (`typecheck-test-red-2.log`), each naming the fourth argument of `create` or the fields `faces` and
+  `languages` of the data. The file is committed with the change.
 
 ## Evidence (written once, at the end)
 
