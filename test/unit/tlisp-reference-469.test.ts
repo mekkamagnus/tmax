@@ -169,6 +169,22 @@
  *   live, which a fresh editor has not.  The row cannot see that the request was made with the token the comment
  *   stands for beyond its scope, nor which handler answered.
  * - Rows 15 and 16: as rows 10 and 11.
+ *
+ * PIECE 5 — the last 48 names of the editor API (`PIECE_5`): the cursor, the case of words, the search that grows, the flash,
+ * comint, the shells, the modules, the faces, an external program, evaluation, the cache, grep, the projects, the last command,
+ * a string read, the vault of markdown.  Its five rows are the five rows of piece 2 run once more, by `rowsOfAPiece`, under
+ * titles of its own.
+ *
+ * THE CLOSING OF THE LISTS (the last piece; the decisions of the user of 2026-12-14 on points 5 and 6 of Open, SPEC-469):
+ * - The names of the code: every name of the editor API has its entry.  Piece 4 was built and NOT landed when the row was
+ *   written: its 50 names are `NOT_LANDED`, and they alone may miss an entry; each of them still misses one, so the list is
+ *   emptied where the second of the two pieces lands.
+ * - The names that exist: each entry is the entry of a name that the editor API has, the standalone names, the table of the
+ *   special forms has, or an editor binds (asked of the editor as its `fboundp` asks, for a function or a macro, with the testing
+ *   daemon loads it).  `NAMES_NOTHING_DEFINES` are the entries older than this issue whose name nothing defines; they alone may stand.
+ * - The two booleans: the reader has no word `#t` or `#f` and the printer writes `t` and `nil`.  No example writes them; `=`, `<`
+ *   and `>` give what their examples say, and each gives `t` in one and `nil` in another; the chapter Data Types names `t` and
+ *   `nil` and writes neither `#t` nor `#f`.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -179,7 +195,9 @@ import { createEditorFixture, createTestAPIContext } from "../helpers/editor-fix
 import { createEditorAPI } from "../../src/editor/tlisp-api.ts";
 import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 import { confirmationService } from "../../src/editor/api/confirmation-service.ts";
-import type { EvalContext, TLispFunction, TLispValue } from "../../src/tlisp/types.ts";
+import { SPECIAL_FORMS } from "../../src/tlisp/evaluator/special-form-dispatch.ts";
+import { loadTrtFrameworkSync } from "../../src/tlisp/trt/bootstrap.ts";
+import type { EvalContext, TLispFunction, TLispInterpreter, TLispValue } from "../../src/tlisp/types.ts";
 import { createList, valueToString } from "../../src/tlisp/values.ts";
 import { Either } from "../../src/utils/task-either.ts";
 
@@ -710,6 +728,41 @@ const PIECE_3_PIECE: Piece = {
   notAFixedValue: ["buffer-count", "buffer-id", "tmax-root", "tmax-mcp-bridge-path"],
   inAnEmptyFolder: [],
   withABuffer: ["buffer-get-line", "buffer-fixed-lines", "buffer-append", "buffer-append-to", "buffer-set-fixed-lines", "undo-begin", "undo-commit", "undo-visit-end", "undo-history-forget"],
+  withAServer: [],
+  withTheTimer: [],
+  secondForm: {},
+  starts: [],
+  controls: [],
+};
+
+// ---------------------------------------------------------------- piece 5: the last names of the editor API
+
+/** Piece 5: the last 48 names of the editor API that had no entry on main 9a2ec15e, in the order of the manual: the cursor, the case of words, the search that grows, the flash, comint, the shells, the modules, the faces, an external program, evaluation, the cache, grep, the projects, the last command, a string read, the vault of markdown. */
+const PIECE_5 = [
+  "scan-visible-column", "ts-capitalize-word", "ts-downcase-word", "ts-upcase-word", "ts-transpose-chars", "search-incremental-active-p",
+  "flash-region", "comint-buffer-p", "comint-list", "comint-process-status", "comint-history-prev", "comint-history-next", "comint-send",
+  "comint-signal", "comint-kill", "comint-run", "shell", "shell-list", "shell-alive-p", "shell-get-lines", "shell-send", "shell-resize",
+  "shell-kill", "module-reload", "buffer-faces", "buffer-set-face", "buffer-face-clear", "face-style", "face-set-style", "buffer-languages",
+  "buffer-set-languages", "ts-open-external", "editor-eval-tlisp", "buffer-sexp-before-point", "buffer-top-level-form-at-point",
+  "tlisp-form-complete-p", "cache-get", "cache-set", "cache-save", "cache-load", "exec-lookup", "rg-event->hit", "project-detect-root",
+  "project-files-walk", "project-search", "last-command", "read-string", "markdown-vault-notes",
+];
+/** The sha256 of the sorted names of piece 5 joined by a newline (`GRADE/469/population-5.ts`: names of the editor API without an entry on main 9a2ec15e, less the 50 of piece 4). */
+const PIECE_5_ON_MAIN = "1e266bf20b824be76a9ce3025cb17b05022ae14de59f3c0d25e567d1a27ffb9e";
+/** Piece 5 as its rows read it. */
+const PIECE_5_PIECE: Piece = {
+  names: PIECE_5, onMain: PIECE_5_ON_MAIN, main: "9a2ec15e",
+  title: "#469 — the T-Lisp reference: piece 5, the last names of the editor API",
+  titles: {
+    one: "the piece is the last 48 functions of the editor's API, and each is described by a single entry",
+    line: "the signature line of an entry fits the form that names it and the calls made of it by the row",
+    ex: "each line with an expectation yields what is written, invokes the function of its entry or inspects an outcome, and nothing it sets going is left when the entry ends",
+    where: "the editor supplies each function and the standalone does not, and each entry is inside the Editor API",
+    info: "the built reference mentions each function of piece 5 a single time",
+  },
+  notAFixedValue: [],
+  inAnEmptyFolder: [],
+  withABuffer: [],
   withAServer: [],
   withTheTimer: [],
   secondForm: {},
@@ -1588,6 +1641,81 @@ const rowsOfAPiece = (piece: Piece): void => describe(piece.title, () => {
 });
 rowsOfAPiece(PIECE_2_PIECE);
 rowsOfAPiece(PIECE_3_PIECE);
+rowsOfAPiece(PIECE_5_PIECE);
+
+// ---------------------------------------------------------------- the last piece: the lists are closed
+
+/**
+ * The names of the piece that was built on `docs-469-p4` and was NOT landed when this row was written.  They alone may have
+ * no entry, and each of them still has none: so the list is exactly what the code has and the reference lacks, and it is
+ * EMPTIED where the second of the two pieces is rebased on the first (then each half of the row fails until it is).
+ */
+const NOT_LANDED = [
+  "change-around-angle", "change-around-brace", "change-around-bracket", "change-around-paren", "change-around-tag", "change-around-word",
+  "change-inner-angle", "change-inner-bracket", "change-inner-tag", "change-inner-word", "comment-region-active-p", "comment-region-lines",
+  "comment-toggle-line", "delete-around-angle", "delete-around-brace", "delete-around-bracket", "delete-around-double-quote", "delete-around-paren",
+  "delete-around-single-quote", "delete-around-tag", "delete-inner-double-quote", "delete-inner-single-quote", "dired-decode-name",
+  "dired-encode-name", "dired-insert-lines", "dired-mark-rows", "ghost-anchor-set", "ghost-text-clear", "ghost-text-set", "occur-buffer-name",
+  "occur-set-source", "occur-source-get", "snippet-current-field", "snippet-exit-internal", "snippet-field-active-p", "snippet-list",
+  "snippet-load-dir", "snippet-lookup", "snippet-next-field-internal", "snippet-parse-body", "snippet-prev-field-internal", "snippet-reload",
+  "snippet-start-expansion", "text-object-region", "uncomment-region-lines", "word-end-WORD", "word-next-WORD", "word-previous-WORD",
+  "word-previous-end", "word-previous-end-WORD"
+];
+/** The names the reference gives an entry that NOTHING defines on this head: entries of the chapter Testing Framework, older than this issue (SPEC-469, Open 15). */
+const NAMES_NOTHING_DEFINES = ["assert-equal", "assert-false", "assert-not-equal", "assert-true", "test-run", "test-run-all"];
+
+describe("#469 — the closing of the lists: the names of the code, the names that exist, the two booleans", () => {
+  test("every function of the editor's API has its entry, save the names of the piece that is not landed", () => {
+    const api = [...createEditorAPI(createTestAPIContext()).keys()].sort();
+    expect(api.filter((name) => entryNamed(name).length === 0), "names of the editor API without an entry").toEqual(NOT_LANDED);
+    expect(NOT_LANDED.filter((name) => entryNamed(name).length !== 0), "names of NOT_LANDED that have an entry: the list is to be emptied").toEqual([]);
+  });
+
+  test("each entry of the reference is the entry of a name that exists on this head", async () => {
+    // a name exists when the editor API has it, the standalone names it, the table of the special forms has it, or an editor binds it
+    const exists = new Set<string>([...createEditorAPI(createTestAPIContext()).keys(), ...Object.keys(SPECIAL_FORMS)]);
+    const apropos = standalone().execute('(apropos "")') as { _tag: string; right?: { value: { value: string }[] }; left?: { message: string } };
+    if (apropos._tag !== "Right") throw new Error(`(apropos "") failed in the standalone profile: ${apropos.left?.message}`);
+    for (const { value } of apropos.right!.value) exists.add(value);
+    const editor = await freshEditor();
+    try {
+      // the testing framework of the editor, as the daemon loads it at its start
+      if (!loadTrtFrameworkSync(editor.interpreter as unknown as TLispInterpreter)) throw new Error("loadTrtFrameworkSync returned false");
+      // what the editor binds is asked of the editor itself, as its fboundp asks: a function or a macro
+      for (const name of ENTRIES.map((entry) => entry.name).filter((name) => !exists.has(name))) {
+        const kind = (editor.interpreter as unknown as { lookupSymbol(name: string): { type?: string } | undefined }).lookupSymbol(name)?.type;
+        if (kind === "function" || kind === "macro") exists.add(name);
+      }
+    } finally {
+      await editor.dispose();
+    }
+    expect(ENTRIES.map((entry) => entry.name).filter((name) => !exists.has(name)).sort(), "entries whose name nothing defines on this head").toEqual(NAMES_NOTHING_DEFINES);
+  }, 120_000);
+
+  test("no example writes a boolean the reader cannot read, =, < and > give t and nil, and Data Types names the two booleans", async () => {
+    // the reader has no word #t or #f ("Undefined symbol: #t"): the printer writes t and nil
+    const inExample: string[] = [];
+    let inside = false;
+    SOURCE.split("\n").forEach((line, at) => {
+      if (line.startsWith("@example")) inside = true;
+      if (inside && /#t\b|#f\b/.test(texinfo(line))) inExample.push(`${at + 1}: ${line.trim()}`);
+      if (line.startsWith("@end example")) inside = false;
+    });
+    expect(inExample, "lines of an example that write #t or #f").toEqual([]);
+    const failures: string[] = [];
+    for (const [name, answers] of [["=", ["t", "nil"]], ["<", ["t", "nil"]], [">", ["t", "nil"]]] as const) {
+      const runs = await runEntry(standalone(), entryNamed(name)[0]!);
+      failures.push(...runs.flatMap((run) => run.failures.map((failure) => `${name}: ${run.line}: ${failure}`)));
+      const given = runs.filter((run) => run.checked && run.failures.length === 0).map((run) => run.outcome!.text);
+      for (const answer of answers) if (!given.includes(answer)) failures.push(`${name}: no example of its entry gives ${answer}`);
+    }
+    const chapter = SOURCE.slice(SOURCE.indexOf("@chapter Data Types"), SOURCE.indexOf("@chapter Evaluation"));
+    if (/#t\b|#f\b/.test(chapter)) failures.push("Data Types writes #t or #f");
+    const booleans = chapter.match(/@item Booleans\n([^\n]*)/)?.[1] ?? "";
+    if (!booleans.includes("@code{t}") || !booleans.includes("@code{nil}")) failures.push(`the item Booleans of Data Types names not @code{t} and @code{nil}: ${JSON.stringify(booleans)}`);
+    expect(failures).toEqual([]);
+  });
+});
 
 describe("#469 — the build of the .info files", () => {
   const MAKEFILE = readFileSync(join(ROOT, "docs/tmax/Makefile"), "utf8");
