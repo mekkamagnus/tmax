@@ -654,6 +654,10 @@ gives what the code gives. The fix of the tab is read against the measure before
 | 4-14 | 2 | LOW | `text-object-region`, the introduction of Text Objects | silent on a self-closing tag, where this name gives `nil` and the four names of the tag find an empty region | CLOSED |
 | 4-15 | 2 | LOW | `word-previous-WORD`, `word-previous-end`, `word-previous-end-WORD` | "At the start of the buffer the cursor stays": the cursor goes to the first column of the first line | CLOSED |
 | 4-16 | 2 | LOW | `snippet-list` | `(snippet-list 5)` gives `()` in `fundamental` alone, and the entry did not say so | CLOSED |
+| 4-17 | 3 | MEDIUM | `snippet-list` | "A mode without a folder gives the empty list": it gives the snippets of `text-mode`; `fundamental` alone gives the empty list | CLOSED in the fix of round 3 (not graded) |
+| 4-18 | 3 | MEDIUM | the introduction of Snippets | `text-mode` and `emacs-lisp-mode` were named as modes: neither is a mode of this editor | CLOSED in the fix of round 3 (not graded) |
+| 4-19 | 3 | LOW | `change-inner-word`, `change-around-word` | the second case that gives `nil` was written wider than the code | CLOSED in the fix of round 3 (not graded) |
+| 4-20 | 3 | LOW | `occur-source-get` | the first lines of its example hold only where `occur` has not listed yet, and did not say so | CLOSED in the fix of round 3 (not graded) |
 
 ## Piece 4 — the rounds
 
@@ -747,3 +751,32 @@ gives what the code gives. The fix of the tab is read against the measure before
   away, and the twelve folders were read from the files the script writes and removed by their literal names.
 - **The cap:** round 3 is the last of the piece under the lighter loop. If it does not give 9, nothing is graded and nothing
   lands before the word of the user.
+
+### Round 3 — 2026-12-15 (13:59 to 14:10): the cap
+
+- **The prompt:** `GRADE/469/round-p4-3/prompt.txt` (60 slices; `make-from-round-1.py` makes the script of the round from the
+  intact script of round 1 by twenty-two asserted replacements, written as one file; `check-slices.py`: all in bounds on
+  `517881a7`). The head graded: `517881a7`.
+- **The verifier:** glm-5.4[1m] (codex answered its probe with its limit). **GRADE: 8 of 10.** Four findings: 2 MEDIUM, 2 LOW,
+  no HIGH. M-39 and M-43 NOT MET; the other criteria MET. Of the sixteen findings of rounds 1 and 2: fifteen CLOSED, 4-5
+  PARTLY (through 4-19, which concerns the word the two names change).
+- **Tokens (bytes / 4):** the prompt 6,102 (24,406 bytes); the spec 19,001 (76,005 bytes); the verdict 2,321 (9,285 bytes);
+  the coach: none after round 3.
+- **Read whole, then measured** (`GRADE/469/piece-4/probe-round-p4-3.log`, `probe-round-p4-3b.log`): the four findings hold.
+  - 4-17: with a snippet in `text-mode`, `(snippet-list "no-such-mode")` gives `(("sign" "the signature"))`;
+    `(snippet-list "fundamental")` gives `()`; `(snippet-list "lisp")` gives the snippets of `lisp` then those of `text-mode`.
+  - 4-18: `(major-mode-set "text-mode")` and `(major-mode-set "emacs-lisp-mode")` are the error `major-mode-set: unknown
+    mode`; neither is in the list of the major modes.
+  - 4-19: the change of the word gives `nil` when the cursor is on white characters and nothing but white characters follows
+    them in the buffer: `x   ` at its fourth column gives `nil`, `one two ` at its third gives `INSERT` (a word follows),
+    `   ; note` gives `INSERT`, `one\n   ` at the second line gives `nil`, and `x   \n` at its fourth column gives `INSERT`
+    (an empty line follows). The grader had read this from `src/core/buffer.ts` and had not run it.
+  - 4-20: a sentence on the condition of the example.
+- **The fix** (`fix-round-p4-3.py`, in the block and in the manual alike; commit `51fc4931`): the four sentences.
+- **After the fix:** the whole file 22 of 22 (`GRADE/469/piece-4/green-round3-1.log`); the three proofs on the changed blocks
+  (`probe-textobjects-proof-r3.log`, `probe-snippets-proof-r3.log` and `probe-snippets-proof.out`,
+  `probe-dired-occur-proof-r3.log`): `ALL LINES GIVE WHAT THEY SAY`; `tlisp.info` rebuilt: one file, 423,585 bytes. The test
+  did not change.
+- **THE CAP.** Three rounds gave 7, 8 and 8. Under the lighter loop nothing more is graded and nothing lands before the word
+  of the user: the tab posts `MANUALS: 469 AT THE CAP 8`, asks with options, and stops. The fix of round 3 stands on the head
+  and is not graded.
