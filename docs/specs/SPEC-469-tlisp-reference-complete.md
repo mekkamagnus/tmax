@@ -479,7 +479,8 @@ block and ran the rows on it.
 - The reference has 626 entries: the 576 of `main` and the 50 of the piece. Four sections are new (Comments, Ghost Text, Occur,
   Snippets); the chapter Text Objects has an introduction now; the manual has 51 nodes.
 - **Two setups of the rows** (`rowsOfAPiece` of the test), each for what the examples of the piece need; they change the rows the
-  pieces before share; the user decided Open 13 and 14 before round 1 (each the first option, which needs them):
+  pieces before share; the user decided Open 13 and 14 before round 1 (each the first option, which needs them), and said that the two answers
+  cover the change in the rows ("Go: my answers cover the rows", the same dialog), so round 1 began without the word of the lead:
   - `withTheMode` (Open 13): a comment of the examples, `;; the major mode of the editor is MODE:`, stands for the major mode
     the reader's editor is in; the row sets that mode at its line and in each fresh editor it makes for the name.
   - `inAPrivateHome` (Open 14): the examples of four names of the snippets write files under `~/.config/tmax/snippets/`; the row
