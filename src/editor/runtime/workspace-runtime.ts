@@ -71,7 +71,8 @@ export class WorkspaceRuntime {
     }
     // #393: written again from its render, not from its text: the count and the prefix go with it, as far as the render has lines.
     const log = workspace.buffers.get("*Messages*");
-    buffers.set("*Messages*", log ? TextBufferImpl.again(log, messagesRender) : TextBufferImpl.create(messagesRender));
+    // #495: a log is a ring: the ranges go with the render as far as it begins with the same lines.
+    buffers.set("*Messages*", log ? TextBufferImpl.fromRender(log, messagesRender) : TextBufferImpl.create(messagesRender));
 
     const bufferMetadata = new Map<string, { filename?: string; modified: boolean; recency: number }>();
     for (const [name, metadata] of workspace.bufferMetadata.entries()) {

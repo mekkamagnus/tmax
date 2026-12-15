@@ -331,13 +331,49 @@ describe("SPEC-495 C-5: the editor", () => {
     } finally { fixture.dispose(); }
   });
 
-  test("C-5 the reconcile of a workspace keeps the ranges of the LOG buffer as far as the render goes: the same text, the same ranges; a shorter render, cut; no log buffer, none", () => {
+  test("C-5 the LOG buffer is a ring: when it lets its first lines go, the buffer written again from its render has no range (they would colour other text)", async () => {
+    const fixture = await createEditorFixture({ initialContent: "" });
+    try {
+      const ed = fixture.editor;
+      ed.logMessage("one line, the first");
+      ed.logMessage("another line");
+      ed.logMessage("a third line");
+      const lineOf = (n: number): string => String(run(ed, `(progn (buffer-switch "*Messages*") (buffer-line ${n}))`));
+      const lines = [lineOf(0), lineOf(1), lineOf(2)];
+      expect(run(ed, '(progn (buffer-switch "*Messages*") (buffer-set-face 0 0 0 5 "help-heading") (buffer-set-languages (list (list 1 1 "lisp"))) t)')).toBe(true);
+      // the greatest size of the log is lowered to ONE entry: the render keeps its last line only
+      expect(run(ed, "(set-message-log-max 1)")).toBe(1);
+      ed.logMessage("the newest line");
+      // the premise: the render keeps its NEWEST entry only; the first two lines are gone
+      expect([run(ed, '(progn (buffer-switch "*Messages*") (buffer-line-count))'), lineOf(0)]).toEqual([1, expect.stringContaining("the newest line")]);
+      expect(lineOf(0)).not.toContain("one line, the first");
+      expect(lines[0]).toContain("Welcome"); // the first line of the log is the welcome of the editor
+      expect(lines[1]).toContain("one line, the first");
+      expect(readRanges(ed, "*Messages*")).toEqual([[], []]);
+      // the size of the log is raised again: a range set on the line that is there is kept while the render begins with the same line
+      expect(run(ed, "(set-message-log-max 1000)")).toBe(1000);
+      expect(run(ed, '(progn (buffer-switch "*Messages*") (buffer-set-face 0 0 0 4 "help-heading") t)')).toBe(true);
+      ed.logMessage("a line after");
+      // a log rendered again while it is the current buffer leaves no name to the current buffer until a switch: the row switches first
+      lineOf(0);
+      expect([readRanges(ed, "*Messages*"), run(ed, '(progn (buffer-switch "*Messages*") (buffer-line-count))')]).toEqual([[[[0, 0, 0, 4, "help-heading"]], []], 2]); // the line is there, one more below it
+    } finally { fixture.dispose(); }
+  });
+
+  test("C-5 the reconcile of a workspace keeps the ranges of the LOG buffer as far as its render begins with the same lines: the same text, the same ranges; a render that begins the same and differs lower, the ranges of the lines that are the same; a render whose first line is gone, none; no log buffer, none", () => {
     const LOG = "first\nsecond\nfree\n";
     const log = coloured(LOG, [FACE(0, 0, 0, 5, "help-heading"), FACE(2, 0, 2, 4, "error")], [LANG(1, 1, ["first", "second", "free"])]);
     const same = new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, LOG);
     expect([rangesIn(same.buffers, NAME), rangesIn(same.buffers, "*Messages*")]).toEqual([[FACES_PLAIN, LANGS_PLAIN], [[[0, 0, 0, 5, "help-heading"], [2, 0, 2, 4, "error"]], [[1, 1, "lisp"]]]]);
-    const shorter = new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, "first\nsecond\nfr\n");
-    expect(rangesIn(shorter.buffers, "*Messages*")).toEqual([[[0, 0, 0, 5, "help-heading"], [2, 0, 2, 2, "error"]], [[1, 1, "lisp"]]]);
+    // the render begins the same and differs on its third line: the ranges of the first two lines are kept, that of the third is not
+    const differing = new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, "first\nsecond\nfr\nmore\n");
+    expect(rangesIn(differing.buffers, "*Messages*")).toEqual([[[0, 0, 0, 5, "help-heading"]], [[1, 1, "lisp"]]]);
+    // the render lost its first line: every other line went up, the ranges would colour other text
+    const shifted = new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, "second\nfree\nmore\n");
+    expect(rangesIn(shifted.buffers, "*Messages*")).toEqual([[], []]);
+    // a render that is the text with one line more below it: every range, as far as the text goes
+    const grown = new WorkspaceRuntime().reconcileWorkspace(workspace(log), 0, `${LOG}more\n`);
+    expect(rangesIn(grown.buffers, "*Messages*")).toEqual([[[0, 0, 0, 5, "help-heading"], [2, 0, 2, 4, "error"]], [[1, 1, "lisp"]]]);
     expect(rangesIn(new WorkspaceRuntime().reconcileWorkspace(workspace(), 0, LOG).buffers, "*Messages*")).toEqual([[], []]);
   });
 });
@@ -526,7 +562,7 @@ describe("SPEC-495 C-11, C-12", () => {
     expect([faceSpansOf(brought), languageSpansOf(brought)]).toEqual([undefined, undefined]);
   });
 
-  test("C-12 the section The REPL of the Editor says what is true: a buffer brought back by a workspace has its colours as soon as it is shown; the making again from the text is said of a buffer that has NO colour, not of one brought back by a workspace, and not of a killed buffer; its .info has both sentences", () => {
+  test("C-12 the section The REPL of the Editor says what is true: a buffer brought back by a workspace has its colours as soon as it is shown; the making again from the text is said of a buffer that has NO colour, not of one brought back by a workspace, and not of a killed buffer; and that a workspace saved before the piece brings its REPL back plain once; its .info has the sentences", () => {
     const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8");
     const start = manual.indexOf("@node Evaluation\n");
     expect(start).toBeGreaterThanOrEqual(0);
@@ -548,6 +584,9 @@ describe("SPEC-495 C-11, C-12", () => {
     for (const sentence of saying("made again from the text of the buffer")) expect(sentence).toContain("has no colour");
     for (const sentence of saying("as soon as it is shown")) expect(sentence).not.toContain("made again");
     for (const sentence of saying("killed")) expect(sentence).not.toMatch(/kept/);
+    // and what a workspace saved before the piece comes back as: plain once, until the buffer is coloured again
+    expect(saying("saved before")).toHaveLength(1);
+    expect(saying("saved before")[0]).toMatch(/until .*coloured the buffer again/);
     expect(saying("made again from the text of the buffer").length + saying("as soon as it is shown").length + saying("killed").length).toBeGreaterThanOrEqual(3); // the premise: the three were read
     const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8").replace(/\s+/g, " ");
     expect([info.includes("has its colours as soon as it is shown"), info.includes("A buffer that has no colour"), info.includes("plain until then")]).toEqual([true, true, false]);

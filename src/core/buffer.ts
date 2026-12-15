@@ -239,15 +239,46 @@ export class TextBufferImpl implements TextBuffer, FacedBuffer {
    * #393: a buffer made again from the text of SOURCE keeps what is fixed in it: its fixed
    * lines and its fixed prefix. #495: and its ranges, as far as the cells of the new text go.
    * The one door for a buffer of the editor that is written again from the text of the buffer
-   * that lives (a workspace brought in or cloned, a buffer moved to another workspace, a log
-   * buffer rendered again). A buffer read back from data comes through `create`, which takes
-   * the same two numbers and the same ranges as the data holds them.
+   * that lives (a workspace brought in or cloned, a buffer moved to another workspace). A log
+   * buffer written again from its render comes through `fromRender`. A buffer read back from
+   * data comes through `create`, which takes the same two numbers and the same ranges as the
+   * data holds them.
    * @param source - The buffer whose text is written again
    * @param content - The text of the new buffer
    * @returns The buffer
    */
   static again(source: TextBuffer, content: string): TextBufferImpl {
     return TextBufferImpl.create(content, source.getFixedLines(), source.fixedPrefix?.columns ?? 0, rangesOf(source));
+  }
+
+  /**
+   * #495: a LOG buffer written again from its RENDER. A log is a ring: when it lets its oldest
+   * lines go, the render loses its first lines and every other line goes up. So the ranges are
+   * kept as far as the render BEGINS WITH THE SAME LINES as the text of the buffer (lines added
+   * below, or a line changed lower down): a range is cut to the last line that is the same, and
+   * one on a line that is not there any more is dropped. A render whose first line is gone gives
+   * no range: it would colour other text than the one it was declared for. The fixed lines and
+   * the prefix go with the text as before (#393).
+   * @param source - The buffer whose log is rendered again
+   * @param render - The render of the log
+   * @returns The buffer
+   */
+  static fromRender(source: TextBuffer, render: string): TextBufferImpl {
+    const ranges = rangesOf(source);
+    if (ranges.length === 0) return TextBufferImpl.again(source, render);
+    const content = source.getContent();
+    const before = Either.isRight(content) ? content.right.split("\n") : [];
+    const after = render.split("\n");
+    // the number of lines the render begins with that are the lines of the buffer
+    let same = 0;
+    while (same < before.length && same < after.length && before[same] === after[same]) same++;
+    if (same === before.length) return TextBufferImpl.again(source, render);
+    const kept = ranges.flatMap((range): BufferRange[] => {
+      if (range.start.line >= same) return [];
+      const end = range.end.line < same ? range.end : { line: same - 1, column: before[same - 1]!.length };
+      return [{ ...range, end } as BufferRange];
+    });
+    return TextBufferImpl.create(render, source.getFixedLines(), source.fixedPrefix?.columns ?? 0, kept);
   }
 
   /**

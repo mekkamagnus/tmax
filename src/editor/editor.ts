@@ -462,7 +462,8 @@ export class Editor {
       // #452: each render of a log gives its buffer another object: that is another buffer, and the undo history of the name dies with the old one
       // #393: a log buffer is written again from its render. Its count of fixed lines
       // goes with it, as far as the render has lines (TextBufferImpl.create bounds it).
-      setBuffer: (name, text) => { forgetBufferHistory(this.model.session.undoRedo, name); this.buffers.set(name, TextBufferImpl.again(this.buffers.get(name) ?? TextBufferImpl.create(''), text)); },
+      // #495: its ranges as far as the render begins with the same lines; a ring that let its first lines go gives none.
+      setBuffer: (name, text) => { forgetBufferHistory(this.model.session.undoRedo, name); this.buffers.set(name, TextBufferImpl.fromRender(this.buffers.get(name) ?? TextBufferImpl.create(''), text)); },
       updateBufferMetadata: (name, meta) => { this.updateBufferMetadata(name, meta); },
     });
 

@@ -1129,7 +1129,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           if (log) {
             log.clear();
             // #393: the fixed lines and the prefix go with the buffer (bounded to the one empty line: none then).
-            buffersMap().set('*Messages*', TextBufferImpl.again(buffersMap().get('*Messages*') ?? TextBufferImpl.create(''), ''));
+            buffersMap().set('*Messages*', TextBufferImpl.fromRender(buffersMap().get('*Messages*') ?? TextBufferImpl.create(''), ''));
           }
           return Either.right(createNil());
         });
