@@ -2962,8 +2962,13 @@ the buffer read-only and makes it writable again on its last line.
 The four names below comment and uncomment lines with the comment prefix
 of the major mode of the buffer shown: ‘;’ for ‘lisp’, ‘//’ for
 ‘typescript’, ‘#’ for ‘python’.  ‘major-mode-get’ names the mode, and
-‘major-mode-set’ sets it.  The modes ‘fundamental’ and ‘markdown’ have
-no comment syntax, so the three names that change a line refuse there.
+‘major-mode-set’ sets it.  A comment syntax is given to the modes of a
+table of the code, by the name of the mode: ‘;’ for ‘lisp’, ‘clojure’
+and ‘scheme’; ‘//’ for ‘typescript’, ‘javascript’, ‘tsx’, ‘js’, ‘c’,
+‘cpp’, ‘c++’, ‘java’, ‘go’, ‘rust’, ‘swift’, ‘kotlin’ and ‘php’; ‘#’ for
+‘python’, ‘shell’, ‘bash’, ‘sh’, ‘zsh’, ‘ruby’, ‘yaml’, ‘toml’, ‘perl’,
+‘ini’ and ‘conf’.  Every other mode (‘fundamental’, ‘markdown’, ‘html’,
+‘text’) has none, and the three names that change a line refuse there.
 The command bound to ‘M-;’ in the normal and the visual modes is
 ‘comment-dwim’, of the core; these names are what it is made of.  A
 fresh editor is in ‘fundamental’: the examples of the three names that
@@ -3043,7 +3048,10 @@ prefix and the blank.  The lines of the buffer are read with
      When a line of the range is past the last line of the buffer,
      nothing changes: the error is ‘comment-region-lines: line N: Line
      number N is out of bounds (0-L)’, where N is that line and L the
-     last line of the buffer.  A count of arguments other than two is
+     last line of the buffer.  The buffer of the examples ends with a
+     newline, so an empty line follows its fourth: the first line past
+     the end is line 5.  A buffer of the four lines without it refuses
+     at line 4, with ‘(0-3)’.  A count of arguments other than two is
      the error ‘comment-region-lines requires exactly 2 arguments’.  An
      argument that is not a number gives ‘comment-region requires a
      number for argument at position 1’, or ‘position 2’ for the second:
@@ -3052,8 +3060,6 @@ prefix and the blank.  The lines of the buffer are read with
      ‘No comment syntax for major mode 'MODE'’; a buffer that is
      read-only is not changed: ‘Buffer is read-only’.
 
-     In the examples the mode is set in the form itself, so that the
-     form gives what is said in a fresh editor too.
           ;; the buffer holds these lines:
           ;; one
           ;;   two
@@ -3089,7 +3095,10 @@ prefix and the blank.  The lines of the buffer are read with
      When a line of the range is past the last line of the buffer,
      nothing changes: the error is ‘uncomment-region-lines: line N: Line
      number N is out of bounds (0-L)’, where N is that line and L the
-     last line of the buffer.  A count of arguments other than two is
+     last line of the buffer.  The buffer of the examples ends with a
+     newline, so an empty line follows its fourth: the first line past
+     the end is line 5.  A buffer of the four lines without it refuses
+     at line 4, with ‘(0-3)’.  A count of arguments other than two is
      the error ‘uncomment-region-lines requires exactly 2 arguments’.
      An argument that is not a number is ‘uncomment-region-lines
      requires a number for argument at position 1’, or ‘position 2’ for
@@ -3097,8 +3106,6 @@ prefix and the blank.  The lines of the buffer are read with
      comment syntax for major mode 'MODE'’; a buffer that is read-only
      is not changed: ‘Buffer is read-only’.
 
-     In the examples the mode is set in the form itself, so that the
-     form gives what is said in a fresh editor too.
           ;; the buffer holds these lines:
           ;; ; one
           ;;   ; two
@@ -3759,10 +3766,11 @@ takes the region it computes for its object.
    A _word_ is a run of ASCII letters, digits and underscores.  ‘inner’
 takes the word alone; ‘around’ takes the word and the blanks that follow
 it on the line.  The blanks before a word are never taken.  With the
-cursor on blanks, the word after them on the line is taken; on the
-blanks that end the line, the last word with its blanks.  With the
-cursor on a character that is neither a word character nor a blank (a
-hyphen, a dot), the run of word characters before it is taken.
+cursor on blanks, the word after them on the line is taken.  On the
+blanks that end the line no word follows: nothing is taken there, the
+region is empty, and a delete removes nothing.  With the cursor on a
+character that is neither a word character nor a blank (a hyphen, a
+dot), the run of word characters before it is taken.
 
    A _quoted string_ ends at the next quote of the same kind: there is
 no escape.  The quotes of the line are paired in order, the first with
@@ -3783,14 +3791,18 @@ the one that encloses that delimiter.
 cursor on the line, and its closing tag is the first one of that name
 after it.  ‘inner’ takes what is between the two; ‘around’ takes them
 too.  With the cursor on a closing tag whose line holds another opening
-tag after it, the region begins at that closing tag and ends at the
-closing tag of that other element.
+tag after it, the region ends at the closing tag of that other element:
+‘around’ begins at that closing tag, and ‘inner’ at its last character.
 
    A ‘change’ deletes the region and puts the editor in the insert mode;
 a ‘delete’ deletes only.  Neither moves the cursor, and the text removed
 is put in the delete register.  When nothing is found on the line, a
 delete and a change give ‘nil’, change nothing and leave the mode as it
-is.
+is.  An empty region (two quotes side by side, two delimiters, an
+element with nothing in it) is not nothing found: a delete removes
+nothing, and a change gives ‘INSERT’ and enters the insert mode.  For
+the word, the entries of ‘change-inner-word’ and ‘change-around-word’
+say the two cases that give ‘nil’.
 
    In the examples, the line of the cursor is read with ‘buffer-line’
 and ‘cursor-line’, the column of the cursor with ‘cursor-column’, and
@@ -4001,7 +4013,8 @@ the mode of the editor with ‘editor-mode’.
           (change-inner-tag)  ; => INSERT
           (buffer-line 2)  ; => "<a><b></b></a>"
           ;; the cursor on a closing tag, with another opening tag after it on the line:
-          ;; the region begins there and ends at the closing tag of that other element
+          ;; the region ends at the closing tag of that other element; it begins there
+          ;; for around, and at the last character of the closing tag for inner
           (cursor-move 3 4)
           (change-inner-tag)  ; => INSERT
           (buffer-line 3)  ; => "<p>a</p</b>"
@@ -4028,9 +4041,12 @@ the mode of the editor with ‘editor-mode’.
      are not read.
 
      When the line of the cursor holds no word character, nothing is
-     removed, and the insert mode is entered all the same.  An empty
-     buffer gives ‘nil’, changes nothing and leaves the mode as it was.
-     A read-only buffer is refused with the error ‘Buffer is read-only’.
+     removed, and the insert mode is entered all the same: on a line of
+     punctuation, on a line of blanks, and on the blanks that end a
+     line.  Two cases give ‘nil’ and leave the mode as it was: an empty
+     buffer, and the cursor on white characters when no line of the
+     buffer follows the line of the cursor.  A read-only buffer is
+     refused with the error ‘Buffer is read-only’.
           ;; the buffer holds these lines:
           ;; one two three four
           ;;   lead word
@@ -4250,7 +4266,8 @@ the mode of the editor with ‘editor-mode’.
           (change-around-tag)  ; => INSERT
           (buffer-line 2)  ; => "<a></a>"
           ;; the cursor on a closing tag, with another opening tag after it on the line:
-          ;; the region begins there and ends at the closing tag of that other element
+          ;; the region ends at the closing tag of that other element; it begins there
+          ;; for around, and at the last character of the closing tag for inner
           (cursor-move 3 4)
           (change-around-tag)  ; => INSERT
           (buffer-line 3)  ; => "<p>a"
@@ -4277,9 +4294,12 @@ the mode of the editor with ‘editor-mode’.
      Arguments after the first are not read.
 
      When the line of the cursor holds no word character, nothing is
-     removed, and the insert mode is entered all the same.  An empty
-     buffer gives ‘nil’, changes nothing and leaves the mode as it was.
-     A read-only buffer is refused with the error ‘Buffer is read-only’.
+     removed, and the insert mode is entered all the same: on a line of
+     punctuation, on a line of blanks, and on the blanks that end a
+     line.  Two cases give ‘nil’ and leave the mode as it was: an empty
+     buffer, and the cursor on white characters when no line of the
+     buffer follows the line of the cursor.  A read-only buffer is
+     refused with the error ‘Buffer is read-only’.
           ;; the buffer holds these lines:
           ;; one two three four
           ;;   lead word
@@ -4627,7 +4647,8 @@ the mode of the editor with ‘editor-mode’.
           (delete-around-tag)  ; => nil
           (buffer-line 2)  ; => "<a></a>"
           ;; the cursor on a closing tag, with another opening tag after it on the line:
-          ;; the region begins there and ends at the closing tag of that other element
+          ;; the region ends at the closing tag of that other element; it begins there
+          ;; for around, and at the last character of the closing tag for inner
           (cursor-move 3 4)
           (delete-around-tag)  ; => nil
           (buffer-line 3)  ; => "<p>a"
@@ -7285,8 +7306,11 @@ cursor, as the selection is read with ‘visual-get-selection’.
      of that WORD; on a white character, or already at the last
      character of a WORD, to the last character of the next WORD, on the
      next line when this one holds no character that is not white.  An
-     empty line is passed.  At the end of the buffer the cursor stays
-     where the motion left it.  Give ‘nil’.
+     empty line is passed.  When no WORD is left, the cursor goes to the
+     last line of the buffer and stays there: at its last character when
+     that line is not empty, white or not, and at its first column when
+     it is empty (a buffer that ends with a newline has an empty last
+     line).  Give ‘nil’.
 
      A count that is 0 or less moves the cursor not, and a fractional
      count moves as many times as the next whole number.  Two arguments
@@ -7305,6 +7329,7 @@ cursor, as the selection is read with ‘visual-get-selection’.
           (cursor-position)                          ; => (0 10)
           (let ((count 2)) (word-end-WORD count))    ; => nil
           (cursor-position)                          ; => (1 6)
+          ;; the buffer ends with a newline: an empty third line follows the two:
           (word-end-WORD)                            ; => nil
           (cursor-position)                          ; => (2 0)
           (word-end-WORD)                            ; => nil
@@ -7325,9 +7350,10 @@ cursor, as the selection is read with ‘visual-get-selection’.
      stops at the first character after them that is not white, on a
      later line when the rest of this one is white.  An empty line is
      passed.  When no character that is not white is left, the cursor
-     stands on the last line of the buffer, at its first column when
-     that line is empty (a buffer that ends with a newline has an empty
-     last line), and stays there.  Give ‘nil’.
+     stands on the last line of the buffer, at its last character when
+     that line is not empty, white or not, and at its first column when
+     it is empty (a buffer that ends with a newline has an empty last
+     line); and it stays there.  Give ‘nil’.
 
      A count that is 0 or less moves the cursor not, and a fractional
      count moves as many times as the next whole number.  Two arguments
@@ -7406,15 +7432,14 @@ cursor, as the selection is read with ‘visual-get-selection’.
      cursor, COUNT times (once when no count is given); the keys ‘g e’.
      A word is a run of ASCII letters, digits and underscores, as for
      ‘word-next’; punctuation and white characters are passed.  The
-     character before the cursor is read first: one step back, to the
-     end of the line before when the cursor is at the first column of
-     its line.  The characters that are not of a word are passed
-     backwards, and the cursor stops at the last character of the word.
-     So from inside a word the cursor goes to the last character of the
-     word before it, not to the end of the word it is in; and called
-     again from the last character of a word, it goes to the character
-     before, in the same word.  At the start of the buffer the cursor
-     stays.  Give ‘nil’.
+     cursor goes two characters back, to the end of the line before when
+     it must leave its line; then the characters that are not of a word
+     are passed backwards, and the cursor stops on the character it
+     reaches, the last character of a word.  So from inside a word, from
+     its second character on, the cursor goes two characters back; from
+     the first character of a word, or from a character that is not of a
+     word, it goes to the last character of the word before.  At the
+     start of the buffer the cursor stays.  Give ‘nil’.
 
      A count that is 0 or less moves the cursor not, and a fractional
      count moves as many times as the next whole number.  Two arguments
@@ -7451,14 +7476,15 @@ cursor, as the selection is read with ‘visual-get-selection’.
      Move the cursor to the last character of the WORD before the
      cursor, COUNT times (once when no count is given); the keys ‘g E’.
      A WORD is a run of characters that are not white, on one line.  The
-     character before the cursor is read first: one step back, to the
-     end of the line before when the cursor is at the first column of
-     its line.  The white characters are passed backwards, and the
-     cursor stops at the last character of the WORD; a punctuation
-     character is part of the WORD, so the last character of ‘foo.bar’
-     is ‘r’.  Called again from the last character of a WORD, the cursor
-     goes to the character before, in the same WORD. At the start of the
-     buffer the cursor stays.  Give ‘nil’.
+     cursor goes two characters back, to the end of the line before when
+     it must leave its line; then the white characters are passed
+     backwards, and the cursor stops on the character it reaches.  A
+     punctuation character is part of the WORD, so the last character of
+     ‘foo.bar’ is ‘r’.  So from inside a WORD, from its second character
+     on, the cursor goes two characters back: from the ‘a’ of ‘foo.bar’
+     to its dot.  From the first character of a WORD, or from a white
+     character, it goes to the last character of the WORD before.  At
+     the start of the buffer the cursor stays.  Give ‘nil’.
 
      A count that is 0 or less moves the cursor not, and a fractional
      count moves as many times as the next whole number.  Two arguments
@@ -8614,15 +8640,16 @@ folder by mode, named as the mode (‘text-mode’, ‘emacs-lisp-mode’).  A
 file begins with lines of header, each a comment that starts with ‘#’:
 ‘key:’ gives the key, ‘name:’ the name shown in a list.  A line ‘# --’
 ends the header, and what follows is the body.  A line ‘# condition:’ is
-read and used by nothing.  A file without ‘# --’ is a body whole, and
-its key is the name of the file; a file without ‘key:’ takes the name of
-the file for its key, and one without ‘name:’ takes its key for its
-name.  The body is the text to insert, where ‘$1’, ‘$2’ and so on are
-the fields in the order of their numbers, ‘{1:text}’ is a field whose
-default text is ‘text’, and ‘$0’ is the place the cursor goes to last.
-The folder ‘text-mode’ holds the snippets of every mode: they come after
-those of the mode itself, for every mode but ‘text-mode’ and
-‘fundamental’.
+read and used by nothing.  In a file without ‘# --’ the body begins at
+the first line that does not start with ‘#’: a ‘key:’ or ‘name:’ line
+read before it is kept, and without a ‘key:’ line the key is the name of
+the file.  A file without ‘name:’ takes its key for its name; a file
+whose lines all start with ‘#’ has no body and is not a snippet.  The
+body is the text to insert, where ‘$1’, ‘$2’ and so on are the fields in
+the order of their numbers, ‘{1:text}’ is a field whose default text is
+‘text’, and ‘$0’ is the place the cursor goes to last.  The folder
+‘text-mode’ holds the snippets of every mode: they come after those of
+the mode itself, for every mode but ‘text-mode’ and ‘fundamental’.
 
    The names of this section are what those commands use.  They read the
 folders, give the fields of a body and keep the field that is current.
@@ -8888,14 +8915,14 @@ you want them.
      the cursor to the field ‘snippet-current-field’ gives.
 
      FIELDS that is not a list gives ‘nil’ and begins nothing.  The
-     items of FIELDS are not checked either: a list that holds something
-     else than a field is an error of the engine.  A list that is empty,
-     or holds no field with a position, begins an expansion without a
-     field: ‘snippet-field-active-p’ gives ‘t’, and
-     ‘snippet-current-field’ gives ‘nil’.  The kinds of the three
-     arguments are not checked: the count alone is, and a count other
-     than three is the error ‘snippet-start-expansion requires exactly 3
-     arguments’.
+     items of FIELDS are not checked either: an item that is not a list
+     is an error of the engine, whose text is the engine's own (the last
+     line of the example).  A list that is empty, or holds no field with
+     a position, begins an expansion without a field:
+     ‘snippet-field-active-p’ gives ‘t’, and ‘snippet-current-field’
+     gives ‘nil’.  The kinds of the three arguments are not checked: the
+     count alone is, and a count other than three is the error
+     ‘snippet-start-expansion requires exactly 3 arguments’.
           (snippet-start-expansion "not a list" 0 0)  ; => nil
           (snippet-field-active-p)  ; => nil
           (snippet-start-expansion (list) 0 0)  ; => nil
@@ -8909,6 +8936,7 @@ you want them.
           (snippet-start-expansion)  ; => error "snippet-start-expansion requires exactly 3 arguments"
           (snippet-start-expansion (list) 0)  ; => error "snippet-start-expansion requires exactly 3 arguments"
           (snippet-start-expansion (list) 0 0 1)  ; => error "snippet-start-expansion requires exactly 3 arguments"
+          (snippet-start-expansion (list 1) 0 0)  ; => error "undefined is not an object (evaluating 'items[0].value')"
 
 
 File: tlisp.info,  Node: Editor API --- AST,  Next: Editor API --- Clipboard,  Prev: Editor API --- Miscellaneous,  Up: Top
@@ -9515,7 +9543,7 @@ Index
 * format:                                Standalone Runtime. (line   71)
 * gensym:                                Standard Library.   (line  803)
 * ghost text:                            Editor API --- Text Editing.
-                                                             (line  392)
+                                                             (line  399)
 * GitHub remote:                         Editor API --- Browse URL.
                                                              (line    6)
 * global minor modes:                    Editor API --- Minor Modes.
@@ -9530,7 +9558,7 @@ Index
 * indentation:                           Editor API --- Indent.
                                                              (line    6)
 * inline completion:                     Editor API --- Text Editing.
-                                                             (line  392)
+                                                             (line  399)
 * intern:                                Standard Library.   (line  803)
 * introduction:                          Introduction.       (line    6)
 * JSON:                                  Editor API --- JSON.
@@ -9677,42 +9705,42 @@ Node: Module System99416
 Node: Editor API --- Buffer100870
 Node: Editor API --- Cursor130165
 Node: Editor API --- Text Editing135577
-Node: Editor API --- Strings and Arrays159059
-Node: Editor API --- Search165555
-Node: Editor API --- Regular Expressions173983
-Node: Editor API --- Visual185396
-Node: Editor API --- Text Objects189094
-Node: Editor API --- Kill Ring229959
-Node: Editor API --- Undo/Redo230816
-Node: Editor API --- Modes245614
-Node: Editor API --- Files246803
-Node: Editor API --- JSON263139
-Node: Editor API --- Processes268236
-Node: Editor API --- Folds309015
-Node: Editor API --- Key Bindings316468
-Node: Editor API --- Modules316834
-Node: Editor API --- Hooks323613
-Node: Editor API --- Loading324403
-Node: Editor API --- Syntax325318
-Node: Editor API --- Major Modes342504
-Node: Editor API --- Minor Modes358684
-Node: Editor API --- Plugins364795
-Node: Editor API --- Windows365764
-Node: Editor API --- Registers366559
-Node: Editor API --- LSP367358
-Node: Editor API --- Navigation369352
-Node: Editor API --- Count Prefix385304
-Node: Editor API --- Dired385757
-Node: Editor API --- Replace396467
-Node: Editor API --- Indent397287
-Node: Editor API --- Miscellaneous397912
-Node: Editor API --- AST465004
-Node: Editor API --- Clipboard467876
-Node: Editor API --- Terminal & Viewport468613
-Node: Editor API --- Browse URL469498
-Node: Editor API --- Confirmations473846
-Node: Testing Framework491114
-Node: Index492493
+Node: Editor API --- Strings and Arrays159733
+Node: Editor API --- Search166229
+Node: Editor API --- Regular Expressions174657
+Node: Editor API --- Visual186070
+Node: Editor API --- Text Objects189768
+Node: Editor API --- Kill Ring231671
+Node: Editor API --- Undo/Redo232528
+Node: Editor API --- Modes247326
+Node: Editor API --- Files248515
+Node: Editor API --- JSON264851
+Node: Editor API --- Processes269948
+Node: Editor API --- Folds310727
+Node: Editor API --- Key Bindings318180
+Node: Editor API --- Modules318546
+Node: Editor API --- Hooks325325
+Node: Editor API --- Loading326115
+Node: Editor API --- Syntax327030
+Node: Editor API --- Major Modes344216
+Node: Editor API --- Minor Modes360396
+Node: Editor API --- Plugins366507
+Node: Editor API --- Windows367476
+Node: Editor API --- Registers368271
+Node: Editor API --- LSP369070
+Node: Editor API --- Navigation371064
+Node: Editor API --- Count Prefix387439
+Node: Editor API --- Dired387892
+Node: Editor API --- Replace398602
+Node: Editor API --- Indent399422
+Node: Editor API --- Miscellaneous400047
+Node: Editor API --- AST467451
+Node: Editor API --- Clipboard470323
+Node: Editor API --- Terminal & Viewport471060
+Node: Editor API --- Browse URL471945
+Node: Editor API --- Confirmations476293
+Node: Testing Framework493561
+Node: Index494940
 
 End Tag Table
 
