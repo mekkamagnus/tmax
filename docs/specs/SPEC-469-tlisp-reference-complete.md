@@ -337,7 +337,8 @@ block and runs every line in a fresh editor (`ALL LINES GIVE WHAT THEY SAY`). Th
   which the reader does not read, and said of `=` that it is "numeric equality".
 - **Two setups of the rows** (`rowsOfAPiece`), each a change in the two generic rows, written as the first option of its point under Open (17 and 18)
   and NOT pushed until the lead has answered:
-  - a private HOME for the two names of the cache (`inAPrivateHome`: the lines piece 4 wrote on `docs-469-p4`); `cache-save` writes
+  - a private HOME for the two names of the cache (`inAPrivateHome`: the lines piece 4 wrote on `docs-469-p4` for its point 14, which stands on that branch with its DECIDED line: the points 13 and 14
+  of Open are piece 4's and are not on this branch until it lands); `cache-save` writes
     `~/.config/tmax/backlink-cache.json` and replaces the file that is there;
   - the row of the line for a name whose value is not the same from one editor to the next AND whose line has words (`shell`, whose answer is the
     name of a terminal): its one form and its boundaries are looked for inside the checked lines, which hold the call and give a fixed answer
@@ -727,7 +728,7 @@ text as it was written (M-35 holds).
 18. **A private HOME for the names of the cache, and what the fence does not see** (piece 5). `cache-save` writes
    `~/.config/tmax/backlink-cache.json` and replaces the file that is there; `cache-load` reads it. A line without words must have a successful
    bare call, so `cache-save` cannot be shown without writing. The wrapper of the unit suite makes no private HOME: committed without a setup, the
-   row would empty the cache of whoever runs the test. (A, written) As point 14: the two names are declared in the list of their piece
+   row would empty the cache of whoever runs the test. (A, written) As point 14, which stands on the branch of piece 4 (`docs-469-p4`) with its DECIDED line: the two names are declared in the list of their piece
    (`inAPrivateHome`), with the lines piece 4 wrote. The fence of point 14 refuses an entry whose FORMS name a file under the HOME; `cache-save`
    names none, so the fence does not see it: only its declaration in the list protects against it. (B) The whole file of the test runs under a
    private HOME (one door for every piece), and the list of a piece is not needed.
