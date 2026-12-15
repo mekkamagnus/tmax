@@ -630,3 +630,66 @@ The criteria marked `(record)` in the spec (M-32, M-33, M-34) are judged from th
   positions from arithmetic in its head: its proof gave the values.
 - **The two points put to the user** (2026-12-15, about 10:15, in the dialog `/ask-user-question` of the tab): Open 13 "A:
   comment stands" and Open 14 "A: private HOME in the row". The text stays as it was written.
+
+## Findings — piece 4
+
+One line by finding, with its status. A finding is closed when the TEXT says what the code does on this head and its example
+gives what the code gives. The fix of the tab is read against the measure before it is committed.
+
+| Id | Round | Severity | Where | What is wrong | Status |
+|---|---|---|---|---|---|
+| 4-1 | 1 | HIGH | the introduction of Text Objects | "on the blanks that end the line, the last word with its blanks": nothing is taken there (the region is empty) | CLOSED in the fix of round 1 |
+| 4-2 | 1 | HIGH | `change-inner-word`, `change-around-word` | a change on a line of blanks was said to give `nil` always | CLOSED: the rule is written (it holds for the last line of the buffer alone) |
+| 4-3 | 1 | MEDIUM | `comment-region-lines`, `uncomment-region-lines` | a sentence said a form of the examples sets the mode; the comment stands for it | CLOSED |
+| 4-4 | 1 | MEDIUM | the introduction of Comments | only `fundamental` and `markdown` were named as modes without a syntax | CLOSED: the table, by name |
+| 4-5 | 1 | MEDIUM | `word-previous-end-WORD` | from inside a WORD the cursor goes two characters back; no sentence said it | CLOSED, with `word-previous-end` (the same class) |
+| 4-6 | 1 | LOW | the introduction of Text Objects, `change-inner-tag` | on a closing tag, the region was said to begin there for inner too | CLOSED: inner begins at its last character |
+| 4-7 | 1 | LOW | `word-end-WORD` | an expectation holds through an empty last line the entry did not name | CLOSED |
+| 4-8 | 1 | LOW | `comment-region-lines`, `uncomment-region-lines` | an error names line 5 where a buffer of the four lines gives line 4 | CLOSED: the entry says both |
+| 4-9 | 1 | LOW | `snippet-start-expansion` | an error of the engine named without its text | CLOSED: spelled, with an example |
+| 4-10 | 1 | LOW | the introduction of Snippets | "a file without `# --` is a body whole": the body begins at the first line that does not start with `#` | CLOSED |
+| 4-11 | 1 | LOW | `word-next-WORD`, `word-end-WORD` | at the end, on a last line that is not empty, the cursor lands on its last character, white or not | CLOSED |
+
+## Piece 4 — the rounds
+
+### Round 1 — 2026-12-15 (12:38 to 12:47)
+
+- **The prompt:** `GRADE/469/round-p4-1/prompt.txt` (59 slices: the spec whole in six, the build of the piece in the record,
+  the 50 entries in 19, the code in 31, the test in 2; `check-slices.py`: all in bounds on `3922622a`). The head graded:
+  `3922622a`.
+- **The verifier:** glm-5.4[1m] (codex answered its probe with its limit). **GRADE: 7 of 10.** Eleven findings: 2 HIGH, 3 MEDIUM,
+  6 LOW. M-40 and M-43 NOT MET; the other criteria MET (M-44, M-45 and M-46 `MET (record)`).
+- **Tokens (bytes / 4):** the prompt 5,152 (20,606 bytes); the spec 19,001 (76,005 bytes); the verdict 2,077 (8,306 bytes);
+  the coach: none after round 1.
+- **Read whole, then measured** (`GRADE/469/piece-4/probe-round-p4-1.log`, `-1b.log`, `-1c.log`), in a fresh editor for each
+  call:
+  - 4-1 holds: on the blanks that end a line the region is empty and a delete removes nothing.
+  - 4-2 does NOT hold as written. On a line of blanks a change gives `INSERT` and enters the insert mode when a line of the
+    buffer follows; it gives `nil` and leaves the mode when the line of the cursor is the last line of the buffer. The log the
+    grader cited had the line as the last one. An empty buffer gives `nil`. On a line of punctuation the change gives `INSERT`
+    there too.
+  - An empty region is not "nothing found" for any object: two quotes, two delimiters, an element with nothing in it give
+    `INSERT` and the insert mode (`-1c.log`). The first text of the fix called the word the one object that can give an empty
+    region; the measure undid it before the commit.
+  - 4-5 holds, and the class is both names: in `foo.bar baz` each motion back lands two characters back, then over what is not
+    of the word (`-1b.log`, column by column). `word-previous-end` was of the class though the grader named the other alone.
+  - 4-6, 4-7, 4-10 and 4-11 hold as written. 4-8 holds: the buffer the row makes always ends with a newline.
+  - 4-9 holds with another list: `(list 1)` gives the error `undefined is not an object (evaluating 'items[0].value')`.
+- **The fix, by class** (`fix-round-p4-1.py`, `fix-round-p4-1b.py`, `fix-round-p4-1c.py`: in the block of each family and in the
+  manual alike; commit `ae5bc716`):
+  - the word where no word follows: the introduction, and the two entries of the change of the word with the rule;
+  - a sentence left behind by an edit (4-3): the two entries of the comments;
+  - the motions back and the end of a buffer (4-5, 4-7, 4-11): the four entries of the words and the example of `word-end-WORD`;
+  - a buffer that ends with a newline (4-8): the two entries say what the buffer of the row holds and what four lines give;
+  - the rest by entry: the table of the comment syntax (4-4), the closing tag (4-6), the error of the engine spelled with an
+    example (4-9), the file without `# --` (4-10).
+- **Two faults of the fix itself, read in its diff before the commit:** a sentence appended three times by a rerun of the
+  script; the empty line named in the marker of the buffer, which made a sixth line (the row saw it). Both undone.
+- **After the fix:** the whole file 22 of 22 (`GRADE/469/piece-4/green-round1-2.log`, 250 s); the four proofs on the blocks as
+  they stand (`probe-textobjects-proof-r1.log`, `probe-words-comments-ghost-proof-r1.log`, `probe-snippets-proof-r1.log` and
+  `probe-snippets-proof.out`, `probe-dired-occur-proof-r1.log`): `ALL LINES GIVE WHAT THEY SAY`; `tlisp.info` rebuilt by
+  `make info`: one file, 420,366 bytes. The test did not change: the typechecks and the 14 files were not run again.
+- **Out of this piece** (the grader): `bufferOf` of the test ends every buffer with a newline, so each has an empty last line
+  its first comment does not name.
+- **A slip of the tab:** the four proofs were run with the last lines of the wrapper sent to `/dev/null`; the twelve private
+  folders were read from the second line of each log and removed by their literal names.
