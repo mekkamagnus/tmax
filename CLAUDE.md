@@ -348,7 +348,7 @@ its mistake cannot happen. Evidence lives in `docs/learnings.md` and the agent m
 | Rule (the mistake class) | Seen | What enforces it | Level |
 |---|---|---|---|
 | Every commit typechecks; no conflict markers; no raw NUL byte in a staged file | 2026-12-15 (two tab self-reports); learnings: "Bun does not enforce TypeScript" | `scripts/git-hooks/pre-commit` — install with `git config core.hooksPath scripts/git-hooks` in every clone; the full typecheck stays in CI | hook (enforced) |
-| Never call `tmax` without a private socket and private `TMPDIR`/`HOME`; a bare `tmax -e` reaches or spawns a daemon on the user's socket | measured 3+ times, 2026-11-29 to 12-15 | `scripts/tmax-priv.ts` is the supported way; orders point at it | wrapper (the bare path still exists) |
+| Never call `tmax` without a private socket and private `TMPDIR`/`HOME`; a bare `tmax -e` reaches or spawns a daemon on the user's socket | measured 3+ times, 2026-11-29 to 12-15 | `scripts/run-tmax-private.ts` is the supported way; orders point at it | wrapper (the bare path still exists) |
 | A removal in a shared temp folder is its own command, by exact literal names, never through a variable or a wildcard | twice (2026-12-01, 2026-12-12) | nothing yet; the harness refusal is partial | docs (unenforced) |
 | A wait loop sleeps in its body; never `until …; do :; done` | twice (2026-12-13, 2026-12-14; three cores burned each time) | nothing yet | docs (unenforced) |
 | Never send keys or text to the user's editor without reading its pane in the same second | twice (2026-12-11, 2026-12-15) | `/tmax-open-file` does it for file opens; no guard for hand sends yet | docs (unenforced) |
