@@ -628,5 +628,5 @@ The criteria marked `(record)` in the spec (M-32, M-33, M-34) are judged from th
   so six private folders of two of its runs (about 01:20 to 01:21 UTC) stay in the temp folder of the user, their names never
   read; they were not searched for (the order forbids a scan of the temp folder). The fork of the snippets wrote six lines of
   positions from arithmetic in its head: its proof gave the values.
-- **Not done before the word of the lead and of the user:** round 1. The two setups change the rows that the pieces before
-  share (`MANUALS: WAITING FOR THE LEAD`), and Open 13 and 14 are put to the user.
+- **The two points put to the user** (2026-12-15, about 10:15, in the dialog `/ask-user-question` of the tab): Open 13 "A:
+  comment stands" and Open 14 "A: private HOME in the row". The text stays as it was written.
