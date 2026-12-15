@@ -23,6 +23,15 @@ time written below.
 - 2026-12-15: "why doesn't the reple have syntax highlighting?" (message to the lead; issue #490).
 - 2026-12-15: "Create an issue for 07 than implement it if it isn't too complicated" (message; the
   issue is #490).
+- 2026-12-15, about 03:58, the three labels the user chose in the dialog of the lead (`/ask-user-question`),
+  before the questions were posted: the face of the prompt and of the marker "Blue"; the face of a line
+  that begins with `Error:` "Red (Recommended)"; the price of a key "Accept the price (Recommended)"
+  (the lead wrote them in the order at 12:41, word 5, item 4).
+- 2026-12-15, 12:41, the landing (through the lead, in the pane): "Ship it, with a note". By the letter
+  C-12 is not met for one failure: a row of the child run of the guard of BUG-16 that failed under the
+  load of the full run and is in no log; the file passes alone on both sides; 17 of the 19 failures are
+  in `main`'s own full run by name (the record, the Evidence). The piece lands as it stands, and the
+  comment on the issue says so in plain words. Q-5 stays with the user, built as "leave", under Open.
 - 2026-12-15, 04:00, the three questions of the piece answered in advance (through the lead, in
   the pane of the tab `work-repl-color`):
   - "the prompt and the marker => are BLUE (the mock 6b, face help-link)";
@@ -112,6 +121,9 @@ on a line of an output: nothing is coloured on `main`).
 | C-11 | The manual says what the buffer shows: `docs/tmax/tlisp.texinfo`, the chapter Evaluation, has a section on the REPL of the editor (how it is opened, what a line of the transcript is, the three faces); its `.info` is built again in the same commit. | a row reads the section; `make info` in `docs/tmax` |
 | C-12 | The chain of the end: the three typechecks exit 0; the full unit suite has the failures of `main` by name and no other; the sweep has its known failures and no other; the mutations of the piece are killed. `(record)` | the record file, "Evidence" |
 
+C-12 at the landing: NOT MET by the letter for ONE failure, by the word of the user "Ship it, with a
+note" (the record, the Evidence, item 3 of the full unit suite). Every other line of it holds.
+
 C-10 in numbers (the record, M1 and M4): without a range a key takes a median of 31.6 ms (nine of
 ten under 49 ms); with the fixed lines in one range 71.3 ms (under 194 ms); with the ranges of this
 design, 250 languages and 501 faces, 47.0 ms (under 95.5 ms). The limits are the numbers of step a
@@ -156,8 +168,8 @@ text: it is put to the user before round 1.
   shows no colour until a command of the mode runs: no hook of the editor runs at the selection of
   a buffer. (a) leave: the colour comes at the next `tlisp-repl`, `A`, `o`, a recall at the prompt,
   Enter or a print from a file; (b) a hook at the selection of a buffer, a primitive of TypeScript:
-  another piece. Recommended: (a). State: open, the user's (put at 04:50 on 2026-12-15; built as
-  (a) until the user answers or twelve hours pass).
+  another piece. Recommended: (a). State: open, the user's (put at 04:50 on 2026-12-15; the user asked for an
+  explanation of the other way before deciding: the lead's word of 12:41). Built as (a).
 - **Q-6** An input of several forms on several lines: its range covers its first form. The REPL
   evaluates both and prints one value (M3). Recommended: leave; C-7 writes it as a row. State: open.
 
