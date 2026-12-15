@@ -11,6 +11,10 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-2 | HIGH | `rangesWithin` (`src/core/buffer-faces.ts:61-62`): an end on a NEGATIVE line is not refused; `lines[-1]` is undefined and the buffer throws. By the load of a workspace (`WorkspaceManager.dataToWorkspace`) the whole workspace answers Left. No row has a negative end line. | fixed `1d0eddee`; round 2 reads it |
+| F-2 | 1 | C-12 | MEDIUM | The new sentence of the manual (`docs/tmax/tlisp.texinfo:244-248`) says the colours are kept when a buffer is KILLED and made again (false: a killed buffer is a new one), and that they are made again at Enter, A, o or Up in a buffer a workspace brought back (false: it has them). The row reads two phrases only. | fixed `3f391226` and `1d0eddee`; round 2 reads it |
+| F-3 | 1 | — | LOW | The comment above `tlisp-repl--colour-again` (`src/tlisp/core/commands/tlisp-repl.tlisp:44-47`) still says the ranges do not go with the text when a workspace brings the buffer back. | fixed `3f391226`; round 2 reads it |
+| F-4 | 1 | — | LOW | The comment inside the rewritten row of `repl-colour-490.test.ts` (`:629-630`) says the print runs on a plain buffer; the buffer has its ranges there. | fixed `3f391226`; round 2 reads it |
 
 ## Measured before round 1
 
@@ -68,6 +72,46 @@ source. The folder is `GRADE/495/` (not committed).
     and 2 fail on the tree AND the same two rows (`F2-3 the capture`, `F2-3 the terminal client`, each
     with two editors) by the same 5 s timeouts on the source of `main`. So they are not of this piece;
     they are read again behind the gate at the end.
+
+- **M4, step f: the evidence before round 1** (`e3b66ca2`): `GRADE/495/rows-r1b.log` (17 files, one at a time, behind
+  the gate: 16 PASS, `chore44-baseline-inventory` 5 pass 2 fail, the same two rows on the source of `main`:
+  `alone-main-chore44.log`); `typecheck-r1b.log` (three exits 0, 0 errors); `mutations-r1b.log` (17 of 17 killed, the
+  seven files as they were). One mutation lived in the run before (`mutations-r1b.first.log`: m03, a first cell past its
+  line dropped by a second rule only): its row is `e3b66ca2`. Runs of the scripts stopped on the scripts before (a
+  runner that refused the absolute path of a script; a mutation with a bracket too many, called SURVIVED by a script
+  that read no summary): `rows-r1.log`, `rows-r1a.log`, `mutations-r1.log`, `mutations-r1a.log`.
+
+## Round 1 — 2026-12-16
+
+- **Head:** `e3b66ca2`. **Grader:** glm-5.4[1m] (codex at its limit: its probe answered with the usage limit).
+- **Verdict:** C-1, C-3 to C-12 MET; C-2 NOT MET; C-13 and C-14 DEFERRED. `GRADE: 6/10`. Four findings (one HIGH,
+  one MEDIUM, two LOW), `GRADE/495/round-1/grade.md`. What it attacked and found holding: the 13 members of the
+  census of class 1; the log buffer cut by a shorter render; the help page cleared in place before a new page; the hash
+  of the last save in the memory of the daemon; the rows of #393, #406, #423, #452 and #490.
+- **F-1 by a run** (`GRADE/495/round-1/probe-f1.log`; the grader starts nothing): `rangesWithin` with an end on
+  the line -1, and `create` with one, and one with the line -5: three throws (`lines[-1]` is undefined).
+- **Coach:** glm-5.4[1m], read whole against the code before any fix (its whole answer is
+  `GRADE/495/round-1/COACH.md`; the lines of the table above are its lines). It found no wrong finding.
+  - F-1, C-2, HIGH, `src/core/buffer-faces.ts:59-62`: add `to.line < 0` to the one `if` that drops a range; the row
+    gets a negative end line. Members: `rangesOfData` says "a field that is not an array is none" and no row writes
+    one; the criterion says "a string for a position" and the row gives a number only.
+  - F-2, C-12, MEDIUM, `docs/tmax/tlisp.texinfo:244-248`: the sentence said of a killed buffer and of the keys in a
+    buffer that has its colours; replace it, build the `.info` again. Member: the title of the block at
+    `repl-colour-490.test.ts:597`.
+  - F-3, LOW, `src/tlisp/core/commands/tlisp-repl.tlisp:44-47`: the comment says what was true before; replace it,
+    the function does not change.
+  - F-4, LOW, `test/unit/repl-colour-490.test.ts:629-630`: the comment of the row; no assertion changes.
+- **Classes:** (1) a door of "nothing is thrown" that the guard left open, and doors of the same rule that no row
+  read (F-1); (2) a sentence wider than the code, in the manual and in a title (F-2); (3) a comment that says what
+  was true before the piece (F-3, F-4).
+- **Fix:** `4c1c0d8a` (the spec: C-3 and C-12 said more precisely), `3f391226` (the classes 2 and 3) and
+  `1d0eddee` (the class 1: the code and the rows). One departure from the coach: it wrote "no row changes" for C-12;
+  the finding of the grader was that the row reads two phrases only, so the row reads the section BY SENTENCES (three
+  rules), and two mutations more are written (m18, m19). A first row of mine read the neighbourhood of a sentence (400
+  characters after "brought back by a workspace") and would have flagged a true sentence: replaced before any commit.
+  On the tree after the fix: the 17 rows pass (`green-7.log`), `repl-colour-490` 38 pass
+  (`alone-r2-repl-colour-490.log`), the three typechecks 0 errors (`typecheck-pre-r2.log`).
+- **Tokens (bytes / 4):** prompt 1630, spec 4812, verdict 1278, coach 1774.
 
 ## Evidence (written once, at the end)
 
