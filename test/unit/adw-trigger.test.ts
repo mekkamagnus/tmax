@@ -18,6 +18,13 @@ const FAKE = join(ROOT, "adws", "engine", "fixtures", "flow", "fake-model");
 const MON_1359 = 1797094740000;
 const HOUR = 3600000;
 
+// Each test here starts the bundle ten to twenty times, and Bun 1.3.9 takes about 140 ms a start on this
+// machine: several of them stand within half a second of the five seconds Bun gives a test, and under a
+// load (15 to 116 on 2026-12-15, the runs of other tabs) they cross it — three different ones in one night,
+// with the bundle of before these changes as with the new one (its start takes the same 140 ms). The
+// assertions are untouched: only the time each test may take.
+const SLOW = 120_000;
+
 const privateFolders: string[] = [];
 
 /** Every name under a folder, as one sorted list ("" when the folder is not there). */
@@ -131,7 +138,7 @@ const nothingStarted = (b: Box, what: string): void => {
 };
 
 describe("adw trigger: the local triggers of workflows, opt-in", () => {
-  test("list and check are read only: what they say is the configuration, and nothing is written", () => {
+  test("list and check are read only: what they say is the configuration, and nothing is written", SLOW, () => {
     const b = box();
     const before = namesUnder(b.folder);
     const listed = trigger(b, ["list"]);
@@ -152,7 +159,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(namesUnder(b.folder)).toBe(before);
   });
 
-  test("a delivery starts a flow in a worktree of its own, with the data of the issue as its request; the source is as it was", () => {
+  test("a delivery starts a flow in a worktree of its own, with the data of the issue as its request; the source is as it was", SLOW, () => {
     const b = box();
     const before = { head: git(b.src, ["rev-parse", "HEAD"]), status: git(b.src, ["status", "--porcelain"]), commits: git(b.src, ["rev-list", "--all"]) };
     const r = trigger(b, ["run", "--event", b.event]);
@@ -180,7 +187,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(git(b.src, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("main");
   });
 
-  test("a delivery delivered again starts nothing: the record of its key is taken already, and it is not rewritten", () => {
+  test("a delivery delivered again starts nothing: the record of its key is taken already, and it is not rewritten", SLOW, () => {
     const b = box();
     expect(trigger(b, ["run", "--event", b.event]).code).toBe(0);
     const first = records(b);
@@ -191,7 +198,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect([JSON.stringify(records(b)) === JSON.stringify(first), asked(b).length, readdirSync(b.agents).sort()]).toEqual([true, askedBefore, [Object.values(first)[0].workspace, "ledger", "triggers"].sort()]);
   });
 
-  test("two commands given one delivery at the same time start ONE run: the record of the key is taken before the workspace is", async () => {
+  test("two commands given one delivery at the same time start ONE run: the record of the key is taken before the workspace is", SLOW, async () => {
     const b = box();
     const home = mkdtempSync(join(b.folder, "home."));
     const both = [0, 1].map(() =>
@@ -214,7 +221,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(asked(b).length).toBe(3); // one flow: two reviews and one build ask a model; a check asks none
   });
 
-  test("nothing of an event is run: its fields are data, and the commands are those of the configuration alone", () => {
+  test("nothing of an event is run: its fields are data, and the commands are those of the configuration alone", SLOW, () => {
     const b = box();
     const canary = join(b.folder, "made-by-the-event.txt");
     // A sender that tries to give the command of a check, a route, a recipe, allowances, and a title of several lines.
@@ -235,7 +242,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(flow).not.toEqual(expect.objectContaining({ route: "codex-first" }));
   });
 
-  test("an event that is not a delivery is refused by the name of its field, before anything is written", () => {
+  test("an event that is not a delivery is refused by the name of its field, before anything is written", SLOW, () => {
     const b = box();
     const wrong: [string, string][] = [
       ["no id", JSON.stringify({ event: "issues", payload: DELIVERY })],
@@ -265,8 +272,8 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
   });
 
   // About twenty commands of the bundle, each a start of Bun: under a load (2026-12-15, 15 to 25 on this machine) the five
-  // seconds of Bun are not enough for them (5012 ms once, under Bun 1.3.9; 12 of 12 alone, twice).
-  test("a configuration that is not enabled, or not whole, starts nothing; `list` and `check` still read it", 120000, () => {
+  // seconds of Bun are not enough for them (5012 ms once, under Bun 1.3.9; 12 of 12 alone, twice). Each test of this file has it now.
+  test("a configuration that is not enabled, or not whole, starts nothing; `list` and `check` still read it", SLOW, () => {
     const b = box();
     const w = { recipe: "bugfix", graded: false, docs: false, criteria: [], route: "glm-auto", checks: { verify: "true" }, calls: 12, timeMs: 3600000, tokens: 900000 };
     const wrong: [string, unknown][] = [
@@ -305,7 +312,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     nothingStarted(b, "every refusal");
   });
 
-  test("a schedule starts once by period: the period that began, in the hour after it began; a tick in the same period starts nothing", () => {
+  test("a schedule starts once by period: the period that began, in the hour after it began; a tick in the same period starts nothing", SLOW, () => {
     const b = box();
     const hour = Math.floor(MON_1359 / HOUR) * HOUR; // Monday 13:00 in Shanghai
     const first = trigger(b, ["tick", "--now-ms", String(hour + 5 * 60000)]);
@@ -323,7 +330,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(trigger(b, ["tick", "--now-ms", "yesterday"]).code).toBe(2);
   });
 
-  test("a day begins at its hour in the clock of Shanghai, whatever the clock of the machine", () => {
+  test("a day begins at its hour in the clock of Shanghai, whatever the clock of the machine", SLOW, () => {
     const b = box({}, [schedule("daily", "day", "09:30", { recipe: "bugfix", graded: false, docs: false, criteria: [], route: "glm-auto", checks: { verify: "true" }, calls: 12, timeMs: 3600000, tokens: 900000, glm: FAKE, quotaDeadlineMs: 5000 })]);
     // Monday 2026-12-14 09:30 in Shanghai is 01:30 UTC.
     const at = Date.UTC(2026, 11, 14, 1, 30);
@@ -343,7 +350,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect(Object.keys(records(b)).sort()).toEqual([`schedule%3Adaily%3A${at}.json`]);
   });
 
-  test("a pull request is known by its own subject; a title is one line; a long title and a long body are cut", () => {
+  test("a pull request is known by its own subject; a title is one line; a long title and a long body are cut", SLOW, () => {
     const b = box({}, [github("pr", { recipe: "bugfix", graded: false, docs: false, criteria: [], route: "glm-auto", checks: { verify: "true" }, calls: 12, timeMs: 3600000, tokens: 900000, glm: FAKE, quotaDeadlineMs: 5000 }, "opened", [], "pull_request")]);
     writeEvent(b.event, "d-9", {}, { action: "opened", pull_request: { number: 7, title: "a\r\nb\tc", body: "x".repeat(5000), labels: [] } }, "pull_request");
     const checked = trigger(b, ["check", "--event", b.event]);
@@ -356,7 +363,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect([stdin.includes("x".repeat(4000) + "…"), stdin.includes("x".repeat(4001))]).toEqual([true, false]);
   });
 
-  test("a flow that fails, or refuses to start, is said by the exit code and in the record; the key is not released", () => {
+  test("a flow that fails, or refuses to start, is said by the exit code and in the record; the key is not released", SLOW, () => {
     const failing = box({ checks: { verify: "false" } });
     const f = trigger(failing, ["run", "--event", failing.event]);
     expect([f.code, Object.values(records(failing))[0]]).toEqual([1, expect.objectContaining({ state: "over", "exit-code": 1 })]);
@@ -371,7 +378,7 @@ describe("adw trigger: the local triggers of workflows, opt-in", () => {
     expect([again.code, JSON.stringify(records(refused)) === kept, asked(refused).length]).toEqual([0, true, 0]);
   });
 
-  test("two triggers set off by one delivery start two runs, one by key; the exit code is the greatest", () => {
+  test("two triggers set off by one delivery start two runs, one by key; the exit code is the greatest", SLOW, () => {
     const w = { recipe: "bugfix", graded: false, docs: false, criteria: [], route: "glm-auto", checks: { verify: "true" }, calls: 12, timeMs: 3600000, tokens: 900000, glm: FAKE, quotaDeadlineMs: 5000 };
     const b = box({}, [github("bug", w), github("all", { ...w, checks: { verify: "false" } }, "opened", [])]);
     const r = trigger(b, ["run", "--event", b.event]);
