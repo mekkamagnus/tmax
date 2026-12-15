@@ -43,7 +43,18 @@ The way, decided by the user (Q-1) and supported by the census below: **the rang
    a cell of the new text is dropped. A range that crosses the end of the new text ends at the last
    cell of its last line. A range left with no cell is dropped. This is the rule of the fixed lines
    (ADR-0334, point 6) for ranges: the editor writes its log buffers again from a render that may be
-   shorter, and a load may take a text from the disk.
+   shorter, and a load may take a text from the disk. An end on a line before the first is none too
+   (round 1: it threw).
+2b. **A log buffer written again from its render keeps its ranges as far as the render begins with
+   the same lines** (round 2). A log is a ring: when it lets its oldest lines go, the render loses
+   its first lines and every other line goes up. `TextBufferImpl.fromRender` keeps a range while its
+   lines are the first lines of the render; a range that reaches a line which differs is cut to the
+   last line that is the same; a render whose first line is gone gives none. A colour on other text
+   than the one it was declared for is a wrong colour (the reason of Q-3). The three places that
+   write a log again go through it (`src/editor/editor.ts`, the `setBuffer` of the logging
+   collaborator; `src/editor/runtime/workspace-runtime.ts`, the `*Messages*` of a reconcile;
+   `src/editor/tlisp-api.ts`, `clear-messages`). The fixed lines and the prefix go with the text
+   there as before (#393).
 3. **The data of a saved workspace has two optional fields by buffer**, `faces` and `languages`, the
    ranges as plain JSON. They are written only when the buffer has some: the file of a workspace
    whose buffers have no range does not change by one byte. Data saved before has no such field: no
@@ -68,6 +79,9 @@ without the editor changing at all (`frameToEditorState`). A hook would have to 
 
 **Limits, written so that a change is seen.**
 
+- The count of fixed lines of a log buffer is NOT cut when its render lets its first lines go (the rule
+  of #393 stands): as many lines at the top are protected, whichever they are. The ranges are, by
+  point 2b.
 - The order of the ranges inside a buffer's one list is not kept: a buffer made again holds its faces
   first, then its languages, each list in its order. That is the order `withFaces` and
   `withLanguages` give today, and no reader reads across the two lists.
@@ -93,14 +107,14 @@ the data that `main` does not have (`GRADE/495/typecheck-test-red-2.log`).
 | C-2 | At most the cells of the new text: a range that begins past the last line of the new text is dropped; one that ends past it ends at the last cell of the last line; one left with no cell is dropped; one whose first cell is still there keeps its first cell. A number that is not a whole number and a position outside the text make no range. Nothing is thrown, whatever the list holds (a non-object, a string for a position, a missing name). | `C-2 …` |
 | C-3 | The data: `workspaceToData` writes `faces` and `languages` for a buffer that has some and no field for one that has none; `dataToWorkspace` and `deserializeBufferList` read them back. Data saved before (no such field) gives no range. The data goes through JSON and back unchanged. A field that is not an array is none. | `C-3 …` |
 | C-4 | The disk: the workspace manager saves the ranges with the workspace and loads them again. Its content hash changes when ONLY a range of a buffer changed; it is the same when nothing changed. | `C-4 …` |
-| C-5 | The editor: a workspace brought into the editor (`applyWorkspace`) gives every buffer its ranges again; taken out of it (`exportWorkspace`), the data holds them. The log buffer `*Messages*` written again by a message and by `clear-messages` keeps its ranges as far as its new text goes. | `C-5 …` |
+| C-5 | The editor: a workspace brought into the editor (`applyWorkspace`) gives every buffer its ranges again; taken out of it (`exportWorkspace`), the data holds them. The log buffer `*Messages*` written again by a message keeps its ranges as far as its render begins with the same lines; a render that let its first lines go (the ring turned, the size of the log lowered) gives none, and so does the render of `clear-messages`. | `C-5 …` |
 | C-6 | The daemon: a workspace cloned (`cloneWorkspace`) keeps the ranges of its buffers; a buffer moved to another workspace by the RPC `workspace-move-window` keeps them THERE. | `C-6 …` |
 | C-7 | THE REAL PATH, through the daemon's socket: the REPL with three entries is taken out of the editor and brought into it again by `workspace-switch`, and saved, read again by a new server. With NO key of the mode pressed, the state of a frame carries the spans of the faces and of the languages of the REPL, and the capture of the frame draws the prompt blue, the tokens of the form and the line of the error red, cell for cell as before. `A` pressed in it and `tlisp-repl` add no range. | `C-7 …` (one row by road) |
 | C-8 | A help page (`*Help*`), which declares faces and a language, keeps them when its workspace is brought back. | `C-8 …` |
 | C-9 | A guard: the ranges change no text and no row of ADR-0334. A buffer made again has the text, the fixed lines, the prefix and the modified flag of the buffer it came from; an edit moves or removes the ranges of a made-again buffer as it moves or removes those of a buffer that was never made again. | `C-9 …`; the rows of `fixed-lines-393.test.ts`, `tlisp-repl-393.test.ts`, `buffer-faces.test.ts`, `faces.test.ts` and `languages.test.ts` pass unchanged |
 | C-10 | A buffer whose text the load takes from the DISK, because the file changed and the buffer was not modified, has no range; the same buffer, modified in the workspace (the text of the workspace is kept), keeps them. (Q-3) | `C-10 …` |
 | C-11 | A range whose face or language this editor does not know (a workspace saved by an editor that has it) is kept by a buffer made again, is in the data again, and draws no cell. (Q-2) | `C-11 …` |
-| C-12 | The manual says only what is true, read by sentences: `docs/tmax/tlisp.texinfo`, the section "The REPL of the Editor", says that a buffer brought back by a workspace has its colours as soon as it is shown; the making again from the text of the buffer is said only of a buffer that has no colour (a new one, or one killed and opened again); no sentence keeps the colours through a kill, and none says that a buffer brought back is plain until a key is pressed. Its `.info` is built again in the same commit. | a row reads the section and the `.info` |
+| C-12 | The manual says only what is true, read by sentences: `docs/tmax/tlisp.texinfo`, the section "The REPL of the Editor", says that a buffer brought back by a workspace has its colours as soon as it is shown; the making again from the text of the buffer is said only of a buffer that has no colour (a new one, or one killed and opened again); no sentence keeps the colours through a kill; none says that a buffer brought back is plain until a key is pressed; and one says that a workspace saved before the piece brings its REPL back plain once, until `tlisp-repl` has coloured the buffer again. Its `.info` is built again in the same commit. | a row reads the section and the `.info` |
 | C-13 | The chain of the end: the three typechecks exit 0; the full unit suite has the failures of `main` by name and no other; the sweep has its known failures and no other; the mutations of the piece are killed. `(record)` | the record file, "Evidence" |
 | C-14 | The real client: the script of the step a, on the final head, behind the gate: after the workspace is brought back on each road and the REPL is reached by a switch to its name only, the cells of the rows of the buffer are drawn with their colour by `tmax --capture` and on the screen of the client. `(record)` | `GRADE/495/proof/` on the final head, judged once at the end |
 
