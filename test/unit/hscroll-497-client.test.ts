@@ -9,7 +9,8 @@
  *   - marks on: `<` over the first cell and `>` over the last (`marks-on-right`, `marks-on-left`);
  *   - a wide character cut by an edge draws `<` and `>` with the marks off (`cjk-zl`);
  *   - a long line that is not scrolled draws no dots at its end (`long-ze`).
- * And one case of `zl` and `zh` with a count (`long-zh`).
+ * And one case of `zl` and `zh` with a count (`long-zh`), and one row that asks for whole rows
+ * (`rows-marks-on-short-line-below`): the rows of the text area are read from the frame the client writes.
  *
  * The answers are Neovim's (`test/fixtures/hscroll-497/expected-table.json`); the terminal is as wide as the
  * text area of the row plus the gutter.
@@ -20,7 +21,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
-import { givenOf, readTable, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
+import { givenOf, readTable, rowsSay, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
 
 /** The rows of the table this test runs, and what each is here for. */
 const RUN: readonly [id: string, what: string][] = [
@@ -32,6 +33,7 @@ const RUN: readonly [id: string, what: string][] = [
   ["marks-on-right", "the marks are on: > over the last cell"],
   ["marks-on-left", "the marks are on: < over the first cell and > over the last"],
   ["cjk-zl", "a wide character cut by both edges: < and > with the marks off"],
+  ["rows-marks-on-short-line-below", "a row that asks for whole rows: the short line under the scrolled one draws no <, and the rows are read from what the client writes"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;
@@ -46,7 +48,7 @@ describe("#497 — the real client: the keys of a row give Neovim's first visibl
   for (const [id, what] of RUN) {
     const row = rowOf(id);
     test(`${id} (${what}): ${JSON.stringify(row.case.keysTmax)} on a line of ${row.case.lines[0]!.length} characters from character ${row.case.cursorCharIdx}, a text area of ${row.case.cols} columns${row.case.settingsTmax ? ` after ${row.case.settingsTmax}` : ""}`
-      + ` — first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]`, { timeout: TIMEOUT }, async () => {
+      + ` — first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]${rowsSay(row)}`, { timeout: TIMEOUT }, async () => {
       const dir = mkdtempSync(join(tmpdir(), "hscroll-497-case-"));
       const caseFile = join(dir, `${id}.txt`);
       writeFileSync(caseFile, row.case.lines.join("\n") + "\n");

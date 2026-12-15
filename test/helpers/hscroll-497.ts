@@ -7,7 +7,8 @@
  *
  * A case is: a text, a width of the text area, a start cursor, keys, and settings. The answers are: the first
  * visible column the editor holds, the cursor's column on the screen, and the characters drawn in the first and
- * the last column of the text area, on the row of the cursor.
+ * the last column of the text area, on the row of the cursor. A case that asks for it (`wholeRows`) also
+ * answers every row of the text area.
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -44,6 +45,10 @@ export interface Case {
   cols: number;
   /** When set: force `wrap` semantics (Neovim `set wrap`; tmax `visual-line-mode`). */
   wrap?: boolean;
+  /** When set: the answer also holds every row of the text area (`Answer.rows`) — for a rule that shows on a
+   *  row other than the cursor's (a short line under a scrolled one) or on a cell that is neither the first nor
+   *  the last of the text area (`<` on both cells of a wide character). */
+  wholeRows?: boolean;
 }
 
 /** What one editor answered for a case. */
@@ -53,10 +58,13 @@ export interface Answer {
   firstCell: string; // character drawn in the first text column of the cursor row
   lastCell: string; // character drawn in the last text column
   width?: number; // nvim-only: the width nvim actually ran at (tool validity check)
+  /** With `wholeRows`: the text area of every row that shows a line of the text, one string a row, from the
+   *  first column to the last (blanks to the width); the cell a wide character covers after its first is "". */
+  rows?: string[];
 }
 
-/** The four answers a test compares: those of `Answer`, without the width Neovim ran at. */
-export type Given = Pick<Answer, "firstVisibleCol" | "cursorScreenCol" | "firstCell" | "lastCell">;
+/** The answers a test compares: those of `Answer`, without the width Neovim ran at. */
+export type Given = Omit<Answer, "width">;
 
 /** One row of the table of Neovim: the case and its answer. */
 export interface TableRow {
@@ -105,32 +113,52 @@ export const screenOfState = (state: EditorState, width: number, height: number)
 export const screenOfEditor = (editor: Editor, width: number, height: number): Screen =>
   screenOfState(editor.getState(), width, height);
 
-/** The four answers of a case, read on the row of the cursor of a screen. The text area starts at column GUTTER
+/** The answers of a case, read on the row of the cursor of a screen. The text area starts at column GUTTER
  *  of the terminal and is TEXTWIDTH columns wide; FIRSTVISIBLECOL is what the editor holds
  *  (`viewport-left-get`). A cell of the last column that a wide character covers and does not start on answers "",
- *  as Neovim's `screenstring` does. */
-export const answerOf = (screen: Screen, gutter: number, textWidth: number, firstVisibleCol: string): Answer => {
+ *  as Neovim's `screenstring` does. With LINECOUNT (a case that asks for whole rows) the answer also holds the
+ *  text area of the first LINECOUNT rows of the screen, the rows that show the lines of the text. */
+export const answerOf = (screen: Screen, gutter: number, textWidth: number, firstVisibleCol: string, lineCount?: number): Answer => {
   const row = screen.rows[screen.cursorRow];
   if (row === undefined) throw new Error(`the cursor is on no row of the screen (row ${screen.cursorRow}); the screen:\n${screen.rows.map((r) => r.trimEnd()).filter((r) => r).join("\n")}`);
   if (gutter > 0 && !row.slice(0, gutter).endsWith("│")) {
     throw new Error(`no gutter of ${gutter} cells on the row of the cursor; the row: ${JSON.stringify(row)}`);
   }
-  const columns = columnTexts(row);
-  const cellAt = (column: number): string => (column < columns.length ? columns[column]! : " ");
+  /** The cells of the text area of a row, blanks to the width (a blank cell of a row the terminal cut short is a space). */
+  const textArea = (text: string): string[] => {
+    const cells = columnTexts(text).slice(gutter, gutter + textWidth);
+    while (cells.length < textWidth) cells.push(" ");
+    return cells;
+  };
+  const columns = textArea(row);
+  const cellAt = (column: number): string => (column - gutter < columns.length ? columns[column - gutter]! : " ");
   const cursorScreenCol = screen.cursorCol - gutter + 1;
+  const whole = lineCount === undefined ? {} : { rows: screen.rows.slice(0, lineCount).map((text) => textArea(text).join("")) };
   return {
     firstVisibleCol,
     cursorScreenCol: cursorScreenCol >= 1 && cursorScreenCol <= textWidth ? String(cursorScreenCol) : "offscreen",
     firstCell: cellAt(gutter),
     lastCell: cellAt(gutter + textWidth - 1),
+    ...whole,
   };
 };
 
 /** The answers of a table row, as a test compares them. */
 export const givenOf = (row: TableRow): Given => {
-  const { firstVisibleCol, cursorScreenCol, firstCell, lastCell } = row.answer;
-  return { firstVisibleCol, cursorScreenCol, firstCell, lastCell };
+  const { firstVisibleCol, cursorScreenCol, firstCell, lastCell, rows } = row.answer;
+  return { firstVisibleCol, cursorScreenCol, firstCell, lastCell, ...(rows ? { rows } : {}) };
 };
+
+/** Why a row with a tab is not run in this issue; undefined for every other row. Giving a tab a width of its
+ *  own (Neovim counts it to the next multiple of 8) changes every row of a buffer that does not wrap, also the
+ *  rows that are not scrolled, and the place of its highlights: a change of the renderer outside the scroll.
+ *  Measured 2026-12-16 by the lead's rule (in only if the change stays inside the scroll). */
+export const tabRowReasonOf = (row: TableRow): string | undefined =>
+  row.case.lines.some((line) => line.includes("\t")) ? "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll" : undefined;
+
+/** The whole rows of a row's answer, as a test's title says them (a row without its trailing blanks). */
+export const rowsSay = (row: TableRow): string =>
+  row.answer.rows ? `; the rows of the text area ${row.answer.rows.map((text) => JSON.stringify(text.trimEnd())).join(" ")}` : "";
 
 // ---------- the real client ----------
 
@@ -271,6 +299,7 @@ export const runTmaxCase = async (s: HscrollSession, c: Case, caseFile: string):
     s.gutter,
     c.cols,
     left,
+    c.wholeRows ? c.lines.length : undefined,
   );
 };
 

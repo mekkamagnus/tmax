@@ -103,6 +103,40 @@ const TABLE: readonly Case[] = [
   { id: "marks-on-unscrolled", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
   // scrolled left of the cursor and back to the first column: no mark is left
   { id: "marks-on-back-to-start", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl999zh", keysTmax: "999zl999zh", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)" },
+
+  // --- the rules of the change the rows above do not reach (added 2026-12-16, after the change was built) ---
+  // `ze` on a view that is scrolled
+  { id: "ze-scrolled-past-cursor", lines: [LONG], cursorCharIdx: 25, keysNvim: "10zlze", keysTmax: "10zlze", cols: 20 },
+  { id: "ze-scrolled-cursor-on-screen", lines: [LONG], cursorCharIdx: 12, keysNvim: "5zlze", keysTmax: "5zlze", cols: 20 },
+  { id: "ze-margin2", lines: [LONG], cursorCharIdx: 25, keysNvim: "ze", keysTmax: "ze", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  { id: "zs-margin2", lines: [LONG], cursorCharIdx: 25, keysNvim: "zs", keysTmax: "zs", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  // moving LEFT out of the window: it follows by the step, by one cell, or to the middle
+  { id: "left-step5", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl6h", keysTmax: "20zl6h", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
+  { id: "left-step1", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl3h", keysTmax: "20zl3h", cols: 20 },
+  { id: "left-step2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l17h", keysTmax: "20l17h", cols: 20, settingsNvim: "set sidescroll=2", settingsTmax: "(sidescroll-set 2)" },
+  { id: "left-step5-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl11h", keysTmax: "20zl11h", cols: 20, settingsNvim: "set sidescroll=5 sidescrolloff=2", settingsTmax: "(progn (sidescroll-set 5) (sidescrolloff-set 2))" },
+  { id: "left-step1-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl5h", keysTmax: "20zl5h", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  { id: "left-step5-margin2-far", lines: [LONG], cursorCharIdx: 62, keysNvim: "40zl43h", keysTmax: "40zl43h", cols: 20, settingsNvim: "set sidescroll=5 sidescrolloff=2", settingsTmax: "(progn (sidescroll-set 5) (sidescrolloff-set 2))" },
+  { id: "left-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l18h", keysTmax: "20l18h", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  // moving RIGHT out of the window: a cursor that leaves it by less than half the window scrolls by the missing
+  // cells (never less than the step); by half the window or more it lands in the middle
+  { id: "middle-step5-near", lines: [LONG], cursorCharIdx: 3, keysNvim: "25l", keysTmax: "25l", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
+  { id: "middle-step5-far", lines: [LONG], cursorCharIdx: 3, keysNvim: "26l", keysTmax: "26l", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
+  { id: "middle-step1-far", lines: [LONG], cursorCharIdx: 3, keysNvim: "26l", keysTmax: "26l", cols: 20 },
+  { id: "middle-step2-near", lines: [LONG], cursorCharIdx: 3, keysNvim: "25l", keysTmax: "25l", cols: 20, settingsNvim: "set sidescroll=2", settingsTmax: "(sidescroll-set 2)" },
+  { id: "middle-step2-far", lines: [LONG], cursorCharIdx: 3, keysNvim: "26l", keysTmax: "26l", cols: 20, settingsNvim: "set sidescroll=2", settingsTmax: "(sidescroll-set 2)" },
+  { id: "step3-margin1-16l", lines: [LONG], cursorCharIdx: 3, keysNvim: "16l", keysTmax: "16l", cols: 20, settingsNvim: "set sidescroll=3 sidescrolloff=1", settingsTmax: "(progn (sidescroll-set 3) (sidescrolloff-set 1))" },
+  { id: "step3-margin1-25l", lines: [LONG], cursorCharIdx: 3, keysNvim: "25l", keysTmax: "25l", cols: 20, settingsNvim: "set sidescroll=3 sidescrolloff=1", settingsTmax: "(progn (sidescroll-set 3) (sidescrolloff-set 1))" },
+  // `zH` with a count after `zL` with one
+  { id: "count-zL-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL3zH", keysTmax: "10zL3zH", cols: 20 },
+  // whole rows (`wholeRows`): a rule that shows on a row other than the cursor's, or on a cell that is neither
+  // the first nor the last of the text area. A short line under a scrolled one draws no `<`, with the marks off
+  // or on; the scroll stops at the end of the CURSOR's short line while a longer line goes on under it; with the
+  // marks on, a wide character that starts at the first visible column is covered by `<` on both of its cells
+  { id: "rows-marks-off-short-line-below", lines: [LONG, "short", ""], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", cols: 20, wholeRows: true },
+  { id: "rows-marks-on-short-line-below", lines: [LONG, "short", ""], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)", wholeRows: true },
+  { id: "rows-marks-on-scrolled-past-longer-line", lines: ["short", LONG], cursorCharIdx: 0, keysNvim: "999zl", keysTmax: "999zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)", wholeRows: true },
+  { id: "rows-marks-on-wide-char-first-column", lines: [CJK], cursorCharIdx: 0, keysNvim: "2zl", keysTmax: "2zl", cols: 12, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)", wholeRows: true },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
@@ -113,7 +147,8 @@ try {
     writeFileSync(caseFile, c.lines.join("\n") + "\n");
     const answer = runNvim(c, work, caseFile);
     rows.push({ id: c.id, answer, case: c });
-    console.log(`${c.id}: ${answer.firstVisibleCol} ${answer.cursorScreenCol} [${answer.firstCell}]..[${answer.lastCell}]`);
+    console.log(`${c.id}: ${answer.firstVisibleCol} ${answer.cursorScreenCol} [${answer.firstCell}]..[${answer.lastCell}]`
+      + (answer.rows ? ` rows ${answer.rows.map((row) => JSON.stringify(row.trimEnd())).join(" ")}` : ""));
   }
   const out = join(import.meta.dir, "expected-table.json");
   writeFileSync(out, JSON.stringify(rows, null, 1) + "\n");

@@ -8,22 +8,15 @@
  * reads it: the first visible column the editor holds, the column of the cursor on the screen, and the
  * characters in the first and the last column of the text area on the row of the cursor.
  *
- * The rows with a tab are not run yet, and are skipped with their reason: a tab has no width of its own in
- * tmax (Neovim counts it to the next multiple of 8) — the lead's question. Their answers are in the table, and
- * the renderer half of every row is pinned by `hscroll-497-render.test.ts`, which needs no key.
+ * A row that asks for it (`wholeRows`) is also read on every row of the text area: a rule that shows on a
+ * row other than the cursor's (a short line under a scrolled one) cannot be read on the cursor's row.
+ *
+ * The rows with a tab are not in this issue, and are skipped with their reason: a tab has no width of its own
+ * in tmax (Neovim counts it to the next multiple of 8), and giving it one is a change of the renderer outside
+ * the scroll (measured 2026-12-16, by the lead's rule of 00:57). Their answers are in the table.
  * `TAB_ROWS_IN_SCOPE` turns them on.
  *
- * The `g` keys (`g0`, `g^`, `gm`, `gM`, `g/**
- * @file hscroll-497-table.test.ts
- * @description #497 — every row of the table Neovim 0.11.2 answered
- * (`test/fixtures/hscroll-497/expected-table.json`), run in an editor: the same text, the same width of the
- * text area, the cursor on the same character, the same settings, and the keys as a terminal sends them.
- *
- * Neovim is the oracle: nothing here says what the answer should be, the table does. A row is read as Neovim
- * reads it: the first visible column the editor holds, the column of the cursor on the screen, and the
- * characters in the first and the last column of the text area on the row of the cursor.
- *
-) are bound with the Neovim meanings by the word of the user
+ * The `g` keys (`g0`, `g^`, `gm`, `gM`, `g$`) are bound with the Neovim meanings by the word of the user
  * (2026-12-16, "Bind all five").
  */
 
@@ -33,10 +26,10 @@ import { MockTerminal } from "../mocks/terminal.ts";
 import { tokenizeTerminalInput } from "../../src/core/terminal.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
-import { answerOf, givenOf, readTable, screenOfEditor, type Given, type TableRow } from "../helpers/hscroll-497.ts";
+import { answerOf, givenOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
 
-/** Whether the rows with a tab are in the issue (the lead's word: a tab has no width of its own in tmax today,
- *  and Neovim counts it to the next multiple of 8). */
+/** Whether the rows with a tab are in the issue. They are not (measured 2026-12-16 by the lead's rule of 00:57:
+ *  `tabRowReasonOf` in the helper); this turns them on. */
 const TAB_ROWS_IN_SCOPE = false;
 const ROWS = 24;
 /** An editor is started for every row; under the load of the machine that can take more than the default. */
@@ -52,14 +45,12 @@ class SizedTerminal extends MockTerminal {
 
 const text = (value: unknown): string => String((value as { value?: unknown }).value);
 
-/** Why a row of the table is not run yet; undefined when it runs. */
-const waitingReasonOf = (row: TableRow): string | undefined => {
-  if (!TAB_ROWS_IN_SCOPE && row.case.lines.some((line) => line.includes("\t"))) return "waits for the lead's word on tab stops";
-  return undefined;
-};
+/** Why a row of the table is not run; undefined when it runs. */
+const waitingReasonOf = (row: TableRow): string | undefined => (TAB_ROWS_IN_SCOPE ? undefined : tabRowReasonOf(row));
 
-/** Run one row of the table in an editor and read its four answers. The terminal is as wide as the text area of
- *  the row plus the gutter the renderer gives a buffer of one line, so that the text area is exactly `cols`. */
+/** Run one row of the table in an editor and read its answers (the four of every row, and the whole rows a row
+ *  asks for). The terminal is as wide as the text area of the row plus the gutter the renderer gives the lines of
+ *  the case, so that the text area is exactly `cols`. */
 const runRow = async (row: TableRow): Promise<Given> => {
   const c = row.case;
   const terminal = new SizedTerminal();
@@ -74,7 +65,7 @@ const runRow = async (row: TableRow): Promise<Given> => {
     if (c.settingsTmax) executeTlisp(editor, c.settingsTmax);
     for (const key of tokenizeTerminalInput(c.keysTmax)) await editor.handleKey(key);
     const left = text(executeTlisp(editor, "(viewport-left-get)"));
-    return answerOf(screenOfEditor(editor, c.cols + gutter, ROWS), gutter, c.cols, left);
+    return answerOf(screenOfEditor(editor, c.cols + gutter, ROWS), gutter, c.cols, left, c.wholeRows ? c.lines.length : undefined);
   } finally {
     fixture.dispose();
   }
@@ -90,8 +81,9 @@ const titleOf = (row: TableRow): string => {
   const line = characters(c.lines[0] ?? "");
   const settings = settingsOf(row);
   const a = row.answer;
-  return `${row.id}: ${JSON.stringify(c.keysTmax)} on a line of ${line} characters, the cursor on character ${c.cursorCharIdx}, a text area of ${c.cols} columns${settings ? `, ${settings}` : ""}`
-    + ` — first column ${a.firstVisibleCol}, cursor at column ${a.cursorScreenCol}, cells [${a.firstCell}] and [${a.lastCell}]`;
+  const text = c.lines.length === 1 ? `a line of ${line} characters` : `a text of ${c.lines.length} lines, the first of ${line} characters`;
+  return `${row.id}: ${JSON.stringify(c.keysTmax)} on ${text}, the cursor on character ${c.cursorCharIdx} of the first line, a text area of ${c.cols} columns${settings ? `, ${settings}` : ""}`
+    + ` — first column ${a.firstVisibleCol}, cursor at column ${a.cursorScreenCol}, cells [${a.firstCell}] and [${a.lastCell}]${rowsSay(row)}`;
 };
 
 const rowOf = (id: string): TableRow => {
@@ -116,13 +108,13 @@ describe("#497 — the table of Neovim in an editor: the keys of a row give the 
 });
 
 describe("#497 — the table itself: what the editor test names is read from the table", () => {
-  test("the rows that are not run yet are these, each with its reason", () => {
-    // A list written by hand: when a row is added to the table, this says so.
+  test("the rows that are not run are these, each with its reason", () => {
+    // Written by hand, the reasons too: when a row is added to the table or a reason changes, this says so.
     expect(readTable().filter((row) => waitingReasonOf(row)).map((row) => [row.id, waitingReasonOf(row)]))
       .toEqual([
-        ["tab-zl", "waits for the lead's word on tab stops"],
-        ["tab-zs", "waits for the lead's word on tab stops"],
-        ["tab-g$", "waits for the lead's word on tab stops"],
+        ["tab-zl", "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll"],
+        ["tab-zs", "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll"],
+        ["tab-g$", "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll"],
       ]);
   });
 

@@ -36,6 +36,13 @@ const NVIM = "/usr/local/bin/nvim";
 
 // ---------- Neovim side ----------
 
+/** The answers a case asks Neovim for, as the fields of a vimscript dictionary. A case that asks for whole rows
+ *  (`wholeRows`) also gets every row that shows a line of the text, read cell by cell as `screenstring` answers
+ *  them (the cell a wide character covers after its first answers ""). */
+const fieldsOf = (c: Case): string =>
+  "'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'width': winwidth(0), 'first': screenstring(1, 1), 'last': screenstring(1, winwidth(0))"
+  + (c.wholeRows ? ", 'rows': map(range(1, line('$')), {_, r -> join(map(range(1, winwidth(0)), {_, c -> screenstring(r, c)}), '')})" : "");
+
 export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
   const answerFile = join(work, `nvim-${c.id}.json`);
   const wrapCmd = c.wrap ? "set wrap" : "set nowrap";
@@ -48,7 +55,7 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
     `call cursor(1, ${byteCol})`,
     `execute "normal! ${c.keysNvim}"`,
     `redraw!`,
-    `call writefile([json_encode({'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'width': winwidth(0), 'first': screenstring(1, 1), 'last': screenstring(1, winwidth(0))})], '${answerFile}')`,
+    `call writefile([json_encode({${fieldsOf(c)}})], '${answerFile}')`,
     `qa!`,
   ].map((line) => `+${line}`);
   const proc = Bun.spawnSync([NVIM, "--headless", "-u", "NONE", ...script], { stdout: "pipe", stderr: "pipe" });
@@ -61,6 +68,7 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
   }
   const width = Number(raw.width);
   const wincol = Number(raw.wincol);
+  const rows = Array.isArray(raw.rows) ? raw.rows.map(String) : undefined;
   if (width !== c.cols) return { firstVisibleCol: `NVIM-WIDTH-${width}-NOT-${c.cols}`, cursorScreenCol: "", firstCell: "", lastCell: "", width };
   return {
     firstVisibleCol: String(raw.leftcol),
@@ -68,6 +76,7 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
     firstCell: String(raw.first),
     lastCell: String(raw.last),
     width,
+    ...(rows ? { rows } : {}),
   };
 };
 
@@ -80,10 +89,12 @@ const sockPathOf = (): string => `/tmp/tmax-hscroll-compare-${process.pid}-${Dat
 
 // ---------- the table ----------
 
+const sameRows = (a: Answer, b: Answer): boolean => (a.rows === undefined && b.rows === undefined) || JSON.stringify(a.rows) === JSON.stringify(b.rows);
 const same = (a: Answer, b: Answer): boolean =>
-  a.firstVisibleCol === b.firstVisibleCol && a.cursorScreenCol === b.cursorScreenCol && a.firstCell === b.firstCell && a.lastCell === b.lastCell;
+  a.firstVisibleCol === b.firstVisibleCol && a.cursorScreenCol === b.cursorScreenCol && a.firstCell === b.firstCell && a.lastCell === b.lastCell && sameRows(a, b);
 
-const show = (a: Answer): string => `L${a.firstVisibleCol} C${a.cursorScreenCol} [${a.firstCell}]..[${a.lastCell}]`;
+const show = (a: Answer): string => `L${a.firstVisibleCol} C${a.cursorScreenCol} [${a.firstCell}]..[${a.lastCell}]`
+  + (a.rows ? ` rows ${a.rows.map((row) => JSON.stringify(row.trimEnd())).join(" ")}` : "");
 
 export const runComparison = async (cases: readonly Case[]): Promise<boolean> => {
   const work = mkdtempSync(join(tmpdir(), "hscroll-compare-work-"));

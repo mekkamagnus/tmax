@@ -1142,5 +1142,525 @@
    "settingsNvim": "set list listchars=extends:>,precedes:<",
    "settingsTmax": "(edge-marks-set t)"
   }
+ },
+ {
+  "id": "ze-scrolled-past-cursor",
+  "answer": {
+   "firstVisibleCol": "6",
+   "cursorScreenCol": "20",
+   "firstCell": "i",
+   "lastCell": " ",
+   "width": 20
+  },
+  "case": {
+   "id": "ze-scrolled-past-cursor",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "10zlze",
+   "keysTmax": "10zlze",
+   "cols": 20
+  }
+ },
+ {
+  "id": "ze-scrolled-cursor-on-screen",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "13",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20
+  },
+  "case": {
+   "id": "ze-scrolled-cursor-on-screen",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 12,
+   "keysNvim": "5zlze",
+   "keysTmax": "5zlze",
+   "cols": 20
+  }
+ },
+ {
+  "id": "ze-margin2",
+  "answer": {
+   "firstVisibleCol": "8",
+   "cursorScreenCol": "18",
+   "firstCell": "k",
+   "lastCell": "v",
+   "width": 20
+  },
+  "case": {
+   "id": "ze-margin2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "ze",
+   "keysTmax": "ze",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "zs-margin2",
+  "answer": {
+   "firstVisibleCol": "23",
+   "cursorScreenCol": "3",
+   "firstCell": "p",
+   "lastCell": "g",
+   "width": 20
+  },
+  "case": {
+   "id": "zs-margin2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "zs",
+   "keysTmax": "zs",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "left-step5",
+  "answer": {
+   "firstVisibleCol": "14",
+   "cursorScreenCol": "1",
+   "firstCell": "n",
+   "lastCell": "e",
+   "width": 20
+  },
+  "case": {
+   "id": "left-step5",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20zl6h",
+   "keysTmax": "20zl6h",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=5",
+   "settingsTmax": "(sidescroll-set 5)"
+  }
+ },
+ {
+  "id": "left-step1",
+  "answer": {
+   "firstVisibleCol": "17",
+   "cursorScreenCol": "1",
+   "firstCell": "o",
+   "lastCell": "a",
+   "width": 20
+  },
+  "case": {
+   "id": "left-step1",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20zl3h",
+   "keysTmax": "20zl3h",
+   "cols": 20
+  }
+ },
+ {
+  "id": "left-step2",
+  "answer": {
+   "firstVisibleCol": "4",
+   "cursorScreenCol": "3",
+   "firstCell": "q",
+   "lastCell": "p",
+   "width": 20
+  },
+  "case": {
+   "id": "left-step2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20l17h",
+   "keysTmax": "20l17h",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=2",
+   "settingsTmax": "(sidescroll-set 2)"
+  }
+ },
+ {
+  "id": "left-step5-margin2",
+  "answer": {
+   "firstVisibleCol": "1",
+   "cursorScreenCol": "11",
+   "firstCell": "h",
+   "lastCell": "j",
+   "width": 20
+  },
+  "case": {
+   "id": "left-step5-margin2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20zl11h",
+   "keysTmax": "20zl11h",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=5 sidescrolloff=2",
+   "settingsTmax": "(progn (sidescroll-set 5) (sidescrolloff-set 2))"
+  }
+ },
+ {
+  "id": "left-step1-margin2",
+  "answer": {
+   "firstVisibleCol": "15",
+   "cursorScreenCol": "3",
+   "firstCell": " ",
+   "lastCell": " ",
+   "width": 20
+  },
+  "case": {
+   "id": "left-step1-margin2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20zl5h",
+   "keysTmax": "20zl5h",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "left-step5-margin2-far",
+  "answer": {
+   "firstVisibleCol": "18",
+   "cursorScreenCol": "11",
+   "firstCell": "x",
+   "lastCell": "z",
+   "width": 20
+  },
+  "case": {
+   "id": "left-step5-margin2-far",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 62,
+   "keysNvim": "40zl43h",
+   "keysTmax": "40zl43h",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=5 sidescrolloff=2",
+   "settingsTmax": "(progn (sidescroll-set 5) (sidescrolloff-set 2))"
+  }
+ },
+ {
+  "id": "left-margin2",
+  "answer": {
+   "firstVisibleCol": "3",
+   "cursorScreenCol": "3",
+   "firstCell": " ",
+   "lastCell": "m",
+   "width": 20
+  },
+  "case": {
+   "id": "left-margin2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20l18h",
+   "keysTmax": "20l18h",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "middle-step5-near",
+  "answer": {
+   "firstVisibleCol": "9",
+   "cursorScreenCol": "20",
+   "firstCell": " ",
+   "lastCell": "e",
+   "width": 20
+  },
+  "case": {
+   "id": "middle-step5-near",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "25l",
+   "keysTmax": "25l",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=5",
+   "settingsTmax": "(sidescroll-set 5)"
+  }
+ },
+ {
+  "id": "middle-step5-far",
+  "answer": {
+   "firstVisibleCol": "19",
+   "cursorScreenCol": "11",
+   "firstCell": " ",
+   "lastCell": "y",
+   "width": 20
+  },
+  "case": {
+   "id": "middle-step5-far",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "26l",
+   "keysTmax": "26l",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=5",
+   "settingsTmax": "(sidescroll-set 5)"
+  }
+ },
+ {
+  "id": "middle-step1-far",
+  "answer": {
+   "firstVisibleCol": "19",
+   "cursorScreenCol": "11",
+   "firstCell": " ",
+   "lastCell": "y",
+   "width": 20
+  },
+  "case": {
+   "id": "middle-step1-far",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "26l",
+   "keysTmax": "26l",
+   "cols": 20
+  }
+ },
+ {
+  "id": "middle-step2-near",
+  "answer": {
+   "firstVisibleCol": "9",
+   "cursorScreenCol": "20",
+   "firstCell": " ",
+   "lastCell": "e",
+   "width": 20
+  },
+  "case": {
+   "id": "middle-step2-near",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "25l",
+   "keysTmax": "25l",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=2",
+   "settingsTmax": "(sidescroll-set 2)"
+  }
+ },
+ {
+  "id": "middle-step2-far",
+  "answer": {
+   "firstVisibleCol": "19",
+   "cursorScreenCol": "11",
+   "firstCell": " ",
+   "lastCell": "y",
+   "width": 20
+  },
+  "case": {
+   "id": "middle-step2-far",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "26l",
+   "keysTmax": "26l",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=2",
+   "settingsTmax": "(sidescroll-set 2)"
+  }
+ },
+ {
+  "id": "step3-margin1-16l",
+  "answer": {
+   "firstVisibleCol": "3",
+   "cursorScreenCol": "17",
+   "firstCell": " ",
+   "lastCell": "m",
+   "width": 20
+  },
+  "case": {
+   "id": "step3-margin1-16l",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "16l",
+   "keysTmax": "16l",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=3 sidescrolloff=1",
+   "settingsTmax": "(progn (sidescroll-set 3) (sidescrolloff-set 1))"
+  }
+ },
+ {
+  "id": "step3-margin1-25l",
+  "answer": {
+   "firstVisibleCol": "18",
+   "cursorScreenCol": "11",
+   "firstCell": "x",
+   "lastCell": "z",
+   "width": 20
+  },
+  "case": {
+   "id": "step3-margin1-25l",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "25l",
+   "keysTmax": "25l",
+   "cols": 20,
+   "settingsNvim": "set sidescroll=3 sidescrolloff=1",
+   "settingsTmax": "(progn (sidescroll-set 3) (sidescrolloff-set 1))"
+  }
+ },
+ {
+  "id": "count-zL-zH",
+  "answer": {
+   "firstVisibleCol": "41",
+   "cursorScreenCol": "20",
+   "firstCell": "o",
+   "lastCell": "g",
+   "width": 20
+  },
+  "case": {
+   "id": "count-zL-zH",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "10zL3zH",
+   "keysTmax": "10zL3zH",
+   "cols": 20
+  }
+ },
+ {
+  "id": "rows-marks-off-short-line-below",
+  "answer": {
+   "firstVisibleCol": "5",
+   "cursorScreenCol": "1",
+   "firstCell": "u",
+   "lastCell": "s",
+   "width": 20,
+   "rows": [
+    "uick brown fox jumps",
+    "                    ",
+    "                    "
+   ]
+  },
+  "case": {
+   "id": "rows-marks-off-short-line-below",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "short",
+    ""
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "cols": 20,
+   "wholeRows": true
+  }
+ },
+ {
+  "id": "rows-marks-on-short-line-below",
+  "answer": {
+   "firstVisibleCol": "5",
+   "cursorScreenCol": "1",
+   "firstCell": "<",
+   "lastCell": ">",
+   "width": 20,
+   "rows": [
+    "<ick brown fox jump>",
+    "                    ",
+    "                    "
+   ]
+  },
+  "case": {
+   "id": "rows-marks-on-short-line-below",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "short",
+    ""
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "cols": 20,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)",
+   "wholeRows": true
+  }
+ },
+ {
+  "id": "rows-marks-on-scrolled-past-longer-line",
+  "answer": {
+   "firstVisibleCol": "4",
+   "cursorScreenCol": "1",
+   "firstCell": "<",
+   "lastCell": " ",
+   "width": 20,
+   "rows": [
+    "<                   ",
+    "<uick brown fox jum>"
+   ]
+  },
+  "case": {
+   "id": "rows-marks-on-scrolled-past-longer-line",
+   "lines": [
+    "short",
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "999zl",
+   "keysTmax": "999zl",
+   "cols": 20,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)",
+   "wholeRows": true
+  }
+ },
+ {
+  "id": "rows-marks-on-wide-char-first-column",
+  "answer": {
+   "firstVisibleCol": "2",
+   "cursorScreenCol": "1",
+   "firstCell": "<",
+   "lastCell": "",
+   "width": 12,
+   "rows": [
+    "<<文本很宽确"
+   ]
+  },
+  "case": {
+   "id": "rows-marks-on-wide-char-first-column",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "2zl",
+   "keysTmax": "2zl",
+   "cols": 12,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)",
+   "wholeRows": true
+  }
  }
 ]
