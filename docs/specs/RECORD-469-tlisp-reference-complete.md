@@ -636,6 +636,16 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | 5-7 | 1 | M-54 | LOW | `cache-save`: its first example, typed in a fresh editor, empties the cache file of the reader; the examples carried no comment | fixed `ba30d2d3` |
 | 5-8 | 1 | M-56 | LOW | `face-set-style`: 'a configuration that changes one leaves it changed' did not say plainly what a typed example changes | fixed `ba30d2d3` |
 | 5-9 | 1 | M-53 | LOW | `buffer-set-face`: the error `the current buffer cannot hold a face` (`face-ops.ts:65`) was not named; it stood nowhere in the manual | fixed `ba30d2d3` |
+| 5-10 | 2 | M-52 | LOW | `buffer-sexp-before-point`: it said "the balanced form that closes at or before the cursor"; the code gives the form whose `(` is the last at or before the cursor, read forward whole, closed or not; and it did not say that no argument is read | fixed `b908da5d` |
+| 5-11 | 2 | M-53 | LOW | `comint-send`: an input is kept in the history even when nothing is written, for a program that has ended | fixed `b908da5d` |
+| 5-12 | 2 | M-53 | LOW | `buffer-set-languages`: the message of a range whose elements are not a number, a number and a string was not named | fixed `b908da5d` |
+| 5-13 | 2 | M-52 | LOW | `rg-event->hit`: a first match without `start`, or with one that is not a number, gives column 1 and `degraded-text`; not named | fixed `b908da5d` |
+| 5-14 | 2 | M-56 | LOW | `tlisp-form-complete-p`: "nil when no form is finished" was contradicted by its own `"(+ 1 2) (+ "` => nil | fixed `b908da5d` |
+| 5-15 | 2 | M-56 | LOW | `editor-eval-tlisp`: `file`, `line` and `column` are always in the diagnostic (`nil` without a file); the sentence read as if they were absent | fixed `b908da5d` |
+| 5-16 | 2 | M-56 | LOW | `buffer-set-face`: the order of the checks skipped that the fifth is a string, and the buffer | fixed `b908da5d` |
+| 5-17 | 2 | M-56 | LOW | `buffer-face-clear`: a double negative, written in the fix of round 1 | fixed `b908da5d` |
+| 5-18 | 2 | M-54 | LOW | the four names of the case: the last block marks the buffer read-only and nothing said that the buffer of the reader stays so | fixed `b908da5d` |
+| 5-19 | 2 | M-54 | LOW | `comint-history-prev` and `comint-history-next`: "it does not change the editor" stood beside a block that shows `*cat*` | fixed `b908da5d` |
 
 Under "out of this piece", not counted: the comment of the test called the private HOME a decision of the user for this piece (it is the first option of point 18); corrected in `ba30d2d3`.
 
@@ -675,3 +685,20 @@ them are decided now, by the word of the lead (`MANUALS-ORDER.md`, words 18 and 
 - **The issues the lead filed by the word of the user:** #498 (`shell-kill` ends the terminal and not its program), #499 (`read-string` asks
   nothing; named in its entry), #500 (`run-node` and `run-python` call `comint-run` with three arguments; named in the entry of
   `comint-run`), #501 (the chapter Testing Framework).
+
+### Round 2 — 2026-12-16 (04:02 to 04:08)
+
+- **Head:** `1f18022d` (the decisions of the user in: the whole file under a private HOME, each editor with a HOME of its own; #498, #499, #500 and #501 named in the entries). **Grader:** glm-5.4[1m] (codex at its limit).
+- **Verdict:** M-49 MET; M-50 MET; M-51 MET; M-52 NOT MET (findings 1 and 2); M-53 NOT MET (findings 2, 3 and 4); M-54 MET; M-55 MET; M-56 MET on the sentences read; M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. No HIGH or MEDIUM stands; the nine of round 1 are CLOSED by the grader's reading; ten LOW findings remain. The whole answer: `GRADE/469/round-p5-2/grade.md`.
+- **An evidence gap the grader named, and a false sentence of the tab:** the byte-for-byte build of the `.info` was shown on `befca4fb` only, and the prompt said it was shown for `1f18022d`. Closed by a build on the head (`GRADE/469/piece-5/info-build-text-2.log`: each committed `.info` is the build of its source, one file by build); the prompt of round 3 cites that log. A number in a prompt is read from the log, never written from the round before.
+- **Coach:** glm-5.4[1m], one line by finding (`GRADE/469/round-p5-2/COACH.md`), its prompt checked slice by slice (`check-coach.ts`). Its other members of the classes: `module-reload` has the same diagnostic as `editor-eval-tlisp`; the examples that change the editor of the reader and leave the change are ten entries (`buffer-faces`, `buffer-set-face`, `buffer-face-clear`, `buffer-languages`, `editor-eval-tlisp`, `buffer-top-level-form-at-point`, `markdown-vault-notes`, `module-reload`, `project-search`, and the four of the case).
+- **Tokens (bytes / 4):** the prompt 5845; the spec 20245; the verdict 3148; the coach 2644.
+- **Classes:** (A) a sentence narrower than the code: 5-10, 5-11, 5-13, 5-15, 5-16. (B) a sentence narrower than its own example: 5-10, 5-14. (C) a message not named: 5-12. (D) an example that changes the editor of the reader and does not say what stays: 5-18, 5-19. (E) a sentence badly written: 5-17.
+- **Fix:** measured first in a fresh editor (`probe-round-p5-2c.log`, `probe-round-p5-2d.log`), then by class, in `b908da5d` (`GRADE/469/piece-5/fix-round-p5-2.ts` for six blocks, `fix-round-p5-2-comint.ts` for comint, `fix-round-p5-2h.ts` for the reader of the inputs kept).
+  - A: the diagnostic of `editor-eval-tlisp` and of `module-reload` has five keys always (`file`, `line` and `column` `nil` without a file); the order of the checks of `buffer-set-face` is whole; `rg-event->hit` names a first match without `start` or with one that is not a number, and the line 1 when `line_number` is absent; `comint-send` says that what is given is kept, written or not, also after the program has ended, and a block shows it.
+  - B: `tlisp-form-complete-p` gives `nil` when the text ends in a form not closed, whatever whole forms stand before; `buffer-sexp-before-point` gives the form whose parenthesis is the last at or before the cursor, read forward whole, closed or not, and reads no argument.
+  - C: `buffer-set-languages` has the example of a range whose elements are not a number, a number and a string.
+  - D: the last line of the block of each name of the case is `(buffer-set-read-only nil)`; the introductions of Faces and of Evaluating T-Lisp and the entries of `module-reload`, `project-search` and `markdown-vault-notes` say what their examples leave.
+  - E: the parenthesis of `buffer-face-clear` is as the four others; the blocks of comint that show a comint buffer end with `(buffer-switch "a.txt")`, and the introduction says what that line does.
+- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round2-2.log`).
+- **Under "out of this piece", not counted:** `project-detect-root` never looks at the root folder itself (`project-ops.ts:51`); the walk of a project skips a link that is neither a folder nor a file.

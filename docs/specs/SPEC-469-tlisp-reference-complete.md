@@ -830,3 +830,6 @@ Found while the text of piece 5 was measured (`GRADE/469/piece-5/`; the entries 
 - Old entries the code contradicts, older than this issue and not touched: `buffer-replace-range start end text` (the code reads five
   arguments). Eight old entries say in their prose that a name returns `#t`, a word the reader does not read; the decision on point 5 names the
   three entries of Comparison and the sentence of Data Types alone.
+- `project-detect-root` never looks at the root folder itself: its loop stops when the folder is the root (`src/editor/api/project-ops.ts:49-53`),
+  so a marker in `/` is not seen. The walk of a project keeps what is a folder or a file (`:78-79`, `:109-110`): a link that is neither
+  is skipped.
