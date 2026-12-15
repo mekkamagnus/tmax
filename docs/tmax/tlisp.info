@@ -4057,10 +4057,9 @@ mode of the editor with ‘editor-mode’.
      line.  Two cases give ‘nil’ and leave the mode as it was: an empty
      buffer, and the cursor on white characters when nothing follows
      them in the buffer, a newline included: a line of blanks that is
-     the last line of a buffer without a newline after it, the empty
-     last line of a buffer that ends with a newline, or the blanks that
-     end such a buffer.  A read-only buffer is refused with the error
-     ‘Buffer is read-only’.
+     the last line of a buffer without a newline after it, or the empty
+     last line of a buffer that ends with a newline.  A read-only buffer
+     is refused with the error ‘Buffer is read-only’.
           ;; the buffer holds these lines:
           ;; one two three four
           ;;   lead word
@@ -4317,10 +4316,9 @@ mode of the editor with ‘editor-mode’.
      line.  Two cases give ‘nil’ and leave the mode as it was: an empty
      buffer, and the cursor on white characters when nothing follows
      them in the buffer, a newline included: a line of blanks that is
-     the last line of a buffer without a newline after it, the empty
-     last line of a buffer that ends with a newline, or the blanks that
-     end such a buffer.  A read-only buffer is refused with the error
-     ‘Buffer is read-only’.
+     the last line of a buffer without a newline after it, or the empty
+     last line of a buffer that ends with a newline.  A read-only buffer
+     is refused with the error ‘Buffer is read-only’.
           ;; the buffer holds these lines:
           ;; one two three four
           ;;   lead word
@@ -9772,37 +9770,37 @@ Node: Editor API --- Search166229
 Node: Editor API --- Regular Expressions174746
 Node: Editor API --- Visual186159
 Node: Editor API --- Text Objects189857
-Node: Editor API --- Kill Ring233013
-Node: Editor API --- Undo/Redo233870
-Node: Editor API --- Modes248668
-Node: Editor API --- Files249857
-Node: Editor API --- JSON266193
-Node: Editor API --- Processes271290
-Node: Editor API --- Folds312069
-Node: Editor API --- Key Bindings319522
-Node: Editor API --- Modules319888
-Node: Editor API --- Hooks326667
-Node: Editor API --- Loading327457
-Node: Editor API --- Syntax328372
-Node: Editor API --- Major Modes345558
-Node: Editor API --- Minor Modes361738
-Node: Editor API --- Plugins367849
-Node: Editor API --- Windows368818
-Node: Editor API --- Registers369613
-Node: Editor API --- LSP370412
-Node: Editor API --- Navigation372406
-Node: Editor API --- Count Prefix390397
-Node: Editor API --- Dired390850
-Node: Editor API --- Replace401560
-Node: Editor API --- Indent402380
-Node: Editor API --- Miscellaneous403005
-Node: Editor API --- AST470802
-Node: Editor API --- Clipboard473674
-Node: Editor API --- Terminal & Viewport474411
-Node: Editor API --- Browse URL475296
-Node: Editor API --- Confirmations479644
-Node: Testing Framework496912
-Node: Index498291
+Node: Editor API --- Kill Ring232933
+Node: Editor API --- Undo/Redo233790
+Node: Editor API --- Modes248588
+Node: Editor API --- Files249777
+Node: Editor API --- JSON266113
+Node: Editor API --- Processes271210
+Node: Editor API --- Folds311989
+Node: Editor API --- Key Bindings319442
+Node: Editor API --- Modules319808
+Node: Editor API --- Hooks326587
+Node: Editor API --- Loading327377
+Node: Editor API --- Syntax328292
+Node: Editor API --- Major Modes345478
+Node: Editor API --- Minor Modes361658
+Node: Editor API --- Plugins367769
+Node: Editor API --- Windows368738
+Node: Editor API --- Registers369533
+Node: Editor API --- LSP370332
+Node: Editor API --- Navigation372326
+Node: Editor API --- Count Prefix390317
+Node: Editor API --- Dired390770
+Node: Editor API --- Replace401480
+Node: Editor API --- Indent402300
+Node: Editor API --- Miscellaneous402925
+Node: Editor API --- AST470722
+Node: Editor API --- Clipboard473594
+Node: Editor API --- Terminal & Viewport474331
+Node: Editor API --- Browse URL475216
+Node: Editor API --- Confirmations479564
+Node: Testing Framework496832
+Node: Index498211
 
 End Tag Table
 

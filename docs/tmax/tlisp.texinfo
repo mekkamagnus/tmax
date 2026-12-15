@@ -4677,9 +4677,7 @@ the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
 when nothing follows them in the buffer, a newline included: a line of
-blanks that is the last line of a buffer without a newline after it, the
-empty last line of a buffer that ends with a newline, or the blanks that end
-such a buffer.  A read-only buffer is
+blanks that is the last line of a buffer without a newline after it, or the empty last line of a buffer that ends with a newline.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
@@ -4966,9 +4964,7 @@ the insert mode is entered all the same: on a line of punctuation, on a line
 of blanks, and on the blanks that end a line.  Two cases give @code{nil} and
 leave the mode as it was: an empty buffer, and the cursor on white characters
 when nothing follows them in the buffer, a newline included: a line of
-blanks that is the last line of a buffer without a newline after it, the
-empty last line of a buffer that ends with a newline, or the blanks that end
-such a buffer.  A read-only buffer is
+blanks that is the last line of a buffer without a newline after it, or the empty last line of a buffer that ends with a newline.  A read-only buffer is
 refused with the error @samp{Buffer is read-only}.
 @example
 ;; the buffer holds these lines:
