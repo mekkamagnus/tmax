@@ -23,6 +23,31 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { GUARDED_FLAGS, LAUNCHER_GUARDED_FLAGS, NOT_PRIVATE_FLAG } from "../../src/cli/daemon-call-guard.ts";
 
+/** The test files outside the piece that name an entry of a door in a string, and their way:
+ *  `settings` (they carry a private HOME and TMPDIR themselves), `free` (free calls only),
+ *  `mention` (a string given to a function; nothing is started). */
+type TestWay = "settings" | "free" | "mention";
+const TEST_FILES: Record<string, TestWay> = {
+  "test/integration/binary-info-332.test.ts": "settings",
+  "test/integration/stop-embedded.test.ts": "free",
+  "test/integration/teval-error-output.test.ts": "settings",
+  "test/unit/capture-meta-411.test.ts": "settings",
+  "test/unit/capture-size-411.test.ts": "settings",
+  "test/unit/capture-tab-bar-411.test.ts": "settings",
+  "test/unit/daemon-capture-parity.test.ts": "settings",
+  "test/unit/legacy-scaffolding-removed.test.ts": "free",
+  "test/unit/server-daemon.test.ts": "settings",
+  "test/unit/server-sweep.test.ts": "mention",
+};
+/** An entry of a door as a string of a test (an argument of a spawn), not as a word of a sentence. */
+const ENTRY_IN_A_STRING = /['"`][^'"`]*(?:bin\/tmax|bin\/tmaxclient|src\/main\.ts|dist\/tmax)(?![\w-])['"`]|join\([^)]*, *['"](tmax|tmaxclient)['"]\)/;
+/** The files of the piece and what it starts: they are not "outside". */
+const OF_THE_PIECE = /^test\/unit\/daemon-call-guard(-live|-scripts)?\.test\.ts$|^test\/fixtures\/daemon-call-guard-entry\.ts$|^test\/helpers\/daemon-guard-census\.ts$/;
+/** Does a source name an entry of a door in a string, outside its comments? */
+const namesAnEntry = (source: string): boolean =>
+  source.split("\n").some((line) => !/^\s*(#|\/\/|\*)/.test(line) && ENTRY_IN_A_STRING.test(line));
+const slash = (path: string): string => path.replaceAll("\\", "/");
+
 const REPO = join(import.meta.dir, "..", "..");
 
 /** The way a script is allowed to call a door with a guarded verb. */
@@ -115,6 +140,52 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files.length).toBeGreaterThan(50);
     const unclassed = files.filter((file) => readFileSync(join(REPO, file), "utf8").split("\n").some(isGuardedCallLine));
     expect(unclassed).toEqual([]);
+  });
+
+  test("C-14: the files without an extension under bin and scripts are read too (the entries a person types have none)", () => {
+    const noExtension = [...new Bun.Glob("{bin,scripts}/*").scanSync({ cwd: REPO, onlyFiles: true })]
+      .map(slash)
+      .filter((path) => !path.slice(path.lastIndexOf("/") + 1).includes("."))
+      .sort();
+    // bin/tmax, bin/tmaxclient, bin/trt among them: the search reads them.
+    expect(noExtension).toEqual(expect.arrayContaining(["bin/tmax", "bin/tmaxclient", "bin/trt"]));
+    const unclassed = noExtension.filter((file) => !(file in WAY_OF) && readFileSync(join(REPO, file), "utf8").split("\n").some(isGuardedCallLine));
+    expect(unclassed).toEqual([]);
+  });
+
+  test("C-14: the census of the spec counts what the lists here hold: the scripts with a guarded call, the tests that carry the three settings, and the spawn of the harness", () => {
+    const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
+    const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
+    expect(said).toBeDefined();
+    // Six scripts (WAY_OF), seven tests with the three settings, one spawn in the harness (tmax-use/src/client.ts).
+    expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings").length + 1);
+    expect(Number(said)).toBe(14);
+    expect(Object.keys(WAY_OF).length).toBe(6);
+  });
+
+  test("C-14: every test file outside the piece that names an entry of a door in a string is in the table, with its way — a new one has to be classed", () => {
+    const files = [...new Bun.Glob("test/**/*.ts").scanSync({ cwd: REPO, onlyFiles: true })]
+      .map(slash)
+      .filter((path) => !OF_THE_PIECE.test(path))
+      .filter((file) => namesAnEntry(readFileSync(join(REPO, file), "utf8")))
+      .sort();
+    expect(files).toEqual(Object.keys(TEST_FILES).sort());
+    // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
+    const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
+    expect(withSettings.length).toBe(7);
+    for (const [file] of withSettings) {
+      const source = readFileSync(join(REPO, file), "utf8");
+      expect(source).toMatch(/\bHOME: /);
+      expect(source).toMatch(/\bTMPDIR: /);
+    }
+  });
+
+  test("C-14: bin/trt expands an array that may be empty the way that holds on a bash before 4.4 (the 3.2 of macOS: an unbound variable otherwise)", () => {
+    const execLine = linesOf("bin/trt").find((line) => line.startsWith('exec "$PROJECT_DIR/bin/tmax"'));
+    expect(execLine).toBeDefined();
+    // The safe expansion `${FLAG[@]+"${FLAG[@]}"}`; the plain `"${FLAG[@]}"` is not there.
+    expect(execLine).toContain('${FLAG[@]+"${FLAG[@]}"} --test');
+    expect(execLine).not.toContain(' "${FLAG[@]}" --test');
   });
 
   test("C-14: a script that starts a daemon of its own types the three private settings on every guarded call, and carries no flag", () => {

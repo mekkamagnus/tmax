@@ -120,7 +120,7 @@ const realEntry = (argv: readonly string[], env: Env): Ran => run([MAIN], argv, 
 const binTmax = (argv: readonly string[], env: Env): Ran => runCommand([join(REPO, "bin", "tmax"), ...argv], REPO, env);
 const binTmaxclient = (argv: readonly string[], env: Env): Ran => runCommand([join(REPO, "bin", "tmaxclient"), ...argv], REPO, env);
 
-const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR|TMAX_WORKSPACE_DIR|TMAX_LOG_PATH) /gm;
+const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR|TMAX_WORKSPACE_DIR|TMAX_LOG_PATH|--init-file) /gm;
 /** The settings a refusal names, in its order. */
 const settingsNamed = (stderr: string): string[] => [...stderr.matchAll(SETTINGS_NAMED)].map((match) => match[1] ?? "");
 
@@ -140,8 +140,9 @@ const treeOf = (folder: string, prefix = ""): string[] => {
   const rows: string[] = [];
   for (const name of readdirSync(folder).sort()) {
     // The transpiler cache of the bun runtime: any bun that starts with a HOME writes
-    // there. It is not something tmax wrote, so it is not in what is compared.
-    if (prefix === "" && name === "Library") continue;
+    // there (`Library/Caches` on macOS, `.cache` on Linux — the latter not measured on a
+    // Linux machine). It is not something tmax wrote, so it is not in what is compared.
+    if (prefix === "" && (name === "Library" || name === ".cache")) continue;
     const path = join(folder, name);
     if (statSync(path).isDirectory()) rows.push(...treeOf(path, `${prefix}${name}/`));
     else rows.push(`${prefix}${name} ${createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 16)}`);
@@ -461,15 +462,60 @@ describe("#502: a daemon call without private settings is refused before anythin
     expect(readdirSync(standIn.dir)).toEqual([]);
   }, 60_000);
 
-  test("C-21: a private HOME with a TMAX_WORKSPACE_DIR or a TMAX_LOG_PATH inside the home of the account is refused (a daemon reads both before HOME)", () => {
+  test("C-21: a private HOME does not make private a TMAX_WORKSPACE_DIR, a TMAX_LOG_PATH or an --init-file inside the home of the account (the daemon takes the first two from their setting, not from HOME, and runs the third as it is given)", cleaned(P.s4, () => {
     const workspaces = join(P.account, ".config", "tmax", "workspaces");
     expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s4, { TMAX_WORKSPACE_DIR: workspaces })), ["TMAX_WORKSPACE_DIR"], [workspaces, "saved workspaces"]);
     expectRefusal(throughDoor("client", ["-s", P.s4, "--eval", "(+ 1 2)"], privateEnv(P.s4, { TMAX_LOG_PATH: join(P.account, ".config", "tmax", "messages.log") })), ["TMAX_LOG_PATH"], ["log"]);
-    // The same two settings in a private folder: admitted.
+    // The init file the launcher hands to the daemon it starts. (Through the fixture only: to the
+    // real entries the system names the REAL home of the account, and this stand-in is not in it.)
+    const initFile = join(P.account, ".config", "tmax", "init.tlisp");
+    expectRefusal(throughDoor("launcher", ["--init-file", initFile, "-e", "(+ 1 2)"], privateEnv(P.s4)), ["--init-file"], [initFile, "init file"]);
+    expect(existsSync(P.s4)).toBe(false);
+    // The same three in a private folder: admitted (the private init file is read: it is the one of the row).
+    // The private init file. A daemon stops reading an init file at its first error, and `setq`
+    // on a symbol that does not exist is one (measured): the mark is a `defvar`.
+    const privateInit = join(P.home, "init.tlisp");
+    writeFileSync(privateInit, "(defvar guard-502-init-was-read 7)\n");
     const privatePlaces = privateEnv(P.s4, { TMAX_WORKSPACE_DIR: join(P.home, "ws"), TMAX_LOG_PATH: join(P.home, "log") });
     expect(throughDoor("launcher", ["-e", "(+ 1 2)"], privatePlaces).stdout.trim()).toBe("3");
+    // A daemon reads its init file when it starts: the next call must start one.
     stopDaemonAt(P.s4);
-  }, 60_000);
+    expect(existsSync(P.s4)).toBe(false);
+    expect(throughDoor("launcher", ["--init-file", privateInit, "-e", "guard-502-init-was-read"], privatePlaces).stdout.trim()).toBe("7");
+  }), 90_000);
+
+  test("C-21: an EMPTY TMAX_WORKSPACE_DIR is not set for the guard and for the daemon alike: the call is admitted, and the workspace file of the real daemon lands under its HOME, not in its working folder", cleaned(P.s4, async () => {
+    const inTheWorkingFolder = join(REPO, "default.json");
+    const underTheHome = join(P.home, ".config", "tmax", "workspaces", "default.json");
+    try {
+      expect(existsSync(inTheWorkingFolder)).toBe(false);
+      rmSync(underTheHome, { force: true });
+      const asGiven = privateEnv(P.s4, { TMAX_WORKSPACE_DIR: "" });
+      const ran = throughDoor("launcher", ["-e", "(+ 1 2)"], asGiven);
+      expect(ran.stdout.trim()).toBe("3");
+      expect(ran.stderr).not.toContain("tmax: refused");
+      // A daemon keeps a workspace once a file is open in it (as in the proof of step a).
+      const opened = throughDoor("client", ["-n", P.file], asGiven);
+      expect(opened.stderr).not.toContain("tmax: refused");
+      expect(opened.code).toBe(0);
+      // The daemon writes its workspaces when it is asked to stop (the pid is read from the lock of this row's socket).
+      const lock = JSON.parse(readFileSync(`${P.s4}.lock`, "utf8")) as { pid?: unknown; socketPath?: unknown };
+      expect(lock.socketPath).toBe(P.s4);
+      if (typeof lock.pid !== "number") throw new Error("no pid in the lock of the row");
+      process.kill(lock.pid, "SIGTERM");
+      for (let look = 0; look < 40; look++) {
+        const gone = await ask(P.s4, (client) => client.ping()).then((answer) => !answer.ok);
+        if (gone) break;
+        await sleep(250);
+      }
+      // The message of the row says what is under the HOME when the file is not there.
+      expect(existsSync(underTheHome), `under the HOME of the row: ${treeOf(P.home).join(" | ") || "(nothing)"}`).toBe(true);
+      expect(existsSync(inTheWorkingFolder)).toBe(false);
+    } finally {
+      // On the reader that took "" for a folder, the file fell here: it is not left in the project.
+      rmSync(inTheWorkingFolder, { force: true });
+    }
+  }), 90_000);
 
   test("C-22: when the system does not name the temp folder of the user, a private TMPDIR cannot be judged: refused, and said so", () => {
     expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s5), { userTempNotKnown: true }), ["TMPDIR"], ["cannot be judged"]);
@@ -524,4 +570,38 @@ describe("#502: a daemon call without private settings is refused before anythin
     stopDaemonAt(standIn.socket);
     expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "--ping"], bareEnv()).code).toBe(1);
   }, 60_000);
+
+  test("C-7, C-18: --not-private through the real entries themselves (bin/tmax, bin/tmaxclient, src/main.ts), on the stand-in for the default socket with a private HOME and TMPDIR — never the HOME of the account", cleaned(standIn.socket, async () => {
+    // With the flag a call starts a real daemon: it gets a private HOME here.
+    const person = privateEnv(standIn.socket);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    // Without the flag the same calls are refused: that socket is the default one there.
+    expectRefusal(binTmax(["-e", "(+ 1 2)"], person), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(binTmaxclient(["--eval", "(+ 40 2)"], person), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(realEntry(["-w", "guard502"], person), ["TMAX_SOCKET"], [standIn.socket]);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    // With the flag: admitted, by each real entry (`-w` attaches a TUI, which ends at once without a terminal).
+    expect(binTmax([NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"], person).stdout.trim()).toBe("3");
+    expect(binTmaxclient([NOT_PRIVATE_FLAG, "--eval", "(+ 40 2)"], person).stdout.trim()).toBe("42");
+    expect(realEntry([NOT_PRIVATE_FLAG, "--ping"], person).code).toBe(0);
+    const workspace = Bun.spawn([join(REPO, "bin", "tmax"), NOT_PRIVATE_FLAG, "-w", "guard502"], { env: person, cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+    const said = await Promise.race([new Response(workspace.stderr).text(), sleep(15_000).then(() => "still running")]);
+    try { workspace.kill("SIGKILL"); } catch { /* gone already */ }
+    expect(said).not.toBe("still running");
+    expect(said).not.toContain("tmax: refused");
+    stopDaemonAt(standIn.socket);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+  }), 120_000);
+
+  test("C-19: a --socket typed to bin/tmax stands behind the -s the launcher puts first — the client judges that one; through src/main.ts too", () => {
+    // A private TMAX_SOCKET (the daemon of C-6 listens there) and the typed name of the default socket:
+    // the launcher admits, the client's door refuses — the socket alone is named; nothing reaches the default socket.
+    expectRefusal(binTmax(["--socket", standIn.socket, "--capture"], privateEnv(P.s2)), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(realEntry(["--socket", standIn.socket, "--capture"], privateEnv(P.s2)), ["TMAX_SOCKET"], [standIn.socket]);
+    // The other way round: TMAX_SOCKET names the default socket and the typed name is private: refused by the launcher.
+    expectRefusal(binTmax(["--socket", P.s2, "--capture"], privateEnv(standIn.socket)), ["TMAX_SOCKET"], [standIn.socket]);
+    // No `--socket` typed: the capture comes from the private socket.
+    expect(binTmax(["--capture"], privateEnv(P.s2)).code).toBe(0);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+  }, 90_000);
 });

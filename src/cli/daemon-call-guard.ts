@@ -6,9 +6,10 @@
  *   daemon — or that starts a daemon for such a call — is admitted only when the
  *   settings it receives name private things: a socket that is not the default
  *   one, a HOME that is not the home of the account, a TMPDIR that is not the temp
- *   folder of the system or of the user, and, when they are set, a
- *   TMAX_WORKSPACE_DIR and a TMAX_LOG_PATH that are not inside the home of the
- *   account (the daemon reads both before it looks at HOME). Otherwise it is
+ *   folder of the system or of the user, and, when the call carries them, a
+ *   TMAX_WORKSPACE_DIR, a TMAX_LOG_PATH and an `--init-file` that are not inside the
+ *   home of the account (the daemon takes the first two from their own setting, not
+ *   from HOME, and runs the third as it is given). Otherwise it is
  *   refused before any socket is opened and before any daemon starts, and the
  *   refusal names `scripts/run-tmax-private.ts`. A person who means their own
  *   editor types `--not-private` once.
@@ -106,6 +107,8 @@ export interface CallSettings {
   readonly workspaceDir: string | undefined;
   /** Where a daemon writes its log, when the call names it. */
   readonly logPath: string | undefined;
+  /** The init file the launcher hands to the daemon it starts (`--init-file FILE`), when the call names it. */
+  readonly initFile: string | undefined;
 }
 
 /**
@@ -131,6 +134,8 @@ export const readSettings = (argv: readonly string[], env: Readonly<Record<strin
     tmpdir: orMissing(env.TMPDIR),
     workspaceDir: orMissing(env.TMAX_WORKSPACE_DIR),
     logPath: orMissing(env.TMAX_LOG_PATH),
+    // The launcher's own: `--init-file FILE` is handed to the daemon it starts. The client has no such flag.
+    initFile: orMissing(door === 'launcher' ? wordAfter('--init-file') : undefined),
   };
 };
 
@@ -153,7 +158,8 @@ export interface GuardDeps {
 /** The temp folder of the system on every POSIX system: what `os.tmpdir()` answers with no `TMPDIR`. */
 const SYSTEM_TEMP_FOLDER = '/tmp';
 
-export type Setting = 'TMAX_SOCKET' | 'HOME' | 'TMPDIR' | 'TMAX_WORKSPACE_DIR' | 'TMAX_LOG_PATH';
+/** The five settings of the environment that name a place, and the one argument that does. */
+export type Setting = 'TMAX_SOCKET' | 'HOME' | 'TMPDIR' | 'TMAX_WORKSPACE_DIR' | 'TMAX_LOG_PATH' | '--init-file';
 
 /** One setting that is not private, and why. */
 export interface Problem {
@@ -177,7 +183,7 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
   const orMissing = (value: string | undefined): string | undefined => (value === undefined || value === '' ? undefined : value);
   const settings: CallSettings = {
     socket: orMissing(given.socket), home: orMissing(given.home), tmpdir: orMissing(given.tmpdir),
-    workspaceDir: orMissing(given.workspaceDir), logPath: orMissing(given.logPath),
+    workspaceDir: orMissing(given.workspaceDir), logPath: orMissing(given.logPath), initFile: orMissing(given.initFile),
   };
   const carries = (value: string | undefined): boolean => value !== undefined && ANOTHER_SETTING.test(value);
   const notSplit = (setting: Setting, value: string): void => {
@@ -214,9 +220,11 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
     notSplit('TMPDIR', settings.tmpdir);
   }
 
-  // The two settings a daemon reads before it looks at HOME: inside the home of the
-  // account, they name the saved workspaces or the log of the user.
-  const insideAccount = (setting: 'TMAX_WORKSPACE_DIR' | 'TMAX_LOG_PATH', value: string | undefined, what: string): void => {
+  // The places a daemon uses as they are given, whatever its HOME: the two settings it
+  // takes from their own setting and not from HOME, and the init file the launcher hands
+  // it. Inside the home of the account, they name the saved workspaces, the log or the
+  // init file of the user.
+  const insideAccount = (setting: 'TMAX_WORKSPACE_DIR' | 'TMAX_LOG_PATH' | '--init-file', value: string | undefined, what: string): void => {
     if (value === undefined) return;
     if (facts.accountHome === undefined) {
       problems.push({ setting, reason: `cannot be judged: the home of this account is not known (${facts.accountHomeNotKnown}).` });
@@ -228,6 +236,7 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
   };
   insideAccount('TMAX_WORKSPACE_DIR', settings.workspaceDir, 'a daemon reads your saved workspaces there, and writes them back');
   insideAccount('TMAX_LOG_PATH', settings.logPath, 'a daemon writes its log there');
+  insideAccount('--init-file', settings.initFile, 'a daemon runs that init file');
 
   return problems.length === 0 ? Either.right(settings) : Either.left(problems);
 };

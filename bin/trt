@@ -15,7 +15,9 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 # #502: `tmax --test` works through a daemon, and tmax now asks such a call for a private
 # TMAX_SOCKET, HOME and TMPDIR (an agent: bun scripts/run-tmax-private.ts --test …). A person
 # who means their own editor gives the flag first: bin/trt --not-private [file…].
+# The expansion `${FLAG[@]+"${FLAG[@]}"}` is the one that holds on every bash: under `set -u`
+# a plain `"${FLAG[@]}"` is an unbound variable on a bash before 4.4 (the 3.2 of macOS).
 FLAG=()
 if [ "${1:-}" = "--not-private" ]; then FLAG=(--not-private); shift; fi
 
-exec "$PROJECT_DIR/bin/tmax" "${FLAG[@]}" --test "$@"
+exec "$PROJECT_DIR/bin/tmax" ${FLAG[@]+"${FLAG[@]}"} --test "$@"

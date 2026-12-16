@@ -38,9 +38,11 @@ const WORKSPACE_NAME_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
 /**
  * Default workspace directory
  * Default workspace directory
+ * An EMPTY `TMAX_WORKSPACE_DIR` is "not set" (#502): with `??` the folder was `""`, and
+ * the workspace files fell into the working folder of the daemon.
  */
 function defaultWorkspaceDir(): string {
-  return process.env.TMAX_WORKSPACE_DIR ?? `${process.env.HOME ?? '.'}/.config/tmax/workspaces`;
+  return process.env.TMAX_WORKSPACE_DIR || `${process.env.HOME ?? '.'}/.config/tmax/workspaces`;
 }
 
 /**
@@ -61,7 +63,8 @@ function defaultWorkspaceDir(): string {
 export function resolveLastWorkspaceFile(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  const root = env.TMAX_WORKSPACE_DIR ?? path.join(env.HOME ?? '.', '.config', 'tmax');
+  // An empty `TMAX_WORKSPACE_DIR` is "not set" (#502), as it is for the workspace dir.
+  const root = env.TMAX_WORKSPACE_DIR || path.join(env.HOME ?? '.', '.config', 'tmax');
   return path.join(root, 'last-workspace');
 }
 

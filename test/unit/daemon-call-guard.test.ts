@@ -45,7 +45,7 @@ const FACTS: GuardFacts = {
   userTempFolder: `${T}/usertmp`,
   userTempFolderNotKnown: "",
 };
-const PRIVATE: CallSettings = { socket: `${T}/run/s`, home: `${T}/run/home`, tmpdir: `${T}/run/tmp`, workspaceDir: undefined, logPath: undefined };
+const PRIVATE: CallSettings = { socket: `${T}/run/s`, home: `${T}/run/home`, tmpdir: `${T}/run/tmp`, workspaceDir: undefined, logPath: undefined, initFile: undefined };
 const problemsOf = (settings: CallSettings, facts: GuardFacts = FACTS): string[] => {
   const judged = judgeSettings(settings, facts);
   return judged._tag === "Left" ? judged.left.map((problem) => `${problem.setting}: ${problem.reason}`) : [];
@@ -123,6 +123,24 @@ describe("#502: judgeSettings", () => {
     expect(problemsOf({ ...PRIVATE, tmpdir: "/home/runner/work/_temp" }, { ...FACTS, userTempFolder: undefined })).toEqual([]);
   });
 
+  test("C-21: an --init-file inside the home of the account is refused (a daemon runs it as it is given); a private one, or none, is admitted", () => {
+    const initFile = `${FACTS.accountHome}/.config/tmax/init.tlisp`;
+    expect(settingsNamed(problemsOf({ ...PRIVATE, initFile }))).toEqual(["--init-file"]);
+    expect(problemsOf({ ...PRIVATE, initFile })[0]).toContain("init file");
+    expect(problemsOf({ ...PRIVATE, initFile: "" })).toEqual([]);
+    expect(problemsOf({ ...PRIVATE, initFile: `${T}/run/init.tlisp` })).toEqual([]);
+    const allThree = problemsOf({ ...PRIVATE, initFile, workspaceDir: `${FACTS.accountHome}/ws`, logPath: `${FACTS.accountHome}/log` });
+    expect(allThree.map((problem) => problem.split(":")[0])).toEqual(["TMAX_WORKSPACE_DIR", "TMAX_LOG_PATH", "--init-file"]);
+    const unknown = { ...FACTS, accountHome: undefined, accountHomeNotKnown: "getent did not name it (exit 2)" };
+    expect(problemsOf({ ...PRIVATE, initFile }, unknown)[0]).toContain("getent did not name it");
+    expect(problemsOf({ ...PRIVATE, initFile: `${T}/i TMPDIR=x` })[0]).toContain("carries more than one setting");
+  });
+
+  test("C-21: an EMPTY TMAX_WORKSPACE_DIR is not set here, and the daemon takes it the same way (its reader has its row in last-workspace-sandbox.test.ts)", () => {
+    expect(problemsOf({ ...PRIVATE, workspaceDir: "" })).toEqual([]);
+    expect(problemsOf({ ...PRIVATE, logPath: "" })).toEqual([]);
+  });
+
   test("C-13: when the system cannot name the home of the account, HOME is refused and the reason says why", () => {
     const problems = problemsOf(PRIVATE, { ...FACTS, accountHome: undefined, accountHomeNotKnown: "getent did not name it (exit 2)" });
     expect(settingsNamed(problems)).toEqual(["HOME"]);
@@ -136,9 +154,9 @@ describe("#502: judgeSettings", () => {
     expect(settingsNamed(problemsOf({ ...PRIVATE, tmpdir: "/var/folders/ab/abc/T/" }, notKnown))).toEqual(["TMPDIR"]);
   });
 
-  test("every wrong setting is named at once, in the order socket, home, temp folder, the two the daemon reads first", () => {
-    const problems = problemsOf({ socket: undefined, home: FACTS.accountHome, tmpdir: "/tmp", workspaceDir: `${FACTS.accountHome}/ws`, logPath: `${FACTS.accountHome}/log` });
-    expect(settingsNamed(problems)).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR", "TMAX_WORKSPACE_DIR", "TMAX_LOG_PATH"]);
+  test("every wrong setting is named at once, in the order socket, home, temp folder, the places the daemon takes as they are given", () => {
+    const problems = problemsOf({ socket: undefined, home: FACTS.accountHome, tmpdir: "/tmp", workspaceDir: `${FACTS.accountHome}/ws`, logPath: `${FACTS.accountHome}/log`, initFile: `${FACTS.accountHome}/init.tlisp` });
+    expect(settingsNamed(problems)).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR", "TMAX_WORKSPACE_DIR", "TMAX_LOG_PATH", "--init-file"]);
   });
 });
 
@@ -254,7 +272,7 @@ describe("#502: the flag and the settings of a command line", () => {
   });
 
   test("C-6b, C-19, F-11: the socket of a call is read as its DOOR uses it: the client takes the first -s, then the first --socket replaces it, then TMAX_SOCKET; the launcher takes TMAX_SOCKET only", () => {
-    const none = { workspaceDir: undefined, logPath: undefined };
+    const none = { workspaceDir: undefined, logPath: undefined, initFile: undefined };
     expect(readSettings(["--socket", "/a/s", "--eval", "x"], { TMAX_SOCKET: "/b/s" }, "client")).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
     expect(readSettings(["-s", "/a/s"], {}, "client")).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
     expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "/b/s", HOME: "/h", TMPDIR: "/t" }, "client")).toEqual({ ...none, socket: "/b/s", home: "/h", tmpdir: "/t" });
@@ -263,6 +281,11 @@ describe("#502: the flag and the settings of a command line", () => {
     expect(readSettings(["-s", "/short/s", "--socket", "/long/s"], {}, "client").socket).toBe("/long/s");
     expect(readSettings(["--socket", "/long/s", "-s", "/short/s"], {}, "client").socket).toBe("/long/s");
     expect(readSettings(["--socket", "--eval"], {}, "client").socket).toBeUndefined();
+    // The init file is the launcher's own (it hands it to the daemon it starts); the client has no such flag.
+    expect(readSettings(["--init-file", "/i/init.tlisp", "-e", "x"], {}, "launcher").initFile).toBe("/i/init.tlisp");
+    expect(readSettings(["--init-file", "/i/init.tlisp", "--eval", "x"], {}, "client").initFile).toBeUndefined();
+    expect(readSettings(["--init-file", "--eval"], {}, "launcher").initFile).toBeUndefined();
+    expect(readSettings(["--init-file", "", "-e", "x"], {}, "launcher").initFile).toBeUndefined();
     // The launcher has no `-s` and no `--socket`: on its door the socket is TMAX_SOCKET, else none.
     expect(readSettings(["-s", "/typed/s", "--socket", "/typed2/s", "-e", "x"], { TMAX_SOCKET: "/env/s" }, "launcher").socket).toBe("/env/s");
     expect(readSettings(["-s", "/typed/s", "-e", "x"], {}, "launcher").socket).toBeUndefined();

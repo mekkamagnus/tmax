@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { testSocketPath } from '../fixtures/server-test-helpers.ts';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { resolveLastWorkspaceFile } from '../../src/core/workspace.ts';
+import { WorkspaceManager, resolveLastWorkspaceFile } from '../../src/core/workspace.ts';
 import { TmaxServer } from '../../src/server/server.ts';
 
 // BUG-73: the last-workspace marker must derive from the same root as the
@@ -50,6 +50,25 @@ describe('BUG-73 last-workspace marker honors TMAX_WORKSPACE_DIR', () => {
     }
   });
 
+  // #502 (round 3, F-13): an EMPTY TMAX_WORKSPACE_DIR is "not set" for the daemon, as it is
+  // for the guard of the calls of a daemon. Before: the folder was "" and the files of the
+  // workspaces fell into the working folder of the daemon (here: the folder of the project).
+  test('an empty TMAX_WORKSPACE_DIR is "not set": the marker and the workspaces are under HOME, never in the working folder', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'tmax-lw-home-'));
+    process.env.HOME = home;
+    process.env.TMAX_WORKSPACE_DIR = '';
+    // The folder of the workspaces exists and is empty: the list is empty (on the old reader the
+    // folder was "" and the reading failed).
+    mkdirSync(join(home, '.config', 'tmax', 'workspaces'), { recursive: true });
+    try {
+      expect(resolveLastWorkspaceFile()).toBe(join(home, '.config', 'tmax', 'last-workspace'));
+      const listed = await new WorkspaceManager().list().run();
+      expect(listed._tag).toBe('Right');
+      expect(listed._tag === 'Right' ? listed.right : undefined).toEqual([]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
   test('write path: updateLastWorkspace writes under the sandbox, not the real HOME', async () => {
     const wsDir = mkdtempSync(join(tmpdir(), 'tmax-lw-ws-'));
     const home = mkdtempSync(join(tmpdir(), 'tmax-lw-home-'));
