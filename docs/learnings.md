@@ -303,3 +303,19 @@ fields; explicit-path emitters for events. A lint over "defvars read
 inside filter-called functions" was considered and DEFERRED — static
 analysis of T-Lisp call graphs is its own project (recorded with this
 issue).
+
+**Rule (2026-12-14):** When ADW maintenance and a candidate implementation need to proceed concurrently, use separate herdr tabs and separate worktrees, and have the coordinating agent review both.
+
+**Rule (the user, 2026-12-15: "Use bun/ts not python"):** A script the agent writes is TypeScript run with Bun, never Python: the scripts of a skill, of a tool, of a measure. It uses what Bun and Node give and no dependency. It is typechecked before it is used.
+
+## Process: a repo change is proposed in an RFC first
+
+**Rule (the user, 2026-12-15: "first propose the changes in an rfc and not immediately execute"):** a change to the repository's process or tooling (hooks, wrappers, rule tables, CI, guards) is first PROPOSED in an RFC under `docs/rfcs/` and waits for the user's acceptance; the lead does not commit such changes on its own initiative, even small and proven ones. Code work keeps its own graded loop; this rule is about deciding to change the repo at all.
+
+## The peak hours of GLM: the cheap model, and a stopped tab is woken
+
+**Rule (the user, 2026-12-16: "There needs to be a dedicated cron job that weekdays from 2pm-6pm checks that tabs running glm are set to glm flash and not the latest, most expensive, model."):** On weekdays from 14:00 to 18:00 every tab that runs a GLM model is on `glm-5.3-flash[1m]`. Three durable jobs do it with one script, `~/.claude/lead-tools/glm-peak-model.ts` (`apply --to flash` and `revive` at 13:27, then `apply` and `revive` at 14:07 and every half hour to 17:37, then `apply --undo` at 18:04): before the peak, in it, and after it. The script reads the model of each Claude tab in the transcript of its session (the status line is cut to `-> gl…` in a narrow pane and cannot tell the models apart), confirms a switch on the scrollback of the pane, and after the peak puts back only the tabs it switched. `revive` sends one line to a working tab that a usage limit stopped, once the limit has ended.
+
+**Why:** on 2026-12-16 the three working tabs ran on `glm-5.4[1m]` through the peak: 1,933 calls and 681 million tokens between 14:00 and 16:13 used the quota of five hours, the tabs stopped at 16:13, and nothing woke them until 19:36.
+
+**How to apply:** the jobs expire after seven days (a one-shot job renews them; see the memory of the lead). A tab that is working takes a switch at the end of its turn. A tab the user parked, the editor of the user, and a tab on another provider are never touched. A new session starts on `glm-5.4[1m]` (the setting `ANTHROPIC_MODEL`): the next pass of the job switches it, at most thirty minutes later.

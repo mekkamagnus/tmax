@@ -13,6 +13,7 @@ Everything about tmax that isn't code. Specs drive implementation, RFCs propose 
 | [README.md](README.md) | Project overview and quick-start guide |
 | [adr-workflow.md](adr-workflow.md) | How to write and manage ADRs |
 | [learnings.md](learnings.md) | Persistent lessons from development (read at start of every task) |
+| [glm-usage.md](glm-usage.md) | What the GLM Coding Plan (Legacy Max V1) allows: quota, tools, limits, refusals seen here |
 | [completion.md](completion.md) | Minibuffer completion system design |
 | [lisp-ownership-map.md](lisp-ownership-map.md) | Map of which editor features are owned by T-Lisp vs TypeScript |
 | [ralph-loop-performance-analysis.md](ralph-loop-performance-analysis.md) | Performance analysis of the Ralph Loop autonomous agent |
