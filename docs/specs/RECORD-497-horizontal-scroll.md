@@ -24,9 +24,15 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-11 | 2 | C-4 | LOW | In a window that is not the only one, the editor asks the calculation with the width of the WHOLE terminal (`editor.ts:2903`, and `window-text-width`, `viewport-left-set`) while the renderer asks it with the width of the pane (`buffer-lines.ts:1367`): read in the code, in a side-by-side split each key makes the text slide under the cursor. No row reaches it; "Out of this piece" does not say it. | fixed `610c779a` (the code and one row); closed round 3 (none is named again) |
 | F-12 | 2 | C-8 | LOW | No row proves that the renderer reads the two settings: the renderer file builds every state with a config that has neither, and in the editor file the ask of the renderer changes nothing. A renderer with the step 1 and the margin 0 would pass every row. | fixed `610c779a` (the config of the renderer's state and eleven rows); closed round 3 (none is named again) |
 | F-13 | 2 | — | LOW | Two places of the spec keep the text of an earlier state beside the new one: the line of status has a stray line ("the user to Q-1 (the old marks). Not pushed."), and rule 7 of the design tells what the rows drew before the change beside what they draw now. | fixed in the spec; closed round 3 (none is named again) |
-| F-14 | 3 | C-6 | MEDIUM | The key `0` (`normal.tlisp:177`: `(progn (line-first-column) (viewport-left-set 0))`) puts the cursor on the first column BEFORE it calls the primitive, and the primitive moves the cursor since the change: with `sidescrolloff` 2 and a scrolled view, `0` ends on the third character where Neovim ends on the first. No row runs `0`, nor any key outside the key set with a margin set. The primitive itself matches `set_leftcol`; the caller is what Neovim does not route through it. | fixed `1a91fe49` (the binding and four rows), awaiting round 4 |
-| F-15 | 3 | C-7 | LOW | `g$` with a count in a buffer that wraps goes down count − 1 LOGICAL lines; Neovim takes another path with 'wrap' on (`normal.c:5329`, `nv_screego`): count − 1 SCREEN lines, then the end of that screen line. No row has a count with wrap on; C-7 does not say what a count does with wrap on. | fixed `1a91fe49` (the code and six rows), awaiting round 4 |
-| F-16 | 3 | C-4 | LOW | Two sentences of `horizontal-scroll.ts` differ from what is: the header says "the table of 88 answers" (it has 103), and the docstring of `followLeft` says "more than half the window" where the code and Neovim say half the window OR MORE. The grader adds that no row of the table has the difference equal to half the window: the rows of the editor move the cursor key by key; the renderer's own describe reads `middle-step5-far` from the first column, where the difference IS half the window (to be seen in the mutation run). | fixed `1a91fe49` (two comments, one row at the boundary), awaiting round 4 |
+| F-14 | 3 | C-6 | MEDIUM | The key `0` (`normal.tlisp:177`: `(progn (line-first-column) (viewport-left-set 0))`) puts the cursor on the first column BEFORE it calls the primitive, and the primitive moves the cursor since the change: with `sidescrolloff` 2 and a scrolled view, `0` ends on the third character where Neovim ends on the first. No row runs `0`, nor any key outside the key set with a margin set. The primitive itself matches `set_leftcol`; the caller is what Neovim does not route through it. | fixed `1a91fe49` (the binding and four rows); closed round 4 (none is named again) |
+| F-15 | 3 | C-7 | LOW | `g$` with a count in a buffer that wraps goes down count − 1 LOGICAL lines; Neovim takes another path with 'wrap' on (`normal.c:5329`, `nv_screego`): count − 1 SCREEN lines, then the end of that screen line. No row has a count with wrap on; C-7 does not say what a count does with wrap on. | fixed `1a91fe49` (the code and six rows); closed round 4 (none is named again) |
+| F-16 | 3 | C-4 | LOW | Two sentences of `horizontal-scroll.ts` differ from what is: the header says "the table of 88 answers" (it has 103), and the docstring of `followLeft` says "more than half the window" where the code and Neovim say half the window OR MORE. The grader adds that no row of the table has the difference equal to half the window: the rows of the editor move the cursor key by key; the renderer's own describe reads `middle-step5-far` from the first column, where the difference IS half the window (to be seen in the mutation run). | fixed `1a91fe49` (two comments, one row at the boundary); closed round 4 (none is named again) |
+| F-17 | 4 | C-1 | MEDIUM | C-1 says that every row but the three rows with a tab passes on the renderer; the fix of round 3 made the renderer file skip six more (`wrap-count2-g$`, `wrap-count3-g$`, `wrap-count99-g$`, `wrap-count3-g$-two-lines`, `wrap-count4-g$-two-lines`, `wrap-count99-g$-two-lines`), read by the place of the cursor alone. The limit is written in C-2 and under "Out of this piece", not in C-1, and its line of evidence ("every row passes … but the three rows with a tab") is false for those six rows. By its letter the criterion cannot be met: tmax wraps at word boundaries there, so the frame does not show the cells of Neovim. | fixed in the spec (C-1 and its evidence name the rows the renderer does not run), awaiting round 5 |
+| F-18 | 4 | C-5 | LOW | `zL`/`zH` with a gutter do not follow the rule of Neovim, and no row can show it. Neovim (`normal.c`, `nv_zet`, the cases `L` and `H`) does `cap->count1 *= curwin->w_width_inner / 2`: half of the WHOLE window, the column of the line numbers counted. tmax takes half of the text width (`hscroll-half-width`, `motions.tlisp:153`), the window less the gutter. With the line numbers on and a gutter of 4 in a terminal of 80, tmax moves 38 cells and Neovim 40. `zs`, `ze` and `gm` use the text width on both sides; only these two keys differ. C-5 says "half the text width": the code meets that sentence, and the sentence is narrower than the decision ("half the window"). No row of the table runs Neovim with `set number`. | fixed `daba5bee` (the code follows Neovim; the tool gives Neovim its line numbers; 20 rows, the pane row, the client row), awaiting round 5 |
+| F-19 | 4 | C-4 | LOW | "With wrap on the first visible column is 0 after every key" is true in the code (`horizontal-scroll.ts:139`) and no row proves it: every row with wrap on starts at the first column (the eleven rows answer 0), and none of their keys scrolls before the wrap is turned on. An implementation that keeps the column when the wrap is turned on passes every row. | fixed `daba5bee` (a door in the tool; six rows with the wrap on after a scroll, two with the wrap on from the first column, the third describe of the renderer file), awaiting round 5 |
+| F-20 | 4 | C-8, the census | LOW | Numbers of an earlier state. C-8 says "eleven rows" of the second describe of the renderer file; it holds fourteen. The comment of `hscroll-497-render.test.ts:132` names the rows that are not red as "the five middle-* rows, noroom-1l": twelve with the six, and `noroom-cjk` and `noroom-wide` are missing. The census says it was read on `1a91fe49` and names the lines of an earlier file: `motions.tlisp:617` to `:630` are `:642` to `:655`, `:614` to `:616` are `:639` to `:641`, `:632` to `:646` are `:657` to `:671`; `jump-ops.ts:707` to `:739` are `:710` to `:743`, and `:682` is `:685`. | fixed in the spec, the comment of the renderer file and the census; three places of the spec made one text each, awaiting round 5 |
+| F-21 | 4 | C-11 | LOW | Two sentences of the entries of the mode in the manual say more than the code (`tlisp.texinfo:6746` and `:6751`). `edge-marks-set` is called a Command and has no `(interactive)`: M-x keeps to the functions that have one (`execute-extended-command.tlisp:32`). The entry of `edge-marks-mode` says that a row of a buffer that does not wrap "ends in `..>` when the line goes on past the window": the dots are drawn on a row that is not scrolled only (`horizontal-scroll.ts:210`, the one branch `left <= 0`); the entry of `edge-marks-set` beside it says it right. | fixed `daba5bee` (three entries of the manual; tlisp.info built again), awaiting round 5 |
+| F-22 | 4 | C-3 | LOW | A title claims more than its row tells apart: `hscroll-497-client.test.ts:28`, `["long-zh", "zl and zh with a count"]`. The keys of the row are `5zlzh`: `zl` carries the count and `zh` carries none. Through the real client no row gives `zh` a count; `3zh` and `10zh` run in the editor file only. | fixed `daba5bee` (the title of the row, C-3, the title of the describe of the editor file), awaiting round 5 |
 
 ## Measured before round 1
 
@@ -311,6 +317,142 @@ round needs to judge the spec.
   of three lines; that file and its `.done`, `.log`, `.verifier` and `.launcher.log` were removed by their names
   before the second run). Round 4 was started again at 19:38:33 on the same head and the same prompt (sha
   `4f10671dd664`). The scores so far are 5, 7, 8; the cap is ten rounds.
+
+## Round 4 — 2026-12-16
+
+- **Head:** `9cff0a58` (the fix `1a91fe49`, the spec and the record). **Grader:** glm-5.4[1m], headless and
+  read-only (19:38:33 to 19:58:25). The grader was told the head `9cff0a58`; during its run the record gained one
+  block (`4330d046`: the lines "After the round" of round 3, docs only). The evidence:
+  `GRADE/497/rows-r4.log` (103 files of 103 pass), `main-red-r4.log` (2 + 1 rows red on main too),
+  `typecheck-r4.log` (the four projects, 0 errors).
+- **Verdict:** C-1 NOT MET; C-2 to C-11 MET; C-12 and C-13 DEFERRED. `GRADE: 6/10`. Six findings (one MEDIUM,
+  five LOW), `GRADE/497/round-4/grade.md`. The three findings of round 3 are closed by this verdict: none is named
+  again. The score went DOWN from 8: one finding is on a criterion that the fix of round 3 made false by its letter
+  (C-1: six rows more are skipped on the renderer, and C-1 was not changed with them).
+- **Coach:** glm-5.4[1m], read only (`GRADE/497/round-4/COACH.md`, 19:59:39 to 20:08:54; its lines, one by
+  finding):
+  - F-17, C-1, MEDIUM: a criterion whose letter counts a door that its test does not run; C-1 names the rows the
+    renderer does not run. Members: C-3 said "`zl`/`zh` with a count" (the finding 6 of the grader, inside the spec).
+  - F-18, C-5, LOW: a rule that is Neovim's only while a setting is off, and no row turns that setting on. The coach put
+    the choice to the user (the order says "half the window") and recommended naming a limit and keeping the code; "if
+    the user says as Neovim", it wrote, the change is larger than it looks: a new primitive, a thirteenth name in C-11,
+    two counts, the manual, and nine rows asked of Neovim again. One of its lines the fix keeps: `gm` shares
+    `hscroll-half-width` and takes the text width in Neovim.
+  - F-19, C-4, LOW: a sentence true in the code with no row where the two readings differ; one door in the tool (keys
+    after the wrap comes on) and two rows, the editor's half and the renderer's (a frame with the wrap on drawn from a
+    model that holds the column 5). Members: the branches of `zh`, `zs` and `ze` with the wrap on; `gM` and `g^`.
+  - F-20, C-8 and the census, LOW: the text of an earlier state left in a sentence; the numbers go where a search or a
+    test gives them. Member: `normal.tlisp:354` was `:355`.
+  - F-21, C-11, LOW: a sentence of the manual that says more than the code: two entries. Member: the entry of
+    `window-text-width` said "(the width of the whole terminal when there is one window)", which is false — the gutter is
+    taken off always.
+  - F-22, C-3, LOW: a title that claims more than its assertions tell apart. Members: the describe of the renderer file
+    ("reading the step and the margin" over rows of which eight answer the same without the settings) and the describe of
+    the editor file ("the two edge cells Neovim gives" over the rows read by the place).
+  - The coach found nothing the grader got wrong.
+- **Each line read against the code and against Neovim:**
+  - The coach was wrong on one point of F-18: a primitive that gives the width of the focused pane EXISTS
+    (`window-width` with `window-current`, from RFC-052: the cell of the layout, the gutter counted). No new name is
+    needed for `zL` and `zH`.
+  - Measured in Neovim before the fix (`scratch-hscroll/probe-number.out`, `probe-number-follow.out`): with the line
+    numbers on, `zL` moves by 12 in a window of 24 where tmax moved by 10; `gm`, `zs`, `ze` and the follow move the
+    same with the numbers on and off. In the source (`scratch-hscroll/nvim-src/`): the two lines of `nv_zet`
+    (`normal.c:2846` and `:2860`) are the only ones of the four files where the scroll measures in `w_width_inner`
+    without the column of the numbers; `curs_columns` shifts the end of the cursor by that column first, so its right
+    edge is the text width (a first reading of mine said otherwise; the measure corrected it).
+  - ONE departure from the coach, on F-18: the code follows Neovim. No limit is named and the user is not asked: the
+    decision says "Follow Neovim exactly" and "half the window", and half of the window with its column of line numbers
+    is what Neovim does.
+  - On F-19 the coach's "by a KEY, not through the interpreter" was right for the real client (below, 1).
+  - One line of the coach NOT taken: the describe of the renderer file keeps "reading the step and the margin" in its
+    title. A describe title names what its describe proves, and six of its rows tell the settings apart (its comment says
+    which).
+- **Classes:** back from the rounds before — a sentence that differs from the code with no row where the two readings
+  differ (F-2, F-9, F-16 → F-19), the text of an earlier state (F-5, F-13, F-16 → F-20) — and four new: a criterion whose
+  letter counts a door its test does not run (F-17); a rule that is Neovim's only while a setting is off and no row turns
+  that setting on (F-18); a sentence of the manual that says more than the code (F-21); a title that claims more than its
+  assertions tell apart (F-22).
+- **Fix:** `daba5bee` (the code, the rows, the tool, the tests, the manual) and the commit of the spec that follows it.
+  - F-18: `hscroll-half-window` in `motions.tlisp`, half of `(window-width (window-current))`; `zL` and `zH` use it, and
+    `gm` keeps `hscroll-half-width`. The tool: a case gives Neovim its line numbers (`number`): its window is `cols` plus a
+    column of 4 cells (`nvimColumnsOf`), the cells are read after that column, and the tool refuses an answer whose column
+    is not 4 (`NVIM-NUMBER-COLUMN-`). The ten rows whose keys hold `zL` or `zH` are marked; ten rows `number-*` are the pins
+    that the other keys take the text width with the numbers on (`number-2zL`, `number-zL-zH`, `number-3zH`, `number-zs`,
+    `number-ze`, `number-gm`, `number-g$`, `number-g0`, `number-l-move`, `number-left`); the fourth row of the panes file
+    (`zL` in the focused pane of a split); `long-zL` through the real client; a test of the editor file refuses a row with
+    `zL` or `zH` and no `number`. Seen red first on the code of round 3: nine rows (`GRADE/497/r4-red-table.log`: tmax
+    answered 10 where Neovim answers 12 in a window of 24; `cjk-zL` 6 for 8; `count-zL-zH` 41 for 35).
+  - F-19: a case turns the wrap on after its keys (`wrapAfter`, then `thenKeysNvim` / `thenKeysTmax`): Neovim by `set wrap`,
+    tmax by the key `SPC v` (`WRAP_KEYS`). Rows: `wrap-after-scroll`, `wrap-after-zl`, `wrap-after-zh`, `wrap-after-zs`,
+    `wrap-after-ze`, `wrap-after-g$`; with the wrap on from the first column `wrap-gM` (read by the place) and
+    `wrap-g^-blanks`; `wrap-after-scroll` through the real client; the third describe of the renderer file draws the rows
+    with the wrap on from a model that holds the first column 5.
+  - F-17: C-1 and its evidence name the rows the renderer does not run; C-2 names seven rows read by the place.
+  - F-20: no line number of a file is left in the spec (a file and the search that finds its lines); the comment of the
+    renderer file and C-8 name no number of rows.
+  - F-21: `edge-marks-set` is a Function in the manual (it has no `(interactive)`); the entry of `edge-marks-mode` says
+    that the marks of `edge-marks-set` are drawn, not where; the parenthesis of `window-text-width` is out.
+    `tlisp.info` is built again, `makeinfo --no-split tlisp.texinfo -o tlisp.info` in `docs/tmax/`.
+  - F-22: the title of the row `long-zh` says "5zl, then zh without a count"; C-3 says it too and counts twelve rows; the
+    describe of the editor file names the rows read by their place.
+- **What the fix found on the way:**
+  1. Through the REAL client, `(visual-line-mode)` run by the helper on the editor of the daemon turned the mode on in
+     ANOTHER buffer: a mode is a property of the buffer a session shows, and only a key runs in the scope of the frame of
+     that session. The case buffer never wrapped, and `wrap-after-scroll` answered the first column 5
+     (seen in the first run of the client file; that log was overwritten by the green run of the same file, so it is not kept). The wrap comes on by its key in the tests now. No row with the
+     wrap on had ever run through the real client.
+  2. The renderer file drew the rows `wrap-after-*` WITHOUT the wrap on (its state knew `wrap` alone), and they passed.
+     `wrapsOnOf` reads `wrapAfter`.
+  3. In the spec, three places held the text of an earlier state beside the new one, joined wrong: the two decisions on
+     the old marks, the words of the lead, and Q-1. Each is one text now, with the same words. Two searches of the census
+     used `\|`, which `rg` reads as a bar: `rg -l '«\|»' test` and the search of the three callers answered NOTHING as
+     they were written; and a count of the census was read as what the search answered before the change. Each repaired.
+  4. A corner measured and written OUT of the piece: Neovim sets its first visible column to 0 the moment 'wrap' is set
+     (`option.c`, `did_set_wrap`). tmax keeps the column of the scroll until a key asks the calculation. By a key the
+     wrap comes on inside a key, so the column is 0 right after it; by a command of the daemon a second command that turns
+     the mode off brings the old column back, where Neovim stays at 0. The modes are changed in place by their own
+     primitives, outside the scroll.
+  5. Two rows of `frame-terminal-size.test.ts` pinned the rule of `z L` as it was (half the TEXT of the frame: 47 and
+     27): on the fix they are red, and through a REAL client they answer 50 in a frame of 100 columns and 30 in one of
+     60 — half of each whole frame, the rule of Neovim (`GRADE/497/r4fix-targeted.log`). The two rows say that rule now.
+  6. The list of the files that can see the change (`GRADE/497/files-of.ts`, made from the code since round 1) held
+     none of the test files that read the manual or its built info, and the piece changes both: sixteen of them were in
+     no list. The list has a third source (the readers of `tlisp.texinfo`, `tlisp.info` and `docs/tmax`): 121 files in
+     all, 119 run and 2 apart. The sixteen were run alone, one file at a time (`GRADE/497/manual-readers.log`): fifteen
+     pass; the one that was red led to the eighth point.
+  7. The candidates of the mutation run, measured by hand before it (`GRADE/497/mutate-r4.log`, `mutate-r4-c05.log`;
+     `GRADE/497/mutate-r4.ts`, written on the model of the measure scripts of the rounds before): seven killed, four lived. The four
+     that lived were `zl`, `zh`, `zs` and `ze` acting in a buffer that wraps: the calculation after a key gives 0, and
+     none of the four moves the cursor when the column falls. m37 (`zl` scrolls a buffer that wraps), a mutation of the
+     first session, was one of them: the row `wrap-after-zl` makes it seen (a `zl` with a count after a scroll carries the
+     cursor to another character), and it is killed now. For `zh`, `zs` and `ze` no mutation can be seen: none is written,
+     and C-5 says so. `mutations.ts` has 55 mutations for the first 9 (m52 to m55 new; m31 and m32 follow the new name).
+  8. A PRIMITIVE OF THE PIECE THAT NEVER ANSWERED. One of the sixteen files, `special-forms-428.test.ts`, was red:
+     the page of `apropos-run window` is not the record of main any more (`window-text-width` stands first on it).
+     Read to the end: the piece registers `window-text-width` in `jump-ops.ts`, and the name was RFC-052's from the
+     first base of the branch (`api/window-ops.ts`, with an optional number of lines). The later registration hid the
+     piece's: measured in an editor, `(window-text-width 1)` answers 76 and `(window-text-width 1100)` answers 74
+     (`GRADE/497/which-wtw.log`), which only the function of RFC-052 does. No round had seen it: the keys always used
+     the other function, and the file that shows it was in no list. The registration is out (`jump-ops.ts` keeps a
+     comment); the keys change nothing; the count of the names in the inventory of the API is 476; it was 477 with the registration that never answered; the comments of the static list and of
+     the registry test say whose function it is; the entry of the manual (the name has none on `main`) says what its
+     optional argument is. C-11 counts eleven names of the piece and the census seven primitives. No other name of the
+     piece is defined twice (read by `rg`, each primitive and each function of `motions.tlisp`).
+- **Slips of the tab, told:** three probes of Neovim written by hand in a row had a defect of the PROBE (more than ten
+  `+command` arguments; a dictionary without its closing brace; a list with one bracket too many), and the first did not
+  quit Neovim: each answered nothing until it was mended, and no answer of a probe was used — the rows were asked through
+  the tool. The first draft of the door had two general fields (`midNvim`, `midTmax`); the real client showed that a mode
+  must come on by a key, and one field took their place before anything was committed. A new describe of the renderer
+  file gave the case where the helper wanted the row: its tests were not registered, and the file printed "136 pass" with
+  the exit code 1. Eight files were passed to Bun through a shell variable, which zsh does not split (a rule of the table
+  of the project): no file ran. One run of the client file printed a `write EPIPE` of the server (`server.ts:1325`: a
+  response written to a connection that had just closed, in the shutdown of a row with no new key); the file passed, and
+  the line is in no other log of the file. And eight test files were run in ONE Bun process: the reference file stopped
+  at its cap of 300 seconds under the load, and the rows of the help files after it timed out at 5 seconds each — the
+  files of the evidence run ALONE, one at a time, and alone each was green. A script of the shell was handed to Bun
+  directly and ran nothing (a `.sh` goes through `run.ts`); a waiter for the gate gave up after nine minutes, and the
+  wait is detached now (`GRADE/497/behind-gate.sh`).
+- **Tokens (bytes / 4):** prompt 3811 (with the section of round 3: 1366), spec 8527 (as the round read it), verdict 1536, coach 3058.
 
 ## Evidence (written once, at the end)
 
