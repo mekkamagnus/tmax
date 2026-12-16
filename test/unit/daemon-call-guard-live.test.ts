@@ -27,7 +27,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DefaultSocketStandIn } from "../helpers/default-socket-standin.ts";
 import { TmaxClient } from "../../src/client/rpc-client.ts";
-import { NOT_PRIVATE_FLAG, PRIVATE_WAY } from "../../src/cli/daemon-call-guard.ts";
+import { GUARDED_FLAGS, NOT_PRIVATE_FLAG, PRIVATE_WAY } from "../../src/cli/daemon-call-guard.ts";
+import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const FIXTURE = join(REPO, "test", "fixtures", "daemon-call-guard-entry.ts");
@@ -412,11 +413,33 @@ describe("#502: a daemon call without private settings is refused before anythin
     expect(ran.stdout.trim()).toBe("3");
   }, 60_000);
 
-  test("C-7a, C-7b, C-7c: --not-private admits a guarded call on both doors, and changes nothing on a free one", () => {
+  test("C-11: on the real doors, EVERY guarded verb is refused when the call is bare, and by the one judgement (the socket named, nothing else)", () => {
+    const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
+    expect(launcherVerbs.length).toBe(10);
+    const withArgument: Record<string, string[]> = { "-e": ["-e", "(+ 1 2)"], "--workspace-kill": ["--workspace-kill", "x"] };
+    for (const verb of launcherVerbs) {
+      expectRefusal(throughDoor("launcher", withArgument[verb] ?? [verb], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    }
+    expect(GUARDED_FLAGS.size).toBe(17);
+    for (const verb of GUARDED_FLAGS) {
+      expectRefusal(throughDoor("client", [verb, "x"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    }
+    expect(readdirSync(standIn.dir)).toEqual([]);
+  }, 120_000);
+
+  test("C-7a, C-7b, C-7c, C-15: --not-private admits a guarded call on both doors, reaches the daemon the launcher starts, and changes nothing on a free one", () => {
     // Nobody holds the default socket: the person's call starts the editor there, as it did before the guard.
     expect(readdirSync(standIn.dir)).toEqual([]);
+    // `--daemon` with the flag takes the route of the daemon (the fixture stops there: no editor is started).
+    expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "--daemon"], bareEnv()).stdout).toContain("ROUTE=daemon");
     expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
     expect(throughDoor("client", [NOT_PRIVATE_FLAG, "--eval", "(+ 40 2)"], bareEnv()).stdout.trim()).toBe("42");
+    // C-15: the daemon the launcher started for the call carries the flag on its command line
+    // (the source tree starts `bun server.ts`; the compiled binary starts `tmax --daemon`).
+    const lock = JSON.parse(readFileSync(`${standIn.socket}.lock`, "utf8")) as { pid?: unknown };
+    const command = spawnSync("/bin/ps", ["-o", "command=", "-p", String(lock.pid)], { encoding: "utf8" }).stdout;
+    expect(command).toContain(NOT_PRIVATE_FLAG);
+    expect(command).toContain("server.ts");
     stopDaemonAt(standIn.socket);
     expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "--ping"], bareEnv()).code).toBe(1);
   }, 60_000);

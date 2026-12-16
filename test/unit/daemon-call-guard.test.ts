@@ -9,6 +9,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -182,14 +183,9 @@ describe("#502: what a command line is", () => {
       return Number((found[1] ?? "").replace(",", ""));
     };
     // What the launcher's own source handles among the guarded verbs (its pass-through and its `--workspace-kill`), and what it adds.
-    const launcher = readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8");
-    const launcherVerbs = new Set([
-      // `--eval` is there too: it is the launcher's own name for `-e` once the call is routed.
-      ...[...launcher.matchAll(/['"](--[a-z-]+)['"]/g)].map((match) => match[1] ?? "").filter((flag) => GUARDED_FLAGS.has(flag) && flag !== "--eval"),
-      ...LAUNCHER_GUARDED_FLAGS,
-    ]);
-    expect([...launcherVerbs].sort()).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--test", "--workspace-kill", "--workspaces", "-e"]);
-    expect(countOf("Guarded verbs of the launcher")).toBe(launcherVerbs.size);
+    const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
+    expect(launcherVerbs).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--test", "--workspace-kill", "--workspaces", "-e"]);
+    expect(countOf("Guarded verbs of the launcher")).toBe(launcherVerbs.length);
     expect(countOf("Guarded verbs of the client")).toBe(GUARDED_FLAGS.size);
     const free = countOf("Calls that start nothing or open the editor \\(free\\)");
     // The spec counts a file name and the bare `tmax` beside the free flags.
