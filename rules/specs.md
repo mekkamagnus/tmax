@@ -1,0 +1,73 @@
+---
+scope: docs/specs/**/*
+---
+
+# Specs that are graded
+
+A piece that goes through a grading loop has TWO committed files beside each other in
+`docs/specs/`:
+
+| File | Holds | Changes |
+|---|---|---|
+| `SPEC-<n>-<name>.md` | The goal, the decisions of the user, the criteria, the census, Open | Only when one of those changes |
+| `RECORD-<n>-<name>.md` | The findings and the history of the rounds, the evidence of the end | After each round |
+
+Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-record-template.md`.
+
+## What goes where
+
+- A DECISION of the user stays in the spec, under "Decisions of the user", with the label quoted
+  and the place where it was said. A decision is not a run event.
+- A finding, a verdict, the answer of a coach, the fix of a round and the numbers of the evidence
+  go to the record. They are history: they are not reworded after they are written.
+- A criterion that asks for the record of a run is marked `(record)` in the spec and is judged
+  once, at the end, from the record.
+
+## Rounds
+
+- The prompt of a round carries the spec WHOLE, the section of the round before, and the table of
+  findings. It does not carry the whole record.
+- After a round only the record is written. The spec is not rewritten by a script after a round.
+- A change to the spec is a commit of its own that says what changed and why.
+- The coach answers in ONE LINE BY FINDING and nothing else: `F-n`, the criterion, the severity,
+  the file and the line, what is wrong, what to do. No introduction and no summary. The tab reads
+  each line against the code before it fixes by class.
+- The section of a round in the record says the tokens of its prompt, its spec, its verdict and
+  the answer of its coach (bytes / 4), so that a saving is measured and not assumed.
+
+## The grading loop of a documentation piece
+
+A documentation piece (a manual, a reference) uses a lighter loop than a piece of code. The user
+chose it on 2026-12-15 ("Lighter loop for docs"), after piece 1 of #469 landed in 3 hours and
+piece 2 took 16 hours for 8 rounds, two thirds of it in the mutation run.
+
+- The bar is 9 and the loop stops at the first 9. At most THREE rounds; at the cap of three the
+  decision is the user's.
+- The checked examples stay (the test runs each line against the editor), and one independent
+  read of the text against the code stays.
+- The mutation run is ONCE, at 9, with the full suite and the sweep. None before a round.
+- The coach runs only after round 2.
+- A generic checker in the test that landed at 9 is not graded again by a later piece.
+
+## Names
+
+- The record file starts with `RECORD-`, never with `SPEC-`: the ADW pipeline lists every file of
+  `docs/specs/` whose name starts with `SPEC-`, `BUG-` or `CHORE-` as a spec.
+- The record file is `<n>-<name>.md` after `RECORD-`, the same as its spec.
+
+## A spec written before this rule
+
+Its history may be MOVED to the record file in one commit that changes no word and leaves the
+criteria, the decisions and Open in the spec. Nothing else of it is rewritten.
+
+## Landing and after
+
+- Both files are committed with the piece. The comment on the issue is written from the record.
+- When the ledger of RFC-056 lands, the record moves to the run workspace `agents/<adw-id>/`
+  and keeps this shape; the spec then carries the id of the run.
+
+## Why
+
+On 2026-12-15 `SPEC-469` read 24.9K tokens, and about 15K of them were the history of its
+rounds. What a session reads stays in its context and is paid for again at every later call.
+The user chose the split on 2026-12-15 ("Let's implement R2").
