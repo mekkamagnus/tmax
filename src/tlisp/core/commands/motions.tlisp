@@ -151,7 +151,7 @@
   (or (minor-mode-active-p "visual-line") (minor-mode-active-p "auto-fill")))
 
 (defun hscroll-half-width ()
-  "Half the width of the text, in cells (Neovim measures `gm` and `ze` so)."
+  "Half the width of the text, in cells (Neovim measures `gm` so; `ze` takes the whole width)."
   (floor (/ (window-text-width) 2)))
 
 (defun hscroll-half-window ()

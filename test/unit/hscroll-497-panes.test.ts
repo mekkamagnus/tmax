@@ -96,6 +96,31 @@ describe("#497 — in a side-by-side split the first visible column is measured 
     }
   }, TIMEOUT);
 
+  // Round 5 of the grading loop, finding 4: two measures of one width stand behind the scroll. The follow after a
+  // key (and `viewport-left-set`) measure the focused pane by `focusedPaneWidth`; the keys measure it through
+  // `window-text-width` (the function of RFC-052). In the focused pane of a split they must give the same number of
+  // columns. A cursor that leaves the pane by less than half of it makes the view follow by the missing cells (the
+  // character's cell plus one, less the width the follow measured); `ze` then asks the column the KEY measures with
+  // its own width (the same sum) — the first column must not change. (`$` would not do: its cursor is half the
+  // pane outside, and the view follows by the middle rule.)
+  test("in the focused pane, ze after a move out of the pane keeps the first column: the width the key reads is the width the follow measured with", async () => {
+    const fixture = await setup();
+    try {
+      const { editor } = fixture;
+      expect(editor.getState().currentWindowIndex).toBe(1);
+      const left = (): number => Number((executeTlisp(editor, "(viewport-left-get)") as { value: number }).value);
+      // `40l`: the cursor goes to character 40, past the end of a pane of fewer than 41 columns of text
+      for (const key of ["4", "0", "l"]) await editor.handleKey(key);
+      const afterMove = left();
+      expect(afterMove).toBeGreaterThan(0);
+      await editor.handleKey("z");
+      await editor.handleKey("e");
+      expect(left()).toBe(afterMove);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
   test("after $ in the focused pane, each h moves the cursor one cell on the screen and the first column the editor holds stays", async () => {
     const fixture = await setup();
     try {

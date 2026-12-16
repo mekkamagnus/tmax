@@ -3242,5 +3242,141 @@
    "cols": 20,
    "wrap": true
   }
+ },
+ {
+  "id": "count150-gM",
+  "answer": {
+   "firstVisibleCol": "26",
+   "cursorScreenCol": "11",
+   "firstCell": "o",
+   "lastCell": "n",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 36
+  },
+  "case": {
+   "id": "count150-gM",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "150gM",
+   "keysTmax": "150gM",
+   "cols": 20
+  }
+ },
+ {
+  "id": "zero-then-gM",
+  "answer": {
+   "firstVisibleCol": "26",
+   "cursorScreenCol": "11",
+   "firstCell": "o",
+   "lastCell": "n",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 36
+  },
+  "case": {
+   "id": "zero-then-gM",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "0gM",
+   "keysTmax": "0gM",
+   "cols": 20
+  }
+ },
+ {
+  "id": "cjk-ze-odd-cell",
+  "answer": {
+   "firstVisibleCol": "1",
+   "cursorScreenCol": "11",
+   "firstCell": "中",
+   "lastCell": "",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 6
+  },
+  "case": {
+   "id": "cjk-ze-odd-cell",
+   "lines": [
+    "a中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 6,
+   "keysNvim": "ze",
+   "keysTmax": "ze",
+   "cols": 12
+  }
+ },
+ {
+  "id": "cjk-g$-cut",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "10",
+   "firstCell": "a",
+   "lastCell": ">",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 5
+  },
+  "case": {
+   "id": "cjk-g$-cut",
+   "lines": [
+    "a中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 1,
+   "keysNvim": "g$",
+   "keysTmax": "g$",
+   "cols": 12
+  }
+ },
+ {
+  "id": "wrap-g0-row-2",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "j",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 20
+  },
+  "case": {
+   "id": "wrap-g0-row-2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "g0",
+   "keysTmax": "g0",
+   "cols": 20,
+   "wrap": true,
+   "textOnly": true
+  }
+ },
+ {
+  "id": "wrap-cjk-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "19",
+   "firstCell": "中",
+   "lastCell": "",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 9
+  },
+  "case": {
+   "id": "wrap-cjk-g$",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 9,
+   "keysNvim": "g$",
+   "keysTmax": "g$",
+   "cols": 20,
+   "wrap": true,
+   "textOnly": true
+  }
  }
 ]

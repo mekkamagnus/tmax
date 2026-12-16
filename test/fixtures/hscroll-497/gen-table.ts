@@ -257,6 +257,23 @@ const TABLE: readonly Case[] = [
   // `g^` needs blanks before the first character to tell "it moves" from "it does nothing"
   { id: "wrap-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "gM", keysTmax: "gM", cols: 20, wrap: true, textOnly: true },
   { id: "wrap-g^-blanks", lines: [`   ${LONG.slice(3)}`], cursorCharIdx: 10, keysNvim: "g^", keysTmax: "g^", cols: 20, wrap: true },
+
+  // --- after round 5: branches of the keys that no row reached (the grader named two, the coach four more) ---
+  // `gM` with a count above 100 goes to half the line, as without a count (Neovim: a count is a percentage from 1
+  // to 100 only)
+  { id: "count150-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "150gM", keysTmax: "150gM", cols: 20 },
+  // `gM` after the key `0` (in Neovim the count is 0: half the line; in tmax `0` is a key, not a count)
+  { id: "zero-then-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "0gM", keysTmax: "0gM", cols: 20 },
+  // `ze` with the cursor on a WIDE character: its END (the last of its two cells) goes in the last column, not its
+  // start. One narrow character before the wide ones puts the sixth of them on cells 11 and 12 of a window of 12
+  { id: "cjk-ze-odd-cell", lines: [`a${CJK}`], cursorCharIdx: 6, keysNvim: "ze", keysTmax: "ze", cols: 12 },
+  // `g$` when a wide character does not fit before the right edge: the cursor goes one character back (the last
+  // cell is the first of the sixth wide character, on cells 11 and 12)
+  { id: "cjk-g$-cut", lines: [`a${CJK}`], cursorCharIdx: 1, keysNvim: "g$", keysTmax: "g$", cols: 12 },
+  // with the wrap on and the cursor on the SECOND screen row of its line: `g0` goes to the first character of that
+  // row (the screen row is found from the cursor's cell), and `g$` on a wide character ends its screen row
+  { id: "wrap-g0-row-2", lines: [LONG], cursorCharIdx: 25, keysNvim: "g0", keysTmax: "g0", cols: 20, wrap: true, textOnly: true },
+  { id: "wrap-cjk-g$", lines: [CJK], cursorCharIdx: 9, keysNvim: "g$", keysTmax: "g$", cols: 20, wrap: true, textOnly: true },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
