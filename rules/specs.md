@@ -10,16 +10,22 @@ A piece that goes through a grading loop has TWO committed files beside each oth
 | File | Holds | Changes |
 |---|---|---|
 | `SPEC-<n>-<name>.md` | The goal, the decisions of the user, the criteria, the census, Open | Only when one of those changes |
-| `RECORD-<n>-<name>.md` | The findings and the history of the rounds, the evidence of the end | After each round |
+| `RECORD-<n>-<name>.md` | The findings, what was measured before round 1, the history of the rounds, the evidence of the end | After each round |
 
 Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-record-template.md`.
 
 ## What goes where
 
 - A DECISION of the user stays in the spec, under "Decisions of the user", with the label quoted
-  and the place where it was said. A decision is not a run event.
+  and the place where it was said. A decision is not a run event. Under Open, the point a decision
+  closes keeps only its line `DECIDED <date>: "<label>"`, which sends the reader there.
 - A finding, a verdict, the answer of a coach, the fix of a round and the numbers of the evidence
-  go to the record. They are history: they are not reworded after they are written.
+  go to the record. They are history: they are not reworded after they are written. The Status of
+  a finding is the one thing a round brings up to date.
+- What was measured before round 1 goes to the record, under "Measured before round 1", and is
+  not changed after.
+- A finding that belongs to another issue goes under "Out of this piece" of the spec: one line by
+  point, with the issue when it has one.
 - A criterion that asks for the record of a run is marked `(record)` in the spec and is judged
   once, at the end, from the record.
 
@@ -29,6 +35,8 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
   findings. It does not carry the whole record.
 - After a round only the record is written. The spec is not rewritten by a script after a round.
 - A change to the spec is a commit of its own that says what changed and why.
+- A rebase renames the commits of a branch: the record names the subject of a commit beside its
+  sha.
 - The coach answers in ONE LINE BY FINDING and nothing else: `F-n`, the criterion, the severity,
   the file and the line, what is wrong, what to do. No introduction and no summary. The tab reads
   each line against the code before it fixes by class.
@@ -39,7 +47,7 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
 
 A documentation piece (a manual, a reference) uses a lighter loop than a piece of code. The user
 chose it on 2026-12-15 ("Lighter loop for docs"), after piece 1 of #469 landed in 3 hours and
-piece 2 took 16 hours for 8 rounds, two thirds of it in the mutation run.
+piece 2 took 16 hours for 8 rounds, about half of it in the mutation runs before each round.
 
 - The bar is 9 and the loop stops at the first 9. At most THREE rounds; at the cap of three the
   decision is the user's.
@@ -70,5 +78,5 @@ criteria, the decisions and Open in the spec. Nothing else of it is rewritten.
 
 On 2026-12-15 `SPEC-469` read 24.9K tokens, and about 11.4K of them were the history of its
 rounds. What a session reads stays in its context and is paid for again at every later call.
-At bytes / 4: 99,471 bytes before the move (`ec6d063e`), 53,927 after.
+At bytes / 4: 99,471 bytes at the commit before the move (`ba878ede`), 53,927 at the move (`ec6d063e`).
 The user chose the split on 2026-12-15 ("Let's implement R2").
