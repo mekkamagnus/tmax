@@ -735,3 +735,35 @@ The lighter loop of a documentation piece is at most three rounds. Piece 5 gave 
 ### THE WORD OF THE USER at the cap — 2026-12-16 (12:55): "Land it at 8"
 
 The tab asked in its pane (the dialog `/ask-user-question`), at the cap, with three choices (one round more, stop here, land it at 8); the label the user chose, quoted: **"Land it at 8"**. So piece 5 is landed at 8, by the word of the user, with a note that says that three rounds gave 8 and what the last round named. The chain of the end follows as for every landing (the word of the user recorded in `MANUALS-ORDER.md`, word 20): the mutation run once, the full unit suite once and the sweep once behind the gate, the three criteria marked `(record)` read once, the push to `main` without force, one comment on the issue.
+
+## Evidence — piece 5 (written once, at the end)
+
+The landing is at 8 by the word of the user ("Land it at 8"); the chain of the end ran as for every landing. The head of the evidence is `7cfa1e91`
+(the branch rebased on `main` `82a6f857`: no file of the branch was touched by main; the blobs of the manual, of its `.info`, of the Makefile and of
+the test are the same before and after the rebase: `GRADE/469/piece-5/blobs-before-rebase.txt`, `blobs-after-rebase.txt`). The head that lands adds
+this section alone. Each run through `GRADE/common/private-run.sh`.
+
+- **M-57, the build of the `.info`:** `GRADE/469/piece-5/info-build-text-4.log`, on `7cfa1e91`: each committed `.info` is byte for byte the build of its
+  committed source by `makeinfo --no-split` (`cmp` exits 0 for each), and each build makes one file. Of the commits of the branch that touch the manual or
+  its build, none touches one and not the other (the prompt of the read: `GRADE/469/end/prompt-piece-5.txt`, made by `make-end-prompt.ts`, which checks it).
+- **M-58, the fence:** red on `main` (`GRADE/469/piece-5/red-3.log`: on `9a2ec15e` with the manual of `main`, 7 of the 8 new rows fail). The mutation run,
+  once, on the content of the head (`GRADE/469/mutations-p5-end-2.log`, made on `2cf900ec` before the rebase; the verdicts read from the output of each
+  run by `read-mutations-end.ts`: `mutations-p5-end-2.read.log`): **19 of 19 KILLED**. The summary of the run itself calls N5 and N7 SURVIVED: the
+  script expected the row of the `.info` for an entry removed while the `.info` is not rebuilt, and that row reads the `.info` alone (N8, with the rebuild, is
+  killed by it). A first attempt (`mutations-p5-end-1.log`) stopped at its ninth mutation on an anchor that stood twice: no result. The proof of the private
+  HOME (`home-fence-2.log`, on `1f18022d`; the test is the same since): with the test as committed the cache that stands for the user's is not touched;
+  with both doors taken out, it is written under it.
+- **M-59, the typechecks, the rows, the tests that read a manual:** the four typechecks, 0 lines with an error and exit 0 (`typecheck-*-p5-6.log`); the tests
+  that read a manual, each file alone: 15 files; 15 pass; 0 fail or error; 0 time out (`tests-p5-5.log`; the reference file itself: 25 pass, 0 fail). The full unit suite, once, behind an open gate
+  (`full-unit-p5-1.log`): 8397 pass, 1 todo, 16 fail; 8414 tests across 446 files. The failures by name
+  (`GRADE/469/piece-5/fails-on-7cfa1e91.txt`): every one of the 16 is in the list of the failures `main` had before this piece
+  (`GRADE/469/piece-3/fails-on-d2aa3c0f.txt`, 17); 0 is new; 1 of that list no longer fails
+  (#399 door 1 — the real TUI client, the bytes of a terminal > K6: Escape and `:` sent apart are t). The gate closed after the suite (a load of 11) and the chain stopped
+  before the sweep, as the rule wants; the sweep ran alone later behind an open gate (`sweep-once-p5-1.launcher.log`): 62 passed, 2 failed
+  (`sweep-p5-1.log`): eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml, the two known on `main` at the landings before.
+- **The read of the three, once** (`GRADE/469/end/piece-5.md`, by the verifier its `.verifier` names): M-57 PASS; M-58 PASS; M-59 PASS.  **EVIDENCE: PASS**.
+- **What the read says beside its verdicts (its caveats, as it wrote them; they do not change it):** the red on `main` is shown with the test of `6c9363d0`, not with the test at the head (that the test at the head is red on the manual of `main` is an inference, backed by N5, N7 and N8); of the 19 mutations, three remove an entry and two change what an entry says: the 48 entries are not each mutated; the list of the failures of `main` was taken on `d2aa3c0f`, the head of piece 3, not on `82a6f857`; and the log of the build of the `.info` has no header of the wrapper (it opens no socket).
+- **A slip of the tab in the chain, told as it happened:** the mutation script was started once outside the wrapper, to see whether it ran (it has no dry
+  mode). It was stopped at once: two runs went without private folders, the manual stood in the state of a mutation for a moment and was put back from the
+  commit, compared byte for byte; one folder of that run in the temp folder of the system was removed by its literal name. The cache of the user was not
+  touched (its time of change is 28 November). The complete run was made after, through the wrapper.
