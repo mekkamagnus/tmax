@@ -233,8 +233,21 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
   section of round 2. Six are corrected above; the seventh is a correction by a new line, as the rule of this file
   asks: in the section of round 2, "Four mutations more (m20 to m24)" is to read "Five mutations more" (19 + 5 =
   24). The corrections were not read a second time.
+- **A second rebase, on `main` `28a5ee35`**, just before the push: sixteen commits of `main` more (piece 5 of #469),
+  two files in common with the piece, the manual and its `.info`. `docs/tmax/tlisp.texinfo` merged by itself in the
+  three commits of the piece that touch it; `docs/tmax/tlisp.info` was built again by hand after each
+  (`/usr/local/bin/makeinfo --no-split`, in `docs/tmax`): one file, two builds alike, and the file committed is
+  byte for byte the build of the source committed (built once more on the head: no difference). No file under
+  `src/` differs between the two heads. On the head `4399f9b6` (nineteen commits on `main`), the same light
+  checks (`land-checks2.launcher`): the three typechecks exit 0 and hold no line `error TS` (`typecheck-land2.log`);
+  the 20 files of the piece and the 12 files that read the manual, one at a time: 31 pass,
+  `chore44-baseline-inventory.test.ts` its two rows of the known set (`rows-land2.log`); the four files alone behind
+  an open gate pass (`alone-land2-<file>.log`: loads 5.03, 5.11, 7.72, 7.72); the commit check exits 0
+  (`commit-check-final.log`, on `4399f9b6`). This bullet was not read by a second session. The full unit suite, the
+  sweep and the proof of step a were not run again on this head either.
 - **Landing:** by the word of the user (2026-12-16 at 13:15, brought by the lead at 13:22), "Land with a note":
   C-13 is not met by the letter, and the comment that closes the issue says so in plain words. Pushed
-  `issue-495:main` without force after the rebase on `main` `82a6f857`, the commit check exiting 0 just before.
+  `issue-495:main` without force after two rebases, on `main` `82a6f857` then on `28a5ee35`, the commit check
+  exiting 0 just before.
   Grade 9 at round 2; the two rounds and the coach of round 1 were given by glm-5.4[1m] (codex at its limit at
   each probe). Under Open after the landing: Q-4 (a line in ADR-0334).
