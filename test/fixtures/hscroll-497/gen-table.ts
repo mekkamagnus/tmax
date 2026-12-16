@@ -12,7 +12,7 @@
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runNvim, type Case } from "./compare.ts";
+import { caseFileName, runNvim, type Case } from "./compare.ts";
 
 /** The full table: short line; a line longer than the window; each key alone;
  *  each key with counts 1, 3, 10; a count that goes past the end of the line;
@@ -75,6 +75,13 @@ const TABLE: readonly Case[] = [
   { id: "pastend-ze-short", lines: ["abc"], cursorCharIdx: 1, keysNvim: "ze", keysTmax: "ze", cols: 20 },
   // the limit is the line of the CURSOR: a line of 100 characters under the cursor's line of 72 does not move it
   { id: "pastend-zl-longer-line-below", lines: [LONG, "y".repeat(100)], cursorCharIdx: 3, keysNvim: "999zl", keysTmax: "999zl", cols: 20 },
+  // the key `0` on a scrolled view: the cursor goes to the first character of the line and the view to its first
+  // column, whatever the margin (round 3, finding 1: `viewport-left-set` moves the cursor since the change,
+  // and the binding put the cursor on the first column BEFORE it called it)
+  { id: "zero-scrolled", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl0", keysTmax: "5zl0", cols: 20 },
+  { id: "zero-past-end", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl0", keysTmax: "999zl0", cols: 20 },
+  { id: "zero-scrolled-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl0", keysTmax: "5zl0", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  { id: "zero-past-end-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl0", keysTmax: "999zl0", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
 
   // --- wide characters (CJK) ---
   { id: "cjk-zl", lines: [CJK], cursorCharIdx: 2, keysNvim: "zl", keysTmax: "zl", cols: 12 },
@@ -100,6 +107,18 @@ const TABLE: readonly Case[] = [
   { id: "wrap-g0", lines: [LONG], cursorCharIdx: 3, keysNvim: "g0", keysTmax: "g0", cols: 20, wrap: true },
   { id: "wrap-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20, wrap: true },
   { id: "wrap-gm", lines: [LONG], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 20, wrap: true },
+  // `g$` with a count in a buffer that wraps: Neovim goes down count − 1 SCREEN lines, then to the end of that
+  // screen line (round 3, finding 2). One line of 72 characters wraps over 4 screen rows of 20 columns. Beyond
+  // the first screen row the rows are `textOnly`: tmax wraps at word boundaries where Neovim wraps at cells, so
+  // the cursor's column on the screen is compared by its PLACE IN THE TEXT alone
+  // (the cursor of `2g$` stands on the space at the end of the first screen row: Neovim shows that space at the start of the next row)
+  { id: "wrap-count2-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "2g$", keysTmax: "2g$", cols: 20, wrap: true, textOnly: true },
+  { id: "wrap-count3-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "3g$", keysTmax: "3g$", cols: 20, wrap: true, textOnly: true },
+  { id: "wrap-count99-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "99g$", keysTmax: "99g$", cols: 20, wrap: true, textOnly: true },
+  // and over two lines: the fourth screen row down is the first row of the second line
+  { id: "wrap-count3-g$-two-lines", lines: [LONG, THRICE[1]!], cursorCharIdx: 3, keysNvim: "3g$", keysTmax: "3g$", cols: 20, wrap: true, textOnly: true },
+  { id: "wrap-count4-g$-two-lines", lines: [LONG, THRICE[1]!], cursorCharIdx: 3, keysNvim: "4g$", keysTmax: "4g$", cols: 20, wrap: true, textOnly: true },
+  { id: "wrap-count99-g$-two-lines", lines: [LONG, THRICE[1]!], cursorCharIdx: 3, keysNvim: "99g$", keysTmax: "99g$", cols: 20, wrap: true, textOnly: true },
 
   // --- the settings non-default ---
   { id: "ss0-l-move", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l", keysTmax: "20l", cols: 20, settingsNvim: "set sidescroll=0", settingsTmax: "(sidescroll-set 0)" },
@@ -132,6 +151,9 @@ const TABLE: readonly Case[] = [
   // moving LEFT out of the window: it follows by the step, by one cell, or to the middle
   { id: "left-step5", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl6h", keysTmax: "20zl6h", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
   { id: "left-step1", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl3h", keysTmax: "20zl3h", cols: 20 },
+  // exactly half the window to the left (from the cell 20 to the cell 10): the cursor lands in the middle, as at
+  // half the window or more (round 3: the sentence said "more than half")
+  { id: "left-half-window", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl10h", keysTmax: "20zl10h", cols: 20 },
   { id: "left-step2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l17h", keysTmax: "20l17h", cols: 20, settingsNvim: "set sidescroll=2", settingsTmax: "(sidescroll-set 2)" },
   { id: "left-step5-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl11h", keysTmax: "20zl11h", cols: 20, settingsNvim: "set sidescroll=5 sidescrolloff=2", settingsTmax: "(progn (sidescroll-set 5) (sidescrolloff-set 2))" },
   { id: "left-step1-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl5h", keysTmax: "20zl5h", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
@@ -197,8 +219,8 @@ const TABLE: readonly Case[] = [
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
 try {
   const rows: Array<{ id: string; answer: unknown; case: Case }> = [];
-  for (const c of TABLE) {
-    const caseFile = join(work, `case-${c.id}.txt`);
+  for (const [index, c] of TABLE.entries()) {
+    const caseFile = join(work, caseFileName(index, c.id));
     writeFileSync(caseFile, c.lines.join("\n") + "\n");
     const answer = runNvim(c, work, caseFile);
     rows.push({ id: c.id, answer, case: c });

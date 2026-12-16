@@ -56,7 +56,8 @@ const marksOnOf = (c: TableRow["case"]): boolean => /edge-marks-set t\)?\s*$/.te
  *  column. */
 const stateOf = (row: TableRow): EditorState => {
   const c = row.case;
-  const line = c.lines[0]!;
+  const cursorLine = (row.answer.cursorLine ?? 1) - 1;
+  const line = c.lines[cursorLine]!;
   const left = Number(row.answer.firstVisibleCol);
   const onScreen = Number(row.answer.cursorScreenCol);
   const column = charAtCell(line, left + onScreen - 1);
@@ -67,7 +68,7 @@ const stateOf = (row: TableRow): EditorState => {
   ];
   return {
     currentBuffer: TextBufferImpl.create(c.lines.join("\n")) as EditorState["currentBuffer"],
-    cursorPosition: { line: (row.answer.cursorLine ?? 1) - 1, column },
+    cursorPosition: { line: cursorLine, column },
     mode: "normal",
     statusMessage: "",
     viewportTop: 0,
@@ -102,7 +103,10 @@ const says = (row: TableRow): string =>
 
 describe("#497 — the table of Neovim on the renderer: a frame drawn from a first visible column shows the two edge cells Neovim shows and puts the cursor on its column", () => {
   for (const row of readTable()) {
-    const notInIssue = tabRowReasonOf(row);
+    // a row whose cursor leaves the first screen row of a wrapped line is read in the editor file, by the place of
+    // the cursor in the text (tmax wraps at word boundaries where Neovim wraps at cells)
+    const textOnly = row.case.textOnly ? "read in the editor file by the place of the cursor in the text alone (the cursor leaves the first screen row of a wrapped line)" : undefined;
+    const notInIssue = tabRowReasonOf(row) ?? textOnly;
     if (notInIssue) {
       test.skip(`${says(row)} [not run: ${notInIssue}]`, () => {
         expect(answerOfRow(row)).toEqual(givenOf(row));

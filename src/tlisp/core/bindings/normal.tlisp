@@ -177,7 +177,8 @@
 ;; =================================================================
 
 ;; 0 — first column + reset horizontal viewport (BUG-12)
-(key-bind "0" "(progn (line-first-column) (viewport-left-set 0))" "normal")
+;; #497: the scroll is asked FIRST (the primitive moves the cursor into the window), then the key sets its column.
+(key-bind "0" "(progn (viewport-left-set 0) (line-first-column))" "normal")
 (key-bind "$" "(progn (vim-count-reset) (line-last-column))" "normal")
 (key-bind "_" "(progn (vim-count-reset) (line-first-non-blank))" "normal")
 (key-bind "^" "(line-first-non-blank)" "normal")(key-bind "-" "(line-previous (vim-count-consume 1))" "normal")

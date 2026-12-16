@@ -46,6 +46,10 @@ export interface Case {
   cols: number;
   /** When set: force `wrap` semantics (Neovim `set wrap`; tmax `visual-line-mode`). */
   wrap?: boolean;
+  /** When set: the row is compared by the first visible column and the PLACE OF THE CURSOR IN THE TEXT alone
+   *  (`placeOf`): tmax wraps a long line at word boundaries and Neovim at fixed cells (the wrapper of tmax, from
+   *  before #497), so a cursor beyond the first screen row of a wrapped line has another column on the screen. */
+  textOnly?: boolean;
   /** When set: the answer also holds every row of the text area (`Answer.rows`) — for a rule that shows on a
    *  row other than the cursor's (a short line under a scrolled one) or on a cell that is neither the first nor
    *  the last of the text area (`<` on both cells of a wide character). */
@@ -66,13 +70,18 @@ export interface Answer {
   /** nvim-only: the line the cursor is on after the keys, from 1 (a key may take it to another line: `3g$`). The
    *  renderer test puts the cursor there; the editor and the client find it by the keys themselves. */
   cursorLine?: number;
+  /** nvim-only: the character the cursor is on, from 0, in its line after the keys. */
+  cursorChar?: number;
   /** With `wholeRows`: the text area of every row that shows a line of the text, one string a row, from the
    *  first column to the last (blanks to the width); the cell a wide character covers after its first is "". */
   rows?: string[];
 }
 
 /** The answers a test compares: those of `Answer`, without the width Neovim ran at. */
-export type Given = Omit<Answer, "width" | "cursorLine">;
+/** The answers of the screen a test compares: those of `Answer`, without what only Neovim gives. A row read by the
+ *  place of the cursor alone (`Case.textOnly`) is not compared through this type: the editor file asserts its first
+ *  visible column and its place (`placeOf`) one by one. */
+export type Given = Omit<Answer, "width" | "cursorLine" | "cursorChar">;
 
 /** One row of the table of Neovim: the case and its answer. */
 export interface TableRow {
@@ -129,7 +138,10 @@ export const screenOfEditor = (editor: Editor, width: number, height: number): S
 export const answerOf = (screen: Screen, gutter: number, textWidth: number, firstVisibleCol: string, lineCount?: number): Answer => {
   const row = screen.rows[screen.cursorRow];
   if (row === undefined) throw new Error(`the cursor is on no row of the screen (row ${screen.cursorRow}); the screen:\n${screen.rows.map((r) => r.trimEnd()).filter((r) => r).join("\n")}`);
-  if (gutter > 0 && !row.slice(0, gutter).endsWith("│")) {
+  // the first GUTTER cells of the row: the gutter (` 1 │`), or the mark of a continuation row of a wrapped line
+  // (`  ~ `: the same cells, so the text stands at the same columns as on the first row)
+  const head = row.slice(0, gutter);
+  if (gutter > 0 && !head.endsWith("│") && !/^ *~ *$/.test(head)) {
     throw new Error(`no gutter of ${gutter} cells on the row of the cursor; the row: ${JSON.stringify(row)}`);
   }
   /** The cells of the text area of a row, blanks to the width (a blank cell of a row the terminal cut short is a space). */
@@ -186,6 +198,13 @@ export const expectedOf = (answer: Answer, c: Pick<Case, "tmaxCells" | "cols">):
 export const givenOf = (row: TableRow): Given => {
   const { firstVisibleCol, cursorScreenCol, firstCell, lastCell, rows } = expectedOf(row.answer, row.case);
   return { firstVisibleCol, cursorScreenCol, firstCell, lastCell, ...(rows ? { rows } : {}) };
+};
+
+/** The place of the cursor in the TEXT after the keys of a row, as Neovim answers it: the line and the character,
+ *  both from 0. The editor file reads it for every row: it does not depend on how a line is wrapped on the screen. */
+export const placeOf = (row: TableRow): { line: number; column: number } => {
+  if (row.answer.cursorLine === undefined || row.answer.cursorChar === undefined) throw new Error(`${row.id}: the table holds no place of the cursor: make the table again`);
+  return { line: row.answer.cursorLine - 1, column: row.answer.cursorChar };
 };
 
 /** Why a row with a tab is not run in this issue; undefined for every other row. Giving a tab a width of its

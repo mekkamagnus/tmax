@@ -27,7 +27,7 @@ import { tokenizeTerminalInput } from "../../src/core/terminal.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
-import { answerOf, givenOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
+import { answerOf, givenOf, placeOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
 
 /** Whether the rows with a tab are in the issue. They are not (measured 2026-12-16 by the lead's rule of 00:57:
  *  `tabRowReasonOf` in the helper); this turns them on. */
@@ -52,7 +52,7 @@ const waitingReasonOf = (row: TableRow): string | undefined => (TAB_ROWS_IN_SCOP
 /** Run one row of the table in an editor and read its answers (the four of every row, and the whole rows a row
  *  asks for). The terminal is as wide as the text area of the row plus the gutter the renderer gives the lines of
  *  the case, so that the text area is exactly `cols`. */
-const runRow = async (row: TableRow): Promise<Given> => {
+const runRow = async (row: TableRow): Promise<Answer & { place: { line: number; column: number } }> => {
   const c = row.case;
   const terminal = new SizedTerminal();
   const fixture: EditorFixture = await createEditorFixture({ initialContent: c.lines.join("\n"), terminal });
@@ -66,7 +66,10 @@ const runRow = async (row: TableRow): Promise<Given> => {
     if (c.settingsTmax) executeTlisp(editor, c.settingsTmax);
     for (const key of tokenizeTerminalInput(c.keysTmax)) await editor.handleKey(key);
     const left = text(executeTlisp(editor, "(viewport-left-get)"));
-    return answerOf(screenOfEditor(editor, c.cols + gutter, ROWS), gutter, c.cols, left, c.wholeRows ? c.lines.length : undefined);
+    const answer = answerOf(screenOfEditor(editor, c.cols + gutter, ROWS), gutter, c.cols, left, c.wholeRows ? c.lines.length : undefined);
+    // the place of the cursor in the text, read from the editor (the line and the character, both from 0)
+    const place = { line: Number(text(executeTlisp(editor, "(cursor-line)"))), column: Number(text(executeTlisp(editor, "(cursor-column)"))) };
+    return { ...answer, place };
   } finally {
     fixture.dispose();
   }
@@ -83,8 +86,10 @@ const titleOf = (row: TableRow): string => {
   const settings = settingsOf(row);
   const a = row.answer;
   const text = c.lines.length === 1 ? `a line of ${line} characters` : `a text of ${c.lines.length} lines, the first of ${line} characters`;
-  return `${row.id}: ${JSON.stringify(c.keysTmax)} on ${text}, the cursor on character ${c.cursorCharIdx} of the first line, a text area of ${c.cols} columns${settings ? `, ${settings}` : ""}`
-    + ` — first column ${a.firstVisibleCol}, cursor at column ${a.cursorScreenCol}, cells [${a.firstCell}] and [${a.lastCell}]${rowsSay(row)}`;
+  const after = row.case.textOnly
+    ? ` — first column ${a.firstVisibleCol}, the cursor on character ${a.cursorChar} of line ${a.cursorLine} (the place in the text alone: the cursor leaves the first screen row of a wrapped line)`
+    : ` — first column ${a.firstVisibleCol}, cursor at column ${a.cursorScreenCol}, on character ${a.cursorChar} of line ${a.cursorLine}, cells [${a.firstCell}] and [${a.lastCell}]${rowsSay(row)}`;
+  return `${row.id}: ${JSON.stringify(c.keysTmax)} on ${text}, the cursor on character ${c.cursorCharIdx} of the first line, a text area of ${c.cols} columns${settings ? `, ${settings}` : ""}` + after;
 };
 
 const rowOf = (id: string): TableRow => {
@@ -93,17 +98,28 @@ const rowOf = (id: string): TableRow => {
   return row;
 };
 
-describe("#497 — the table of Neovim in an editor: the keys of a row give the first visible column, the cursor's column on the screen and the two edge cells Neovim gives", () => {
+/** What one row gives in an editor is what Neovim gives — the four answers (and the whole rows a row asks for), or
+ *  the first visible column alone for a row read by the place of the cursor — AND the place of the cursor in the text. */
+const expectRow = async (row: TableRow): Promise<void> => {
+  const { place, ...answer } = await runRow(row);
+  // a row whose cursor leaves the first screen row of a wrapped line (tmax wraps at word boundaries where Neovim
+  // wraps at cells): its first visible column alone, then its place
+  if (row.case.textOnly) expect(answer.firstVisibleCol).toBe(row.answer.firstVisibleCol);
+  else expect(answer).toEqual(givenOf(row));
+  expect(place).toEqual(placeOf(row));
+};
+
+describe("#497 — the table of Neovim in an editor: the keys of a row give the first visible column, the cursor's column on the screen, the two edge cells Neovim gives and the cursor's place in the text", () => {
   for (const row of readTable()) {
     const waiting = waitingReasonOf(row);
     if (waiting) {
       test.skip(`${titleOf(row)} [not run: ${waiting}]`, { timeout: TIMEOUT }, async () => {
-        expect(await runRow(row)).toEqual(givenOf(row));
+        await expectRow(row);
       });
       continue;
     }
     test(titleOf(row), { timeout: TIMEOUT }, async () => {
-      expect(await runRow(row)).toEqual(givenOf(row));
+      await expectRow(row);
     });
   }
 });

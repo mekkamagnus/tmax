@@ -1,7 +1,7 @@
 // horizontal-scroll.ts — #497: the side-to-side scroll of a buffer whose lines do not wrap.
 //
 // THE RULES ARE NEOVIM 0.11.2's, read from its source and measured against it
-// (test/fixtures/hscroll-497/: the table of 88 answers and the probes). The
+// (test/fixtures/hscroll-497/: the table of answers and the probes). The
 // names in comments are its functions:
 //
 //   followLeft      curs_columns()   (src/nvim/move.c): the first visible column
@@ -103,7 +103,7 @@ export function columnAtCell(line: string, cell: number): number {
  * in a window of WIDTH cells whose first column is LEFT.
  *
  * The cursor may come `margin` cells from either edge. When it is outside that room:
- *   - far outside (more than half the window), or with `sidescroll` 0, or when there is not room on
+ *   - far outside (half the window or more), or with `sidescroll` 0, or when there is not room on
  *     both sides: the cursor is put in the middle of the window;
  *   - else the window scrolls by the missing cells, and never less than `sidescroll`.
  */

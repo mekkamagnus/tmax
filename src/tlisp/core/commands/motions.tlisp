@@ -139,7 +139,8 @@
 ;; The facts come in CELLS (a column of the screen, counted from the first
 ;; character of the line): `window-text-width`, `cursor-display-columns`,
 ;; `column-at-display-column`, `line-display-width`. `viewport-left-set` moves
-;; the cursor into the text the window shows (Neovim's set_leftcol); after the
+;; the cursor into the text the window shows (Neovim's set_leftcol); a key that knows
+;; where the cursor must end sets it AFTER the call, as `0` does; after the
 ;; key the editor makes the view follow the cursor (its curs_columns: the one
 ;; calculation every renderer draws from). Nothing scrolls a buffer that wraps.
 ;; The two settings are `sidescroll` (the least cells a follow moves) and
@@ -276,14 +277,34 @@
         (cursor-move (cursor-line) (column-at-display-column (floor (/ (line-display-width) 2))))))
     t))
 
+(defun hscroll-screen-rows-down (n)
+  "With the lines wrapping: put the cursor on the last cell of the screen row N rows down (Neovim's `nv_screengo`, forward, for `Ng$`): one row down inside the line while that cell lies before the end of the line's screen rows, else the first row of the next line; on the last line it stops where it is."
+  (let ((width (window-text-width)) (line (cursor-line)) (last (- (buffer-line-count) 1)) (left n))
+    (let ((want (+ (* (floor (/ (nth 0 (cursor-display-columns)) width)) width) width (- 0 1))))
+      (while (> left 0)
+        ;; the cell after the last screen row of a line of LEN cells (Neovim: `n`)
+        (let ((len (string-display-width (buffer-line line))))
+          (let ((end (if (> len width) (+ (* (+ (floor (/ (- len width 1) width)) 1) width) width) width)))
+            (if (< (+ want width) end)
+              (set! want (+ want width))
+              (if (>= line last)
+                (set! left 1)
+                (progn (set! line (+ line 1)) (set! want (- width 1)))))))
+        (set! left (- left 1)))
+      (cursor-move line 0)
+      (cursor-move line (column-at-display-column want)))))
+
 (defun vim-g-dollar ()
-  "To the rightmost character of the line that is on the screen; with a count, that many lines down, and no further than the last line (Neovim: `g$` goes down count - 1 lines first). g$."
+  "To the rightmost character of the screen line; with a count, count - 1 lines down when the lines do not wrap and count - 1 SCREEN rows when they wrap, and no further than the last line. g$."
   (interactive)
   (progn
-    ;; the count of `g$` is a number of lines: the cursor goes down count - 1 lines, in its column, before
+    ;; the count of `g$` is a number of lines (of screen rows when the lines wrap: Neovim goes by
+    ;; `nv_screengo` then): the cursor goes down count - 1 of them before the move to the right
     (let ((n (vim-count-consume 1)))
       (if (> n 1)
-        (cursor-move (min (+ (cursor-line) n (- 0 1)) (- (buffer-line-count) 1)) (cursor-column))
+        (if (hscroll-wraps-p)
+          (hscroll-screen-rows-down (- n 1))
+          (cursor-move (min (+ (cursor-line) n (- 0 1)) (- (buffer-line-count) 1)) (cursor-column)))
         nil))
     (let ((last-cell (- (+ (hscroll-screen-line-start) (window-text-width)) 1)))
       (progn
