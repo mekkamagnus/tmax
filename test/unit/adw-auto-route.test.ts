@@ -120,6 +120,8 @@ function first<T>(xs: T[] | undefined, what: string): T {
   if (!xs || xs.length === 0) throw new Error(`no ${what} to read`);
   return xs[0] as T;
 }
+/** The model the CLI was asked for: the word after its flag (never a position: the stream adds words before it). */
+const modelAsked = (argv: string[]): string => argv[argv.indexOf("--model") + 1]!;
 
 /** The reservation of a request: where the job went, and why (its note). */
 function reservationOf(box: Box, request: string, id = "t1"): Record<string, any> {
@@ -208,7 +210,8 @@ describe("adw task job: where a job goes, through the real dispatch path, with s
       expect([what, codexOf(box).execs.length]).toEqual([what, 0]);
       const askedCli = claudeOf(box);
       expect([what, askedCli.length]).toEqual([what, 1]);
-      expect([what, first(askedCli, "job of GLM").argv[4]]).toEqual([what, model]);
+      // the model by its flag: where it sits among the words depends on the format asked for (the stream, by default)
+      expect([what, modelAsked(first(askedCli, "job of GLM").argv)]).toEqual([what, model]);
       const reserved = reservationOf(box, "j1");
       expect([what, reserved.provider, reserved.model]).toEqual([what, "glm", model]);
       expect([what, reserved.note]).toEqual([what, expect.stringContaining("route codex-first: Codex is passed over")]);
@@ -396,7 +399,7 @@ describe("adw task job: where a job goes, through the real dispatch path, with s
         const r = job(box, "j1", { route: "glm-auto", now, glmReports: model });
         expect([zone, what, r.code]).toEqual([zone, what, 0]);
         expect([zone, what, reservationOf(box, "j1").model]).toEqual([zone, what, model]);
-        expect([zone, what, first(claudeOf(box), "job of GLM").argv[4]]).toEqual([zone, what, model]);
+        expect([zone, what, modelAsked(first(claudeOf(box), "job of GLM").argv)]).toEqual([zone, what, model]);
         expect([zone, what, codexOf(box).all.length]).toEqual([zone, what, 0]); // the quota is not read
         expect([zone, what, reservationOf(box, "j1").note]).toEqual([zone, what, expect.stringContaining(`glm/${model} (`)]);
       }

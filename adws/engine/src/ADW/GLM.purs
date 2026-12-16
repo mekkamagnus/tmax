@@ -98,6 +98,10 @@ parseJob = go defaults
     Nothing -> Right job
     Just { head, tail } -> case head of
       "--review" -> go job { review = true } tail
+      -- A flag of its own, with no value. It stood among those that take one, so the stage
+      -- refused it (`--stream-usage needs a value`): nothing started a job with it before the
+      -- limit of tokens in flight became the default (2026-12-17).
+      "--stream-usage" -> go job { streamUsage = true } tail
       _ -> case uncons tail of
         Nothing -> Left (head <> " needs a value")
         Just { head: v, tail: more } -> case head of
@@ -110,7 +114,6 @@ parseJob = go defaults
           "--deadline-ms" -> go job { deadlineMs = whole v job.deadlineMs } more
           "--max-budget-milli-usd" -> go job { budget = Just (whole v 0) } more
           "--max-tokens" -> go job { maxTokens = whole v 0 } more
-          "--stream-usage" -> go job { streamUsage = true } more
           other -> Left ("unknown argument `" <> other <> "`")
 
   whole text fallback = case fromString text of

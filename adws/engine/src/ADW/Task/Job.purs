@@ -19,17 +19,20 @@
 -- NO provider: it fails closed. In the shadow of a new job the route is decided (a
 -- codex-first shadow reads the quota), and nothing is written and nothing is started.
 --
--- The limit of tokens IN FLIGHT (RFC-056): OPT-IN, by --max-tokens alone (below 0: `--no-token-limit`;
--- 0, the default: none). A job of GLM is then asked for its stream with the raw events of its API, and
--- the usage of each of its calls comes as the call ends (its `message_delta`: measured 2026-12-16 with
--- the CLI 2.1.329 on glm-5.4; asked without them, on 2026-12-15, the stream said 0 in every message).
+-- The limit of tokens IN FLIGHT (RFC-056): ON BY DEFAULT since 2026-12-17 (the decision of the user,
+-- "On after the live stop": the stop was seen on the real CLI that day). A job of GLM is asked for its
+-- stream with the raw events of its API, and the usage of each of its calls comes as the call ends (its
+-- `message_delta`: measured 2026-12-16 with the CLI 2.1.329 on glm-5.4; asked without them, on
+-- 2026-12-15, the stream said 0 in every message). What ends the job: --max-tokens <n>, capped at what
+-- remains of the allowance; without it, what remains of the allowance of a task that has one (at least
+-- 1); nothing for a task without an allowance (the usage is only said). --no-token-limit asks for no
+-- stream: the provider answers once, at its end, as before 2026-12-14.
 -- The job is told to end when what its calls reported passes the limit; the call in flight is not in
 -- it, so the limit is a bound, not a hard cap. A job ended at its limit settles with the usage reported
 -- up to then (a lower bound): nothing more is launched in the task when no allowance is left — the gate
--- holds the next request (`limit-tokens`), as it always did. A task with an allowance of tokens caps a
--- limit asked at what remains of the allowance. A job of Codex is not metered while it runs: its usage
--- is known at its end, and what it reports then is charged. A job that ended by itself above its limit
--- says which of two things happened (`limitNotHeld`).
+-- holds the next request (`limit-tokens`), as it always did. A job of Codex is not metered while it runs:
+-- its usage is known at its end, and what it reports then is charged. A job that ended by itself above
+-- its limit says which of two things happened (`limitNotHeld`).
 module ADW.Task.Job
   ( Args
   , job
@@ -71,7 +74,7 @@ type Args =
   , codex :: String -- the executable that is Codex (`codex`, or one file: the tests)
   , glm :: String -- the executable that is the Claude CLI for GLM (`claude`, or one file)
   , stamp :: Boolean -- stamp the RFC, ADR, spec, BUG and CHORE documents the job made (not with --no-stamp)
-  , maxTokens :: Int -- the limit of tokens in flight at the most; 0: none asked (--no-token-limit below 0 says the same)
+  , maxTokens :: Int -- the limit of tokens in flight at the most; 0, the default: what remains of the allowance of the task; below 0: none (--no-token-limit)
   , quotaUrl :: String -- where the quota of the GLM plan is read (docs/glm-usage.md, section 10.2); empty: the address of the plan
   , quotaSettings :: String -- the settings of the CLI whose `env.ANTHROPIC_AUTH_TOKEN` is the key of the plan; empty: `~/.claude/settings.json`
   , quotaLimit :: Int -- the launch of a job of GLM is held when the window of five hours is this per cent used or more (90)
@@ -173,13 +176,19 @@ jobOf ctx request a shadow after = case check a of
       limit <- inFlightLimit ctx a.maxTokens
       let
         limitSaid = case limit, selection.provider of
-          Just l, "glm" ->
-            "the job is bounded in flight: it ends when its provider reports " <> show l.n <> " tokens (--max-tokens"
-              <> (if l.n < a.maxTokens then ", the smaller of it and what remains of the allowance of the task" else "")
-              <> ") — the usage of a call is known when the call ends (the raw events of its API), and the call in flight is not in it: a bound, not a hard cap; the job is bounded by its deadline too"
+          Just l, "glm"
+            | l.n > 0 ->
+                "the job is bounded in flight: it ends when its provider reports " <> show l.n <> " tokens ("
+                  <> ( if a.maxTokens > 0 then
+                        "--max-tokens" <> (if l.n < a.maxTokens then ", the smaller of it and what remains of the allowance of the task" else "")
+                      else
+                        "what remains of the allowance of tokens of the task, at least 1 — the default; --max-tokens says another limit, --no-token-limit says none"
+                    )
+                  <> ") — the usage of a call is known when the call ends (the raw events of its API), and the call in flight is not in it: a bound, not a hard cap; the job is bounded by its deadline too"
+            | otherwise ->
+                "no limit of tokens in flight: the task has no allowance of tokens, and none was asked (--max-tokens not given); the stream is asked and its events are named as they come, but no usage is counted in flight — the job is bounded by its deadline, and what the provider reports at its end is charged"
           _, "glm" ->
-            if a.maxTokens == 0 then "no limit of tokens in flight: none was asked (--max-tokens not given); the provider answers once, at its end, and what it reports then is charged"
-            else "no limit of tokens in flight: none was asked (--no-token-limit); the provider answers once, at its end, and what it reports then is charged"
+            "no limit of tokens in flight: none was asked (--no-token-limit); the provider answers once, at its end, and what it reports then is charged"
           _, _ -> "no limit of tokens in flight for codex: its usage is known at its end only (the job is bounded by its deadline), and what it reports then is charged"
       if shadow then do
         out <- dispatch ctx r true (stageCommand ctx a ok.role selection limit)
@@ -367,7 +376,7 @@ quotaSettingsPath a =
 -- without its raw events: the recording of 2026-12-15), and then the limit held nothing.
 limitNotHeld :: Ctx -> Request -> Maybe { n :: Int, fromFlag :: Boolean } -> String -> String -> Effect (Array String)
 limitNotHeld ctx r limit provider folder = case limit, provider of
-  Just l, "glm" -> do
+  Just l, "glm" | l.n > 0 -> do
     tE <- readLedger ctx
     reported <- inFlightOf folder
     pure $ case tE of
@@ -400,36 +409,43 @@ limitNotHeld ctx r limit provider folder = case limit, provider of
             (parse text >>= decObj "usage" >>= \u -> decInt "tokens" u)
         )
 
--- The limit of tokens in flight of a new job: OPT-IN (the decision of the user of 2026-12-15,
--- "Opt-in for now"). It comes from --max-tokens alone (below 0: `--no-token-limit`; 0: not
--- given): none. A task with an allowance of tokens caps it at what remains of the allowance
+-- The limit of tokens in flight of a new job. ON BY DEFAULT (the decision of the user of
+-- 2026-12-17, "On after the live stop"; it was opt-in from 2026-12-15, "Opt-in for now").
+-- Nothing: `--no-token-limit` (below 0) — no stream is asked. `Just` with a number above 0:
+-- the stream, and the job ends at that number — from --max-tokens, capped at what remains of
+-- the allowance; without the flag (0), what remains of the allowance of a task that has one
 -- (at least 1: nothing remains — the job is not launched at all, the gate holds it,
--- `limit-tokens`, and the limit is said only in the shadow).
+-- `limit-tokens`, and the limit is said only in the shadow). `Just` with 0: the stream is
+-- asked (its events are named as they come), nothing is counted in flight and no limit ends
+-- the job — a task without an allowance of tokens, or one whose ledger cannot be read.
 inFlightLimit :: Ctx -> Int -> Effect (Maybe { n :: Int, fromFlag :: Boolean })
 inFlightLimit ctx given
-  | given <= 0 = pure Nothing
+  | given < 0 = pure Nothing
   | otherwise = do
   tE <- readLedger ctx
   pure
     ( case tE of
-        Left _ -> byFlag
+        Left _ -> unbounded
         Right t ->
           let
             remaining = t.tokens - (used t).tokens
           in
-            if t.tokens == unknownTokens then byFlag
+            if t.tokens == unknownTokens then unbounded
+            else if given == 0 then Just { n: max 1 remaining, fromFlag: false }
             else Just { n: min given (max 1 remaining), fromFlag: true }
     )
   where
-  byFlag = Just { n: given, fromFlag: true }
+  -- No allowance of tokens caps it: the limit asked, or none.
+  unbounded = if given == 0 then Just { n: 0, fromFlag: false } else Just { n: given, fromFlag: true }
 
 -- The command of the request: the stage of the provider selected, with the model reserved
--- and, for GLM, its limit of tokens in flight (LIMIT nothing: none).
+-- and, for GLM, how it is bounded in flight: its limit (`--max-tokens`), or the stream with
+-- no limit (`--stream-usage`); nothing: no stream.
 stageCommand :: Ctx -> Args -> Role -> Selection -> Maybe { n :: Int, fromFlag :: Boolean } -> Array String
 stageCommand ctx a role selection limit =
   [ ctx.exec, ctx.script, selection.provider, "--prompt", a.prompt, "--out", a.out, "--cwd", a.cwd, "--model", selection.model ]
     <> [ "--deadline-ms", show a.deadlineMs ]
-    <> (if selection.provider == "glm" then [ "--provider", a.glm ] <> (if role == Review then [ "--review" ] else []) <> maybe [] (\l -> [ "--max-tokens", show l.n ]) limit else [ "--sandbox", sandboxOf role, "--provider", a.codex ])
+    <> (if selection.provider == "glm" then [ "--provider", a.glm ] <> (if role == Review then [ "--review" ] else []) <> maybe [] (\l -> if l.n > 0 then [ "--max-tokens", show l.n ] else [ "--stream-usage" ]) limit else [ "--sandbox", sandboxOf role, "--provider", a.codex ])
 
 roleName :: Role -> String
 roleName Build = "build"

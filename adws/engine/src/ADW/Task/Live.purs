@@ -163,7 +163,9 @@ usageSaid r = case r.usage of
   Nothing -> "; its usage is known at its end only (the provider reports none while it runs)"
   Just u
     | u.limit > 0 -> "; its usage is counted as the provider reports it (a lower bound), and the job ends at " <> show u.limit <> " tokens when it reports that many"
-    | otherwise -> "; its usage is said as the provider reports it (a lower bound; no limit)"
+    -- The stream with no limit (a task without an allowance of tokens): the events are named as
+    -- they come, and NOTHING is counted in flight (the host meters under a limit only).
+    | otherwise -> "; its events are named as they come; no usage is counted in flight (no limit), and the job is bounded by its deadline"
 
 -- How much of a limit is used, in whole per cents.
 percentOf :: Int -> Int -> Int

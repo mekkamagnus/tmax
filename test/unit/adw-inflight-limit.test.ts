@@ -29,8 +29,11 @@
 // The stand-in does the same, and the stage asks the real CLI as it was asked on 2026-12-16. So
 // a limit is held on what the provider itself reports, call by call; the call in flight is not
 // in it: a bound, not a hard cap.
-// The limit is OPT-IN (the decision of the user of 2026-12-15): `--max-tokens` alone asks for it;
-// `--no-token-limit` says that none is asked. The flood (`stream-flood`) reports a call at a time.
+// The limit was OPT-IN from 2026-12-15; it is ON BY DEFAULT since 2026-12-17 (the decision of the user,
+// "On after the live stop": the stop was seen on the real CLI that day): a job of GLM asks for the stream,
+// and a task with an allowance of tokens holds what remains of it. `--max-tokens` says another limit;
+// `--no-token-limit` says that none is asked and no stream either. The flood (`stream-flood`) reports a
+// call at a time.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -73,11 +76,11 @@ function sandbox(): Box {
   return { folder, agents, cwd: join(folder, "cwd"), out: join(folder, "job"), launches: join(folder, "launches.txt") };
 }
 /** The stage of GLM by itself, with the stand-in. LIMIT below 0: no flag. */
-function stage(b: Box, limit: number, env: Record<string, string> = {}, name = "job"): Run & { out: string; usage: string } {
+function stage(b: Box, limit: number, env: Record<string, string> = {}, name = "job", extra: string[] = []): Run & { out: string; usage: string } {
   const out = join(b.folder, name);
   const usage = join(b.folder, `${name}.usage.json`);
   const run = cmd(
-    ["glm", "--prompt", PROMPT, "--out", out, "--settings", join(FX, "settings.json"), "--provider", FAKE, "--cwd", b.cwd, "--deadline-ms", "20000", ...(limit >= 0 ? ["--max-tokens", String(limit)] : [])],
+    ["glm", "--prompt", PROMPT, "--out", out, "--settings", join(FX, "settings.json"), "--provider", FAKE, "--cwd", b.cwd, "--deadline-ms", "20000", ...(limit >= 0 ? ["--max-tokens", String(limit)] : []), ...extra],
     { FAKE_CLAUDE_REPORTS: "glm-fake", ADW_TASK_USAGE: usage, ...env },
   );
   return { ...run, out, usage };
@@ -195,6 +198,20 @@ describe("RFC-056: the limit of tokens in flight — the stage of GLM", () => {
     expect(json(join(r.out, "report.json")).usage).toBe(null);
     expect(json(join(r.out, "report.json")).events).toBe(null);
   }, 60_000);
+
+  test("--stream-usage on the stage alone: the stream is asked and its events named as they come, nothing is counted in flight, and no limit ends the job (a job of a task without an allowance of tokens is started so, since 2026-12-17)", () => {
+    const b = sandbox();
+    const r = stage(b, -1, {}, "job", ["--stream-usage"]);
+    expect([r.code, r.err]).toEqual([0, ""]);
+    const j = json(join(r.out, "job.json"));
+    expect({ status: j.status, stream: j.stream, maxTokens: j.maxTokens, tokens: j.tokens }).toEqual({ status: "success", stream: true, maxTokens: 0, tokens: { inputTokens: 350, outputTokens: 300, cachedTokens: 200 } });
+    expect(json(r.usage)).toEqual({ inputTokens: 350, outputTokens: 300, cachedTokens: 200, model: "glm-fake", turns: 3 }); // the usage is the one of its answer
+    // the host meters under a limit only: with none, the events are named and nothing is counted while the job runs
+    const report = json(join(r.out, "report.json"));
+    expect(report.usage).toEqual({ tokens: 0, messages: 0, unmetered: 0, limit: 0 });
+    expect(report.events.byKind.map((k: { kind: string }) => k.kind)).toContain("stream_event/message_delta");
+    expect(JSON.parse(linesOf(join(r.out, "stdout.json")).at(-1)!).type).toBe("result");
+  }, 60_000);
 });
 
 describe("RFC-056: the limit of tokens in flight — through the task controls", () => {
@@ -237,16 +254,50 @@ describe("RFC-056: the limit of tokens in flight — through the task controls",
     expect({ stream: record.stream, maxTokens: record.maxTokens, status: record.status }).toEqual({ stream: false, maxTokens: 0, status: "success" });
   }, 60_000);
 
-  test("the DEFAULT asks for no limit (the decision of the user of 2026-12-15): a task with an allowance of tokens launches its job in print mode, and nothing is metered while it runs", () => {
+  test("the DEFAULT holds what remains of the allowance (the decision of the user of 2026-12-17, after the stop was seen live): without --max-tokens the job ends at it, settles with what it reported, and the next request is held", () => {
     const b = sandbox();
     expect(opened(b, 50000).code).toBe(0);
-    // a flood would go on for ever under a limit; with none asked the scenario is refused by nothing but its own end: use a whole job
-    const r = job(b, "e1", [], { FAKE_CLAUDE_REPORTS: "glm-5.4" });
-    expect([r.code, r.all]).toEqual([0, expect.stringContaining("no limit of tokens in flight: none was asked (--max-tokens not given); the provider answers once, at its end, and what it reports then is charged")]);
-    expect(r.all).toContain("; it reported 650 tokens;");
-    expect(r.all).not.toContain("bounded in flight");
-    const record = json(join(b.folder, "e1", "job.json"));
-    expect({ stream: record.stream, maxTokens: record.maxTokens }).toEqual({ stream: false, maxTokens: 0 });
+    // calls of 30000 tokens: 60000 are reported when the limit of 50000 (all that remains) is seen to be passed
+    const r = job(b, "e1", [], FLOOD(30000, 150));
+    expect([r.code, r.all]).toEqual([
+      1,
+      expect.stringContaining(
+        "the job is bounded in flight: it ends when its provider reports 50000 tokens (what remains of the allowance of tokens of the task, at least 1 — the default; --max-tokens says another limit, --no-token-limit says none)" +
+          " — the usage of a call is known when the call ends (the raw events of its API), and the call in flight is not in it: a bound, not a hard cap; the job is bounded by its deadline too",
+      ),
+    ]);
+    expect(r.all).toContain("e1 ended with exit code 125");
+    expect(r.all).toContain("; it reported at least 60000 tokens (it was stopped at its limit of tokens in flight: a lower bound)");
+    expect(taskStatus(b).attempts[0]).toMatchObject({ request: "e1", state: "settled", tokens: 60000, exitCode: 125, reported: true });
+    expect(json(join(b.folder, "e1", "job.json"))).toMatchObject({ stream: true, maxTokens: 50000, status: "limit-tokens" });
+    const next = job(b, "e2");
+    expect([next.code, next.all]).toEqual([6, expect.stringContaining("limit-tokens")]);
+  }, 60_000);
+
+  test("the DEFAULT for a task WITHOUT an allowance of tokens: the stream is asked, nothing is counted in flight, and no limit ends the job; --max-tokens is then the limit, uncapped", () => {
+    const b = sandbox();
+    const other = (request: string, more: string[] = [], env: Record<string, string> = {}): Run =>
+      cmd(
+        ["task", "job", "--id", "t2", "--agents-dir", b.agents, "--request", request, "--route", "glm-auto", "--role", "build", ...ASKEDED(request), "--prompt", PROMPT, "--out", join(b.folder, request), "--cwd", b.cwd, "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--deadline-ms", "20000", "--codex", FAKE_CODEX, "--glm", FAKE, ...more],
+        { ADW_GATE_COUNTER: b.launches, FAKE_CLAUDE_REPORTS: "glm-5.4", FAKE_CLAUDE_SCENARIO: "ok", ...env },
+      );
+    expect(cmd(["task", "open", "--id", "t2", "--agents-dir", b.agents, "--calls", "6", "--time-ms", "600000", "--by", "coordinator"]).code).toBe(0);
+    const r = other("f1");
+    expect([r.code, r.all]).toEqual([
+      0,
+      expect.stringContaining(
+        "no limit of tokens in flight: the task has no allowance of tokens, and none was asked (--max-tokens not given); the stream is asked and its events are named as they come, but no usage is counted in flight — the job is bounded by its deadline, and what the provider reports at its end is charged",
+      ),
+    ]);
+    expect(r.all).toContain("; it reported 650 tokens;"); // a whole job: its count
+    expect({ ...json(join(b.folder, "f1", "job.json")), status: json(join(b.folder, "f1", "job.json")).status }).toMatchObject({ stream: true, maxTokens: 0, status: "success" });
+    // the stream was asked for: its events are named (the report of the job holds their kinds); nothing is counted in flight
+    const report = json(join(b.folder, "f1", "report.json"));
+    expect(report.usage).toEqual({ tokens: 0, messages: 0, unmetered: 0, limit: 0 });
+    expect(report.events.byKind.map((k: { kind: string }) => k.kind)).toContain("stream_event/message_delta");
+    // a limit asked is the limit held, as no allowance caps it
+    const asked = other("f2", ["--max-tokens", "250"], FLOOD(100, 150));
+    expect([asked.code, asked.all]).toEqual([1, expect.stringContaining("the job is bounded in flight: it ends when its provider reports 250 tokens (--max-tokens) — the usage of a call is known when the call ends")]);
   }, 60_000);
 
   test("codex is NOT held in flight: its CLI is asked for nothing new, and the saying of the job states the limit of that — its usage is known at its end, and what it reports then is charged", () => {

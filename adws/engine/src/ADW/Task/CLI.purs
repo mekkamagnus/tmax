@@ -381,7 +381,8 @@ job ctx flags shadow after = do
       , codex: f "codex" "codex" flags
       , glm: f "glm" "claude" flags
       , stamp: not (on "--no-stamp" flags)
-      -- --no-token-limit says that no limit of tokens in flight is asked (as does --max-tokens 0, the default)
+      -- --no-token-limit says that no limit of tokens in flight is asked and no stream either; --max-tokens 0, the
+      -- default: a job of GLM is asked for its stream, and the job ends at what remains of the allowance of the task
       , maxTokens: if on "--no-token-limit" flags then -1 else fi "max-tokens" 0 flags
       -- The window of five hours of the plan, read before a job of GLM is launched (docs/glm-usage.md, section 10.2)
       , quotaUrl: f "quota-url" "" flags
