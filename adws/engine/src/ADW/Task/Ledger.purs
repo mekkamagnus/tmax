@@ -384,8 +384,10 @@ foldFrom = go
                 else "receipt"
             , exitCode = l.exitCode, reported = l.tokens /= unknownTokens })))
         Nothing -> bad "no reservation of that request is there to settle"
-      -- A run worked in again: said in the journal, and it changes nothing else.
-      else if l.kind == "resumed" then Right (next t)
+      -- A run worked in again: said in the journal, and it changes one thing only. A hold for the
+      -- window of the plan (`quota-window`) ends with it: the launch that writes it reads the window
+      -- again at that very moment, and holds the task anew if it still has no room.
+      else if l.kind == "resumed" then Right (next (unheldOnQuota t))
       -- The end of a run, written by `ledger end` (its summary is in the note). Nothing is
       -- dispatched in a run after it (ADW.Task.Run looks for it before any dispatch).
       else if l.kind == "run-ended" then Right (next t)
@@ -500,6 +502,13 @@ replaceAttempt request a xs =
 
 unheld :: Task -> Task
 unheld t = t { held = Nothing }
+
+-- A run worked in again ends a hold for the window of the plan: the launch reads the
+-- window again at that very moment. No other hold ends with it.
+unheldOnQuota :: Task -> Task
+unheldOnQuota t = case t.held of
+  Just h | h.rule == "quota-window" -> t { held = Nothing }
+  _ -> t
 
 -- A usage reported over a charge kept back may leave room again: a hold on the
 -- tokens ends with it. No other hold does.

@@ -173,12 +173,13 @@ valueFlags =
   , "--expect", "--stop", "--checked", "--after", "--gap", "--estimate-ms", "--estimate-tokens", "--role", "--provider", "--model"
   , "--findings", "--remaining", "--proposal", "--calls", "--time-ms", "--tokens", "--by", "--used", "--note"
   , "--route", "--prompt", "--out", "--cwd", "--deadline-ms", "--quota-deadline-ms", "--now-ms", "--codex", "--glm", "--max-tokens"
+  , "--quota-url", "--quota-settings", "--quota-limit"
   , "--input", "--output", "--cached", "--credits-milli"
   , "--run", "--stage", "--ledger-dir"
   ]
 
 nameFlags :: Array String
-nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp", "--no-ledger", "--no-token-limit" ]
+nameFlags = [ "--new-tool", "--json", "--shadow", "--no-stamp", "--no-ledger", "--no-token-limit", "--no-quota" ]
 
 parse :: Array String -> Either String Parsed
 parse words' = case uncons words' of
@@ -380,15 +381,20 @@ job ctx flags shadow after = do
       , codex: f "codex" "codex" flags
       , glm: f "glm" "claude" flags
       , stamp: not (on "--no-stamp" flags)
-      -- --no-token-limit: no limit of tokens in flight and no stream; --max-tokens 0: the tokens that remain of the allowance
+      -- --no-token-limit says that no limit of tokens in flight is asked (as does --max-tokens 0, the default)
       , maxTokens: if on "--no-token-limit" flags then -1 else fi "max-tokens" 0 flags
+      -- The window of five hours of the plan, read before a job of GLM is launched (docs/glm-usage.md, section 10.2)
+      , quotaUrl: f "quota-url" "" flags
+      , quotaSettings: f "quota-settings" "" flags
+      , quotaLimit: fi "quota-limit" 90 flags
+      , noQuota: on "--no-quota" flags
       }
 
     request = (requestOf flags) { kind = "delegate", stage = f "stage" (f "role" "" flags) flags }
   if f "request" "" flags == "" then do
     error "adw-task: no --request <id>"
     setExitCode 2
-  else case wholeFlags flags [ "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms", "--max-tokens" ] of
+  else case wholeFlags flags [ "--estimate-ms", "--estimate-tokens", "--deadline-ms", "--quota-deadline-ms", "--max-tokens", "--quota-limit" ] of
     Left why -> do
       error ("adw-task: " <> why)
       setExitCode 2
