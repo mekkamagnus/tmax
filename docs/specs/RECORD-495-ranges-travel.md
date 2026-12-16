@@ -220,7 +220,8 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
   3 pass (5.02), `server-observability` 5 pass (5.02) (`alone-land-<file>.log`, `gate-alone-land.log`,
   `land-checks.launcher`). The commit check of `main` `82a6f857`, `bun scripts/git-hooks/check-content.ts --from
   origin/main --to HEAD`, run through `private-run.sh` (which writes none of its arguments): exit 0 on `4e03c417`
-  (`commit-check-1.log`) and on the head pushed, the record with its Evidence (`commit-check-final.log`). The full
+  (`commit-check-1.log`) and on `5388126d`, the record with its Evidence before the second rebase
+  (`commit-check-final.log`). The full
   unit suite, the sweep and the proof of step a were NOT run again on this head: by the word of the lead of 13:22,
   after the decision of the user. Not evidence, kept by name: `land-failed/` (a first run of `land-checks.sh` that
   failed on its own script, before any file ran).
@@ -242,8 +243,9 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
   checks (`land-checks2.launcher`): the three typechecks exit 0 and hold no line `error TS` (`typecheck-land2.log`);
   the 20 files of the piece and the 12 files that read the manual, one at a time: 31 pass,
   `chore44-baseline-inventory.test.ts` its two rows of the known set (`rows-land2.log`); the four files alone behind
-  an open gate pass (`alone-land2-<file>.log`: loads 5.03, 5.11, 7.72, 7.72); the commit check exits 0
-  (`commit-check-final.log`, on `4399f9b6`). This bullet was not read by a second session. The full unit suite, the
+  an open gate pass (`alone-land2-<file>.log`: loads 5.03, 5.11, 7.72, 7.72); the commit check exits 0 on the head
+  pushed (`commit-check-final2.log`; and once more on the record that says so, `commit-check-final3.log`). This
+  bullet was not read by a second session. The full unit suite, the
   sweep and the proof of step a were not run again on this head either.
 - **Landing:** by the word of the user (2026-12-16 at 13:15, brought by the lead at 13:22), "Land with a note":
   C-13 is not met by the letter, and the comment that closes the issue says so in plain words. Pushed
