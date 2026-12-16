@@ -495,3 +495,5 @@ yank-register-get
 yank-register-set
 yank-to-line-end
 yank-word
+editor-adw-timer-start
+editor-adw-timer-stop

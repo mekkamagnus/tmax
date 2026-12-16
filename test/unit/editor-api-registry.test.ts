@@ -4,7 +4,7 @@
  * is composed declaratively through {@link registerContributions}:
  *
  * - AC7.1: the live `createEditorAPI()` inventory exactly equals the checked-in
- *   baseline (469 names — regenerated when features intentionally add APIs;
+ *   baseline (471 names — regenerated when features intentionally add APIs;
  *   asserted by `chore44-baseline-inventory` separately; here we assert count +
  *   a deterministic superset directly). A checked-in snapshot forces every API
  *   addition to surface as a reviewed diff in `api-names-static.txt`.
@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (469 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (471 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -86,7 +86,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     //   and undo-history-forget (the history of the undo of one buffer begins anew).
     // #406: 466 -> 467 — module-reload (a module that is in the registry is loaded again from a file).
     // RFC-054 (#446): 467 -> 469 — face-set-style / face-style (the style of a theme for a face: five faces, themed).
-    expect(live.length).toBe(469);
+    // RFC-056 (#407, checkpoint 10): 469 -> 471 — editor-adw-timer-start / editor-adw-timer-stop (the follow of the ADW view).
+    expect(live.length).toBe(471);
     expect(live).toEqual(expected);
   });
 

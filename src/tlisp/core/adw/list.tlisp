@@ -89,7 +89,7 @@
           (now (adw-now-ms)))
       (let ((out
               (append
-                (list (adw--entry "ADW — the workflow history of the agents (RFC-049): read only" ""))
+                (list (adw--entry "ADW — the workflow history of the agents: read only" ""))
                 (adw--list-summary projects rows)
                 (adw--list-notes projects rows)
                 (if (> (length rows) 0)
@@ -113,7 +113,7 @@
                                 (number-to-string (length rows)) " run(s): " (number-to-string ended) " ended, "
                                 (number-to-string (- (length rows) ended)) " with no end recorded · follow " (if (adw-follow-p) "on" "off"))
                         "")))
-    (list (adw--entry "  No project is named. Name one with M-x adw-add-project-root (this session), or in the init file:" "")
+    (list (adw--entry "  No project is named. Name one with the command adw-add-project-root (this session), or in the init file:" "")
           (adw--entry (concat "      (adw-set-project-roots (list " (adw--quote) "/path/to/project" (adw--quote) "))   a folder that holds agents/ledger/") ""))))
 
 ;; What is to be said of a project that holds no ledger, and of lines nobody could read.

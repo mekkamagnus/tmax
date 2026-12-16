@@ -15,14 +15,14 @@
   "The folders of the projects whose runs *ADW* lists. Each holds the committed ledgers
 of its runs under agents/ledger/. Explicit: nothing is searched for, and a project is
 listed when its folder is here. Named by adw-set-project-roots, in the init file, or
-one by one by M-x adw-add-project-root.")
+one by one by the command adw-add-project-root.")
 
 (defvar adw-follow t
   "Whether the buffers of the ADW view read their files again by themselves, once a
 second, while they are open (r in the view turns it on or off).")
 
 (defvar adw-root-history (list)
-  "What was answered to M-x adw-add-project-root.")
+  "What was answered to the prompt of the command adw-add-project-root.")
 
 ;; The project the editor is in, when it is one with ledgers: the folder the client was
 ;; started in, else the one the editor runs in. nil when neither holds agents/ledger/.
@@ -35,7 +35,7 @@ second, while they are open (r in the view turns it on or off).")
 
 (defun adw-roots ()
   "The folders of the projects whose runs *ADW* lists: those the user named, else the
-current project when it holds agents/ledger/ (so that M-x adw shows the runs of the
+current project when it holds agents/ledger/ (so that the command adw shows the runs of the
 project at hand with nothing set up), else none."
   ;; An empty list is not nil in this interpreter: the count is the test.
   (if (> (length adw-project-roots) 0)
@@ -52,7 +52,7 @@ project at hand with nothing set up), else none."
   adw-follow)
 
 (defun adw-set-project-roots (roots)
-  "Name the PROJECTS whose runs *ADW* lists: ROOTS is a list of folders, each holding
+  "Set the PROJECTS whose runs *ADW* lists: ROOTS is a list of folders, each holding
 the committed ledgers of its runs under agents/ledger/. For the init file, each folder
 between quotes: (adw-set-project-roots (list PROJECT PROJECT))."
   (setq adw-project-roots roots)
@@ -67,7 +67,7 @@ between quotes: (adw-set-project-roots (list PROJECT PROJECT))."
     nil))
 
 (defun adw-add-project-root (&optional root)
-  "Name one more project whose runs *ADW* lists: ROOT is its folder, which holds the
+  "Prompt for one more project whose runs *ADW* lists: ROOT is its folder, which holds the
 committed ledgers of its runs under agents/ledger/. Without ROOT, prompt for it.
 For this session: the init file names them for good (adw-set-project-roots)."
   (interactive)
@@ -84,7 +84,7 @@ they are open: ON is t or nil. r in the view turns it."
 (defun adw ()
   "Open the ADW view: the runs of the agent workflows of the projects named, in *ADW*,
 read only — with nothing set up, those of the current project. The view is loaded now,
-at its first opening (#407, RFC-049)."
+at its first opening."
   (interactive)
   (progn
     (require-module editor/adw/view)

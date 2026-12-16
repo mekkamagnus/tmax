@@ -8678,6 +8678,27 @@ section Messages tells of.
      nil, also when no timer runs.  The arguments are not read.
           (editor-transient-timer-stop)  ; => nil
 
+ -- Function: editor-adw-timer-start
+     Start the timer of the follow of the ADW view (the view of the runs
+     of the agents, ‘M-x adw’).  From then on, every second, the editor
+     evaluates the form ‘(condition-case nil (progn (require-module
+     editor/adw/view) (adw-tick)) (error () nil))’: one modification
+     time is compared a second for each file the view read, and nothing
+     is read again when none changed.  The module ‘editor/adw/view’ is
+     loaded at the first tick.  Give nil, and give nil again when the
+     timer already runs: nothing is started twice.  Each editor has its
+     own timer.  The timer stops when the view is left, when the follow
+     is turned off and when the editor stops.  The arguments are not
+     read.  ‘editor-adw-timer-stop’ stops it.
+          (editor-adw-timer-start)  ; => nil
+          (editor-adw-timer-start)  ; => nil
+          (editor-adw-timer-stop)
+
+ -- Function: editor-adw-timer-stop
+     Stop the timer that ‘editor-adw-timer-start’ started.  Give nil,
+     also when no timer runs.  The arguments are not read.
+          (editor-adw-timer-stop)  ; => nil
+
 43.10 Snippets
 ==============
 
@@ -9702,7 +9723,7 @@ Index
                                                              (line  555)
 * signaling an error:                    Standard Library.   (line  642)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  793)
+                                                             (line  814)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -9794,13 +9815,13 @@ Node: Editor API --- Dired390770
 Node: Editor API --- Replace401480
 Node: Editor API --- Indent402300
 Node: Editor API --- Miscellaneous402925
-Node: Editor API --- AST470722
-Node: Editor API --- Clipboard473594
-Node: Editor API --- Terminal & Viewport474331
-Node: Editor API --- Browse URL475216
-Node: Editor API --- Confirmations479564
-Node: Testing Framework496832
-Node: Index498211
+Node: Editor API --- AST471868
+Node: Editor API --- Clipboard474740
+Node: Editor API --- Terminal & Viewport475477
+Node: Editor API --- Browse URL476362
+Node: Editor API --- Confirmations480710
+Node: Testing Framework497978
+Node: Index499357
 
 End Tag Table
 

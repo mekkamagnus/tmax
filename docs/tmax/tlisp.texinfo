@@ -9843,6 +9843,32 @@ also when no timer runs.  The arguments are not read.
 @end example
 @end deffn
 
+@deffn Function editor-adw-timer-start
+Start the timer of the follow of the ADW view (the view of the runs of the
+agents, @code{M-x adw}).  From then on, every second, the editor evaluates the
+form @code{(condition-case nil (progn (require-module editor/adw/view)
+(adw-tick)) (error () nil))}: one modification time is compared a second for
+each file the view read, and nothing is read again when none changed.  The
+module @code{editor/adw/view} is loaded at the first tick.  Give nil, and give
+nil again when the timer already runs: nothing is started twice.  Each editor
+has its own timer.  The timer stops when the view is left, when the follow is
+turned off and when the editor stops.  The arguments are not read.
+@code{editor-adw-timer-stop} stops it.
+@example
+(editor-adw-timer-start)  ; => nil
+(editor-adw-timer-start)  ; => nil
+(editor-adw-timer-stop)
+@end example
+@end deffn
+
+@deffn Function editor-adw-timer-stop
+Stop the timer that @code{editor-adw-timer-start} started.  Give nil, also when
+no timer runs.  The arguments are not read.
+@example
+(editor-adw-timer-stop)  ; => nil
+@end example
+@end deffn
+
 @section Snippets
 
 @cindex snippets

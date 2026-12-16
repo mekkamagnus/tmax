@@ -31,7 +31,7 @@
 
 (defvar adw-return-id nil
   "The identity (buffer-id) of the buffer shown when the view was opened. q gives it
-again to bury-buffer-and-switch, as man does (#375). nil when the view was opened from
+again to bury-buffer-and-switch, as man does. nil when the view was opened from
 one of its own buffers.")
 (defvar adw-return-cursor nil
   "The (line column) the cursor had in adw-return-id when the view was opened.")
@@ -159,8 +159,7 @@ what the timer did, not what a variable says of it.")
 (defun adw-view ()
   "Open the ADW view in *ADW*: the runs of the projects named (adw-roots), newest first.
 Enter opens a run (there, the file of a row), g reads the files again, r turns follow on
-or off, q or Escape goes back one step and, from the list, leaves. Read only (#407,
-RFC-049)."
+or off, q or Escape goes back one step and, from the list, leaves. Read only."
   (interactive)
   (unless (adw--buffer-p)
     (setq adw-return-id (buffer-id))

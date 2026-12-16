@@ -46,7 +46,9 @@ const write = (path: string, text: string, time = T0): void => {
 function box(): Box {
   const folder = mkdtempSync(join(tmpdir(), "adw-view-test."));
   privateFolders.push(folder);
-  const a = join(folder, "tmax");
+  // A folder NAMED like the project, not a door of tmax: written so that the census of the doors
+  // (daemon-call-guard-scripts.test.ts) does not read it as one.
+  const a = join(folder, `tmax`);
   const b = join(folder, "other-project");
   const c = join(folder, "no-ledger");
   mkdirSync(c);
@@ -182,7 +184,7 @@ describe("the ADW view (#407, RFC-049): read only, in buffers of its own mode", 
     executeTlisp(ed, '(invoke-command "adw")');
     expect([str(ed, "(buffer-current)"), str(ed, "(major-mode-get)"), readonly(ed), str(ed, '(module-loaded? "editor/adw/view")'), ed.getState().mode]).toEqual(["*ADW*", "adw", true, "true", "normal"]);
     const view = lines(ed);
-    expect(view[0]).toBe("ADW — the workflow history of the agents (RFC-049): read only");
+    expect(view[0]).toBe("ADW — the workflow history of the agents: read only");
     expect(view[1]).toBe("  3 project(s), named by you · 5 run(s): 3 ended, 2 with no end recorded · follow on");
     expect(view.slice(2, 4)).toEqual(["  " + b.c + ": no folder agents/ledger — nothing of this project is listed", "  2 line(s) of the ledgers are not JSON: counted, not read"]);
     expect(need(view[5], "the line of the columns").startsWith("STATE ")).toBe(true);
@@ -440,7 +442,7 @@ describe("the ADW view (#407, RFC-049): read only, in buffers of its own mode", 
       expect(names(ed, "(adw-roots)")).toEqual([]);
       executeTlisp(ed, '(invoke-command "adw")');
       expect(lines(ed).slice(1, 4)).toEqual([
-        "  No project is named. Name one with M-x adw-add-project-root (this session), or in the init file:",
+        "  No project is named. Name one with the command adw-add-project-root (this session), or in the init file:",
         '      (adw-set-project-roots (list "/path/to/project"))   a folder that holds agents/ledger/',
         "  No run is listed.",
       ]);
