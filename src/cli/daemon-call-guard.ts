@@ -24,6 +24,7 @@
  *   stand private folders in for them.
  */
 
+import { isAbsolute } from 'node:path';
 import { Either } from '../utils/task-either.ts';
 import { isInsideFolder, namesSamePath } from '../core/socket-path.ts';
 
@@ -186,12 +187,23 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
     workspaceDir: orMissing(given.workspaceDir), logPath: orMissing(given.logPath), initFile: orMissing(given.initFile),
   };
   const carries = (value: string | undefined): boolean => value !== undefined && ANOTHER_SETTING.test(value);
+  // A relative name would be judged against the working folder of the CALLER, and the daemon of
+  // the source tree reads it against the root of the repository (and a relative socket would be
+  // sought by the client in one folder and listened on by its daemon in another): what is judged
+  // is not what is used. A relative name is refused; the caller gives an absolute one.
+  const relative = (setting: Setting, value: string | undefined): boolean => {
+    if (value === undefined || isAbsolute(value)) return false;
+    problems.push({ setting, reason: `is a relative name ("${value}"): it would be judged against your working folder, and a daemon reads it against another one. Give an absolute name.` });
+    return true;
+  };
   const notSplit = (setting: Setting, value: string): void => {
     problems.push({ setting, reason: `carries more than one setting ("${value}"): a shell variable that was not split. The settings are written out, one by one.` });
   };
 
   if (settings.socket === undefined) {
     problems.push({ setting: 'TMAX_SOCKET', reason: `is not set: the call goes to the default socket ${facts.defaultSocket}, the socket of your editor. It would reach the editor that owns it, or start a daemon there.` });
+  } else if (relative('TMAX_SOCKET', settings.socket)) {
+    // Named by the rule of the relative name.
   } else if (namesSamePath(settings.socket, facts.defaultSocket)) {
     problems.push({ setting: 'TMAX_SOCKET', reason: `names the default socket ${facts.defaultSocket}, the socket of your editor. It would reach the editor that owns it, or start a daemon there.` });
   } else if (carries(settings.socket)) {
@@ -200,6 +212,8 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
 
   if (settings.home === undefined) {
     problems.push({ setting: 'HOME', reason: 'is not set: a daemon started without a home looks for its files in the working folder.' });
+  } else if (relative('HOME', settings.home)) {
+    // Named by the rule of the relative name.
   } else if (facts.accountHome === undefined) {
     problems.push({ setting: 'HOME', reason: `cannot be judged: the home of this account is not known (${facts.accountHomeNotKnown}).` });
   } else if (namesSamePath(settings.home, facts.accountHome)) {
@@ -210,6 +224,8 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
 
   if (settings.tmpdir === undefined) {
     problems.push({ setting: 'TMPDIR', reason: `is not set: the temp folder of the system (${SYSTEM_TEMP_FOLDER}) would be used, and every program on the machine writes there.` });
+  } else if (relative('TMPDIR', settings.tmpdir)) {
+    // Named by the rule of the relative name.
   } else if (namesSamePath(settings.tmpdir, SYSTEM_TEMP_FOLDER)) {
     problems.push({ setting: 'TMPDIR', reason: `is the temp folder of the system (${SYSTEM_TEMP_FOLDER}): every program on the machine writes there.` });
   } else if (facts.userTempFolderNotKnown !== '') {
@@ -226,7 +242,9 @@ export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<re
   // init file of the user.
   const insideAccount = (setting: 'TMAX_WORKSPACE_DIR' | 'TMAX_LOG_PATH' | '--init-file', value: string | undefined, what: string): void => {
     if (value === undefined) return;
-    if (facts.accountHome === undefined) {
+    if (relative(setting, value)) {
+      // Named by the rule of the relative name.
+    } else if (facts.accountHome === undefined) {
       problems.push({ setting, reason: `cannot be judged: the home of this account is not known (${facts.accountHomeNotKnown}).` });
     } else if (isInsideFolder(value, facts.accountHome)) {
       problems.push({ setting, reason: `names a place inside the home of your account (${value} is inside ${facts.accountHome}): ${what}.` });

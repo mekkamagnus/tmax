@@ -117,7 +117,7 @@ const throughDoor = (door: Spec["door"], argv: readonly string[], env: Env, fact
 /** `src/main.ts` by this bun, with the facts of the system. */
 const realEntry = (argv: readonly string[], env: Env): Ran => run([MAIN], argv, env);
 /** The two entries a person and an agent really type, with the facts of the system. */
-const binTmax = (argv: readonly string[], env: Env): Ran => runCommand([join(REPO, "bin", "tmax"), ...argv], REPO, env);
+const binTmax = (argv: readonly string[], env: Env, cwd: string = REPO): Ran => runCommand([join(REPO, "bin", "tmax"), ...argv], cwd, env);
 const binTmaxclient = (argv: readonly string[], env: Env): Ran => runCommand([join(REPO, "bin", "tmaxclient"), ...argv], REPO, env);
 
 const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR|TMAX_WORKSPACE_DIR|TMAX_LOG_PATH|--init-file) /gm;
@@ -516,6 +516,59 @@ describe("#502: a daemon call without private settings is refused before anythin
       rmSync(inTheWorkingFolder, { force: true });
     }
   }), 90_000);
+
+  test("C-21: a RELATIVE name is refused for every place a call names — the daemon of the source tree reads one against the root of the repository, not against the working folder of the caller; nothing is written there", cleaned(P.s4, () => {
+    const inTheRepository = [join(REPO, "ws"), join(REPO, "home"), join(REPO, "tmp"), join(REPO, "log")];
+    try {
+      for (const path of inTheRepository) expect(existsSync(path)).toBe(false);
+      // A relative HOME and a relative TMPDIR: built word by word (no private HOME here on purpose).
+      // These two children run in the private folder of the test: the bun RUNTIME itself puts its
+      // cache under whatever HOME it is given, and that is not something tmax wrote.
+      const relativeHome: Env = { PATH, HOME: "home", TMPDIR: P.tmp, TMAX_SOCKET: P.s4, ...standIn.env() };
+      const relativeTmp: Env = { PATH, HOME: P.home, TMPDIR: "tmp", TMAX_SOCKET: P.s4, ...standIn.env() };
+      expectRefusal(binTmax(["-e", "(+ 1 2)"], relativeHome, root), ["HOME"], ["relative"]);
+      expectRefusal(binTmax(["-e", "(+ 1 2)"], relativeTmp, root), ["TMPDIR"], ["relative"]);
+      // A relative socket too: the client of the source tree would seek it in one folder and its daemon listen in another.
+      const relativeSocket: Env = { PATH, HOME: P.home, TMPDIR: P.tmp, TMAX_SOCKET: "s", ...standIn.env() };
+      expectRefusal(binTmax(["-e", "(+ 1 2)"], relativeSocket, root), ["TMAX_SOCKET"], ["relative"]);
+      // The three places the daemon takes as they are given: on the guard that admitted a relative name,
+      // the daemon of the source tree wrote them under the root of the repository (its working folder).
+      expectRefusal(binTmax(["-e", "(+ 1 2)"], privateEnv(P.s4, { TMAX_WORKSPACE_DIR: "ws" })), ["TMAX_WORKSPACE_DIR"], ["relative"]);
+      expectRefusal(binTmax(["-e", "(+ 1 2)"], privateEnv(P.s4, { TMAX_LOG_PATH: "log" })), ["TMAX_LOG_PATH"], ["relative"]);
+      expectRefusal(binTmax(["--init-file", "init.tlisp", "-e", "(+ 1 2)"], privateEnv(P.s4)), ["--init-file"], ["relative"]);
+      expect(existsSync(P.s4)).toBe(false);
+      expect(readdirSync(standIn.dir)).toEqual([]);
+      for (const path of inTheRepository) expect(existsSync(path)).toBe(false);
+    } finally {
+      // On the guard that admitted them, the daemon of the old code wrote these under the root of the repository.
+      for (const path of inTheRepository) rmSync(path, { recursive: true, force: true });
+    }
+  }), 90_000);
+
+  test("C-18: --workspace NAME and -w new:NAME are guarded like -w NAME — bare refused through bin/tmax; with the flag admitted", cleaned(standIn.socket, async () => {
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    expectRefusal(binTmax(["--workspace", "guard502", "-t"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(binTmax(["--workspace", "new:guard502", "-t"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(binTmax(["-w", "new:guard502", "-t"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    // With the flag, a private HOME and TMPDIR, and the stand-in socket as TMAX_SOCKET (never the HOME of the
+    // account): the launcher starts a daemon there, creates the workspace, and would attach a TUI — which
+    // ends at once without a terminal.
+    const person = privateEnv(standIn.socket);
+    for (const argv of [[NOT_PRIVATE_FLAG, "--workspace", "new:guard502", "-t"], [NOT_PRIVATE_FLAG, "-w", "new:guard502", "-t"]]) {
+      const child = Bun.spawn([join(REPO, "bin", "tmax"), ...argv], { env: person, cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+      const said = await Promise.race([new Response(child.stderr).text(), sleep(15_000).then(() => "still running")]);
+      try { child.kill("SIGKILL"); } catch { /* gone already */ }
+      expect(said).not.toBe("still running");
+      expect(said).not.toContain("tmax: refused");
+    }
+    // The workspace was made in the daemon of the stand-in socket.
+    const listed = binTmaxclient(["--workspaces"], person);
+    expect(listed.code).toBe(0);
+    expect(listed.stdout).toContain("guard502");
+    stopDaemonAt(standIn.socket);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+  }), 120_000);
 
   test("C-22: when the system does not name the temp folder of the user, a private TMPDIR cannot be judged: refused, and said so", () => {
     expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s5), { userTempNotKnown: true }), ["TMPDIR"], ["cannot be judged"]);

@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 import {
   FREE_FLAGS,
@@ -28,6 +28,7 @@ import {
   takeNotPrivateFlag,
   type CallSettings,
   type GuardFacts,
+  type Setting,
 } from "../../src/cli/daemon-call-guard.ts";
 import { accountHomeOf, guardFactsOf, userTempFolderOf, type SystemRunner } from "../../src/cli/daemon-call-guard-deps.ts";
 import { isInsideFolder } from "../../src/core/socket-path.ts";
@@ -134,6 +135,29 @@ describe("#502: judgeSettings", () => {
     const unknown = { ...FACTS, accountHome: undefined, accountHomeNotKnown: "getent did not name it (exit 2)" };
     expect(problemsOf({ ...PRIVATE, initFile }, unknown)[0]).toContain("getent did not name it");
     expect(problemsOf({ ...PRIVATE, initFile: `${T}/i TMPDIR=x` })[0]).toContain("carries more than one setting");
+  });
+
+  test("C-21: a RELATIVE name is refused for every place a call names — it would be judged against the working folder of the caller, and read by a daemon against another folder", () => {
+    const bySetting: [keyof CallSettings, Setting][] = [
+      ["socket", "TMAX_SOCKET"], ["home", "HOME"], ["tmpdir", "TMPDIR"], ["workspaceDir", "TMAX_WORKSPACE_DIR"], ["logPath", "TMAX_LOG_PATH"], ["initFile", "--init-file"],
+    ];
+    for (const [field, setting] of bySetting) {
+      const problems = problemsOf({ ...PRIVATE, [field]: "relative/name" });
+      expect(problems.map((problem) => problem.split(":")[0])).toEqual([setting]);
+      expect(problems[0]).toContain("is a relative name");
+    }
+    // The rule of the relative name comes FIRST, wherever the caller stands: a relative name that
+    // would resolve inside the home of the account (the working folder of the test is under the
+    // home of this account) is named relative, not "inside the home".
+    const fromUnderTheHome = { ...FACTS, accountHome: dirname(process.cwd()) };
+    expect(isInsideFolder("ws", fromUnderTheHome.accountHome ?? "")).toBe(true);
+    expect(problemsOf({ ...PRIVATE, workspaceDir: "ws" }, fromUnderTheHome)[0]).toContain("is a relative name");
+    expect(problemsOf({ ...PRIVATE, home: "home" }).length).toBe(1);
+    expect(problemsOf({ ...PRIVATE, workspaceDir: "ws", logPath: "log", initFile: "init.tlisp" }).map((problem) => problem.split(":")[0])).toEqual(["TMAX_WORKSPACE_DIR", "TMAX_LOG_PATH", "--init-file"]);
+    // An absolute name is not relative, whatever it names.
+    expect(problemsOf({ ...PRIVATE, workspaceDir: "/abs/ws", logPath: "/abs/log", initFile: "/abs/init.tlisp" })).toEqual([]);
+    // The settings of a place that are unset are not "relative".
+    expect(problemsOf(PRIVATE)).toEqual([]);
   });
 
   test("C-21: an EMPTY TMAX_WORKSPACE_DIR is not set here, and the daemon takes it the same way (its reader has its row in last-workspace-sandbox.test.ts)", () => {
