@@ -63,13 +63,16 @@ export interface Answer {
   firstCell: string; // character drawn in the first text column of the cursor row
   lastCell: string; // character drawn in the last text column
   width?: number; // nvim-only: the width nvim actually ran at (tool validity check)
+  /** nvim-only: the line the cursor is on after the keys, from 1 (a key may take it to another line: `3g$`). The
+   *  renderer test puts the cursor there; the editor and the client find it by the keys themselves. */
+  cursorLine?: number;
   /** With `wholeRows`: the text area of every row that shows a line of the text, one string a row, from the
    *  first column to the last (blanks to the width); the cell a wide character covers after its first is "". */
   rows?: string[];
 }
 
 /** The answers a test compares: those of `Answer`, without the width Neovim ran at. */
-export type Given = Omit<Answer, "width">;
+export type Given = Omit<Answer, "width" | "cursorLine">;
 
 /** One row of the table of Neovim: the case and its answer. */
 export interface TableRow {

@@ -53,6 +53,7 @@ import { createGrepOps } from "./api/grep-ops.ts";
 import { createGhostOps } from "./api/ghost-ops.ts";
 import { createTextObjectsOps } from "./api/text-objects-ops.ts";
 import { createJumpOps } from "./api/jump-ops.ts";
+import { focusedPaneWidth } from "../frontend/render/horizontal-scroll.ts";
 import { createKillRingOps } from "./api/kill-ring.ts";
 import { createYankPopOps } from "./api/yank-pop-ops.ts";
 import { createEvilIntegrationOps } from "./api/evil-integration.ts";
@@ -674,6 +675,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           // #497: the minor modes in force, as the renderer sees them (the gutter gives the text its width)
           () => minorModesOf(ctx).activeMinorModes,
           (config) => { write({ type: "SetConfig", config }); },
+          // #497: the keys measure the text in the columns of the pane of the focused window, as the renderer draws it
+          () => focusedPaneWidth(ctx.access.getModel(), ctx.terminal.getSize()),
         );
       },
     },

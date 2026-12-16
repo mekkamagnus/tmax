@@ -69,6 +69,9 @@ export function createJumpOps(
   // #497: the minor modes in force (the gutter), and the writer of the editor config (the two settings).
   getMinorModes?: () => readonly string[],
   setConfig?: (config: EditorConfig) => void,
+  // #497: the width of the pane of the FOCUSED window (the renderer lays the panes out): the text of a buffer
+  // that does not wrap is measured in its columns; absent, the width of the terminal.
+  getPaneWidthFn?: () => number,
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: cursor/buffer/viewport reads flow through the State monad
   // against EditorModel; writes + terminal-size accessors stay on callbacks.
@@ -657,10 +660,10 @@ export function createJumpOps(
     const line = getCurrentBuffer()?.getLine(getCursorLine());
     return line && Either.isRight(line) ? line.right : "";
   };
-  /** The columns the text of the buffer has: the terminal's width less the gutter. */
+  /** The columns the text of the buffer has in the pane of the focused window: that pane's width less the gutter. */
   const textWidth = (): number => {
     const count = getCurrentBuffer()?.getLineCount();
-    return textWidthOf(getTerminalWidthFn?.() ?? 80, count && Either.isRight(count) ? count.right : 0, getMinorModes?.() ?? [], config());
+    return textWidthOf(getPaneWidthFn?.() ?? getTerminalWidthFn?.() ?? 80, count && Either.isRight(count) ? count.right : 0, getMinorModes?.() ?? [], config());
   };
   const number = (value: number): Either<AppError, TLispValue> => Either.right(createNumber(value));
   const numberArg = (args: TLispValue[], name: string): number | Either<AppError, TLispValue> => {

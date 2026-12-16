@@ -21,10 +21,11 @@
 // of cells a scroll moves; 0 puts the cursor in the middle) and `sidescrolloff`
 // (the cells kept free beside the cursor).
 
-import type { EditorConfig, HighlightSpan } from "../../core/contracts/editor.ts";
+import type { EditorConfig, HighlightSpan, LayoutNode, Window } from "../../core/contracts/editor.ts";
 import type { TextBuffer } from "../../core/contracts/buffer.ts";
 import { characterUnitsOf, unitEndAfter } from "../../core/character-units.ts";
 import { Either } from "../../utils/task-either.ts";
+import { computeLayout } from "../../core/window-layout.ts";
 import { gutterConfigFromState, gutterDisplayWidth, type GutterConfig } from "./gutter.ts";
 import { cursorCellOf, sliceToVisualWidth, stringWidth } from "./width.ts";
 
@@ -41,6 +42,23 @@ export const sidescrolloffOf = (config: Pick<EditorConfig, "sidescrolloff">): nu
 /** The columns the text of a buffer has on a terminal: the terminal's width less the gutter. */
 export function textWidthOf(terminalWidth: number, lineCount: number, modes: readonly string[] | undefined, config: GutterConfig): number {
   return Math.max(1, terminalWidth - gutterDisplayWidth(lineCount, gutterConfigFromState(modes, config)));
+}
+
+/** What `focusedPaneWidth` needs of the model of the editor: the windows, the focused one and their layout. */
+export interface PaneView {
+  readonly windows?: readonly Window[];
+  readonly currentWindowIndex?: number;
+  readonly windowLayout?: LayoutNode;
+}
+
+/** The width of the pane of the FOCUSED window, as the renderer lays the panes out (`computeLayout`: the cell at
+ *  the index of the focused window). The side-to-side scroll is measured in the columns of THAT pane — by the
+ *  editor after a key and by the keys through `window-text-width` — never in those of the whole terminal, which
+ *  is what the renderer draws (#497, round 2). With one window it is the width of the terminal. */
+export function focusedPaneWidth(view: PaneView, size: { width: number; height: number }): number {
+  const windows = view.windows;
+  if (!windows || windows.length <= 1) return size.width;
+  return computeLayout([...windows], size.width, size.height, view.windowLayout)[view.currentWindowIndex ?? 0]?.width ?? size.width;
 }
 
 /** One character of a line and the cell it starts at. */

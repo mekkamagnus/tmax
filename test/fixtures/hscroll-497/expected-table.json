@@ -6,7 +6,8 @@
    "cursorScreenCol": "1",
    "firstCell": "i",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "short-zl",
@@ -26,7 +27,8 @@
    "cursorScreenCol": "2",
    "firstCell": "h",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "short-zh",
@@ -46,7 +48,8 @@
    "cursorScreenCol": "2",
    "firstCell": "h",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "short-g$",
@@ -66,7 +69,8 @@
    "cursorScreenCol": "3",
    "firstCell": "h",
    "lastCell": "j",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-zl",
@@ -86,7 +90,8 @@
    "cursorScreenCol": "2",
    "firstCell": "q",
    "lastCell": "p",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-zh",
@@ -106,7 +111,8 @@
    "cursorScreenCol": "3",
    "firstCell": "h",
    "lastCell": "j",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-z<Right>",
@@ -126,7 +132,8 @@
    "cursorScreenCol": "2",
    "firstCell": "q",
    "lastCell": "p",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-z<Left>",
@@ -146,7 +153,8 @@
    "cursorScreenCol": "1",
    "firstCell": "b",
    "lastCell": "r",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-zL",
@@ -166,7 +174,8 @@
    "cursorScreenCol": "11",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-zH",
@@ -186,7 +195,8 @@
    "cursorScreenCol": "1",
    "firstCell": "b",
    "lastCell": "r",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-zs",
@@ -206,7 +216,8 @@
    "cursorScreenCol": "11",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-ze",
@@ -226,7 +237,8 @@
    "cursorScreenCol": "1",
    "firstCell": "u",
    "lastCell": "s",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-g0",
@@ -246,7 +258,8 @@
    "cursorScreenCol": "1",
    "firstCell": "u",
    "lastCell": "s",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-g^",
@@ -266,7 +279,8 @@
    "cursorScreenCol": "11",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-gm",
@@ -286,7 +300,8 @@
    "cursorScreenCol": "11",
    "firstCell": "o",
    "lastCell": "n",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-gM",
@@ -306,7 +321,8 @@
    "cursorScreenCol": "20",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "long-g$",
@@ -320,13 +336,129 @@
   }
  },
  {
+  "id": "count3-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "c",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 3
+  },
+  "case": {
+   "id": "count3-g$",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "che quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "3g$",
+   "keysTmax": "3g$",
+   "cols": 20
+  }
+ },
+ {
+  "id": "count99-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "c",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 3
+  },
+  "case": {
+   "id": "count99-g$",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "che quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "99g$",
+   "keysTmax": "99g$",
+   "cols": 20
+  }
+ },
+ {
+  "id": "count3-g0",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1
+  },
+  "case": {
+   "id": "count3-g0",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "che quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 10,
+   "keysNvim": "3g0",
+   "keysTmax": "3g0",
+   "cols": 20
+  }
+ },
+ {
+  "id": "count3-g^",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1
+  },
+  "case": {
+   "id": "count3-g^",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "che quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 10,
+   "keysNvim": "3g^",
+   "keysTmax": "3g^",
+   "cols": 20
+  }
+ },
+ {
+  "id": "count3-gm",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "11",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1
+  },
+  "case": {
+   "id": "count3-gm",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "che quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "3gm",
+   "keysTmax": "3gm",
+   "cols": 20
+  }
+ },
+ {
   "id": "count1-zl",
   "answer": {
    "firstVisibleCol": "1",
    "cursorScreenCol": "3",
    "firstCell": "h",
    "lastCell": "j",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count1-zl",
@@ -346,7 +478,8 @@
    "cursorScreenCol": "1",
    "firstCell": " ",
    "lastCell": "m",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count3-zl",
@@ -366,7 +499,8 @@
    "cursorScreenCol": "1",
    "firstCell": "b",
    "lastCell": "r",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count10-zl",
@@ -386,7 +520,8 @@
    "cursorScreenCol": "4",
    "firstCell": "e",
    "lastCell": "u",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count3-zh",
@@ -406,7 +541,8 @@
    "cursorScreenCol": "11",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count10-zh",
@@ -426,7 +562,8 @@
    "cursorScreenCol": "1",
    "firstCell": "b",
    "lastCell": "r",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count1-zL",
@@ -446,7 +583,8 @@
    "cursorScreenCol": "1",
    "firstCell": " ",
    "lastCell": "e",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count3-zL",
@@ -466,7 +604,8 @@
    "cursorScreenCol": "1",
    "firstCell": "d",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count10-zL",
@@ -486,7 +625,8 @@
    "cursorScreenCol": "3",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count3-gM",
@@ -506,7 +646,8 @@
    "cursorScreenCol": "11",
    "firstCell": "r",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count90-gM",
@@ -526,7 +667,8 @@
    "cursorScreenCol": "1",
    "firstCell": "d",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "pastend-zl",
@@ -546,7 +688,8 @@
    "cursorScreenCol": "1",
    "firstCell": "d",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "pastend-zL",
@@ -566,7 +709,8 @@
    "cursorScreenCol": "2",
    "firstCell": "a",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "pastend-ze-short",
@@ -586,7 +730,8 @@
    "cursorScreenCol": "1",
    "firstCell": "d",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "pastend-zl-longer-line-below",
@@ -607,7 +752,8 @@
    "cursorScreenCol": "4",
    "firstCell": "<",
    "lastCell": ">",
-   "width": 12
+   "width": 12,
+   "cursorLine": 1
   },
   "case": {
    "id": "cjk-zl",
@@ -627,7 +773,8 @@
    "cursorScreenCol": "1",
    "firstCell": "很",
    "lastCell": "",
-   "width": 12
+   "width": 12,
+   "cursorLine": 1
   },
   "case": {
    "id": "cjk-zs",
@@ -647,7 +794,8 @@
    "cursorScreenCol": "11",
    "firstCell": "中",
    "lastCell": "",
-   "width": 12
+   "width": 12,
+   "cursorLine": 1
   },
   "case": {
    "id": "cjk-g$",
@@ -667,7 +815,8 @@
    "cursorScreenCol": "1",
    "firstCell": "本",
    "lastCell": "",
-   "width": 12
+   "width": 12,
+   "cursorLine": 1
   },
   "case": {
    "id": "cjk-zL",
@@ -687,7 +836,8 @@
    "cursorScreenCol": "1",
    "firstCell": "中",
    "lastCell": ">",
-   "width": 13
+   "width": 13,
+   "cursorLine": 1
   },
   "case": {
    "id": "cjk-cut-right-unscrolled",
@@ -707,7 +857,8 @@
    "cursorScreenCol": "7",
    "firstCell": "o",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "tab-zl",
@@ -727,7 +878,8 @@
    "cursorScreenCol": "4",
    "firstCell": " ",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "tab-zs",
@@ -747,7 +899,8 @@
    "cursorScreenCol": "20",
    "firstCell": "c",
    "lastCell": "3",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "tab-g$",
@@ -767,7 +920,8 @@
    "cursorScreenCol": "20",
    "firstCell": "s",
    "lastCell": "c",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "word-g$",
@@ -787,7 +941,8 @@
    "cursorScreenCol": "1",
    "firstCell": "i",
    "lastCell": "l",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "word-zs",
@@ -807,7 +962,8 @@
    "cursorScreenCol": "1",
    "firstCell": "r",
    "lastCell": "c",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "word-zL",
@@ -827,7 +983,8 @@
    "cursorScreenCol": "4",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "wrap-zl",
@@ -848,7 +1005,8 @@
    "cursorScreenCol": "4",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "wrap-zL",
@@ -869,7 +1027,8 @@
    "cursorScreenCol": "1",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "wrap-g0",
@@ -890,7 +1049,8 @@
    "cursorScreenCol": "20",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "wrap-g$",
@@ -911,7 +1071,8 @@
    "cursorScreenCol": "11",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "wrap-gm",
@@ -932,7 +1093,8 @@
    "cursorScreenCol": "11",
    "firstCell": "w",
    "lastCell": "h",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "ss0-l-move",
@@ -954,7 +1116,8 @@
    "cursorScreenCol": "19",
    "firstCell": "u",
    "lastCell": "s",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "ss5-l-move",
@@ -976,7 +1139,8 @@
    "cursorScreenCol": "3",
    "firstCell": "h",
    "lastCell": "j",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "ss5-zl",
@@ -998,7 +1162,8 @@
    "cursorScreenCol": "18",
    "firstCell": "u",
    "lastCell": "s",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "sso2-l-move",
@@ -1020,7 +1185,8 @@
    "cursorScreenCol": "18",
    "firstCell": "e",
    "lastCell": "u",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "sso2-g$",
@@ -1042,7 +1208,8 @@
    "cursorScreenCol": "3",
    "firstCell": "h",
    "lastCell": "j",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "marks-off-long",
@@ -1062,7 +1229,8 @@
    "cursorScreenCol": "3",
    "firstCell": "<",
    "lastCell": ">",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "marks-on-right",
@@ -1084,7 +1252,8 @@
    "cursorScreenCol": "1",
    "firstCell": "<",
    "lastCell": ">",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "marks-on-left",
@@ -1106,7 +1275,8 @@
    "cursorScreenCol": "4",
    "firstCell": "t",
    "lastCell": ">",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "marks-on-unscrolled",
@@ -1128,7 +1298,8 @@
    "cursorScreenCol": "20",
    "firstCell": "t",
    "lastCell": ">",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "marks-on-back-to-start",
@@ -1150,7 +1321,8 @@
    "cursorScreenCol": "20",
    "firstCell": "i",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "ze-scrolled-past-cursor",
@@ -1170,7 +1342,8 @@
    "cursorScreenCol": "13",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "ze-scrolled-cursor-on-screen",
@@ -1190,7 +1363,8 @@
    "cursorScreenCol": "18",
    "firstCell": "k",
    "lastCell": "v",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "ze-margin2",
@@ -1206,13 +1380,83 @@
   }
  },
  {
+  "id": "ze-boundary-in",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "18",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1
+  },
+  "case": {
+   "id": "ze-boundary-in",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 17,
+   "keysNvim": "ze",
+   "keysTmax": "ze",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "ze-boundary-out",
+  "answer": {
+   "firstVisibleCol": "1",
+   "cursorScreenCol": "18",
+   "firstCell": "h",
+   "lastCell": "j",
+   "width": 20,
+   "cursorLine": 1
+  },
+  "case": {
+   "id": "ze-boundary-out",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 18,
+   "keysNvim": "ze",
+   "keysTmax": "ze",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "ze-boundary-out2",
+  "answer": {
+   "firstVisibleCol": "2",
+   "cursorScreenCol": "18",
+   "firstCell": "e",
+   "lastCell": "u",
+   "width": 20,
+   "cursorLine": 1
+  },
+  "case": {
+   "id": "ze-boundary-out2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 19,
+   "keysNvim": "ze",
+   "keysTmax": "ze",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
   "id": "zs-margin2",
   "answer": {
    "firstVisibleCol": "23",
    "cursorScreenCol": "3",
    "firstCell": "p",
    "lastCell": "g",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "zs-margin2",
@@ -1234,7 +1478,8 @@
    "cursorScreenCol": "1",
    "firstCell": "n",
    "lastCell": "e",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-step5",
@@ -1256,7 +1501,8 @@
    "cursorScreenCol": "1",
    "firstCell": "o",
    "lastCell": "a",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-step1",
@@ -1276,7 +1522,8 @@
    "cursorScreenCol": "3",
    "firstCell": "q",
    "lastCell": "p",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-step2",
@@ -1298,7 +1545,8 @@
    "cursorScreenCol": "11",
    "firstCell": "h",
    "lastCell": "j",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-step5-margin2",
@@ -1320,7 +1568,8 @@
    "cursorScreenCol": "3",
    "firstCell": " ",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-step1-margin2",
@@ -1342,7 +1591,8 @@
    "cursorScreenCol": "11",
    "firstCell": "x",
    "lastCell": "z",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-step5-margin2-far",
@@ -1364,7 +1614,8 @@
    "cursorScreenCol": "3",
    "firstCell": " ",
    "lastCell": "m",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "left-margin2",
@@ -1386,7 +1637,8 @@
    "cursorScreenCol": "20",
    "firstCell": " ",
    "lastCell": "e",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "middle-step5-near",
@@ -1408,7 +1660,8 @@
    "cursorScreenCol": "11",
    "firstCell": " ",
    "lastCell": "y",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "middle-step5-far",
@@ -1430,7 +1683,8 @@
    "cursorScreenCol": "11",
    "firstCell": " ",
    "lastCell": "y",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "middle-step1-far",
@@ -1450,7 +1704,8 @@
    "cursorScreenCol": "20",
    "firstCell": " ",
    "lastCell": "e",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "middle-step2-near",
@@ -1472,7 +1727,8 @@
    "cursorScreenCol": "11",
    "firstCell": " ",
    "lastCell": "y",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "middle-step2-far",
@@ -1494,7 +1750,8 @@
    "cursorScreenCol": "17",
    "firstCell": " ",
    "lastCell": "m",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "step3-margin1-16l",
@@ -1516,7 +1773,8 @@
    "cursorScreenCol": "11",
    "firstCell": "x",
    "lastCell": "z",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "step3-margin1-25l",
@@ -1538,7 +1796,8 @@
    "cursorScreenCol": "20",
    "firstCell": "o",
    "lastCell": "g",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "count-zL-zH",
@@ -1558,7 +1817,8 @@
    "cursorScreenCol": "3",
    "firstCell": "中",
    "lastCell": "",
-   "width": 12
+   "width": 12,
+   "cursorLine": 1
   },
   "case": {
    "id": "noroom-cjk",
@@ -1580,7 +1840,8 @@
    "cursorScreenCol": "11",
    "firstCell": "w",
    "lastCell": "h",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "noroom-l-move",
@@ -1602,7 +1863,8 @@
    "cursorScreenCol": "5",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "noroom-1l",
@@ -1624,7 +1886,8 @@
    "cursorScreenCol": "11",
    "firstCell": "中",
    "lastCell": "",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "noroom-wide",
@@ -1646,7 +1909,8 @@
    "cursorScreenCol": "11",
    "firstCell": "e",
    "lastCell": "u",
-   "width": 20
+   "width": 20,
+   "cursorLine": 1
   },
   "case": {
    "id": "noroom-left",
@@ -1669,6 +1933,7 @@
    "firstCell": "u",
    "lastCell": "s",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "uick brown fox jumps",
     "                    ",
@@ -1697,6 +1962,7 @@
    "firstCell": "<",
    "lastCell": ">",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "<ick brown fox jump>",
     "                    ",
@@ -1727,6 +1993,7 @@
    "firstCell": "<",
    "lastCell": " ",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "<                   ",
     "<uick brown fox jum>"
@@ -1755,6 +2022,7 @@
    "firstCell": "<",
    "lastCell": "",
    "width": 12,
+   "cursorLine": 1,
    "rows": [
     "<<文本很宽确"
    ]
@@ -1781,6 +2049,7 @@
    "firstCell": "t",
    "lastCell": ">",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "the quick brown fox>"
    ]
@@ -1821,6 +2090,7 @@
    "firstCell": "t",
    "lastCell": ">",
    "width": 12,
+   "cursorLine": 1,
    "rows": [
     "the quick b>"
    ]
@@ -1861,6 +2131,7 @@
    "firstCell": "中",
    "lastCell": ">",
    "width": 13,
+   "cursorLine": 1,
    "rows": [
     "中文文本很宽>"
    ]
@@ -1894,6 +2165,96 @@
   }
  },
  {
+  "id": "dots-wide-blank",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "a",
+   "lastCell": "",
+   "width": 13,
+   "cursorLine": 1,
+   "rows": [
+    "abcdefghi中文"
+   ]
+  },
+  "case": {
+   "id": "dots-wide-blank",
+   "lines": [
+    "abcdefghi中文文本很宽确实"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 13,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)",
+   "wholeRows": true,
+   "tmaxCells": [
+    [
+     10,
+     " "
+    ],
+    [
+     11,
+     "."
+    ],
+    [
+     12,
+     "."
+    ],
+    [
+     13,
+     ">"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "dots-wide-blank20",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "中",
+   "lastCell": "",
+   "width": 20,
+   "cursorLine": 1,
+   "rows": [
+    "中文文本很宽确实每一"
+   ]
+  },
+  "case": {
+   "id": "dots-wide-blank20",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 20,
+   "settingsNvim": "set list listchars=extends:>,precedes:<",
+   "settingsTmax": "(edge-marks-set t)",
+   "wholeRows": true,
+   "tmaxCells": [
+    [
+     17,
+     " "
+    ],
+    [
+     18,
+     "."
+    ],
+    [
+     19,
+     "."
+    ],
+    [
+     20,
+     ">"
+    ]
+   ]
+  }
+ },
+ {
   "id": "dots-g$",
   "answer": {
    "firstVisibleCol": "0",
@@ -1901,6 +2262,7 @@
    "firstCell": "t",
    "lastCell": ">",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "the quick brown fox>"
    ]
@@ -1941,6 +2303,7 @@
    "firstCell": "t",
    "lastCell": ">",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "the quick brown fox>"
    ]
@@ -1981,6 +2344,7 @@
    "firstCell": "x",
    "lastCell": " ",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "xxxxxxxxxxxxxxxxxxx "
    ]
@@ -2007,6 +2371,7 @@
    "firstCell": "y",
    "lastCell": "y",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "yyyyyyyyyyyyyyyyyyyy"
    ]
@@ -2033,6 +2398,7 @@
    "firstCell": "t",
    "lastCell": " ",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "the quick brown fox "
    ]
@@ -2057,6 +2423,7 @@
    "firstCell": "t",
    "lastCell": " ",
    "width": 20,
+   "cursorLine": 1,
    "rows": [
     "the quick brown fox "
    ]

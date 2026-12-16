@@ -7,12 +7,18 @@
  *
  * Round 1 of the grading loop found the opposite before this row (finding 3): every pane was drawn with the modes
  * of the focused buffer.
+ *
+ * And the first visible column is measured in the columns of the pane of the FOCUSED window (round 2, finding 5):
+ * in a side-by-side split, after `$` each `h` moves the cursor one cell on the screen and the first column the
+ * editor holds does not change. Before, the editor measured with the width of the whole terminal and the renderer
+ * with the width of the pane: the editor held 0 and the renderer brought the cursor back into its pane at every
+ * key, so the text slid under the cursor.
  */
 
 import { describe, expect, test } from "bun:test";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { MockTerminal } from "../mocks/terminal.ts";
-import { renderBufferLines } from "../../src/frontend/render/buffer-lines.ts";
+import { getCursorScreenOffset, renderBufferLines } from "../../src/frontend/render/buffer-lines.ts";
 import { plainText } from "../helpers/terminal-screen.ts";
 
 const LONG = "the quick brown fox jumps over the lazy dog and keeps running far beyond";
@@ -66,6 +72,33 @@ const setup = async (): Promise<EditorFixture> => {
 };
 
 const says = (focus: string): string => `two side-by-side panes, the marks on in the buffer of the first and off in the buffer of the second, the ${focus} pane focused: the first ends in ..> and the second draws no mark`;
+
+describe("#497 — in a side-by-side split the first visible column is measured in the columns of the focused pane", () => {
+  test("after $ in the focused pane, each h moves the cursor one cell on the screen and the first column the editor holds stays", async () => {
+    const fixture = await setup();
+    try {
+      const { editor } = fixture;
+      // the focused pane is the second; its line is LONG (72 characters), longer than the pane
+      expect(editor.getState().currentWindowIndex).toBe(1);
+      const left = (): number => Number((executeTlisp(editor, "(viewport-left-get)") as { value: number }).value);
+      const column = (): number => getCursorScreenOffset(editor.getState(), HEIGHT, WIDTH).col;
+      await editor.handleKey("$");
+      const afterEnd = { left: left(), column: column() };
+      // the cursor is at the last character, inside its pane: the editor holds a first column past 0
+      expect(afterEnd.left).toBeGreaterThan(0);
+      await editor.handleKey("h");
+      const afterOne = { left: left(), column: column() };
+      await editor.handleKey("h");
+      const afterTwo = { left: left(), column: column() };
+      expect(afterOne.left).toBe(afterEnd.left);
+      expect(afterTwo.left).toBe(afterEnd.left);
+      expect(afterOne.column).toBe(afterEnd.column - 1);
+      expect(afterTwo.column).toBe(afterEnd.column - 2);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+});
 
 describe("#497 — the marks of each pane come from the buffer it shows (two side-by-side panes)", () => {
   test(says("second"), async () => {

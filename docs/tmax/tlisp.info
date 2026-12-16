@@ -9157,9 +9157,10 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
 
  -- Function: window-text-width
      Return the number of screen columns the text of the buffer has: the
-     width of the terminal less the gutter.  A buffer whose lines do not
-     wrap is measured in these columns (‘viewport-left-get’,
-     ‘cursor-display-columns’).
+     width of the pane of the focused window less the gutter (the width
+     of the whole terminal when there is one window).  A buffer whose
+     lines do not wrap is measured in these columns
+     (‘viewport-left-get’, ‘cursor-display-columns’).
 
  -- Function: cursor-display-columns
      Return a list of two numbers: the first and the last screen column
@@ -9208,6 +9209,18 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      marks off, nothing else is drawn at either edge.  The mode of one
      buffer is ‘edge-marks-mode’ (‘M-x edge-marks-mode’ toggles it
      there).
+
+ -- Command: edge-marks-mode arg
+     Toggle the edge marks in the current buffer: on when ARG is ‘t’ or
+     a positive number, off when it is ‘nil’, ‘0’ or a negative number,
+     and switched over when no argument is given.  With the marks on, a
+     row of a buffer whose lines do not wrap ends in ‘..>’ when the line
+     goes on past the window (‘edge-marks-set’ says what is drawn).
+
+ -- Command: global-edge-marks-mode arg
+     The same in every buffer, with the same argument: on when ARG is
+     ‘t’ or a positive number, off when it is ‘nil’, ‘0’ or a negative
+     number, and switched over when no argument is given.
 
 
 File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
@@ -9880,10 +9893,10 @@ Node: Editor API --- Miscellaneous402925
 Node: Editor API --- AST471868
 Node: Editor API --- Clipboard474740
 Node: Editor API --- Terminal & Viewport475477
-Node: Editor API --- Browse URL479609
-Node: Editor API --- Confirmations483957
-Node: Testing Framework501225
-Node: Index502604
+Node: Editor API --- Browse URL480354
+Node: Editor API --- Confirmations484702
+Node: Testing Framework501970
+Node: Index503349
 
 End Tag Table
 

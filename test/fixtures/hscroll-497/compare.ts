@@ -12,6 +12,8 @@
  * json_encode of winsaveview().leftcol, virtcol('.'), wincol(),
  * screenstring(1,1) and screenstring(1,winwidth(0)) written to a private
  * answer file. Neovim's minimum `columns` is 12: case widths must be >= 12.
+ * The two cells are read on the row of the CURSOR (`line('.')`): a key may take the cursor to another
+ * line (`3g$` goes down two lines).
  *
  * tmax side: the construction of `test/helpers/hscroll-497.ts`, shared with
  * the tests of the issue: an in-process TmaxServer on a PRIVATE socket, the
@@ -40,7 +42,7 @@ const NVIM = "/usr/local/bin/nvim";
  *  (`wholeRows`) also gets every row that shows a line of the text, read cell by cell as `screenstring` answers
  *  them (the cell a wide character covers after its first answers ""). */
 const fieldsOf = (c: Case): string =>
-  "'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'width': winwidth(0), 'first': screenstring(1, 1), 'last': screenstring(1, winwidth(0))"
+  "'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'width': winwidth(0), 'first': screenstring(line('.'), 1), 'last': screenstring(line('.'), winwidth(0)), 'line': line('.')"
   + (c.wholeRows ? ", 'rows': map(range(1, line('$')), {_, r -> join(map(range(1, winwidth(0)), {_, c -> screenstring(r, c)}), '')})" : "");
 
 export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
@@ -68,6 +70,7 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
   }
   const width = Number(raw.width);
   const wincol = Number(raw.wincol);
+  const cursorLine = Number(raw.line);
   const rows = Array.isArray(raw.rows) ? raw.rows.map(String) : undefined;
   if (width !== c.cols) return { firstVisibleCol: `NVIM-WIDTH-${width}-NOT-${c.cols}`, cursorScreenCol: "", firstCell: "", lastCell: "", width };
   return {
@@ -76,6 +79,7 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
     firstCell: String(raw.first),
     lastCell: String(raw.last),
     width,
+    cursorLine,
     ...(rows ? { rows } : {}),
   };
 };

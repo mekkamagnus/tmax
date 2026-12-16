@@ -27,6 +27,8 @@ const MARKS_ON = "set list listchars=extends:>,precedes:<";
 
 /** The last three cells of a text area of 20 columns: the dots and the `>` of a long line that is not scrolled. */
 const DOTS20: Array<[number, string]> = [[18, "."], [19, "."], [20, ">"]];
+/** One line under another: the `g` keys with a count move down (or not) from the first. */
+const THRICE = [LONG, `b${LONG.slice(1)}`, `c${LONG.slice(1)}`];
 const TABLE: readonly Case[] = [
   // --- the ground: a short line (all keys are no-ops or harmless) ---
   { id: "short-zl", lines: ["hi"], cursorCharIdx: 0, keysNvim: "zl", keysTmax: "zl", cols: 20 },
@@ -47,6 +49,13 @@ const TABLE: readonly Case[] = [
   { id: "long-gm", lines: [LONG], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 20 },
   { id: "long-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "gM", keysTmax: "gM", cols: 20 },
   { id: "long-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20 },
+  // with a count, `g$` goes down count − 1 lines first (Neovim, `normal.c`: `cursor_down(cap->count1 - 1)`), and
+  // no further than the last line; `g0`, `g^` and `gm` stay on their line (measured: `scratch-hscroll/probe8.out`)
+  { id: "count3-g$", lines: THRICE, cursorCharIdx: 3, keysNvim: "3g$", keysTmax: "3g$", cols: 20 },
+  { id: "count99-g$", lines: THRICE, cursorCharIdx: 3, keysNvim: "99g$", keysTmax: "99g$", cols: 20 },
+  { id: "count3-g0", lines: THRICE, cursorCharIdx: 10, keysNvim: "3g0", keysTmax: "3g0", cols: 20 },
+  { id: "count3-g^", lines: THRICE, cursorCharIdx: 10, keysNvim: "3g^", keysTmax: "3g^", cols: 20 },
+  { id: "count3-gm", lines: THRICE, cursorCharIdx: 3, keysNvim: "3gm", keysTmax: "3gm", cols: 20 },
 
   // --- each key with counts 1, 3, 10 ---
   { id: "count1-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "1zl", keysTmax: "1zl", cols: 20 },
@@ -113,6 +122,12 @@ const TABLE: readonly Case[] = [
   { id: "ze-scrolled-past-cursor", lines: [LONG], cursorCharIdx: 25, keysNvim: "10zlze", keysTmax: "10zlze", cols: 20 },
   { id: "ze-scrolled-cursor-on-screen", lines: [LONG], cursorCharIdx: 12, keysNvim: "5zlze", keysTmax: "5zlze", cols: 20 },
   { id: "ze-margin2", lines: [LONG], cursorCharIdx: 25, keysNvim: "ze", keysTmax: "ze", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  // `ze` with a margin at the boundary: the view goes back to the first column when the end of the cursor's
+  // character PLUS the margin comes before the last column (Neovim, `normal.c`: `if (col + siso < n) col = 0`);
+  // one cell further right it scrolls so that the end stands `margin` cells before the right edge
+  { id: "ze-boundary-in", lines: [LONG], cursorCharIdx: 17, keysNvim: "ze", keysTmax: "ze", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  { id: "ze-boundary-out", lines: [LONG], cursorCharIdx: 18, keysNvim: "ze", keysTmax: "ze", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  { id: "ze-boundary-out2", lines: [LONG], cursorCharIdx: 19, keysNvim: "ze", keysTmax: "ze", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
   { id: "zs-margin2", lines: [LONG], cursorCharIdx: 25, keysNvim: "zs", keysTmax: "zs", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
   // moving LEFT out of the window: it follows by the step, by one cell, or to the middle
   { id: "left-step5", lines: [LONG], cursorCharIdx: 3, keysNvim: "20zl6h", keysTmax: "20zl6h", cols: 20, settingsNvim: "set sidescroll=5", settingsTmax: "(sidescroll-set 5)" },
@@ -158,8 +173,15 @@ const TABLE: readonly Case[] = [
   // With the setting off nothing is drawn.
   { id: "dots-unscrolled", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: DOTS20 },
   { id: "dots-narrow", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 12, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: [[10, "."], [11, "."], [12, ">"]] },
-  // a wide character under the dots: Neovim shows it; tmax leaves the cell it does not fit in blank, as the old `...` did
+  // a wide character against the dots: Neovim shows it (or cuts it with a `>`); tmax keeps the text of the first
+  // `width - 3` cells. In a window of 13 the five wide characters fill the 10 cells exactly (no blank cell)
   { id: "dots-wide", lines: [CJK], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 13, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: [[11, "."], [12, "."], [13, ">"]] },
+  // a wide character that STARTS on the last cell of the text and does not fit: that cell is left blank, as the
+  // old `...` did (round 2, finding 8: no row showed the blank). Neovim draws both characters, with no `>`
+  { id: "dots-wide-blank", lines: ["abcdefghi中文文本很宽确实"], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 13, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: [[10, " "], [11, "."], [12, "."], [13, ">"]] },
+  // the same in a window of 20: the text keeps 17 cells, an odd number, so the ninth wide character (cells 17
+  // and 18) cannot fit: cell 17 is blank and Neovim's row has no `>` (its last wide character ends on the last cell)
+  { id: "dots-wide-blank20", lines: [CJK], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: [[17, " "], [18, "."], [19, "."], [20, ">"]] },
   // the cursor stands on the cell of `>` (Neovim draws the mark over the character under the cursor)
   { id: "dots-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: DOTS20 },
   // scrolled to the end and back to the first column: no `<` is left, the dots are back

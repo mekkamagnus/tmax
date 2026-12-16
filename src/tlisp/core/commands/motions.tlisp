@@ -205,7 +205,7 @@
     t))
 
 (defun scroll-cursor-end ()
-  "Scroll so the cursor's character is the last one shown, the margin (`sidescrolloff`) cells in; the view goes back to the first column when the character is already on the screen. ze."
+  "Scroll so the cursor's character is the last one shown, the margin (`sidescrolloff`) cells in; the view goes back to the first column when the character is already on the screen with the margin to its right. ze."
   (interactive)
   (progn
     (vim-count-consume 1)
@@ -277,10 +277,14 @@
     t))
 
 (defun vim-g-dollar ()
-  "To the rightmost character of the line that is on the screen. g$."
+  "To the rightmost character of the line that is on the screen; with a count, that many lines down, and no further than the last line (Neovim: `g$` goes down count - 1 lines first). g$."
   (interactive)
   (progn
-    (vim-count-consume 1)
+    ;; the count of `g$` is a number of lines: the cursor goes down count - 1 lines, in its column, before
+    (let ((n (vim-count-consume 1)))
+      (if (> n 1)
+        (cursor-move (min (+ (cursor-line) n (- 0 1)) (- (buffer-line-count) 1)) (cursor-column))
+        nil))
     (let ((last-cell (- (+ (hscroll-screen-line-start) (window-text-width)) 1)))
       (progn
         (cursor-move (cursor-line) (column-at-display-column last-cell))

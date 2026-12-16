@@ -21,6 +21,7 @@ import { describe, expect, test } from "bun:test";
 import { TextBufferImpl } from "../../src/core/buffer.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { stringWidth } from "../../src/frontend/render/width.ts";
+import { followedLeft } from "../../src/frontend/render/horizontal-scroll.ts";
 import { answerOf, givenOf, readTable, rowsSay, screenOfState, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
 
 const HEIGHT = 24;
@@ -38,6 +39,12 @@ const charAtCell = (line: string, cell: number): number | undefined => {
     index++;
   }
   return undefined;
+};
+
+/** The number a setting of the row was set to by `<name> N` in its settings, undefined when it was not set. */
+const settingOf = (settings: string | undefined, name: string): number | undefined => {
+  const match = settings?.match(new RegExp(`\\(${name} (-?[0-9]+)\\)`));
+  return match ? Number(match[1]) : undefined;
 };
 
 /** Whether the marks are on at the END of the settings of a case: the LAST `edge-marks-set` of the row decides
@@ -60,12 +67,17 @@ const stateOf = (row: TableRow): EditorState => {
   ];
   return {
     currentBuffer: TextBufferImpl.create(c.lines.join("\n")) as EditorState["currentBuffer"],
-    cursorPosition: { line: 0, column },
+    cursorPosition: { line: (row.answer.cursorLine ?? 1) - 1, column },
     mode: "normal",
     statusMessage: "",
     viewportTop: 0,
     viewportLeft: left,
-    config: { theme: "dark", tabSize: 8, autoSave: false, keyBindings: {}, maxUndoLevels: 100, showLineNumbers: false, relativeLineNumbers: false, wordWrap: false },
+    config: {
+      theme: "dark", tabSize: 8, autoSave: false, keyBindings: {}, maxUndoLevels: 100, showLineNumbers: false, relativeLineNumbers: false, wordWrap: false,
+      // the two settings of the row, as the keys set them (the renderer reads them in the config)
+      sidescroll: settingOf(c.settingsTmax, "sidescroll-set"),
+      sidescrolloff: settingOf(c.settingsTmax, "sidescrolloff-set"),
+    },
     commandLine: "",
     mxCommand: "",
     currentFilename: "case.txt",
@@ -99,6 +111,38 @@ describe("#497 — the table of Neovim on the renderer: a frame drawn from a fir
     }
     test(says(row), () => {
       expect(answerOfRow(row)).toEqual(givenOf(row));
+    });
+  }
+});
+
+/**
+ * The renderer finds the first visible column itself when nobody has asked the calculation after a key (a command
+ * of the daemon, a timer, a resize): from the first column, with the cursor where the keys of a row put it, it
+ * must give Neovim's first column, the cursor's column on the screen and the two cells. Only the rows whose keys
+ * are `l` keys alone (the cursor stays on its line) can be built this way. Round 2 of the grading loop found that
+ * no row proved the renderer reads the two settings.
+ *
+ * What the rows tell apart, measured (GRADE/497/mutate-render-settings.ts: the settings left out of the state):
+ * six rows are red then — ss0-l-move, ss5-l-move, sso2-l-move, step3-margin1-16l, step3-margin1-25l and
+ * noroom-l-move — and they are the proof that the step and the margin are read. The other rows of this describe
+ * (the five middle-* rows, noroom-1l) give the same first column with the default settings (the middle rule or the
+ * clamp decides there): they are rows of the direct follow, not of the settings.
+ */
+describe("#497 — the renderer alone finds Neovim's first visible column from the first column, reading the step and the margin", () => {
+  const ONLY_L = /^([0-9]*)l$/;
+  for (const row of readTable()) {
+    const c = row.case;
+    const match = ONLY_L.exec(c.keysTmax);
+    // the marks change the cells of a row; those rows are read in the describe above
+    if (!match || c.wrap || marksOnOf(c)) continue;
+    const n = match[1] ? Number(match[1]) : 1;
+    const column = c.cursorCharIdx + n;
+    const line = [...(c.lines[0] ?? "")].length;
+    test(`${row.id}: the renderer holds the first column 0 and the cursor is on character ${column} of a line of ${line} characters, a text area of ${c.cols} columns${c.settingsTmax ? ` after ${c.settingsTmax}` : ""} — Neovim's first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]`, () => {
+      const state: EditorState = { ...stateOf(row), cursorPosition: { line: 0, column }, viewportLeft: 0 };
+      const left = followedLeft(c.lines[0]!, column, 0, c.cols, state.config);
+      const screen = screenOfState(state, c.cols, HEIGHT);
+      expect(answerOf(screen, 0, c.cols, String(left))).toEqual(givenOf(row));
     });
   }
 });

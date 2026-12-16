@@ -109,7 +109,7 @@ import {
   normalizeExtension,
 } from "./mode-state.ts";
 import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
-import { edgeMarksOn, leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
+import { edgeMarksOn, focusedPaneWidth, leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader, createModuleReloader } from "../tlisp/module-loader.ts";
 import type { ModuleReloaded } from "../tlisp/module-reload.ts";
@@ -2902,7 +2902,8 @@ export class Editor {
     // a scroll asked by a key has moved the cursor already, in `viewport-left-set`). Written only on a change.
     const held = this.model.viewportLeft ?? 0;
     const modes = this.getCurrentModeState().activeMinorModes;
-    const left = leftAfterKey(this.model, wrapModesActive(modes), modes, this.terminal.getSize().width);
+    // measured in the columns of the pane of the focused window, as the renderer draws it (#497)
+    const left = leftAfterKey(this.model, wrapModesActive(modes), modes, focusedPaneWidth(this.model, this.terminal.getSize()));
     if (left !== held) this.applyUpdate({ type: "SetViewportLeft", left });
 
     // Log errors
