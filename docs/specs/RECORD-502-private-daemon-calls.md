@@ -11,12 +11,17 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | Goal, C-11 | MEDIUM | `tmax -w NAME` and `-w new:NAME` start a daemon on the default socket with the `HOME` of the caller (`ensureDaemon`, `launcher.ts:414-428`), and `new:` changes the editor by the launcher's own client; `-w` is in the free list; no live row sends it | fixed `bcde7a04`, to be confirmed round 2 |
-| F-2 | 1 | C-6, C-11 | LOW | the live row titled "the socket given by -s" sends `--socket` (`daemon-call-guard-live.test.ts:392-397`); no row runs `bin/tmax` or `bin/tmaxclient` themselves, which the spec says | fixed `bcde7a04`, to be confirmed round 2 |
-| F-3 | 1 | C-6, C-11 | LOW | the guard takes the first of `-s`/`--socket` (`daemon-call-guard.ts:104-112`); the client lets `--socket` win over `-s` (`cli.ts:187-203`): a call is admitted for one socket and reaches another | fixed `bcde7a04`, to be confirmed round 2 |
-| F-4 | 1 | C-11 | LOW | `--` stops the guard (`daemon-call-guard.ts:87`); the client's parser has no end-of-options: `tmaxclient -n -- --eval '(+ 1 2)'` is not judged | fixed `bcde7a04`, to be confirmed round 2 |
-| F-5 | 1 | C-13 | LOW | a `getconf DARWIN_USER_TEMP_DIR` that fails is silent (`daemon-call-guard-deps.ts:68-72`, `daemon-call-guard.ts:169`): the temp folder of the user is not compared and `notKnown` stays empty | fixed `bcde7a04`, to be confirmed round 2 |
-| F-6 | 1 | C-14 | LOW | three `scripts/fikra-*-live*.sh` and `demos/demo-runner.py` start a daemon on a private socket with the `HOME` and `TMPDIR` of the shell, admitted by the flag: such a daemon reads the init file and the saved workspace of the account and writes the workspace back | fixed `bcde7a04`, to be confirmed round 2 |
+| F-1 | 1 | Goal, C-11 | MEDIUM | `tmax -w NAME` and `-w new:NAME` start a daemon on the default socket with the `HOME` of the caller (`ensureDaemon`, `launcher.ts:414-428`), and `new:` changes the editor by the launcher's own client; `-w` is in the free list; no live row sends it | fixed `bcde7a04`, closed round 2 |
+| F-2 | 1 | C-6, C-11 | LOW | the live row titled "the socket given by -s" sends `--socket` (`daemon-call-guard-live.test.ts:392-397`); no row runs `bin/tmax` or `bin/tmaxclient` themselves, which the spec says | fixed `bcde7a04`, closed round 2 |
+| F-3 | 1 | C-6, C-11 | LOW | the guard takes the first of `-s`/`--socket` (`daemon-call-guard.ts:104-112`); the client lets `--socket` win over `-s` (`cli.ts:187-203`): a call is admitted for one socket and reaches another | fixed `bcde7a04`, closed round 2 |
+| F-4 | 1 | C-11 | LOW | `--` stops the guard (`daemon-call-guard.ts:87`); the client's parser has no end-of-options: `tmaxclient -n -- --eval '(+ 1 2)'` is not judged | fixed `bcde7a04`, closed round 2 |
+| F-5 | 1 | C-13 | LOW | a `getconf DARWIN_USER_TEMP_DIR` that fails is silent (`daemon-call-guard-deps.ts:68-72`, `daemon-call-guard.ts:169`): the temp folder of the user is not compared and `notKnown` stays empty | fixed `bcde7a04`, closed round 2 |
+| F-6 | 1 | C-14 | LOW | three `scripts/fikra-*-live*.sh` and `demos/demo-runner.py` start a daemon on a private socket with the `HOME` and `TMPDIR` of the shell, admitted by the flag: such a daemon reads the init file and the saved workspace of the account and writes the workspace back | fixed `bcde7a04`, closed round 2 |
+| F-7 | 2 | C-2, C-21, C-3, C-14 | MEDIUM | three rows of the piece are red on the Linux runner of CI (`.github/workflows/ci.yml:88`): two spell `/private/tmp` (a link of macOS: `daemon-call-guard.test.ts:67`, `:274`), and row C-3 starts `/bin/zsh`, which `ubuntu-latest` has not (`daemon-call-guard-live.test.ts:109`) | fixed `f7c4a7db`, to be confirmed round 3 |
+| F-8 | 2 | C-14 | LOW | the search of the scripts test does not know `-w` and `--workspace`, guarded since round 1 (`VERB`, `daemon-call-guard-scripts.test.ts:52`): a script line `"$TMAX" -w demo` would not be seen | fixed `f7c4a7db`, to be confirmed round 3 |
+| F-9 | 2 | C-7 | LOW | C-7 says the flag reaches "no child as an argument"; C-15 has the daemon the launcher starts carry it (`daemon-call-guard.ts:260`, `launcher.ts:131`); the TUI child has no row | fixed `f7c4a7db`, to be confirmed round 3 |
+| F-10 | 2 | C-2, C-19 | HIGH | on the launcher's door the guard reads `-s`/`--socket`, which the launcher does not have (`readSettings`, `daemon-call-guard.ts:123`): `tmax -s <private> -e …` with no `TMAX_SOCKET` and a private `HOME` and `TMPDIR` is admitted, `ensureDaemon` starts a daemon on the default socket, and the client's door refuses afterwards (found by the coach of round 2; `--socket` is an unknown flag of the launcher and starts nothing) | withdrawn as written (round 2, by measure); what holds is F-11 |
+| F-11 | 2 | C-19 | LOW | CORRECTION of F-10, by measure (row "C-19: on the launcher's door …", `GRADE/502/files/red-f10/`): `tmax -s <private> -e …` starts NOTHING — the launcher stops the call at `unknown flag '-s'` (`parseArgs` refuses a short flag it does not know). What holds: on the launcher's door the guard reads a name the launcher does not use — with a private `TMAX_SOCKET`, `tmax -s <default socket> --capture` is refused although the call goes to the private socket (a false refusal) | fixed `f7c4a7db`, to be confirmed round 3 |
 
 ## Before the rounds
 
@@ -109,6 +114,52 @@ One line by finding. A finding that is fixed stays here with the round that clos
   its rows before the commit: `--` itself judged a verb; the word after a flag taken as its value
   when it was another flag; a refusal that did not name the value it refused.
 - **Tokens (bytes / 4):** prompt 1865, spec 3419, verdict 1430, coach 1852.
+
+## Round 2 — 2026-12-16
+
+- **Head:** `24827134`. **Grader:** glm-5.4[1m] (codex at its limit: probe exit 1).
+- **Verdict:** the six findings of round 1 fixed; C-1 to C-15 and C-18 to C-22 MET; C-16
+  and C-17 DEFERRED. `GRADE: 8/10`. Three findings (one MEDIUM, two LOW),
+  `GRADE/502/round-2/grade.md`.
+- **Coach:** glm-5.4[1m], read against the code before any fix (its whole answer is
+  `GRADE/502/round-2/COACH.md`; "the three findings hold"):
+  - F-7: no line of its own (the third row rested on the word of the grader that the Linux
+    runner has no zsh; read: `.github/workflows/ci.yml` runs `bun run test:unit` on
+    `ubuntu-latest`).
+  - F-8, C-14, LOW, `daemon-call-guard-scripts.test.ts:52` (`VERB`), `:51` (`ENTRY`), `:29`
+    (`WAY_OF`): a line of a script that calls a door with a guarded verb and that the
+    search does not see; `VERB`, built from the two sets the guard exports, with a row that
+    compares the two. Members: `ENTRY` does not know `src/main.ts`; `WAY_OF` is a list by
+    hand that counts only its own keys — a new script that calls a door is never asked for.
+  - F-9, C-7, LOW, the row C-7 against C-15 and `cli.ts:392`: a sentence of the spec wider
+    than the code; the sentence of C-7; "no parser, no request, and no child as an argument,
+    but the daemon of C-15", and one row on the arguments of the TUI child. Member: the
+    source daemon too (`exec-target.ts:36`): the flag is put on the command line of a
+    program with no door.
+  - MORE, given as HIGH, C-19: "on the launcher's door the guard reads `-s`; `tmax -s
+    <private> -e …` is admitted and `ensureDaemon` starts a daemon on the default socket".
+    **Measured by the tab before the fix (row "C-19: on the launcher's door …",
+    `GRADE/502/files/red-f10/`): it does not hold** — the launcher stops that call at
+    `unknown flag '-s'`; nothing starts (F-10 withdrawn). What holds is F-11: the guard
+    judged a name the launcher does not use.
+- **Classes:** (1) a row that assumes the system it was written on (F-7); (2) a search
+  that keeps a copy of a list and a list nobody extends (F-8); (3) a sentence of the spec
+  wider than the code (F-9); (4) the guard judges a value other than the one the door uses
+  (F-11: the class of F-3, on the other door).
+- **Fix:** `f7c4a7db` (the code and the rows), the spec in `ce40d84e`. By class: (1) the two
+  rows ask the system what `/tmp` resolves to; the wrong call is made as a program hands its
+  settings to another (every system) and as the line in zsh (where zsh is) — run with the
+  shell pointed at nothing: 20 of 20 (`GUARD_TEST_ZSH`, a knob of the test file); (2) the
+  verbs and the entries of the search are read from the guard, the search is tried on made
+  lines, every script outside the list is asked, a line of documentation is no call, the
+  harness of the sweep has its row; (3) `tuiClientArgs` in the client and a row of the
+  table; (4) `readSettings` takes the door: the launcher judges `TMAX_SOCKET` only. The
+  Linux half of the guard (F-7, consequence) is exercised only where Linux runs: the rows
+  through `src/main.ts`, `bin/tmax` and `bin/tmaxclient` read what the system says on the
+  system they run on, and CI runs them on Linux.
+- **A slip of the tab, recorded:** F-10 was written into this record on the word of the coach
+  before it was measured, as HIGH. A claim goes in after its measure.
+- **Tokens (bytes / 4):** prompt 3847, spec 4524, verdict 1072, coach 1329.
 
 ## Evidence (written once, at the end)
 
