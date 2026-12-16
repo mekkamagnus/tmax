@@ -1,6 +1,8 @@
 # SPEC-502 — tmax refuses a daemon call without private settings (#502)
 
-Status: in grading, branch `issue-502`
+Status: landed, grade 9 (round 4, 2026-12-16, glm-5.4[1m]; the loop stopped at the first 9). The head
+that lands is the commit of this line, pushed to main as a fast-forward from `06e79fa4`. The thirteen
+points under Open stay open until the user answers; each is built on its first option.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-502-private-daemon-calls.md` beside this file. This file changes only when the
