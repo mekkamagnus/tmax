@@ -171,7 +171,8 @@ cliArgsFor review model budget = argsWith false review model budget
 argsWith :: Boolean -> Boolean -> String -> Maybe Int -> Array String
 argsWith stream review model budget =
   [ "-p" ]
-    <> (if stream then [ "--output-format", "stream-json", "--verbose" ] else [ "--output-format", "json" ])
+    -- In the stream, the partial messages are asked for too (the raw events of the API): the usage of a call may be in them.
+    <> (if stream then [ "--output-format", "stream-json", "--verbose", "--include-partial-messages" ] else [ "--output-format", "json" ])
     <> [ "--model", model
   , "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config"
   , "--tools", t.all

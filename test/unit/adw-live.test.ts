@@ -86,9 +86,10 @@ function box(): Box {
 const GLM = ["--route", "glm-auto", "--glm", FAKE_CLAUDE];
 const CODEX = ["--route", "codex-first", "--codex", FAKE_CODEX];
 /** The ONE answer at the end (print mode): with `--no-token-limit` the CLI of GLM is asked for its one object, as before.
- *  The default, when the task has an allowance of tokens, is the stream with a limit of tokens in flight: the last test of
- *  GLM here (what the real CLI reports in it: no usage while it runs), `adw-stream-recorded.test.ts` (its recorded stream)
- *  and `test/unit/adw-inflight-limit.test.ts` (the meter, against a provider that reports its usage: a hypothesis). */
+ *  The stream is OPT-IN (`--max-tokens`): by default a flow asks for the one answer, as before. With the flag the job
+ *  runs in the stream and the usage of each call is said as the call ends (the last two tests of GLM here). The streams
+ *  the real CLI wrote are replayed in `adw-stream-recorded.test.ts`; the meter and the stop in
+ *  `test/unit/adw-inflight-limit.test.ts`. */
 const PRINT = ["--no-token-limit"];
 const ids = (b: Box): string[] => [b.ws, b.run];
 const ENV = { FAKE_CLAUDE_SCENARIO: "slow", FAKE_CLAUDE_REPORTS: "glm-5.4", FAKE_CLAUDE_SLOW_MS: "600", FAKE_CODEX_QUOTA: "ok", FAKE_CODEX_SLOW_MS: "500" };
@@ -249,15 +250,15 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     noSecret(b, r, "twenty kinds");
   }, 60_000);
 
-  test("with an allowance of tokens a job of GLM runs in the STREAM by default: its start says how it is bounded and when; as its messages come with NO usage (what the real CLI reports: measured 2026-12-15), that is said at once, with what it means for the limit — in the lines, the status and the journal; its end is as before", async () => {
+  test("with --max-tokens a job of GLM runs in the stream: its start says how it is bounded and when; the usage of each call is said as the call ends (a lower bound: in the lines, the status and the journal); its end is as before", async () => {
     const b = box();
-    // The stand-in writes the messages of its stream 60 ms apart, each saying 0 in its usage, as the real CLI does; then its answer after 2.5 s.
+    // The stand-in writes what the real CLI wrote on 2026-12-16: the raw events of the API, the usage of a call in the event that ends it; then its answer after 2.5 s.
     const flow = Bun.spawn({
-      cmd: ["bun", BUNDLE, "flow", "start", "--repo", b.src, "--agents-dir", b.agents, "--recipe", "research", "--input", "the count is one short", "--calls", "3", "--time-ms", "7200000", "--tokens", "100000", "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--by", "coordinator", ...GLM],
+      cmd: ["bun", BUNDLE, "flow", "start", "--repo", b.src, "--agents-dir", b.agents, "--recipe", "research", "--input", "the count is one short", "--calls", "3", "--time-ms", "7200000", "--tokens", "100000", "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--by", "coordinator", ...GLM, "--max-tokens", "100000"],
       cwd: ROOT, stdout: "pipe", stderr: "pipe",
       env: { ...process.env, ...GIT, ADW_TEST_HOOKS: "1", ADW_TEST_IDS: ids(b).join(","), ADW_LIVE_STILL_MS: "300", FAKE_CLAUDE_SCENARIO: "slow", FAKE_CLAUDE_REPORTS: "glm-5.4", FAKE_CLAUDE_SLOW_MS: "2500" },
     });
-    // The report appears when the stage starts its provider; the messages come in the first 200 ms, the answer not before 2.5 s.
+    // The report appears when the stage starts its provider; the two calls come in the first 400 ms, the answer not before 2.5 s.
     let tries = 0;
     while (!existsSync(reportFile(b)) && tries < 400 && flow.exitCode === null) { await Bun.sleep(25); tries++; }
     await Bun.sleep(900);
@@ -266,26 +267,29 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     const flowOut = (await new Response(flow.stderr).text()) + (await new Response(flow.stdout).text());
     expect(await flow.exited).toBe(0);
 
-    // The start: what was asked of the provider — the stream, and the limit (what remains of the allowance: 100000 tokens), and when
+    // The start: what was asked of the provider — the stream, and the limit (100000 tokens, by --max-tokens: what remains of the allowance), and when
     const lines = liveLines({ ...seen, err: flowOut }, "research.1");
     expect(lines[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is pid \d+ \(glm, glm-5\.4; role review\), started \d\d:\d\d:\d\d in .*\.adw-aaaaaaaa; its deadline is \d\d:\d\d:\d\d \(20 min after the stage began it\) — a living pid says nothing of its progress; its usage is counted as the provider reports it \(a lower bound\), and the job ends at 100000 tokens when it reports that many$/);
-    // The messages came and said 0: said once, at the first look that saw one — a state of the provider, never a count
-    const silent = lines.filter((l) => /: the provider's first messages? came with no usage \(it reports none while it runs\): the limit of 100000 tokens holds nothing in flight — the job is bounded by its deadline$/.test(l));
-    expect(silent.length).toBe(1);
-    expect(lines.some((l) => l.includes("the provider reports at least"))).toBe(false); // no token is ever said to be reported while it runs
+    // The usage of a call, as the call ends: said when it is first seen (a line and a record), never as more than what came whole
+    const said = lines.filter((l) => l.includes(": the provider reports at least "));
+    expect(said.length).toBeGreaterThanOrEqual(1);
+    expect(said[0]).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider reports at least (360|650) tokens so far \(0 % of its limit of 100000\) — what came whole is counted; the turn in flight is not$/);
     const j = journal(b).filter((e) => e.request === "research.1");
     const usage = j.filter((e) => e.event === "usage");
-    expect(usage.length).toBe(1);
-    expect([usage[0]!.tokensSoFar, usage[0]!.limit]).toEqual([0, 100000]);
-    expect(usage[0]!.messages).toBeGreaterThanOrEqual(1); // the look saw one message or more: how many is a matter of timing
+    expect(usage.length).toBe(said.length);
+    expect(usage.map((e) => e.tokensSoFar).every((n) => n === 360 || n === 650)).toBe(true);
+    expect(usage.every((e) => e.limit === 100000)).toBe(true);
+    expect(usage.map((e) => e.tokensSoFar)).toEqual([...usage.map((e) => e.tokensSoFar)].sort((x, y) => x - y)); // never back
     expect(j[0]!.event).toBe("started");
-    // The status while the provider runs: the same state, in the text and in the JSON
-    expect(seen.out).toContain("  the provider reports no usage while it runs (2 message(s) so far carry 0): the limit of 100000 tokens holds nothing in flight — the job is bounded by its deadline");
-    expect(seen.out).not.toContain("it reports at least");
-    expect(asJson.live).toMatchObject({ request: "research.1", state: "running", stoppedBy: "", usage: { tokensSoFar: 0, messages: 2, unmetered: 0, limit: 100000 } });
-    // While nothing changes: the state again (the hook of a test makes the minute short), the silent usage said again
+    // A call ending is named as it comes: the raw event that ends it
+    expect(lines.some((l) => /: the provider's first event of the kind `stream_event\/message_delta` \(\d+ so far\)$/.test(l))).toBe(true);
+    expect(lines.some((l) => l.includes("ended with no usage"))).toBe(false); // this provider reports the usage of each call
+    // The status while the provider runs: the same count, as a lower bound, and what it is of its limit
+    expect(seen.out).toContain("  it reports at least 650 tokens so far (0 % of its limit of 100000) — what came whole is counted; the turn in flight is not");
+    expect(asJson.live).toMatchObject({ request: "research.1", state: "running", stoppedBy: "", usage: { tokensSoFar: 650, messages: 2, unmetered: 0, limit: 100000 } });
+    // While nothing changes: the state again (the hook of a test makes the minute short), with the usage said again
     for (const line of lines.filter((l) => l.includes(": the provider is still running, "))) {
-      expect(line).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is still running, (under 1 s|[0-9]+ s) after its start; it has written \d+ bytes so far and \d+ event\(s\); the provider reports no usage while it runs \(2 message\(s\) so far carry 0\): the limit of tokens holds nothing in flight — a living pid says nothing of its progress; its deadline is \d\d:\d\d:\d\d \(in (19|1[45]) min( \d+ s)?\)$/);
+      expect(line).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider is still running, (under 1 s|[0-9]+ s) after its start; it has written \d+ bytes so far and \d+ event\(s\); it reports at least 650 tokens so far \(0 % of its limit\) — a living pid says nothing of its progress; its deadline is \d\d:\d\d:\d\d \(in (19|1[45]) min( \d+ s)?\)$/);
     }
     // The end: as before — the exit code in the line and in the status; the record says what ended it (neither of the two)
     expect(lines.at(-1)).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider ended with exit code 0 after [0-9]+ s$/);
@@ -293,7 +297,28 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     expect(status(b).out).toContain("1. research  ok  research.1  exit 0");
     expect(flowOut).toContain("it reported 650 tokens"); // the usage of the answer at the end: the one of before, exact
     expect(flowOut).not.toContain("did NOT hold"); // 650 of a limit of 100000: the job stayed under it
-    noSecret(b, { ...seen, err: seen.err + flowOut }, "the stream by default");
+    noSecret(b, { ...seen, err: seen.err + flowOut }, "the stream by --max-tokens");
+  }, 60_000);
+
+  test("the DEFAULT asks for no limit and no stream (the decision of the user of 2026-12-15): the CLI answers once, at its end, as before; the saying of the job says that none was asked", () => {
+    const b = box();
+    // a recipe of one step; the stand-in answers after 300 ms
+    const r = cmd(
+      ["flow", "start", "--repo", b.src, "--agents-dir", b.agents, "--recipe", "research", "--input", "the count is one short", "--calls", "3", "--time-ms", "7200000", "--tokens", "100000", "--now-ms", String(MON_1359), "--quota-deadline-ms", "5000", "--by", "coordinator", ...GLM],
+      { ...ENV, FAKE_CLAUDE_SLOW_MS: "300" },
+      ids(b),
+    );
+    expect(r.code).toBe(0);
+    // before the launch
+    expect(r.out).toContain("no limit of tokens in flight: none was asked (--max-tokens not given); the provider answers once, at its end, and what it reports then is charged");
+    expect(r.out).not.toContain("bounded in flight");
+    // while it runs: one answer at its end, no event, no usage
+    expect(liveLines(r, "research.1")[0]).toMatch(/ — a living pid says nothing of its progress; the provider reports no events and no usage while it runs \(one answer at its end\)$/);
+    expect(journal(b).some((e) => e.event === "usage")).toBe(false);
+    // after: nothing was metered, and the usage is the exact one of the answer
+    expect(report(b).usage).toBe(null);
+    expect(r.out).toContain("research.1 ended with exit code 0");
+    expect(r.out).toContain("it reported 650 tokens");
   }, 60_000);
 
   test("the deadline ends a provider: said so, in the line, in the report, in the record; the exit code is the one of before", () => {

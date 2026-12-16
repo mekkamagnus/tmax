@@ -20,16 +20,21 @@
 // begins with `duration_api_ms`: a reader that looks for `"type":"result"` at the head of
 // the line finds nothing, and lost the answer of every real streamed job on 2026-12-15).
 //
-// WHAT THE REAL CLI REPORTS WAS MEASURED (2026-12-15, CLI 2.1.329 on glm-5.4, one live run of
-// 19 s: `stream-recorded-2026-12-15.jsonl` beside this file, its shapes only). In EVERY line
-// of the assistant the `usage` says 0: the stream carries no usage while the job runs; the
-// exact counts are in the `result` object at its end. The stand-in says 0 too. A provider that
-// reports the usage of each message is a HYPOTHESIS here, asked for with
-// FAKE_CLAUDE_STREAM_USAGE=1: the usage of the stream before the answer then sums to the
-// usage of the answer (`usage` below). Nothing measured says a provider does it.
+// WHAT THE REAL CLI REPORTS WAS MEASURED, twice (CLI 2.1.329 on glm-5.4; the recordings are beside
+// this file, their shapes only).
+// - 2026-12-15, 19 s (`stream-recorded-2026-12-15.jsonl`, 129 lines): in EVERY summarized line of the
+//   assistant the `usage` says 0. Asked so, the stream carries no usage while the job runs.
+// - 2026-12-16, 20 s (`stream-recorded-2026-12-16.jsonl`, 1323 lines), asked WITH
+//   `--include-partial-messages`: the raw events of the API come too (`stream_event` lines), and
+//   the usage of a call is in ITS `message_delta`, the event that ends the call: three calls,
+//   24502 + 25211 + 26058 = 75771 tokens, the total of the final `result`. The `message_start` and
+//   the summarized lines of the same message say 0.
+// The stand-in does the same: its summarized lines say 0; with `--include-partial-messages` it
+// writes the raw events of each call, the usage in the `message_delta`.
 // FAKE_CLAUDE_STREAM_STEP_MS: the wait between two lines (60 ms). FAKE_CLAUDE_STREAM_UNMETERED=1
 // adds one line of the assistant whose usage cannot be read.
-// The scenario `stream-recorded` answers with that recorded stream, line for line.
+// The scenario `stream-recorded` answers with a recorded stream, line for line: the one
+// FAKE_CLAUDE_STREAM_RECORDED names (an absolute path), else that of 2026-12-16.
 // The scenario `stream-flood` never answers: it goes on reporting messages of FAKE_CLAUDE_STREAM_TOKENS
 // tokens (100000) each, FAKE_CLAUDE_STREAM_STEP_MS apart, until it is told to end: the job
 // of a limit that must stop.
@@ -75,9 +80,32 @@ const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_i
 // ── the stream ──────────────────────────────────────────────────────────────────────────
 const stream = process.argv.includes("stream-json");
 const step = Number(process.env.FAKE_CLAUDE_STREAM_STEP_MS ?? 60);
-/** Whether the stand-in is one that reports the usage of each message: a hypothesis (see the head of this file). */
-const perMessage = process.env.FAKE_CLAUDE_STREAM_USAGE === "1";
+/** Whether the raw events of the API are asked for, as the stage asks the real CLI. */
+const partial = process.argv.includes("--include-partial-messages");
 const pause = () => Bun.sleep(step);
+type Usage = { input: number; creation: number; cacheRead: number; output: number };
+/** What a summarized line of the assistant says of the usage of its message (measured: 0). */
+const nil: Record<string, number> = { input_tokens: 0, output_tokens: 0 };
+const sumOf = (u: Usage): number => u.input + u.creation + u.cacheRead + u.output;
+/** A summarized line of the assistant: its `usage` says 0, as the real CLI writes it. */
+const summarized = (id: string, text: string) => message(id, nil, text);
+/** One raw event of the API, as the real CLI passes it with `--include-partial-messages`. */
+const raw = (type: string, event: Record<string, unknown>, id: string) =>
+  JSON.stringify({ type: "stream_event", event: { type, ...event }, session_id: "fake-session-1", parent_tool_use_id: null, uuid: `uuid-${id}-${Math.random()}`, api_message_id: id });
+/** The end of one call: its `message_delta` carries the usage of the call; then its `message_stop`. */
+async function endOfCall(id: string, u: Usage): Promise<void> {
+  if (!partial) return;
+  console.log(raw("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { input_tokens: u.input, output_tokens: u.output, cache_read_input_tokens: u.cacheRead, cache_creation_input_tokens: u.creation } }, id));
+  await pause();
+  console.log(raw("message_stop", {}, id));
+  await pause();
+}
+/** The beginning of one call, when the raw events are asked for: its `message_start` says 0. */
+async function startOfCall(id: string): Promise<void> {
+  if (!partial) return;
+  console.log(raw("message_start", { message: { id, type: "message", role: "assistant", model: reported, content: [], stop_reason: null, usage: { input_tokens: 0, output_tokens: 0 } } }, id));
+  await pause();
+}
 const message = (id: string, u: Record<string, number>, text: string) =>
   JSON.stringify({
     type: "assistant",
@@ -91,13 +119,13 @@ async function preamble(): Promise<void> {
   preambleDone = true;
   console.log(JSON.stringify({ type: "system", subtype: "init", session_id: "fake-session-1", model: reported, cwd: process.cwd(), permissionMode: "bypassPermissions" }));
   await pause();
-  // one message in two content blocks: two lines, one id, one usage
-  const first: Record<string, number> = perMessage
-    ? { input_tokens: 10, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 100 }
-    : { input_tokens: 0, output_tokens: 0 };
-  console.log(message("msg_fake_1", first, "SECRET-STREAM-MARKER-7d3b: the text of an answer is not for a report"));
-  console.log(message("msg_fake_1", first, "SECRET-STREAM-MARKER-7d3b: the second block of the same message"));
-  await pause();
+  // the first call: one message in two content blocks (two summarized lines, ONE id, both saying 0),
+  // then the raw event that ends the call with its usage: 360 tokens
+  const first: Usage = { input: 10, creation: 50, cacheRead: 200, output: 100 };
+  await startOfCall("msg_fake_1");
+  console.log(summarized("msg_fake_1", "SECRET-STREAM-MARKER-7d3b: the text of an answer is not for a report"));
+  console.log(summarized("msg_fake_1", "SECRET-STREAM-MARKER-7d3b: the second block of the same message"));
+  await endOfCall("msg_fake_1", first);
   console.log(JSON.stringify({ type: "user", message: { role: "user", content: [{ tool_use_id: "toolu_1", type: "tool_result", content: "SECRET-STREAM-MARKER-7d3b: the text a tool returned is not for a report" }] }, parent_tool_use_id: null, session_id: "fake-session-1", uuid: "uuid-user-1" }));
   if (process.env.FAKE_CLAUDE_STREAM_UNMETERED === "1") {
     await pause();
@@ -105,9 +133,11 @@ async function preamble(): Promise<void> {
     console.log(JSON.stringify({ type: "assistant", message: { id: "msg_fake_unmetered", type: "message", role: "assistant", model: reported, content: [], usage: "SECRET-STREAM-MARKER-7d3b" }, session_id: "fake-session-1", uuid: "uuid-unmetered" }));
   }
   await pause();
-  const second: Record<string, number> = perMessage ? { input_tokens: 90, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 200 } : first;
-  console.log(message("msg_fake_2", second, "SECRET-STREAM-MARKER-7d3b: the last message before the answer"));
-  await pause();
+  // the second call: 290 tokens
+  const second: Usage = { input: 90, creation: 0, cacheRead: 0, output: 200 };
+  await startOfCall("msg_fake_2");
+  console.log(summarized("msg_fake_2", "SECRET-STREAM-MARKER-7d3b: the last message before the answer"));
+  await endOfCall("msg_fake_2", second);
 }
 /** The answer of a scenario: in a stream, what comes after the lines before it — its `type` at the end of the object. */
 async function say(line: string): Promise<void> {
@@ -125,7 +155,13 @@ async function flood(): Promise<never> {
   console.log(JSON.stringify({ type: "system", subtype: "init", session_id: "fake-session-1", model: reported }));
   for (let n = 1; ; n++) {
     await Bun.sleep(gap);
-    console.log(message(`msg_flood_${n}`, { input_tokens: each, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 }, "SECRET-STREAM-MARKER-7d3b: a message of a job that must be stopped"));
+    const id = `msg_flood_${n}`;
+    console.log(summarized(id, "SECRET-STREAM-MARKER-7d3b: a message of a job that must be stopped"));
+    if (partial) {
+      // the raw event that ends the call: FAKE_CLAUDE_STREAM_TOKENS tokens in it
+      console.log(raw("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { input_tokens: each, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }, id));
+      console.log(raw("message_stop", {}, id));
+    }
   }
 }
 
@@ -134,9 +170,10 @@ async function flood(): Promise<never> {
 if (stream && scenario !== "stream-flood" && scenario !== "stream-recorded") await preamble();
 switch (scenario) {
   case "stream-recorded": {
-    // The stream the real CLI wrote on 2026-12-15 (its shapes; 129 lines): line for line, 5 ms apart.
+    // A stream the real CLI wrote (its shapes): line for line, 5 ms apart.
     const gap = Number(process.env.FAKE_CLAUDE_STREAM_STEP_MS ?? 5);
-    const recorded = readFileSync(new URL("./stream-recorded-2026-12-15.jsonl", import.meta.url), "utf8").split("\n").filter((l) => l !== "");
+    const file = process.env.FAKE_CLAUDE_STREAM_RECORDED ?? new URL("./stream-recorded-2026-12-16.jsonl", import.meta.url).pathname;
+    const recorded = readFileSync(file, "utf8").split("\n").filter((l) => l !== "");
     for (const line of recorded) {
       await Bun.sleep(gap);
       console.log(line);

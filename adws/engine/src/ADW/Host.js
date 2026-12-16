@@ -115,18 +115,22 @@ export const getEnv = (name) => () => {
 // writes with is left where it is.
 //
 // LIMITTOKENS (0: none) meters the provider while it runs and ends it at its limit. The
-// CLI of the provider in the format `stream-json` writes one JSON object a line; an
-// object of type `assistant` carries, in its message, the usage of one call of the
-// model. Of such a line the host keeps THREE NUMBERS AND AN ID, nothing else: the id of
-// the message (a message that comes in several lines is counted once), and the counts
-// of its `usage` object — found as the LAST `"usage":{` of the line and read as a small
-// object of its own, so a line of any length is metered without being kept. A line of
-// the assistant type whose usage cannot be read is counted as unmetered: the tokens
-// said are then a lower bound. The tokens said are the sum over the messages counted of
-// input, cache creation, cache read and output tokens. When they reach LIMITTOKENS the
-// command is told to end (SIGTERM, SIGKILL five seconds later) and the exit code is
-// 125. What the provider reports of its usage WHILE it runs is its own saying: the
-// answer at its end stays the authority on the usage of the whole job.
+// CLI of the provider in the format `stream-json --include-partial-messages` writes one
+// JSON object a line. The usage of a call of the model comes when the call ENDS, in the
+// raw event of the API named `message_delta` (measured 2026-12-16: three calls, three
+// such lines, their sum the total of the final `result`; the object `message_start` and
+// the summarized line `assistant` of the same message both say 0). Of such a line the
+// host keeps THREE NUMBERS AND AN ID, nothing else: the id of the message (`api_message_id`
+// on a raw event, `message.id` on a summarized line: one id a message, counted once,
+// the most its lines ever said), and the counts of its `usage` object — found as the
+// LAST `"usage":{` of the line and read as a small object of its own, so a line of any
+// length is metered without being kept. A line of the assistant type whose usage cannot
+// be read is counted as unmetered: the tokens said are then a lower bound. The tokens
+// said are the sum over the messages counted of input, cache creation, cache read and
+// output tokens. When they reach LIMITTOKENS the command is told to end (SIGTERM,
+// SIGKILL five seconds later) and the exit code is 125. What the provider reports of its
+// usage WHILE it runs is its own saying: the answer at its end stays the authority on
+// the usage of the whole job.
 export const runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => (events) => (limitTokens) => (everyMs) => (observe) => (done) => () => {
   fs.mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
   const out = fs.openSync(outPath, "wx", 0o600);
@@ -167,8 +171,9 @@ export const runObserved = (outPath) => (errPath) => (input) => (command) => (ar
   let outputTokens = 0; // the output tokens among them
   let cacheRead = 0; // the cached tokens among them (read from the cache; created ones are input)
   let messages = 0; // the messages counted
-  let unmetered = 0; // the lines of the assistant type whose usage could not be read
-  const ids = new Set(); // the ids of the messages counted
+  let unmetered = 0; // the lines without the id of a message whose usage could not be read
+  const counted = new Map(); // the messages counted: their id and the most their lines said of their usage
+  const unreadable = new Set(); // the ids of the messages whose usage no line let read
 
   // The usage object of one line of the stream: the last `"usage":{` of the line, read as
   // an object of its own (at most 2 kB), when it holds the counts; null otherwise.
@@ -200,20 +205,39 @@ export const runObserved = (outPath) => (errPath) => (input) => (command) => (ar
     return null;
   };
 
-  // One line of the stream metered: its id, when it has one, says whether it was counted.
-  const meter = (line) => {
-    const id = /"id":"([^"]{1,200})"/.exec(line.slice(0, 4096))?.[1];
-    if (id && ids.has(id)) return;
-    if (id) ids.add(id);
+  // One line of the stream metered. ID is the id of its message (`api_message_id` on the raw
+  // event `message_delta`, `message.id` on a summarized line of the assistant): a message is
+  // counted ONCE, and what is kept of it is the MOST its lines said (the usage of a call comes
+  // in its `message_delta`; the lines of the same message that say 0 take nothing from it).
+  const meter = (id, line) => {
     const u = usageOf(line);
-    if (!u) {
-      unmetered++;
+    if (!id) {
+      if (!u) unmetered++;
       return;
     }
-    messages++;
-    tokens += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
-    outputTokens += u.output_tokens || 0;
-    cacheRead += u.cache_read_input_tokens || 0;
+    const before = counted.get(id);
+    if (!u) {
+      if (!before) unreadable.add(id);
+      return;
+    }
+    const said = {
+      tokens: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0),
+      output: u.output_tokens || 0,
+      cacheRead: u.cache_read_input_tokens || 0,
+    };
+    if (before && said.tokens <= before.tokens) return;
+    if (before) {
+      tokens -= before.tokens;
+      outputTokens -= before.output;
+      cacheRead -= before.cacheRead;
+    } else {
+      messages++;
+      unreadable.delete(id);
+    }
+    counted.set(id, said);
+    tokens += said.tokens;
+    outputTokens += said.output;
+    cacheRead += said.cacheRead;
   };
 
   // Reads what the standard output gained and meters it. Called at each tick, and — when a
@@ -243,7 +267,10 @@ export const runObserved = (outPath) => (errPath) => (input) => (command) => (ar
         for (const piece of pieces) {
           if (lines.length < 200) lines.push(piece.slice(0, 2048));
           if (events && held.length < 2000) held.push(piece.slice(0, 2048));
-          if (limitTokens > 0 && piece.startsWith('{"type":"assistant"')) meter(piece);
+          if (limitTokens > 0) {
+            if (piece.startsWith('{"type":"assistant"')) meter(/"id":"([^"]{1,200})"/.exec(piece.slice(0, 4096))?.[1], piece);
+            else if (piece.startsWith('{"type":"stream_event","event":{"type":"message_delta"')) meter(/"api_message_id":"([^"]{1,200})"/.exec(piece)?.[1], piece);
+          }
         }
       }
     } catch (e) {
@@ -277,7 +304,7 @@ export const runObserved = (outPath) => (errPath) => (input) => (command) => (ar
       // a file that cannot be looked at now is looked at at the next tick
     }
     const running = notStarted === null && ended === null;
-    observe({ at: Date.now(), pid, running, exitCode: running ? -1 : (ended ?? notStarted ?? 129), signal, byDeadline, stoppedBy, tokens, outputTokens, cacheRead, messages, unmetered, outBytes, errBytes, lines })();
+    observe({ at: Date.now(), pid, running, exitCode: running ? -1 : (ended ?? notStarted ?? 129), signal, byDeadline, stoppedBy, tokens, outputTokens, cacheRead, messages, unmetered: unmetered + unreadable.size, outBytes, errBytes, lines })();
     stopAtLimit();
   };
 
