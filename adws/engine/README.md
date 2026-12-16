@@ -697,7 +697,7 @@ bun $B flow start --graded --recipe patch --input "…" --criterion "C1: …" --
                   --baseline <a private folder>/baseline.txt --calls 30 --time-ms 14400000 --by coordinator
 ```
 
-**What happens when a check fails.** The check of the round and the final checks are read the same way. The names of the failing tests are taken from what the command printed (every line that carries `(fail)` gives the name that follows it; a time in brackets and a colon at its end are dropped) and compared with the names of the baseline.
+**What happens when a check fails.** The check of the round and the final checks are read the same way. The names of the failing tests are taken from what the command printed (every line that carries `(fail)` gives the name that follows it; a time in brackets and a colon at its end are dropped) and compared with the names of the baseline. In the file of the baseline a comment is a line that begins with `#` and a **space**, or is `#` alone; a name may begin with the number of its issue (`#201 shell-mode …`), as the rows of this repository's suite do — fifteen of the twenty-three names of `main` on 2026-12-17. (Until that day a line that began with `#` was read as a comment: the rehearsal of the pilot said "8 failing name(s)" of 23 and blocked the run with failures `main` has.)
 
 | The failures of the check | What the loop does |
 |---|---|
@@ -711,7 +711,7 @@ bun $B flow start --graded --recipe patch --input "…" --criterion "C1: …" --
 
 **What it is not.** A count is never compared, and a failure is never *inferred* from a number: a name is in the baseline, or it blocks. The baseline is the operator's file: a name put there by hand allows that failure in every run that is given the file. Whether the baseline is read from the same command on the same machine is not checked here.
 
-PureScript: `Test.ADW.Baseline` (the names, the comparison). Tests: `test/unit/adw-flow.test.ts`, "a failure that main also has is allowed BY NAME" (5): verified by name with the record of the receipt; a new failure blocked and named to the correction; a baseline that cannot be read; a start refused; a run without a baseline as before.
+PureScript: `Test.ADW.Baseline` (the names, the comparison). Tests: `test/unit/adw-flow.test.ts`, "a failure that main also has is allowed BY NAME" (6): verified by name with the record of the receipt; a new failure blocked and named to the correction; a baseline that cannot be read; a start refused; a run without a baseline as before; a name that begins with the number of its issue is allowed.
 
 ## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in
 

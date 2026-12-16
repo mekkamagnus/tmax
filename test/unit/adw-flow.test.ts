@@ -1136,4 +1136,31 @@ describe("adw flow, graded: a failure that main also has is allowed BY NAME (202
     expect(r.all).not.toContain("baseline of main"); // nothing is said of a baseline nobody gave
     expect([journal(b)[1]!.exitCode, text(join(runDir(b), "baseline.txt"))]).toEqual([1, "# no baseline of main was given: a failed check fails\n"]); // and its record says so
   });
+
+  test("a name that begins with the number of its issue is a name: the suite of this repository names its rows `#201 …`, and a baseline that holds them allows them", 120_000, () => {
+    // The rehearsal of the pilot (2026-12-17): 15 of the 23 names of main begin with `#201`, `#210`, `#276`… The
+    // reader took each for a comment, said "8 failing name(s)" and BLOCKED the run with failures main has.
+    const s = source();
+    const file = join(s.folder, "check.ts");
+    writeFileSync(
+      file,
+      [
+        'console.log("(fail) #201 shell-mode end-to-end > editor resize resizes the active PTY [3ms]");',
+        'console.log("(fail) #210 confirmation/mediate > stale token: one-time use enforced [2ms]");',
+        'console.log("(fail) CHORE-44 Step 0 > the inventory equals the frozen baseline [2ms]");',
+        'console.log(" 3 fail");',
+        "process.exit(1);",
+        "",
+      ].join("\n"),
+    );
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, ["# the baseline of main", "#201 shell-mode end-to-end > editor resize resizes the active PTY", "#210 confirmation/mediate > stale token: one-time use enforced", "CHORE-44 Step 0 > the inventory equals the frozen baseline", ""].join("\n"));
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOn(`bun ${file}`, ["--baseline", baseline]));
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    expect(r.all).toContain("the baseline of main: 3 failing name(s) are allowed by name (--baseline)"); // the comment is not one
+    expect(r.all).not.toContain("BLOCKED");
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final"]);
+    expect(JSON.parse(text(join(runDir(b), "baseline-verify.1.json")))).toMatchObject({ exitCode: 1, baseline: 3, new: [], allowedByName: true });
+  });
 });

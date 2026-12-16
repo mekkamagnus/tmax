@@ -45,12 +45,17 @@ failuresOf text = nub (sort (map normalize (catMaybes (map after (split (Pattern
     Just at -> Just (Str.drop (at + 6) line)
     Nothing -> Nothing
 
--- The names of a file of the baseline: one by line; an empty line and a line that begins with `#`
--- are not names.
+-- The names of a file of the baseline: one by line. An empty line is not a name; a comment is not: a
+-- line that begins with `#` and a SPACE, or is `#` alone. Nothing else beginning with `#` is a comment —
+-- the suite of a repository names its rows by the number of their issue (`#201 shell-mode …`), and on
+-- 2026-12-17 fifteen of the twenty-three names of main of tmax did: read as comments, they blocked the
+-- first rehearsal of the pilot with failures that main has.
 namesOf :: String -> Array String
 namesOf text = nub (sort (map normalize (filter isName (split (Pattern "\n") text))))
   where
-  isName line = trim line /= "" && not (Str.startsWith (Pattern "#") (trim line))
+  isName line = trim line /= "" && not (isComment (trim line))
+
+  isComment s = s == "#" || Str.startsWith (Pattern "# ") s
 
 -- The failures that are NOT in the baseline: the ones that block.
 fresh :: Array String -> Array String -> Array String

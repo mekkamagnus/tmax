@@ -27,10 +27,16 @@ cases =
             (failuresOf "before\n(fail) test/unit/b.test.ts > two [3ms]\nok line\n(fail) ./test/unit/a.test.ts > one:\n(fail) test/unit/a.test.ts > one [4ms]\n")
           expectEq "none" [] (failuresOf "all passed\n0 fail\n")
           expectEq "nothing printed" [] (failuresOf "")
-    , it "the names of a file of the baseline: one by line; an empty line and a comment are not names"
+    , it "the names of a file of the baseline: one by line; an empty line and a comment are not names; a name may begin with the number of its issue"
         do
           expectEq "two" [ "test/unit/a.test.ts > one", "test/unit/b.test.ts > two" ] (namesOf "# the baseline of main\n\ntest/unit/a.test.ts > one\n  test/unit/b.test.ts > two  \n")
           expectEq "empty" [] (namesOf "")
+          -- the suite of the repository names its rows `#201 …` (15 of the 23 names of main on 2026-12-17): a line
+          -- that begins with `#` and a SPACE is a comment, a lone `#` is one; nothing else is.
+          expectEq
+            "the numbers of issues are names"
+            [ "#201 shell-mode end-to-end > editor resize", "#210 confirmation/mediate > stale token" ]
+            (namesOf "# the baseline of main\n#201 shell-mode end-to-end > editor resize\n#\n#210 confirmation/mediate > stale token\n")
     , it "a failure is new when the baseline has not its name; one the baseline has is not"
         do
           expectEq "one new" [ "test/unit/c.test.ts > three" ] (fresh [ "test/unit/a.test.ts > one", "test/unit/c.test.ts > three" ] [ "test/unit/a.test.ts > one" ])

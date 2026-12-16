@@ -7187,14 +7187,14 @@ var normalize = function(s0) {
   }();
   var s3 = trim(s2);
   var s4 = function() {
-    var $14 = endsWith(":")(s3);
-    if ($14) {
+    var $15 = endsWith(":")(s3);
+    if ($15) {
       return take3(length3(s3) - 1 | 0)(s3);
     }
     return s3;
   }();
-  var $15 = startsWith("./")(s4);
-  if ($15) {
+  var $16 = startsWith("./")(s4);
+  if ($16) {
     return drop3(2)(s4);
   }
   return s4;
@@ -7202,8 +7202,11 @@ var normalize = function(s0) {
 var noneGiven = `# no baseline of main was given: a failed check fails
 `;
 var namesOf = function(text) {
+  var isComment = function(s) {
+    return s === "#" || startsWith("# ")(s);
+  };
   var isName = function(line) {
-    return trim(line) !== "" && !startsWith("#")(trim(line));
+    return trim(line) !== "" && !isComment(trim(line));
   };
   return nub5(sort2(map16(normalize)(filter(isName)(split(`
 `)(text)))));
