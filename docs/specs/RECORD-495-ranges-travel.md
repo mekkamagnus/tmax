@@ -143,11 +143,84 @@ source. The folder is `GRADE/495/` (not committed).
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines.
+The criteria marked `(record)` in the spec are judged from these lines. The chain of the end (`GRADE/495/end.sh`)
+ran twice whole: `end1` on `6ccad9c3` and `end4` on `cbb8056d`, the same tree rebased on `main` `9a2ec15e` (the
+difference between the two heads is one commit of `main`, ADR-0335). The numbers are those of `end4`, with `end1`
+beside them. Every run went through `GRADE/495/private-run.sh` (a private socket, a temp folder and a HOME), and each
+heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`). The lists by name:
+`failures-end4.txt`, `failures-end1.txt` (`failures.ts`); the known set: `known-set-end.txt` (`tools/known-set.ts`).
 
-- **Full unit suite:** Log: `GRADE/495/…`.
-- **Sweep:** Log: `GRADE/495/…`.
-- **Mutations:** Log: `GRADE/495/…`.
-- **Typechecks:**
-- **C-14, the real client:**
-- **Landing:** main `<sha>`, grade N at round <k>. The comment on the issue: <link>.
+- **Typechecks (C-13):** on `cbb8056d` the three exit 0 and hold no line `error TS`: `typecheck:src`,
+  `typecheck:test` and `typecheck` (four projects) (`typecheck-typecheck-src-end4.log`,
+  `typecheck-typecheck-test-end4.log`, `typecheck-typecheck-end4.log`). The same three on `6ccad9c3`: exit 0, 0
+  error (the logs `…-end1.log`).
+- **Mutations (C-13):** on `cbb8056d` 24 of 24 killed, m01 to m24 (`mutations-end4.log`; the nine files as they
+  were after the run; the 24 logs in `mutations-end4/`). On `6ccad9c3` 23 of 24 (`mutations-end1.log`): m18 was
+  NOT APPLIED, its old text being the text before the fix of round 1; it was written again for the next run
+  (`mutations-r2.log`: killed).
+- **The rows of the piece, 20 files one at a time:** on `cbb8056d` 19 pass (`rows-end4.log`);
+  `chore44-baseline-inventory.test.ts` fails its two rows of the known set (5 pass, 2 fail). The same on `6ccad9c3`
+  (`rows-end1.log`).
+- **Full unit suite (C-13):** on `cbb8056d` 8352 pass, 1 todo, 31 fail; 8384 tests in 446 files; 2127 s; the gate
+  open at a load of 9.21 (`full-unit-end4.log`). On `6ccad9c3` 8355 pass, 1 todo, 28 fail; 8384 tests in 446 files;
+  2115 s; load 8.33 (`full-unit-end1.log`).
+  - **The known set: twenty rows by name, in both runs** (`known-set-end.txt`). #210 confirmation/mediate (8 rows),
+    CHORE-44 Step 0 (2), Change 11 (2), Change 12 (1), the loading of the bindings of the normal mode (1), BUG-77
+    (1), the help of a primitive of TypeScript (1), the proof M10 of #426 (1), #428 the real client in a
+    pseudo-terminal (2 rows), the 150 s guard of BUG-16 (1). Eighteen are named in the full run of `main`'s own
+    source `ec0f9ec9` that the tab of #490 kept (`tmax.wt-repl-color/GRADE/490/failures-main-ec0f9ec9.txt`: its
+    nineteen lines that are not a row of #490, less the order of the keys of a client, which fails in no run here).
+    Two are in no full run of `main` that can be read: the deftest row of #428 and the guard of BUG-16 (RECORD-490,
+    the Evidence, items 2 and 3).
+  - **The rows OUTSIDE the set: no row of the piece.** In `end1`, 8 rows in 7 files: `debugger-sites` (check 23),
+    `vim-dispatch` (one row, timed out), `key-names-448` (A5 M6, timed out), `definition-source-426-real` (the row
+    of a function of TypeScript), `languages` (F2-3, the terminal client, timed out), `buffer-default-directory`
+    (the daily note of #374), `reconnect-tui` (two rows). In `end4`, 11 rows in 8 files: `debugger-sites`
+    (check 21), `key-names-448` (A5 M6, timed out), the same row of #426, `languages` (F2-3, the capture),
+    `tlisp-reference-469` (piece 2, the line of an entry, timed out), `server-memory-pressure` (timed out),
+    `server-observability` (four rows), `reconnect-tui` (the banner over a minibuffer).
+  - **Each of the ten files, run alone.** Behind a gate that was open (the load is that of the gate):
+    `definition-source-426-real` 2 pass (6.11), `languages` 37 pass (5.73), `tlisp-reference-469` 16 pass (9.37),
+    `reconnect-tui` 19 pass (5.26) — the quiet run `alone-quiet.sh end5`, on `cbb8056d` (the logs
+    `alone-end5-<file>.log`, `alone-end5.launcher`; 302 looks at the gate from 10:25, 285 closed by the load, which
+    went up to 267.52, and 13 by a heavy run of another tab: `gate-alone-end5.log`). With no gate:
+    `debugger-sites` 14 pass, `vim-dispatch` 24 pass, `key-names-448` 14 pass, `reconnect-tui` 19 pass, `languages`
+    37 pass (`alone-end1-outside.log`, on `6ccad9c3`); `definition-source-426-real` 2 pass and the file of the
+    guard of BUG-16 2 pass (`alone-end3-rest.log`); `debugger-sites` 14 pass, `key-names-448` 14 pass,
+    `server-memory-pressure` 3 pass, `server-observability` 5 pass (`alone-end4-outside.log`, on `cbb8056d`, from
+    09:53: in it four files failed or did not end, so they were run again behind the gate, and those four results
+    are not a reading; the load of that run is in no log). The row of the daily note
+    of #374 (`buffer-default-directory`): 47 pass 1 fail at 07:57, 48 pass at 08:00:22
+    (`alone-end2-after8-buffer-default-directory.log`); it fails at the same hour with the ten source files of
+    `main` `3641eae9` in place of those of the piece, 47 pass 1 fail, the tree restored byte for byte
+    (`alone-main-end2.log`): a row of the hour, on `main` too.
+  - **C-13 is NOT MET by the letter.** The criterion asks for "the failures of `main` by name and no other". The
+    twenty are. The 8, then the 11 others are in no full run of `main` this tab can read, so they are not shown to
+    be failures of `main`. What is measured: every file passes alone, four of them behind an open gate. The
+    decision of the user (2026-12-16 at 13:15, brought by the lead): "Land with a note".
+- **Sweep (C-13):** on `cbb8056d` 62 passed, 2 failed in 2381 s: `eval-27-eval-last-sexp-buffer`,
+  `eval-47-tabs-viewport-misc`, the two of `main` (RECORD-490, the Evidence); the gate open at a load of 9.38
+  (`sweep-end4.log`). On `6ccad9c3` the same two, 62 passed, 2 failed in 506 s; load 9.71 (`sweep-end1.log`). No
+  other.
+- **C-14, the real client:** the script of step a on `cbb8056d`, behind the gate (load 9.01): after the workspace
+  is saved and brought back by a new daemon (A) and in one daemon (B), and the REPL is reached by a switch to its
+  name only (A2, B2), 100 cells of the 551 of its nine rows are drawn with a colour by `tmax --capture`, and 99 of
+  the 132 on the screen of the client (`proof-end4.log`, `GRADE/495/proof-end/`). Step a had measured 0 of the 990
+  of the capture and 0 of the 132 there. The same numbers on `6ccad9c3` (`proof-end1.log`).
+- **Not evidence, kept by name:** `alone-main-end1.log` and `alone-main-buffer-default-directory.log` (a run
+  where six files of `main` were put under the callers of the ninth: 0 pass, 48 fail, no reading);
+  `mutations-end2-gate-closed.log` (a run chained after a gate that was closed: 10.13); the four results named
+  above in `alone-end4-outside.log`.
+- **After the rebase on `main` `82a6f857`** (head `4e03c417`, the seventeen commits on `main`; no conflict; the six
+  commits of `main` touch scripts, the commit check, CI, docs and one test file, none in common with the piece: the
+  difference between `cbb8056d` and `4e03c417` is that between `9a2ec15e` and `82a6f857`, twelve files): the three
+  typechecks exit 0 and hold no line `error TS` (`typecheck-land.log`); the rows of the piece, 20 files: 19 pass,
+  `chore44-baseline-inventory.test.ts` its two rows of the known set (`rows-land.log`); four files alone behind a
+  gate that was open: `debugger-sites` 14 pass (load 5.65), `key-names-448` 14 pass (6.00), `server-memory-pressure`
+  3 pass (5.02), `server-observability` 5 pass (5.02) (`alone-land-<file>.log`, `gate-alone-land.log`,
+  `land-checks.launcher`); the commit check of `main` `82a6f857` exits 0 (`commit-check-1.log`). The full unit
+  suite and the sweep were NOT run again on this head: by the word of the lead of 13:22, after the decision of the
+  user. Not evidence, kept by name: `land-failed/` (a first run of `land-checks.sh` that failed on its own script,
+  before any file ran).
+- **The reads of the evidence:** (written after the read by a separate session).
+- **Landing:** (written after the read).
