@@ -207,24 +207,24 @@ The loop stopped at the 9 of round 4. Its two LOW findings were read against the
 fixed after the 9; no round graded them and no coach ran (the lead decides whether a read of them is
 wanted before the landing).
 
-- **F-18, a relative name.** Red first, on the head of round 4: a relative Â`HOMEÂ` was admitted
+- **F-18, a relative name.** Red first, on the head of round 4: a relative `HOME` was admitted
   (`GRADE/502/files/red-f18/`). The fix (`9bf81dde`, the spec in `e6b967a0`): a relative
-  Â`TMAX_SOCKETÂ`, Â`HOMEÂ`, Â`TMPDIRÂ`, Â`TMAX_WORKSPACE_DIRÂ`, Â`TMAX_LOG_PATHÂ` or Â`--init-fileÂ` is refused â€”
+  `TMAX_SOCKET`, `HOME`, `TMPDIR`, `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` or `--init-file` is refused â€”
   first, wherever the caller stands. Through the real entry the worktree is under the home of the
-  account, and a relative Â`wsÂ` was refused as "inside the home" by the rule that came first: refused
+  account, and a relative `ws` was refused as "inside the home" by the rule that came first: refused
   either way, but by a rule that depended on where the caller stands; the rule of the relative name
   stands before it now (one row of the table and one of the live file, with the home of the account
   set to the parent of the working folder). Measured on the way: the bun RUNTIME puts its cache
-  under whatever Â`HOMEÂ` it is given, a relative one too; the two children of the row that carry a
-  relative Â`HOMEÂ` or Â`TMPDIRÂ` run in the private folder of the test, so that what the row compares
+  under whatever `HOME` it is given, a relative one too; the two children of the row that carry a
+  relative `HOME` or `TMPDIR` run in the private folder of the test, so that what the row compares
   under the root of the repository is only what tmax could write.
-- **F-19, the two spellings of Â`-wÂ`.** Rows in Â`9bf81ddeÂ`: Â`--workspace NAMEÂ` and Â`-w new:NAMEÂ`, bare
-  through Â`bin/tmaxÂ` (refused), and with the flag through Â`bin/tmaxÂ` on the stand-in socket with a
-  private Â`HOMEÂ` (admitted: the workspace is made in the daemon of the stand-in).
+- **F-19, the two spellings of `-w`.** Rows in `9bf81dde`: `--workspace NAME` and `-w new:NAME`, bare
+  through `bin/tmax` (refused), and with the flag through `bin/tmax` on the stand-in socket with a
+  private `HOME` (admitted: the workspace is made in the daemon of the stand-in).
 - **One row more before the mutation run (`23dde079`).** Walking the mutations planned, one had no
   row to kill it: had the launcher stopped handing the flag to the client's door on the diagnostic
-  pass-through, Â`tmax --not-private --captureÂ` would have been refused there. The row sends that call
-  through Â`bin/tmaxÂ`.
+  pass-through, `tmax --not-private --capture` would have been refused there. The row sends that call
+  through `bin/tmax`.
 - **Tokens of round 4 (bytes / 4):** prompt 5437, spec 5263, verdict 1522.
 
 ## Evidence (written once, at the end)
