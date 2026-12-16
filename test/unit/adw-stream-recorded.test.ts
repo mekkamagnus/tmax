@@ -4,9 +4,9 @@
 //   bun adws/engine/bundle/adw-gate.js task job …                      (through the task controls)
 //   bun adws/engine/bundle/adw-gate.js flow start … --tokens 50000     (a flow)
 //
-// TWO live runs of the limit of tokens in flight were made (CLI 2.1.329 on glm-5.4; a read-only review of a
-// repository of eleven small files; 19 and 20 s), and each stream is kept as a fixture of SHAPES and replayed line for
-// line. No model is called here.
+// THREE live runs of the limit of tokens in flight were made (CLI 2.1.329 on glm-5.4; a read-only review of a
+// repository of eleven small files; 19, 20 and 15 s), and each stream is kept as a fixture of SHAPES; the first
+// two are replayed line for line through the stage. No model is called here.
 //
 // THE FIRST, 2026-12-15 03:44 CST (`stream-recorded-2026-12-15.jsonl`, 129 lines; asked for `stream-json` alone):
 //   1. The stream says 0 in the usage of EVERY summarized message of the assistant (15 lines, 5 messages). Asked so,
@@ -22,9 +22,19 @@
 //      say 0. So a limit IS held on what the provider itself reports, call by call; the call in flight is not in it.
 //      The run itself had a limit of 50000 and crossed it on its last call: it ended well, with its answer (a crossing
 //      on the last call is a race of milliseconds between the meter and the end of the CLI: not replayed here).
+//
+// THE THIRD, 2026-12-17 01:45 CST (`stream-recorded-2026-12-17.jsonl`, 1041 lines; the same review, a limit of
+//   30000): the job WAS stopped by the limit on the real CLI. The first call reported 24640 tokens, the second
+//   25440 (50080 together): the limit was passed there, and the job was told to end — exit 125, `limit-tokens`,
+//   no answer, the third call cut. Its stream ends without a `result` object: what the calls said while the job
+//   ran (AT LEAST 50080) is all that is known of its use. The line that ends the second call is the 1038th of
+//   1041: replayed through the stage, the stand-in reaches the end of the stream before the next look of the
+//   meter, so the STOP itself (exit 125) is not replayed from this recording: it is replayed from the second, and
+//   it was seen live. What the replay shows instead is an open point (RFC-056, section 7): a provider that ends
+//   by itself without an answer, after the usage it reported passed the limit.
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -34,6 +44,7 @@ const FX = join(ROOT, "adws", "engine", "fixtures", "glm");
 const FAKE = join(FX, "fake-claude");
 const RECORDED_15 = join(FX, "stream-recorded-2026-12-15.jsonl");
 const RECORDED_16 = join(FX, "stream-recorded-2026-12-16.jsonl");
+const RECORDED_17 = join(FX, "stream-recorded-2026-12-17.jsonl");
 const PROMPT = join(FX, "prompt.txt");
 const MON_1359 = 1797094740000; // a Monday, 13:59 in Shanghai: glm-auto takes glm-5.4
 const GIT = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_NOSYSTEM: "1" };
@@ -320,4 +331,54 @@ describe("RFC-056: the stream the real CLI wrote WITH its raw events (2026-12-16
     expect(readFileSync(privateOut, "utf8")).not.toContain("THE-ANSWER-OF-THE-RECORDED-STREAM"); // it was stopped before its answer
     expect(readFileSync(privateOut, "utf8")).toContain("<a string of"); // the raw output alone holds the text of the stream
   }, 120_000);
+});
+
+const ENV_17 = recorded(RECORDED_17);
+const linesOf17 = (): any[] => readFileSync(RECORDED_17, "utf8").split("\n").filter((l) => l !== "").map((l) => JSON.parse(l));
+
+describe("RFC-056: the stream the real CLI wrote WHILE IT WAS STOPPED at its limit (2026-12-17), replayed", () => {
+  test("the fixture is the measured one: 1041 lines, two calls with their usage in the event that ends them, no answer, the third call cut; a fixture of shapes", () => {
+    const parsed = linesOf17();
+    expect(parsed.length).toBe(1041);
+    const raw = parsed.filter((o: any) => o.type === "stream_event");
+    expect(raw.length).toBe(917);
+    const kinds: Record<string, number> = {};
+    for (const o of raw) kinds[o.event.type] = (kinds[o.event.type] ?? 0) + 1;
+    expect(kinds).toEqual({ message_start: 2, content_block_start: 16, content_block_delta: 879, content_block_stop: 16, message_delta: 2, message_stop: 2 });
+    const ends = raw.filter((o: any) => o.event.type === "message_delta");
+    expect(ends.map((o: any) => sumOf(o.event.usage))).toEqual([24640, 25440]); // 50080 together: the limit of 30000 was passed on the second
+    // the starts and the summarized lines of the same messages say 0, as on 2026-12-16; a message is one id on every kind of line
+    expect(raw.filter((o: any) => o.event.type === "message_start").map((o: any) => sumOf(o.event.message.usage))).toEqual([0, 0]);
+    expect(parsed.filter((o: any) => o.type === "assistant").every((o: any) => sumOf(o.message.usage) === 0)).toBe(true);
+    expect([...new Set(ends.map((o: any) => o.api_message_id))]).toEqual([...new Set(raw.filter((o: any) => o.event.type === "message_start").map((o: any) => o.event.message.id))]);
+    // the job was stopped before its answer: no result object anywhere, and the line that ends the second call is not the last
+    expect(parsed.some((o: any) => JSON.stringify(o).includes('"type":"result"'))).toBe(false);
+    expect(parsed.indexOf(ends[1])).toBeLessThan(parsed.length - 1);
+    // a fixture of shapes: no path, no session, no text of the run, no name of a plugin of the user
+    const whole = readFileSync(RECORDED_17, "utf8");
+    expect(whole).not.toMatch(/\/Users\/|\/private\/|\/var\/folders\/|tmp\.|mekael|@|https?:\/\/|plugins\/cache|\.claude\//);
+  });
+
+  // An OPEN POINT, pinned as the code stands (RFC-056, section 7): the stage ends the request as one whose
+  // answer cannot be read and keeps NO usage, while its own report holds the 50080 tokens the meter saw. A
+  // provider that ends by itself without an answer (a deadline, a crash) leaves what it reported unread. What
+  // the ledger charges such a job is a decision nobody took; when it is taken, this row is rewritten with it.
+  test("the stage of GLM under the limit of the live run (30000), on this recording: the provider ends by itself three lines after the call that passed the limit, with no answer — exit 2, and the 50080 tokens the meter saw are not kept", () => {
+    const b = sandbox();
+    const out = join(b.folder, "ended17");
+    const usage = join(b.folder, "ended17.usage.json");
+    const r = cmd(
+      ["glm", "--prompt", PROMPT, "--out", out, "--model", "glm-5.4", "--provider", FAKE, "--cwd", b.cwd, "--deadline-ms", "60000", "--max-tokens", "30000"],
+      { ...ENV_17, ADW_TASK_USAGE: usage },
+    );
+    expect(r.code).toBe(2);
+    const job = json(join(out, "job.json"));
+    expect([job.status, job.exit, job.turns, job.tokens, job.answerCharacters]).toEqual(["invalid-response", 2, null, null, 0]);
+    expect(job.estimateNote).toBe("the CLI reported no usage");
+    expect(existsSync(usage)).toBe(false); // no usage file: the ledger keeps the reservation charged
+    const report = json(join(out, "report.json"));
+    expect([report.state, report.stoppedBy, report.provider.exitCode, report.usage]).toEqual(["over", "", 0, { tokens: 50080, messages: 2, unmetered: 0, limit: 30000 }]);
+    // nothing of the text of the stream is in what the stage says
+    expect([r.out.includes("<a string of"), r.err.includes("xxxxx")]).toEqual([false, false]);
+  }, 60_000);
 });
