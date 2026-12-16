@@ -269,6 +269,10 @@ export interface EditorState {
    *  buffer IT displays, never the focused buffer's mode. Populated by
    *  getEditorState; JSON-safe (plain record) so it rides the daemon wire. */
   windowWrap?: Record<string, boolean>;
+  /** #497: per-window edge marks (windowId → whether the buffer IT shows has the minor mode
+   *  `edge-marks`): each split pane draws the marks by the buffer it displays, never the
+   *  focused buffer's mode (the rule of `windowWrap`). Populated by getEditorState. */
+  windowEdgeMarks?: Record<string, boolean>;
   buffers?: Map<string, TextBuffer>;
   cursorFocus?: 'buffer' | 'command';  // Track where cursor focus should be
   // Which-key popup state (US-1.10.3)

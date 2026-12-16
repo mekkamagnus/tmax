@@ -349,6 +349,7 @@ export function editorStateToJson(
     // #334 audit: per-window wrap derivation rides the wire so the client's
     // multi-window render wraps each pane by ITS buffer.
     windowWrap: state.windowWrap ?? undefined,
+    windowEdgeMarks: state.windowEdgeMarks ?? undefined,
     minibufferState: state.minibufferState,
     minibufferView: state.minibufferView,
     cursorFocus: state.cursorFocus ?? "buffer",
@@ -487,6 +488,7 @@ export function jsonToEditorState(json: SerializedEditorState | Record<string, u
     activeMinorModes: (record.activeMinorModes as string[] | undefined) ?? [],
     activeMinorModeLighters: (record.activeMinorModeLighters as string[] | undefined) ?? [],
     windowWrap: (record.windowWrap as Record<string, boolean> | undefined) ?? undefined,
+    windowEdgeMarks: (record.windowEdgeMarks as Record<string, boolean> | undefined) ?? undefined,
     minibufferState: record.minibufferState as EditorState["minibufferState"],
     // #201: shell-mode PTY screen + cursor (absent outside terminal mode).
     terminalLines: (record.terminalLines as string[] | undefined) ?? undefined,

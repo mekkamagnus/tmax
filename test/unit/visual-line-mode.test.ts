@@ -23,7 +23,7 @@ function stripAnsi(s: string): string {
   return s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
 }
 
-function makeState(content: string, opts: { wrap?: boolean; cursor?: { line: number; column: number } } = {}): EditorState {
+function makeState(content: string, opts: { wrap?: boolean; marks?: boolean; cursor?: { line: number; column: number } } = {}): EditorState {
   const buf = TextBufferImpl.create(content);
   return {
     currentBuffer: buf as any,
@@ -36,8 +36,20 @@ function makeState(content: string, opts: { wrap?: boolean; cursor?: { line: num
     mxCommand: "",
     currentFilename: "note.md",
     currentMajorMode: "markdown",
-    activeMinorModes: opts.wrap === true ? ["wiki-link-display", "visual-line"] : ["wiki-link-display"],
+    activeMinorModes: [
+      "wiki-link-display",
+      ...(opts.wrap === true ? ["visual-line"] : []),
+      // #497: the minor mode of the edge marks
+      ...(opts.marks === true ? ["edge-marks"] : []),
+    ],
   };
+}
+
+/** The content rows under the first one, up to the mode line (a row that begins with `~`), without their
+ *  trailing blanks: what a wrapped line would have put there. */
+function rowsUnder(rows: string[]): string[] {
+  const modeLine = rows.findIndex((r) => r.startsWith("~"));
+  return rows.slice(1, modeLine < 0 ? rows.length : modeLine).map((r) => r.trimEnd());
 }
 
 /** Content rows of a captured frame (gutter off, ANSI stripped). */
@@ -116,9 +128,18 @@ describe("#334 — visual-line-mode toggle", () => {
     executeTlisp(editor, '(switch-to-buffer "other.md")');
     expect(wrapOn(editor)).toBe(false);
     const plainRows = captureFrame(editor.getEditorState(), 40, 8).map(stripAnsi);
-    expect(plainRows[0]!.endsWith("...")).toBe(true);
+    // #497: the marks are off by default: the row is cut at the edge and nothing is drawn there
+    // the text of the row, after its gutter, is the head of the line (cut at the edge of the pane), not a mark
+    const clipped = plainRows[0]!.slice(plainRows[0]!.indexOf("│") + 1);
+    expect(clipped.length).toBeGreaterThan(30);
+    expect("b ".repeat(40).startsWith(clipped)).toBe(true);
     // Row 1 is the (gutter-only) second buffer line — no wrapped content.
     expect(plainRows[1]!.startsWith("b")).toBe(false);
+    // with the marks on in that buffer, the cut row ends in `..` and `>` (the same clip, said by the marks)
+    executeTlisp(editor, "(edge-marks-mode)");
+    const markedRows = captureFrame(editor.getEditorState(), 40, 8).map(stripAnsi);
+    expect(markedRows[0]!.endsWith("..>")).toBe(true);
+    expect(markedRows[1]!.startsWith("b")).toBe(false);
     // Switch back: still wrapped.
     executeTlisp(editor, '(switch-to-buffer "note.md")');
     expect(wrapOn(editor)).toBe(true);
@@ -165,13 +186,16 @@ describe("#334 — visual-line-mode toggle", () => {
     const entries = Object.entries(wrap);
     expect(entries.length).toBe(2);
     expect(new Set(entries.map(([, v]) => v)).size).toBe(2); // one true, one false
-    // The rendered frame: the wrapping pane has no clip ellipsis; the
-    // clipping pane does.
+    // The rendered frame: the wrapping pane has no mark of a cut; the
+    // clipping pane has one. #497: the marks are off by default, so they are turned on in every buffer.
+    executeTlisp(editor, "(global-edge-marks-mode 1)");
     const rowsAll = captureFrame(editor.getEditorState(), 60, 24).map(stripAnsi);
     const topHalf = rowsAll.slice(0, 11).filter((r) => r.trim().length > 0);
     const bottomHalf = rowsAll.slice(12).filter((r) => r.trim().length > 0);
-    expect(topHalf.some((r) => r.includes("..."))).toBe(false);
-    expect(bottomHalf.some((r) => r.includes("..."))).toBe(true);
+    expect(topHalf.length).toBeGreaterThan(0);
+    expect(bottomHalf.length).toBeGreaterThan(0);
+    expect(topHalf.some((r) => r.includes("..>"))).toBe(false);
+    expect(bottomHalf.some((r) => r.includes("..>"))).toBe(true);
   });
 
   test("audit r2: auto-fill buffers keep their wrap (Fikra chat regression)", async () => {
@@ -276,9 +300,18 @@ describe("#334 — wrapping render (word boundaries, long words, CJK, empty line
   });
 
   test("wrap OFF (default): long lines clip at the edge, no wrapped rows", () => {
+    // #497: nothing is drawn at the edge by default (the marks are off)
     const r = rows(makeState("aaaa bbbb cccc dddd", { wrap: false }), 12, 6);
-    expect(r[0]!.trimEnd()).toBe("aaaa bbbb...");
-    expect(r[1]!.trimEnd()).not.toBe("cccc dddd");
+    expect(r[0]!.trimEnd()).toBe("aaaa bbbb cc");
+    // no wrapped row: every row under the first, up to the mode line, is empty
+    expect(rowsUnder(r).join("")).toBe("");
+  });
+
+  test("wrap OFF with the edge marks on (#497): the cut row ends in ..> and there is no wrapped row", () => {
+    const r = rows(makeState("aaaa bbbb cccc dddd", { wrap: false, marks: true }), 12, 6);
+    // the text keeps the first 9 of the 12 cells: the two dots and the `>` take the last three
+    expect(r[0]!.trimEnd()).toBe("aaaa bbbb..>");
+    expect(rowsUnder(r).join("")).toBe("");
   });
 });
 

@@ -109,7 +109,7 @@ import {
   normalizeExtension,
 } from "./mode-state.ts";
 import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
-import { leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
+import { edgeMarksOn, leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader, createModuleReloader } from "../tlisp/module-loader.ts";
 import type { ModuleReloaded } from "../tlisp/module-reload.ts";
@@ -3736,6 +3736,7 @@ export class Editor {
       // window's buffer, globalized modes merged) so the render layer never
       // applies the focused buffer's wrap to other panes.
       windowWrap: this.computeWindowWrap(),
+      windowEdgeMarks: this.computeWindowEdgeMarks(),
       minibufferState: cloneJsonValue(this.model.minibufferState),
       minibufferView: this.model.minibufferView ? structuredClone(this.model.minibufferView) : undefined,
     };
@@ -3755,6 +3756,23 @@ export class Editor {
       const state = getOrCreateModeState(this.bufferModeStates, key);
       const merged = applyGlobalMinorModes(state, this.globalizedMinorModes);
       out[win.id] = wrapModesActive(merged.activeMinorModes);
+    }
+    return out;
+  }
+
+  /** #497: windowId → whether THAT window's buffer has the minor mode of the edge marks (each pane draws the
+   *  marks by the buffer it shows). The derivation of `computeWindowWrap`, for the marks. */
+  private computeWindowEdgeMarks(): Record<string, boolean> | undefined {
+    const windows = this.model.windows;
+    if (!windows || windows.length <= 1) return undefined;
+    const out: Record<string, boolean> = {};
+    for (const win of windows) {
+      const name = win.bufferName ?? this.findBufferName(win.buffer);
+      const filename = name !== undefined ? this.bufferMetadata.get(name)?.filename : undefined;
+      const key = filename ?? name ?? "*scratch*";
+      const state = getOrCreateModeState(this.bufferModeStates, key);
+      const merged = applyGlobalMinorModes(state, this.globalizedMinorModes);
+      out[win.id] = edgeMarksOn(merged.activeMinorModes);
     }
     return out;
   }

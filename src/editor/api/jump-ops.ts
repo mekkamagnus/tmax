@@ -730,7 +730,7 @@ export function createJumpOps(
   const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff", primitive: string): Either<AppError, TLispValue> => {
     const value = numberArg(args, primitive);
     if (typeof value !== "number") return value;
-    if (!Number.isInteger(value)) return Either.left(createValidationError("RangeError", `${name} must be a whole number of 0 or more`, name, value));
+    if (!Number.isInteger(value) || value < 0) return Either.left(createValidationError("RangeError", `${name} must be a whole number of 0 or more`, name, value));
     setConfig?.({ ...config(), [name]: value });
     return number(value);
   };

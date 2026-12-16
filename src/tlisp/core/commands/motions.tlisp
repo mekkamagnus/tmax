@@ -205,7 +205,7 @@
     t))
 
 (defun scroll-cursor-end ()
-  "Scroll so the cursor's character is the last one shown, the margin (`sidescrolloff`) cells in. ze."
+  "Scroll so the cursor's character is the last one shown, the margin (`sidescrolloff`) cells in; the view goes back to the first column when the character is already on the screen. ze."
   (interactive)
   (progn
     (vim-count-consume 1)

@@ -240,6 +240,8 @@ export interface SerializedEditorState {
    *  visual-line/auto-fill state) so the client's split panes each wrap by
    *  the buffer they display. */
   windowWrap?: Record<string, boolean> | null;
+  /** #497 wire: per-window edge marks (windowId → its buffer's `edge-marks` mode). */
+  windowEdgeMarks?: Record<string, boolean> | null;
   minibufferState?: JsonValue;
   minibufferView?: MinibufferRenderView;
   cursorFocus: "buffer" | "command";

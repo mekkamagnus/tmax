@@ -133,6 +133,14 @@ const TABLE: readonly Case[] = [
   { id: "step3-margin1-25l", lines: [LONG], cursorCharIdx: 3, keysNvim: "25l", keysTmax: "25l", cols: 20, settingsNvim: "set sidescroll=3 sidescrolloff=1", settingsTmax: "(progn (sidescroll-set 3) (sidescrolloff-set 1))" },
   // `zH` with a count after `zL` with one
   { id: "count-zL-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL3zH", keysTmax: "10zL3zH", cols: 20 },
+  // when the margin leaves no room on both sides of the cursor (the margin is half the window or more): the cursor
+  // goes to the middle of the window, whatever the step. A wide character needs two cells more than a narrow one,
+  // so a margin of 9 is past room for it at 20 columns (round 1 of the grading, finding 6; `scratch-hscroll/probe7.out`)
+  { id: "noroom-cjk", lines: [CJK], cursorCharIdx: 0, keysNvim: "l", keysTmax: "l", cols: 12, settingsNvim: "set sidescrolloff=5", settingsTmax: "(sidescrolloff-set 5)" },
+  { id: "noroom-l-move", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l", keysTmax: "20l", cols: 20, settingsNvim: "set sidescrolloff=10", settingsTmax: "(sidescrolloff-set 10)" },
+  { id: "noroom-1l", lines: [LONG], cursorCharIdx: 3, keysNvim: "1l", keysTmax: "1l", cols: 20, settingsNvim: "set sidescrolloff=12", settingsTmax: "(sidescrolloff-set 12)" },
+  { id: "noroom-wide", lines: [CJK], cursorCharIdx: 0, keysNvim: "5l", keysTmax: "5l", cols: 20, settingsNvim: "set sidescrolloff=9", settingsTmax: "(sidescrolloff-set 9)" },
+  { id: "noroom-left", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zl9h", keysTmax: "10zl9h", cols: 20, settingsNvim: "set sidescrolloff=11", settingsTmax: "(sidescrolloff-set 11)" },
   // whole rows (`wholeRows`): a rule that shows on a row other than the cursor's, or on a cell that is neither
   // the first nor the last of the text area. A short line under a scrolled one draws no `<`, with the marks off
   // or on; the scroll stops at the end of the CURSOR's short line while a longer line goes on under it; with the

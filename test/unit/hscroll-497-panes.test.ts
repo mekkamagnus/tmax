@@ -1,0 +1,97 @@
+/**
+ * @file hscroll-497-panes.test.ts
+ * @description #497 — the marks of each pane come from the buffer IT shows, as the wrap of each pane does (the audit
+ * of #334): two side-by-side panes, the buffer of the first with the edge-marks mode and the buffer of the second
+ * without it, read with either pane focused. The pane of the buffer with the mode ends in `..>` (a long line that is
+ * not scrolled) and the other pane draws no mark.
+ *
+ * Round 1 of the grading loop found the opposite before this row (finding 3): every pane was drawn with the modes
+ * of the focused buffer.
+ */
+
+import { describe, expect, test } from "bun:test";
+import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { MockTerminal } from "../mocks/terminal.ts";
+import { renderBufferLines } from "../../src/frontend/render/buffer-lines.ts";
+import { plainText } from "../helpers/terminal-screen.ts";
+
+const LONG = "the quick brown fox jumps over the lazy dog and keeps running far beyond";
+const WIDTH = 80;
+const HEIGHT = 24;
+/** An editor is started for each row; under the load of the machine that can take more than the default. */
+const TIMEOUT = 120_000;
+
+/** A terminal of the fixture whose size the test sets (the fixture's own is 80 by 24). */
+class SizedTerminal extends MockTerminal {
+  size = { width: WIDTH, height: HEIGHT };
+  override getSize(): { width: number; height: number } {
+    return this.size;
+  }
+}
+
+/** The text of the two panes on the row of the cursor: the row is `gutter │ pane │ gutter │ pane`. */
+const panesOf = (fixture: EditorFixture): [string, string] => {
+  const rows = renderBufferLines(fixture.editor.getState(), WIDTH, HEIGHT).map(plainText);
+  const row = rows[0] ?? "";
+  const bars = [...row.matchAll(/│/g)].map((match) => match.index);
+  if (bars.length !== 3) throw new Error(`the first row is not two panes with their gutters (3 separators): ${JSON.stringify(row)}`);
+  return [row.slice(bars[0]! + 1, bars[1]), row.slice(bars[2]! + 1)];
+};
+
+/** The marks a pane draws: `<`, `>` and `..>`. */
+const marksOf = (text: string): string[] => text.match(/\.\.>|[<>]/g) ?? [];
+
+const setup = async (): Promise<EditorFixture> => {
+  const fixture: EditorFixture = await createEditorFixture({ initialContent: "", terminal: new SizedTerminal() });
+  try {
+    const { editor } = fixture;
+    for (const name of ["a", "b"]) {
+      executeTlisp(editor, `(buffer-create "${name}")`);
+      executeTlisp(editor, `(switch-to-buffer "${name}")`);
+      executeTlisp(editor, `(buffer-insert-at-position 0 0 ${JSON.stringify(LONG)})`);
+      executeTlisp(editor, "(cursor-move 0 0)");
+    }
+    // the first pane keeps buffer "a" (no pane yet); the mode of the marks is on in "a" only
+    executeTlisp(editor, '(switch-to-buffer "a")');
+    executeTlisp(editor, "(edge-marks-mode)");
+    executeTlisp(editor, '(split-window "vertical")');
+    // the second pane (on the right) shows buffer "b", and it is the focused pane
+    executeTlisp(editor, "(window-next)");
+    executeTlisp(editor, '(switch-to-buffer "b")');
+    return fixture;
+  } catch (error) {
+    fixture.dispose();
+    throw error;
+  }
+};
+
+const says = (focus: string): string => `two side-by-side panes, the marks on in the buffer of the first and off in the buffer of the second, the ${focus} pane focused: the first ends in ..> and the second draws no mark`;
+
+describe("#497 — the marks of each pane come from the buffer it shows (two side-by-side panes)", () => {
+  test(says("second"), async () => {
+    const fixture = await setup();
+    try {
+      expect(fixture.editor.getState().currentWindowIndex).toBe(1);
+      const [first, second] = panesOf(fixture);
+      expect(first.trimEnd().endsWith("..>")).toBe(true);
+      expect(marksOf(first)).toEqual(["..>"]);
+      expect(marksOf(second)).toEqual([]);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test(says("first"), async () => {
+    const fixture = await setup();
+    try {
+      executeTlisp(fixture.editor, "(window-prev)");
+      expect(fixture.editor.getState().currentWindowIndex).toBe(0);
+      const [first, second] = panesOf(fixture);
+      expect(first.trimEnd().endsWith("..>")).toBe(true);
+      expect(marksOf(first)).toEqual(["..>"]);
+      expect(marksOf(second)).toEqual([]);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+});

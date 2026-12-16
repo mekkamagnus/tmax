@@ -1552,6 +1552,116 @@
   }
  },
  {
+  "id": "noroom-cjk",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "3",
+   "firstCell": "中",
+   "lastCell": "",
+   "width": 12
+  },
+  "case": {
+   "id": "noroom-cjk",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "l",
+   "keysTmax": "l",
+   "cols": 12,
+   "settingsNvim": "set sidescrolloff=5",
+   "settingsTmax": "(sidescrolloff-set 5)"
+  }
+ },
+ {
+  "id": "noroom-l-move",
+  "answer": {
+   "firstVisibleCol": "13",
+   "cursorScreenCol": "11",
+   "firstCell": "w",
+   "lastCell": "h",
+   "width": 20
+  },
+  "case": {
+   "id": "noroom-l-move",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20l",
+   "keysTmax": "20l",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=10",
+   "settingsTmax": "(sidescrolloff-set 10)"
+  }
+ },
+ {
+  "id": "noroom-1l",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "5",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20
+  },
+  "case": {
+   "id": "noroom-1l",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "1l",
+   "keysTmax": "1l",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=12",
+   "settingsTmax": "(sidescrolloff-set 12)"
+  }
+ },
+ {
+  "id": "noroom-wide",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "11",
+   "firstCell": "中",
+   "lastCell": "",
+   "width": 20
+  },
+  "case": {
+   "id": "noroom-wide",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "5l",
+   "keysTmax": "5l",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=9",
+   "settingsTmax": "(sidescrolloff-set 9)"
+  }
+ },
+ {
+  "id": "noroom-left",
+  "answer": {
+   "firstVisibleCol": "2",
+   "cursorScreenCol": "11",
+   "firstCell": "e",
+   "lastCell": "u",
+   "width": 20
+  },
+  "case": {
+   "id": "noroom-left",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "10zl9h",
+   "keysTmax": "10zl9h",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=11",
+   "settingsTmax": "(sidescrolloff-set 11)"
+  }
+ },
+ {
   "id": "rows-marks-off-short-line-below",
   "answer": {
    "firstVisibleCol": "5",

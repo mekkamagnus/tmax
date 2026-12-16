@@ -103,6 +103,15 @@ export function windowWrapActive(state: EditorState, win: { id: string }, isFocu
   return perWindow === undefined ? fallback : perWindow;
 }
 
+/** #497: the edge marks of a SPLIT PANE follow the buffer IT displays, like its wrap (`windowWrapActive`):
+ *  the focused pane follows `fallback` (the modes of the state); every other pane follows the per-window
+ *  record `windowEdgeMarks`, built by getEditorState. */
+export function windowEdgeMarksActive(state: EditorState, win: { id: string }, isFocused: boolean, fallback: boolean): boolean {
+  if (isFocused) return fallback;
+  const perWindow = state.windowEdgeMarks?.[win.id];
+  return perWindow === undefined ? fallback : perWindow;
+}
+
 /**
  * #321: the ONE wrap-aware top-advance (verify-gate: it existed twice and
  * would desync — the exact bug class this fix removes). Advances `top`
@@ -775,7 +784,7 @@ function renderSingleWindow(
   // SPEC-421, SPEC-422: the spans under the tokens of each line: the selected cells of the visual
   // mode and the matches of the search.
   under?: UnderSpans,
-  // #497: whether the edge marks are drawn (`edgeMarksOn` of the buffer's modes)
+  // #497: whether the edge marks are drawn (`edgeMarksOn` of the modes of the buffer the pane shows)
   edgeMarks?: boolean,
 ): string[] {
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
@@ -1385,7 +1394,7 @@ export function renderBufferLines(
       : renderSingleWindow(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,
           winViewportLeft, cell.width, cell.height, gutterCfg, isFocused, paneSpans,
-          undefined, isFocused && wikiDisp, paneUnder, edgeMarksOn(state.activeMinorModes),
+          undefined, isFocused && wikiDisp, paneUnder, windowEdgeMarksActive(state, win, isFocused, edgeMarksOn(state.activeMinorModes)),
         );
 
     for (let row = 0; row < cell.height && row < cellLines.length; row++) {
