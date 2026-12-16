@@ -634,6 +634,16 @@ describe("#502: a daemon call without private settings is refused before anythin
     expectRefusal(realEntry(["-w", "guard502"], person), ["TMAX_SOCKET"], [standIn.socket]);
     expect(readdirSync(standIn.dir)).toEqual([]);
     // With the flag: admitted, by each real entry (`-w` attaches a TUI, which ends at once without a terminal).
+    // `--test` first, while nobody holds the socket: this call starts the daemon, and the flag must be on the
+    // command line of THAT daemon (the route of `--test` has its own call of the starter; the mutation run
+    // found that no row looked at it). A test file that is not there ends the run at once.
+    const tested = binTmax([NOT_PRIVATE_FLAG, "--test", join(root, "no-such.test.tlisp")], person);
+    expect(tested.stderr).not.toContain("tmax: refused");
+    expect(tested.code).toBe(2);
+    const testLock = JSON.parse(readFileSync(`${standIn.socket}.lock`, "utf8")) as { pid?: unknown; socketPath?: unknown };
+    expect(testLock.socketPath).toBe(standIn.socket);
+    const testDaemon = spawnSync("/bin/ps", ["-o", "command=", "-p", String(testLock.pid)], { encoding: "utf8" }).stdout;
+    expect(testDaemon).toContain(NOT_PRIVATE_FLAG);
     expect(binTmax([NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"], person).stdout.trim()).toBe("3");
     expect(binTmaxclient([NOT_PRIVATE_FLAG, "--eval", "(+ 40 2)"], person).stdout.trim()).toBe("42");
     expect(realEntry([NOT_PRIVATE_FLAG, "--ping"], person).code).toBe(0);
