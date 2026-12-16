@@ -1,6 +1,6 @@
 # SPEC-497 — The side-to-side scrolling of Neovim (<issue #497>)
 
-Status: built on the branch `issue-497` (`f1b66f1e`, `b70699d7`), NOT graded; round 1 waits for the answer of
+Status: built on the branch `issue-497` (rebased on `main` `82a6f857`; the change `cdb0fb2a`, the rows `b922024c`, the marks `3fbdb1bc`), NOT graded: round 1 begins now that Q-1 is answered. Not pushed.
 the user to Q-1 (the old marks). Not pushed.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
@@ -34,6 +34,11 @@ The labels are quoted; the place is the dialog of the lead (`/ask-user-question`
 - 2026-12-16, about 01:00, the five `g` keys: "Bind all five (Recommended)" — `g0`, `g^`, `gm`, `gM`, `g$`
   with the meanings of Neovim; the tab had measured that none of them was taken.
 - 2026-12-16, about 01:00, on the old marks: "Keep, switchable (Recommended)" — the old `...`, `«`, `»` KEEP
+- 2026-12-16, 13:15, on the old marks, in the place of the line above: "Dots then > (Recommended)" —
+  "Keep, switchable" could not hold by the letter: `«` and `<` want the same cell, and `»` and `>` the same
+  cell; only `...` has cells of its own. With the edge-marks setting on, a long line that goes on ends in
+  `..>`, and the old `«` and `»` appear nowhere, because the marks of Neovim take their cells. With the
+  setting off, nothing is drawn. (Also a comment on the issue, 2026-12-16.)
   their glyphs and are drawn only when the edge-marks setting is on; the new `>` and `<` are the marks of
   hidden text to the right and to the left, also only when the setting is on. Nothing is replaced. Where an
   old mark and a new one would fall in the same cell, tmax equals Neovim on the rows of the table, and the
@@ -44,7 +49,12 @@ Words of the lead that rule the piece (not decisions of the user; kept here so a
 - 2026-12-16, 00:57, the rows with a tab: try the smallest change kept inside the scroll calculation; IN if
   it touches neither the shared width module nor the renderer outside the scroll, else OUT, the three rows
   stay skipped under Open, and a new issue.
-- 2026-12-16, 03:50, the old marks: a question is with the user (Q-1); until the answer comes, nothing changes
+- 2026-12-16, 03:50, the old marks: a question went to the user (Q-1); it was answered at 13:15.
+- 2026-12-16, 13:22: the branch is rebased on `main` before the evidence of round 1; the marks are built
+  on "Dots then >"; then the full loop to 9.
+- 2026-12-16, 13:15, the word of the user "No second check": every landing runs the commit check once
+  more just before its push (`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`) and
+  pushes nothing before it exits 0.
   about the marks.
 
 ## The design
@@ -80,13 +90,22 @@ One module holds them: `src/frontend/render/horizontal-scroll.ts`.
    the line goes on. The setting is the minor mode `edge-marks` (`src/tlisp/core/modes/edge-marks-mode.tlisp`:
    `edge-marks-mode`, `global-edge-marks-mode`, `edge-marks-set`); the renderer reads it from
    `activeMinorModes`, as every property of the display that crosses the wire does (#334).
-7. **The old marks are NOT drawn today** (see Q-1). Before the change a long row that was not scrolled ended
+7. **The old marks behind the setting** ("Dots then >"): a line that is NOT scrolled to the side and goes
+   on past the window ends in `..>` with the setting on — the `>` of Neovim in the last cell, the two dots of
+   the old `...` on the two cells before it, over the text. A scrolled row is Neovim's row: `<` and `>` only.
+   The old `«` and `»` are drawn nowhere, with the setting on or off. Before the change a long row that was
+   not scrolled ended in `...` in its last three cells and a scrolled row began with `«` and ended with `»`,
+   in every buffer.
    in `...` in its last three cells, and a scrolled row began with `«` and ended with `»`, in every buffer.
    Now nothing is drawn there with the setting off, and `>` with it on: the cells are the same.
 
 ## Criteria
 
 The rows are in the three files of the issue unless another file is named. Nothing in the three files says
+what an answer should be: every answer is Neovim's, from `test/fixtures/hscroll-497/expected-table.json`
+(88 rows, made by `gen-table.ts` from the cases; the 23 rows added on 2026-12-16 in the morning and the 9 of
+the marks are the last ones). One thing in the table is not Neovim's: the cells a case names in `tmaxCells`,
+which are a decision of the user (C-10) where Neovim draws text.
 what an answer should be: every answer is Neovim's, from `test/fixtures/hscroll-497/expected-table.json`
 (79 rows, made by `gen-table.ts` from the cases; the 23 rows added on 2026-12-16 are the last ones).
 
@@ -101,8 +120,8 @@ what an answer should be: every answer is Neovim's, from `test/fixtures/hscroll-
 | C-7 | The five `g` keys, bound in normal mode with the meanings of Neovim, and the view follows the cursor: `g0` (the leftmost character on the screen, less nothing), `g^` (the first one that is not a blank), `gm` (half a window to the right), `gM` (half the text of the line; a count is a percentage), `g$` (the rightmost character on the screen, less the margin); with wrap on they move inside the screen line and the view does not scroll. | the rows `long-g0`, `long-g^`, `long-gm`, `long-gM`, `long-g$`, `count3-gM`, `count90-gM`, `sso2-g$`, `word-g$`, `wrap-g0`, `wrap-g$`, `wrap-gm`, `cjk-g$`; `g 0`, `g ^`, `g m`, `g M`, `g $` in `motions.tlisp` |
 | C-8 | The two settings: `sidescroll-set`, `sidescroll-get`, `sidescrolloff-set`, `sidescrolloff-get` exist; the defaults are 1 and 0; the step rounds the first visible column up when the cursor goes right and down when it goes left; `zl` is exact, whatever the step. | the rows named in C-4 and `ss5-zl`; the four names in `editor-api-registry.test.ts` and `.chore44-baseline/api-names-static.txt` |
 | C-9 | The marks `>` and `<`. With the setting off: nothing is drawn for a row that goes on past the right edge or that has text to the left, EXCEPT over a wide character that an edge cuts: `<` on the cell it leaves, `>` on the cell it does not fit in. With the setting on: `>` in the last cell when the line goes on (a narrow character makes room for it; a wide character that ends on the last cell does not), `<` over the character at the first visible column, on each of its cells, when text is hidden to the left; no `<` is left when the view is back at the first column; a line that ends before the first visible column shows blanks, whatever the setting. | the rows `marks-off-long`, `marks-on-right`, `marks-on-left`, `marks-on-unscrolled`, `marks-on-back-to-start`, `cjk-cut-right-unscrolled`, `cjk-zl`, `rows-marks-off-short-line-below`, `rows-marks-on-short-line-below`, `rows-marks-on-wide-char-first-column`; two mutations (a `<` on a line past the first visible column; one `<` instead of two) are killed, one row each |
-| C-10 | The old marks, by the word "Keep, switchable": with the setting OFF, `...`, `«` and `»` are drawn nowhere (as C-9 says); with the setting ON, they are drawn again where they were, beside `>` and `<` where both fit; where an old mark and a new one want the same cell, tmax equals Neovim on the rows of the table and the record says which glyph won and why. | NOT BUILT and NO ROW: waits for Q-1. Today the old glyphs are drawn in no case. Two existing rows say the old marks are not drawn (`render-block-cursor.test.ts:618`, `viewport-scroll-wrap.test.ts:62`); their rows must hold with the setting off after Q-1 is built |
-| C-11 | The names: the four of the settings, the four of the measures, `viewport-left-set` (its entry says that the cursor is moved), the mode and its three names are registered in the editor API; `docs/tmax/tlisp.texinfo` has an entry for each; `tlisp.info` is built again in the commit that changes the manual. | `editor-api-registry.test.ts` (the count), `chore44-baseline-inventory.test.ts` (the primitives: 469 → 477); the entries at `docs/tmax/tlisp.texinfo:6710` to `:6749`. **`tlisp.info` holds none of the nine names on `b70699d7`** (measured 2026-12-16: built after the entries change for Q-1) |
+| C-10 | The old marks, by the word "Dots then >". With the setting OFF nothing of them is drawn (`...`, `«`, `»` nowhere), also after they were on. With the setting ON: a line that is not scrolled and goes on past the window ends in `..` and `>` — the text under the three cells is not drawn (a wide character that does not fit before them leaves its cell blank); a line that ends before the right edge, or fills it exactly, draws neither; a line scrolled to the side has Neovim's row (no dots); the cursor may stand on the cell of `>` (Neovim draws the mark over the character under the cursor). | the rows `dots-unscrolled`, `dots-narrow`, `dots-wide`, `dots-g$`, `dots-back-to-start`; the pins `dots-none-line-ends`, `dots-none-line-fills`, `dots-off`, `dots-off-after-on`; the scrolled row of `rows-marks-on-short-line-below`; four mutations each killed (the dots with the marks off; the dots when the line ends or fills it; the old `...` without the `>`; `edge-marks-set nil` leaving the marks on); the two rows that say `«` is not drawn (`render-block-cursor.test.ts:618`, `viewport-scroll-wrap.test.ts:62`) pass |
+| C-11 | The names: the four of the settings, the four of the measures, `viewport-left-set` (its entry says that the cursor is moved), the mode and its three names are registered in the editor API; `docs/tmax/tlisp.texinfo` has an entry for each, and the entry of `edge-marks-set` says what the setting draws (C-10); `tlisp.info` is built again, in one file, and holds the nine names. | `editor-api-registry.test.ts` (the count), `chore44-baseline-inventory.test.ts` (the primitives: 469 → 477); the entries in `docs/tmax/tlisp.texinfo` ("Editor API --- Terminal & Viewport"); `rg -c -- '<name>' docs/tmax/tlisp.info` answers at least 1 for each of the nine (`3fbdb1bc`) |
 | C-12 | What the change must not break: the files that can see the change pass; those that fail are the failures of `main` by name and no other. `(record)` | the record file, "Evidence": 77 files, the failures of `main` |
 | C-13 | The chain of the end: the three typechecks (`typecheck:src`, `typecheck:test`, plain) exit 0; the full unit suite has the failures of `main` by name and no other; the tmax-use sweep has its known failures and no other; the mutations of the piece are killed (the run is ONCE, at the first 9). `(record)` | the record file, "Evidence" |
 
@@ -119,18 +138,23 @@ Each member was read in the code on `9a2ec15e` (before) and on `b70699d7` (after
 | Primitives changed | 1 | `viewport-left-set` (`jump-ops.ts:682`): it moves the cursor into the window now; `viewport-left-get` is unchanged |
 | Names of the mode of the marks | 3 | `src/tlisp/core/modes/edge-marks-mode.tlisp`: `edge-marks-mode` (`:18`), `global-edge-marks-mode` (`:35`), `edge-marks-set` (`:48`); the mode `edge-marks` (`:16`), off by default |
 | Fields of the config | 2 | `src/core/contracts/editor.ts`: `sidescroll`, `sidescrolloff` (optional; the config travels whole on the wire) |
-| The places that drew the old marks before the change | 3, now 0 in use | On `9a2ec15e`, `src/frontend/render/buffer-lines.ts`: the row of `renderSingleWindow` (`:930`, `...` in the last three cells; `:892` and `:909` to `:923`, `«` and `»`), `fitToWidthWithScroll` (`:45`), `cursorRowText` (`:250`). After: `fitToWidthWithScroll` (`:46`) is the only one left and is called by nobody (it was already unused before the change); `cursorRowText` is gone; the row is one call of `windowRow`. The fold indicator `... [N lines]` (`:824`, `:1146`) is not an edge mark and is not touched |
+| The places that drew the old marks before the change | 3, now 1 that draws | On `9a2ec15e`, `src/frontend/render/buffer-lines.ts`: the row of `renderSingleWindow` (`:930`, `...` in the last three cells; `:892` and `:909` to `:923`, `«` and `»`), `fitToWidthWithScroll` (`:45`), `cursorRowText` (`:250`). After: the row is one call of `windowRow`; the dots are made in `cutRow` (`horizontal-scroll.ts`) when the line is not scrolled, the marks are on and the line goes on; `fitToWidthWithScroll` (`:46`) is called by nobody (it was already unused before the change) and still holds a `«`; `cursorRowText` is gone. The fold indicator `... [N lines]` (`:824`, `:1146`) is not an edge mark and is not touched |
 | Tests that hold the old marks in their text | 6 files | `rg -l '«\|»' test` (all in `test/unit/`): `help-scroll-449`, `render-block-cursor`, `scrolled-row-block-cursor`, `search-face-422`, `selection-face-421`, `viewport-scroll-wrap`. Two assert that `«` is NOT drawn (`render-block-cursor.test.ts:618`, `viewport-scroll-wrap.test.ts:62`); the others speak of it in a comment or a title. Before the change seven files held the marks and some expected them |
 | The files that can see the change | 77 | `scratch-hscroll/set-1.txt` (not committed): every test file that renders a row, reads `viewportLeft` or calls `viewport-left-set`, `scroll-column-*`, `scroll-cursor-*` |
-| The table of Neovim | 79 rows | `test/fixtures/hscroll-497/expected-table.json`: 56 of steps 3 to 5 and 23 added on 2026-12-16. By what they hold (`scratch-hscroll/census-497.ts`, which counts them from the table): 3 with a tab (Q-3), 4 that ask for whole rows, 5 with wrap on, 19 with a step or a margin that is not the default, 7 with the marks on (no row turns them off by a setting: the others have them off by default) |
+| The table of Neovim | 88 rows | `test/fixtures/hscroll-497/expected-table.json`: 56 of steps 3 to 5, 23 added on 2026-12-16 in the morning, 9 for the marks. By what they hold (`scratch-hscroll/census-497.ts`, which counts them from the table): 3 with a tab (Q-3), 4 that ask for whole rows and 9 more that ask for them with the marks, 5 with wrap on, 19 with a step or a margin that is not the default, 14 with the marks on (the script answers 15: it reads the text of the setting, and one row turns them on and off again; the others have them off by default) |
 | Neovim's answers that the four cells of a row cannot show | 4 rows | The rows `rows-*`: a case asks for whole rows (`wholeRows`); the answer then holds every row of the text area |
+| The cells of the table that are not Neovim's | 5 rows, 15 cells | `rg -c 'tmaxCells' test/fixtures/hscroll-497/gen-table.ts`: the five rows with the dots name 3 cells each (the two dots and `>`: columns 18 to 20, or 10 to 12, or 11 to 13); the four pins name none. The answer tmax must give is Neovim's answer with these cells (`expectedOf` in the helper) |
 
 ## Open (proposals, until the user decides)
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text: it is
 put to the user before round 1.
 
-- **Q-1 (asks) The old marks and the new ones in the same cells.** The user said "Keep, switchable". Measured:
+- **Q-1 The old marks and the new ones in the same cells.** (asks until 2026-12-16 13:15.) Measured:
+  every cell of `«` is a cell of `<` and every cell of `»` is a cell of `>`; `...` has two cells of its own
+  (the third and the second before the last of a long row that is not scrolled; its last cell is `>`), so
+  the only place old and new fit side by side is `..>` on such a row. State: DECIDED 2026-12-16, 13:15:
+  "Dots then > (Recommended)" — built as C-10 (`3fbdb1bc`).
   every cell of `«` is a cell of `<` (the first cell of a scrolled row with text hidden to the left) and every
   cell of `»` is a cell of `>` (the last cell of a row that goes on); the table says `<` and `>` there
   (`marks-on-left`, `marks-on-right`). `...` has two cells of its own (the third and the second before the
@@ -153,12 +177,19 @@ put to the user before round 1.
   rule of 00:57 — OUT of this issue, the three rows stay skipped with their reason in the two files
   (`tabRowReasonOf`), and a new issue carries them: the lead accepted OUT on 2026-12-16 at 04:26, files that
   issue and names the patch of the trial (`scratch-hscroll/tab-trial.patch`).
-- **Q-4 (asks) The two files of the tab on the branch.** `HSCROLL-ORDER.md` and `HSCROLL-HANDOFF.md` are
+- **Q-4 The two files of the tab on the branch.** (asks until 2026-12-16 04:26.) `HSCROLL-ORDER.md` and `HSCROLL-HANDOFF.md` are
   committed on `issue-497` (`f0364985`, `f1b66f1e`); in #490 the order was not committed. (a) they land on
   `main` with the piece; (b) they are left out at the rebase and kept in the captures of the lead.
   Recommended: (b). State: DECIDED 2026-12-16, 04:26, by the lead: (b) — "an order and a record are the
   papers of a tab, not of the repository"; both files are left out at the rebase before the push and stay in
   the worktree, untracked, from then on.
+- **Q-5 The dots stand on the rows that are NOT scrolled only.** The word is "a long line that goes
+  on ends in `..>`". Built as: the row of a line that is not scrolled to the side (its first visible
+  column is 0); a row scrolled to the side has Neovim's row, `<` and `>` and no dots, so every row of the
+  table equals Neovim's, whole rows included (decision of 01:00: "tmax equals Neovim on the rows of the
+  table"). The other reading — the dots on every row that goes on — would put `..` on two cells where
+  Neovim draws text in 5 rows of the table (`marks-on-left`, `marks-on-right`, `rows-marks-on-short-line-below`, `rows-marks-on-scrolled-past-longer-line`, `rows-marks-on-wide-char-first-column`). Recommended: leave. State: the tab's reading, posted to
+  the lead in its report; no word against it.
 
 ## Out of this piece
 

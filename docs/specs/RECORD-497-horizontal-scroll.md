@@ -71,7 +71,46 @@ round needs to judge the spec.
   the tree of `b70699d7` with the two spec files not yet committed (`new-rows-table-2.out`). The mutations
   of the piece (the run is ONCE, at the first 9), the full unit suite, the sweep, `typecheck` plain: not run.
 
-## Round 1 — not begun
+- **M8, the branch on `main` `82a6f857`, 13:19.** `git fetch` and a rebase without a conflict: the seven
+  commits of the branch on the six of `main` (RFC-057: scripts, the check of a commit, CI, docs and tests;
+  nothing under `src/`). The shas before the rebase (`f0364985`, `b3ffdcb4`, `f1b66f1e`, `b70699d7`,
+  `c854922d`, `281ceb1e`, `ce2573ce`) are those of the lines above; after it they are `3cace82b`,
+  `04f55b1f`, `cdb0fb2a`, `b922024c`, `a3d0e8ff`, `174b4105`, `ba4680b0`.
+- **M9, what Neovim does with the marks on (`scratch-hscroll/probe6.out`, 13:20).** It draws the `>` OVER
+  the text and lets the cursor stand on that cell: `g$` gives column 20, `17l` gives L1 with the cursor on
+  column 20, `ze` L6 column 20, `zs` L25 column 1, `gm` column 11 — the same first visible columns and
+  columns of the cursor as with the marks off. So the dots of C-10 change how a row that is not scrolled is
+  drawn, and nothing in the scroll.
+- **M10, C-10 built (`3fbdb1bc`), 13:22 to 13:28, load 6.** The table has 88 rows: Neovim answered the 9 of
+  the marks (`gen-table-3.out`), the 79 old rows are identical (`diff-tables.ts`). A case can name cells that
+  are a decision of the user (`tmaxCells`): the answer tmax must give is Neovim's with these cells
+  (`expectedOf`). Seen red first with the dots not built (the source of `cdb0fb2a` in place of the change, a
+  copy of the change kept beside): the renderer 5 of 5 red and the 4 pins green (80 pass, 3 skip, 5 fail,
+  `dots-red-render.out`); the editor the same (83, 3, 5, `dots-red-table.out`); the real client red on its
+  one new row (9 pass, 1 fail, `dots-red-client.out`). The pins take their red from four mutations
+  (`mutate-dots.out`): the dots with the marks off, 11 rows red; the dots when the line ends before the right
+  edge or fills it exactly, 2; the old `...` without the `>`, 7; `edge-marks-set nil` leaving the marks on,
+  1 (in the editor). Green on `3fbdb1bc`, each file alone (`c10-green-*.out`): the renderer 85 pass, 3 skip;
+  the editor 88 pass, 3 skip, 22 s; the real client 10 pass, 17 s. `typecheck:src` and `typecheck:test` exit
+  0 (`tc-src-c10.out`, `tc-test-c10.out`).
+- **M11, the manual and its `.info` (`3fbdb1bc`).** The entry of `edge-marks-set` says what the setting
+  draws. `tlisp.info` is built again with `makeinfo --no-split tlisp.texinfo -o tlisp.info`: one file, 6512
+  lines; the nine names are in it (none was in the file of `main`); the diff outside the entries is the
+  name of the file in its headers (the file of `main` says `built.info`) and the places of the nodes
+  (`git diff --stat`: 117 lines added, 58 removed). The command of `docs/tmax/Makefile` on `main` has no
+  `--no-split`: run as it is, it writes `tlisp.info` of 79 lines and `tlisp.info-1` and `tlisp.info-2`
+  (seen and removed); the Makefile of the manuals tab has the flag and is not on `main`.
+- **M12, two slips of this session, told.** A first mutant of "the dots with the marks off" changed nothing
+  (the flag of the dots was passed only with the marks on): the redundancy was in the code and is gone, and
+  the mutant is real now. A time was written in the message of a commit without reading a clock: corrected
+  before any other commit stood on it (`3fbdb1bc` is the corrected one).
+- **Correction of M7.** C-11 is met on `3fbdb1bc` (M11). C-10 is built and has its rows (M10). Still not
+  run on the branch: `typecheck` plain, the full unit suite, the sweep, the mutation run of the piece.
+
+## Round 1 — begun 2026-12-16, after 13:30
+
+Round 1 runs on `3fbdb1bc` with the spec of that head. The evidence of the live half is made by the tab
+behind its guard (a private socket, a private temp folder, a private home) and given to the grader as logs.
 
 Round 1 waits for the answer of the user to Q-1 (the lead, 03:50 on 2026-12-16): until it comes nothing
 changes about the marks, and C-10 has no row.
