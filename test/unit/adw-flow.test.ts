@@ -1073,7 +1073,7 @@ describe("adw flow, graded: a failure that main also has is allowed BY NAME (202
     // the journal: no correction was asked; the event of the check carries the code the rules acted on and the reason
     const j = journal(b);
     expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final"]);
-    expect([j[1].exitCode, j[1].why]).toEqual([0, "2 failures, all in the baseline of main: the receipt says exit code 1"]);
+    expect([j[1]!.exitCode, j[1]!.why]).toEqual([0, "2 failures, all in the baseline of main: the receipt says exit code 1"]);
     expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1"]);
     // the receipt and the ledger say what really happened: the check exited with 1
     const settled = readdirSync(ledgerOf(b)).sort().map((f) => JSON.parse(text(join(ledgerOf(b), f)))).filter((e) => e.kind === "settled");
@@ -1100,9 +1100,9 @@ describe("adw flow, graded: a failure that main also has is allowed BY NAME (202
     // the correction was told the failure that main has not, before what the check printed
     const corrections = asked(b).filter((x) => x.role === "build");
     expect(corrections.length).toBe(2); // the patch, then one correction
-    expect(String(corrections[1].stdin)).toContain("## The failures that main has NOT (the others are in its baseline, allowed by name)\n\n- test/unit/new.test.ts > fresh\n\n");
+    expect(String(corrections[1]!.stdin)).toContain("## The failures that main has NOT (the others are in its baseline, allowed by name)\n\n- test/unit/new.test.ts > fresh\n\n");
     expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify"]);
-    expect([journal(b)[1].exitCode, journal(b)[4].exitCode]).toEqual([1, 1]);
+    expect([journal(b)[1]!.exitCode, journal(b)[4]!.exitCode]).toEqual([1, 1]);
   });
 
   test("a baseline that cannot be read when a failed check is judged is said, and the check fails: nothing is allowed by a baseline that is not there", 120_000, () => {
@@ -1116,7 +1116,7 @@ describe("adw flow, graded: a failure that main also has is allowed BY NAME (202
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-twice): the check failed twice in a row")]);
     expect(r.all).toContain("the baseline of main could not be read");
     expect(r.all).not.toContain("verified:");
-    expect([journal(b)[1].exitCode, existsSync(join(runDir(b), "baseline-verify.1.json"))]).toEqual([1, false]); // no comparison could be kept
+    expect([journal(b)[1]!.exitCode, existsSync(join(runDir(b), "baseline-verify.1.json"))]).toEqual([1, false]); // no comparison could be kept
   });
 
   test("a baseline that is not there refuses the start before anything is made", () => {
@@ -1134,6 +1134,6 @@ describe("adw flow, graded: a failure that main also has is allowed BY NAME (202
     const { box: b, r } = startWith(s, gradedOn(`bun ${checkFile} 1`));
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-twice): the check failed twice in a row")]);
     expect(r.all).not.toContain("baseline of main"); // nothing is said of a baseline nobody gave
-    expect([journal(b)[1].exitCode, text(join(runDir(b), "baseline.txt"))]).toEqual([1, "# no baseline of main was given: a failed check fails\n"]); // and its record says so
+    expect([journal(b)[1]!.exitCode, text(join(runDir(b), "baseline.txt"))]).toEqual([1, "# no baseline of main was given: a failed check fails\n"]); // and its record says so
   });
 });
