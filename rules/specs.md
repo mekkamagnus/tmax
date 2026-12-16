@@ -21,7 +21,8 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
   closes keeps only its line `DECIDED <date>: "<label>"`, which sends the reader there.
 - A finding, a verdict, the answer of a coach, the fix of a round and the numbers of the evidence
   go to the record. They are history: they are not reworded after they are written. The Status of
-  a finding is the one thing a round brings up to date.
+  a finding is the one thing a round brings up to date. A correction is a new line that says what
+  it corrects.
 - What was measured before round 1 goes to the record, under "Measured before round 1". A sentence
   that a round finds without a measure is measured in that round: its row joins the same table and
   names the round. A row is not changed.
@@ -34,8 +35,7 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
 
 - The prompt of a round carries the spec WHOLE, the section of the round before, and the table of
   findings. It does not carry the whole record.
-- After a round, of the two files only the record is written. The spec is not rewritten by a script
-  after a round.
+- After a round the record is written. The spec is not rewritten by a script after a round.
 - A change to the spec is a commit of its own that says what changed and why.
 - A rebase renames the commits of a branch: the record names the subject of a commit beside its
   sha.
@@ -44,6 +44,8 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
   each line against the code before it fixes by class.
 - The section of a round in the record says the tokens of its prompt, its spec, its verdict and
   the answer of its coach (bytes / 4), so that a saving is measured and not assumed.
+- A round without a coach writes `none`, and `coach 0` in its tokens.
+- A run the piece does not make is written `none`, with its reason, under Evidence.
 
 ## The grading loop of a documentation piece
 
@@ -79,7 +81,7 @@ criteria, the decisions and Open in the spec. Nothing else of it is rewritten.
 ## Why
 
 Before its history was moved, on 2026-12-15, `SPEC-469` read 24.9K tokens, and about 11.4K of
-them were the history of its
-rounds. What a session reads stays in its context and is paid for again at every later call.
-At bytes / 4: 99,471 bytes at the commit before the move (`ba878ede`), 53,927 at the move (`ec6d063e`).
-The user chose the split on 2026-12-15 ("Let's implement R2").
+them were the history of its rounds. What a session reads stays in its context and is paid for
+again at every later call. At bytes / 4: 99,471 bytes at the commit before the move
+(`ba878ede`), 53,927 at the move (`ec6d063e`). The user chose the split on 2026-12-15
+("Let's implement R2").
