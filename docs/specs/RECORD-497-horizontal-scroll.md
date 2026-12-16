@@ -11,12 +11,19 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-8 | HIGH | The source of the head (`909a62e5`, from `8cb4d526`) does NOT refuse a negative number: the setters hold the MUTATION of the settings (`if (!Number.isInteger(value))`), because the script of that mutation ended with `process.exit` inside its `try`, so its `finally` never put the source back, and the commit was made from that file. The four rows of the settings are red on the head. The manual says a refusal the code has not. | fixed `5f3af17e`, awaiting round 2 |
-| F-2 | 1 | C-5 | MEDIUM | The criterion says `ze` "does not scroll when the cursor is on the screen"; the code and Neovim's row `ze-scrolled-cursor-on-screen` (`5zlze`: from 5 to 0 with the cursor on screen) say the opposite. The name of the row says it too. | fixed `5f3af17e` (the docstring) and in the spec, awaiting round 2 |
-| F-3 | 1 | the design 6 | MEDIUM | The renderer reads the marks from `state.activeMinorModes`, the modes of the FOCUSED buffer, for every pane (`buffer-lines.ts:1388`): a pane that shows a buffer without the mode draws the marks of the focused buffer. `windowWrapActive` derives wrap for each pane from its own buffer. No row reaches it: the rows have one window. | fixed `5f3af17e` (the code and two rows), awaiting round 2 |
-| F-4 | 1 | C-1, C-2, C-3 | LOW | The evidence of the live half (`rows-r1.log`) holds 75 files and NONE of the three files of the piece: `files.txt` was made from the list of the first session, before they existed. No log under `GRADE/497` with a line of head records a run of the renderer and of the client file; the only green of the editor file (`settings-green-table.log`) was written before the commit it claims. | closed in the scripts of the evidence (`GRADE/497/files-of.ts`), awaiting round 2 |
-| F-5 | 1 | C-3 | LOW | The Evidence of C-3 says 9 rows and lists nine; the file of the real client runs ten (`dots-g$` was added). | fixed in the spec, awaiting round 2 |
-| F-6 | 1 | the design 1 | LOW | "When there is no room on both sides, the cursor goes to the middle": the branch `offRight >= offLeft` of `followLeft` (`horizontal-scroll.ts:99`) is reached by no row of the table (the cases set a margin of 1 or 2 only). | fixed `5f3af17e` (five rows), awaiting round 2 |
+| F-1 | 1 | C-8 | HIGH | The source of the head (`909a62e5`, from `8cb4d526`) does NOT refuse a negative number: the setters hold the MUTATION of the settings (`if (!Number.isInteger(value))`), because the script of that mutation ended with `process.exit` inside its `try`, so its `finally` never put the source back, and the commit was made from that file. The four rows of the settings are red on the head. The manual says a refusal the code has not. | fixed `5f3af17e`; closed round 2 (none is named again) |
+| F-2 | 1 | C-5 | MEDIUM | The criterion says `ze` "does not scroll when the cursor is on the screen"; the code and Neovim's row `ze-scrolled-cursor-on-screen` (`5zlze`: from 5 to 0 with the cursor on screen) say the opposite. The name of the row says it too. | fixed `5f3af17e` (the docstring) and in the spec; closed round 2 (none is named again) |
+| F-3 | 1 | the design 6 | MEDIUM | The renderer reads the marks from `state.activeMinorModes`, the modes of the FOCUSED buffer, for every pane (`buffer-lines.ts:1388`): a pane that shows a buffer without the mode draws the marks of the focused buffer. `windowWrapActive` derives wrap for each pane from its own buffer. No row reaches it: the rows have one window. | fixed `5f3af17e` (the code and two rows); closed round 2 (none is named again) |
+| F-4 | 1 | C-1, C-2, C-3 | LOW | The evidence of the live half (`rows-r1.log`) holds 75 files and NONE of the three files of the piece: `files.txt` was made from the list of the first session, before they existed. No log under `GRADE/497` with a line of head records a run of the renderer and of the client file; the only green of the editor file (`settings-green-table.log`) was written before the commit it claims. | closed in the scripts of the evidence (`GRADE/497/files-of.ts`); closed round 2 (none is named again) |
+| F-5 | 1 | C-3 | LOW | The Evidence of C-3 says 9 rows and lists nine; the file of the real client runs ten (`dots-g$` was added). | fixed in the spec; closed round 2 (none is named again) |
+| F-6 | 1 | the design 1 | LOW | "When there is no room on both sides, the cursor goes to the middle": the branch `offRight >= offLeft` of `followLeft` (`horizontal-scroll.ts:99`) is reached by no row of the table (the cases set a margin of 1 or 2 only). | fixed `5f3af17e` (five rows); closed round 2 (none is named again) |
+| F-7 | 2 | C-11 | MEDIUM | C-11 says the manual has an entry for each of the mode and its three names. It has one entry, `edge-marks-set`: `global-edge-marks-mode` is in neither the manual nor the built info (`rg -c` answers nothing in both), and `edge-marks-mode` has no entry of its own. | fixed `610c779a` (two entries of the manual and the .info), awaiting round 3 |
+| F-8 | 2 | C-10 | LOW | No row proves "a wide character that does not fit before them leaves its cell blank": in `dots-wide` the wide characters end at cell 10 and fit before the dots at 11 to 13; no case places a wide character at cell 11 of 13. | fixed `610c779a` (two rows), awaiting round 3 |
+| F-9 | 2 | C-5 | LOW | The sentence of C-5 says "less the margin" where the code and Neovim ADD it (`normal.c:2900`: `if (col + siso < n) col = 0; else col = col + siso - n + 1`). No row stands at the boundary (the cursor's character ending at cell 18 or 19 of 20 with a margin of 2). The class of finding 2 of round 1, on the same sentence: the sentence proposed by the coach was taken without reading its sign against the code. | fixed in the spec and `610c779a` (three rows, the docstring), awaiting round 3 |
+| F-10 | 2 | C-7 | LOW | `g$` with a count in Neovim goes down count − 1 lines first (`normal.c:5334`); tmax consumes the count and drops it. No row has a count on a `g` key but `gM`. | fixed `610c779a` (the code and five rows), awaiting round 3 |
+| F-11 | 2 | C-4 | LOW | In a window that is not the only one, the editor asks the calculation with the width of the WHOLE terminal (`editor.ts:2903`, and `window-text-width`, `viewport-left-set`) while the renderer asks it with the width of the pane (`buffer-lines.ts:1367`): read in the code, in a side-by-side split each key makes the text slide under the cursor. No row reaches it; "Out of this piece" does not say it. | fixed `610c779a` (the code and one row), awaiting round 3 |
+| F-12 | 2 | C-8 | LOW | No row proves that the renderer reads the two settings: the renderer file builds every state with a config that has neither, and in the editor file the ask of the renderer changes nothing. A renderer with the step 1 and the margin 0 would pass every row. | fixed `610c779a` (the config of the renderer's state and eleven rows), awaiting round 3 |
+| F-13 | 2 | — | LOW | Two places of the spec keep the text of an earlier state beside the new one: the line of status has a stray line ("the user to Q-1 (the old marks). Not pushed."), and rule 7 of the design tells what the rows drew before the change beside what they draw now. | fixed in the spec, awaiting round 3 |
 
 ## Measured before round 1
 
@@ -188,6 +195,56 @@ round needs to judge the spec.
   by what was decided (nothing with the marks off, `..` and `>` with them on); one row added. 23 pass.
 - **Tokens (bytes / 4):** prompt 2143, spec 7002 (as the round read it: 27178 bytes before the lines of 13:56), verdict 1219, coach 4440.
 
+
+## Round 2 — 2026-12-16
+
+- **Head:** `b4255269` (the fix `5f3af17e`, the spec and the record). **Grader:** glm-5.4[1m], headless and
+  read-only (14:38:06 to 14:45:55). The evidence: `GRADE/497/rows-r2.log` (103 files of 103 pass, the four files
+  of the piece among them; the list made from the code), `main-red-r2.log` (2 + 1 rows red on main too),
+  `typecheck-r2.log` (the four projects, 0 errors).
+- **Verdict:** C-1 to C-10 MET; C-11 NOT MET; C-12 and C-13 DEFERRED. `GRADE: 7/10`. Seven findings (one
+  MEDIUM, six LOW), `GRADE/497/round-2/grade.md`. The six findings of round 1 are closed by this verdict: none is
+  named again. What it attacked and found holding: the refusal of the settings; the marks of each pane; the five
+  rows of "no room on both sides".
+- **Coach:** glm-5.4[1m], read only (`GRADE/497/round-2/COACH.md`, 14:47:00 to 14:51:26; its lines, one by
+  finding):
+  - F-7, C-11, MEDIUM: a name the piece registers that the manual does not describe, hidden by a count in the
+    evidence that does not count it; two entries in the manual.
+  - F-8, C-10, LOW: a door of a rule that no case opens while a comment says a case does; one case.
+  - F-9, C-5, LOW: a sentence of a criterion that differs from the code and from Neovim, with no row where the two
+    readings differ — the class of finding 2 of round 1; the sentence AND two rows at the boundary this time.
+    Member: the docstring of `scroll-cursor-end`.
+  - F-10, C-7, LOW: a key bound with the meaning of Neovim whose count is read and not used; the code follows
+    Neovim and one row holds it. Members: `g0`, `g^`, `gm` (what Neovim does with a count on them was not
+    read: measured by the tab — they stay on their line).
+  - F-11, C-4, LOW: a width read from the whole terminal where the pane drawn has another one — the class of
+    finding 3 of round 1; the coach recommended a sentence under "Out of this piece" and no code.
+  - F-12, C-8, LOW: a test whose state leaves out the thing its rows are named for.
+  - F-13, LOW: the text of an earlier state left in a file that was rewritten.
+- **Classes:** three are back from round 1 — a sentence of a criterion that differs from the code (F-2 → F-9), a
+  property read once from the whole where each pane has its own (F-3 → F-11), stale text or numbers (F-5 → F-13) —
+  and four are new: a name without an entry in the manual (F-7), a door of a rule no case opens (F-8), a count
+  read and dropped (F-10), a state that leaves out what its rows are named for (F-12).
+- **Fix:** `610c779a` (the code, the rows, the manual) and the commit of the spec that follows it. By class:
+  (F-7) two entries of the mode in the manual, `tlisp.info` built again, twelve names with an entry;
+  (F-8) two rows of a wide character that leaves a blank cell under the dots — the coach's cell was off by one (in
+  a window of 20 the ninth wide character ends on the odd last cell of the text, so it cannot fit there either);
+  (F-9) the sentence read against the code this time, three rows at the boundary, the docstring;
+  (F-10) `g$` goes down count − 1 lines, five rows (`3g$` and `99g$` land on the third line; `g0`, `g^`, `gm`
+  stay on the first);
+  (F-11) ONE DEPARTURE from the coach: the code is changed — `focusedPaneWidth` (the pane of the focused window as
+  the renderer lays the panes out) is asked by the editor after a key and by the primitives; a row seen red before
+  the fix (`GRADE/497/split-width-red.log`: the editor held 0 after `$`);
+  (F-12) the settings of a row in the config of the renderer's state, and eleven rows that read the renderer alone
+  from the first column: with the settings left out six are red (`mutate-render-settings.out`); the six others
+  give the same column with the default settings and say so;
+  (F-13) the status, the stray line, and the "before the change" of rule 7 (which was also doubled on two lines),
+  and the row of C-4 was broken over two lines by the script of the round before: joined.
+- **What the fix found on the way:** the comparison tool read the first and the last cell of the FIRST ROW of
+  Neovim's screen where the answer of tmax reads the row of the cursor; no row had taken the cursor to another
+  line. It reads the cursor's row now, and its answer carries the cursor's line (`cursorLine`), which the renderer
+  test uses to put the cursor there. The table has 103 rows; the 93 old ones are identical.
+- **Tokens (bytes / 4):** prompt 3850 (with the section of round 1: 1412), spec 7373 (as the round read it), verdict 1483, coach 2675.
 
 ## Evidence (written once, at the end)
 
