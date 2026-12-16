@@ -4,6 +4,8 @@ A PureScript program that replays a recorded run, reports the repeated work and 
 
 **It is read-only.** It starts no worker, sends nothing and writes nothing: it reads one file and prints one report. Nothing it prints happened. The runner under `adws/*.ts` is not touched, and live scheduling, enforcement and the cutover are not in this phase.
 
+**The engine is on `main`, opt-in (2026-12-17).** The sections below are its stages and commands as they stand; the default runner is still the TypeScript one, and nothing under `adws/*.ts` calls the engine. To run one real issue on it while the default stays: [Run one issue on the engine](#run-one-issue-on-the-engine--the-short-real-pilot-rfc-056).
+
 ## Usage
 
 The bundle is committed, so a checkout needs only Bun:
@@ -940,6 +942,37 @@ the hold is a record of the ledger; nothing was launched
 - The **address is in no page of Z.ai** (section 10.2): the meters of the community use it, and it can change with no notice. When it does, the launch is said not read, and nothing is held.
 
 **Tests.** `test/unit/adw-quota-before-launch.test.ts` (6), with a stand-in of the endpoint that is a process of its own (`fixtures/quota/fake-quota.ts`: the shape of section 10.2, the percentage scripted through a file of state): the state said before the launch and the key sent to the address alone; the hold at 93 % (nothing reserved, one record), no second hold while there is no room, the hold ended and the launch made when there is room; `--quota-limit 95` and `--no-quota`; a window that cannot be read (no file of settings; an answer of another shape) holds nothing; a job of Codex ends the hold and reads nothing; a shadow writes nothing; a flow held at 93 % and taken to its end by a resume once the window has room. The real endpoint is not asked by the tests.
+
+## Run one issue on the engine — the short real pilot (RFC-056)
+
+The engine is on `main` and **opt-in**: the default is still the TypeScript runner (`bun run adw`, the skills `/adw-plan` and `/adw-implement`), and nothing under `adws/*.ts` calls the engine. Three real issues run on the engine before the default switches to it (RFC-056, section 6; [ADR-0336](../../docs/adrs/ADR-0336-adw-engine-opt-in.md)). The lead names the three issues; this section starts none.
+
+The block below was run as it is written, with the stand-in of the CLI in place of the real one (no model is called): the start ended `DONE: 4 of 4 steps`, and the records were where the table says.
+
+One issue runs on the engine by the engine's own command, from the root of a checkout of `main`:
+
+```sh
+B=adws/engine/bundle/adw-gate.js
+bun $B flow preview --recipe bugfix --issue <N> --input "<what is wrong in #N, and what right looks like>" --check-verify "bun test <the test files of the fix>"
+bun $B flow start   --recipe bugfix --issue <N> --input "<the same text>" --repo . --route glm-auto \
+                    --check-verify "bun test <the test files of the fix>" \
+                    --calls 12 --time-ms 7200000 --tokens 900000 --by coordinator
+bun $B flow status  --id <the workspace the start prints>        # where the run stands
+bun $B flow resume  --id <the workspace> --retry                 # after a step failed and its cause was fixed
+```
+
+- The preview is refused when a word is missing, and starts nothing: run it first.
+- `--input` is ONE word of the command: write it between quotes. `--check-verify` is the operator's command, run in the worktree of the run with no shell: give it the **targeted** tests of the fix, never the whole suite (it is a heavy run).
+- The checkout is **read, never written**: the run works in a worktree of its own. Do not start it in a checkout that is not at `main` without `--base <rev>`.
+- On a weekday between 14:00 and 18:00 by the clock of Shanghai the model is `glm-5.3-flash`; outside those hours it is `glm-5.4`.
+
+| Where the record goes | What it holds |
+|---|---|
+| `agents/<workspace>/runs/<run>/` | The run: `flow.json` (what it was given), `worktree.json`, `live.jsonl` (what was seen while each job ran), `p2-task/` (the ledger of the task, the receipts) and `stages/<step>/attempt-<n>/` (the prompt, the answer and the raw output of each job, **private**: 0600 in a folder 0700). |
+| `agents/ledger/adw-<workspace>-<run>.jsonl`, `agents/ledger/adw-<workspace>.jsonl` | The committed record of the run and the links of its workspace, in the convention of [agents/ledger/README.md](../../agents/ledger/README.md). The flow stages and commits nothing: commit them with the landing of the issue. |
+| `<repo>.adw-<run>/`, branch `adw/<workspace>-<run>` | The worktree of the run: the change the engine made, **uncommitted**. Whether the result was good is read there and in the answer of the review; the commit, the tests of the whole repository and the landing are the operator's. |
+
+**What such a run is.** Not graded: four steps (a research that reads, a fix that writes, the check, a review that reads), each tried at most three times; it ends at *fixed, checked and reviewed*. Each job of GLM is bounded by its deadline (20 minutes) and, by default, by the limit of tokens in flight at what remains of the allowance (900,000 tokens for the run here; the estimate of a step stays 100,000 and is not resized). The window of five hours of the plan is read before each launch, and the launch is held at 90 per cent used or more. The exit code of the start is 0 when the recipe is done, 1 when a step failed, 6 when a hold ended it; `flow status` says which.
 
 ## Not in phases 1 and 2
 
