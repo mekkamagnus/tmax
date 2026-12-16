@@ -33,13 +33,15 @@
 module ADW.Task.Job
   ( Args
   , job
+  , withRoom
   ) where
 
 import Prelude
 
 import Data.Array ((:), concat, elem, filter, nub)
 import Data.Either (Either(..), either)
-import Data.Maybe (Maybe(..), maybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.String (drop, take) as Str
 import Data.String.Common (joinWith, split)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
@@ -48,12 +50,13 @@ import Effect.Class.Console (error, log)
 import Node.Process (setExitCode)
 
 import ADW.Document (documentsIn, stampFile)
-import ADW.Host (askServer, listTracked, listUntracked, nowMs, pathExists, readText)
+import ADW.Host (askServer, getEnv, listTracked, listUntracked, nowMs, pathExists, readText, readQuota)
 import ADW.Json (decInt, decObj, parse)
-import ADW.Route (Role(..), Route(..), Selection, choose, hello, replyIds, rest, roleOf, routeOf, sandboxOf)
+import ADW.Route (Role(..), Route(..), Selection, choose, hello, replyIds, rest, roleOf, routeOf, sandboxOf, utcStamp)
 import ADW.Task.Decide (Request, used)
-import ADW.Task.Ledger (findAttempt, unknownTokens)
-import ADW.Task.Run (Ctx, dispatch, readLedger, refused, takeAttempt)
+import ADW.Task.Ledger (Line, blank, findAttempt, unknownTokens)
+import ADW.Task.Live (howLong)
+import ADW.Task.Run (Ctx, dispatch, readLedger, record, refused, stamp, takeAttempt)
 import ADW.Workspace (readRelationships, recordArtifact, releaseAttemptIn)
 
 type Args =
@@ -68,7 +71,11 @@ type Args =
   , codex :: String -- the executable that is Codex (`codex`, or one file: the tests)
   , glm :: String -- the executable that is the Claude CLI for GLM (`claude`, or one file)
   , stamp :: Boolean -- stamp the RFC, ADR, spec, BUG and CHORE documents the job made (not with --no-stamp)
-  , maxTokens :: Int -- the limit of tokens in flight at the most; 0: the tokens that remain of the allowance of the task; below 0: none (--no-token-limit)
+  , maxTokens :: Int -- the limit of tokens in flight at the most; 0: none asked (--no-token-limit below 0 says the same)
+  , quotaUrl :: String -- where the quota of the GLM plan is read (docs/glm-usage.md, section 10.2); empty: the address of the plan
+  , quotaSettings :: String -- the settings of the CLI whose `env.ANTHROPIC_AUTH_TOKEN` is the key of the plan; empty: `~/.claude/settings.json`
+  , quotaLimit :: Int -- the launch of a job of GLM is held when the window of five hours is this per cent used or more (90)
+  , noQuota :: Boolean -- read nothing of the plan (--no-quota)
   }
 
 -- The arguments are checked before anything is read or written.
@@ -140,8 +147,16 @@ jobOf ctx request a shadow after = case check a of
         now <- clock
         decided ok (choose CodexFirst now (Just probe))
 
-  decided ok selectionE = case selectionE of
-    Left why -> finish ((refused 2 why) { said = [ why, "nothing was written and nothing was launched" ] })
+  -- The window of the plan is read BEFORE anything is reserved (for either provider: a job of Codex
+  -- ends a hold of the window, since the window is not its own, and reads nothing).
+  decided ok selectionE = quotaBefore ctx request a shadow (either (const "") (_.provider) selectionE)
+    ( \lines -> case lines of
+        Left held -> finish { code: 6, launches: 0, kind: "held", said: held }
+        Right said -> decidedWith said ok selectionE
+    )
+
+  decidedWith said ok selectionE = case selectionE of
+    Left why -> finish ((refused 2 why) { said = said <> [ why, "nothing was written and nothing was launched" ] })
     Right selection -> do
       let
         r =
@@ -168,7 +183,7 @@ jobOf ctx request a shadow after = case check a of
           _, _ -> "no limit of tokens in flight for codex: its usage is known at its end only (the job is bounded by its deadline), and what it reports then is charged"
       if shadow then do
         out <- dispatch ctx r true (stageCommand ctx a ok.role selection limit)
-        finish out { said = [ selection.why, limitSaid ] <> out.said }
+        finish out { said = said <> [ selection.why, limitSaid ] <> out.said }
       else do
         -- The attempt of the stage is taken before the reservation (the job keeps its
         -- private folder under it when no folder is given), and is given back when nothing
@@ -204,13 +219,147 @@ jobOf ctx request a shadow after = case check a of
                 else pure []
               -- A job that had a limit, was not stopped at it, and used more than it: said so.
               unheld <- limitNotHeld ctx r' limit selection.provider folder
-              finish out { said = [ selection.why, limitSaid ] <> out.said <> marked <> unheld }
+              finish out { said = said <> [ selection.why, limitSaid ] <> out.said <> marked <> unheld }
 
--- A job that had a limit of tokens in flight, ended by itself, and reported at its end MORE
--- than that limit: the limit did not hold. It is said, with the numbers: a limit that does
--- not hold is not a limit because nothing says so. (Measured 2026-12-15, one live run: the
--- stream of the CLI 2.1.329 on glm-5.4 says 0 in the usage of every message, so the job was
--- never stopped, and it reported 125655 tokens at its end under a limit of 50000.)
+-- Where the quota of the GLM plan is read (docs/glm-usage.md, section 10.2: the address is in no page
+-- of Z.ai; the meters of the community use it, and it can change with no notice).
+quotaAddress :: String
+quotaAddress = "https://api.z.ai/api/monitor/usage/quota/limit"
+
+-- The request of the quota is given ten seconds: a launch waits for it, or goes on without it.
+quotaTimeoutMs :: Int
+quotaTimeoutMs = 10000
+
+-- A moment in the clock of UTC, as HH:MM:SS.
+clockUtc :: Number -> String
+clockUtc at = Str.take 8 (Str.drop 11 (utcStamp at)) <> " UTC"
+
+-- The window of five hours of the plan, read before a job of GLM is launched (docs/glm-usage.md,
+-- sections 10.2 and 10.7; the decision of the user of 2026-12-15, "Add it"). One request that calls
+-- no model. Where the window stands is said before the launch. At --quota-limit per cent used or
+-- more the launch is HELD (`quota-window`, a record of the ledger): nothing is reserved, nothing is
+-- launched, and the flow is taken up again by a resume. A hold of the window that is open ends when
+-- a launch finds room (a record `resumed`: the launch reads the window at that very moment, and
+-- holds the task anew when it still has none). When the window cannot be read that is said, and the
+-- launch is not held by it. In the shadow nothing is written: the launch that WOULD be held is said.
+-- For a job that does not go to GLM nothing is read, and a hold of the window ends (the window is
+-- not that of the other provider).
+quotaBefore :: Ctx -> Request -> Args -> Boolean -> String -> (Either (Array String) (Array String) -> Effect Unit) -> Effect Unit
+quotaBefore ctx request a shadow provider next
+  | a.noQuota = next (Right [])
+  | otherwise = do
+      heldByQuota <- isHeldByQuota ctx
+      if provider /= "glm" then do
+        when heldByQuota (releaseQuotaHold ctx request.id)
+        next (Right [])
+      else do
+        settings <- quotaSettingsPath a
+        -- The file of settings of the CLI is not there, and none was given: the plan is not set up
+        -- for this user (the CLI of GLM could not run for it either). Nothing is read, nothing is said.
+        there <- pathExists settings
+        if not there && a.quotaSettings == "" then
+          next (Right [])
+        else
+          readQuota (if a.quotaUrl == "" then quotaAddress else a.quotaUrl) settings quotaTimeoutMs \q -> do
+          now <- nowMs
+          let
+            room = q.ok && q.percent < a.quotaLimit
+
+            stands =
+              "the plan's window of five hours is at " <> show q.percent <> " % used; it resets at " <> clockUtc q.resetAt
+                <> (if q.resetAt > now then " (in " <> howLong (q.resetAt - now) <> ")" else "")
+          if not q.ok then next (Right [ "the plan's window of five hours was NOT read (" <> q.why <> "): the launch is not held by it" ])
+          else if room then do
+            when heldByQuota (releaseQuotaHold ctx request.id)
+            next (Right [ stands ])
+          else if shadow then
+            next (Right [ stands <> ": the launch WOULD be held (quota-window: --quota-limit " <> show a.quotaLimit <> ")" ])
+          else if request.id == "" then next (Left [ stands ]) -- a flow reading the window again: no launch, no new hold
+          else do
+            unless heldByQuota (holdForQuota ctx request stands a.quotaLimit)
+            next
+              ( Left
+                  [ "quota-window: " <> stands <> ": the launch of `" <> request.id <> "` is held (--quota-limit " <> show a.quotaLimit
+                      <> ") — resume the flow when the window has room"
+                  , "the hold is a record of the ledger; nothing was launched"
+                  ]
+              )
+
+-- For a FLOW that finds its task held for the window of the plan: the window is read again (the
+-- flags of the flow say where). With room — or when nothing is read, or the window cannot be read,
+-- as at a launch — the hold ends and the run may go on; without room it stands. SAID is what the
+-- reading said (where the window stands, or why it was not read).
+withRoom :: Ctx -> Args -> (Array String -> Boolean -> Effect Unit) -> Effect Unit
+withRoom ctx a next =
+  quotaBefore ctx { id: "", kind: "", question: "", target: "", whyBroad: "", after: "", reason: "", scope: "", expect: "", stop: "", checked: ""
+                  , newTool: false, estimateMs: 0, estimateTokens: 0, role: "", provider: "", model: "", note: "", stage: "", attempt: 0
+                  , findings: "", remaining: "", proposal: ""
+                  } a false "glm" (\r -> next (either identity identity r) (either (const false) (const true) r))
+
+-- Whether the task is held for the window of the plan.
+isHeldByQuota :: Ctx -> Effect Boolean
+isHeldByQuota ctx = do
+  tE <- readLedger ctx
+  pure (either (const false) (\t -> maybe false (\h -> h.rule == "quota-window") t.held) tE)
+
+-- The record that ends a hold of the window: the launch reads the window again at this very moment.
+releaseQuotaHold :: Ctx -> String -> Effect Unit
+releaseQuotaHold ctx requestId = do
+  _ <-
+    record ctx 16
+      ( \t ->
+          pure
+            ( Right
+                ( stampRun ctx
+                    ( blank
+                        { seq = t.seqOf + 1
+                        , kind = "resumed"
+                        , request = requestId
+                        , by = "adw-task"
+                        , note = "the plan's window of five hours has room again: the hold `quota-window` ends"
+                        }
+                    )
+                )
+            )
+      )
+  pure unit
+
+-- The record that holds the task for the window of the plan.
+holdForQuota :: Ctx -> Request -> String -> Int -> Effect Unit
+holdForQuota ctx request stands limit = do
+  _ <-
+    record ctx 16
+      ( \t ->
+          pure
+            ( Right
+                ( stamp ctx request
+                    ( blank
+                        { seq = t.seqOf + 1
+                        , kind = "held"
+                        , request = request.id
+                        , rule = "quota-window"
+                        , reason = stands <> ": the launch is held at --quota-limit " <> show limit
+                        , question = "resume the flow when the window has room"
+                        , by = "adw-task"
+                        }
+                    )
+                )
+            )
+      )
+  pure unit
+
+-- A record of the run alone: it is not the record of an attempt, and names no stage.
+stampRun :: Ctx -> Line -> Line
+stampRun ctx l = l { workspace = ctx.workspace, run = ctx.run }
+
+-- The file of the settings of the CLI: the one given, or that of the home of the user.
+quotaSettingsPath :: Args -> Effect String
+quotaSettingsPath a =
+  if a.quotaSettings /= "" then pure a.quotaSettings
+  else do
+    home <- getEnv "HOME"
+    pure (fromMaybe "" home <> "/.claude/settings.json")
+
 -- FOLDER is the folder of the job: its report says whether its provider reported a usage WHILE it ran.
 -- Two things can happen to a job that ends by itself above its limit, and they are not one:
 -- the usage that passed the limit came as the job ended, with its answer (then nothing was

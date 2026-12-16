@@ -14,6 +14,7 @@ module ADW.Host
   , runObserved
   , Observation
   , askServer
+  , readQuota
   , randomHex
   , makeDirs
   , makeDirExclusive
@@ -94,6 +95,13 @@ foreign import runObserved
 -- ids wanted are in (0), when the server ends first (1), at the deadline (2), or when it
 -- cannot start (3). What is asked, and which replies are waited for, is decided by the caller.
 foreign import askServer :: String -> Array String -> String -> String -> Array Int -> Int -> ({ text :: String, code :: Int } -> Effect Unit) -> Effect Unit
+
+-- The quota of the GLM plan (docs/glm-usage.md, section 10.2): one request that calls no model. OK: it
+-- was read; WHY: when it was not (a reason, never the body of the answer); PERCENT: the part of the
+-- window of five hours that is used (0 to 100); RESETAT: when it resets, in milliseconds (below 0
+-- when the answer does not say). The key is read from the settings of the CLI and is sent to the
+-- address alone.
+foreign import readQuota :: String -> String -> Int -> ({ ok :: Boolean, why :: String, percent :: Int, resetAt :: Number } -> Effect Unit) -> Effect Unit
 
 -- `n` random bytes as lowercase hex, from the cryptographic source of the runtime.
 foreign import randomHex :: Int -> Effect String

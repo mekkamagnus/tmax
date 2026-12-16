@@ -213,6 +213,7 @@ Exit codes of `ask`: `0` the command passed, `1` it failed, `2` refused (the usa
 | `delegation-needs-a-justification`, `duplicate-assignment` | A delegation names a question, why the worker cannot answer it, a bounded scope, an expected result and a stop condition. A question assigned before is refused; `task outcome` records whether the result was used, unused or unknown. |
 | `tooling-needs-a-check`, `tooling-approval` | A tool names the existing option tried. A new tool is held until the coordinator approves that gap; an approval of another gap approves nothing, and the ledger refuses the reservation itself. |
 | `estimate-tokens-needed`, `limit-calls`, `limit-time`, `limit-tokens` | Each request reserves one call, an estimate of time and, where the task has a token allowance, an estimate of tokens (more than 0: a request without an estimate is denied, not let through without a charge). At the limit the request is not launched and the hold is written with the spend, the findings, the remaining question and the smallest proposed extension. |
+| `quota-window` | Before a job of GLM is launched the window of five hours of the plan is read (one request that calls no model) and said. At 90 per cent used or more (`--quota-limit`) the launch is held: nothing is reserved. The hold ends by itself when a launch, or the next pass of a `flow resume`, finds room. |
 | `extended` | An extension adds calls, time or tokens, names who gave it and why, and stays inside twice the opening allowance. It ends a hold only on an allowance it adds: a hold for an outcome nobody knows, or for an approval, is not an extension's to end, and an extension takes no approval away. |
 | `warned` | At 80 per cent of an allowance, once for calls, time and tokens each. |
 
@@ -892,6 +893,42 @@ research.1 ended with exit code 125 …; it reported at least 49713 tokens (it w
 **Found on the way.** (1) The answer of a streamed job is its `result` object, and `"type":"result"` is **not at its head**: the object begins with `duration_api_ms`, and its type comes 3322 characters in. Read at the head of the line only, it was missed: every real streamed job ended `exit code 2`, its usage unknown. (2) A job shorter than one look of its controller was said by its end alone: under a load its kinds were never named; the first reading of a report that is over says now, once and with its counts, what it holds.
 
 **Tests.** `test/unit/adw-stream-recorded.test.ts` (9): the two recorded streams, replayed — without the raw events (the answer found again, the exact usage, the limit said not to have held) and with them (the job ends well under a limit above it; stopped after the call that passes it: exit 125, its usage a lower bound, the next request held; a flow: the lines, the journal, the status). `test/unit/adw-inflight-limit.test.ts` (11): the meter against the stand-in — the stop at the limit, a message counted once, a flood stopped, an unreadable usage, privacy, print mode; `--max-tokens`; the default (no limit); codex not metered and said so. `test/unit/adw-live.test.ts` (13): the stream with its usage said as each call ends; the default (one answer at the end); print mode by `--no-token-limit`.
+
+## The window of five hours of the plan, read before a launch — `--quota-limit` (RFC-056)
+
+Every tab and every session of this machine share **one quota of five hours** of the GLM plan, counted in tokens (`docs/glm-usage.md`, sections 1, 9 and 10.2). A flow could launch a job into a window that is nearly used: the job would be refused by the provider after a few calls, or would take what the other tabs needed. From this change **before each launch of a job of GLM the engine reads the window**, says where it stands, and **holds the launch at 90 per cent used or more** (section 10.7 of that document: "Read the quota. If the entry of unit 3 is at 90 or more, wait"). Decided by the user on 2026-12-15 ("Add it").
+
+```text
+# the default: ~/.claude/settings.json gives the key of the plan; the address is that of section 10.2; 90 per cent
+bun $B flow start --recipe research … --route glm-auto
+bun $B task job --id t1 --agents-dir $A --request s1 --route glm-auto … [--quota-limit <pct>] [--quota-url <url>] [--quota-settings <file>] [--no-quota]
+```
+
+```text
+the plan's window of five hours is at 9 % used; it resets at 08:43:25 UTC (in 3 h 52 min)
+route glm-auto; glm/glm-5.4 (outside the peak hours, Wed 2026-12-16 19:43)
+…
+quota-window: the plan's window of five hours is at 93 % used; it resets at 08:43:25 UTC (in 3 h 52 min): the launch of `research.1` is held (--quota-limit 90) — resume the flow when the window has room
+the hold is a record of the ledger; nothing was launched
+```
+
+**What it does.**
+
+- **One request that calls no model**: `GET` on the address of section 10.2, with the key of the plan as a bearer. The key is read from the settings of the CLI (`env.ANTHROPIC_AUTH_TOKEN` of `~/.claude/settings.json`, or `--quota-settings <file>`) and is **sent to that address alone**: it is never printed, returned or kept. Of the answer four fields are kept: whether it could be read, why not, the **percentage of the window that is used** (a whole number), and **when it resets**.
+- **Said before the launch**, on the standard output: `the plan's window of five hours is at 9 % used; it resets at 08:43:25 UTC (in 3 h 52 min)`.
+- **Held at the limit**: `--quota-limit <pct>` (90 by default). The hold is a record of the ledger (`rule: quota-window`): nothing is reserved, nothing is launched, the exit is 6, and `flow status` says `held`.
+- **It ends by itself**: the window fills again with nobody recording anything. So at every launch, and at every pass of a `flow resume`, an open hold of the window makes the engine read the window again. With room the hold ends (a record `resumed`) and the launch, or the run, goes on from where it stands; without room the run stays held and says where the window stands now. A job that does not go to GLM (Codex) reads nothing and ends such a hold: the window is not its own.
+- **Where the plan is not set up** — no file of settings in the home and none given — nothing is read and nothing is said: the CLI of GLM could not run there either.
+- **When a reading is asked for and cannot be made** (a file without the key, a file that cannot be read, the address does not answer in ten seconds, an answer of another shape) that is said — `the plan's window of five hours was NOT read (…): the launch is not held by it` — and **the launch is not held by it**. Nothing is invented in the place of a reading.
+- `--no-quota` reads nothing and says nothing. In the shadow (`task job --shadow`) the window is read and said, and a launch that would be held is said so; nothing is written.
+
+**What it is not.**
+
+- The window is **shared**: the percentage is that of every tab and every session of the machine, not of the run. A run can be held by what others used, and a hold releases others' room as little as its own.
+- The percentage is a **whole number**: a point is several million tokens (section 9: the refusals came after 0.37 to 1.0 billion tokens in a window). It says nothing of the tokens of a job; for those there is the limit of tokens in flight (the section before this one).
+- The **address is in no page of Z.ai** (section 10.2): the meters of the community use it, and it can change with no notice. When it does, the launch is said not read, and nothing is held.
+
+**Tests.** `test/unit/adw-quota-before-launch.test.ts` (6), with a stand-in of the endpoint that is a process of its own (`fixtures/quota/fake-quota.ts`: the shape of section 10.2, the percentage scripted through a file of state): the state said before the launch and the key sent to the address alone; the hold at 93 % (nothing reserved, one record), no second hold while there is no room, the hold ended and the launch made when there is room; `--quota-limit 95` and `--no-quota`; a window that cannot be read (no file of settings; an answer of another shape) holds nothing; a job of Codex ends the hold and reads nothing; a shadow writes nothing; a flow held at 93 % and taken to its end by a resume once the window has room. The real endpoint is not asked by the tests.
 
 ## Not in phases 1 and 2
 

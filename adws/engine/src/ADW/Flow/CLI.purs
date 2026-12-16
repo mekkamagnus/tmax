@@ -24,7 +24,7 @@ module ADW.Flow.CLI
 
 import Prelude
 
-import Data.Array ((!!), concatMap, drop, elem, filter, find, foldl, last, length, mapMaybe, mapWithIndex, nub, uncons)
+import Data.Array ((!!), concatMap, drop, elem, filter, find, foldl, head, last, length, mapMaybe, mapWithIndex, nub, uncons)
 import Data.Either (Either(..))
 import Data.Int (floor, fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
@@ -55,7 +55,7 @@ import ADW.Route (Role(..))
 import ADW.Task.Live as Live
 import ADW.Task.CLI (opened) as Task
 import ADW.Task.Decide (Request, used)
-import ADW.Task.Job (Args, job) as Job
+import ADW.Task.Job (Args, job, withRoom) as Job
 import ADW.Task.Ledger (Attempt, Task, findAttempt, unknownTokens)
 import ADW.Task.Run (Ctx, ctxOf, dispatch, readLedger, runIsEnded)
 import ADW.Workspace (Workspace, attemptDir, createRun, createWorkspace, isHexOf, readWorkspace, resolveRun, runDir, stageDir)
@@ -81,6 +81,11 @@ usage =
     <> "                       The call in flight is not in it: a bound, not a hard cap. Give it again at a resume\n"
     <> "  --no-token-limit     says that no limit is asked (which is the default): the CLI of GLM answers once,\n"
     <> "                       at its end\n"
+    <> "  --quota-limit <pct>  before a job of GLM is launched, the window of five hours of the plan is read (docs/glm-usage.md,\n"
+    <> "                       section 10.2: one request that calls no model) and said; at this percentage used or more (90 by\n"
+    <> "                       default) the launch is HELD (quota-window) until a resume finds room. --quota-url <url> and\n"
+    <> "                       --quota-settings <file> say where it is read and where the key of the plan is\n"
+    <> "                       (~/.claude/settings.json); --no-quota reads nothing\n"
     <> "  --docs               after the steps, the documentation of what the run changed: an impact is read, the\n"
     <> "                       documentation is written, and only documents may differ from the verified candidate;\n"
     <> "                       needs --check-docs \"<command>\" (its validation, once)\n"
@@ -112,6 +117,9 @@ valueFlags =
   , "--deadline-ms"
   , "--quota-deadline-ms"
   , "--max-tokens"
+  , "--quota-url"
+  , "--quota-settings"
+  , "--quota-limit"
   , "--now-ms"
   , "--codex"
   , "--glm"
@@ -131,10 +139,11 @@ type Given =
   , graded :: Boolean
   , docs :: Boolean
   , noTokenLimit :: Boolean
+  , noQuota :: Boolean
   }
 
 takeFlags :: Array String -> Given
-takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: false, noTokenLimit: false }
+takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: false, noTokenLimit: false, noQuota: false }
   where
   go g rest = case uncons rest of
     Nothing -> g
@@ -147,6 +156,7 @@ takeFlags = go { words: [], shadow: false, retry: false, graded: false, docs: fa
         else if head == "--graded" then go g { graded = true } tail
         else if head == "--docs" then go g { docs = true } tail
         else if head == "--no-token-limit" then go g { noTokenLimit = true } tail
+        else if head == "--no-quota" then go g { noQuota = true } tail
         else go g { words = g.words <> [ head ] } tail
 
 -- The value of a flag, or its default.
@@ -237,7 +247,9 @@ flow words' = case uncons words' of
         -- `--no-token-limit` has no value: it is kept as a flag of its own once the others are read.
         Right parsed ->
           let
-          flags = if g.noTokenLimit then parsed <> [ { k: "--no-token-limit", v: "" } ] else parsed
+          flags =
+            (if g.noTokenLimit then parsed <> [ { k: "--no-token-limit", v: "" } ] else parsed)
+              <> (if g.noQuota then [ { k: "--no-quota", v: "" } ] else [])
           in
           case head of
           "recipes" -> listRecipes
@@ -656,6 +668,23 @@ drive ctx flags r fl wt retry = do
     Right t
       | not t.opened -> stop 2 [ "adw-flow: the task of the run is not opened" ]
       | otherwise -> case t.held of
+          -- A hold for the window of the plan is not one that a record of somebody ends: the window
+          -- fills again by itself. So it is read again at every pass (one request that calls no model).
+          -- With room the hold ends and the pass begins again from what the ledger says; without
+          -- room the run stays held, as any other.
+          Just h
+            | h.rule == "quota-window" ->
+                Job.withRoom ctx (argsOf flags fl wt Review "") \said room -> do
+                  log (joinWith "\n" said)
+                  if room then
+                    drive ctx flags r fl wt retry
+                  else
+                    stop 6
+                      [ "the flow `" <> r.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD (" <> h.rule <> "): "
+                          <> fromMaybe h.reason (head said)
+                      , "the window of the plan was read again just now, and still has no room. A resume reads it again and goes on from where the run stands when it has room (`flow resume --id "
+                          <> ctx.workspace <> " --run " <> ctx.run <> "`); --quota-limit says how much room a launch needs."
+                      ]
           Just h ->
             stop 6
               [ "the flow `" <> r.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD (" <> h.rule <> "): "
@@ -775,6 +804,11 @@ argsOf flags fl wt role prompt =
   , deadlineMs: fi "deadline-ms" 1200000 flags
   , quotaDeadlineMs: fi "quota-deadline-ms" 20000 flags
   , maxTokens: if on "--no-token-limit" flags then -1 else fi "max-tokens" 0 flags
+  -- The window of five hours of the plan, read before a job of GLM is launched (docs/glm-usage.md, section 10.2)
+  , quotaUrl: f "quota-url" "" flags
+  , quotaSettings: f "quota-settings" "" flags
+  , quotaLimit: fi "quota-limit" 90 flags
+  , noQuota: on "--no-quota" flags
   , nowMs: fromMaybe (-1.0) (Number.fromString (f "now-ms" "" flags))
   -- The executables the run was started with. One named on this command line replaces
   -- its own, on purpose: a resume never swaps them for others by forgetting them.

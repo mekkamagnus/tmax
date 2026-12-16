@@ -453,6 +453,43 @@ export const gitWithIndex = (repo) => (index) => (args) => () => {
 // The path with every link and `..` of it resolved.
 export const realPath = (path) => () => fs.realpathSync(path);
 
+// Reads the quota of the GLM plan (docs/glm-usage.md, section 10.2): ONE request that calls no model.
+// The key is read from the settings of the CLI (`env.ANTHROPIC_AUTH_TOKEN` of a JSON file) and is
+// sent to the address alone: it is never returned, printed or kept. Of the answer FOUR fields are
+// kept and nothing else: whether it could be read (`ok`), why not (`why`: a reason, never the body),
+// the percentage of the window of five hours that is used (`TOKENS_LIMIT`, unit 3: an integer from
+// 0 to 100), and when that window resets (`resetAt`, in milliseconds; below 0 when not said).
+export const readQuota = (url) => (settingsPath) => (timeoutMs) => (done) => () => {
+  try {
+    const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+    const key = settings?.env?.ANTHROPIC_AUTH_TOKEN;
+    if (typeof key !== "string" || key === "") {
+      done({ ok: false, why: "no key in the settings file", percent: -1, resetAt: -1.0 })();
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const answer = (r) => () => {
+      clearTimeout(timer);
+      done(r)();
+    };
+    fetch(url, { headers: { Authorization: `Bearer ${key}` }, signal: controller.signal })
+      .then((res) => res.json())
+      .then((body) => {
+        const limits = body?.data?.limits;
+        const five = Array.isArray(limits) ? limits.find((l) => l && l.unit === 3) : null;
+        if (body?.code !== 200 || !five || typeof five.percentage !== "number") {
+          answer({ ok: false, why: `the quota did not answer as expected (code ${body?.code ?? "none"})`, percent: -1, resetAt: -1.0 })();
+          return;
+        }
+        answer({ ok: true, why: "", percent: five.percentage, resetAt: typeof five.nextResetTime === "number" ? five.nextResetTime : -1.0 })();
+      })
+      .catch((e) => answer({ ok: false, why: `the quota could not be reached (${e?.name ?? "error"})`, percent: -1, resetAt: -1.0 })());
+  } catch (e) {
+    done({ ok: false, why: "the settings file cannot be read", percent: -1, resetAt: -1.0 })();
+  }
+};
+
 // Asks a server that speaks JSON-RPC on its input and output, and gives what it wrote to
 // `k`. Lean: the output pipe is read line by line as it comes (no file, no loop that waits);
 // `hello` is written at once and `rest` only after the server's first reply (a server that
