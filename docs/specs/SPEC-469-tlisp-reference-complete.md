@@ -601,9 +601,9 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 
 | Piece | The family | Names | State |
 |---|---|---:|---|
-| 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | in work |
-| 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | in work |
-| 3 | Buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations | 39 | in work |
+| 1 | List B whole: comparison and equality, errors, strings and characters, bytes, lists, the mutable keymap, promises, the help of the standalone, format, tracing, the last error, the backtrace, the completion of the minibuffer (under Open) | 38 | landed 2026-12-13 (9 of 10 at round 5) |
+| 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | landed on `main` (`bf7fc7ba..fbee7efa`, 9 of 10 at round 8) |
+| 3 | Buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations | 39 | landed on `main` (`b505175b..ec0f9ec9`, 9 of 10 at round 4) |
 | 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | landed 2026-12-17 | (at 8 by the word of the user at the cap: five rounds gave 7, 8, 8, 8 and 8; the recount on `ec0f9ec9`: `GRADE/469/population-4.ts`) |
 | 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 48 | landed at 8 | (three rounds gave 8, 8 and 8; the user chose "Land it at 8" at the cap; the recount on `9a2ec15e`: `GRADE/469/population-5.log`)
 
