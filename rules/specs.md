@@ -68,6 +68,7 @@ criteria, the decisions and Open in the spec. Nothing else of it is rewritten.
 
 ## Why
 
-On 2026-12-15 `SPEC-469` read 24.9K tokens, and about 15K of them were the history of its
+On 2026-12-15 `SPEC-469` read 24.9K tokens, and about 11.4K of them were the history of its
 rounds. What a session reads stays in its context and is paid for again at every later call.
+At bytes / 4: 99,471 bytes before the move (`ec6d063e`), 53,927 after.
 The user chose the split on 2026-12-15 ("Let's implement R2").

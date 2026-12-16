@@ -1,9 +1,9 @@
 # RECORD-<n> — the record of the run of <title> (<issue>)
 
-The history of the rounds of `SPEC-<n>-<name>.md`. One line is added after each round; nothing
-that is written is reworded. A correction is a new line that says what it corrects. This file is
-never read whole in a round: a round reads the spec, the section of the round before, and the
-table of findings. Rule: `rules/specs.md`.
+The history of the rounds of `SPEC-<n>-<name>.md`. A section is added after each round, and a
+line by finding in the table; nothing that is written is reworded. A correction is a new line
+that says what it corrects. This file is never read whole in a round: a round reads the spec,
+the section of the round before, and the table of findings. Rule: `rules/specs.md`.
 
 ## Findings
 
