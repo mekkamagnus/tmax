@@ -707,11 +707,9 @@ export function createJumpOps(
     return Either.right(createNumber(shown.left));
   });
 
-  api.set("window-text-width", (args) => {
-    const count = validateArgsCount(args, 0, "window-text-width");
-    if (Either.isLeft(count)) return Either.left(count.left);
-    return number(textWidth());
-  });
+  // `window-text-width` is not registered here: the name is RFC-052's (`api/window-ops.ts`, with an optional
+  // number of lines). The piece had registered it a second time under this factory, and that registration never
+  // answered — the later one hid it (#497, round 4). The keys call the function of RFC-052.
   api.set("cursor-display-columns", (args) => {
     const count = validateArgsCount(args, 0, "cursor-display-columns");
     if (Either.isLeft(count)) return Either.left(count.left);

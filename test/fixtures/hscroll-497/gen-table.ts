@@ -40,8 +40,10 @@ const TABLE: readonly Case[] = [
   { id: "long-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zlzh", keysTmax: "5zlzh", cols: 20 },
   { id: "long-z<Right>", lines: [LONG], cursorCharIdx: 3, keysNvim: "z\\<Right>", keysTmax: "z\x1b[C", cols: 20 },
   { id: "long-z<Left>", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zlz\\<Left>", keysTmax: "5zlz\x1b[D", cols: 20 },
-  { id: "long-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "zL", keysTmax: "zL", cols: 20 },
-  { id: "long-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "zLzH", keysTmax: "zLzH", cols: 20 },
+  // `zL` and `zH` are measured in the WHOLE window, the column of the line numbers counted: their rows give
+  // Neovim its line numbers (`number`; the block "after round 4" at the end of the table says why)
+  { id: "long-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "zL", keysTmax: "zL", cols: 20, number: true },
+  { id: "long-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "zLzH", keysTmax: "zLzH", cols: 20, number: true },
   { id: "long-zs", lines: [LONG], cursorCharIdx: 10, keysNvim: "zs", keysTmax: "zs", cols: 20 },
   { id: "long-ze", lines: [LONG], cursorCharIdx: 10, keysNvim: "ze", keysTmax: "ze", cols: 20 },
   { id: "long-g0", lines: [LONG], cursorCharIdx: 10, keysNvim: "5zlg0", keysTmax: "5zlg0", cols: 20 },
@@ -63,15 +65,15 @@ const TABLE: readonly Case[] = [
   { id: "count10-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zl", keysTmax: "10zl", cols: 20 },
   { id: "count3-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl3zh", keysTmax: "5zl3zh", cols: 20 },
   { id: "count10-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zl10zh", keysTmax: "10zl10zh", cols: 20 },
-  { id: "count1-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "1zL", keysTmax: "1zL", cols: 20 },
-  { id: "count3-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "3zL", keysTmax: "3zL", cols: 20 },
-  { id: "count10-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL", keysTmax: "10zL", cols: 20 },
+  { id: "count1-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "1zL", keysTmax: "1zL", cols: 20, number: true },
+  { id: "count3-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "3zL", keysTmax: "3zL", cols: 20, number: true },
+  { id: "count10-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL", keysTmax: "10zL", cols: 20, number: true },
   { id: "count3-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "3gM", keysTmax: "3gM", cols: 20 },
   { id: "count90-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "90gM", keysTmax: "90gM", cols: 20 },
 
   // --- a count that goes past the end of the line ---
   { id: "pastend-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl", keysTmax: "999zl", cols: 20 },
-  { id: "pastend-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zL", keysTmax: "999zL", cols: 20 },
+  { id: "pastend-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zL", keysTmax: "999zL", cols: 20, number: true },
   { id: "pastend-ze-short", lines: ["abc"], cursorCharIdx: 1, keysNvim: "ze", keysTmax: "ze", cols: 20 },
   // the limit is the line of the CURSOR: a line of 100 characters under the cursor's line of 72 does not move it
   { id: "pastend-zl-longer-line-below", lines: [LONG, "y".repeat(100)], cursorCharIdx: 3, keysNvim: "999zl", keysTmax: "999zl", cols: 20 },
@@ -87,7 +89,7 @@ const TABLE: readonly Case[] = [
   { id: "cjk-zl", lines: [CJK], cursorCharIdx: 2, keysNvim: "zl", keysTmax: "zl", cols: 12 },
   { id: "cjk-zs", lines: [CJK], cursorCharIdx: 4, keysNvim: "zs", keysTmax: "zs", cols: 12 },
   { id: "cjk-g$", lines: [CJK], cursorCharIdx: 1, keysNvim: "g$", keysTmax: "g$", cols: 12 },
-  { id: "cjk-zL", lines: [CJK], cursorCharIdx: 1, keysNvim: "zL", keysTmax: "zL", cols: 12 },
+  { id: "cjk-zL", lines: [CJK], cursorCharIdx: 1, keysNvim: "zL", keysTmax: "zL", cols: 12, number: true },
   // a wide character cut by the RIGHT edge, the line not scrolled and the marks off: the `>` is drawn anyway
   { id: "cjk-cut-right-unscrolled", lines: [CJK], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 13 },
 
@@ -99,11 +101,11 @@ const TABLE: readonly Case[] = [
   // --- a very long word ---
   { id: "word-g$", lines: [WORD], cursorCharIdx: 5, keysNvim: "g$", keysTmax: "g$", cols: 20 },
   { id: "word-zs", lines: [WORD], cursorCharIdx: 30, keysNvim: "zs", keysTmax: "zs", cols: 20 },
-  { id: "word-zL", lines: [WORD], cursorCharIdx: 5, keysNvim: "zL", keysTmax: "zL", cols: 20 },
+  { id: "word-zL", lines: [WORD], cursorCharIdx: 5, keysNvim: "zL", keysTmax: "zL", cols: 20, number: true },
 
   // --- wrap ON (measure what Neovim does; do not guess) ---
   { id: "wrap-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "zl", keysTmax: "zl", cols: 20, wrap: true },
-  { id: "wrap-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "zL", keysTmax: "zL", cols: 20, wrap: true },
+  { id: "wrap-zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "zL", keysTmax: "zL", cols: 20, wrap: true, number: true },
   { id: "wrap-g0", lines: [LONG], cursorCharIdx: 3, keysNvim: "g0", keysTmax: "g0", cols: 20, wrap: true },
   { id: "wrap-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20, wrap: true },
   { id: "wrap-gm", lines: [LONG], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 20, wrap: true },
@@ -169,7 +171,7 @@ const TABLE: readonly Case[] = [
   { id: "step3-margin1-16l", lines: [LONG], cursorCharIdx: 3, keysNvim: "16l", keysTmax: "16l", cols: 20, settingsNvim: "set sidescroll=3 sidescrolloff=1", settingsTmax: "(progn (sidescroll-set 3) (sidescrolloff-set 1))" },
   { id: "step3-margin1-25l", lines: [LONG], cursorCharIdx: 3, keysNvim: "25l", keysTmax: "25l", cols: 20, settingsNvim: "set sidescroll=3 sidescrolloff=1", settingsTmax: "(progn (sidescroll-set 3) (sidescrolloff-set 1))" },
   // `zH` with a count after `zL` with one
-  { id: "count-zL-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL3zH", keysTmax: "10zL3zH", cols: 20 },
+  { id: "count-zL-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "10zL3zH", keysTmax: "10zL3zH", cols: 20, number: true },
   // when the margin leaves no room on both sides of the cursor (the margin is half the window or more): the cursor
   // goes to the middle of the window, whatever the step. A wide character needs two cells more than a narrow one,
   // so a margin of 9 is past room for it at 20 columns (round 1 of the grading, finding 6; `scratch-hscroll/probe7.out`)
@@ -214,6 +216,47 @@ const TABLE: readonly Case[] = [
   // the setting off: nothing is drawn
   { id: "dots-off", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, wholeRows: true },
   { id: "dots-off-after-on", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:< | set nolist", settingsTmax: "(progn (edge-marks-set t) (edge-marks-set nil))", wholeRows: true },
+
+  // --- after round 4: the line numbers of Neovim on (`number`) ---
+  // Its window is then the text area plus its column of 4 cells, as the terminal of tmax in the tests is the text
+  // area plus its gutter. `zL` and `zH` are the two keys measured in the WHOLE window (Neovim's `nv_zet` halves
+  // `w_width_inner`, the column of the numbers counted: round 4, finding 2), so every row whose keys hold one of
+  // them is marked `number`. The rows here read the OTHER rules with the numbers on: they take the text width in
+  // both editors, and say so with a number column on the side.
+  { id: "number-2zL", lines: [LONG], cursorCharIdx: 3, keysNvim: "2zL", keysTmax: "2zL", cols: 20, number: true },
+  { id: "number-zL-zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "zLzH", keysTmax: "zLzH", cols: 20, number: true },
+  { id: "number-3zH", lines: [LONG], cursorCharIdx: 3, keysNvim: "3zH", keysTmax: "3zH", cols: 20, number: true },
+  { id: "number-zs", lines: [LONG], cursorCharIdx: 25, keysNvim: "zs", keysTmax: "zs", cols: 20, number: true },
+  { id: "number-ze", lines: [LONG], cursorCharIdx: 25, keysNvim: "ze", keysTmax: "ze", cols: 20, number: true },
+  { id: "number-gm", lines: [LONG], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 20, number: true },
+  { id: "number-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zlg$", keysTmax: "5zlg$", cols: 20, number: true },
+  { id: "number-g0", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zlg0", keysTmax: "5zlg0", cols: 20, number: true },
+  { id: "number-l-move", lines: [LONG], cursorCharIdx: 3, keysNvim: "20l", keysTmax: "20l", cols: 20, number: true },
+  { id: "number-left", lines: [LONG], cursorCharIdx: 3, keysNvim: "24lh", keysTmax: "24lh", cols: 20, number: true },
+
+  // --- after round 4: the wrap turned ON after a scroll (`wrapAfter`; round 4, finding 3) ---
+  // Neovim sets its first visible column to 0 the moment 'wrap' is set (`did_set_wrap`), and it stays 0 after
+  // every key. Before these rows every row with the wrap on started at the first column: an editor that kept the
+  // column of the scroll when the wrap came on passed them all. In tmax the wrap comes on by the key that turns
+  // its mode on (`WRAP_KEYS` of the helper), between the two parts of the keys, and the key after it asks the
+  // calculation, which answers 0 for a buffer that wraps.
+  { id: "wrap-after-scroll", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", wrapAfter: true, thenKeysNvim: "2l", thenKeysTmax: "2l", cols: 20 },
+  // the keys that do nothing in a buffer that wraps, each read after a scroll: `zh`, `zs` and `ze` had no row with
+  // the wrap on (`zl` and `zL` have theirs from the first column). `zs` at character 10 and `ze` at character 19
+  // would move the first column if they acted
+  // `zl` with a count after a scroll: were `zl` to act in a buffer that wraps, its scroll would pass the cursor
+  // and carry it to another character (the place of the cursor tells it apart; a `zl` of one cell from the first
+  // column does not, the calculation after the key gives 0 again)
+  { id: "wrap-after-zl", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", wrapAfter: true, thenKeysNvim: "10zl", thenKeysTmax: "10zl", cols: 20 },
+  { id: "wrap-after-zh", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", wrapAfter: true, thenKeysNvim: "zh", thenKeysTmax: "zh", cols: 20 },
+  { id: "wrap-after-zs", lines: [LONG], cursorCharIdx: 10, keysNvim: "5zl", keysTmax: "5zl", wrapAfter: true, thenKeysNvim: "zs", thenKeysTmax: "zs", cols: 20 },
+  { id: "wrap-after-ze", lines: [LONG], cursorCharIdx: 19, keysNvim: "5zl", keysTmax: "5zl", wrapAfter: true, thenKeysNvim: "ze", thenKeysTmax: "ze", cols: 20 },
+  { id: "wrap-after-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", wrapAfter: true, thenKeysNvim: "g$", thenKeysTmax: "g$", cols: 20 },
+  // `gM` and `g^` with the wrap on, from the first column: the two `g` keys that had no row with the wrap on.
+  // `gM` goes to the middle of the text, beyond the first screen row: read by the place of the cursor alone.
+  // `g^` needs blanks before the first character to tell "it moves" from "it does nothing"
+  { id: "wrap-gM", lines: [LONG], cursorCharIdx: 3, keysNvim: "gM", keysTmax: "gM", cols: 20, wrap: true, textOnly: true },
+  { id: "wrap-g^-blanks", lines: [`   ${LONG.slice(3)}`], cursorCharIdx: 10, keysNvim: "g^", keysTmax: "g^", cols: 20, wrap: true },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
@@ -225,6 +268,8 @@ try {
     const answer = runNvim(c, work, caseFile);
     rows.push({ id: c.id, answer, case: c });
     console.log(`${c.id}: ${answer.firstVisibleCol} ${answer.cursorScreenCol} [${answer.firstCell}]..[${answer.lastCell}]`
+      + (c.number ? ` (Neovim with its line numbers, ${answer.width} columns)` : "")
+      + (c.wrapAfter ? ` (then the wrap on${c.thenKeysNvim ? `, then ${JSON.stringify(c.thenKeysNvim)}` : ""})` : "")
       + (answer.rows ? ` rows ${answer.rows.map((row) => JSON.stringify(row.trimEnd())).join(" ")}` : "")
       + (c.tmaxCells ? ` tmax's cells ${c.tmaxCells.map(([column, text]) => `${column}=${JSON.stringify(text)}`).join(" ")}` : ""));
   }

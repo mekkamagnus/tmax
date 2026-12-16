@@ -156,13 +156,13 @@
  {
   "id": "long-zL",
   "answer": {
-   "firstVisibleCol": "10",
+   "firstVisibleCol": "12",
    "cursorScreenCol": "1",
-   "firstCell": "b",
-   "lastCell": "r",
-   "width": 20,
+   "firstCell": "o",
+   "lastCell": "t",
+   "width": 24,
    "cursorLine": 1,
-   "cursorChar": 10
+   "cursorChar": 12
   },
   "case": {
    "id": "long-zL",
@@ -172,19 +172,20 @@
    "cursorCharIdx": 3,
    "keysNvim": "zL",
    "keysTmax": "zL",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
   "id": "long-zH",
   "answer": {
    "firstVisibleCol": "0",
-   "cursorScreenCol": "11",
+   "cursorScreenCol": "13",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20,
+   "width": 24,
    "cursorLine": 1,
-   "cursorChar": 10
+   "cursorChar": 12
   },
   "case": {
    "id": "long-zH",
@@ -194,7 +195,8 @@
    "cursorCharIdx": 3,
    "keysNvim": "zLzH",
    "keysTmax": "zLzH",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
@@ -584,13 +586,13 @@
  {
   "id": "count1-zL",
   "answer": {
-   "firstVisibleCol": "10",
+   "firstVisibleCol": "12",
    "cursorScreenCol": "1",
-   "firstCell": "b",
-   "lastCell": "r",
-   "width": 20,
+   "firstCell": "o",
+   "lastCell": "t",
+   "width": 24,
    "cursorLine": 1,
-   "cursorChar": 10
+   "cursorChar": 12
   },
   "case": {
    "id": "count1-zL",
@@ -600,19 +602,20 @@
    "cursorCharIdx": 3,
    "keysNvim": "1zL",
    "keysTmax": "1zL",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
   "id": "count3-zL",
   "answer": {
-   "firstVisibleCol": "30",
+   "firstVisibleCol": "36",
    "cursorScreenCol": "1",
-   "firstCell": " ",
-   "lastCell": "e",
-   "width": 20,
+   "firstCell": "a",
+   "lastCell": "u",
+   "width": 24,
    "cursorLine": 1,
-   "cursorChar": 30
+   "cursorChar": 36
   },
   "case": {
    "id": "count3-zL",
@@ -622,7 +625,8 @@
    "cursorCharIdx": 3,
    "keysNvim": "3zL",
    "keysTmax": "3zL",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
@@ -632,7 +636,7 @@
    "cursorScreenCol": "1",
    "firstCell": "d",
    "lastCell": " ",
-   "width": 20,
+   "width": 24,
    "cursorLine": 1,
    "cursorChar": 71
   },
@@ -644,7 +648,8 @@
    "cursorCharIdx": 3,
    "keysNvim": "10zL",
    "keysTmax": "10zL",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
@@ -720,7 +725,7 @@
    "cursorScreenCol": "1",
    "firstCell": "d",
    "lastCell": " ",
-   "width": 20,
+   "width": 24,
    "cursorLine": 1,
    "cursorChar": 71
   },
@@ -732,7 +737,8 @@
    "cursorCharIdx": 3,
    "keysNvim": "999zL",
    "keysTmax": "999zL",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
@@ -941,13 +947,13 @@
  {
   "id": "cjk-zL",
   "answer": {
-   "firstVisibleCol": "6",
+   "firstVisibleCol": "8",
    "cursorScreenCol": "1",
-   "firstCell": "本",
+   "firstCell": "很",
    "lastCell": "",
-   "width": 12,
+   "width": 16,
    "cursorLine": 1,
-   "cursorChar": 3
+   "cursorChar": 4
   },
   "case": {
    "id": "cjk-zL",
@@ -957,7 +963,8 @@
    "cursorCharIdx": 1,
    "keysNvim": "zL",
    "keysTmax": "zL",
-   "cols": 12
+   "cols": 12,
+   "number": true
   }
  },
  {
@@ -1095,13 +1102,13 @@
  {
   "id": "word-zL",
   "answer": {
-   "firstVisibleCol": "10",
+   "firstVisibleCol": "12",
    "cursorScreenCol": "1",
-   "firstCell": "r",
-   "lastCell": "c",
-   "width": 20,
+   "firstCell": "g",
+   "lastCell": "o",
+   "width": 24,
    "cursorLine": 1,
-   "cursorChar": 10
+   "cursorChar": 12
   },
   "case": {
    "id": "word-zL",
@@ -1111,7 +1118,8 @@
    "cursorCharIdx": 5,
    "keysNvim": "zL",
    "keysTmax": "zL",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
@@ -1144,7 +1152,7 @@
    "cursorScreenCol": "4",
    "firstCell": "t",
    "lastCell": " ",
-   "width": 20,
+   "width": 24,
    "cursorLine": 1,
    "cursorChar": 3
   },
@@ -1157,7 +1165,8 @@
    "keysNvim": "zL",
    "keysTmax": "zL",
    "cols": 20,
-   "wrap": true
+   "wrap": true,
+   "number": true
   }
  },
  {
@@ -2135,13 +2144,13 @@
  {
   "id": "count-zL-zH",
   "answer": {
-   "firstVisibleCol": "41",
+   "firstVisibleCol": "35",
    "cursorScreenCol": "20",
-   "firstCell": "o",
-   "lastCell": "g",
-   "width": 20,
+   "firstCell": "l",
+   "lastCell": "r",
+   "width": 24,
    "cursorLine": 1,
-   "cursorChar": 60
+   "cursorChar": 54
   },
   "case": {
    "id": "count-zL-zH",
@@ -2151,7 +2160,8 @@
    "cursorCharIdx": 3,
    "keysNvim": "10zL3zH",
    "keysTmax": "10zL3zH",
-   "cols": 20
+   "cols": 20,
+   "number": true
   }
  },
  {
@@ -2804,6 +2814,433 @@
    "settingsNvim": "set list listchars=extends:>,precedes:< | set nolist",
    "settingsTmax": "(progn (edge-marks-set t) (edge-marks-set nil))",
    "wholeRows": true
+  }
+ },
+ {
+  "id": "number-2zL",
+  "answer": {
+   "firstVisibleCol": "24",
+   "cursorScreenCol": "1",
+   "firstCell": "s",
+   "lastCell": " ",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 24
+  },
+  "case": {
+   "id": "number-2zL",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "2zL",
+   "keysTmax": "2zL",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-zL-zH",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "13",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 12
+  },
+  "case": {
+   "id": "number-zL-zH",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "zLzH",
+   "keysTmax": "zLzH",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-3zH",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "4",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 3
+  },
+  "case": {
+   "id": "number-3zH",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "3zH",
+   "keysTmax": "3zH",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-zs",
+  "answer": {
+   "firstVisibleCol": "25",
+   "cursorScreenCol": "1",
+   "firstCell": " ",
+   "lastCell": "a",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 25
+  },
+  "case": {
+   "id": "number-zs",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "zs",
+   "keysTmax": "zs",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-ze",
+  "answer": {
+   "firstVisibleCol": "6",
+   "cursorScreenCol": "20",
+   "firstCell": "i",
+   "lastCell": " ",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 25
+  },
+  "case": {
+   "id": "number-ze",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "ze",
+   "keysTmax": "ze",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-gm",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "11",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 10
+  },
+  "case": {
+   "id": "number-gm",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "gm",
+   "keysTmax": "gm",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-g$",
+  "answer": {
+   "firstVisibleCol": "5",
+   "cursorScreenCol": "20",
+   "firstCell": "u",
+   "lastCell": "s",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 24
+  },
+  "case": {
+   "id": "number-g$",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zlg$",
+   "keysTmax": "5zlg$",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-g0",
+  "answer": {
+   "firstVisibleCol": "5",
+   "cursorScreenCol": "1",
+   "firstCell": "u",
+   "lastCell": "s",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 5
+  },
+  "case": {
+   "id": "number-g0",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zlg0",
+   "keysTmax": "5zlg0",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-l-move",
+  "answer": {
+   "firstVisibleCol": "4",
+   "cursorScreenCol": "20",
+   "firstCell": "q",
+   "lastCell": "p",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 23
+  },
+  "case": {
+   "id": "number-l-move",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "20l",
+   "keysTmax": "20l",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "number-left",
+  "answer": {
+   "firstVisibleCol": "8",
+   "cursorScreenCol": "19",
+   "firstCell": "k",
+   "lastCell": "v",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 26
+  },
+  "case": {
+   "id": "number-left",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "24lh",
+   "keysTmax": "24lh",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "wrap-after-scroll",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "8",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 7
+  },
+  "case": {
+   "id": "wrap-after-scroll",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "wrapAfter": true,
+   "thenKeysNvim": "2l",
+   "thenKeysTmax": "2l",
+   "cols": 20
+  }
+ },
+ {
+  "id": "wrap-after-zl",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "6",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 5
+  },
+  "case": {
+   "id": "wrap-after-zl",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "wrapAfter": true,
+   "thenKeysNvim": "10zl",
+   "thenKeysTmax": "10zl",
+   "cols": 20
+  }
+ },
+ {
+  "id": "wrap-after-zh",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "6",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 5
+  },
+  "case": {
+   "id": "wrap-after-zh",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "wrapAfter": true,
+   "thenKeysNvim": "zh",
+   "thenKeysTmax": "zh",
+   "cols": 20
+  }
+ },
+ {
+  "id": "wrap-after-zs",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "11",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 10
+  },
+  "case": {
+   "id": "wrap-after-zs",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 10,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "wrapAfter": true,
+   "thenKeysNvim": "zs",
+   "thenKeysTmax": "zs",
+   "cols": 20
+  }
+ },
+ {
+  "id": "wrap-after-ze",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "wrap-after-ze",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 19,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "wrapAfter": true,
+   "thenKeysNvim": "ze",
+   "thenKeysTmax": "ze",
+   "cols": 20
+  }
+ },
+ {
+  "id": "wrap-after-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "wrap-after-g$",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5zl",
+   "keysTmax": "5zl",
+   "wrapAfter": true,
+   "thenKeysNvim": "g$",
+   "thenKeysTmax": "g$",
+   "cols": 20
+  }
+ },
+ {
+  "id": "wrap-gM",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "17",
+   "firstCell": "j",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 36
+  },
+  "case": {
+   "id": "wrap-gM",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "gM",
+   "keysTmax": "gM",
+   "cols": 20,
+   "wrap": true,
+   "textOnly": true
+  }
+ },
+ {
+  "id": "wrap-g^-blanks",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "5",
+   "firstCell": " ",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 4
+  },
+  "case": {
+   "id": "wrap-g^-blanks",
+   "lines": [
+    "    quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 10,
+   "keysNvim": "g^",
+   "keysTmax": "g^",
+   "cols": 20,
+   "wrap": true
   }
  }
 ]

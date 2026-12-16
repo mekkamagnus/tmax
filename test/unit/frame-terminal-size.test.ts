@@ -186,17 +186,16 @@ describe("through a real client of 100 columns by 30 rows: a command of the fram
     return client!.waitForFrame(predicate, what, mark, 30_000);
   };
 
-  /** The cells the gutter takes on the first row of a frame of the client (` 99 │`). */
-  const gutterOf = (frame: ScreenFrame): number => frame.cells[0]!.findIndex((c) => c.text === "│") + 1;
-  /** Half the width of the TEXT of a frame of COLS columns: `z L` scrolls by this (#497: the half of the text width). */
-  const halfTextWidthOf = (cols: number, gutter: number): number => Math.floor((cols - gutter) / 2);
+  /** Half the width of the WHOLE frame of COLS columns, the gutter of the line numbers counted: `z L` scrolls by this
+   *  (#497, round 4: Neovim halves its whole window; before that round the file read the half of the text). */
+  const halfWidthOf = (cols: number): number => Math.floor(cols / 2);
 
-  test("z L scrolls half the width of the text of the frame — half of 100 less the gutter — and after the key the editor answers for its own terminal again", async () => {
+  test("z L scrolls half the width of the whole frame — half of 100, the gutter counted — and after the key the editor answers for its own terminal again", async () => {
     const editor = (server as unknown as { editor: Editor }).editor;
     await start(editor);
     expect({ ownWidth: text(editor, "(terminal-width-get)"), ownHeight: text(editor, "(terminal-height-get)") }).toEqual({ ownWidth: "80", ownHeight: "24" });
     await press("G", "the cursor on the last line", (f) => new RegExp(`L${LINES} C1`).test(f.text));
-    const half = halfTextWidthOf(COLS, gutterOf(client!.frame()));
+    const half = halfWidthOf(COLS);
     const shown = line(LINES - 1).slice(half, half + 20);
     // the frame in which a row begins with the line's characters at the column HALF (the digits of the line
     // are the same on every column, so a row that still begins with the name of the line is not scrolled)
@@ -230,7 +229,7 @@ describe("through a real client of 100 columns by 30 rows: a command of the fram
     expect({ named: JSON.stringify(named), active: JSON.stringify(active), afterTheRequests: text(editor, "(terminal-width-get)") }).toEqual({ named: "[100,30]", active: "[100,30]", afterTheRequests: "80" });
   }, 120_000);
 
-  test("two clients of 100 by 30 and of 60 by 18 on the same editor: each key scrolls by half the width of the text of the frame of its client, and after each key the editor answers for its own terminal", async () => {
+  test("two clients of 100 by 30 and of 60 by 18 on the same editor: each key scrolls by half the width of the whole frame of its client, and after each key the editor answers for its own terminal", async () => {
     const editor = (server as unknown as { editor: Editor }).editor;
     await start(editor);
     await press("G", "the cursor on the last line", (f) => new RegExp(`L${LINES} C1`).test(f.text));
@@ -249,14 +248,13 @@ describe("through a real client of 100 columns by 30 rows: a command of the fram
         return text(editor, "(viewport-left-get)");
       };
       // each frame has the view of its own state: a key of a client begins from where that client left the window.
-      // `z L` scrolls half the TEXT width of the frame: the width of its client less its gutter (#497)
-      const gutter = gutterOf(client!.frame());
-      const halfOfTheWide = halfTextWidthOf(100, gutter);
-      const halfOfTheNarrow = halfTextWidthOf(60, gutter);
+      // `z L` scrolls half the WHOLE width of the frame of its client, its gutter counted (#497, as Neovim)
+      const halfOfTheWide = halfWidthOf(100);
+      const halfOfTheNarrow = halfWidthOf(60);
       const seen: string[] = [];
       client!.write("zL"); seen.push(await leftIs(halfOfTheWide)); // the client of 100 columns
       other.write("zL"); seen.push(await leftIs(halfOfTheNarrow)); // the client of 60 columns (its own half, not the other frame's nor the 40 of a terminal of 80)
-      other.write("zH"); seen.push(await leftIs(0)); // and half the text width back: to the first column
+      other.write("zH"); seen.push(await leftIs(0)); // and half the width back: to the first column
       client!.write("zH"); seen.push(await leftIs(0)); // the client of 100 columns: back to the first column
       expect({ seen, afterTheKeys: [text(editor, "(terminal-width-get)"), text(editor, "(terminal-height-get)")] }).toEqual({ seen: [String(halfOfTheWide), String(halfOfTheNarrow), "0", "0"], afterTheKeys: ["80", "24"] });
     } finally {

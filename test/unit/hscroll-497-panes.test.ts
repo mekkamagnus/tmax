@@ -74,6 +74,28 @@ const setup = async (): Promise<EditorFixture> => {
 const says = (focus: string): string => `two side-by-side panes, the marks on in the buffer of the first and off in the buffer of the second, the ${focus} pane focused: the first ends in ..> and the second draws no mark`;
 
 describe("#497 — in a side-by-side split the first visible column is measured in the columns of the focused pane", () => {
+  // Round 4 of the grading loop, finding 2: `zL` and `zH` move by half of the WHOLE pane of the focused window,
+  // its gutter counted (Neovim halves `w_width_inner`). The key reads that width by `(window-width (window-current))`,
+  // in the scope of the frame the keys run in.
+  test("zL in the focused pane moves the first column by half of THAT pane, the gutter counted", async () => {
+    const fixture = await setup();
+    try {
+      const { editor } = fixture;
+      expect(editor.getState().currentWindowIndex).toBe(1);
+      const number = (expression: string): number => Number((executeTlisp(editor, expression) as { value: number }).value);
+      const pane = number("(window-width (window-current))");
+      const text = number("(window-text-width)");
+      // the pane of a side-by-side split is narrower than the terminal, and its text narrower than the pane
+      expect(pane).toBeLessThan(WIDTH);
+      expect(text).toBeLessThan(pane);
+      await editor.handleKey("z");
+      await editor.handleKey("L");
+      expect(number("(viewport-left-get)")).toBe(Math.floor(pane / 2));
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
   test("after $ in the focused pane, each h moves the cursor one cell on the screen and the first column the editor holds stays", async () => {
     const fixture = await setup();
     try {

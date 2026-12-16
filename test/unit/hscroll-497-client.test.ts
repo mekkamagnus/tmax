@@ -9,8 +9,11 @@
  *   - marks on: `<` over the first cell and `>` over the last (`marks-on-right`, `marks-on-left`);
  *   - a wide character cut by an edge draws `<` and `>` with the marks off (`cjk-zl`);
  *   - a long line that is not scrolled draws no dots at its end (`long-ze`).
- * And one case of `zl` and `zh` with a count (`long-zh`), and one row that asks for whole rows
- * (`rows-marks-on-short-line-below`): the rows of the text area are read from the frame the client writes.
+ * And one case of `zl` with a count, then `zh` without one (`long-zh`), one row that asks for whole rows
+ * (`rows-marks-on-short-line-below`: the rows of the text area are read from the frame the client writes), `zL`
+ * by half of the whole pane (`long-zL`: the keys read the width of the pane in the scope of the client's frame),
+ * and the wrap turned on by its key after a scroll, then a key (`wrap-after-scroll`: the first column is 0 after
+ * the key).
  *
  * The answers are Neovim's (`test/fixtures/hscroll-497/expected-table.json`); the terminal is as wide as the
  * text area of the row plus the gutter.
@@ -21,11 +24,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
-import { givenOf, readTable, rowsSay, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
+import { WRAP_KEYS, givenOf, readTable, rowsSay, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
 
 /** The rows of the table this test runs, and what each is here for. */
 const RUN: readonly [id: string, what: string][] = [
-  ["long-zh", "zl and zh with a count"],
+  ["long-zh", "5zl, then zh without a count"],
+  ["long-zL", "zL by half of the whole pane, the gutter counted: Neovim with its line numbers"],
   ["long-z<Right>", "z then the Right arrow of the terminal"],
   ["long-z<Left>", "5zl, then z and the Left arrow of the terminal"],
   ["marks-off-long", "the marks are off: no mark at either edge"],
@@ -35,6 +39,7 @@ const RUN: readonly [id: string, what: string][] = [
   ["cjk-zl", "a wide character cut by both edges: < and > with the marks off"],
   ["rows-marks-on-short-line-below", "a row that asks for whole rows: the short line under the scrolled one draws no <, and the rows are read from what the client writes"],
   ["dots-g$", "the marks on and the line not scrolled: it ends in ..> and the cursor stands on the cell of >"],
+  ["wrap-after-scroll", "5zl, then the wrap turned on by its mode, then 2l: the first column is 0 after the key"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;
@@ -48,7 +53,7 @@ const rowOf = (id: string) => {
 describe("#497 — the real client: the keys of a row give Neovim's first visible column, cursor column and edge cells", () => {
   for (const [id, what] of RUN) {
     const row = rowOf(id);
-    test(`${id} (${what}): ${JSON.stringify(row.case.keysTmax)} on a line of ${row.case.lines[0]!.length} characters from character ${row.case.cursorCharIdx}, a text area of ${row.case.cols} columns${row.case.settingsTmax ? ` after ${row.case.settingsTmax}` : ""}`
+    test(`${id} (${what}): ${JSON.stringify(row.case.keysTmax)}${row.case.thenKeysTmax ? ` then ${JSON.stringify(row.case.thenKeysTmax)}` : ""} on a line of ${row.case.lines[0]!.length} characters from character ${row.case.cursorCharIdx}, a text area of ${row.case.cols} columns${row.case.settingsTmax ? ` after ${row.case.settingsTmax}` : ""}${row.case.wrapAfter ? ` then ${JSON.stringify(WRAP_KEYS)}` : ""}`
       + ` — first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]${rowsSay(row)}`, { timeout: TIMEOUT }, async () => {
       const dir = mkdtempSync(join(tmpdir(), "hscroll-497-case-"));
       const caseFile = join(dir, `${id}.txt`);

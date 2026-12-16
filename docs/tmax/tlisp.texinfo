@@ -10353,7 +10353,7 @@ Scroll the buffer sideways so that @var{left} (a cell of the screen, counted fro
 @end deffn
 
 @deffn Function window-text-width
-Return the number of screen columns the text of the buffer has: the width of the pane of the focused window less the gutter (the width of the whole terminal when there is one window). A buffer whose lines do not wrap is measured in these columns (@code{viewport-left-get}, @code{cursor-display-columns}).
+Return the number of screen columns the text of the buffer has: the width of the pane of the focused window less its gutter, with the line numbers on or off. With @var{lines}, the gutter is read for a page of that many lines instead of the buffer. A buffer whose lines do not wrap is measured in these columns (@code{viewport-left-get}, @code{cursor-display-columns}); @code{zL} and @code{zH} alone are measured in the width of the whole pane (@code{window-width}).
 @end deffn
 
 @deffn Function cursor-display-columns
@@ -10384,12 +10384,12 @@ Set the number of screen columns kept free to the left and to the right of the c
 Return the value of @code{sidescrolloff} (by default 0).
 @end deffn
 
-@deffn Command edge-marks-set arg
+@deffn Function edge-marks-set arg
 Turn the edge marks on in every buffer when @var{arg} is @code{t} (or a positive number), and off otherwise. With the marks on, a row of a buffer whose lines do not wrap shows @code{>} in its last column when the line goes on past it and @code{<} over its first character when text is hidden to the left; a long line that is not scrolled to the side ends in @code{..>} (the two dots of the marks of earlier versions, then the @code{>}), and the marks @code{...}, @code{«} and @code{»} of earlier versions are drawn nowhere. A wide character that an edge cuts is never drawn: @code{<} or @code{>} stands on its cell, with the marks off too. With the marks off, nothing else is drawn at either edge. The mode of one buffer is @code{edge-marks-mode} (@code{M-x edge-marks-mode} toggles it there).
 @end deffn
 
 @deffn Command edge-marks-mode arg
-Toggle the edge marks in the current buffer: on when @var{arg} is @code{t} or a positive number, off when it is @code{nil}, @code{0} or a negative number, and switched over when no argument is given. With the marks on, a row of a buffer whose lines do not wrap ends in @code{..>} when the line goes on past the window (@code{edge-marks-set} says what is drawn).
+Toggle the edge marks in the current buffer: on when @var{arg} is @code{t} or a positive number, off when it is @code{nil}, @code{0} or a negative number, and switched over when no argument is given. With the marks on, the marks that @code{edge-marks-set} describes are drawn in the buffer.
 @end deffn
 
 @deffn Command global-edge-marks-mode arg

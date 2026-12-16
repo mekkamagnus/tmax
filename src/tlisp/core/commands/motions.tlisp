@@ -137,7 +137,7 @@
 
 ;; #497: the side-to-side scroll of Neovim 0.11.2, for lines that do not wrap.
 ;; The facts come in CELLS (a column of the screen, counted from the first
-;; character of the line): `window-text-width`, `cursor-display-columns`,
+;; character of the line): `window-text-width` (the function of RFC-052), `cursor-display-columns`,
 ;; `column-at-display-column`, `line-display-width`. `viewport-left-set` moves
 ;; the cursor into the text the window shows (Neovim's set_leftcol); a key that knows
 ;; where the cursor must end sets it AFTER the call, as `0` does; after the
@@ -151,8 +151,12 @@
   (or (minor-mode-active-p "visual-line") (minor-mode-active-p "auto-fill")))
 
 (defun hscroll-half-width ()
-  "Half the width of the text, in cells."
+  "Half the width of the text, in cells (Neovim measures `gm` and `ze` so)."
   (floor (/ (window-text-width) 2)))
+
+(defun hscroll-half-window ()
+  "Half the width of the pane of the focused window, its gutter counted, in cells: Neovim's `zL` and `zH` move by half of the WHOLE window (`nv_zet`: `count1 *= w_width_inner / 2`), the column of the line numbers counted. Every other key of the scroll takes the width of the text."
+  (floor (/ (window-width (window-current)) 2)))
 
 (defun scroll-column-left ()
   "Scroll the view one cell to the right (the text moves left), COUNT cells with a count. zl, z<Right>."
@@ -175,23 +179,23 @@
     t))
 
 (defun scroll-half-left ()
-  "Scroll the view half the text width to the right, COUNT times. zL."
+  "Scroll the view half the pane to the right (the gutter counted), COUNT times. zL."
   (interactive)
   (progn
     (let ((n (vim-count-consume 1)))
       (if (hscroll-wraps-p)
         nil
-        (viewport-left-set (+ (viewport-left-get) (* n (hscroll-half-width))))))
+        (viewport-left-set (+ (viewport-left-get) (* n (hscroll-half-window))))))
     t))
 
 (defun scroll-half-right ()
-  "Scroll the view half the text width to the left, COUNT times. zH."
+  "Scroll the view half the pane to the left (the gutter counted), COUNT times. zH."
   (interactive)
   (progn
     (let ((n (vim-count-consume 1)))
       (if (hscroll-wraps-p)
         nil
-        (viewport-left-set (max 0 (- (viewport-left-get) (* n (hscroll-half-width)))))))
+        (viewport-left-set (max 0 (- (viewport-left-get) (* n (hscroll-half-window)))))))
     t))
 
 (defun scroll-cursor-start ()

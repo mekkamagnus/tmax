@@ -42,10 +42,24 @@ export interface Case {
   /** Extra T-Lisp for tmax, run on the DAEMON editor (settings are read by the render path, which serves the
    *  client from the daemon state). */
   settingsTmax?: string;
-  /** Window width in TEXT columns (nvim `columns` = tmax text-area width). Must be >= 12. */
+  /** Window width in TEXT columns (the `columns` of Neovim are this, plus its column of line numbers when `number`
+   *  is set: `nvimColumnsOf`; the text area of tmax is this). Must be >= 12. */
   cols: number;
+  /** When set: Neovim shows its line numbers (`set number`): its window is `cols` plus its column of 4 cells
+   *  (`numberwidth`, the default of Neovim), as the terminal of tmax in the tests is `cols` plus its gutter (4 cells
+   *  with the line numbers on, the default of tmax). For a rule of the WHOLE window: `zL` and `zH` move by half of
+   *  it, the column of the numbers counted (Neovim's `nv_zet` halves `w_width_inner`; every other rule of the scroll
+   *  takes the text width). Without it the window of Neovim is the text area alone. */
+  number?: boolean;
   /** When set: force `wrap` semantics (Neovim `set wrap`; tmax `visual-line-mode`). */
   wrap?: boolean;
+  /** When set: the wrap is turned ON in the middle of the case, after `keysNvim` / `keysTmax` and before
+   *  `thenKeysNvim` / `thenKeysTmax` — Neovim by `set wrap`, tmax by the keys `WRAP_KEYS` (Neovim sets its first
+   *  visible column to 0 the moment 'wrap' is set). */
+  wrapAfter?: boolean;
+  /** Keys after the wrap was turned on (`wrapAfter`), as `keysNvim` / `keysTmax` are. */
+  thenKeysNvim?: string;
+  thenKeysTmax?: string;
   /** When set: the row is compared by the first visible column and the PLACE OF THE CURSOR IN THE TEXT alone
    *  (`placeOf`): tmax wraps a long line at word boundaries and Neovim at fixed cells (the wrapper of tmax, from
    *  before #497), so a cursor beyond the first screen row of a wrapped line has another column on the screen. */
@@ -92,6 +106,18 @@ export interface TableRow {
 
 export const readTable = (): TableRow[] =>
   JSON.parse(readFileSync(join(import.meta.dir, "../fixtures/hscroll-497/expected-table.json"), "utf8")) as TableRow[];
+
+/** The column of the line numbers of Neovim when a case gives it one (`number`): `numberwidth`, its default. */
+export const NVIM_NUMBER_COLUMN = 4;
+/** The `columns` Neovim runs a case at: the text area, plus its column of line numbers when the case gives it one. */
+export const nvimColumnsOf = (c: Pick<Case, "cols" | "number">): number => c.cols + (c.number ? NVIM_NUMBER_COLUMN : 0);
+
+/** The keys that turn the wrap on in tmax (`wrapAfter` of a case), as a user types them: `SPC v`, the binding of
+ *  `visual-line-mode`. By a KEY, never by T-Lisp run on the editor outside the keys: a mode is a property of the
+ *  buffer a session shows, and a key runs in the scope of the frame of that session. Through the real client a
+ *  call of `(visual-line-mode)` on the editor of the daemon turned the mode on in ANOTHER buffer, and the case
+ *  buffer never wrapped (round 4 of the grading loop). */
+export const WRAP_KEYS = " v";
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -346,12 +372,17 @@ export const runTmaxCase = async (s: HscrollSession, c: Case, caseFile: string):
   if (c.wrap) executeTlisp(s.editor, "(visual-line-mode)");
   if (c.settingsTmax) executeTlisp(s.editor, c.settingsTmax);
 
-  if (c.keysTmax) {
+  const sendKeys = async (keys: string): Promise<void> => {
+    if (!keys) return;
     const before = s.handled();
-    client.write(c.keysTmax);
-    const handledAt = await waitHandled(s, before, tokenizeTerminalInput(c.keysTmax).length, `${JSON.stringify(c.keysTmax)} of ${c.id}`);
-    await waitSettled(client, handledAt, `${JSON.stringify(c.keysTmax)} of ${c.id}`);
-  }
+    client.write(keys);
+    const handledAt = await waitHandled(s, before, tokenizeTerminalInput(keys).length, `${JSON.stringify(keys)} of ${c.id}`);
+    await waitSettled(client, handledAt, `${JSON.stringify(keys)} of ${c.id}`);
+  };
+  await sendKeys(c.keysTmax);
+  // the wrap turned on after a scroll: by a KEY, as a user turns it on
+  if (c.wrapAfter) await sendKeys(WRAP_KEYS);
+  await sendKeys(c.thenKeysTmax ?? "");
 
   const left = numberOrStringOf(executeTlisp(s.editor, "(viewport-left-get)"));
   const frame = client.frame();

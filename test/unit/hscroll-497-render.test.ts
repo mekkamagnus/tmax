@@ -51,6 +51,9 @@ const settingOf = (settings: string | undefined, name: string): number | undefin
  *  (a row may turn them on and off again). */
 const marksOnOf = (c: TableRow["case"]): boolean => /edge-marks-set t\)?\s*$/.test(c.settingsTmax ?? "");
 
+/** Whether the wrap is on at the END of a case: `wrap` turns it on before the keys, `wrapAfter` after them. */
+const wrapsOnOf = (c: TableRow["case"]): boolean => Boolean(c.wrap) || Boolean(c.wrapAfter);
+
 /** The state of a frame after the keys of a row: the buffer of the case, the first visible column and the cursor
  *  that the table gives. The cursor is found from its column on the screen (the table's) and the first visible
  *  column. */
@@ -64,7 +67,7 @@ const stateOf = (row: TableRow): EditorState => {
   if (column === undefined) throw new Error(`${c.id}: no character of the line starts at column ${left + onScreen - 1}`);
   const modes = [
     ...(marksOnOf(c) ? [EDGE_MARKS_MODE] : []),
-    ...(c.wrap ? ["visual-line"] : []),
+    ...(wrapsOnOf(c) ? ["visual-line"] : []),
   ];
   return {
     currentBuffer: TextBufferImpl.create(c.lines.join("\n")) as EditorState["currentBuffer"],
@@ -98,7 +101,7 @@ const answerOfRow = (row: TableRow): Given => {
 
 const says = (row: TableRow): string =>
   `${row.id}: a text area of ${row.case.cols} columns, the first visible column ${row.answer.firstVisibleCol}, the cursor on screen column ${row.answer.cursorScreenCol}`
-  + `${marksOnOf(row.case) ? ", the marks on" : ""}${row.case.wrap ? ", wrap on" : ""}`
+  + `${marksOnOf(row.case) ? ", the marks on" : ""}${wrapsOnOf(row.case) ? ", wrap on" : ""}`
   + ` — cells [${row.answer.firstCell}] and [${row.answer.lastCell}], the terminal's cursor on that column${rowsSay(row)}`;
 
 describe("#497 — the table of Neovim on the renderer: a frame drawn from a first visible column shows the two edge cells Neovim shows and puts the cursor on its column", () => {
@@ -129,8 +132,8 @@ describe("#497 — the table of Neovim on the renderer: a frame drawn from a fir
  * What the rows tell apart, measured (GRADE/497/mutate-render-settings.ts: the settings left out of the state):
  * six rows are red then — ss0-l-move, ss5-l-move, sso2-l-move, step3-margin1-16l, step3-margin1-25l and
  * noroom-l-move — and they are the proof that the step and the margin are read. The other rows of this describe
- * (the five middle-* rows, noroom-1l) give the same first column with the default settings (the middle rule or the
- * clamp decides there): they are rows of the direct follow, not of the settings.
+ * give the same first column with the default settings (the middle rule or the clamp decides there): they are rows
+ * of the direct follow, not of the settings.
  */
 describe("#497 — the renderer alone finds Neovim's first visible column from the first column, reading the step and the margin", () => {
   const ONLY_L = /^([0-9]*)l$/;
@@ -147,6 +150,31 @@ describe("#497 — the renderer alone finds Neovim's first visible column from t
       const left = followedLeft(c.lines[0]!, column, 0, c.cols, state.config);
       const screen = screenOfState(state, c.cols, HEIGHT);
       expect(answerOf(screen, 0, c.cols, String(left))).toEqual(givenOf(row));
+    });
+  }
+});
+
+/**
+ * A buffer that wraps is drawn from its first column, whatever column the model holds (round 4 of the grading loop,
+ * finding 3). Before these rows every frame with the wrap on was drawn from the column Neovim answers, which is 0:
+ * no frame was drawn for a buffer that wraps from a model that holds another column — the column of a scroll
+ * before the wrap came on. The rows of the table with the wrap on are drawn here from a model that holds 5: their
+ * cells and the column of the terminal's cursor must be Neovim's. The rows whose cursor leaves the first screen
+ * row of a wrapped line are read in the editor file by the place of the cursor.
+ */
+describe("#497 — the renderer draws a buffer that wraps from its first column, whatever column the model holds", () => {
+  const HELD = 5;
+  for (const row of readTable()) {
+    const c = row.case;
+    if (!wrapsOnOf(c) || c.textOnly || tabRowReasonOf(row)) continue;
+    test(`${row.id}: the wrap on and the model holding the first column ${HELD} (a scroll before the wrap came on) — Neovim's first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]`, () => {
+      const state: EditorState = { ...stateOf(row), viewportLeft: HELD };
+      const screen = screenOfState(state, c.cols, HEIGHT);
+      // the column the model holds is not what is compared: Neovim holds 0 from the moment the wrap is on
+      const { firstVisibleCol: held, ...drawn } = answerOf(screen, 0, c.cols, String(HELD), c.wholeRows ? c.lines.length : undefined);
+      const { firstVisibleCol: zero, ...given } = givenOf(row);
+      expect([held, zero]).toEqual([String(HELD), "0"]);
+      expect(drawn).toEqual(given);
     });
   }
 });

@@ -26,8 +26,11 @@
 # #374: 453 -> 454 — file-canonical-path (the path the SYSTEM says a path names: a link is
 # followed before `..` is taken; fs.realpathSync behind file-realpath folds `..` by hand. For
 # the folder dired lists.)
-# #497: 469 -> 477 — window-text-width, cursor-display-columns, column-at-display-column, line-display-width (the facts of
-# the side-to-side scroll in cells) and sidescroll-set/get, sidescrolloff-set/get (its two settings).
+# #497: 471 -> 478 — cursor-display-columns, column-at-display-column, line-display-width (the facts of the
+# side-to-side scroll in cells) and sidescroll-set/get, sidescrolloff-set/get (its two settings).
+# (The first sessions of #497 counted one name more, 479 on this base: they registered window-text-width a second time, and that
+# registration never answered — the function of RFC-052, in api/window-ops.ts, beside this inventory, hid it.
+# Round 4 took it out: the name is not in this inventory.)
 
 add-hook
 append-file
@@ -500,7 +503,6 @@ yank-to-line-end
 yank-word
 editor-adw-timer-start
 editor-adw-timer-stop
-window-text-width
 cursor-display-columns
 column-at-display-column
 line-display-width

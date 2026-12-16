@@ -18,6 +18,12 @@
  *
  * The `g` keys (`g0`, `g^`, `gm`, `gM`, `g$`) are bound with the Neovim meanings by the word of the user
  * (2026-12-16, "Bind all five").
+ *
+ * The terminal is as wide as the text area of the row plus its gutter (4 cells with the line numbers on, the
+ * default). A row marked `number` in the table gives Neovim its line numbers too, so that its window is as wide as
+ * the terminal of tmax: that matters to `zL` and `zH` alone, which move by half of the WHOLE window. A row with
+ * `wrapAfter` turns the wrap on after its keys, by the key that turns its mode on (`SPC v`), and runs
+ * `thenKeysTmax` after that.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -27,7 +33,7 @@ import { tokenizeTerminalInput } from "../../src/core/terminal.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
-import { answerOf, givenOf, placeOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
+import { WRAP_KEYS, answerOf, givenOf, nvimColumnsOf, placeOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
 
 /** Whether the rows with a tab are in the issue. They are not (measured 2026-12-16 by the lead's rule of 00:57:
  *  `tabRowReasonOf` in the helper); this turns them on. */
@@ -65,6 +71,9 @@ const runRow = async (row: TableRow): Promise<Answer & { place: { line: number; 
     if (c.wrap) executeTlisp(editor, "(visual-line-mode)");
     if (c.settingsTmax) executeTlisp(editor, c.settingsTmax);
     for (const key of tokenizeTerminalInput(c.keysTmax)) await editor.handleKey(key);
+    // the wrap turned on after a scroll, by the key that turns its mode on (`WRAP_KEYS`), then the keys after it
+    for (const key of tokenizeTerminalInput(c.wrapAfter ? WRAP_KEYS : "")) await editor.handleKey(key);
+    for (const key of tokenizeTerminalInput(c.thenKeysTmax ?? "")) await editor.handleKey(key);
     const left = text(executeTlisp(editor, "(viewport-left-get)"));
     const answer = answerOf(screenOfEditor(editor, c.cols + gutter, ROWS), gutter, c.cols, left, c.wholeRows ? c.lines.length : undefined);
     // the place of the cursor in the text, read from the editor (the line and the character, both from 0)
@@ -75,7 +84,11 @@ const runRow = async (row: TableRow): Promise<Answer & { place: { line: number; 
   }
 };
 
-const settingsOf = (row: TableRow): string => [row.case.wrap ? "wrap on" : "", row.case.settingsTmax ? `after ${row.case.settingsTmax}` : ""].filter(Boolean).join(", ");
+const settingsOf = (row: TableRow): string => [row.case.wrap ? "wrap on" : "", row.case.settingsTmax ? `after ${row.case.settingsTmax}` : "", row.case.wrapAfter ? "then the wrap on (SPC v)" : ""].filter(Boolean).join(", ");
+
+/** The keys of a row as its title names them: the keys, the keys that turn the wrap on when the row has them, and
+ *  the keys that run after those. */
+const keysOf = (c: TableRow["case"]): string => [JSON.stringify(c.keysTmax), c.wrapAfter ? JSON.stringify(WRAP_KEYS) : "", c.thenKeysTmax ? JSON.stringify(c.thenKeysTmax) : ""].filter(Boolean).join(" then ");
 
 /** The number of characters of a line (a wide character is one). */
 const characters = (line: string): number => [...line].length;
@@ -89,7 +102,7 @@ const titleOf = (row: TableRow): string => {
   const after = row.case.textOnly
     ? ` — first column ${a.firstVisibleCol}, the cursor on character ${a.cursorChar} of line ${a.cursorLine} (the place in the text alone: the cursor leaves the first screen row of a wrapped line)`
     : ` — first column ${a.firstVisibleCol}, cursor at column ${a.cursorScreenCol}, on character ${a.cursorChar} of line ${a.cursorLine}, cells [${a.firstCell}] and [${a.lastCell}]${rowsSay(row)}`;
-  return `${row.id}: ${JSON.stringify(c.keysTmax)} on ${text}, the cursor on character ${c.cursorCharIdx} of the first line, a text area of ${c.cols} columns${settings ? `, ${settings}` : ""}` + after;
+  return `${row.id}: ${keysOf(c)} on ${text}, the cursor on character ${c.cursorCharIdx} of the first line, a text area of ${c.cols} columns${settings ? `, ${settings}` : ""}` + after;
 };
 
 const rowOf = (id: string): TableRow => {
@@ -109,7 +122,7 @@ const expectRow = async (row: TableRow): Promise<void> => {
   expect(place).toEqual(placeOf(row));
 };
 
-describe("#497 — the table of Neovim in an editor: the keys of a row give the first visible column, the cursor's column on the screen, the two edge cells Neovim gives and the cursor's place in the text", () => {
+describe("#497 — the table of Neovim in an editor: the keys of a row give Neovim's first visible column, the cursor's column on the screen, the two edge cells and the cursor's place in the text (a row whose cursor leaves the first screen row of a wrapped line: its first column and its place alone)", () => {
   for (const row of readTable()) {
     const waiting = waitingReasonOf(row);
     if (waiting) {
@@ -162,7 +175,14 @@ describe("#497 — the table itself: what the editor test names is read from the
   });
 
   test("the table answers Neovim's own width for every row (no row came from a run at another width)", () => {
-    expect(readTable().filter((row) => row.answer.width !== row.case.cols).map((row) => row.id)).toEqual([]);
+    // the text area, plus the column of the line numbers of a row that gives Neovim one (`number`)
+    expect(readTable().filter((row) => row.answer.width !== nvimColumnsOf(row.case)).map((row) => row.id)).toEqual([]);
+  });
+
+  test("every row whose keys hold zL or zH gives Neovim its line numbers (they are measured in the whole window)", () => {
+    // Neovim moves by half of its WHOLE window for those two keys, the column of the numbers counted; without it
+    // Neovim has no number column where tmax has its gutter, and no row tells the two rules apart
+    expect(readTable().filter((row) => /z[ LH]/.test(row.case.keysNvim) && !row.case.number).map((row) => row.id)).toEqual([]);
   });
 
   test("a row that is read twice answers the same (the reader adds nothing of its own)", async () => {

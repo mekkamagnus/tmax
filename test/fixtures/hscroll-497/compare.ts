@@ -29,7 +29,7 @@
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expectedOf, startHscrollSession, runTmaxCase, stopHscrollSession, type Answer, type Case } from "../../helpers/hscroll-497.ts";
+import { NVIM_NUMBER_COLUMN, expectedOf, nvimColumnsOf, startHscrollSession, runTmaxCase, stopHscrollSession, type Answer, type Case } from "../../helpers/hscroll-497.ts";
 
 /** A case and its answers, as `test/helpers/hscroll-497.ts` defines them. */
 export type { Answer, Case };
@@ -40,10 +40,16 @@ const NVIM = "/usr/local/bin/nvim";
 
 /** The answers a case asks Neovim for, as the fields of a vimscript dictionary. A case that asks for whole rows
  *  (`wholeRows`) also gets every row that shows a line of the text, read cell by cell as `screenstring` answers
- *  them (the cell a wide character covers after its first answers ""). */
-const fieldsOf = (c: Case): string =>
-  "'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'width': winwidth(0), 'first': screenstring(winline(), 1), 'last': screenstring(winline(), winwidth(0)), 'line': line('.'), 'char': strchars(strpart(getline('.'), 0, col('.') - 1)), 'name': bufname('%')"
-  + (c.wholeRows ? ", 'rows': map(range(1, line('$')), {_, r -> join(map(range(1, winwidth(0)), {_, c -> screenstring(r, c)}), '')})" : "");
+ *  them (the cell a wide character covers after its first answers ""). The cells are read in the TEXT area, which
+ *  starts after the column of the line numbers when the case gives Neovim one (`number`); `off` is the width of
+ *  that column as Neovim holds it. */
+const fieldsOf = (c: Case): string => {
+  const off = c.number ? NVIM_NUMBER_COLUMN : 0;
+  return "'leftcol': winsaveview().leftcol, 'virtcol': virtcol('.'), 'wincol': wincol(), 'width': winwidth(0), 'off': (&number ? &numberwidth : 0),"
+    + ` 'first': screenstring(winline(), ${off + 1}), 'last': screenstring(winline(), winwidth(0)),`
+    + " 'line': line('.'), 'char': strchars(strpart(getline('.'), 0, col('.') - 1)), 'name': bufname('%')"
+    + (c.wholeRows ? `, 'rows': map(range(1, line('$')), {_, r -> join(map(range(${off + 1}, winwidth(0)), {_, c -> screenstring(r, c)}), '')})` : "");
+};
 
 /** The name of the file a case is written to: the NUMBER of the case, then its id with every `$` replaced. Two ids
  *  that differ by a capital letter only (`long-zl`, `long-zL`) must not share a file: macOS keeps names without
@@ -55,13 +61,19 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
   const answerFile = join(work, `answer-${caseFile.slice(caseFile.lastIndexOf("/") + 1)}.json`);
   const wrapCmd = c.wrap ? "set wrap" : "set nowrap";
   const settings = c.settingsNvim ? `| ${c.settingsNvim}` : "";
+  const number = c.number ? `| set number numberwidth=${NVIM_NUMBER_COLUMN}` : "";
   const byteCol = Buffer.byteLength(c.lines[0]!.slice(0, c.cursorCharIdx)) + 1;
+  // the wrap turned on after the keys (`wrapAfter`), and the keys that follow it, on ONE command line: Neovim
+  // takes at most ten `+command` arguments
+  const mid = c.wrapAfter ? "set wrap" : "";
+  const then = c.thenKeysNvim ? `${mid ? " | " : ""}execute "normal! ${c.thenKeysNvim}"` : "";
   const script = [
     `edit! ${caseFile}`,
-    `set columns=${c.cols}`,
-    `${wrapCmd}${settings}`,
+    `set columns=${nvimColumnsOf(c)}`,
+    `${wrapCmd}${settings}${number}`,
     `call cursor(1, ${byteCol})`,
     `execute "normal! ${c.keysNvim}"`,
+    ...(mid || then ? [`${mid}${then}`] : []),
     `redraw!`,
     `call writefile([json_encode({${fieldsOf(c)}})], '${answerFile}')`,
     `qa!`,
@@ -82,10 +94,15 @@ export const runNvim = (c: Case, work: string, caseFile: string): Answer => {
   const cursorLine = Number(raw.line);
   const cursorChar = Number(raw.char);
   const rows = Array.isArray(raw.rows) ? raw.rows.map(String) : undefined;
-  if (width !== c.cols) return { firstVisibleCol: `NVIM-WIDTH-${width}-NOT-${c.cols}`, cursorScreenCol: "", firstCell: "", lastCell: "", width };
+  if (width !== nvimColumnsOf(c)) return { firstVisibleCol: `NVIM-WIDTH-${width}-NOT-${nvimColumnsOf(c)}`, cursorScreenCol: "", firstCell: "", lastCell: "", width };
+  // the column of the line numbers is the one the cells were read after: Neovim's is the default `numberwidth`
+  const off = Number(raw.off);
+  if (off !== (c.number ? NVIM_NUMBER_COLUMN : 0)) return { firstVisibleCol: `NVIM-NUMBER-COLUMN-${off}-NOT-${c.number ? NVIM_NUMBER_COLUMN : 0}`, cursorScreenCol: "", firstCell: "", lastCell: "", width };
+  // the cursor's column in the TEXT area (the column on the screen, less the column of the line numbers)
+  const textCol = wincol - off;
   return {
     firstVisibleCol: String(raw.leftcol),
-    cursorScreenCol: wincol >= 1 && wincol <= width ? String(wincol) : "offscreen",
+    cursorScreenCol: textCol >= 1 && textCol <= c.cols ? String(textCol) : "offscreen",
     firstCell: String(raw.first),
     lastCell: String(raw.last),
     width,
