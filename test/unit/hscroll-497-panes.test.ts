@@ -19,6 +19,7 @@ import { describe, expect, test } from "bun:test";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { MockTerminal } from "../mocks/terminal.ts";
 import { getCursorScreenOffset, renderBufferLines } from "../../src/frontend/render/buffer-lines.ts";
+import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
 import { plainText } from "../helpers/terminal-screen.ts";
 import { readTable } from "../helpers/hscroll-497.ts";
 
@@ -210,6 +211,40 @@ describe("#497 — the keys and the follow read the same width after a restored 
       await editor.handleKey("m");
       expect({ afterG$, afterGm: number("(cursor-column)") })
         .toEqual({ afterG$: Number(rowOf("nonumber-g$").answer.cursorChar), afterGm: Number(rowOf("nonumber-gm").answer.cursorChar) });
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+});
+
+describe("#497 — in a split, the cursor of the terminal and the block of the focused pane are on one cell, in a frame drawn before any key (round 7, finding 1)", () => {
+  // MEASURED (GRADE/497/cursor-pane.log): the pane of the focused window is drawn with the width of ITS text, and
+  // the place of the terminal's cursor was computed with the width of the WHOLE terminal. After a key the column
+  // the editor holds is stable for both; in a frame drawn before any key after a change that is not a key (a resize,
+  // a command of the daemon) they parted: the cursor on character 60, the pane drawn from column 42 and the block on
+  // its cell 18, the terminal's cursor computed as if the pane were drawn from column 0.
+  // What is NOT read here and is not of this piece: the function answers a column counted from the start of the
+  // terminal, not from the edge of the focused pane (it did so before the piece).
+  test("after a command moved the cursor and before any key: the cell of the block in the pane is the cell the cursor of the terminal is computed for", async () => {
+    const fixture = await setup();
+    try {
+      const { editor } = fixture;
+      expect(editor.getState().currentWindowIndex).toBe(1);
+      executeTlisp(editor, "(cursor-move 0 60)");
+      const state = editor.getState();
+      const row = renderBufferLines(state, WIDTH, HEIGHT)[0] ?? "";
+      const face = row.search(/\x1b\[38;5;16m\x1b\[48;5;231m/);
+      expect(face).toBeGreaterThanOrEqual(0);
+      const bars = [...plainText(row).matchAll(/│/g)].map((match) => match.index);
+      if (bars.length !== 3) throw new Error(`the first row is not two panes with their gutters (3 separators): ${JSON.stringify(plainText(row))}`);
+      const gutter = gutterDisplayWidth(1, gutterConfigFromState(state.activeMinorModes, state.config));
+      // the block's cell in the text of the focused pane (its text begins right after the third separator)
+      const block = plainText(row.slice(0, face)).length - (bars[2]! + 1);
+      // the cell the function computes for that pane: its column, less the gutter of the pane
+      const computed = getCursorScreenOffset(state, HEIGHT, WIDTH).col - gutter;
+      // the pane is scrolled: the cursor is not on the first cell
+      expect(block).toBeGreaterThan(0);
+      expect(computed).toBe(block);
     } finally {
       fixture.dispose();
     }

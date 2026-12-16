@@ -2,7 +2,7 @@ import type { EditorState, FaceSpans, FoldState, HighlightSpan, Window } from ".
 import type { Range } from "../../core/contracts/primitives.ts";
 import { getVisibleViewportTop } from "../../core/viewport.ts";
 import { Either } from "../../utils/task-either.ts";
-import { cursorIndexInRow, edgeMarksOn, followedLeft, spansOfRow, windowRow } from "./horizontal-scroll.ts";
+import { cursorIndexInRow, edgeMarksOn, focusedPaneWidth, followedLeft, spansOfRow, windowRow } from "./horizontal-scroll.ts";
 import { style, type AnsiColor } from "../../steep/matcha.ts";
 import {
   renderGutterLine,
@@ -343,7 +343,12 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // #497: the first column the rows are drawn from is the one the calculation gives (the same the rows
   // take in renderBufferLines), and the row the cursor's cell is placed on is the row the renderer draws
   // (`windowRow`): its text and its marks are the same, so the block and the hardware cursor agree.
-  const cw = Math.max(1, contentWidth - gw);
+  // #497, round 7: the pane of the FOCUSED window, as the renderer lays the panes out — the calculation is asked
+  // with the width of ITS text, as its rows are drawn. Asked with the width of the whole terminal, a frame drawn
+  // before any key after a change that is not a key (a resize, a command of the daemon) put the terminal's cursor
+  // on another cell than the block. The column is still counted from the start of the terminal: the edge of the
+  // pane is not added here.
+  const cw = Math.max(1, focusedPaneWidth(state, { width: contentWidth, height: bufferHeight }) - gw);
   const viewportLeft = wordWrapActive(state) ? 0 : getVisibleViewportLeft(state, cw);
   const row = Math.max(0, Math.min(bufferHeight - 1, state.cursorPosition.line - viewportTop));
   let cursorColumn = state.cursorPosition.column;
