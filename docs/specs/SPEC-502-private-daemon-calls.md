@@ -1,0 +1,129 @@
+# SPEC-502 — tmax refuses a daemon call without private settings (#502)
+
+Status: in grading, branch `issue-502`
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-502-private-daemon-calls.md` beside this file. This file changes only when the
+goal, a criterion, a decision or a point under Open changes. Rule: `rules/specs.md`.
+
+## Goal
+
+A call of tmax that evaluates, sends keys, captures or changes an editor through a daemon — or that
+starts a daemon for such a call — is admitted only when the three settings it receives name private
+things: a socket that is not the default one, a `HOME` that is not the home of the account, and a
+`TMPDIR` that is not the temp folder of the system or of the user. Anything else is refused before
+any socket is opened and before any daemon starts; the refusal says which setting is wrong and why,
+and names `scripts/run-tmax-private.ts`. A person who means their own editor types one flag,
+`--not-private`, once. Opening the editor (`tmax`, `tmax file.txt`) and the reads that start nothing
+are not touched.
+
+tmax cannot see whether a setting was typed in the command line or inherited: a process receives
+only values. So the rule judges VALUES. That is also why it catches the two wrong calls of the night
+of 2026-12-16 although neither carried anything a marker could have seen: the first has no socket at
+all, the second has a garbage socket and the `HOME` and `TMPDIR` of the account.
+
+## Decisions of the user
+
+- 2026-12-16, at about 02:41, on RFC-057: "tmax refuses bare calls" (dialog). Step 2 of the four.
+- 2026-12-16, at about 02:48: this work "starts when a working tab frees" (dialog).
+- 2026-12-16, at about 13:15: "Widen issue 502" (dialog). The rule as this spec states it, and: how
+  tmax tells a private setting from an inherited one is the first thing to measure.
+- 2026-12-16, at about 13:15: "No second check" (dialog): the commit check runs before the push.
+
+## Criteria
+
+Every row of the live tests goes through a real entry (`bin/tmax`, `bin/tmaxclient`) and a real
+socket in a private folder. "The default socket" is always the stand-in of a uid that has no account
+(`SUDO_UID`, `test/helpers/default-socket-standin.ts`); "the home of the account" and "the temp
+folder of the user" are private folders the test names to the entry through its fixture
+(`test/fixtures/daemon-call-guard-entry.ts`): the real ones are never used, not even as strings.
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | A bare `tmax -e` while an editor owns the default socket is refused: exit 1, nothing on stdout, no request reaches the editor (its buffer is unchanged) | `test/unit/daemon-call-guard-live.test.ts`, row "C-1" |
+| C-2 | A bare `tmax -e` while nobody holds the default socket is refused, and nothing starts: no socket file, no lock, no daemon, nothing written under the `HOME` of the call | same file, row "C-2" |
+| C-3 | The shape of the second wrong call (`E="TMAX_SOCKET=… TMPDIR=… HOME=…"; env $E tmax -e …` in zsh) is refused; the saved workspace of the home it names is not written; no daemon | same file, row "C-3" |
+| C-4 | A call whose `HOME` is the home of the account is refused, whatever its socket | `test/unit/daemon-call-guard.test.ts` (table), and the live file, row "C-4" |
+| C-5 | A call whose `TMPDIR` is missing, is the temp folder of the user, or is the temp folder of the system (`/tmp`) is refused | the table; live row "C-5" |
+| C-6 | A call with the three private settings is admitted, by the environment, and with the socket given by `-s` on the client's door | live rows "C-6a", "C-6b" |
+| C-7 | `--not-private` admits a guarded call on both doors, and is read once: it reaches no parser, no request and no child as an argument | live rows "C-7a"…"C-7c"; the table, rows "C-7" |
+| C-8 | `tmax file.txt` still opens the file in the editor that owns the default socket, and with no daemon still takes the route of the embedded editor; neither needs the flag | live rows "C-8a", "C-8b" |
+| C-9 | The calls that start nothing are not touched: `--ping`, `--status`, `--help`, `--version` answer as before with no setting at all, and start nothing | live rows "C-9a"…"C-9d" |
+| C-10 | The refusal goes to stderr, exit 1; it names each setting that is not private with its reason, and `scripts/run-tmax-private.ts`, and the flag | the table, rows "C-10"; every live refusal asserts on its words |
+| C-11 | Every guarded verb of the two doors is admitted or refused by the same judgement: one list of verbs, one function, called once by each door before its first fallible step | the table, rows "C-11" (the census of verbs is read from the source by the test) |
+| C-12 | `bun scripts/run-tmax-private.ts tmax -e '(+ 1 2)'` is admitted and answers | live row "C-12" |
+| C-13 | When the system cannot name the home of the account, a guarded call without the flag is refused and the refusal says so | the table, rows "C-13" |
+| C-14 | The callers of the repository keep working: every guarded call of the scripts carries the flag, and the tests that call a door carry the three private settings themselves | `test/unit/daemon-call-guard-scripts.test.ts` (one count a script); the tests that call a door are rows of the suite |
+| C-15 | A daemon the launcher starts for a call admitted by the flag is started with the flag too (the compiled binary runs `tmax --daemon`, a guarded verb) | `test/unit/daemon-call-guard.test.ts`, rows "C-15" |
+| C-16 | The proof of step a on the final head: the three wrong calls are refused, no daemon starts, the saved workspace is not written | `GRADE/502/step-a-log.md` on the final head (record) |
+| C-17 | The three typechecks, the full unit suite and the sweep behind the gate (record) | the record file |
+
+## The census of each class
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The doors: functions that send a request to a daemon for a command line | 2 | `runLauncher` (`src/cli/launcher.ts`: `bin/tmax`, the compiled binary) and `runTmaxClient` (`src/client/cli.ts`: `bin/tmaxclient`, and the launcher itself for `-e`, the diagnostic pass-through and the TUI) |
+| Guarded verbs of the launcher | 10 | `-e`, `--test`, `--workspaces`, `--workspace-kill`, `--capture`, `--capture-html`, `--last-error`, `--backtrace`, `--list-buffers`, `--daemon`: the list `GUARDED_FLAGS` of `src/cli/daemon-call-guard.ts` and `--test`; the test reads the flags the launcher handles out of its source |
+| Guarded verbs of the client | 17 | `--eval`, `--script`, `--key`, `--keys`, `--command`, `--insert`, `--insert-stdin`, `--capture`, `--capture-html`, `--list-buffers`, `--kill-buffer`, `--save`, `--save-as`, `--last-error`, `--backtrace`, `--workspace-new`, `--workspace-kill`: the same list |
+| Calls that start nothing or open the editor (free) | 18, and 8 modifiers | `--help`, `--version`, `--ping`, `--status`, `--server-info`, `--frames`, `--clients`, `--diagnostics`, `--since-request`, `--messages`, `--workspaces` on the client's door (on the launcher's it starts a daemon), `--stop`, `--sweep`, `-w`, `-t`, `--tui`, a file name, the bare `tmax`; the modifiers: `-s`, `--socket`, `--frame`, `--workspace`, `--json`, `-n`, `-c`, `-nw`. A long flag that is in neither list is guarded (the call fails closed) |
+| Other ways to a daemon, not through the two doors | 4 | `src/client/tui-client.ts` (the TUI: `RemoteEditor`), `tmax-use/src/instance.ts` (starts `src/server/server.ts` itself and refuses the default socket), `bin/tmax-mcp-confirmation.ts` (its own socket, the confirmation bridge), `src/cli/stop-sequence-deps.ts` (`--stop`) |
+| The callers of the repository whose call is guarded | 12 | `bin/trt`; `scripts/fikra-ghost-ollama-live.sh`, `scripts/fikra-l2-live-e2e.sh`, `scripts/fikra-ollama-chat-live.sh`, `scripts/verify-socket-lifecycle.sh`, `demos/demo-runner.py` (scripts: the flag, or typed settings); `tmax-use/src/client.ts` (`--eval`: the sweep); `test/unit/server-daemon.test.ts`, `test/unit/capture-meta-411.test.ts`, `test/unit/daemon-capture-parity.test.ts`, `test/unit/capture-size-411.test.ts`, `test/unit/capture-tab-bar-411.test.ts`, `test/integration/teval-error-output.test.ts` (tests: the three settings, or the flag). Search: `rg -n 'bin/tmaxclient\|bin/tmax\b(?!-use)\|["'"'"'`]src/main\.ts["'"'"'`]…' --pcre2` over `bin scripts test tmax-use adws bench demos`, read line by line on 2026-12-16 |
+| The private way itself | 1 | `scripts/run-tmax-private.ts`: sets the three; changed for the flag it hands to its `--stop` only if needed (it needs no change: `--stop` is free) |
+| The callers with free calls only (no change) | 5 | `test/integration/stop-embedded.test.ts` (a file, `--stop`), `test/unit/legacy-scaffolding-removed.test.ts` (`--version`), `tmax-use/test/headed.ts` (`--frames`, `--tui`), `tmax-use/src/embedded-instance.ts` (the embedded editor), `test/unit/server-daemon.test.ts` for its `--help` |
+| The sources of "the user's" values, which do not read the environment | 3 | the default socket: `canonicalSocketPath()`; the home of the account: `dscacheutil -q user -a uid <uid>` (macOS, 9 ms) or `getent passwd <uid>` (Linux); the temp folder of the user: `getconf DARWIN_USER_TEMP_DIR` (macOS, 5 ms); the temp folder of the system: `/tmp` |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+text: it is put to the user before round 1.
+
+- **Q-1 (asks)** How tmax tells a person from an agent. The order's first option: an environment
+  marker that the wrapper and the orders set, and a refusal that a person switches off once by a
+  flag. The measure (`GUARD-HANDOFF.md`, section 2): a marker the caller must carry is forgotten
+  like the three settings — neither call of the night carried one — and once the three values are
+  judged it refuses nothing more. (a) the flag alone, with the three values judged: `--not-private`
+  is how a person says "my own editor"; (b) a marker too (`TMAX_PRIVATE=1`), required beside the
+  three values; (c) refuse only where a tool leaves its mark in the environment (`CLAUDECODE`, …),
+  or only outside a terminal. Recommended: (a). State: open. **Round 1 is built on (a); (b) is one
+  condition away.**
+- **Q-2 (asks)** Opening a file: `tmax file.txt` on the default socket keeps working; the refusal
+  concerns evaluation, keys and captures. (a) yes; (b) refuse bare `tmax` too. Recommended: (a).
+  State: open.
+- **Q-3 (asks)** A socket nobody holds. (a) refuse too, unless the three settings are there;
+  (b) refuse only when an editor owns the socket. Recommended: (a). State: open.
+- **Q-4 (asks)** The name of the flag. (a) `--not-private`; (b) `--my-editor`. Recommended: (a):
+  a script of the repository may use a private socket with the real home on purpose, and then it is
+  the home that is not private, not "my editor". State: open.
+- **Q-5 (asks)** `tmax --daemon` is guarded too: a daemon started by a one-line command reads the
+  home it is given the same way (the proof of step a, third call), and with no socket it is the
+  ghost daemon itself. The three words of the user ("evaluates, sends keys or captures") do not
+  name it. (a) guarded; (b) free. Recommended: (a). State: open.
+- **Q-6** `--stop`, `--workspace-new`, `--sweep --apply` and the confirmation bridge reach or change
+  the editor of the user too. They are not in the rule as the user wrote it. Recommended: leave;
+  a proposal for another issue. State: open.
+- **Q-7 (asks)** When the system cannot name the home of the account (`dscacheutil` or `getent`
+  absent or failing): (a) refuse, and say so; (b) let the call go. Recommended: (a): what is not
+  known is not private. State: open.
+- **Q-8 (asks)** On Linux the temp folder of the user is not known to tmax (no `getconf` name for
+  it): a `TMPDIR` that is missing or is `/tmp` is refused, any other folder is taken for private.
+  (a) that; (b) also refuse the folders under `/run/user/<uid>` and `/tmp/systemd-private-*`.
+  Recommended: (a). State: open.
+- **Q-9** A `HOME` that a shell profile sets somewhere else than the home of the account is taken
+  for private. Recommended: leave; written in the goal. State: open.
+
+## Out of this piece
+
+- Why the text that lived only in the saved workspace is lost when a daemon writes it back: #504.
+- A daemon that is given the home of the user could refuse to load the workspace: another issue.
+- The unit-test wrapper gives its children a private `TMPDIR` and socket, not a private `HOME`:
+  the callers that need one now carry it; the wrapper is not changed.
+- `tmax-use` starts its daemon with the `HOME` of the caller: the sweep is run with typed private
+  settings by the standing rule; the daemon's `HOME` is not changed here.
+- The scripts `scripts/verify-socket-lifecycle.sh` works on the real default socket by design and
+  runs `--sweep --apply` there: a script for a person; an agent must not run it.
+
+## Where the rest is
+
+- The record of the run: `RECORD-502-private-daemon-calls.md`.
+- The order of the tab: `GUARD-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches): `GRADE/502/` (not committed).
