@@ -713,3 +713,12 @@ cursor is computed with the width of the focused pane (`228bad36`), and the view
 a key too (`edfa50e1`); with them five docstrings that begin with an act (`9d90646e`). Each was measured before it
 was made and has its row. The rule of the user is that a part lands at the first 9 and that the suite and the sweep
 run once, on the final code.
+
+**After the Evidence was written (06:28, by the clock).** `origin/main` had moved again: 15 commits, all the documents
+of #483. The branch was rebased on `445cf170` — a pure replay (`9b33a433`: the same 32 subjects; between the head the
+chain ran on and this head six files differ, all main's: `CLAUDE.md`, two specs and two templates of #483 and one file of
+rules; none is a file this branch changes, none under `src/`, `test/` or the manual). The evidence was made again on this
+head: 138 files of 138 pass, the red of main 2 + 1, the four typechecks 0 errors (`rows-final2.log`,
+`main-red-final2.log`, `typecheck-final2.log`, 06:08:51 to 06:27:49). The full suite and the sweep were NOT run again on
+this head: no file they read changed. The head the chain ran on, with the shas this record names (`9d90646e`, `edfa50e1`,
+`228bad36`), is kept on the local branch `issue-497-end-2026-12-17` (`3f33215b`).
