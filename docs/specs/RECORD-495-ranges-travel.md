@@ -176,7 +176,7 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
     `vim-dispatch` (one row, timed out), `key-names-448` (A5 M6, timed out), `definition-source-426-real` (the row
     of a function of TypeScript), `languages` (F2-3, the terminal client, timed out), `buffer-default-directory`
     (the daily note of #374), `reconnect-tui` (two rows). In `end4`, 11 rows in 8 files: `debugger-sites`
-    (check 21), `key-names-448` (A5 M6, timed out), the same row of #426, `languages` (F2-3, the capture),
+    (check 21), `key-names-448` (A5 M6, timed out), the same row of #426, `languages` (F2-3, the terminal client, timed out),
     `tlisp-reference-469` (piece 2, the line of an entry, timed out), `server-memory-pressure` (timed out),
     `server-observability` (four rows), `reconnect-tui` (the banner over a minibuffer).
   - **Each of the ten files, run alone.** Behind a gate that was open (the load is that of the gate):
@@ -190,8 +190,8 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
     `server-memory-pressure` 3 pass, `server-observability` 5 pass (`alone-end4-outside.log`, on `cbb8056d`, from
     09:53: in it four files failed or did not end, so they were run again behind the gate, and those four results
     are not a reading; the load of that run is in no log). The row of the daily note
-    of #374 (`buffer-default-directory`): 47 pass 1 fail at 07:57, 48 pass at 08:00:22
-    (`alone-end2-after8-buffer-default-directory.log`); it fails at the same hour with the ten source files of
+    of #374 (`buffer-default-directory`): 47 pass 1 fail on the tree at 07:52 (`alone-end1-outside.log`), 48 pass
+    at 08:00:22 (`alone-end2-after8-buffer-default-directory.log`); it fails at 07:57 with the ten source files of
     `main` `3641eae9` in place of those of the piece, 47 pass 1 fail, the tree restored byte for byte
     (`alone-main-end2.log`): a row of the hour, on `main` too.
   - **C-13 is NOT MET by the letter.** The criterion asks for "the failures of `main` by name and no other". The
@@ -207,9 +207,9 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
   name only (A2, B2), 100 cells of the 551 of its nine rows are drawn with a colour by `tmax --capture`, and 99 of
   the 132 on the screen of the client (`proof-end4.log`, `GRADE/495/proof-end/`). Step a had measured 0 of the 990
   of the capture and 0 of the 132 there. The same numbers on `6ccad9c3` (`proof-end1.log`).
-- **Not evidence, kept by name:** `alone-main-end1.log` and `alone-main-buffer-default-directory.log` (a run
-  where six files of `main` were put under the callers of the ninth: 0 pass, 48 fail, no reading);
-  `mutations-end2-gate-closed.log` (a run chained after a gate that was closed: 10.13); the four results named
+- **Not evidence, kept by name:** `alone-main-end1.invalid.body` and `alone-main-buffer-default-directory.log` (a
+  run where six files of `main` were put under the callers of the ninth: 0 pass, 48 fail, no reading);
+  `mutations-end2-gate-closed.log` (a run chained after a gate that was closed); the four results named
   above in `alone-end4-outside.log`.
 - **After the rebase on `main` `82a6f857`** (head `4e03c417`, the seventeen commits on `main`; no conflict; the six
   commits of `main` touch scripts, the commit check, CI, docs and one test file, none in common with the piece: the
@@ -218,9 +218,23 @@ heavy step began behind an open gate (`gate-end-end4.log`, `gate-end-end1.log`).
   `chore44-baseline-inventory.test.ts` its two rows of the known set (`rows-land.log`); four files alone behind a
   gate that was open: `debugger-sites` 14 pass (load 5.65), `key-names-448` 14 pass (6.00), `server-memory-pressure`
   3 pass (5.02), `server-observability` 5 pass (5.02) (`alone-land-<file>.log`, `gate-alone-land.log`,
-  `land-checks.launcher`); the commit check of `main` `82a6f857` exits 0 (`commit-check-1.log`). The full unit
-  suite and the sweep were NOT run again on this head: by the word of the lead of 13:22, after the decision of the
-  user. Not evidence, kept by name: `land-failed/` (a first run of `land-checks.sh` that failed on its own script,
-  before any file ran).
-- **The reads of the evidence:** (written after the read by a separate session).
-- **Landing:** (written after the read).
+  `land-checks.launcher`). The commit check of `main` `82a6f857`, `bun scripts/git-hooks/check-content.ts --from
+  origin/main --to HEAD`, run through `private-run.sh` (which writes none of its arguments): exit 0 on `4e03c417`
+  (`commit-check-1.log`) and on the head pushed, the record with its Evidence (`commit-check-final.log`). The full
+  unit suite, the sweep and the proof of step a were NOT run again on this head: by the word of the lead of 13:22,
+  after the decision of the user. Not evidence, kept by name: `land-failed/` (a first run of `land-checks.sh` that
+  failed on its own script, before any file ran).
+- **The read of the evidence** (glm-5.4[1m], a separate headless session, read only; the prompt
+  `GRADE/495/end/read-prompt.txt`, its answer `GRADE/495/end/read.md`): no number of the Evidence is without a log
+  line; `C-13 NOT MET`, `C-14 MET`, `EVIDENCE: GAPS`, seven gaps, none in a number of C-13 or C-14: the row of
+  `languages` in `end4` (the terminal client, not the capture); two numbers under one log, and an hour that no log
+  holds; a file named that is not there; a load that is in no log of the run it was given for; a log that holds an
+  exit and not its command; one omission (the proof of step a was not run again either); and one count in the
+  section of round 2. Six are corrected above; the seventh is a correction by a new line, as the rule of this file
+  asks: in the section of round 2, "Four mutations more (m20 to m24)" is to read "Five mutations more" (19 + 5 =
+  24). The corrections were not read a second time.
+- **Landing:** by the word of the user (2026-12-16 at 13:15, brought by the lead at 13:22), "Land with a note":
+  C-13 is not met by the letter, and the comment that closes the issue says so in plain words. Pushed
+  `issue-495:main` without force after the rebase on `main` `82a6f857`, the commit check exiting 0 just before.
+  Grade 9 at round 2; the two rounds and the coach of round 1 were given by glm-5.4[1m] (codex at its limit at
+  each probe). Under Open after the landing: Q-4 (a line in ADR-0334).
