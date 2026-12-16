@@ -51,6 +51,10 @@ Words of the lead that rule the piece (not decisions of the user; kept here so a
   stay skipped under Open, and a new issue.
 - 2026-12-16, 03:50, the old marks: a question went to the user (Q-1); it was answered at 13:15.
 - 2026-12-16, 13:22: the branch is rebased on `main` before the evidence of round 1; the marks are built
+- 2026-12-16, 13:56: Q-5 confirmed (the dots on the rows that are not scrolled only). `docs/tmax/Makefile` is
+  NOT changed in this piece: piece 5 of the manuals lands the `--no-split` line; until it is on `main` the `.info`
+  is built by hand with the flag, and the record says so; when it is on `main`, the branch is rebased and the
+  `.info` is built once with it.
   on "Dots then >"; then the full loop to 9.
 - 2026-12-16, 13:15, the word of the user "No second check": every landing runs the commit check once
   more just before its push (`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`) and
@@ -183,13 +187,14 @@ put to the user before round 1.
   Recommended: (b). State: DECIDED 2026-12-16, 04:26, by the lead: (b) — "an order and a record are the
   papers of a tab, not of the repository"; both files are left out at the rebase before the push and stay in
   the worktree, untracked, from then on.
-- **Q-5 The dots stand on the rows that are NOT scrolled only.** The word is "a long line that goes
-  on ends in `..>`". Built as: the row of a line that is not scrolled to the side (its first visible
-  column is 0); a row scrolled to the side has Neovim's row, `<` and `>` and no dots, so every row of the
-  table equals Neovim's, whole rows included (decision of 01:00: "tmax equals Neovim on the rows of the
-  table"). The other reading — the dots on every row that goes on — would put `..` on two cells where
-  Neovim draws text in 5 rows of the table (`marks-on-left`, `marks-on-right`, `rows-marks-on-short-line-below`, `rows-marks-on-scrolled-past-longer-line`, `rows-marks-on-wide-char-first-column`). Recommended: leave. State: the tab's reading, posted to
-  the lead in its report; no word against it.
+- **Q-5 The dots stand on the rows that are NOT scrolled only.** The word of the user is "a long line that goes on
+  ends in `..>`" (the label "Dots then >", 2026-12-16 13:15). The READING of the lead (2026-12-16, 13:56; not a
+  word of the user): the dots stand on the rows that are not scrolled; a scrolled row is the row of Neovim
+  (the marks for left and right, no dots), so every row of the table equals Neovim's — and it is how the
+  choice was put to the user ("an unscrolled long line ends in `..>`"). Built as that. The other reading — the
+  dots on every row that goes on — would put `..` on two cells where Neovim draws text in 5 rows of the table
+  (`marks-on-left`, `marks-on-right`, `rows-marks-on-short-line-below`, `rows-marks-on-scrolled-past-longer-line`,
+  `rows-marks-on-wide-char-first-column`). State: CONFIRMED by the lead, 2026-12-16, 13:56.
 
 ## Out of this piece
 

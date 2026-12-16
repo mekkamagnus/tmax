@@ -118,6 +118,12 @@ round needs to judge the spec.
   red (`mutate-settings.out`). The manual says it in the two entries; `tlisp.info` is built again.
   `typecheck:src` and `typecheck:test` exit 0.
 
+- **M14, the two answers of the lead (13:56).** Q-5 confirmed: the dots on the rows that are not scrolled
+  only. `docs/tmax/Makefile` is not changed in this piece (piece 5 of the manuals lands `--no-split`): every
+  `.info` of this branch was built BY HAND, `makeinfo --no-split tlisp.texinfo -o tlisp.info` in `docs/tmax/`
+  (M11, M13); when that line is on `main`, the branch is rebased and the `.info` is built once more with the
+  Makefile before the landing.
+
 ## Round 1 — begun 2026-12-16, after 13:30
 
 Round 1 runs on `3fbdb1bc` with the spec of that head. The evidence of the live half is made by the tab
