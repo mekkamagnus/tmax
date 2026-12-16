@@ -77,6 +77,12 @@ function spawnDaemonReal(spec: SpawnSpec): TaskEither<TmaxUseError, ChildProcess
   });
 }
 
+/** #502: the folder a client this harness spawns gets as its private HOME and TMPDIR
+ *  (`tmaxclient --eval` and the others are refused without them): one by instance, beside
+ *  its workspace (`<socket>-env`), removed with it, and made only when a client is really
+ *  spawned. The daemon itself keeps the environment it is given. */
+const clientHomeFolderOf = (socketPath: string): string => `${socketPath}-env`;
+
 /** Real teardown: send `(editor-quit)`, poll the socket away, SIGKILL fallback. */
 function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath: string): TaskEither<TmaxUseError, void> {
   return TaskEither.from(async () => {
@@ -84,7 +90,7 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
       // Best-effort: send editor-quit via the CLI. Swallow all errors.
       try {
         const { runClientReal } = await import('./client.ts');
-        await runClientReal({ socketPath, cwd: PROJECT_ROOT })(['--eval', '(editor-quit)']).run();
+        await runClientReal({ socketPath, cwd: PROJECT_ROOT, clientHomeFolder: clientHomeFolderOf(socketPath) })(['--eval', '(editor-quit)']).run();
       } catch { /* daemon may already be down */ }
     }
     // Poll for the socket file to disappear (up to 3s).
@@ -104,6 +110,7 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
     try { unlinkSync(socketPath); } catch { /* already gone */ }
     // BUG-61: best-effort remove the isolated workspace dir we created.
     try { await fs.rm(`${socketPath}-ws`, { recursive: true, force: true }); } catch { /* already gone */ }
+    try { await fs.rm(`${socketPath}-env`, { recursive: true, force: true }); } catch { /* already gone */ }
     return rightE<void>(undefined);
   });
 }
@@ -151,6 +158,7 @@ export class TmaxInstance {
       try { await fs.unlink(socketPath); } catch { /* fine */ }
       // BUG-61: remove a lingering isolated workspace dir from a prior run.
       try { await fs.rm(`${socketPath}-ws`, { recursive: true, force: true }); } catch { /* fine */ }
+      try { await fs.rm(`${socketPath}-env`, { recursive: true, force: true }); } catch { /* fine */ }
       return rightE<void>(undefined);
     });
 
@@ -180,7 +188,7 @@ export class TmaxInstance {
           20,
           100,
         );
-        const client = fullDeps.makeClient({ socketPath, cwd, clientPath: undefined });
+        const client = fullDeps.makeClient({ socketPath, cwd, clientPath: undefined, clientHomeFolder: clientHomeFolderOf(socketPath) });
         return socketReady.flatMap(() =>
           evalReady(client).map(() => new TmaxInstance(socketPath, client, fullDeps, child, false)),
         );
@@ -201,7 +209,7 @@ export class TmaxInstance {
     if (!existsSync(socketPath)) {
       return leftT<TmaxInstance>(TmaxUseError.daemonNotResponsive(socketPath, 'socket not present'));
     }
-    const client = fullDeps.makeClient({ socketPath, cwd, clientPath: undefined });
+    const client = fullDeps.makeClient({ socketPath, cwd, clientPath: undefined, clientHomeFolder: clientHomeFolderOf(socketPath) });
     return client.eval('(+ 1 1)').flatMap((v) =>
       v.trim() === '2'
         ? rightT<TmaxInstance>(new TmaxInstance(socketPath, client, fullDeps, null, true))

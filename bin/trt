@@ -12,4 +12,10 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
-exec "$PROJECT_DIR/bin/tmax" --test "$@"
+# #502: `tmax --test` works through a daemon, and tmax now asks such a call for a private
+# TMAX_SOCKET, HOME and TMPDIR (an agent: bun scripts/run-tmax-private.ts --test …). A person
+# who means their own editor gives the flag first: bin/trt --not-private [file…].
+FLAG=()
+if [ "${1:-}" = "--not-private" ]; then FLAG=(--not-private); shift; fi
+
+exec "$PROJECT_DIR/bin/tmax" "${FLAG[@]}" --test "$@"

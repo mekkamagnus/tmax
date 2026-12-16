@@ -40,7 +40,7 @@ cleanup() {
 trap cleanup EXIT
 
 ev() {  # daemon eval (HEADLESS by construction — that is part of the proof)
-  TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" -e "$1" 2>&1
+  TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" --not-private -e "$1" 2>&1
 }
 
 command -v bun    >/dev/null || { say "bun missing"; exit 2; }
@@ -57,7 +57,7 @@ say "== fikra L2 live e2e ($(date '+%H:%M:%S')) =="
 git init -q "$LIVE" && git -C "$LIVE" config user.email t@t && git -C "$LIVE" config user.name t
 printf 'Answer in one short sentence. Do not explore.\n' > "$LIVE/CLAUDE.md"
 git -C "$LIVE" add -A && git -C "$LIVE" commit -q -m init
-( cd "$LIVE" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --daemon > "$LIVE/daemon.log" 2>&1 ) &
+( cd "$LIVE" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --not-private --daemon > "$LIVE/daemon.log" 2>&1 ) &
 DAEMON_PID=$!
 for i in $(seq 1 40); do [ -S "$SOCK" ] && break; sleep 0.5; done
 [ -S "$SOCK" ] && ok "daemon up on $SOCK" || { bad "daemon socket never appeared"; tail -5 "$LIVE/daemon.log"; exit 1; }

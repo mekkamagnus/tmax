@@ -1,0 +1,208 @@
+/**
+ * @file daemon-call-guard.ts
+ * @description #502 — the guard of the calls of a daemon.
+ *
+ *   A call that evaluates, types into, captures or changes an editor through a
+ *   daemon — or that starts a daemon for such a call — is admitted only when the
+ *   three settings it receives name private things: a socket that is not the
+ *   default one, a HOME that is not the home of the account, and a TMPDIR that
+ *   is not the temp folder of the system or of the user. Otherwise it is
+ *   refused before any socket is opened and before any daemon starts, and the
+ *   refusal names `scripts/run-tmax-private.ts`. A person who means their own
+ *   editor types `--not-private` once.
+ *
+ *   A process cannot see whether a setting was typed in the command line or
+ *   inherited: it receives values only. So the guard judges VALUES. It has no
+ *   effect of its own: the two doors (`runLauncher`, `runTmaxClient`) call
+ *   `gateDaemonCall` first and act on what it answers.
+ *
+ *   Everything here is pure. What the system says (the home of the account, the
+ *   temp folder of the user) comes in through `GuardDeps.facts`, so a test can
+ *   stand private folders in for them.
+ */
+
+import { Either } from '../utils/task-either.ts';
+import { namesSamePath } from '../core/socket-path.ts';
+
+/** The flag of a person who means their own editor. Read once, wherever it stands before `--`. */
+export const NOT_PRIVATE_FLAG = '--not-private';
+/** The private way, named by every refusal. */
+export const PRIVATE_WAY = 'scripts/run-tmax-private.ts';
+
+/** The verbs of the client that evaluate, type into, capture or change an editor through a daemon. */
+export const GUARDED_FLAGS: ReadonlySet<string> = new Set([
+  '--eval', '--script', '--key', '--keys', '--command', '--insert', '--insert-stdin',
+  '--capture', '--capture-html', '--list-buffers', '--kill-buffer', '--save', '--save-as',
+  '--last-error', '--backtrace', '--workspace-new', '--workspace-kill',
+]);
+
+/** What the launcher adds: its own names of a guarded call, and the verbs that start a daemon. */
+export const LAUNCHER_GUARDED_FLAGS: ReadonlySet<string> = new Set(['-e', '--test', '--workspaces', '--daemon']);
+
+/** The calls that start nothing and open no editor. */
+export const FREE_FLAGS: ReadonlySet<string> = new Set([
+  '--help', '--version', '--ping', '--status', '--server-info', '--frames', '--clients',
+  '--diagnostics', '--since-request', '--messages', '--workspaces', '--stop', '--sweep',
+  '-w', '-t', '--tui',
+]);
+
+/** The options that only modify another verb. */
+export const MODIFIER_FLAGS: ReadonlySet<string> = new Set([
+  '-s', '--socket', '--frame', '--workspace', '--json', '-n', '-c', '-nw', '--apply', '--force',
+  '--init-file', '--clean', '--tab-bar', '--dev', '--no-tty', '--size', '--no-wait',
+]);
+
+/** A value that carries another setting: what a shell variable that was not split leaves. */
+const ANOTHER_SETTING = /\s[A-Za-z_][A-Za-z0-9_]*=/;
+
+export type Door = 'launcher' | 'client';
+
+/** A command line with the flag taken out. */
+export interface Split {
+  readonly notPrivate: boolean;
+  readonly rest: readonly string[];
+}
+
+/** Takes `--not-private` out of a command line (the words after `--` are files and are not read). */
+export const takeNotPrivateFlag = (argv: readonly string[]): Split => {
+  const end = argv.indexOf('--');
+  const head = end === -1 ? argv : argv.slice(0, end);
+  const tail = end === -1 ? [] : argv.slice(end);
+  const rest = head.filter((arg) => arg !== NOT_PRIVATE_FLAG);
+  return { notPrivate: rest.length !== head.length, rest: [...rest, ...tail] };
+};
+
+/**
+ * Is this command line one the guard judges? It is when it carries a guarded
+ * verb of its door, or a long flag that neither list names (the call fails
+ * closed: a verb added later is guarded before somebody sorts it).
+ */
+export const isGuardedCall = (argv: readonly string[], door: Door): boolean => {
+  for (const arg of argv) {
+    if (arg === '--') return false;
+    if (GUARDED_FLAGS.has(arg)) return true;
+    if (door === 'launcher' && LAUNCHER_GUARDED_FLAGS.has(arg)) return true;
+    if (!arg.startsWith('--') || arg.startsWith('--size=')) continue;
+    if (!FREE_FLAGS.has(arg) && !MODIFIER_FLAGS.has(arg)) return true;
+  }
+  return false;
+};
+
+/** The three settings a call receives. A missing one is `undefined`. */
+export interface CallSettings {
+  readonly socket: string | undefined;
+  readonly home: string | undefined;
+  readonly tmpdir: string | undefined;
+}
+
+/** The socket is the one `-s` names when the command line names one, and `TMAX_SOCKET` otherwise. */
+export const readSettings = (argv: readonly string[], env: Readonly<Record<string, string | undefined>>): CallSettings => {
+  const flagAt = argv.findIndex((arg) => arg === '-s' || arg === '--socket');
+  const typed = flagAt === -1 ? undefined : argv[flagAt + 1];
+  const socket = typed !== undefined && typed !== '' ? typed : env.TMAX_SOCKET;
+  const orUndefined = (value: string | undefined): string | undefined => (value === undefined || value === '' ? undefined : value);
+  return { socket: orUndefined(socket), home: orUndefined(env.HOME), tmpdir: orUndefined(env.TMPDIR) };
+};
+
+/** What the system says is the user's own. `undefined`: the system did not answer (see `why`). */
+export interface GuardFacts {
+  readonly defaultSocket: string;
+  readonly accountHome: string | undefined;
+  readonly userTempFolder: string | undefined;
+  /** Why the account home or the temp folder is not known; empty when both are. */
+  readonly notKnown: string;
+}
+
+/** The one effect of the guard: what the system says. Real: `daemon-call-guard-deps.ts`. */
+export interface GuardDeps {
+  readonly facts: () => GuardFacts;
+}
+
+/** The temp folder of the system on every POSIX system: what `os.tmpdir()` answers with no `TMPDIR`. */
+const SYSTEM_TEMP_FOLDER = '/tmp';
+
+export type Setting = 'TMAX_SOCKET' | 'HOME' | 'TMPDIR';
+
+/** One setting that is not private, and why. */
+export interface Problem {
+  readonly setting: Setting;
+  readonly reason: string;
+}
+
+/** What a door needs to act: the command line without the flag, and the refusal when there is one. */
+export interface Gate extends Split {
+  readonly refusal: string | null;
+}
+
+/**
+ * Judges the three settings. `Right` holds them when each names a private
+ * thing; `Left` holds one problem by setting that does not (all of them: a
+ * caller is told everything at once).
+ */
+export const judgeSettings = (given: CallSettings, facts: GuardFacts): Either<readonly Problem[], CallSettings> => {
+  const problems: Problem[] = [];
+  // An empty value is a missing one (TMAX_SOCKET="" is the shape of "no socket").
+  const orMissing = (value: string | undefined): string | undefined => (value === undefined || value === '' ? undefined : value);
+  const settings: CallSettings = { socket: orMissing(given.socket), home: orMissing(given.home), tmpdir: orMissing(given.tmpdir) };
+  const carries = (value: string | undefined): boolean => value !== undefined && ANOTHER_SETTING.test(value);
+
+  if (settings.socket === undefined) {
+    problems.push({ setting: 'TMAX_SOCKET', reason: `is not set: the call goes to the default socket ${facts.defaultSocket}, the socket of your editor. It would reach the editor that owns it, or start a daemon there.` });
+  } else if (namesSamePath(settings.socket, facts.defaultSocket)) {
+    problems.push({ setting: 'TMAX_SOCKET', reason: `names the default socket ${facts.defaultSocket}, the socket of your editor. It would reach the editor that owns it, or start a daemon there.` });
+  } else if (carries(settings.socket)) {
+    problems.push({ setting: 'TMAX_SOCKET', reason: `carries more than one setting ("${settings.socket}"): a shell variable that was not split. The three settings are written out, one by one.` });
+  }
+
+  if (settings.home === undefined) {
+    problems.push({ setting: 'HOME', reason: 'is not set: a daemon started without a home looks for its files in the working folder.' });
+  } else if (facts.accountHome === undefined) {
+    problems.push({ setting: 'HOME', reason: `cannot be judged: the home of this account is not known (${facts.notKnown}).` });
+  } else if (namesSamePath(settings.home, facts.accountHome)) {
+    problems.push({ setting: 'HOME', reason: `is the home of your account (${facts.accountHome}): a daemon started there reads your init file and your saved workspace, and writes the workspace back.` });
+  } else if (carries(settings.home)) {
+    problems.push({ setting: 'HOME', reason: `carries more than one setting ("${settings.home}"): a shell variable that was not split. The three settings are written out, one by one.` });
+  }
+
+  if (settings.tmpdir === undefined) {
+    problems.push({ setting: 'TMPDIR', reason: `is not set: the temp folder of the system (${SYSTEM_TEMP_FOLDER}) would be used, and every program on the machine writes there.` });
+  } else if (namesSamePath(settings.tmpdir, SYSTEM_TEMP_FOLDER)) {
+    problems.push({ setting: 'TMPDIR', reason: `is the temp folder of the system (${SYSTEM_TEMP_FOLDER}): every program on the machine writes there.` });
+  } else if (facts.userTempFolder !== undefined && namesSamePath(settings.tmpdir, facts.userTempFolder)) {
+    problems.push({ setting: 'TMPDIR', reason: `is the temp folder of your user (${facts.userTempFolder}): every program you run writes there.` });
+  } else if (carries(settings.tmpdir)) {
+    problems.push({ setting: 'TMPDIR', reason: `carries more than one setting ("${settings.tmpdir}"): a shell variable that was not split. The three settings are written out, one by one.` });
+  }
+
+  return problems.length === 0 ? Either.right(settings) : Either.left(problems);
+};
+
+/** The refusal: one line by setting, then the private way and the flag. */
+export const refusalText = (problems: readonly Problem[]): string => {
+  const lines = problems.map((problem) => `  ${problem.setting} ${problem.reason}`);
+  return [
+    'tmax: refused. This call works through a daemon, and its settings are not all private:',
+    ...lines,
+    'The private way, each setting typed in the command line itself:',
+    '  TMAX_SOCKET=<a private folder>/s TMPDIR=<a private folder> HOME=<a private home> tmax <the same arguments>',
+    `or: bun ${PRIVATE_WAY} <the same arguments>`,
+    'You are a person and mean your own editor: tmax --not-private <the same arguments>',
+  ].join('\n');
+};
+
+/**
+ * The gate a door calls first. The flag admits the call. A call that is not
+ * guarded is not judged. Otherwise the three settings are judged, and
+ * `refusal` holds the text of the refusal (`null` when the call is admitted).
+ */
+export const gateDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
+  const split = takeNotPrivateFlag(argv);
+  if (split.notPrivate || !isGuardedCall(split.rest, door)) return { ...split, refusal: null };
+  const judged = judgeSettings(readSettings(split.rest, env), deps.facts());
+  return Either.isLeft(judged) ? { ...split, refusal: refusalText(judged.left) } : { ...split, refusal: null };
+};
+
+/** What the launcher tells a daemon it starts: the flag travels when the call was admitted by it
+ *  (the compiled binary starts a daemon by running `tmax --daemon`, a guarded verb). */
+export const daemonArgsWithFlag = (args: readonly string[], notPrivate: boolean): string[] =>
+  notPrivate ? [...args, NOT_PRIVATE_FLAG] : [...args];

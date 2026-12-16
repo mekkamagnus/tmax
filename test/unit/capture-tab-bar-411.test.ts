@@ -64,11 +64,12 @@ function run(script: string, args: string[], env: Record<string, string | undefi
   ]).then(([stdout, stderr, exitCode]) => ({ stdout, stderr, exitCode }));
 }
 
-/** The private environment of a spawned command line: a socket of this test, a private HOME. */
+/** The private environment of a spawned command line: a socket of this test, a private HOME and TMPDIR (#502). */
 const privateEnv = (socket: string, home: string): Record<string, string | undefined> => ({
   ...process.env,
   TMAX_SOCKET: socket,
   HOME: home,
+  TMPDIR: home,
   TMAX_WORKSPACE_AUTOSAVE_MS: "2147483647",
 });
 

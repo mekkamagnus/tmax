@@ -12,7 +12,7 @@
 
 import { Socket } from 'net';
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
-import { existsSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { TaskEither, Either } from '../../src/utils/task-either.ts';
 import { PROTOCOL_VERSION } from '../../src/server/rpc/types.ts';
 import { TmaxUseError, rightE, leftE } from './errors.ts';
@@ -32,6 +32,12 @@ export interface ClientOptions {
   readonly clientPath?: string;
   /** Optional cwd for daemon/tmaxclient subprocesses (defaults to project root). */
   readonly cwd?: string;
+  /** #502: the folder a REAL spawned client gets as its private HOME (`<folder>/home`) and
+   *  TMPDIR. tmax asks an `--eval` for a private HOME and TMPDIR (and a private socket):
+   *  the harness gives its client its own, so a run needs no typed settings (CI has none).
+   *  The folder is made by `runClientReal` when it spawns, and by nothing else: a test
+   *  with a stub client makes no folder. */
+  readonly clientHomeFolder?: string;
 }
 
 /** Default socket discovery — delegates to the shared src/core/socket-path.ts (BUG-30). */
@@ -61,6 +67,15 @@ function waitForExit(proc: ChildProcessWithoutNullStreams): Promise<number | nul
   });
 }
 
+/** The private HOME and TMPDIR of a real spawned client (#502), from the folder the
+ *  harness names; the folder (with its `home`) is made here, when a client is spawned. */
+function privateEnvOf(folder: string | undefined): Record<string, string> {
+  if (folder === undefined) return {};
+  const home = `${folder}/home`;
+  mkdirSync(home, { recursive: true });
+  return { HOME: home, TMPDIR: folder };
+}
+
 /**
  * Spawn `tmaxclient` with the given socket + args and return trimmed stdout.
  * Maps a non-zero exit code (or ERROR/Failed in stderr) into a SubprocessFailed
@@ -74,6 +89,7 @@ export function runClientReal(opts: ClientOptions): (args: readonly string[]) =>
       const proc = spawn(clientPath, fullArgs, {
         stdio: 'pipe',
         cwd: opts.cwd ?? process.cwd(),
+        env: { ...process.env, ...privateEnvOf(opts.clientHomeFolder) },
       });
       const stdout = await streamToText(proc.stdout);
       const stderr = await streamToText(proc.stderr);

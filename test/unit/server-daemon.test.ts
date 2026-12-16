@@ -2,7 +2,9 @@ import { afterAll, beforeAll, test, expect } from 'bun:test';
 import { exec, spawn, type ChildProcess } from 'child_process';
 import { promisify } from 'util';
 import { createConnection } from 'net';
-import { existsSync } from 'fs';
+import { existsSync, mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { sweepTestSockets, testSocketPath } from '../fixtures/server-test-helpers.ts';
 
 const execAsync = promisify(exec);
@@ -29,9 +31,12 @@ function startDaemonUntilListening(socket: string, deadlineMs = 10_000): Promise
     // reap the daemon AND any descendant bun/runtime process it forks (without
     // detached, child.kill() only signals the launcher and the real daemon
     // survives as an orphan). Matches the BUG-25 process-supervisor pattern.
+    // #502: `--daemon` is a call tmax asks for a private HOME and TMPDIR (and a private
+    // socket): this test carries the three itself, whatever the environment of the run.
+    const privateHome = mkdtempSync(join(tmpdir(), 'tmax-server-daemon-'));
     const child = spawn('bun', ['src/main.ts', '--daemon'], {
       cwd: process.cwd(),
-      env: { ...process.env, TMAX_SOCKET: socket },
+      env: { ...process.env, TMAX_SOCKET: socket, HOME: privateHome, TMPDIR: privateHome },
       detached: true,
     });
     let stdout = '';
@@ -43,6 +48,7 @@ function startDaemonUntilListening(socket: string, deadlineMs = 10_000): Promise
       settled = true;
       clearTimeout(timer);
       teardown(child, socket).finally(() => {
+        try { rmSync(privateHome, { recursive: true, force: true }); } catch { /* best effort */ }
         if (outcome === 'resolve') resolve(value as { stdout: string; stderr: string });
         else reject(value as unknown);
       });

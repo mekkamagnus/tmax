@@ -77,16 +77,25 @@ function realpathOrWritten(path: string): string {
  * uid that has no account (through `SUDO_UID`), never the user's own.
  */
 export function namesCanonicalSocket(path: string): boolean {
-  const canonical = canonicalSocketPath();
-  if (path === canonical) return true;
+  return namesSamePath(path, canonicalSocketPath());
+}
+
+/**
+ * Do `path` and `other` name one file or one folder (#502)? Asked about the
+ * FILE, as `namesCanonicalSocket` is: two names of one existing entry have the
+ * same device and inode; otherwise what the names resolve to is compared, so
+ * `/tmp/x`, `/private/tmp/x`, `/tmp/x/` and a link to `x` all name one folder.
+ */
+export function namesSamePath(path: string, other: string): boolean {
+  if (path === other) return true;
   try {
     const a = statSync(path, { bigint: true });
-    const b = statSync(canonical, { bigint: true });
-    // Both files exist: the same file has the same device and inode.
+    const b = statSync(other, { bigint: true });
+    // Both exist: the same entry has the same device and inode.
     return a.dev === b.dev && a.ino === b.ino;
   } catch {
     // At least one does not exist: compare what the names resolve to.
-    return resolvedPath(path) === resolvedPath(canonical);
+    return resolvedPath(path) === resolvedPath(other);
   }
 }
 

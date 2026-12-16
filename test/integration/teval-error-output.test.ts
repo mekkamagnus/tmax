@@ -29,8 +29,11 @@ afterEach(async () => {
 // to service the child client's connection.
 function runClient(...args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
   return new Promise((resolve) => {
+    // #502: an `--eval` is asked for a private HOME and TMPDIR (the socket is `-s`): the
+    // test carries them itself, in its own private folder, whatever the environment of the run.
     const child = spawn("bun", ["bin/tmaxclient", "-s", socketPath, ...args], {
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, HOME: tmp, TMPDIR: tmp },
     });
     let stdout = "";
     let stderr = "";

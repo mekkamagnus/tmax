@@ -87,6 +87,8 @@ describe("Daemon capture parity", () => {
       env: {
         ...process.env,
         HOME: homeDir,
+        // #502: `--daemon` is asked for a private TMPDIR too: the test carries it itself.
+        TMPDIR: homeDir,
         TMAX_WORKSPACE_DIR: join(homeDir, ".config", "tmax", "workspaces"),
         TMAX_SOCKET: SOCKET,
       },

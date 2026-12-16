@@ -25,6 +25,8 @@ import { runStopSequence } from './stop-sequence.ts';
 import { realStopDeps } from './stop-sequence-deps.ts';
 import { main as sweepMain } from '../server/sweep.ts';
 import { readLockRaw } from '../server/lock-file.ts';
+import { NOT_PRIVATE_FLAG, daemonArgsWithFlag, gateDaemonCall, type GuardDeps } from './daemon-call-guard.ts';
+import { realGuardDeps } from './daemon-call-guard-deps.ts';
 
 export type LauncherRoute = 'embedded' | 'daemon';
 
@@ -56,6 +58,10 @@ Options:
   --test         Run the trt native test suite (exit 0 pass / 1 fail / 2 no-tests)
   --json         With --test: emit JSON results (parseable by jq)
   -t             Open a new terminal frame
+  --not-private  With -e, --test, --capture and the other calls through a daemon: do not
+                 ask for a private socket, HOME and TMPDIR (you are a person and mean your
+                 own editor). An agent types the three settings instead, or uses
+                 scripts/run-tmax-private.ts
   -h, --help     Show this help message
 
 Examples:
@@ -108,8 +114,10 @@ async function waitForDaemon(): Promise<boolean> {
   return false;
 }
 
-/** Start a daemon child if none is running (bash ensure_daemon). */
-async function ensureDaemon(opts: { initFile: string; cleanStart: boolean }): Promise<void> {
+/** Start a daemon child if none is running (bash ensure_daemon). `notPrivate`: the call
+ *  was admitted by `--not-private`; the compiled binary starts the daemon by running
+ *  `tmax --daemon`, a guarded call, so the flag travels (#502). */
+async function ensureDaemon(opts: { initFile: string; cleanStart: boolean; notPrivate?: boolean }): Promise<void> {
   if (await isRunning()) return;
 
   // Trailing-X template: BSD/macOS mktemp only substitutes a TRAILING run of
@@ -120,7 +128,7 @@ async function ensureDaemon(opts: { initFile: string; cleanStart: boolean }): Pr
   const logFile = join(logDir, 'log');
 
   const target = daemonSpawnTarget();
-  const daemonArgs = [...target.args];
+  const daemonArgs = daemonArgsWithFlag(target.args, opts.notPrivate === true);
   if (opts.initFile) daemonArgs.push('--init-file', opts.initFile);
   if (opts.cleanStart) daemonArgs.push('--clean');
   // Like the bash `>"$daemon_log" 2>&1`: capture child stdout+stderr in the
@@ -263,8 +271,8 @@ const DIAGNOSTIC_FLAGS = new Set([
 /** Run the trt native suite on the daemon and exit with its code
  *  (0 all-pass / 1 any-fail / 2 no-tests). In-process client — no output
  *  quoting to strip, unlike the bash $(client --eval …) round-trip. */
-async function runTrtSuite(p: ParsedArgs): Promise<never> {
-  await ensureDaemon(p);
+async function runTrtSuite(p: ParsedArgs, notPrivate: boolean): Promise<never> {
+  await ensureDaemon({ initFile: p.initFile, cleanStart: p.cleanStart, notPrivate });
   const client = new TmaxClient(SOCKET);
   try {
     await client.connect();
@@ -302,8 +310,8 @@ async function runTrtSuite(p: ParsedArgs): Promise<never> {
  *  files through the daemon BEFORE spawning the TUI child (#52/BUG-34), and
  *  its TUI spawn is exec-target aware (source: bun tui-client.ts; binary:
  *  self-exec --tui-client). */
-async function attachTui(args: string[]): Promise<never> {
-  await runTmaxClient(['-s', SOCKET, '--tui', ...args]);
+async function attachTui(args: string[], guard: GuardDeps): Promise<never> {
+  await runTmaxClient(['-s', SOCKET, '--tui', ...args], guard);
   process.exit(0);
 }
 
@@ -311,16 +319,30 @@ async function attachTui(args: string[]): Promise<never> {
  * The launcher. Handles every terminal verb (exiting exactly where the bash
  * launcher `exec`'d) and returns the route for the two in-process paths.
  */
-export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
+export async function runLauncher(argv: string[], guard: GuardDeps = realGuardDeps()): Promise<LauncherRoute> {
+  // #502: the guard of the calls of a daemon comes first, before anything reaches
+  // or starts one. A call that evaluates, types into, captures or changes an editor
+  // through a daemon (or starts one for that) is admitted only with a private
+  // socket, HOME and TMPDIR — or with --not-private, the word of a person who means
+  // their own editor. The flag is read here and travels no further as an argument.
+  const gate = gateDaemonCall(argv, 'launcher', process.env, guard);
+  if (gate.refusal !== null) {
+    console.error(gate.refusal);
+    process.exit(1);
+  }
+  const args = [...gate.rest];
+  /** What the client's door gets: the flag goes with the call (it is judged there too). */
+  const forClient = (clientArgs: string[]): string[] => (gate.notPrivate ? [NOT_PRIVATE_FLAG, ...clientArgs] : clientArgs);
+
   // Diagnostic passthrough first, like the bash pre-parse loop.
-  for (const arg of argv) {
+  for (const arg of args) {
     if (DIAGNOSTIC_FLAGS.has(arg)) {
-      await runTmaxClient(['-s', SOCKET, ...argv]);
+      await runTmaxClient(forClient(['-s', SOCKET, ...args]), guard);
       process.exit(0);
     }
   }
 
-  const p = parseArgs(argv);
+  const p = parseArgs(args);
 
   // --stop: the #276 sequence — connection outcomes first, the identity
   // RPC gates every signal (EMBEDDED IS NEVER SIGNALED), and the SIGTERM
@@ -340,28 +362,28 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   }
 
   // --test: trt native runner.
-  if (p.testMode) await runTrtSuite(p);
+  if (p.testMode) await runTrtSuite(p, gate.notPrivate);
 
   // -e: eval only, no TUI.
   if (p.evalExpr) {
-    await ensureDaemon(p);
+    await ensureDaemon({ ...p, notPrivate: gate.notPrivate });
     if (p.workspace) {
-      await runTmaxClient(['--workspace', p.workspace, '--eval', p.evalExpr]);
+      await runTmaxClient(forClient(['--workspace', p.workspace, '--eval', p.evalExpr]), guard);
     } else {
-      await runTmaxClient(['--eval', p.evalExpr]);
+      await runTmaxClient(forClient(['--eval', p.evalExpr]), guard);
     }
     process.exit(0);
   }
 
   // Workspace management.
   if (p.workspaces) {
-    await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, '--workspaces']);
+    await ensureDaemon({ ...p, notPrivate: gate.notPrivate });
+    await runTmaxClient(forClient(['-s', SOCKET, '--workspaces']), guard);
     process.exit(0);
   }
   if (p.workspaceKill) {
-    await ensureDaemon(p);
-    await runTmaxClient(['-s', SOCKET, '--workspace-kill', p.workspaceKill]);
+    await ensureDaemon({ ...p, notPrivate: gate.notPrivate });
+    await runTmaxClient(forClient(['-s', SOCKET, '--workspace-kill', p.workspaceKill]), guard);
     process.exit(0);
   }
 
@@ -371,10 +393,10 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   // --size and --tab-bar included. Kept in step with it, so the day the
   // flags leave DIAGNOSTIC_FLAGS the size and the tab bar travel too.
   if (p.capture) {
-    await ensureDaemon(p);
+    await ensureDaemon({ ...p, notPrivate: gate.notPrivate });
     const sizeArgs = p.size === undefined ? [] : ['--size', p.size];
     const tabBarArgs = p.tabBar ? ['--tab-bar'] : [];
-    await runTmaxClient(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture', ...sizeArgs, ...tabBarArgs]);
+    await runTmaxClient(forClient(['-s', SOCKET, p.capture === 'html' ? '--capture-html' : '--capture', ...sizeArgs, ...tabBarArgs]), guard);
     process.exit(0);
   }
 
@@ -390,7 +412,7 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
 
   // Workspace routing: create (`new:`) then attach the TUI.
   if (p.workspace) {
-    await ensureDaemon(p);
+    await ensureDaemon({ ...p, notPrivate: gate.notPrivate });
     let ws = p.workspace;
     if (ws.startsWith('new:')) {
       const created = ws.slice('new:'.length);
@@ -405,7 +427,7 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
         process.exit(1);
       }
     }
-    await attachTui(['--workspace', ws]);
+    await attachTui(['--workspace', ws], guard);
   }
 
   // Last-workspace persistence, only for the bare `tmax` case (SPEC-040,
@@ -413,14 +435,14 @@ export async function runLauncher(argv: string[]): Promise<LauncherRoute> {
   if (!p.workspace && p.files.length === 0 && existsSync(LAST_WS_FILE) && await isRunning()) {
     const lastWs = readFileSync(LAST_WS_FILE, 'utf8').trim();
     if (lastWs) {
-      await attachTui(['--workspace', lastWs]);
+      await attachTui(['--workspace', lastWs], guard);
     }
   }
 
   // Files + a running daemon: route the files THROUGH the daemon and attach
   // the TUI (the embedded editor cannot share the daemon's state). #52/BUG-34.
   if (p.files.length > 0 && await isRunning()) {
-    await attachTui([...p.files]);
+    await attachTui([...p.files], guard);
   }
 
   // No daemon: the single-process embedded editor (emacs-style — the editor

@@ -25,7 +25,7 @@ cleanup() {
   [ "$KEEP" != "--keep" ] && rm -rf "$LOG" "$SOCK"
 }
 trap cleanup EXIT
-ev() { TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" -e "$1" 2>&1; }
+ev() { TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" --not-private -e "$1" 2>&1; }
 
 command -v bun >/dev/null || { say "bun missing"; exit 2; }
 command -v curl >/dev/null || { say "curl missing"; exit 2; }
@@ -55,7 +55,7 @@ printf '.tmax/\n' > "$LOG/repo/.gitignore"
 printf 'base\n' > "$LOG/repo/base.txt"
 git -C "$LOG/repo" add -A
 git -C "$LOG/repo" -c user.email=t@t -c user.name=t commit -q -m init
-( cd "$LOG/repo" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --daemon > "$LOG/daemon.log" 2>&1 ) &
+( cd "$LOG/repo" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --not-private --daemon > "$LOG/daemon.log" 2>&1 ) &
 DAEMON_PID=$!
 for i in $(seq 1 40); do [ -S "$SOCK" ] && break; sleep 0.5; done
 [ -S "$SOCK" ] && ok "daemon up" || { bad "daemon socket never appeared"; exit 1; }

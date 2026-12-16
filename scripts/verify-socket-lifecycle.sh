@@ -11,6 +11,10 @@
 #
 # Uses the canonical socket (/tmp/tmax-<uid>/server) so sweep can discover it.
 # Aborts (without killing) if a daemon it didn't start is already running.
+#
+# A SCRIPT FOR A PERSON, ON THEIR OWN EDITOR: an agent must not run it (it works on the
+# real default socket). Its guarded calls carry --not-private (#502): the person who runs
+# it means the editor of the default socket, with the HOME and TMPDIR of their shell.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,7 +39,7 @@ cleanup() {
 trap cleanup EXIT
 
 start_daemon() {
-  "$TMAX" --daemon >/tmp/tmax-235-daemon.log 2>&1 &
+  "$TMAX" --not-private --daemon >/tmp/tmax-235-daemon.log 2>&1 &
   DAEMON_PID=$!
   disown "$DAEMON_PID" 2>/dev/null || true  # no "Killed" job notices on our kill -9s
   # Wait for the daemon to ANSWER, not for the socket file to exist — a stale
@@ -50,14 +54,14 @@ start_daemon() {
 
 eval_ok() {
   local got
-  got="$("$TMAXCLIENT" --eval '(+ 1 2)' 2>/dev/null)" || fail "eval round-trip failed: $1"
+  got="$("$TMAXCLIENT" --not-private --eval '(+ 1 2)' 2>/dev/null)" || fail "eval round-trip failed: $1"
   [ "$got" = "3" ] || fail "eval round-trip returned '$got' (expected 3): $1"
 }
 
 echo "Bun $(bun --version) — socket $SOCKET"
 
 # Abort if a daemon we don't own is already serving.
-if "$TMAXCLIENT" --eval '(+ 1 1)' >/dev/null 2>&1; then
+if "$TMAXCLIENT" --not-private --eval '(+ 1 1)' >/dev/null 2>&1; then
   fail "a live daemon is already at $SOCKET — run 'tmax --stop' first"
 fi
 
@@ -77,7 +81,7 @@ pass "1c tmax --stop removed socket (+lock); close-cleanup + removeFile both tol
 start_daemon
 pass "2a first daemon up"
 set +e
-"$TMAX" --daemon >/tmp/tmax-235-second.log 2>&1
+"$TMAX" --not-private --daemon >/tmp/tmax-235-second.log 2>&1
 SECOND_RC=$?
 set -e
 [ "$SECOND_RC" -ne 0 ] || fail "second tmax --daemon exited 0 — socket was stolen or reused"

@@ -655,6 +655,8 @@ describe("daemon capture: the page on a live editor (P2-1, P2-3, P2-6, P2-7, P2-
       env: {
         ...process.env,
         HOME: privateHome,
+        // #502: `--daemon` is asked for a private TMPDIR too: the test carries it itself.
+        TMPDIR: privateHome,
         TMAX_WORKSPACE_DIR: join(privateHome, ".config", "tmax", "workspaces"),
         TMAX_SOCKET: SOCKET,
       },

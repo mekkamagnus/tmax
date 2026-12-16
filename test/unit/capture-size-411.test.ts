@@ -55,11 +55,11 @@ function sendRpc(socket: Socket, method: string, params: unknown): Promise<any> 
   });
 }
 
-/** Run `tmax ARGS` (source mode) against `socket`, with the private home. */
+/** Run `tmax ARGS` (source mode) against `socket`, with a private home and temp folder (#502). */
 function tmax(args: string[], socket: string = SOCKET) {
   const r = spawnSync([process.execPath, MAIN, ...args], {
     cwd: REPO,
-    env: { ...process.env, TMAX_SOCKET: socket, HOME: homeDir },
+    env: { ...process.env, TMAX_SOCKET: socket, HOME: homeDir, TMPDIR: homeDir },
     stdout: "pipe",
     stderr: "pipe",
     timeout: 30000,
@@ -71,7 +71,7 @@ function tmax(args: string[], socket: string = SOCKET) {
 function tmaxclient(args: string[]) {
   const r = spawnSync([process.execPath, TMAXCLIENT, ...args], {
     cwd: REPO,
-    env: { ...process.env, HOME: homeDir },
+    env: { ...process.env, HOME: homeDir, TMPDIR: homeDir },
     stdout: "pipe",
     stderr: "pipe",
     timeout: 30000,
@@ -130,6 +130,8 @@ describe("SPEC-411 piece 1: --size WIDTHxHEIGHT for a capture", () => {
       env: {
         ...process.env,
         HOME: homeDir,
+        // #502: `--daemon` is asked for a private TMPDIR too: the test carries it itself.
+        TMPDIR: homeDir,
         TMAX_WORKSPACE_DIR: join(homeDir, ".config", "tmax", "workspaces"),
         TMAX_SOCKET: SOCKET,
       },

@@ -28,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-ev() { TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" -e "$1" 2>&1; }
+ev() { TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" --not-private -e "$1" 2>&1; }
 
 command -v bun >/dev/null || { say "bun missing"; exit 2; }
 command -v curl >/dev/null || { say "curl missing"; exit 2; }
@@ -44,7 +44,7 @@ curl -s --max-time 120 http://localhost:11434/api/generate \
 ok "model warm ($MODEL)"
 
 # ── isolated daemon ───────────────────────────────────────────────────
-( cd "$LOG" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --daemon > "$LOG/daemon.log" 2>&1 ) &
+( cd "$LOG" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --not-private --daemon > "$LOG/daemon.log" 2>&1 ) &
 DAEMON_PID=$!
 for i in $(seq 1 40); do [ -S "$SOCK" ] && break; sleep 0.5; done
 [ -S "$SOCK" ] && ok "daemon up" || { bad "daemon socket never appeared"; exit 1; }
@@ -73,7 +73,7 @@ echo "$STATUS" | grep -Eq "[0-9]+ms" && ok "latency measured" || bad "no latency
 # ── TAB accepts it — through the REAL key path (r90: the fn call proved
 # the mechanism; the daemon keypress dispatch proves the KEY) ──────────
 ev '(editor-set-mode "insert")' > /dev/null
-TMAX_SOCKET="$SOCK" "$REPO/bin/tmaxclient" --key TAB > /dev/null 2>&1
+TMAX_SOCKET="$SOCK" "$REPO/bin/tmaxclient" --not-private --key TAB > /dev/null 2>&1
 LINE=$(ev '(buffer-line)' | tail -1)
 BEFORE="const total = items."
 if [ "${LINE#"$BEFORE"}" != "$LINE" ] && [ "${#LINE}" -gt "${#BEFORE}" ]; then

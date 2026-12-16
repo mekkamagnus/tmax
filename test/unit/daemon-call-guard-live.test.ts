@@ -1,0 +1,423 @@
+/**
+ * @file daemon-call-guard-live.test.ts
+ * @description #502 — the guard of the calls of a daemon, through the REAL doors
+ *   (`runLauncher`, `runTmaxClient`; `src/main.ts`; `scripts/run-tmax-private.ts`),
+ *   a real socket and, where a row needs one, a real daemon.
+ *
+ *   What stands for what is the user's — nothing real is used, not even as a string:
+ *   - the default socket: `/tmp/tmax-<SUDO_UID>/server`, the socket of a uid that has
+ *     no account (`test/helpers/default-socket-standin.ts`; the folder is reserved);
+ *   - the home of the account and the temp folder of the user: private folders of this
+ *     file, named to the door by `test/fixtures/daemon-call-guard-entry.ts`. The home
+ *     that stands for the account's holds an init file and a saved workspace made by a
+ *     PRIVATE editor: the buffer of a file keeps text that was never saved to it.
+ *   Every child gets an environment built here, value by value: never the environment
+ *   of this process (a private HOME and TMPDIR always, so that no child reads a startup
+ *   file of the account).
+ *
+ *   The rows that expect a refusal are red while the doors do not call the guard; the
+ *   rows "must keep working" are green before and after.
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { DefaultSocketStandIn } from "../helpers/default-socket-standin.ts";
+import { TmaxClient } from "../../src/client/rpc-client.ts";
+import { NOT_PRIVATE_FLAG, PRIVATE_WAY } from "../../src/cli/daemon-call-guard.ts";
+
+const REPO = join(import.meta.dir, "..", "..");
+const FIXTURE = join(REPO, "test", "fixtures", "daemon-call-guard-entry.ts");
+const MAIN = join(REPO, "src", "main.ts");
+const SERVER = join(REPO, "src", "server", "server.ts");
+const WRAPPER = join(REPO, "scripts", "run-tmax-private.ts");
+const PATH = `${join(REPO, "bin")}:${process.env.PATH ?? "/usr/bin:/bin"}`;
+const UNSAVED = "UNSAVED TEXT THAT LIVES ONLY IN THE SAVED WORKSPACE";
+
+/** A private folder for everything this file makes. Removed at the end. */
+const root = mkdtempSync(join(tmpdir(), "tmax-502-"));
+const P = {
+  home: join(root, "home"),
+  tmp: join(root, "tmp"),
+  /** Stands for the home of the account (an init file, a saved workspace). */
+  account: join(root, "account"),
+  /** Stands for the temp folder of the user. */
+  userTemp: join(root, "usertmp"),
+  editorHome: join(root, "editor-home"),
+  file: join(root, "note.txt"),
+  maker: join(root, "maker"),
+  s1: join(root, "s1"),
+  s2: join(root, "s2"),
+  s3: join(root, "s3"),
+  s4: join(root, "s4"),
+  s5: join(root, "s5"),
+} as const;
+const ACCOUNT_WORKSPACE = join(P.account, ".config", "tmax", "workspaces", "default.json");
+/** The socket of the wrong call of the night: three settings that are one value. */
+const GARBAGE_SOCKET = `TMAX_SOCKET=${root}/s TMPDIR=${root}/t HOME=${root}/h`.slice("TMAX_SOCKET=".length);
+
+for (const folder of [P.home, P.tmp, P.userTemp, P.editorHome, join(P.account, ".config", "tmax", "workspaces")]) {
+  mkdirSync(folder, { recursive: true });
+}
+writeFileSync(P.file, "line one of the file\nline two of the file\n");
+writeFileSync(join(P.account, ".config", "tmax", "init.tlisp"), `;; the init file in the home that stands for the account's\n(append-file "${P.account}/init-was-read.log" "READ;")\n`);
+
+const standIn = DefaultSocketStandIn.reserve();
+
+type Env = Record<string, string>;
+interface Ran {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+interface Spec {
+  readonly door: "launcher" | "client";
+  readonly accountHome?: string;
+  readonly userTempFolder?: string;
+}
+type Child = ReturnType<typeof Bun.spawn>;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const quote = (word: string): string => `'${word.replaceAll("'", `'\\''`)}'`;
+
+/** The environment of a bare call: a private HOME and TMPDIR, NO TMAX_SOCKET, and the stand-in for the default socket. */
+const bareEnv = (extra: Env = {}): Env => ({ PATH, HOME: P.home, TMPDIR: P.tmp, ...standIn.env(), ...extra });
+/** The environment of a private call: the bare one and its own socket. */
+const privateEnv = (socket: string, extra: Env = {}): Env => bareEnv({ TMAX_SOCKET: socket, ...extra });
+/** The facts of the fixture: private folders stand for the home of the account and the temp folder of the user. */
+const fixtureEnv = (env: Env, door: Spec["door"], extra: Partial<Spec> = {}): Env => ({
+  ...env,
+  TMAX_GUARD_FIXTURE: JSON.stringify({ door, accountHome: P.account, ...extra } satisfies Spec),
+});
+
+/** Runs one command to its end (sixty seconds at most) and reads what it printed. */
+const runCommand = (command: string[], cwd: string, env: Env): Ran => {
+  const [program, ...args] = command;
+  if (program === undefined) throw new Error("runCommand: no program was given");
+  const ran = spawnSync(program, args, { cwd, env, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"] });
+  return { code: ran.status, stdout: ran.stdout ?? "", stderr: ran.stderr ?? "" };
+};
+/** A program started by this bun (`process.execPath` is the first word). */
+const run = (entry: string[], argv: readonly string[], env: Env): Ran =>
+  runCommand([process.execPath, ...entry, ...argv], REPO, env);
+/** One line in a shell. The shell gets `env` as ITS environment: HOME and TMPDIR are private in it. */
+const runShell = (line: string, env: Env): Ran => runCommand(["/bin/zsh", "-c", line], root, env);
+/** The real door, with the facts of the test. */
+const throughDoor = (door: Spec["door"], argv: readonly string[], env: Env, facts: Partial<Spec> = {}): Ran =>
+  run([FIXTURE], argv, fixtureEnv(env, door, facts));
+/** `bin/tmax` itself (`src/main.ts`), with the facts of the system. */
+const realEntry = (argv: readonly string[], env: Env): Ran => run([MAIN], argv, env);
+
+const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm;
+/** The settings a refusal names, in its order. */
+const settingsNamed = (stderr: string): string[] => [...stderr.matchAll(SETTINGS_NAMED)].map((match) => match[1] ?? "");
+
+/** A refusal: exit 1, nothing on stdout, these settings and no other, the private way and the flag, and `words`. */
+const expectRefusal = (ran: Ran, settings: string[], words: readonly string[] = []): void => {
+  expect(ran.code).toBe(1);
+  expect(ran.stdout).toBe("");
+  expect(ran.stderr).toContain("tmax: refused");
+  expect(settingsNamed(ran.stderr)).toEqual(settings);
+  expect(ran.stderr).toContain(PRIVATE_WAY);
+  expect(ran.stderr).toContain(NOT_PRIVATE_FLAG);
+  for (const word of words) expect(ran.stderr).toContain(word);
+};
+
+/** Every file under `folder` with the hash of its content: what "nothing was written" is compared against. */
+const treeOf = (folder: string, prefix = ""): string[] => {
+  const rows: string[] = [];
+  for (const name of readdirSync(folder).sort()) {
+    // The transpiler cache of the bun runtime: any bun that starts with a HOME writes
+    // there. It is not something tmax wrote, so it is not in what is compared.
+    if (prefix === "" && name === "Library") continue;
+    const path = join(folder, name);
+    if (statSync(path).isDirectory()) rows.push(...treeOf(path, `${prefix}${name}/`));
+    else rows.push(`${prefix}${name} ${createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 16)}`);
+  }
+  return rows;
+};
+
+/** Asks the editor on `socket` through a client of this process: the witness of what reached it. */
+const ask = async <T>(socket: string, question: (client: TmaxClient) => Promise<T>): Promise<{ readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string }> => {
+  const client = new TmaxClient(socket);
+  try {
+    await client.connect();
+    return { ok: true, value: await question(client) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    client.close();
+  }
+};
+/** Waits until the editor on `socket` answers a ping. */
+const waitUntilListening = async (socket: string): Promise<void> => {
+  for (let look = 0; look < 100; look++) {
+    const ping = await ask(socket, (client) => client.ping());
+    if (ping.ok && ping.value) return;
+    await sleep(200);
+  }
+  throw new Error(`no editor answered on ${socket}`);
+};
+
+/** Ends a child of this file: SIGTERM, then SIGKILL when it is still there after five seconds. */
+const endChild = async (child: Child): Promise<void> => {
+  try {
+    child.kill("SIGTERM");
+    const ended = await Promise.race([child.exited.then(() => true), sleep(5_000).then(() => false)]);
+    if (!ended) {
+      child.kill("SIGKILL");
+      await child.exited;
+    }
+  } catch {
+    /* gone already */
+  }
+};
+
+/** Stops a daemon this file started: by the pid in the lock beside `socket`, only when that lock names `socket` (the lock is in a folder this file reserved or made). */
+const stopDaemonAt = (socket: string): void => {
+  const lockPath = `${socket}.lock`;
+  if (!existsSync(lockPath)) return;
+  const lock = JSON.parse(readFileSync(lockPath, "utf8")) as { pid?: unknown; socketPath?: unknown };
+  if (lock.socketPath !== socket || typeof lock.pid !== "number") return;
+  try {
+    process.kill(lock.pid, "SIGKILL");
+  } catch {
+    /* gone already */
+  }
+  for (const path of [socket, lockPath]) rmSync(path, { force: true });
+};
+
+/** The body of a row that could wrongly start a daemon on `socket` (while the doors are not
+ *  guarded): the daemon is stopped even when an assertion of the row throws. A stop written
+ *  after the assertions never runs on a red row — and that is when it is needed. */
+const cleaned = (socket: string, body: () => void | Promise<void>) => async (): Promise<void> => {
+  try {
+    await body();
+  } finally {
+    stopDaemonAt(socket);
+  }
+};
+
+/** Ends every daemon this file could have left, found by WHAT IT IS: a server of this
+ *  repository whose HOME is under the private folder of this file. The pids it ended. A
+ *  lock file cannot be the only witness: a daemon whose socket file was removed keeps
+ *  running, and no lock names it then. */
+const killLeftoverDaemons = (): string[] => {
+  const ended: string[] = [];
+  const of = (args: string[]): string => Buffer.from(Bun.spawnSync(["/bin/ps", ...args], { stdout: "pipe" }).stdout).toString();
+  for (const row of of(["-axo", "pid=,command="]).split("\n")) {
+    if (!row.includes(SERVER)) continue;
+    const pid = Number(row.trim().split(/\s+/, 1)[0]);
+    if (!Number.isInteger(pid) || pid === process.pid) continue;
+    if (!of(["eww", "-o", "command=", "-p", String(pid)]).includes(`HOME=${root}/`)) continue;
+    try {
+      process.kill(pid, "SIGKILL");
+      ended.push(String(pid));
+    } catch {
+      /* gone already */
+    }
+  }
+  return ended;
+};
+
+/** Starts the server's own entry on `socket` (no door is involved), waits until it answers. */
+const startServer = async (socket: string, home: string, extra: Env = {}): Promise<Child> => {
+  const child = Bun.spawn([process.execPath, SERVER], {
+    env: { PATH, HOME: home, TMPDIR: P.tmp, TMAX_SOCKET: socket, ...extra },
+    cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "ignore",
+  });
+  await waitUntilListening(socket);
+  return child;
+};
+
+/** Makes the saved workspace of the home that stands for the account's, the way a PRIVATE editor does: it opens the file, gets text it never saves to it, and its autosave writes the workspace. */
+const makeSavedWorkspace = async (): Promise<void> => {
+  const child = await startServer(P.maker, P.account, { TMAX_WORKSPACE_AUTOSAVE_MS: "1000" });
+  try {
+    const opened = await ask(P.maker, async (client) => {
+      await client.openFile(P.file, { wait: false });
+      return client.sendRequest("insert", { text: UNSAVED });
+    });
+    if (!opened.ok) throw new Error(`the private editor did not take the text: ${opened.error}`);
+    for (let look = 0; look < 60; look++) {
+      if (existsSync(ACCOUNT_WORKSPACE) && readFileSync(ACCOUNT_WORKSPACE, "utf8").includes(UNSAVED)) break;
+      await sleep(250);
+    }
+  } finally {
+    await endChild(child);
+    stopDaemonAt(P.maker);
+  }
+  if (!readFileSync(ACCOUNT_WORKSPACE, "utf8").includes(UNSAVED)) throw new Error("the stand-in is not ready: its saved workspace does not hold the unsaved text");
+};
+
+/** The editor that owns the default socket, with the file open in it. */
+let editor: Child | undefined;
+const startEditorOnDefaultSocket = async (): Promise<void> => {
+  editor = await startServer(standIn.socket, P.editorHome, { TMAX_WORKSPACE_AUTOSAVE_MS: "2147483647" });
+  const opened = await ask(standIn.socket, (client) => client.openFile(P.file, { wait: false }));
+  if (!opened.ok) throw new Error(`the stand-in editor did not open the file: ${opened.error}`);
+};
+const stopEditor = async (): Promise<void> => {
+  const child = editor;
+  editor = undefined;
+  if (child === undefined) return;
+  await endChild(child);
+  // Whatever a daemon that did not end leaves in the reserved folder (its socket, its lock).
+  standIn.clear();
+};
+const textOfEditor = async (): Promise<string> => {
+  const answer = await ask(standIn.socket, (client) => client.eval("(buffer-text)"));
+  if (!answer.ok) throw new Error(`the stand-in editor did not answer: ${answer.error}`);
+  return String(answer.value);
+};
+
+afterAll(async () => {
+  // The order matters: this process's child first, then any daemon a row left.
+  await stopEditor();
+  for (const socket of [P.s1, P.s2, P.s3, P.s4, P.s5, GARBAGE_SOCKET, standIn.socket]) stopDaemonAt(socket);
+  const ended = killLeftoverDaemons();
+  if (ended.length > 0) console.error(`daemon-call-guard-live: daemons a row left were ended: ${ended.join(", ")}`);
+  rmSync(root, { recursive: true, force: true });
+  standIn.release();
+});
+
+describe("#502: a daemon call without private settings is refused before anything starts", () => {
+  beforeAll(makeSavedWorkspace, { timeout: 60_000 });
+
+  test("C-2: a bare `tmax -e` while nobody holds the default socket is refused: no socket file, no lock, no daemon, nothing that is tmax's under the HOME", cleaned(standIn.socket, () => {
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    const before = treeOf(P.home);
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(realEntry(["-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    expect(treeOf(P.home)).toEqual(before);
+    expect(realEntry(["--ping"], bareEnv()).code).toBe(1);
+  }), 60_000);
+
+  test("C-3: the wrong call of the night (three settings through one shell variable) is refused; the home it names is not written; no daemon", cleaned(GARBAGE_SOCKET, () => {
+    expect(readFileSync(ACCOUNT_WORKSPACE, "utf8").includes(UNSAVED)).toBe(true);
+    const before = treeOf(P.account);
+    // The shell of the wrong call inherits a HOME and a TMPDIR: private folders that stand for the user's own.
+    const line = `E=${JSON.stringify(`TMAX_SOCKET=${GARBAGE_SOCKET}`)}; env $E ${quote(process.execPath)} ${quote(FIXTURE)} -e '(+ 1 2)'`;
+    const ran = runShell(line, fixtureEnv({ PATH, HOME: P.account, TMPDIR: P.userTemp }, "launcher", { userTempFolder: P.userTemp }));
+    expectRefusal(ran, ["TMAX_SOCKET", "HOME", "TMPDIR"], ["carries more than one setting", "is the home of your account", "is the temp folder of your user"]);
+    expect(existsSync(GARBAGE_SOCKET)).toBe(false);
+    expect(existsSync(`${GARBAGE_SOCKET}.lock`)).toBe(false);
+    expect(treeOf(P.account)).toEqual(before);
+  }), 60_000);
+
+  test("C-4: a call whose HOME is the home of the account is refused, whatever its socket", cleaned(P.s4, () => {
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s4, { HOME: P.account })), ["HOME"], [P.account]);
+    expect(existsSync(P.s4)).toBe(false);
+  }), 60_000);
+
+  test("C-5: a call whose TMPDIR is missing, is the temp folder of the user, or is the temp folder of the system is refused", cleaned(P.s5, () => {
+    const noTmp: Env = { PATH, HOME: P.home, TMAX_SOCKET: P.s5, ...standIn.env() };
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], noTmp), ["TMPDIR"], ["is not set"]);
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s5, { TMPDIR: P.userTemp }), { userTempFolder: P.userTemp }), ["TMPDIR"], [P.userTemp]);
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s5, { TMPDIR: "/tmp" })), ["TMPDIR"], ["/tmp"]);
+    expect(existsSync(P.s5)).toBe(false);
+  }), 60_000);
+
+  describe("while an editor owns the default socket", () => {
+    beforeAll(startEditorOnDefaultSocket, { timeout: 60_000 });
+    afterAll(stopEditor);
+
+    test("C-1: a bare `tmax -e`, a bare `--insert` and a bare `--capture` are refused; nothing reaches the editor; its screen is not printed", async () => {
+      expect(await textOfEditor()).toContain("line one of the file");
+      // The witness proves that it can see an insert: one sent by this process, outside the doors.
+      await ask(standIn.socket, (client) => client.sendRequest("insert", { text: "FROM-THE-ORACLE" }));
+      expect(await textOfEditor()).toContain("FROM-THE-ORACLE");
+
+      expectRefusal(throughDoor("launcher", ["-e", '(buffer-insert "FROM-THE-REFUSED-CALL")'], bareEnv()), ["TMAX_SOCKET"]);
+      expectRefusal(throughDoor("client", ["--insert", "FROM-THE-REFUSED-CALL"], bareEnv()), ["TMAX_SOCKET"]);
+      expectRefusal(throughDoor("client", ["--capture"], bareEnv()), ["TMAX_SOCKET"]);
+      expectRefusal(throughDoor("launcher", ["--capture"], bareEnv()), ["TMAX_SOCKET"]);
+      const captured = realEntry(["--capture"], bareEnv());
+      expect(captured.code).toBe(1);
+      expect(captured.stdout).toBe("");
+
+      expect(await textOfEditor()).not.toContain("FROM-THE-REFUSED-CALL");
+      expect(await textOfEditor()).toContain("FROM-THE-ORACLE");
+    }, 90_000);
+
+    test("C-8a: `tmax <file>` still opens the file in the editor that owns the default socket, with no setting at all", async () => {
+      // A file the editor does not have open yet: the witness is that it gets it.
+      const second = join(root, "second.txt");
+      writeFileSync(second, "a second file\n");
+      const child = Bun.spawn([process.execPath, FIXTURE, second], {
+        env: fixtureEnv(bareEnv(), "launcher"), cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "ignore",
+      });
+      let opened = false;
+      try {
+        // `tmax <file>` opens the file through the daemon, then waits for its buffer to close.
+        for (let look = 0; look < 80 && !opened; look++) {
+          const listed = await ask(standIn.socket, (client) => client.eval("(buffer-list)"));
+          opened = listed.ok && JSON.stringify(listed.value).includes(basename(second));
+          if (!opened) await sleep(250);
+        }
+      } finally {
+        await endChild(child);
+      }
+      expect(opened).toBe(true);
+    }, 90_000);
+
+    test("C-9d: `--status` with no setting answers as before", () => {
+      const ran = throughDoor("client", ["--status"], bareEnv());
+      expect(ran.code).toBe(0);
+      expect(ran.stdout).toContain("tmax running");
+    }, 30_000);
+  });
+
+  test("C-8b: `tmax <file>` with no daemon still takes the route of the embedded editor", () => {
+    const ran = throughDoor("launcher", [P.file], bareEnv());
+    expect(ran.code).toBe(0);
+    expect(ran.stdout).toContain("ROUTE=embedded");
+  }, 30_000);
+
+  test("C-9a, C-9b, C-9c: `--ping` starts nothing; `--help` and `--version` answer with no setting at all", () => {
+    expect(realEntry(["--ping"], bareEnv()).code).toBe(1);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    const help = realEntry(["--help"], bareEnv());
+    expect(help.code).toBe(0);
+    expect(help.stdout).toContain("Usage:");
+    expect(realEntry(["--version"], bareEnv()).code).toBe(0);
+    const clientHelp = throughDoor("client", ["--help"], bareEnv());
+    expect(clientHelp.code).toBe(0);
+    expect(clientHelp.stdout).toContain("tmaxclient - Client for tmax server");
+  }, 30_000);
+
+  test("C-10: the usage of the two doors names the flag", () => {
+    expect(realEntry(["--help"], bareEnv()).stdout).toContain(NOT_PRIVATE_FLAG);
+    expect(throughDoor("client", ["--help"], bareEnv()).stdout).toContain(NOT_PRIVATE_FLAG);
+  }, 30_000);
+
+  test("C-6a, C-6b: a call with the three private settings is admitted, by the environment and with the socket given by -s", () => {
+    expect(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s2)).stdout.trim()).toBe("3");
+    // No TMAX_SOCKET here: the socket of the call is the one `-s` names.
+    expect(throughDoor("client", ["--socket", P.s2, "--eval", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
+  }, 60_000);
+
+  test("C-6c, C-5d: through `src/main.ts` itself, with what the system says: a private call is admitted", () => {
+    expect(realEntry(["-e", "(+ 1 2)"], privateEnv(P.s3)).stdout.trim()).toBe("3");
+    expect(realEntry(["-e", "(+ 1 2)"], privateEnv(P.s5)).stdout.trim()).toBe("3");
+  }, 60_000);
+
+  test("C-12: `scripts/run-tmax-private.ts` is admitted", () => {
+    const ran = run([WRAPPER], ["-e", "(+ 1 2)"], { PATH, HOME: P.home, TMPDIR: P.tmp });
+    expect(ran.stderr).toBe("");
+    expect(ran.stdout.trim()).toBe("3");
+  }, 60_000);
+
+  test("C-7a, C-7b, C-7c: --not-private admits a guarded call on both doors, and changes nothing on a free one", () => {
+    // Nobody holds the default socket: the person's call starts the editor there, as it did before the guard.
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
+    expect(throughDoor("client", [NOT_PRIVATE_FLAG, "--eval", "(+ 40 2)"], bareEnv()).stdout.trim()).toBe("42");
+    stopDaemonAt(standIn.socket);
+    expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "--ping"], bareEnv()).code).toBe(1);
+  }, 60_000);
+});

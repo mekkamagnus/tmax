@@ -61,7 +61,10 @@ def is_daemon_running(client):
 
 def ensure_daemon(project_dir, force_restart=False):
     """Start the tmax daemon in tmux if not already running."""
-    client = os.path.join(project_dir, "bin", "tmaxclient")
+    # #502: the calls of this runner carry --not-private: a demo is typed and captured on
+    # purpose on the editor of the demo (its socket is the TMAX_SOCKET of this shell), with
+    # the HOME and TMPDIR of the shell.
+    client = os.path.join(project_dir, "bin", "tmaxclient") + " --not-private"
     daemon_dir = resolve_daemon_dir(project_dir)
 
     if force_restart and is_daemon_running(client):
@@ -123,7 +126,10 @@ def ensure_tui(project_dir, no_tui=False):
         print("  (skipping TUI — text-only mode)")
         return True
 
-    client = os.path.join(project_dir, "bin", "tmaxclient")
+    # #502: the calls of this runner carry --not-private: a demo is typed and captured on
+    # purpose on the editor of the demo (its socket is the TMAX_SOCKET of this shell), with
+    # the HOME and TMPDIR of the shell.
+    client = os.path.join(project_dir, "bin", "tmaxclient") + " --not-private"
 
     if has_tui_frame(client):
         print("✓ TUI frame already connected")
@@ -346,7 +352,10 @@ def run_playbook(playbook_path, speed=1.0, no_tui=False, dry_run=False, verify=F
     print()
 
     project_dir = resolve_project_dir()
-    client = os.path.join(project_dir, "bin", "tmaxclient")
+    # #502: the calls of this runner carry --not-private: a demo is typed and captured on
+    # purpose on the editor of the demo (its socket is the TMAX_SOCKET of this shell), with
+    # the HOME and TMPDIR of the shell.
+    client = os.path.join(project_dir, "bin", "tmaxclient") + " --not-private"
 
     if not dry_run:
         # Force daemon restart in speed-0 or verify mode to pick up code changes.

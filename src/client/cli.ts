@@ -14,15 +14,20 @@ import { defaultSocketPath } from '../core/socket-path.ts';
 import { captureSizeLimitsText, parseCaptureSize, type CaptureSize } from '../core/capture-size.ts';
 import { Either } from '../utils/task-either.ts';
 import { tuiSpawnTarget } from '../cli/exec-target.ts';
+import { gateDaemonCall, takeNotPrivateFlag, type GuardDeps } from '../cli/daemon-call-guard.ts';
+import { realGuardDeps } from '../cli/daemon-call-guard-deps.ts';
 
 /**
  * The tmaxclient CLI. Invoked in-process by the tmax launcher (#250) and by
  * the bin/tmaxclient shim. Takes argv explicitly (no process.argv here) so a
  * caller can embed it; exit codes/`process.exit` are preserved verbatim from
  * the standalone-script era — every route through this function is terminal.
+ * `guard`: what the system says is the user's own (#502); a test stands
+ * private folders in for it.
  */
-export async function runTmaxClient(argv: string[]): Promise<void> {
-  const args = argv;
+export async function runTmaxClient(argv: string[], guard: GuardDeps = realGuardDeps()): Promise<void> {
+  // #502: --not-private is read once, here, and is no argument of any request.
+  const args: readonly string[] = takeNotPrivateFlag(argv).rest;
 
   // Show help if requested
   if (args.includes('--help') || args.includes('-h')) {
@@ -66,6 +71,10 @@ Options:
   --ping                 Check if server running
   --stop                 Stop the running daemon
   -n, --no-wait         Don't wait for buffer to close
+  --not-private         With --eval, --key, --capture and the other calls through a daemon: do
+                        not ask for a private TMAX_SOCKET, HOME and TMPDIR (you are a person and
+                        mean your own editor). An agent types the three settings instead, or uses
+                        scripts/run-tmax-private.ts
   -s, --socket PATH     Custom socket path
   -h, --help            Show this help message
 
@@ -152,6 +161,16 @@ Examples:
   const tabBarFlag = args.includes('--tab-bar');
   if (tabBarFlag && !captureAnsi && !captureHtml) {
     console.error('Error: --tab-bar requires --capture or --capture-html');
+    process.exit(1);
+  }
+  // #502: the guard of the calls of a daemon. The refusals of a wrong argument
+  // come first (they start nothing); this one comes before the first step that
+  // could reach or change an editor: a call that evaluates, types into, captures
+  // or changes an editor is admitted only with a private socket, HOME and TMPDIR,
+  // or with --not-private.
+  const gate = gateDaemonCall(argv, 'client', process.env, guard);
+  if (gate.refusal !== null) {
+    console.error(gate.refusal);
     process.exit(1);
   }
   let keyArg: string | undefined;
