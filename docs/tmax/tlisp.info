@@ -324,6 +324,195 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      Set an existing variable's value.
           (set! greeting "hello")
 
+ -- Special: Form let* bindings body...
+     Bind the names of BINDINGS and evaluate BODY in the new
+     environment, as ‘let’ does, save that the values are evaluated one
+     after the other, each in the environment where the bindings before
+     it are in force: a value can use the names bound above it.
+     BINDINGS is a list of ‘(name value)’ pairs.  The last form of BODY
+     gives the value.
+
+     The form needs a body; BINDINGS must be a list; each binding must
+     be a list of two elements whose first is a symbol.
+          (let* ((a 1)
+                 (b (+ a 1)))
+            (list a b))  ; => (1 2)
+          (let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
+          (let* ((a 1) (a (+ a 10))) a)  ; => 11
+          (let* () 1)  ; => 1
+          (let* ((a 1) (b (+ a 1))))  ; => error "let* requires bindings and body"
+          (let* 1 2)  ; => error "let bindings must be a list"
+          (let* ((a)) a)  ; => error "let binding must have exactly 2 elements: name and value"
+          (let* ((1 2)) 3)  ; => error "let binding name must be a symbol"
+
+ -- Special: Form async-let bindings body...
+     Bind BINDINGS and evaluate BODY with the asynchronous evaluator.
+     Only that evaluator knows this form: in a synchronous evaluation
+     its name is not defined (‘Undefined symbol: async-let’).  Inside
+     the form the names that need the asynchronous mode work, such as
+     ‘make-promise’.  The bindings are evaluated side by side, as those
+     of ‘let’ are: a value does not see the other names.  The last form
+     of BODY gives the value.  The core of the editor does not call this
+     form.
+          (async-let ((a 1)) a)  ; => 1
+          (async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
+          (async-let () (make-promise 42))  ; => error "make-promise thunk must be a function"
+          (async-let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
+          (async-let ((a 1) (b (+ a 1))))  ; => error "async-let requires bindings and body"
+          (async-let 1 2)  ; => error "let bindings must be a list"
+
+ -- Special: Form when test body...
+     Evaluate TEST.  When it gives nil or false, give ‘nil’ and evaluate
+     nothing of BODY.  Otherwise evaluate the forms of BODY in order and
+     give the value of the last; ‘(when t)’ gives ‘nil’.  The form needs
+     its TEST.
+          (when t 1 2 3)  ; => 3
+          (when t)  ; => nil
+          (when nil 1 2 3)  ; => nil
+          (when nil (error "never read"))  ; => nil
+          (when)  ; => error "when requires at least 1 argument: (when test body...)"
+
+ -- Special: Form unless test body...
+     Evaluate TEST.  When it gives nil or false, evaluate the forms of
+     BODY in order and give the value of the last.  Otherwise give ‘nil’
+     and evaluate nothing of BODY.  ‘(unless nil)’ gives ‘nil’.  The
+     form needs its TEST.
+          (unless nil 1 2)  ; => 2
+          (unless t 1 2)  ; => nil
+          (unless)  ; => error "unless requires at least 1 argument: (unless test body...)"
+
+ -- Special: Form while test body...
+     While TEST gives something other than nil or false, evaluate the
+     forms of BODY in order, then begin again.  The value is that of the
+     last form of BODY in the last round, or ‘nil’ when TEST is false at
+     once.  At most 100,000 rounds are run: then the error is ‘while
+     loop exceeded maximum iterations’.
+          (let ((i 0) (total 0))
+            (while (< i 5)
+              (setq total (+ total i))
+              (setq i (+ i 1)))
+            total)  ; => 10
+          (let ((i 0))
+            (while (< i 3) (setq i (+ i 1))))  ; => 3
+          (while nil 1)  ; => nil
+          (while)  ; => error "while requires test and body"
+
+ -- Special: Form dolist (var list) body...
+     Evaluate LIST once.  It must be a list: ‘nil’ is not one here.  For
+     each element, bind VAR to it and evaluate the forms of BODY in
+     order.  The value is always ‘nil’, and VAR is not bound after the
+     loop.
+          (dolist (x (list 1 2 3)) (message "%s" x))  ; => nil
+          (defvar total-of-473 0)
+          (dolist (x (list 1 2 3 4)) (setq total-of-473 (+ total-of-473 x)))
+          total-of-473  ; => 10
+          (dolist (x (list 1 2 3)))  ; => nil
+          (dolist (x 5) x)  ; => error "dolist requires a list to iterate over"
+          (dolist (x nil))  ; => error "dolist requires a list to iterate over"
+          x  ; => error "Undefined symbol: x"
+
+ -- Special: Form and expr...
+     Evaluate the EXPR one after the other and stop at the first that
+     gives nil or false: its value is the value, and the expressions
+     after it are not evaluated.  When all give something else, the
+     value is that of the last.  ‘(and)’ gives ‘t’.
+          (and)  ; => t
+          (and 1 2 3)  ; => 3
+          (and 1 nil 3)  ; => nil
+          (and nil (error "never read"))  ; => nil
+          (and false 7)  ; => nil
+
+ -- Special: Form or expr...
+     Evaluate the EXPR one after the other and stop at the first that
+     gives something other than nil or false: its value is the value,
+     and the expressions after it are not evaluated.  When all give nil
+     or false, the value is the last of them.  ‘(or)’ gives ‘nil’.
+          (or)  ; => nil
+          (or nil false 5)  ; => 5
+          (or nil false)  ; => nil
+          (or 7 (error "never read"))  ; => 7
+
+ -- Special: Form condition-case var body-form (condition (var)
+          handler-body...)...
+     Evaluate BODY-FORM.  When it gives a value, that is the value and
+     no handler runs.  When it gives an error, the handler clauses are
+     read in order and the first whose CONDITION is ‘error’ or ‘t’ runs:
+     no other condition matches.  Each symbol of the parenthesized VAR
+     of that clause is bound to the message of the error, a string, and
+     the forms of its HANDLER-BODY give the value (the last one; none
+     gives ‘nil’).  An error in a handler is the answer.  When no clause
+     matches, the error of BODY-FORM is the answer.
+
+     The first VAR is not bound, a ‘return-from’ in the body is not
+     caught, and the clauses are read only when the body fails.
+          (condition-case err (/ 1 0) (error (text) text))  ; => "Division by zero"
+          (condition-case err (+ 1 2) (error (text) text))  ; => 3
+          (condition-case err (+ 1 2) not-a-list)  ; => 3
+          (condition-case err (/ 1 0) (t (text) text))  ; => "Division by zero"
+          (condition-case err (/ 1 0) (no-such-condition (text) text))  ; => error "Division by zero"
+          (condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
+          (condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
+          (condition-case err (/ 1 0) (error (text)))  ; => nil
+          (condition-case err (/ 1 0) (error (text) (/ 1 0)))  ; => error "Division by zero"
+          (condition-case err (/ 1 0) (error))  ; => error "condition-case handler clause requires a condition name and a parameter list"
+          (condition-case err (/ 1 0))  ; => error "condition-case requires: var, body-form, and at least one handler clause"
+
+ -- Special: Form unwind-protect body cleanup...
+     Evaluate BODY, then every form of CLEANUP in order, whatever became
+     of BODY: a value, an error, or a ‘return-from’.  A cleanup that
+     gives an error does not stop the cleanups after it; one that throws
+     does.  The value is the value of BODY.  When the body failed, its
+     failure is the answer, whatever the cleanups gave; otherwise the
+     first failure of a cleanup is the answer.  The form needs its BODY.
+          (defvar trace-of-473 (list))
+          (unwind-protect
+            (progn (setq trace-of-473 (cons 'body trace-of-473)) 'done)
+            (setq trace-of-473 (cons 'first trace-of-473))
+            (setq trace-of-473 (cons 'second trace-of-473)))  ; => done
+          trace-of-473  ; => (second first body)
+          (defvar trace-of-473 (list))
+          (unwind-protect no-such-variable-473 (setq trace-of-473 (cons 'cleanup trace-of-473)))  ; => error "Undefined symbol: no-such-variable-473"
+          trace-of-473  ; => (cleanup)
+          (unwind-protect 1 (/ 1 0))  ; => error "Division by zero"
+          (unwind-protect no-such-variable-473 (/ 1 0))  ; => error "Undefined symbol: no-such-variable-473"
+          (unwind-protect)  ; => error "unwind-protect requires a body: (unwind-protect body cleanup...)"
+
+ -- Special: Form return-from name [value]
+     Stop the function that encloses the form, named or anonymous, and
+     make it give VALUE, which is evaluated; without it the value is
+     ‘nil’.  NAME is a symbol and is not evaluated.  Write the name of
+     the function: the interpreter does not compare it, and the function
+     in front is the one that returns.  Outside every function the form
+     gives the error ‘return-from: 'NAME' has no enclosing function’.
+          (funcall (lambda (x) (if (> x 0) (return-from early (* x 10)) 0) 99) 3)  ; => 30
+          (funcall (lambda (x) (if (> x 0) (return-from early (* x 10)) 0) 99) 0)  ; => 99
+          (funcall (lambda (xs)
+                     (dolist (x xs)
+                       (when (> x 2) (return-from find-first x))))
+                   (list 1 2 3 4))  ; => 3
+          (funcall (lambda () (return-from no-value) 99))  ; => nil
+          (return-from nowhere 1)  ; => error "return-from: 'nowhere' has no enclosing function"
+
+ -- Special: Form assert-type value type
+     Evaluate VALUE and compare the type it has with TYPE, the name of a
+     type of a value: ‘nil’, ‘boolean’, ‘number’, ‘string’, ‘symbol’,
+     ‘list’, ‘function’, ‘macro’, ‘hashmap’ or ‘promise’.  A TYPE
+     written as a symbol is taken as it is and is not looked up as a
+     variable; any other expression is evaluated and must give a symbol.
+     Give ‘t’ when VALUE is of that type; otherwise the error is
+     ‘Assertion failed: expected type TYPE, but got OTHER’.  The core of
+     the editor does not call this form.
+          (assert-type 1 'number)  ; => t
+          (assert-type 1 number)  ; => t
+          (assert-type "text" 'string)  ; => t
+          (assert-type (list 1 2) 'list)  ; => t
+          (assert-type t 'boolean)  ; => t
+          (assert-type 'name 'symbol)  ; => t
+          (assert-type (lambda (x) x) 'function)  ; => t
+          (assert-type "text" 'number)  ; => error "Assertion failed: expected type number, but got string"
+          (assert-type 1 "number")  ; => error "assert-type second argument must be a symbol (type name)"
+          (assert-type 1)  ; => error "assert-type requires exactly 2 arguments: value and type"
+
 
 File: tlisp.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
 
@@ -9891,51 +10080,51 @@ Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
 Node: Special Forms9192
-Node: Quasiquote System12397
-Node: Standard Library13053
-Node: Macro System80760
-Node: Tail Call Optimization81543
-Node: Standalone Runtime82225
-Node: Module System99710
-Node: Editor API --- Buffer101164
-Node: Editor API --- Cursor130758
-Node: Editor API --- Text Editing136170
-Node: Editor API --- Strings and Arrays160326
-Node: Editor API --- Search166822
-Node: Editor API --- Regular Expressions175339
-Node: Editor API --- Visual186752
-Node: Editor API --- Text Objects190450
-Node: Editor API --- Kill Ring233526
-Node: Editor API --- Undo/Redo234383
-Node: Editor API --- Modes249181
-Node: Editor API --- Files250370
-Node: Editor API --- JSON266706
-Node: Editor API --- Processes271803
-Node: Editor API --- Folds313440
-Node: Editor API --- Key Bindings320893
-Node: Editor API --- Modules321259
-Node: Editor API --- Hooks328038
-Node: Editor API --- Loading328828
-Node: Editor API --- Syntax329743
-Node: Editor API --- Major Modes346929
-Node: Editor API --- Minor Modes363109
-Node: Editor API --- Plugins369220
-Node: Editor API --- Windows370189
-Node: Editor API --- Registers370984
-Node: Editor API --- LSP371783
-Node: Editor API --- Navigation373777
-Node: Editor API --- Count Prefix391768
-Node: Editor API --- Dired392221
-Node: Editor API --- Replace402931
-Node: Editor API --- Indent403751
-Node: Editor API --- Miscellaneous404376
-Node: Editor API --- AST473319
-Node: Editor API --- Clipboard476191
-Node: Editor API --- Terminal & Viewport476928
-Node: Editor API --- Browse URL483015
-Node: Editor API --- Confirmations487363
-Node: Testing Framework504631
-Node: Index506010
+Node: Quasiquote System23243
+Node: Standard Library23899
+Node: Macro System91606
+Node: Tail Call Optimization92389
+Node: Standalone Runtime93071
+Node: Module System110556
+Node: Editor API --- Buffer112010
+Node: Editor API --- Cursor141604
+Node: Editor API --- Text Editing147016
+Node: Editor API --- Strings and Arrays171172
+Node: Editor API --- Search177668
+Node: Editor API --- Regular Expressions186185
+Node: Editor API --- Visual197598
+Node: Editor API --- Text Objects201296
+Node: Editor API --- Kill Ring244372
+Node: Editor API --- Undo/Redo245229
+Node: Editor API --- Modes260027
+Node: Editor API --- Files261216
+Node: Editor API --- JSON277552
+Node: Editor API --- Processes282649
+Node: Editor API --- Folds324286
+Node: Editor API --- Key Bindings331739
+Node: Editor API --- Modules332105
+Node: Editor API --- Hooks338884
+Node: Editor API --- Loading339674
+Node: Editor API --- Syntax340589
+Node: Editor API --- Major Modes357775
+Node: Editor API --- Minor Modes373955
+Node: Editor API --- Plugins380066
+Node: Editor API --- Windows381035
+Node: Editor API --- Registers381830
+Node: Editor API --- LSP382629
+Node: Editor API --- Navigation384623
+Node: Editor API --- Count Prefix402614
+Node: Editor API --- Dired403067
+Node: Editor API --- Replace413777
+Node: Editor API --- Indent414597
+Node: Editor API --- Miscellaneous415222
+Node: Editor API --- AST484165
+Node: Editor API --- Clipboard487037
+Node: Editor API --- Terminal & Viewport487774
+Node: Editor API --- Browse URL493861
+Node: Editor API --- Confirmations498209
+Node: Testing Framework515477
+Node: Index516856
 
 End Tag Table
 

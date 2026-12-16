@@ -371,6 +371,234 @@ Set an existing variable's value.
 @end example
 @end deffn
 
+@deffn Special Form let* bindings body...
+Bind the names of @var{bindings} and evaluate @var{body} in the new
+environment, as @code{let} does, save that the values are evaluated one
+after the other, each in the environment where the bindings before it
+are in force: a value can use the names bound above it.  @var{bindings}
+is a list of @code{(name value)} pairs.  The last form of @var{body}
+gives the value.
+
+The form needs a body; @var{bindings} must be a list; each binding must
+be a list of two elements whose first is a symbol.
+@example
+(let* ((a 1)
+       (b (+ a 1)))
+  (list a b))  ; => (1 2)
+(let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
+(let* ((a 1) (a (+ a 10))) a)  ; => 11
+(let* () 1)  ; => 1
+(let* ((a 1) (b (+ a 1))))  ; => error "let* requires bindings and body"
+(let* 1 2)  ; => error "let bindings must be a list"
+(let* ((a)) a)  ; => error "let binding must have exactly 2 elements: name and value"
+(let* ((1 2)) 3)  ; => error "let binding name must be a symbol"
+@end example
+@end deffn
+
+@deffn Special Form async-let bindings body...
+Bind @var{bindings} and evaluate @var{body} with the asynchronous
+evaluator.  Only that evaluator knows this form: in a synchronous
+evaluation its name is not defined (@samp{Undefined symbol: async-let}).
+Inside the form the names that need the asynchronous mode work, such as
+@code{make-promise}.  The bindings are evaluated side by side, as those
+of @code{let} are: a value does not see the other names.  The last form
+of @var{body} gives the value.  The core of the editor does not call this
+form.
+@example
+(async-let ((a 1)) a)  ; => 1
+(async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
+(async-let () (make-promise 42))  ; => error "make-promise thunk must be a function"
+(async-let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
+(async-let ((a 1) (b (+ a 1))))  ; => error "async-let requires bindings and body"
+(async-let 1 2)  ; => error "let bindings must be a list"
+@end example
+@end deffn
+
+@deffn Special Form when test body...
+Evaluate @var{test}.  When it gives nil or false, give @code{nil} and
+evaluate nothing of @var{body}.  Otherwise evaluate the forms of
+@var{body} in order and give the value of the last; @code{(when t)}
+gives @code{nil}.  The form needs its @var{test}.
+@example
+(when t 1 2 3)  ; => 3
+(when t)  ; => nil
+(when nil 1 2 3)  ; => nil
+(when nil (error "never read"))  ; => nil
+(when)  ; => error "when requires at least 1 argument: (when test body...)"
+@end example
+@end deffn
+
+@deffn Special Form unless test body...
+Evaluate @var{test}.  When it gives nil or false, evaluate the forms of
+@var{body} in order and give the value of the last.  Otherwise give
+@code{nil} and evaluate nothing of @var{body}.  @code{(unless nil)}
+gives @code{nil}.  The form needs its @var{test}.
+@example
+(unless nil 1 2)  ; => 2
+(unless t 1 2)  ; => nil
+(unless)  ; => error "unless requires at least 1 argument: (unless test body...)"
+@end example
+@end deffn
+
+@deffn Special Form while test body...
+While @var{test} gives something other than nil or false, evaluate the
+forms of @var{body} in order, then begin again.  The value is that of
+the last form of @var{body} in the last round, or @code{nil} when
+@var{test} is false at once.  At most 100,000 rounds are run: then the
+error is @samp{while loop exceeded maximum iterations}.
+@example
+(let ((i 0) (total 0))
+  (while (< i 5)
+    (setq total (+ total i))
+    (setq i (+ i 1)))
+  total)  ; => 10
+(let ((i 0))
+  (while (< i 3) (setq i (+ i 1))))  ; => 3
+(while nil 1)  ; => nil
+(while)  ; => error "while requires test and body"
+@end example
+@end deffn
+
+@deffn Special Form dolist (var list) body...
+Evaluate @var{list} once.  It must be a list: @code{nil} is not one
+here.  For each element, bind @var{var} to it and evaluate the forms of
+@var{body} in order.  The value is always @code{nil}, and @var{var} is
+not bound after the loop.
+@example
+(dolist (x (list 1 2 3)) (message "%s" x))  ; => nil
+(defvar total-of-473 0)
+(dolist (x (list 1 2 3 4)) (setq total-of-473 (+ total-of-473 x)))
+total-of-473  ; => 10
+(dolist (x (list 1 2 3)))  ; => nil
+(dolist (x 5) x)  ; => error "dolist requires a list to iterate over"
+(dolist (x nil))  ; => error "dolist requires a list to iterate over"
+x  ; => error "Undefined symbol: x"
+@end example
+@end deffn
+
+@deffn Special Form and expr...
+Evaluate the @var{expr} one after the other and stop at the first that
+gives nil or false: its value is the value, and the expressions after it
+are not evaluated.  When all give something else, the value is that of
+the last.  @code{(and)} gives @code{t}.
+@example
+(and)  ; => t
+(and 1 2 3)  ; => 3
+(and 1 nil 3)  ; => nil
+(and nil (error "never read"))  ; => nil
+(and false 7)  ; => nil
+@end example
+@end deffn
+
+@deffn Special Form or expr...
+Evaluate the @var{expr} one after the other and stop at the first that
+gives something other than nil or false: its value is the value, and the
+expressions after it are not evaluated.  When all give nil or false,
+the value is the last of them.  @code{(or)} gives @code{nil}.
+@example
+(or)  ; => nil
+(or nil false 5)  ; => 5
+(or nil false)  ; => nil
+(or 7 (error "never read"))  ; => 7
+@end example
+@end deffn
+
+@deffn Special Form condition-case var body-form (condition (var) handler-body...)...
+Evaluate @var{body-form}.  When it gives a value, that is the value and
+no handler runs.  When it gives an error, the handler clauses are read
+in order and the first whose @var{condition} is @code{error} or
+@code{t} runs: no other condition matches.  Each symbol of the
+parenthesized @var{var} of that clause is bound to the message of the
+error, a string, and the forms of its @var{handler-body} give the value
+(the last one; none gives @code{nil}).  An error in a handler is the
+answer.  When no clause matches, the error of @var{body-form} is the
+answer.
+
+The first @var{var} is not bound, a @code{return-from} in the body is
+not caught, and the clauses are read only when the body fails.
+@example
+(condition-case err (/ 1 0) (error (text) text))  ; => "Division by zero"
+(condition-case err (+ 1 2) (error (text) text))  ; => 3
+(condition-case err (+ 1 2) not-a-list)  ; => 3
+(condition-case err (/ 1 0) (t (text) text))  ; => "Division by zero"
+(condition-case err (/ 1 0) (no-such-condition (text) text))  ; => error "Division by zero"
+(condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
+(condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
+(condition-case err (/ 1 0) (error (text)))  ; => nil
+(condition-case err (/ 1 0) (error (text) (/ 1 0)))  ; => error "Division by zero"
+(condition-case err (/ 1 0) (error))  ; => error "condition-case handler clause requires a condition name and a parameter list"
+(condition-case err (/ 1 0))  ; => error "condition-case requires: var, body-form, and at least one handler clause"
+@end example
+@end deffn
+
+@deffn Special Form unwind-protect body cleanup...
+Evaluate @var{body}, then every form of @var{cleanup} in order, whatever
+became of @var{body}: a value, an error, or a @code{return-from}.  A
+cleanup that gives an error does not stop the cleanups after it; one
+that throws does.  The value is the value of @var{body}.  When the body
+failed, its failure is the answer, whatever the cleanups gave;
+otherwise the first failure of a cleanup is the answer.  The form needs
+its @var{body}.
+@example
+(defvar trace-of-473 (list))
+(unwind-protect
+  (progn (setq trace-of-473 (cons 'body trace-of-473)) 'done)
+  (setq trace-of-473 (cons 'first trace-of-473))
+  (setq trace-of-473 (cons 'second trace-of-473)))  ; => done
+trace-of-473  ; => (second first body)
+(defvar trace-of-473 (list))
+(unwind-protect no-such-variable-473 (setq trace-of-473 (cons 'cleanup trace-of-473)))  ; => error "Undefined symbol: no-such-variable-473"
+trace-of-473  ; => (cleanup)
+(unwind-protect 1 (/ 1 0))  ; => error "Division by zero"
+(unwind-protect no-such-variable-473 (/ 1 0))  ; => error "Undefined symbol: no-such-variable-473"
+(unwind-protect)  ; => error "unwind-protect requires a body: (unwind-protect body cleanup...)"
+@end example
+@end deffn
+
+@deffn Special Form return-from name [value]
+Stop the function that encloses the form, named or anonymous, and make
+it give @var{value}, which is evaluated; without it the value is
+@code{nil}.  @var{name} is a symbol and is not evaluated.  Write the
+name of the function: the interpreter does not compare it, and the
+function in front is the one that returns.  Outside every function the
+form gives the error @samp{return-from: 'NAME' has no enclosing
+function}.
+@example
+(funcall (lambda (x) (if (> x 0) (return-from early (* x 10)) 0) 99) 3)  ; => 30
+(funcall (lambda (x) (if (> x 0) (return-from early (* x 10)) 0) 99) 0)  ; => 99
+(funcall (lambda (xs)
+           (dolist (x xs)
+             (when (> x 2) (return-from find-first x))))
+         (list 1 2 3 4))  ; => 3
+(funcall (lambda () (return-from no-value) 99))  ; => nil
+(return-from nowhere 1)  ; => error "return-from: 'nowhere' has no enclosing function"
+@end example
+@end deffn
+
+@deffn Special Form assert-type value type
+Evaluate @var{value} and compare the type it has with @var{type}, the
+name of a type of a value: @code{nil}, @code{boolean}, @code{number},
+@code{string}, @code{symbol}, @code{list}, @code{function},
+@code{macro}, @code{hashmap} or @code{promise}.  A @var{type} written as
+a symbol is taken as it is and is not looked up as a variable; any other
+expression is evaluated and must give a symbol.  Give @code{t} when
+@var{value} is of that type; otherwise the error is
+@samp{Assertion failed: expected type TYPE, but got OTHER}.  The core
+of the editor does not call this form.
+@example
+(assert-type 1 'number)  ; => t
+(assert-type 1 number)  ; => t
+(assert-type "text" 'string)  ; => t
+(assert-type (list 1 2) 'list)  ; => t
+(assert-type t 'boolean)  ; => t
+(assert-type 'name 'symbol)  ; => t
+(assert-type (lambda (x) x) 'function)  ; => t
+(assert-type "text" 'number)  ; => error "Assertion failed: expected type number, but got string"
+(assert-type 1 "number")  ; => error "assert-type second argument must be a symbol (type name)"
+(assert-type 1)  ; => error "assert-type requires exactly 2 arguments: value and type"
+@end example
+@end deffn
+
 @node Quasiquote System
 @chapter Quasiquote System
 
