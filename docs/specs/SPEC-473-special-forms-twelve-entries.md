@@ -1,0 +1,114 @@
+# SPEC-473 — The twelve special forms without an entry in the T-Lisp reference (#473)
+
+Status: in grading, branch `docs-473`
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-473-special-forms-twelve-entries.md` beside this file. This file changes only
+when the goal, a criterion, a decision, the census, a point under Open, a point under "Out of this
+piece" or "Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+The chapter "Special Forms" of `docs/tmax/tlisp.texinfo` has an entry `@deffn Special Form NAME`
+for each of the twelve special forms of the interpreter that had none: `and`, `or`, `when`,
+`unless`, `while`, `let*`, `dolist`, `condition-case`, `unwind-protect`, `return-from`,
+`async-let` and `assert-type`. Each entry says its arguments, what it evaluates and what it does
+not evaluate, its value and its errors, and has an example whose checked lines give what the entry
+says on this head. A unit test reads the table of the special forms of the interpreter and fails
+when one of the twelve has no entry, and fails when a checked line of an example no longer agrees
+with the interpreter. `tlisp.info` is the build of its source and is committed with it. The rows
+of the test of #428 that pinned the absence of the twelve say the new truth.
+
+## Decisions of the user
+
+- 2026-12-15: "Lighter loop for docs" (a dialog of the lead; `MANUALS-ORDER.md`): a documentation
+  piece has at most three rounds, the coach after round 2 only, the mutation run once at the end.
+- 2026-12-17: "Land at 8" (a dialog of the lead; word 23 of `MANUALS-ORDER.md`): a documentation row
+  at 8 after its three rounds lands at 8 with a note; a row below 8 asks.
+
+## Criteria
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | Each of the twelve has an entry `@deffn Special Form NAME` in the node `Special Forms`, and the head of the entry is the signature the table of the interpreter gives | `test/unit/tlisp-reference-473.test.ts`, rows 1 and 2 |
+| C-2 | Each entry says its arguments, what it evaluates and what it does not evaluate, its value and its errors, as the code does on this head; every checked line of its example gives what the entry says | row 3 of the same file (each line is run against the editor), and one independent read of the twelve entries against `src/tlisp/evaluator.ts` |
+| C-3 | A unit test reads the table of the special forms of the interpreter and fails when one has no entry, and when a checked line is changed to say what the code does not give `(record)` | the mutation run of the record, judged once at the end |
+| C-4 | `tlisp.info` is the build of `tlisp.texinfo` by the recipe of `docs/tmax/Makefile`, committed in the same commit as its source `(record)` | the comparison of the record, judged once at the end |
+| C-5 | The rows of `test/unit/special-forms-428.test.ts` that pinned the absence of the twelve say the new truth, and no other row of it changes; the other files of `test/` that read a manual pass `(record)` | that file, 19 rows; the files that read a manual, each alone, in the record |
+| C-6 | The four typechecks pass `(record)` | `typecheck:src`, `typecheck:test`, `typecheck:tmax-use`, `typecheck:bench` in the record |
+
+Every criterion has one ID that no round changes. A criterion that must change is changed in a
+commit of its own that says why.
+
+## The census of each class
+
+The class is the table of the special forms of the interpreter, `SPECIAL_FORMS` in
+`src/tlisp/evaluator/special-form-dispatch.ts` (lines 66 to 110), on `main` `19e14709`. Every
+number is read by `GRADE/473/census.ts` (not committed) and stands in the record, under "Measured
+before round 1".
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The special forms of the interpreter | 33 | `SPECIAL_FORMS`: each key of the table |
+| With an entry of the kind Special Form on `main` | 15 | the lines `@deffn Special Form NAME` of `tlisp.texinfo` |
+| With an entry of another kind only on `main` | 6 | `setq`, `current-module`, `provide`, `featurep`, `require`, `assert-error`: the lines `@deffn Function NAME` |
+| With no entry on `main`: the twelve of the issue | 12 | the difference of the two lists: `and`, `or`, `when`, `unless`, `while`, `let*`, `dolist`, `condition-case`, `unwind-protect`, `return-from`, `async-let`, `assert-type` |
+| The calls of the twelve in the files `*.tlisp` under `src/tlisp/core` | 1,824 | `(NAME` followed by a space, a tab or `)`, comments included: `and` 627, `or` 400, `let*` 278, `condition-case` 183, `while` 162, `dolist` 103, `when` 45, `unless` 20, `return-from` 6, the three others 0 |
+| The files of `test/unit` that call the twelve | at most 22 by a name | `grep -rlE '\(NAME[ )]'`: `and` 22, `or` 20, `condition-case` 13, `when` 11, `while` 10, `dolist` 8, `async-let` 6, `unless` 5, `return-from` 5, `let*` 5, `unwind-protect` 2, `assert-type` 1 |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+text: it is put to the user before round 1.
+
+- **Q-1 (asks)** Six names of the table have an entry of another kind on `main` (`setq`,
+  `current-module`, `provide`, `featurep`, `require`, `assert-error`: `@deffn Function NAME`), and
+  the interpreter treats them as special forms. (a) this row leaves them: the issue names twelve;
+  (b) this row also changes their kind to Special Form and moves them to the chapter. Recommended:
+  (a) — the pages of six more forms are pinned by the test of #428, and the text of each entry
+  was graded by its own issue. State: open.
+- **Q-2 (asks)** The order of the twelve in the chapter. (a) after the entry of `set!`, at the end
+  of the chapter, by family: the bindings (`let*`, `async-let`), the conditionals (`when`,
+  `unless`), the loops (`while`, `dolist`), the values of tests (`and`, `or`), the errors and the
+  exits (`condition-case`, `unwind-protect`, `return-from`), the types (`assert-type`); (b) in the
+  order of the table of the interpreter. Recommended: (a) — the fifteen entries that were there
+  are not in the order of the table either. State: open.
+- **Q-3 (asks)** Whether `async-let` and `assert-type` are for the user or internal. (a) each
+  entry says what the form does and that the core of the editor does not call it, as the census
+  measures; (b) each entry says in addition that the form is internal. Recommended: (a) — nothing
+  in the code keeps a program from calling them, and the tests of the promises call `async-let`.
+  State: open.
+- **Q-4 (asks)** Two rows of `test/unit/special-forms-428.test.ts` pinned the absence of the
+  twelve (21 forms with an entry and 12 without, the page of `when`, two names of functions in
+  brackets). (a) they are changed in this row to the new truth, each change named in the record;
+  (b) they are left as they are. Recommended: (a) — with (b) the suite is red. State: open.
+- **Q-5** The examples of `return-from` call a `lambda` and not a function made by `defun`: four
+  tests count the lines of the manuals that hold the word `defun` and pin the count of `main`
+  (`special-forms-428`, `eval-435`, `symbols-436`, `list-library-438`). Recommended: leave.
+  State: open.
+
+## Out of this piece
+
+- `return-from` does not compare its name with the function in front: `(g 7)` gives 7 for a
+  function `g` whose body says `(return-from another-name x)` (`src/tlisp/evaluator.ts`,
+  `evalReturnFrom`; the catch reads no name). No issue.
+- `condition-case` never binds its first `var`, and only the conditions `error` and `t` match
+  (`evalConditionCase`). No issue.
+- `dolist` over `nil` is the error "dolist requires a list to iterate over"; `cons` with `nil` as
+  its second argument is an error too: `nil` is not a list in this dialect. No issue.
+- The example of the entry of `defmacro` in `tlisp.texinfo`, `(defmacro when (condition . body)
+  …)`, is not read by the reader of this dialect (a dotted list is a syntax error), and it defines
+  `when`, which is a form of the interpreter. The examples of the entries of `cond` (an undefined
+  `x`) and of `progn` (it edits the buffer) cannot be run as they stand. No issue.
+- The row "S-2 the page of a form when the manual is not installed" of `special-forms-428.test.ts`
+  takes `when` for a form without an entry; since this row it has one. The row holds all the same.
+  No issue.
+- The wrapper of a private run (`GRADE/common/private-run.sh`, not committed) leaves its three
+  folders in the temp folder of the system; more than 600 stand there from the nights of this tab.
+  For the lead.
+
+## Where the rest is
+
+- The record of the run: `RECORD-473-special-forms-twelve-entries.md`.
+- The order of the tab: `MANUALS-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches): `GRADE/473/` (not committed).
