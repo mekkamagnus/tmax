@@ -229,10 +229,16 @@ wanted before the landing).
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines.
+The criteria marked `(record)` in the spec are judged from these lines. Every number is read from its log by
+`GRADE/502/record-evidence.ts`; the rows, the suite, the sweep and the proof were run on `74671ead`, the head
+before the commit of this section (a commit of the record alone).
 
-- **Full unit suite:** —
-- **Sweep:** —
-- **Mutations:** —
-- **Typechecks:** —
-- **Landing:** —
+- **Full unit suite (C-17):** 8473 pass, 20 fail, 4 skip, 1 todo — 8498 tests across 450 files, 975 s, behind the gate (load 5.0 at the start, after 10 minutes of waiting for the heavy run of another tab; `full-unit.gate.log`). The 20 failing rows are in 10 files: chore44-baseline-inventory.test.ts (2), confirmation-mediate.test.ts (8), editor-fixture-isolation.test.ts (1), helpful-rich-help.test.ts (1), markdown-module-boundaries.test.ts (2), project-ops.test.ts (1), save-as-mode-detect.test.ts (1), stagehand-log.test.ts (1), test-core-bindings-split.test.ts (1), tlisp-reference-469.test.ts (2). **19 rows in 9 files are red alone on the tree of main `06e79fa4` too, with the same counts** (confirmation-mediate, editor-fixture-isolation, helpful-rich-help, markdown-module-boundaries, project-ops, save-as-mode-detect, test-core-bindings-split, tlisp-reference-469, chore44-baseline-inventory; `GRADE/502/compare/full-unit/TABLE.md`: each file run alone in the worktree and alone in a copy of the tree of main made with `git archive`, with a git tree of its own). **1 is green alone on both trees** and failed once inside the suite (stagehand-log, a row of #290: a flake under the load of a full run, known in the notes of the tabs). Nothing in the list is the piece's. Log: `GRADE/502/end/full-unit.log`; the rows by file: `GRADE/502/end/full-unit.failures.txt`.
+- **Sweep (C-17):** 62 passed, 2 failed (356 s, behind the gate, load 4.6): `playbooks/eval-27-eval-last-sexp-buffer.yaml` and `playbooks/eval-47-tabs-viewport-misc.yaml` — the two known on main (#343 everywhere; #344 in a linked worktree). Log: `GRADE/502/end/sweep.log`.
+- **Mutations:** 38 of 40 killed by the run made once on `23dde079`; 2 survived it: M39, for which a row was missing (row written in `74671ead`; the mutation swapped in once more: KILLED, `GRADE/502/mutations/M39.again.log`), and M28, an equivalent change (every component before a `..` is already resolved: `realpathOrWritten(dirname(real))` and `dirname(real)` answer the same; the code of #380, not touched). **39 of 40 killed; 1 equivalent.** The scripts test kills none, as it must (it runs no guard). Logs: `GRADE/502/mutations/` (`VERDICTS.md`, `M01.log` … `M40.log`); the SUMMARY.md of the run uses another rule and is not read.
+- **Typechecks:** src, test, tmax-use, bench: exit 0 (`GRADE/502/end/typecheck-final.log`).
+- **The rows of the piece on `74671ead` (`GRADE/502/files/final/`):** the live file 25 pass, 0 fail; the table 29 pass, 0 fail; the scripts test 11 pass, 0 fail; the row of the reader 4 pass, 0 fail; the compiled binary 3 pass, 0 fail. 23 files one at a time: 18 pass; 5 red with the counts they have on main: tmax-use/instance 16/3; tmax-use/client 9/1; chore44-baseline-inventory 5/2; capture-meta-411 37/1; stop-embedded 0/1.
+- **The proof of step a on the final head (C-16):** the three wrong calls refused (`tmax: refused` 4 times), the saved workspace of the stand-in home not written (2 rows "changed NOT"), no daemon left. Log: `GRADE/502/step-a-log-74671ead.md`.
+- **Not measured on a Linux machine (F-17, open):** the rows were made portable (no `/private/tmp`, no `/bin/zsh` needed, `.cache` left out); CI runs the unit suite on Linux and will tell.
+- **Two commits of this history:** `b2cbb1b6` put forty stray bytes into this file (a `perl` without `-C`); `d8edce59` repaired them. The commit check of the repository does not see such bytes: a proposal to the lead, not changed here.
+- **Landing:** grade 9 at round 4 (glm-5.4[1m] at every round; codex at its limit at every probe). The push to main is a fast-forward from `06e79fa4` of the head that holds this line; the comment on the issue is written from this record after the push.
