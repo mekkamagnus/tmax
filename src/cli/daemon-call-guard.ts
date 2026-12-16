@@ -109,18 +109,21 @@ export interface CallSettings {
 }
 
 /**
- * Reads the settings of a call. The socket is read as the client reads it: the
- * first `-s` names it, and the first `--socket` replaces it when both are given;
- * `TMAX_SOCKET` names it when the command line does not.
+ * Reads the settings of a call as its DOOR uses them. The launcher has no `-s` and no
+ * `--socket`: its socket is `TMAX_SOCKET`, else the default one. The client reads the
+ * first `-s`, and the first `--socket` replaces it when both are given; `TMAX_SOCKET`
+ * names it when the command line names neither. (A `-s` typed to the launcher stops
+ * the call as an unknown flag on the routes of the launcher; on the diagnostic
+ * pass-through it stands behind the `-s` the launcher puts first.)
  */
-export const readSettings = (argv: readonly string[], env: Readonly<Record<string, string | undefined>>): CallSettings => {
+export const readSettings = (argv: readonly string[], env: Readonly<Record<string, string | undefined>>, door: Door): CallSettings => {
   const wordAfter = (flag: string): string | undefined => {
     const at = argv.indexOf(flag);
     const value = at === -1 ? undefined : argv[at + 1];
     // As the client reads it: a word that starts with `-` is no value.
     return value !== undefined && !value.startsWith('-') ? value : undefined;
   };
-  const typed = wordAfter('--socket') ?? wordAfter('-s');
+  const typed = door === 'client' ? (wordAfter('--socket') ?? wordAfter('-s')) : undefined;
   const orMissing = (value: string | undefined): string | undefined => (value === undefined || value === '' ? undefined : value);
   return {
     socket: orMissing(typed) ?? orMissing(env.TMAX_SOCKET),
@@ -250,7 +253,7 @@ export const refusalText = (problems: readonly Problem[]): string => {
 export const gateDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
   const split = takeNotPrivateFlag(argv);
   if (split.notPrivate || !isGuardedCall(split.rest, door)) return { ...split, refusal: null };
-  const judged = judgeSettings(readSettings(split.rest, env), deps.facts());
+  const judged = judgeSettings(readSettings(split.rest, env, door), deps.facts());
   return Either.isLeft(judged) ? { ...split, refusal: refusalText(judged.left) } : { ...split, refusal: null };
 };
 

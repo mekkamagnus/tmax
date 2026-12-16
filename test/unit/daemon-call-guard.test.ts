@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 import {
@@ -31,6 +31,7 @@ import {
 } from "../../src/cli/daemon-call-guard.ts";
 import { accountHomeOf, guardFactsOf, userTempFolderOf, type SystemRunner } from "../../src/cli/daemon-call-guard-deps.ts";
 import { isInsideFolder } from "../../src/core/socket-path.ts";
+import { tuiClientArgs } from "../../src/client/cli.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const SPEC = join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md");
@@ -63,8 +64,10 @@ describe("#502: judgeSettings", () => {
     expect(problemsOf({ ...PRIVATE, socket: undefined })[0]).toContain("is not set");
     expect(settingsNamed(problemsOf({ ...PRIVATE, socket: "" }))).toEqual(["TMAX_SOCKET"]);
     expect(settingsNamed(problemsOf({ ...PRIVATE, socket: FACTS.defaultSocket }))).toEqual(["TMAX_SOCKET"]);
-    // Another spelling of the default socket: `/tmp` is `/private/tmp` on macOS.
-    expect(settingsNamed(problemsOf({ ...PRIVATE, socket: FACTS.defaultSocket.replace("/tmp/", "/private/tmp/") }))).toEqual(["TMAX_SOCKET"]);
+    // Another spelling of the default socket: what `/tmp` resolves to on THIS system (`/private/tmp` on macOS).
+    const tmpResolved = realpathSync("/tmp");
+    expect(tmpResolved === "/tmp" || FACTS.defaultSocket.replace("/tmp/", `${tmpResolved}/`) !== FACTS.defaultSocket).toBe(true);
+    expect(settingsNamed(problemsOf({ ...PRIVATE, socket: FACTS.defaultSocket.replace("/tmp/", `${tmpResolved}/`) }))).toEqual(["TMAX_SOCKET"]);
     expect(problemsOf({ ...PRIVATE, socket: FACTS.defaultSocket })[0]).toContain(FACTS.defaultSocket);
   });
 
@@ -250,18 +253,21 @@ describe("#502: the flag and the settings of a command line", () => {
     expect(takeNotPrivateFlag(["-e", `(insert "${NOT_PRIVATE_FLAG}")`])).toEqual({ notPrivate: false, rest: ["-e", `(insert "${NOT_PRIVATE_FLAG}")`] });
   });
 
-  test("C-6b, C-19: the socket of a call is read as the client reads it: the first -s names it, the first --socket replaces it, TMAX_SOCKET when the command line names none", () => {
+  test("C-6b, C-19, F-11: the socket of a call is read as its DOOR uses it: the client takes the first -s, then the first --socket replaces it, then TMAX_SOCKET; the launcher takes TMAX_SOCKET only", () => {
     const none = { workspaceDir: undefined, logPath: undefined };
-    expect(readSettings(["--socket", "/a/s", "--eval", "x"], { TMAX_SOCKET: "/b/s" })).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
-    expect(readSettings(["-s", "/a/s"], {})).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
-    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "/b/s", HOME: "/h", TMPDIR: "/t" })).toEqual({ ...none, socket: "/b/s", home: "/h", tmpdir: "/t" });
-    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "", HOME: "", TMPDIR: "" })).toEqual({ ...none, socket: undefined, home: undefined, tmpdir: undefined });
+    expect(readSettings(["--socket", "/a/s", "--eval", "x"], { TMAX_SOCKET: "/b/s" }, "client")).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
+    expect(readSettings(["-s", "/a/s"], {}, "client")).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
+    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "/b/s", HOME: "/h", TMPDIR: "/t" }, "client")).toEqual({ ...none, socket: "/b/s", home: "/h", tmpdir: "/t" });
+    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "", HOME: "", TMPDIR: "" }, "client")).toEqual({ ...none, socket: undefined, home: undefined, tmpdir: undefined });
     // Both spellings, in both orders: the client lets `--socket` win over `-s`, wherever each stands.
-    expect(readSettings(["-s", "/short/s", "--socket", "/long/s"], {}).socket).toBe("/long/s");
-    expect(readSettings(["--socket", "/long/s", "-s", "/short/s"], {}).socket).toBe("/long/s");
-    expect(readSettings(["--socket", "--eval"], {}).socket).toBeUndefined();
+    expect(readSettings(["-s", "/short/s", "--socket", "/long/s"], {}, "client").socket).toBe("/long/s");
+    expect(readSettings(["--socket", "/long/s", "-s", "/short/s"], {}, "client").socket).toBe("/long/s");
+    expect(readSettings(["--socket", "--eval"], {}, "client").socket).toBeUndefined();
+    // The launcher has no `-s` and no `--socket`: on its door the socket is TMAX_SOCKET, else none.
+    expect(readSettings(["-s", "/typed/s", "--socket", "/typed2/s", "-e", "x"], { TMAX_SOCKET: "/env/s" }, "launcher").socket).toBe("/env/s");
+    expect(readSettings(["-s", "/typed/s", "-e", "x"], {}, "launcher").socket).toBeUndefined();
     // The two settings a daemon reads before HOME.
-    expect(readSettings([], { TMAX_WORKSPACE_DIR: "/w", TMAX_LOG_PATH: "/l" })).toEqual({ ...none, socket: undefined, home: undefined, tmpdir: undefined, workspaceDir: "/w", logPath: "/l" });
+    expect(readSettings([], { TMAX_WORKSPACE_DIR: "/w", TMAX_LOG_PATH: "/l" }, "client")).toEqual({ ...none, socket: undefined, home: undefined, tmpdir: undefined, workspaceDir: "/w", logPath: "/l" });
   });
 
   test("C-21: a place is inside a folder by what the names resolve to, not by their spelling", () => {
@@ -271,7 +277,7 @@ describe("#502: the flag and the settings of a command line", () => {
     expect(isInsideFolder("/tmp/x/../x/a", "/tmp/x")).toBe(true);
     expect(isInsideFolder("/tmp/xy", "/tmp/x")).toBe(false);
     expect(isInsideFolder("/tmp/x-sibling/a", "/tmp/x")).toBe(false);
-    expect(isInsideFolder("/private/tmp/x/a", "/tmp/x")).toBe(true);
+    expect(isInsideFolder(`${realpathSync("/tmp")}/x/a`, "/tmp/x")).toBe(true);
   });
 
   test("C-7, C-8, C-9, C-2, C-18, C-19, C-20: the gate", () => {
@@ -317,6 +323,13 @@ describe("#502: the flag and the settings of a command line", () => {
     expect(lines.filter((line) => line.includes(PRIVATE_WAY))).toHaveLength(1);
     expect(lines.filter((line) => line.includes(NOT_PRIVATE_FLAG))).toHaveLength(1);
     expect(text.endsWith("\n")).toBe(false);
+  });
+
+  test("C-7: the TUI child is started with the socket and the workspace only: the flag reaches no TUI child", () => {
+    expect(tuiClientArgs("/x/s", "ws")).toEqual(["-s", "/x/s", "--workspace", "ws"]);
+    expect(tuiClientArgs("/x/s", undefined)).toEqual(["-s", "/x/s"]);
+    expect(tuiClientArgs(undefined, "ws")).toEqual(["--workspace", "ws"]);
+    expect(tuiClientArgs(undefined, undefined)).toEqual([]);
   });
 
   test("C-15: the flag travels to a daemon the launcher starts, only when the call was admitted by it", () => {

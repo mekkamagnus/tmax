@@ -10,7 +10,9 @@
  *     every guarded call;
  *   - a script whose flag stands once, in a name every call uses.
  *   The count of guarded lines is pinned by script, so a line the search no longer sees
- *   is noticed too.
+ *   is noticed too. The search itself is tried on made lines: it sees every verb the
+ *   guard names (the lists are read from the guard, not copied), and it sees no script
+ *   outside the list with a guarded line — a new script has to be classed.
  *
  *   The tests of the repository that call a door carry the three private settings
  *   themselves: they are rows of the suite and need no list here.
@@ -19,7 +21,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { NOT_PRIVATE_FLAG } from "../../src/cli/daemon-call-guard.ts";
+import { GUARDED_FLAGS, LAUNCHER_GUARDED_FLAGS, NOT_PRIVATE_FLAG } from "../../src/cli/daemon-call-guard.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 
@@ -48,18 +50,26 @@ const NAME_OF: Record<string, { readonly lines: number; readonly defined: RegExp
   // The demo runner drives the editor of the demo of the user, which it starts outside the doors.
   "demos/demo-runner.py": { lines: 3, defined: /client = os\.path\.join\(.*"tmaxclient"/, used: "{client}" },
   // bin/trt gives the flag only when the person typed it first.
-  "bin/trt": { lines: 1, defined: /FLAG=\(--not-private\)/, used: '${FLAG[@]}' },
+  "bin/trt": { lines: 1, defined: /FLAG=\(--not-private\)/, used: "${FLAG[@]}" },
 };
 
 /** An entry of a door as a script writes it. */
-const ENTRY = /bin\/tmax(?![\w-])|\$TMAX(?![\w])|tmaxclient|\$TMAXCLIENT|\{client\}/;
-/** A guarded verb as an argument (`-e`, `--eval`, …), not as a word of the script. */
-const VERB = /(?<![\w-])(?:-e|--daemon|--test|--workspaces|--workspace-kill|--capture(?:-html)?|--list-buffers|--last-error|--backtrace|--eval|--script|--keys?|--command|--insert(?:-stdin)?|--kill-buffer|--save(?:-as)?|--workspace-new)(?![\w-])/;
+const ENTRY = /bin\/tmax(?![\w-])|\$TMAX(?![\w])|tmaxclient|\$TMAXCLIENT|\{client\}|src\/main\.ts/;
+/** The entry of the client's door on a line. */
+const CLIENT_ENTRY = /tmaxclient|\$TMAXCLIENT|\{client\}/;
+const escape = (flag: string): string => flag.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+/** A guarded verb as an argument, not as a word of the script. The lists are the guard's. */
+const CLIENT_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS].map(escape).join("|")})(?![\\w-])`);
+/** What the launcher adds (`-e`, `-w`, `--workspace`, …) guards a call to the launcher only. */
+const LAUNCHER_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS, ...LAUNCHER_GUARDED_FLAGS].map(escape).join("|")})(?![\\w-])`);
+
+/** Is `line` a call of a door with a guarded verb? (The line of a comment is not a call: `#`, `//`, or the `*` of a block of documentation.) */
+const isGuardedCallLine = (line: string): boolean =>
+  !/^\s*(#|\/\/|\*)/.test(line) && ENTRY.test(line) && (CLIENT_ENTRY.test(line) ? CLIENT_VERB : LAUNCHER_VERB).test(line);
 
 const linesOf = (script: string): string[] => readFileSync(join(REPO, script), "utf8").split("\n");
 /** The lines of `script` that call a door with a guarded verb. */
-const guardedCallLines = (script: string): string[] =>
-  linesOf(script).filter((line) => !/^\s*#/.test(line)).filter((line) => ENTRY.test(line) && VERB.test(line));
+const guardedCallLines = (script: string): string[] => linesOf(script).filter(isGuardedCallLine);
 
 describe("#502: the scripts of the repository that call a door", () => {
   test("C-14: the search sees the lines it is meant to see, by script", () => {
@@ -68,6 +78,43 @@ describe("#502: the scripts of the repository that call a door", () => {
     for (const [script, lines] of Object.entries(GUARDED_LINES)) {
       expect(guardedCallLines(script).length).toBe(lines);
     }
+  });
+
+  test("C-14: the search is tried on made lines — it sees every verb the guard names, and no free call", () => {
+    for (const verb of GUARDED_FLAGS) {
+      expect(isGuardedCallLine(`"$REPO/bin/tmaxclient" ${verb} x`)).toBe(true);
+      expect(isGuardedCallLine(`run_cmd(f"{client} ${verb} x")`)).toBe(true);
+    }
+    for (const verb of LAUNCHER_GUARDED_FLAGS) {
+      expect(isGuardedCallLine(`"$TMAX" ${verb} name`)).toBe(true);
+      expect(isGuardedCallLine(`exec "$PROJECT_DIR/bin/tmax" ${verb} "$@"`)).toBe(true);
+    }
+    expect(isGuardedCallLine(['exec "$PROJECT_DIR/bin/tmax"', '"${FLAG[@]}"', '--test', '"$@"'].join(" "))).toBe(true);
+    expect(isGuardedCallLine(`bun src/main.ts --daemon`)).toBe(true);
+    expect(isGuardedCallLine(`bun src/main.ts note.txt`)).toBe(false);
+    for (const free of ["--stop", "--ping", "--status", "--help", "--tui", "--frames", "--workspaces"]) {
+      expect(isGuardedCallLine(`"$REPO/bin/tmaxclient" ${free}`)).toBe(false);
+    }
+    expect(isGuardedCallLine(`"$TMAX" --stop`)).toBe(false);
+    expect(isGuardedCallLine(`"$TMAX" --sweep --apply`)).toBe(false);
+    expect(isGuardedCallLine(`# "$REPO/bin/tmaxclient" --eval x`)).toBe(false);
+    expect(isGuardedCallLine(`// bun src/main.ts --daemon`)).toBe(false);
+    expect(isGuardedCallLine(` * Spawn \`bin/tmaxclient\` with the given args: --eval, --keys…`)).toBe(false);
+    // `--workspace` is the target of another verb on the client's door; a guarded verb on the launcher's.
+    expect(isGuardedCallLine(`"$REPO/bin/tmaxclient" --workspace ws note.txt`)).toBe(false);
+    expect(isGuardedCallLine(`"$TMAX" --workspace ws`)).toBe(true);
+    expect(isGuardedCallLine(`"$TMAX" -w ws`)).toBe(true);
+  });
+
+  test("C-14: no script outside the list calls a door with a guarded verb — a new one has to be classed", () => {
+    const files = [...new Bun.Glob("**/*.{sh,py,ts}").scanSync({ cwd: REPO, onlyFiles: true })]
+      .map((path) => path.replaceAll("\\", "/"))
+      .filter((path) => /^(bin|scripts|demos|adws|bench|tmax-use)\//.test(path))
+      .filter((path) => !path.includes("node_modules/") && !(path in WAY_OF))
+      .sort();
+    expect(files.length).toBeGreaterThan(50);
+    const unclassed = files.filter((file) => readFileSync(join(REPO, file), "utf8").split("\n").some(isGuardedCallLine));
+    expect(unclassed).toEqual([]);
   });
 
   test("C-14: a script that starts a daemon of its own types the three private settings on every guarded call, and carries no flag", () => {
@@ -98,6 +145,20 @@ describe("#502: the scripts of the repository that call a door", () => {
       expect(calls.length).toBeGreaterThan(0);
       for (const line of calls) expect(line).toContain(NOT_PRIVATE_FLAG);
     }
+  });
+
+  test("C-14: the harness of the sweep gives the client it spawns a private HOME and TMPDIR (a run without typed settings, as in CI, is admitted)", () => {
+    // The one spawn of a client in the harness, and the three places that hand it its private folder.
+    const client = linesOf("tmax-use/src/client.ts");
+    const spawnLine = client.findIndex((line) => line.includes("const proc = spawn(clientPath, fullArgs, {"));
+    expect(spawnLine).toBeGreaterThan(0);
+    expect(client.slice(spawnLine, spawnLine + 4).join("\n")).toContain("env: { ...process.env, ...privateEnvOf(opts.clientHomeFolder) }");
+    expect(client.join("\n")).toMatch(/function privateEnvOf\(folder: string \| undefined\)/);
+    expect(client.join("\n")).toMatch(/return \{ HOME: home, TMPDIR: folder \};/);
+    const instance = linesOf("tmax-use/src/instance.ts").filter((line) => /clientHomeFolder: clientHomeFolderOf\(socketPath\)/.test(line) && !/^\s*(\*|\/\/)/.test(line));
+    expect(instance.length).toBe(3);
+    // The folder is made where the client is spawned, and nowhere else (a test with a stub client makes no folder).
+    expect(readFileSync(join(REPO, "tmax-use/src/instance.ts"), "utf8")).not.toMatch(/mkdirSync\(/);
   });
 
   test("C-14: where the flag stands in a name, the name carries it and every guarded call uses the name", () => {

@@ -18,6 +18,15 @@ import { gateDaemonCall, takeNotPrivateFlag, type GuardDeps } from '../cli/daemo
 import { realGuardDeps } from '../cli/daemon-call-guard-deps.ts';
 
 /**
+ * The arguments the TUI child is started with (#502): the socket and the workspace,
+ * and nothing else — so \`--not-private\`, which is read before, reaches no TUI child.
+ */
+export const tuiClientArgs = (socketPath: string | undefined, workspaceTarget: string | undefined): string[] => [
+  ...(socketPath ? ['-s', socketPath] : []),
+  ...(workspaceTarget ? ['--workspace', workspaceTarget] : []),
+];
+
+/**
  * The tmaxclient CLI. Invoked in-process by the tmax launcher (#250) and by
  * the bin/tmaxclient shim. Takes argv explicitly (no process.argv here) so a
  * caller can embed it; exit codes/`process.exit` are preserved verbatim from
@@ -377,13 +386,7 @@ Examples:
         // below will surface its own connection error.
       }
     }
-    const tuiArgs = [];
-    if (socketPath) {
-      tuiArgs.push('-s', socketPath);
-    }
-    if (workspaceTarget) {
-      tuiArgs.push('--workspace', workspaceTarget);
-    }
+    const tuiArgs = tuiClientArgs(socketPath, workspaceTarget);
     // #250: spawn the TUI as a child (process isolation for raw-mode/SIGINT
     // cleanup is part of the TUI design). Source runs spawn the .ts entry;
     // the compiled binary re-execs itself with the internal --tui-client flag

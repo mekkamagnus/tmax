@@ -37,6 +37,9 @@ const SERVER = join(REPO, "src", "server", "server.ts");
 const WRAPPER = join(REPO, "scripts", "run-tmax-private.ts");
 const PATH = `${join(REPO, "bin")}:${process.env.PATH ?? "/usr/bin:/bin"}`;
 const UNSAVED = "UNSAVED TEXT THAT LIVES ONLY IN THE SAVED WORKSPACE";
+/** The shell of the wrong call of the night: zsh, which does not split an unquoted variable. Not on every system (the Linux runner of CI has none): the row that needs it says so and skips there. */
+const ZSH = process.env.GUARD_TEST_ZSH ?? "/bin/zsh";
+const hasZsh = existsSync(ZSH);
 
 /** A private folder for everything this file makes. Removed at the end. */
 const root = mkdtempSync(join(tmpdir(), "tmax-502-"));
@@ -107,7 +110,7 @@ const runCommand = (command: string[], cwd: string, env: Env): Ran => {
 const run = (entry: string[], argv: readonly string[], env: Env): Ran =>
   runCommand([process.execPath, ...entry, ...argv], REPO, env);
 /** One line in a shell. The shell gets `env` as ITS environment: HOME and TMPDIR are private in it. */
-const runShell = (line: string, env: Env): Ran => runCommand(["/bin/zsh", "-c", line], root, env);
+const runShell = (line: string, env: Env): Ran => runCommand([ZSH, "-c", line], root, env);
 /** The real door, with the facts of the test. */
 const throughDoor = (door: Spec["door"], argv: readonly string[], env: Env, facts: Partial<Spec> = {}): Ran =>
   run([FIXTURE], argv, fixtureEnv(env, door, facts));
@@ -309,9 +312,17 @@ describe("#502: a daemon call without private settings is refused before anythin
     expect(readFileSync(ACCOUNT_WORKSPACE, "utf8").includes(UNSAVED)).toBe(true);
     const before = treeOf(P.account);
     // The shell of the wrong call inherits a HOME and a TMPDIR: private folders that stand for the user's own.
-    const line = `E=${JSON.stringify(`TMAX_SOCKET=${GARBAGE_SOCKET}`)}; env $E ${quote(process.execPath)} ${quote(FIXTURE)} -e '(+ 1 2)'`;
-    const ran = runShell(line, fixtureEnv({ PATH, HOME: P.account, TMPDIR: P.userTemp }, "launcher", { userTempFolder: P.userTemp }));
-    expectRefusal(ran, ["TMAX_SOCKET", "HOME", "TMPDIR"], ["carries more than one setting", "is the home of your account", "is the temp folder of your user"]);
+    const inherited = { PATH, HOME: P.account, TMPDIR: P.userTemp };
+    const facts = { userTempFolder: P.userTemp };
+    // What zsh handed to tmax that night, given as an environment (a program that gives its settings to another):
+    // the row holds on every system.
+    const asGiven = run([FIXTURE], ["-e", "(+ 1 2)"], { ...fixtureEnv(inherited, "launcher", facts), TMAX_SOCKET: GARBAGE_SOCKET });
+    expectRefusal(asGiven, ["TMAX_SOCKET", "HOME", "TMPDIR"], ["carries more than one setting", "is the home of your account", "is the temp folder of your user"]);
+    if (hasZsh) {
+      const line = `E=${JSON.stringify(`TMAX_SOCKET=${GARBAGE_SOCKET}`)}; env $E ${quote(process.execPath)} ${quote(FIXTURE)} -e '(+ 1 2)'`;
+      const ran = runShell(line, fixtureEnv(inherited, "launcher", facts));
+      expectRefusal(ran, ["TMAX_SOCKET", "HOME", "TMPDIR"], ["carries more than one setting", "is the home of your account", "is the temp folder of your user"]);
+    }
     expect(existsSync(GARBAGE_SOCKET)).toBe(false);
     expect(existsSync(`${GARBAGE_SOCKET}.lock`)).toBe(false);
     expect(treeOf(P.account)).toEqual(before);
@@ -421,6 +432,26 @@ describe("#502: a daemon call without private settings is refused before anythin
     // `-s` alone, naming the default socket.
     expectRefusal(binTmaxclient(["-s", standIn.socket, "--eval", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
   }, 60_000);
+
+  test("C-19: on the launcher's door the socket judged is the launcher's own (TMAX_SOCKET, else the default): the launcher has no -s and no --socket", cleaned(standIn.socket, () => {
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    // A `-s` typed to the launcher names nothing: with no TMAX_SOCKET the call is a bare one,
+    // refused by the launcher — before its parser, before anything starts.
+    expectRefusal(throughDoor("launcher", ["-s", P.s3, "-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expectRefusal(throughDoor("launcher", ["--socket", P.s3, "-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    expect(realEntry(["--ping"], bareEnv()).code).toBe(1);
+    // On the pass-through the client's door judges the first `-s`: the one the launcher puts
+    // there. No TMAX_SOCKET: that is the default socket — refused, and nothing starts.
+    expectRefusal(binTmax(["-s", P.s3, "--capture"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+    // With a private TMAX_SOCKET the call goes to the private socket (the daemon of C-6 is on
+    // P.s2): the `-s` typed after the name of the default socket names nothing there. Admitted.
+    const admitted = binTmax(["-s", standIn.socket, "--capture"], privateEnv(P.s2));
+    expect(admitted.code).toBe(0);
+    expect(admitted.stderr).not.toContain("tmax: refused");
+    expect(readdirSync(standIn.dir)).toEqual([]);
+  }), 90_000);
 
   test("C-20: a guarded verb after `--` is judged on both doors (the parsers of the doors read a verb wherever it stands)", () => {
     expectRefusal(throughDoor("client", ["-n", "--", "--eval", "(+ 40 2)"], bareEnv()), ["TMAX_SOCKET"]);
