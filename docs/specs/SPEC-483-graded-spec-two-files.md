@@ -1,6 +1,8 @@
 # SPEC-483 — A graded spec has two files: the spec and its record (#483)
 
-Status: in grading, branch `docs-483`
+Status: landed, grade 8 at round 3 (2026-12-17, by the word of the user "Land it at 8": three rounds gave 8, 8 and 8
+on 2026-12-16, each by glm-5.4[1m]; the fix of round 3 is not graded). The head that lands is the commit of this
+line, pushed to main as a fast-forward from `9a564b7a`.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-483-graded-spec-two-files.md` beside this file. This file changes only when
