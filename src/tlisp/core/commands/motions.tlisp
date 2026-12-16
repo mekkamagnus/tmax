@@ -241,7 +241,7 @@
     (or (string= ch " ") (string= ch "\t"))))
 
 (defun vim-g-zero ()
-  "To the leftmost character of the line that is on the screen. g0."
+  "Move the cursor to the leftmost character of the line that is on the screen. g0."
   (interactive)
   (progn
     (vim-count-consume 1)
@@ -249,7 +249,7 @@
     t))
 
 (defun vim-g-caret ()
-  "To the leftmost non-blank character of the line that is on the screen. g^."
+  "Move the cursor to the leftmost non-blank character of the line that is on the screen. g^."
   (interactive)
   (progn
     (vim-count-consume 1)
@@ -261,7 +261,7 @@
     t))
 
 (defun vim-g-middle ()
-  "To the character half the text width right of the first one shown. gm."
+  "Move the cursor to the character half the text width right of the first one shown. gm."
   (interactive)
   (progn
     (vim-count-consume 1)
@@ -269,7 +269,7 @@
     t))
 
 (defun vim-g-text-middle ()
-  "To halfway the text of the line; with a count from 1 to 100, to that percentage of it. gM."
+  "Move the cursor to halfway the text of the line; with a count from 1 to 100, to that percentage of it. gM."
   (interactive)
   (progn
     (if (vim-count-active-p)
@@ -299,7 +299,7 @@
       (cursor-move line (column-at-display-column want)))))
 
 (defun vim-g-dollar ()
-  "To the rightmost character of the screen line; with a count, count - 1 lines down when the lines do not wrap and count - 1 SCREEN rows when they wrap, and no further than the last line. g$."
+  "Move the cursor to the rightmost character of the screen line; with a count, count - 1 lines down when the lines do not wrap and count - 1 SCREEN rows when they wrap, and no further than the last line. g$."
   (interactive)
   (progn
     ;; the count of `g$` is a number of lines (of screen rows when the lines wrap: Neovim goes by
