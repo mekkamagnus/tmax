@@ -37,8 +37,9 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-24 | 5 | C-7 | LOW | `gM` with a count above 100 goes to half the line in the code, as in Neovim (`nv_g_cmd`, the case `M`: `count0 > 0 && count0 <= 100`, else `i / 2`), and no row reaches that branch: the rows are `long-gM`, `count3-gM` and `count90-gM`. A code that read 150 as 150 percent passes every row. | fixed `d062ff27` (four rows: `count150-gM`, `zero-then-gM`, `cjk-g$-cut`, `wrap-g0-row-2`); closed round 6 (none is named again) |
 | F-25 | 5 | C-5 | LOW | "`ze` puts its END in the last column": no row has `ze` with the cursor on a wide character, where the end is one cell right of the start (the rows of `ze` all have a narrow one; `zs` has its row, `cjk-zs`). Neovim measures the end (`normal.c:2897`: `getvcol(..., NULL, NULL, &col)`). A `ze` that read the START of the character would answer the same on every row and pass. | fixed `d062ff27` (the rows `cjk-ze-odd-cell` and `wrap-cjk-g| F-25 | 5 | C-5 | LOW | "`ze` puts its END in the last column": no row has `ze` with the cursor on a wide character, where the end is one cell right of the start (the rows of `ze` all have a narrow one; `zs` has its row, `cjk-zs`). Neovim measures the end (`normal.c:2897`: `getvcol(..., NULL, NULL, &col)`). A `ze` that read the START of the character would answer the same on every row and pass. ); closed round 6 (none is named again) |
 | F-26 | 5 | the census | LOW | The row "Where the first visible column is measured" ("3 callers, one width") holds the text of an earlier state: it says that the primitive `window-text-width` is in `jump-ops.ts` beside `textWidth` and takes the width of the focused pane from `focusedPaneWidth`. It is in `window-ops.ts` (RFC-052) and takes its width from `layoutCells()`. Two measures of one width stand behind the same key: `viewport-left-set` reads `focusedPaneWidth`, `ze` reads the other; and no row reads `window-text-width` in a side-by-side split (the split rows of the panes file are `zL`, `h` and the two of the marks). | fixed in the spec (the row of the census written again from the code) and `d062ff27` (the fifth row of the panes file; the docstring of `hscroll-half-width`); closed round 6 (none is named again) |
-| F-27 | 6 | C-4, C-7 | MEDIUM | The keys read the width of the text from `window-text-width`, which built its gutter from the list of modes of the MODEL (`api/window-ops.ts`), and the follow after a key and `viewport-left-set` from the list IN FORCE (`getCurrentModeState`, merged with the global modes). The list of the model is written only when a workspace is restored. So in an editor started with a saved workspace, after `set nonu` the renderer draws no gutter and the follow measures the whole pane, while the keys still took four cells off — traced by hand by the grader on a line of 200 characters in 80 columns: `g$` on character 75 where Neovim puts 79, `gm` on 38 for 40. No row reached it: every row of the editor runs with a gutter of 4. Two sentences wider than the code: the census row ("the two measures are two codes that agree by reading") and the entry of `window-text-width` in the manual ("less its gutter, with the line numbers on or off"). | fixed `59d49c3b` (one calculation for the width of the text, asked with the modes in force; two rows without line numbers; the sixth row of the panes file), awaiting round 7 |
-| F-28 | 6 | C-3 | LOW | The title of a row of the client file counts CODE UNITS and calls them characters (`row.case.lines[0]!.length`): `cjk-zl` is titled "a line of 48 characters" and its line has 24 wide characters. The table file counts `[...line].length`. | fixed `59d49c3b` (one function counts the characters for the three titles), awaiting round 7 |
+| F-27 | 6 | C-4, C-7 | MEDIUM | The keys read the width of the text from `window-text-width`, which built its gutter from the list of modes of the MODEL (`api/window-ops.ts`), and the follow after a key and `viewport-left-set` from the list IN FORCE (`getCurrentModeState`, merged with the global modes). The list of the model is written only when a workspace is restored. So in an editor started with a saved workspace, after `set nonu` the renderer draws no gutter and the follow measures the whole pane, while the keys still took four cells off — traced by hand by the grader on a line of 200 characters in 80 columns: `g$` on character 75 where Neovim puts 79, `gm` on 38 for 40. No row reached it: every row of the editor runs with a gutter of 4. Two sentences wider than the code: the census row ("the two measures are two codes that agree by reading") and the entry of `window-text-width` in the manual ("less its gutter, with the line numbers on or off"). | fixed `59d49c3b` (one calculation for the width of the text, asked with the modes in force; two rows without line numbers; the sixth row of the panes file); closed round 7 (none is named again) |
+| F-28 | 6 | C-3 | LOW | The title of a row of the client file counts CODE UNITS and calls them characters (`row.case.lines[0]!.length`): `cjk-zl` is titled "a line of 48 characters" and its line has 24 wide characters. The table file counts `[...line].length`. | fixed `59d49c3b` (one function counts the characters for the three titles); closed round 7 (none is named again) |
+| F-29 | 7 | C-4 | LOW | `getCursorScreenOffset` (`buffer-lines.ts`) asks the calculation with the width of the WHOLE terminal (`contentWidth`), where the renderer draws the focused pane of a split with the width of ITS text. After every key the column the editor holds is stable for both; in a frame drawn before any key after a change that is not a key (a resize, a command of the daemon) they part. Read by the grader and not run; measured by the tab: the cursor on character 60, the pane drawn from column 42 and the block on its cell 18, the cursor of the terminal computed as 60 (`GRADE/497/cursor-pane.log`, `r7-seventh-row-red.log`). No row read it: the third row of the panes file reads only after keys. | fixed `747582cc` (the calculation is asked with `focusedPaneWidth`; the seventh row of the panes file), AFTER the grade of round 7: not graded again |
 
 ## Measured before round 1
 
@@ -587,6 +588,42 @@ round needs to judge the spec.
   level off. The doc comment of a function that moved stayed behind in its old file. And a waiter for the evidence was
   pointed at a file that script does not write (the launcher log holds the summary).
 - **Tokens (bytes / 4):** prompt 4285 (with the section of round 5: 1636), verdict 821, coach 1986.
+
+## Round 7 — 2026-12-16 → 2026-12-17
+
+- **Head:** `8329c14c` (the fix `59d49c3b`, the spec and the record). **Grader:** glm-5.4[1m], headless and
+  read-only (23:45:32 to 00:05:49). The evidence: `GRADE/497/rows-r7.log` (119 files of 119 pass),
+  `main-red-r7.log` (2 + 1 rows red on main too), `typecheck-r7.log` (the four projects, 0 errors).
+- **Verdict:** C-1 to C-11 MET; C-12 and C-13 DEFERRED. `GRADE: 10/10`. One finding (LOW),
+  `GRADE/497/round-7/grade.md`. The four findings of round 6 are closed by this verdict: none is named again.
+  What it read against the source of Neovim 0.11.2 and found holding: `followLeft` is `curs_columns` line for
+  line; `scrolledTo` is `set_leftcol`; the `z` keys are `nv_zet`; the five `g` keys are `nv_g_home_m_cmd`, the
+  case `M` and `nv_g_dollar_cmd`; `g$` with a count under wrap is `nv_screengo`, forward; `get_sidescrolloff_value`
+  has no cap in 0.11.2; the table has 140 rows, the sum of the census; the twelve names are in `tlisp.info` once
+  each; the 119 files and the typechecks on the head; the tests of other issues that the piece changed (13 files)
+  were translated, not weakened.
+- **The bar is reached.** The scores of the seven rounds: 5, 7, 8, 6, 8, 8, 10. No coach: the coach is for a round
+  below 9.
+- **The finding, measured first and fixed after the grade:** F-29 was read by the grader, not run. Measured in the
+  setup of the panes file (`GRADE/497/cursor-pane.log`): the cursor on character 60 and no key after it — the pane
+  is drawn from column 42, the block sits on its cell 18, and `getCursorScreenOffset` answers a column computed as
+  if the pane were drawn from column 0. After a key the two agree on the cell. The fix: the calculation is asked
+  with the width of the focused pane (`focusedPaneWidth`), as the rows of that pane are. The row is the one the
+  grader proposed — the seventh row of the panes file: the cell of the block in the pane beside the cell the cursor
+  of the terminal is computed for. Seen red on the graded head (`GRADE/497/r7-seventh-row-red.log`: 18 for 60),
+  green with the fix (`r7-seventh-row-green.log`). m59 is that mutation. The fix is under `src/` and came AFTER
+  the grade: it was not graded again (the rule of the user: a part lands at the first 9, and the full suite and the
+  sweep run once, on the final code). The lead is told so.
+- **What is NOT of this piece, measured on the way and named to the lead:** the same function answers a column
+  counted from the start of the terminal and a row from its top. In a split the cursor of the terminal lands in
+  another pane even after a key: measured, column 22 where the block is painted at terminal column 66. It was so
+  before the piece (both read the column the editor held). Written under "Out of this piece" of the spec.
+- **Found on the way:** `GRADE/497/mutations.ts` did not parse — two `const` lines had been written inside its
+  array in round 4, and the list is loaded only by the run of the first 9. It parses now, with 59 mutations.
+- **Slips of the tab, told:** the memory index of the project was near its read limit (a hook said so at 23:45):
+  22 of its lines were moved verbatim into `archive-index-2026-12-17.md` behind one pointer — 14 of states that
+  are over, and 8 lesson lines of work landed on or before 2026-12-14.
+- **Tokens (bytes / 4):** prompt 4198 (with the section of round 6: 1549), verdict 767, no coach.
 
 ## Evidence (written once, at the end)
 
