@@ -11,7 +11,12 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | (no round yet) | — |
+| F-1 | 1 | Goal, C-11 | MEDIUM | `tmax -w NAME` and `-w new:NAME` start a daemon on the default socket with the `HOME` of the caller (`ensureDaemon`, `launcher.ts:414-428`), and `new:` changes the editor by the launcher's own client; `-w` is in the free list; no live row sends it | fixed `bcde7a04`, to be confirmed round 2 |
+| F-2 | 1 | C-6, C-11 | LOW | the live row titled "the socket given by -s" sends `--socket` (`daemon-call-guard-live.test.ts:392-397`); no row runs `bin/tmax` or `bin/tmaxclient` themselves, which the spec says | fixed `bcde7a04`, to be confirmed round 2 |
+| F-3 | 1 | C-6, C-11 | LOW | the guard takes the first of `-s`/`--socket` (`daemon-call-guard.ts:104-112`); the client lets `--socket` win over `-s` (`cli.ts:187-203`): a call is admitted for one socket and reaches another | fixed `bcde7a04`, to be confirmed round 2 |
+| F-4 | 1 | C-11 | LOW | `--` stops the guard (`daemon-call-guard.ts:87`); the client's parser has no end-of-options: `tmaxclient -n -- --eval '(+ 1 2)'` is not judged | fixed `bcde7a04`, to be confirmed round 2 |
+| F-5 | 1 | C-13 | LOW | a `getconf DARWIN_USER_TEMP_DIR` that fails is silent (`daemon-call-guard-deps.ts:68-72`, `daemon-call-guard.ts:169`): the temp folder of the user is not compared and `notKnown` stays empty | fixed `bcde7a04`, to be confirmed round 2 |
+| F-6 | 1 | C-14 | LOW | three `scripts/fikra-*-live*.sh` and `demos/demo-runner.py` start a daemon on a private socket with the `HOME` and `TMPDIR` of the shell, admitted by the flag: such a daemon reads the init file and the saved workspace of the account and writes the workspace back | fixed `bcde7a04`, to be confirmed round 2 |
 
 ## Before the rounds
 
@@ -50,6 +55,60 @@ One line by finding. A finding that is fixed stays here with the round that clos
   are not in the frozen lists), one row of `test/unit/capture-meta-411.test.ts` (P2-6: the
   source root is `/tmp`, not null) and `test/integration/stop-embedded.test.ts` (0 pass, 1 fail:
   the socket of the embedded session never appears). None is in a line this piece changes.
+
+## Round 1 — 2026-12-16
+
+- **Head:** `4727c2ed`. **Grader:** glm-5.4[1m] (codex at its limit: its probe answered exit 1).
+- **Verdict:** C-1 to C-15 MET; C-16 and C-17 DEFERRED. `GRADE: 7/10`. Six findings (one MEDIUM,
+  five LOW), `GRADE/502/round-1/grade.md`.
+- **Coach:** glm-5.4[1m], read against the code before any fix (its whole answer is
+  `GRADE/502/round-1/COACH.md`; the lines of the table above are its lines; each finding held):
+  - F-1, the goal and C-11, MEDIUM, `launcher.ts:414-426`: a route of the launcher that starts a
+    daemon for a word the guard lists as free; the two lists of the guard; `-w` joins
+    `LAUNCHER_GUARDED_FLAGS`; a person types `tmax --not-private -w NAME`. Member: `-w NAME`
+    without `new:`; none other (the five other callers of `ensureDaemon` are behind a guarded word).
+  - F-2, C-6 and C-11, LOW, `daemon-call-guard-live.test.ts:399-404`: a row whose witness is not
+    what its title and the spec name; the two helpers of the live file; send `-s`, and one
+    admitted and one refused row through `bin/tmaxclient`. Member: the client's door never ran
+    with what the system really says (every row stood facts in through the fixture); a title named
+    a row "C-5d" that the spec did not have.
+  - F-3, C-6 and C-11, LOW, `daemon-call-guard.ts:100-102`: the guard judges a value other than
+    the one the door uses; `readSettings`; the rule of the client (`--socket` replaces `-s`) and a
+    table row with both spellings in both orders. Member: the other order; "admitted by the
+    launcher, refused by the client" is not a hole (the call went to the default socket before
+    #502 too).
+  - F-4, C-11, LOW, `daemon-call-guard.ts:82`: the guard reads the command line otherwise than
+    the parser it guards; `isGuardedCall`; the stop at `--` goes. Members: `--list-buffers`,
+    `--last-error`, `--backtrace` after `--` on the pass-through of the launcher, and every verb
+    of the client, `--insert-stdin`, `--save`, `--kill-buffer` among them.
+  - F-5, C-13, LOW, `daemon-call-guard-deps.ts:62-76`: a source that does not answer is taken for
+    "there is nothing to compare"; `guardFactsOf`; `userTempFolderOf` answers `{ folder, why }`
+    and `judgeSettings` refuses TMPDIR when the why is not empty. Member: none.
+  - F-6, C-14, LOW, the three fikra scripts and `demo-runner.py`: a caller that starts a daemon
+    with the `HOME` of the shell behind the flag; the rule the scripts test pins; the three
+    settings typed on each line that starts a daemon, and no flag there. Members:
+    `verify-socket-lifecycle.sh` (a person's script, by design) and `tmax-use/src/instance.ts:68`
+    (the daemon of the sweep, outside the doors).
+  - MORE: `core/workspace.ts:43` and `editor/log-persist.ts:27` take `TMAX_WORKSPACE_DIR` and
+    `TMAX_LOG_PATH` before they look at `HOME`: a call with a private `HOME` and one of them
+    inherited from the account was admitted. `readSettings` reads both; `judgeSettings` refuses
+    each inside the home of the account.
+- **Classes:** (1) a word a door uses to start a daemon or to send a request, listed free (F-1);
+  (2) a row whose witness is not the thing named (F-2); (3) the guard reads a value otherwise
+  than the door or the daemon uses it: the socket (F-3), `--` (F-4), and the two settings the
+  daemon reads before `HOME` (MORE); (4) a source that does not answer is taken for an answer
+  (F-5); (5) a caller that gives a daemon the `HOME` of the shell behind the flag (F-6).
+- **Fix:** `bcde7a04` (the code and the rows), the spec in `87592de3`. By class: (1) `-w` and
+  `--workspace` guarded on the launcher's door; (2) the live file sends `-s` and `--socket`, and
+  goes through `bin/tmax` and `bin/tmaxclient` with what the system says; (3) the socket read as
+  the client reads it, `--` no verb, `TMAX_WORKSPACE_DIR` and `TMAX_LOG_PATH` judged (C-19, C-20,
+  C-21); (4) C-22; (5) the three fikra scripts type the three settings. Two departures from the
+  coach: `bin/tmax` has a row of its own although it is one `exec` line (the spec names it), and
+  `demo-runner.py` keeps the flag: it starts no daemon through a door and drives the editor of the
+  demo of the user on purpose (Q-11 asks). Three faults of the tab's own new code were found by
+  its rows before the commit: `--` itself judged a verb; the word after a flag taken as its value
+  when it was another flag; a refusal that did not name the value it refused.
+- **Tokens (bytes / 4):** prompt 1865, spec 3419, verdict 1430, coach 1852.
 
 ## Evidence (written once, at the end)
 
