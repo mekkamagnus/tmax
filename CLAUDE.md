@@ -266,6 +266,7 @@ Detailed coding rules live in `rules/` — each file declares its scope on the f
 | `rules/editor.md` | `src/editor/**/*` — modal system, key bindings, editor API |
 | `rules/testing.md` | `test/**/*` — TDD workflow, bun test commands, test patterns |
 | `rules/daemon-client.md` | `bin/**/*`, `src/server/**/*` — JSON-RPC protocol, sync direction, socket behavior |
+| `rules/specs.md` | `docs/specs/**/*` — a graded spec and its record file: what goes where, the rounds, the names |
 
 ## adw Pipeline (Agent-Driven Workflow)
 
