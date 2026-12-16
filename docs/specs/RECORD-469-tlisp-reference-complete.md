@@ -592,181 +592,6 @@ The criteria marked `(record)` in the spec (M-32, M-33, M-34) are judged from th
 - **On the rebased head `d2aa3c0f`** (`docs-469-p3` on `main` `b505175b`, 15 commits; the manual, its `.info` and `test/unit/tlisp-reference-469.test.ts` are the same bytes as on `2708a7cb`, so the mutations were not run again): the files that read a manual, 14 of 14 (`GRADE/469/tests-62.log`); the four typechecks, 0 errors (`GRADE/469/typecheck-*-62.log`); `tlisp.info` byte for byte the build of its source (`GRADE/469/info-build-62.log`); the full unit suite, once behind the gate, 8310 pass, 1 todo, 17 fail, 8328 tests across 444 files (`GRADE/469/full-unit-62.log`): the sixteen of `33250e7e` by name, and one more, a row of #399 that drives a real terminal (K6), whose file passes alone 40 of 40 (`GRADE/469/piece-3/alone-399.log`): it failed under the load of the suite; the row of #374 that takes the date in UTC passes at this hour; the sweep, once behind the gate, 62 passed, 2 failed, the two known (`GRADE/469/sweep-62.log`). These lines were not read again by a reader: the one read was on `2708a7cb`.
 - **Landing:** `docs-469-p3` pushed to `main` without force, from the head that holds this line; grade 9 at round 4. The comment on the issue is written from this record: its text is `GRADE/469/piece-3/closing-comment-piece-3.md` (not committed), its link is in the pane of the tab.
 
-## Piece 5 — the build, before round 1
-
-Piece 4 was built on `docs-469-p4` and stopped at 8 of 10 after five rounds; its section and its rounds are on that branch. Piece 5 was
-begun on 2026-12-15 at about 18:00 on `docs-469-p5`, made from `main` `9a2ec15e`.
-
-- **The commits, in order:** `a42de2c9` the Makefile `--no-split` (the patch `1d361884` of piece 4 brought over unchanged: the reference
-  on `main` builds past the split size, and the committed `tlisp.info` of `main` was built into a file named `built.info` by `932552fa`,
-  #490); `6c9363d0` the red rows (on the manual of `main`, 7 of the 8 new rows fail: `GRADE/469/piece-5/red-3.log`); `69e44714` the old
-  entries `=`, `<` and `>` and the item Booleans of Data Types; `befca4fb` the text of the 48 entries with its `.info`, the rows and the two
-  setups; `aee428eb` the section of the spec; then this section of the record.
-- **The recount on `main` `9a2ec15e`:** the editor API has 469 names and 98 have no entry; piece 5 takes 48 and the 50 that stay are
-  exactly the names of piece 4 (`GRADE/469/population-5.log`; the digest of the sorted names `1e266bf2…ffb9e`). The census:
-  `GRADE/469/census.md`, 94 calls of the 48 names in the core and 208 in the tests.
-- **The text was written by four forks**, one by group of families, under `GRADE/469/piece-5/RULES.md`, each beside its probes; the last
-  probe of each family reads its block and runs every line in a fresh editor. The tab read every block: one sentence of a block was false
-  (it said that `buffer-face-clear` empties the buffer) and four named a reader in words the row does not read; both were corrected
-  before the splice. One probe of a fork opened `https://EXAMPLE.COM` in the browser of the machine, through `ts-open-external`: a
-  guard that read the scheme in lower-case letters only. The committed examples of that name are three refusals, which start nothing.
-- **Two changes in the two generic rows**, written as the first option of points 17 and 18 under Open: a private HOME for `cache-save`
-  and `cache-load` (the lines piece 4 wrote), and the row of the line for a name whose value is not fixed and whose line has words
-  (`shell`). The tab posted `MANUALS: WAITING FOR THE LEAD` at 02:10 on 2026-12-16; the lead answered at 01:55 by its clock: go on,
-  push the two commits, round 1 by the lighter loop. The user has not been asked: the two points stay under Open.
-- **The word of the lead (2026-12-16 01:55), quoted:** "Go on: round 1 of piece 5 now, by the lighter loop (bar 9, at most three rounds,
-  no coach after round 1, the verifier and any coach on glm-5.4[1m]); push the two local commits under the branch name first, as the
-  handoff says."
-- **Notes for the chain of the end:** the reference file needs 327 seconds whole and times out under the cap of `GRADE/469/per-file.ts`
-  (the cap is to be raised); one pass of the rows leaves idle shells (`zsh` ignores the `SIGTERM` of `shell-kill`: point 16 of Open)
-  until the test process ends; no `zsh` was left after the runs of the tab.
-
-## Findings — piece 5
-
-One line by finding. A finding that is fixed stays here with the round that closed it.
-
-| ID | Round | Criterion | Severity | Finding | Status |
-|---|---|---|---|---|---|
-| 5-1 | 1 | M-54 | MEDIUM | `shell`: an example wrote the error of Bun with the program of `$SHELL` as text; the row compares that text, so it fails on a machine whose `$SHELL` is not `/bin/zsh` | fixed `ba30d2d3` |
-| 5-2 | 1 | M-54 | MEDIUM | `editor-eval-tlisp`: `(buffer-text)` gave `"xone\n"`, which holds only in the buffer of the row (`one`), and the entry named no lines | fixed `ba30d2d3` |
-| 5-3 | 1 | M-54 | LOW | `module-reload`: `42` in the third block holds only because the block before ran in the same editor; said in a parenthesis alone | fixed `ba30d2d3` |
-| 5-4 | 1 | M-56 | LOW | `search-incremental-active-p`: 'Arguments are not read' contradicted its own error `requires 0 arguments` | fixed `ba30d2d3` |
-| 5-5 | 1 | M-53 | LOW | `project-detect-root`: a second argument is not read, and the entry did not say so | fixed `ba30d2d3` |
-| 5-6 | 1 | M-52 | LOW | `rg-event->hit`: `degraded-text` is given also for an offset past the end of the line, which the prose did not name (`grep-ops.ts:57-59`) | fixed `ba30d2d3` |
-| 5-7 | 1 | M-54 | LOW | `cache-save`: its first example, typed in a fresh editor, empties the cache file of the reader; the examples carried no comment | fixed `ba30d2d3` |
-| 5-8 | 1 | M-56 | LOW | `face-set-style`: 'a configuration that changes one leaves it changed' did not say plainly what a typed example changes | fixed `ba30d2d3` |
-| 5-9 | 1 | M-53 | LOW | `buffer-set-face`: the error `the current buffer cannot hold a face` (`face-ops.ts:65`) was not named; it stood nowhere in the manual | fixed `ba30d2d3` |
-| 5-10 | 2 | M-52 | LOW | `buffer-sexp-before-point`: it said "the balanced form that closes at or before the cursor"; the code gives the form whose `(` is the last at or before the cursor, read forward whole, closed or not; and it did not say that no argument is read | fixed `b908da5d` |
-| 5-11 | 2 | M-53 | LOW | `comint-send`: an input is kept in the history even when nothing is written, for a program that has ended | fixed `b908da5d` |
-| 5-12 | 2 | M-53 | LOW | `buffer-set-languages`: the message of a range whose elements are not a number, a number and a string was not named | fixed `b908da5d` |
-| 5-13 | 2 | M-52 | LOW | `rg-event->hit`: a first match without `start`, or with one that is not a number, gives column 1 and `degraded-text`; not named | fixed `b908da5d` |
-| 5-14 | 2 | M-56 | LOW | `tlisp-form-complete-p`: "nil when no form is finished" was contradicted by its own `"(+ 1 2) (+ "` => nil | fixed `b908da5d` |
-| 5-15 | 2 | M-56 | LOW | `editor-eval-tlisp`: `file`, `line` and `column` are always in the diagnostic (`nil` without a file); the sentence read as if they were absent | fixed `b908da5d` |
-| 5-16 | 2 | M-56 | LOW | `buffer-set-face`: the order of the checks skipped that the fifth is a string, and the buffer | fixed `b908da5d` |
-| 5-17 | 2 | M-56 | LOW | `buffer-face-clear`: a double negative, written in the fix of round 1 | fixed `b908da5d` |
-| 5-18 | 2 | M-54 | LOW | the four names of the case: the last block marks the buffer read-only and nothing said that the buffer of the reader stays so | fixed `b908da5d` |
-| 5-19 | 2 | M-54 | LOW | `comint-history-prev` and `comint-history-next`: "it does not change the editor" stood beside a block that shows `*cat*` | fixed `b908da5d` |
-| 5-20 | 3 | M-52 | MEDIUM | `comint-history-prev`: its first sentence said "the input before the last one"; the first call gives the last input, as its own example does | fixed `4191240b`, NOT graded |
-| 5-21 | 3 | M-56 | LOW | five passages stood twice or three times in the manual (the script of the fix of round 2 was run again): the sentence of `module-reload` on the folder `p5` and the last sentence of the introduction of Evaluating T-Lisp three times; the clause of `rg-event->hit` on a first match without `start`, the sentence of `project-search` on the folder, and the example `(buffer-set-languages (list (list 0 0 1)))` twice | fixed `4191240b`, NOT graded |
-| 5-22 | 3 | M-56 | LOW | `comint-send`: "kept whether or not it was written" is wider than the code: for a buffer that never was a comint buffer nothing is kept | fixed `4191240b`, NOT graded |
-| 5-23 | 3 | M-53 | LOW | `buffer-sexp-before-point`: the error `no-current-buffer` was not named | fixed `4191240b`, NOT graded |
-| 5-24 | 3 | M-53 | LOW | `module-reload` and `project-detect-root`: `nil` is accepted for `path` and for `start`; neither entry said so | fixed `4191240b`, NOT graded |
-| 5-25 | 3 | M-53 | LOW | `project-search` and `project-files-walk`: the commands of the core pass them an ignores list that they refuse; the entries were silent, where `comint-run` names #500 | fixed `4191240b`, NOT graded |
-| 5-26 | 3 | M-52 | LOW | `scan-visible-column`: the `](target)` of a link of markdown has no cell either; the entry named the hidden cells of `[[target|alias]]` alone | fixed `4191240b`, NOT graded |
-| 5-27 | 3 | M-54 | LOW | `scan-visible-column`: its second block sets the major mode to `markdown` and did not set it back | fixed `4191240b`, NOT graded |
-| 5-28 | 3 | M-54 | LOW | `comint-run`, `comint-buffer-p`, `comint-list`, `comint-process-status`, `comint-signal`: their examples leave the buffers `*sh*` and `*cat*`; the introduction did not say so | fixed `4191240b`, NOT graded |
-| 5-29 | 3 | M-51 | LOW | `shell`: its one example with `cwd` passed `"."`, the working folder itself, which shows nothing of what the word does | fixed `4191240b`, NOT graded |
-
-Under "out of this piece", not counted: the comment of the test called the private HOME a decision of the user for this piece (it is the first option of point 18); corrected in `ba30d2d3`.
-
-## Piece 5 — the rounds
-
-### Round 1 — 2026-12-16 (02:18 to 02:24)
-
-- **Head:** `fe8fcfcc`. **Grader:** glm-5.4[1m] (codex answered its probe with its limit). The lighter loop holds. The prompt and its checker were made by `GRADE/469/round-p5-1/make-prompt.ts` (64 slices; `check-slices.log`: all in bounds).
-- **Verdict:** M-49 MET; M-50 MET; M-51 MET; M-52 MET; M-53 MET; M-54 MET; M-55 MET; M-56 MET on the sentences the grader read; M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. The whole answer: `GRADE/469/round-p5-1/grade.md`. The grader read the code of 1c only in part (the faces, comint, the case, grep and the projects by search), which it says.
-- **Coach:** none (round 1 of the lighter loop).
-- **Tokens (bytes / 4):** the prompt 5520 (22,080 bytes); the spec 19,912; the verdict 2,103; the coach none.
-- **Classes:** (A) an example whose text depends on the machine: 5-1. (B) an example whose setup the entry does not state: 5-2, 5-3, 5-7. (C) a sentence false or not whole: 5-4, 5-6, 5-8. (D) an argument not read and not said, an error not named: 5-5, 5-9.
-- **Fix:** measured first in a fresh editor (`GRADE/469/piece-5/probe-round-p5-1.log`; the error of 5-9 in `probe-faces-3.log`, the fact of 5-6 in `src/editor/api/grep-ops.ts:57-62`), then by class, in `ba30d2d3` (`GRADE/469/piece-5/fix-round-p5-1.ts`).
-  - A: the line of `shell` that held the text of Bun is taken out of the examples; the prose spells the text as measured, says that it names the program of `$SHELL`, and that it is not the same on another machine.
-  - B: `editor-eval-tlisp` names its lines (the marker, `one`) and the row makes them; the third block of `module-reload` says in a comment that it runs after the second in the same editor; the examples of `cache-save` say that the call replaces the file of the cache of the reader.
-  - C: `search-incremental-active-p` takes no argument (one is the error `requires 0 arguments`); the offset of a match of `rg-event->hit` is refused when it is not a whole number of bytes, is negative, is past the end of the line, or falls inside a character; `face-set-style` says what an example typed in a running editor changes, and until when.
-  - D: `project-detect-root` says that an argument after `start` is not read; the three names that write a face name the error of a buffer that cannot hold one, and the two that read say they give `()` there.
-- **The splice after the commit:** the manual was spliced again from the blocks, into the manual of `69e44714`, the commit before the text (`splice.ts --base`). A first attempt spliced into the manual of the head, which holds the piece: 672 entries. Nothing of it was committed; the script refuses that now.
-- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round1-1.log`), before the commit of the same text.
-
-### The decisions of the user between round 1 and round 2 — 2026-12-16 (02:41 and 02:48)
-
-This corrects the section "Piece 5 — the build, before round 1" above, which says that the user has not been asked on the five points: three of
-them are decided now, by the word of the lead (`MANUALS-ORDER.md`, words 18 and 19).
-
-- **Point 18, the private HOME:** "Whole file private (Recommended)" (about 02:41). The reference test file runs under a private HOME for the
-  WHOLE file; the list of the two names of the cache and the fence on the forms of the examples were taken out.
-- **What that made necessary:** with one HOME for the file, the example of `cache-save` leaves a file of the cache there, and the "fresh" editor
-  of `cache-load` finds it: the rows failed on `cache-load` (`GRADE/469/piece-5/green-whole-home-1.log`). An editor the rows make has a HOME
-  of ITS OWN now, an empty folder under the private HOME of the file (`editorUnderAFreshHome`: the one door through which the rows make an
-  editor). No list of names; every editor covered; each editor fresh. The rows pass again (`green-whole-home-2.log`: 8 of 8).
-- **Point 15, the Testing chapter:** "Leave for later (Recommended)" (about 02:48). The six entries stay, pinned by the test; the chapter is
-  rewritten in its own piece of work, issue #501. The introduction of the chapter says now which of its entries nothing defines.
-- **Point 16, the shell that is not ended:** "Keep and say so (Recommended)" (about 02:48). The examples stay; the entries say so; the defect is
-  issue #498, named in the entries of `shell` and `shell-kill`.
-- **Points 17 and 19 were not put to the user:** they stand as their first option and are not a decision.
-- **The issues the lead filed by the word of the user:** #498 (`shell-kill` ends the terminal and not its program), #499 (`read-string` asks
-  nothing; named in its entry), #500 (`run-node` and `run-python` call `comint-run` with three arguments; named in the entry of
-  `comint-run`), #501 (the chapter Testing Framework).
-
-### Round 2 — 2026-12-16 (04:02 to 04:08)
-
-- **Head:** `1f18022d` (the decisions of the user in: the whole file under a private HOME, each editor with a HOME of its own; #498, #499, #500 and #501 named in the entries). **Grader:** glm-5.4[1m] (codex at its limit).
-- **Verdict:** M-49 MET; M-50 MET; M-51 MET; M-52 NOT MET (findings 1 and 2); M-53 NOT MET (findings 2, 3 and 4); M-54 MET; M-55 MET; M-56 MET on the sentences read; M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. No HIGH or MEDIUM stands; the nine of round 1 are CLOSED by the grader's reading; ten LOW findings remain. The whole answer: `GRADE/469/round-p5-2/grade.md`.
-- **An evidence gap the grader named, and a false sentence of the tab:** the byte-for-byte build of the `.info` was shown on `befca4fb` only, and the prompt said it was shown for `1f18022d`. Closed by a build on the head (`GRADE/469/piece-5/info-build-text-2.log`: each committed `.info` is the build of its source, one file by build); the prompt of round 3 cites that log. A number in a prompt is read from the log, never written from the round before.
-- **Coach:** glm-5.4[1m], one line by finding (`GRADE/469/round-p5-2/COACH.md`), its prompt checked slice by slice (`check-coach.ts`). Its other members of the classes: `module-reload` has the same diagnostic as `editor-eval-tlisp`; the examples that change the editor of the reader and leave the change are ten entries (`buffer-faces`, `buffer-set-face`, `buffer-face-clear`, `buffer-languages`, `editor-eval-tlisp`, `buffer-top-level-form-at-point`, `markdown-vault-notes`, `module-reload`, `project-search`, and the four of the case).
-- **Tokens (bytes / 4):** the prompt 5845; the spec 20245; the verdict 3148; the coach 2644.
-- **Classes:** (A) a sentence narrower than the code: 5-10, 5-11, 5-13, 5-15, 5-16. (B) a sentence narrower than its own example: 5-10, 5-14. (C) a message not named: 5-12. (D) an example that changes the editor of the reader and does not say what stays: 5-18, 5-19. (E) a sentence badly written: 5-17.
-- **Fix:** measured first in a fresh editor (`probe-round-p5-2c.log`, `probe-round-p5-2d.log`), then by class, in `b908da5d` (`GRADE/469/piece-5/fix-round-p5-2.ts` for six blocks, `fix-round-p5-2-comint.ts` for comint, `fix-round-p5-2h.ts` for the reader of the inputs kept).
-  - A: the diagnostic of `editor-eval-tlisp` and of `module-reload` has five keys always (`file`, `line` and `column` `nil` without a file); the order of the checks of `buffer-set-face` is whole; `rg-event->hit` names a first match without `start` or with one that is not a number, and the line 1 when `line_number` is absent; `comint-send` says that what is given is kept, written or not, also after the program has ended, and a block shows it.
-  - B: `tlisp-form-complete-p` gives `nil` when the text ends in a form not closed, whatever whole forms stand before; `buffer-sexp-before-point` gives the form whose parenthesis is the last at or before the cursor, read forward whole, closed or not, and reads no argument.
-  - C: `buffer-set-languages` has the example of a range whose elements are not a number, a number and a string.
-  - D: the last line of the block of each name of the case is `(buffer-set-read-only nil)`; the introductions of Faces and of Evaluating T-Lisp and the entries of `module-reload`, `project-search` and `markdown-vault-notes` say what their examples leave.
-  - E: the parenthesis of `buffer-face-clear` is as the four others; the blocks of comint that show a comint buffer end with `(buffer-switch "a.txt")`, and the introduction says what that line does.
-- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round2-2.log`).
-- **Under "out of this piece", not counted:** `project-detect-root` never looks at the root folder itself (`project-ops.ts:51`); the walk of a project skips a link that is neither a folder nor a file.
-
-### Round 3 — 2026-12-16 (04:45 to 04:50)
-
-- **Head:** `f3bd30d9` (the fix of round 2 in `b908da5d`; the evidence made on `b908da5d`). **Grader:** glm-5.4[1m] (codex at its limit).
-- **Verdict:** M-49 MET; M-50 MET; M-51 MET (finding 10 LOW); M-52 NOT MET (finding 1); M-53 NOT MET (findings 4, 5, 6; all LOW); M-54 MET (findings 8, 9 LOW); M-55 MET; M-56 MET (findings 3 and 7 LOW); M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. No HIGH; one MEDIUM; nine LOW. The nineteen findings of rounds 1 and 2 are CLOSED by the grader's reading. The whole answer: `GRADE/469/round-p5-3/grade.md`.
-- **Coach:** none (the lighter loop has a coach after round 2 alone).
-- **Tokens (bytes / 4):** the prompt 5907; the spec 20319; the verdict 3585.
-- **Classes:** (A) a sentence false or wider than the code: 5-20, 5-22, 5-26. (B) a passage written more than once by the script of a fix: 5-21. (C) an error not named, an argument accepted and not said, a refusal the core runs into and the entry is silent on: 5-23, 5-24, 5-25. (D) an example that changes the editor of the reader and does not say what stays: 5-27, 5-28. (E) an example that shows nothing of its word: 5-29.
-- **Fix (NOT graded: the piece is at its cap):** measured first in a fresh editor (`GRADE/469/piece-5/probe-round-p5-3.log`; the repeats by `duplicates.ts`), then by class, in `4191240b` (`fix-round-p5-3.ts`).
-  - A: `comint-history-prev` gives the last input at its first call, and with each call the one before it; `comint-send` keeps nothing for a buffer that never was a comint buffer; `scan-visible-column` says that in a link of markdown the part `](target)` has no cell, with an example line (columns 2 to 8 of `](b.md)` are given as 9).
-  - B: the five passages stand once; `duplicates.ts` finds none left but the second calls of the fork's own examples.
-  - C: `buffer-sexp-before-point` names `no-current-buffer`; `module-reload` and `project-detect-root` say that `nil` stands for no path and for no start; the introduction of Grep and Projects says that two commands of the core pass an ignores list the two names refuse.
-  - D: the second block of `scan-visible-column` puts the mode back in `fundamental` on its last line; the introduction of Comint Buffers says that its examples leave `*sh*` and `*cat*`.
-  - E: the example of `shell` names the folder `/`, and the entry says that the examples do not show the folder.
-- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round3-1.log`).
-
-### THE CAP — 2026-12-16 (about 04:50): three rounds gave 8, 8 and 8
-
-The lighter loop of a documentation piece is at most three rounds. Piece 5 gave 8 of 10 at rounds 1, 2 and 3, by glm-5.4[1m]. No HIGH finding stands since round 1; the MEDIUM of round 3 (5-20) is fixed on the head, not graded. By the order the decision is the user's: the tab asks in its pane and stops (`MANUALS: 469 piece 5 AT THE CAP 8`). What stands on the head `4191240b`: the fix of the ten findings of round 3, the evidence on that head under `GRADE/469/piece-5/` (`green-p5-5.log`, `typecheck-*-p5-5.log`, `tests-p5-5.log`, `info-build-text-4.log`). The piece is NOT landed.
-
-### THE WORD OF THE USER at the cap — 2026-12-16 (12:55): "Land it at 8"
-
-The tab asked in its pane (the dialog `/ask-user-question`), at the cap, with three choices (one round more, stop here, land it at 8); the label the user chose, quoted: **"Land it at 8"**. So piece 5 is landed at 8, by the word of the user, with a note that says that three rounds gave 8 and what the last round named. The chain of the end follows as for every landing (the word of the user recorded in `MANUALS-ORDER.md`, word 20): the mutation run once, the full unit suite once and the sweep once behind the gate, the three criteria marked `(record)` read once, the push to `main` without force, one comment on the issue.
-
-## Evidence — piece 5 (written once, at the end)
-
-The landing is at 8 by the word of the user ("Land it at 8"); the chain of the end ran as for every landing. The head of the evidence is `7cfa1e91`
-(the branch rebased on `main` `82a6f857`: no file of the branch was touched by main; the blobs of the manual, of its `.info`, of the Makefile and of
-the test are the same before and after the rebase: `GRADE/469/piece-5/blobs-before-rebase.txt`, `blobs-after-rebase.txt`). The head that lands adds
-this section alone. Each run through `GRADE/common/private-run.sh`.
-
-- **M-57, the build of the `.info`:** `GRADE/469/piece-5/info-build-text-4.log`, on `7cfa1e91`: each committed `.info` is byte for byte the build of its
-  committed source by `makeinfo --no-split` (`cmp` exits 0 for each), and each build makes one file. Of the commits of the branch that touch the manual or
-  its build, none touches one and not the other (the prompt of the read: `GRADE/469/end/prompt-piece-5.txt`, made by `make-end-prompt.ts`, which checks it).
-- **M-58, the fence:** red on `main` (`GRADE/469/piece-5/red-3.log`: on `9a2ec15e` with the manual of `main`, 7 of the 8 new rows fail). The mutation run,
-  once, on the content of the head (`GRADE/469/mutations-p5-end-2.log`, made on `2cf900ec` before the rebase; the verdicts read from the output of each
-  run by `read-mutations-end.ts`: `mutations-p5-end-2.read.log`): **19 of 19 KILLED**. The summary of the run itself calls N5 and N7 SURVIVED: the
-  script expected the row of the `.info` for an entry removed while the `.info` is not rebuilt, and that row reads the `.info` alone (N8, with the rebuild, is
-  killed by it). A first attempt (`mutations-p5-end-1.log`) stopped at its ninth mutation on an anchor that stood twice: no result. The proof of the private
-  HOME (`home-fence-2.log`, on `1f18022d`; the test is the same since): with the test as committed the cache that stands for the user's is not touched;
-  with both doors taken out, it is written under it.
-- **M-59, the typechecks, the rows, the tests that read a manual:** the four typechecks, 0 lines with an error and exit 0 (`typecheck-*-p5-6.log`); the tests
-  that read a manual, each file alone: 15 files; 15 pass; 0 fail or error; 0 time out (`tests-p5-5.log`; the reference file itself: 25 pass, 0 fail). The full unit suite, once, behind an open gate
-  (`full-unit-p5-1.log`): 8397 pass, 1 todo, 16 fail; 8414 tests across 446 files. The failures by name
-  (`GRADE/469/piece-5/fails-on-7cfa1e91.txt`): every one of the 16 is in the list of the failures `main` had before this piece
-  (`GRADE/469/piece-3/fails-on-d2aa3c0f.txt`, 17); 0 is new; 1 of that list no longer fails
-  (#399 door 1 — the real TUI client, the bytes of a terminal > K6: Escape and `:` sent apart are t). The gate closed after the suite (a load of 11) and the chain stopped
-  before the sweep, as the rule wants; the sweep ran alone later behind an open gate (`sweep-once-p5-1.launcher.log`): 62 passed, 2 failed
-  (`sweep-p5-1.log`): eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml, the two known on `main` at the landings before.
-- **The read of the three, once** (`GRADE/469/end/piece-5.md`, by the verifier its `.verifier` names): M-57 PASS; M-58 PASS; M-59 PASS.  **EVIDENCE: PASS**.
-- **What the read says beside its verdicts (its caveats, as it wrote them; they do not change it):** the red on `main` is shown with the test of `6c9363d0`, not with the test at the head (that the test at the head is red on the manual of `main` is an inference, backed by N5, N7 and N8); of the 19 mutations, three remove an entry and two change what an entry says: the 48 entries are not each mutated; the list of the failures of `main` was taken on `d2aa3c0f`, the head of piece 3, not on `82a6f857`; and the log of the build of the `.info` has no header of the wrapper (it opens no socket).
-- **A slip of the tab in the chain, told as it happened:** the mutation script was started once outside the wrapper, to see whether it ran (it has no dry
-  mode). It was stopped at once: two runs went without private folders, the manual stood in the state of a mutation for a moment and was put back from the
-  commit, compared byte for byte; one folder of that run in the temp folder of the system was removed by its literal name. The cache of the user was not
-  touched (its time of change is 28 November). The complete run was made after, through the wrapper.
 ## Piece 4 — built (2026-12-15), before round 1
 
 - **The branch** `docs-469-p4`, from `main` `ec0f9ec9`. Three commits before the text: the Makefile (`1d361884`: the two
@@ -1014,3 +839,180 @@ gives what the code gives. The fix of the tab is read against the measure before
   of the piece, every finding but none open in the text (the last one closed by this fix, ungraded). The comment on the issue
   carries the last verdict. The next row of the queue is piece 5 of #469 (48 names), on a fresh branch from the `origin/main`
   of its moment.
+
+
+## Piece 5 — the build, before round 1
+
+Piece 4 was built on `docs-469-p4` and stopped at 8 of 10 after five rounds; its section and its rounds are on that branch. Piece 5 was
+begun on 2026-12-15 at about 18:00 on `docs-469-p5`, made from `main` `9a2ec15e`.
+
+- **The commits, in order:** `a42de2c9` the Makefile `--no-split` (the patch `1d361884` of piece 4 brought over unchanged: the reference
+  on `main` builds past the split size, and the committed `tlisp.info` of `main` was built into a file named `built.info` by `932552fa`,
+  #490); `6c9363d0` the red rows (on the manual of `main`, 7 of the 8 new rows fail: `GRADE/469/piece-5/red-3.log`); `69e44714` the old
+  entries `=`, `<` and `>` and the item Booleans of Data Types; `befca4fb` the text of the 48 entries with its `.info`, the rows and the two
+  setups; `aee428eb` the section of the spec; then this section of the record.
+- **The recount on `main` `9a2ec15e`:** the editor API has 469 names and 98 have no entry; piece 5 takes 48 and the 50 that stay are
+  exactly the names of piece 4 (`GRADE/469/population-5.log`; the digest of the sorted names `1e266bf2…ffb9e`). The census:
+  `GRADE/469/census.md`, 94 calls of the 48 names in the core and 208 in the tests.
+- **The text was written by four forks**, one by group of families, under `GRADE/469/piece-5/RULES.md`, each beside its probes; the last
+  probe of each family reads its block and runs every line in a fresh editor. The tab read every block: one sentence of a block was false
+  (it said that `buffer-face-clear` empties the buffer) and four named a reader in words the row does not read; both were corrected
+  before the splice. One probe of a fork opened `https://EXAMPLE.COM` in the browser of the machine, through `ts-open-external`: a
+  guard that read the scheme in lower-case letters only. The committed examples of that name are three refusals, which start nothing.
+- **Two changes in the two generic rows**, written as the first option of points 17 and 18 under Open: a private HOME for `cache-save`
+  and `cache-load` (the lines piece 4 wrote), and the row of the line for a name whose value is not fixed and whose line has words
+  (`shell`). The tab posted `MANUALS: WAITING FOR THE LEAD` at 02:10 on 2026-12-16; the lead answered at 01:55 by its clock: go on,
+  push the two commits, round 1 by the lighter loop. The user has not been asked: the two points stay under Open.
+- **The word of the lead (2026-12-16 01:55), quoted:** "Go on: round 1 of piece 5 now, by the lighter loop (bar 9, at most three rounds,
+  no coach after round 1, the verifier and any coach on glm-5.4[1m]); push the two local commits under the branch name first, as the
+  handoff says."
+- **Notes for the chain of the end:** the reference file needs 327 seconds whole and times out under the cap of `GRADE/469/per-file.ts`
+  (the cap is to be raised); one pass of the rows leaves idle shells (`zsh` ignores the `SIGTERM` of `shell-kill`: point 16 of Open)
+  until the test process ends; no `zsh` was left after the runs of the tab.
+
+## Findings — piece 5
+
+One line by finding. A finding that is fixed stays here with the round that closed it.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| 5-1 | 1 | M-54 | MEDIUM | `shell`: an example wrote the error of Bun with the program of `$SHELL` as text; the row compares that text, so it fails on a machine whose `$SHELL` is not `/bin/zsh` | fixed `ba30d2d3` |
+| 5-2 | 1 | M-54 | MEDIUM | `editor-eval-tlisp`: `(buffer-text)` gave `"xone\n"`, which holds only in the buffer of the row (`one`), and the entry named no lines | fixed `ba30d2d3` |
+| 5-3 | 1 | M-54 | LOW | `module-reload`: `42` in the third block holds only because the block before ran in the same editor; said in a parenthesis alone | fixed `ba30d2d3` |
+| 5-4 | 1 | M-56 | LOW | `search-incremental-active-p`: 'Arguments are not read' contradicted its own error `requires 0 arguments` | fixed `ba30d2d3` |
+| 5-5 | 1 | M-53 | LOW | `project-detect-root`: a second argument is not read, and the entry did not say so | fixed `ba30d2d3` |
+| 5-6 | 1 | M-52 | LOW | `rg-event->hit`: `degraded-text` is given also for an offset past the end of the line, which the prose did not name (`grep-ops.ts:57-59`) | fixed `ba30d2d3` |
+| 5-7 | 1 | M-54 | LOW | `cache-save`: its first example, typed in a fresh editor, empties the cache file of the reader; the examples carried no comment | fixed `ba30d2d3` |
+| 5-8 | 1 | M-56 | LOW | `face-set-style`: 'a configuration that changes one leaves it changed' did not say plainly what a typed example changes | fixed `ba30d2d3` |
+| 5-9 | 1 | M-53 | LOW | `buffer-set-face`: the error `the current buffer cannot hold a face` (`face-ops.ts:65`) was not named; it stood nowhere in the manual | fixed `ba30d2d3` |
+| 5-10 | 2 | M-52 | LOW | `buffer-sexp-before-point`: it said "the balanced form that closes at or before the cursor"; the code gives the form whose `(` is the last at or before the cursor, read forward whole, closed or not; and it did not say that no argument is read | fixed `b908da5d` |
+| 5-11 | 2 | M-53 | LOW | `comint-send`: an input is kept in the history even when nothing is written, for a program that has ended | fixed `b908da5d` |
+| 5-12 | 2 | M-53 | LOW | `buffer-set-languages`: the message of a range whose elements are not a number, a number and a string was not named | fixed `b908da5d` |
+| 5-13 | 2 | M-52 | LOW | `rg-event->hit`: a first match without `start`, or with one that is not a number, gives column 1 and `degraded-text`; not named | fixed `b908da5d` |
+| 5-14 | 2 | M-56 | LOW | `tlisp-form-complete-p`: "nil when no form is finished" was contradicted by its own `"(+ 1 2) (+ "` => nil | fixed `b908da5d` |
+| 5-15 | 2 | M-56 | LOW | `editor-eval-tlisp`: `file`, `line` and `column` are always in the diagnostic (`nil` without a file); the sentence read as if they were absent | fixed `b908da5d` |
+| 5-16 | 2 | M-56 | LOW | `buffer-set-face`: the order of the checks skipped that the fifth is a string, and the buffer | fixed `b908da5d` |
+| 5-17 | 2 | M-56 | LOW | `buffer-face-clear`: a double negative, written in the fix of round 1 | fixed `b908da5d` |
+| 5-18 | 2 | M-54 | LOW | the four names of the case: the last block marks the buffer read-only and nothing said that the buffer of the reader stays so | fixed `b908da5d` |
+| 5-19 | 2 | M-54 | LOW | `comint-history-prev` and `comint-history-next`: "it does not change the editor" stood beside a block that shows `*cat*` | fixed `b908da5d` |
+| 5-20 | 3 | M-52 | MEDIUM | `comint-history-prev`: its first sentence said "the input before the last one"; the first call gives the last input, as its own example does | fixed `4191240b`, NOT graded |
+| 5-21 | 3 | M-56 | LOW | five passages stood twice or three times in the manual (the script of the fix of round 2 was run again): the sentence of `module-reload` on the folder `p5` and the last sentence of the introduction of Evaluating T-Lisp three times; the clause of `rg-event->hit` on a first match without `start`, the sentence of `project-search` on the folder, and the example `(buffer-set-languages (list (list 0 0 1)))` twice | fixed `4191240b`, NOT graded |
+| 5-22 | 3 | M-56 | LOW | `comint-send`: "kept whether or not it was written" is wider than the code: for a buffer that never was a comint buffer nothing is kept | fixed `4191240b`, NOT graded |
+| 5-23 | 3 | M-53 | LOW | `buffer-sexp-before-point`: the error `no-current-buffer` was not named | fixed `4191240b`, NOT graded |
+| 5-24 | 3 | M-53 | LOW | `module-reload` and `project-detect-root`: `nil` is accepted for `path` and for `start`; neither entry said so | fixed `4191240b`, NOT graded |
+| 5-25 | 3 | M-53 | LOW | `project-search` and `project-files-walk`: the commands of the core pass them an ignores list that they refuse; the entries were silent, where `comint-run` names #500 | fixed `4191240b`, NOT graded |
+| 5-26 | 3 | M-52 | LOW | `scan-visible-column`: the `](target)` of a link of markdown has no cell either; the entry named the hidden cells of `[[target|alias]]` alone | fixed `4191240b`, NOT graded |
+| 5-27 | 3 | M-54 | LOW | `scan-visible-column`: its second block sets the major mode to `markdown` and did not set it back | fixed `4191240b`, NOT graded |
+| 5-28 | 3 | M-54 | LOW | `comint-run`, `comint-buffer-p`, `comint-list`, `comint-process-status`, `comint-signal`: their examples leave the buffers `*sh*` and `*cat*`; the introduction did not say so | fixed `4191240b`, NOT graded |
+| 5-29 | 3 | M-51 | LOW | `shell`: its one example with `cwd` passed `"."`, the working folder itself, which shows nothing of what the word does | fixed `4191240b`, NOT graded |
+
+Under "out of this piece", not counted: the comment of the test called the private HOME a decision of the user for this piece (it is the first option of point 18); corrected in `ba30d2d3`.
+
+## Piece 5 — the rounds
+
+### Round 1 — 2026-12-16 (02:18 to 02:24)
+
+- **Head:** `fe8fcfcc`. **Grader:** glm-5.4[1m] (codex answered its probe with its limit). The lighter loop holds. The prompt and its checker were made by `GRADE/469/round-p5-1/make-prompt.ts` (64 slices; `check-slices.log`: all in bounds).
+- **Verdict:** M-49 MET; M-50 MET; M-51 MET; M-52 MET; M-53 MET; M-54 MET; M-55 MET; M-56 MET on the sentences the grader read; M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. The whole answer: `GRADE/469/round-p5-1/grade.md`. The grader read the code of 1c only in part (the faces, comint, the case, grep and the projects by search), which it says.
+- **Coach:** none (round 1 of the lighter loop).
+- **Tokens (bytes / 4):** the prompt 5520 (22,080 bytes); the spec 19,912; the verdict 2,103; the coach none.
+- **Classes:** (A) an example whose text depends on the machine: 5-1. (B) an example whose setup the entry does not state: 5-2, 5-3, 5-7. (C) a sentence false or not whole: 5-4, 5-6, 5-8. (D) an argument not read and not said, an error not named: 5-5, 5-9.
+- **Fix:** measured first in a fresh editor (`GRADE/469/piece-5/probe-round-p5-1.log`; the error of 5-9 in `probe-faces-3.log`, the fact of 5-6 in `src/editor/api/grep-ops.ts:57-62`), then by class, in `ba30d2d3` (`GRADE/469/piece-5/fix-round-p5-1.ts`).
+  - A: the line of `shell` that held the text of Bun is taken out of the examples; the prose spells the text as measured, says that it names the program of `$SHELL`, and that it is not the same on another machine.
+  - B: `editor-eval-tlisp` names its lines (the marker, `one`) and the row makes them; the third block of `module-reload` says in a comment that it runs after the second in the same editor; the examples of `cache-save` say that the call replaces the file of the cache of the reader.
+  - C: `search-incremental-active-p` takes no argument (one is the error `requires 0 arguments`); the offset of a match of `rg-event->hit` is refused when it is not a whole number of bytes, is negative, is past the end of the line, or falls inside a character; `face-set-style` says what an example typed in a running editor changes, and until when.
+  - D: `project-detect-root` says that an argument after `start` is not read; the three names that write a face name the error of a buffer that cannot hold one, and the two that read say they give `()` there.
+- **The splice after the commit:** the manual was spliced again from the blocks, into the manual of `69e44714`, the commit before the text (`splice.ts --base`). A first attempt spliced into the manual of the head, which holds the piece: 672 entries. Nothing of it was committed; the script refuses that now.
+- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round1-1.log`), before the commit of the same text.
+
+### The decisions of the user between round 1 and round 2 — 2026-12-16 (02:41 and 02:48)
+
+This corrects the section "Piece 5 — the build, before round 1" above, which says that the user has not been asked on the five points: three of
+them are decided now, by the word of the lead (`MANUALS-ORDER.md`, words 18 and 19).
+
+- **Point 18, the private HOME:** "Whole file private (Recommended)" (about 02:41). The reference test file runs under a private HOME for the
+  WHOLE file; the list of the two names of the cache and the fence on the forms of the examples were taken out.
+- **What that made necessary:** with one HOME for the file, the example of `cache-save` leaves a file of the cache there, and the "fresh" editor
+  of `cache-load` finds it: the rows failed on `cache-load` (`GRADE/469/piece-5/green-whole-home-1.log`). An editor the rows make has a HOME
+  of ITS OWN now, an empty folder under the private HOME of the file (`editorUnderAFreshHome`: the one door through which the rows make an
+  editor). No list of names; every editor covered; each editor fresh. The rows pass again (`green-whole-home-2.log`: 8 of 8).
+- **Point 15, the Testing chapter:** "Leave for later (Recommended)" (about 02:48). The six entries stay, pinned by the test; the chapter is
+  rewritten in its own piece of work, issue #501. The introduction of the chapter says now which of its entries nothing defines.
+- **Point 16, the shell that is not ended:** "Keep and say so (Recommended)" (about 02:48). The examples stay; the entries say so; the defect is
+  issue #498, named in the entries of `shell` and `shell-kill`.
+- **Points 17 and 19 were not put to the user:** they stand as their first option and are not a decision.
+- **The issues the lead filed by the word of the user:** #498 (`shell-kill` ends the terminal and not its program), #499 (`read-string` asks
+  nothing; named in its entry), #500 (`run-node` and `run-python` call `comint-run` with three arguments; named in the entry of
+  `comint-run`), #501 (the chapter Testing Framework).
+
+### Round 2 — 2026-12-16 (04:02 to 04:08)
+
+- **Head:** `1f18022d` (the decisions of the user in: the whole file under a private HOME, each editor with a HOME of its own; #498, #499, #500 and #501 named in the entries). **Grader:** glm-5.4[1m] (codex at its limit).
+- **Verdict:** M-49 MET; M-50 MET; M-51 MET; M-52 NOT MET (findings 1 and 2); M-53 NOT MET (findings 2, 3 and 4); M-54 MET; M-55 MET; M-56 MET on the sentences read; M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. No HIGH or MEDIUM stands; the nine of round 1 are CLOSED by the grader's reading; ten LOW findings remain. The whole answer: `GRADE/469/round-p5-2/grade.md`.
+- **An evidence gap the grader named, and a false sentence of the tab:** the byte-for-byte build of the `.info` was shown on `befca4fb` only, and the prompt said it was shown for `1f18022d`. Closed by a build on the head (`GRADE/469/piece-5/info-build-text-2.log`: each committed `.info` is the build of its source, one file by build); the prompt of round 3 cites that log. A number in a prompt is read from the log, never written from the round before.
+- **Coach:** glm-5.4[1m], one line by finding (`GRADE/469/round-p5-2/COACH.md`), its prompt checked slice by slice (`check-coach.ts`). Its other members of the classes: `module-reload` has the same diagnostic as `editor-eval-tlisp`; the examples that change the editor of the reader and leave the change are ten entries (`buffer-faces`, `buffer-set-face`, `buffer-face-clear`, `buffer-languages`, `editor-eval-tlisp`, `buffer-top-level-form-at-point`, `markdown-vault-notes`, `module-reload`, `project-search`, and the four of the case).
+- **Tokens (bytes / 4):** the prompt 5845; the spec 20245; the verdict 3148; the coach 2644.
+- **Classes:** (A) a sentence narrower than the code: 5-10, 5-11, 5-13, 5-15, 5-16. (B) a sentence narrower than its own example: 5-10, 5-14. (C) a message not named: 5-12. (D) an example that changes the editor of the reader and does not say what stays: 5-18, 5-19. (E) a sentence badly written: 5-17.
+- **Fix:** measured first in a fresh editor (`probe-round-p5-2c.log`, `probe-round-p5-2d.log`), then by class, in `b908da5d` (`GRADE/469/piece-5/fix-round-p5-2.ts` for six blocks, `fix-round-p5-2-comint.ts` for comint, `fix-round-p5-2h.ts` for the reader of the inputs kept).
+  - A: the diagnostic of `editor-eval-tlisp` and of `module-reload` has five keys always (`file`, `line` and `column` `nil` without a file); the order of the checks of `buffer-set-face` is whole; `rg-event->hit` names a first match without `start` or with one that is not a number, and the line 1 when `line_number` is absent; `comint-send` says that what is given is kept, written or not, also after the program has ended, and a block shows it.
+  - B: `tlisp-form-complete-p` gives `nil` when the text ends in a form not closed, whatever whole forms stand before; `buffer-sexp-before-point` gives the form whose parenthesis is the last at or before the cursor, read forward whole, closed or not, and reads no argument.
+  - C: `buffer-set-languages` has the example of a range whose elements are not a number, a number and a string.
+  - D: the last line of the block of each name of the case is `(buffer-set-read-only nil)`; the introductions of Faces and of Evaluating T-Lisp and the entries of `module-reload`, `project-search` and `markdown-vault-notes` say what their examples leave.
+  - E: the parenthesis of `buffer-face-clear` is as the four others; the blocks of comint that show a comint buffer end with `(buffer-switch "a.txt")`, and the introduction says what that line does.
+- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round2-2.log`).
+- **Under "out of this piece", not counted:** `project-detect-root` never looks at the root folder itself (`project-ops.ts:51`); the walk of a project skips a link that is neither a folder nor a file.
+
+### Round 3 — 2026-12-16 (04:45 to 04:50)
+
+- **Head:** `f3bd30d9` (the fix of round 2 in `b908da5d`; the evidence made on `b908da5d`). **Grader:** glm-5.4[1m] (codex at its limit).
+- **Verdict:** M-49 MET; M-50 MET; M-51 MET (finding 10 LOW); M-52 NOT MET (finding 1); M-53 NOT MET (findings 4, 5, 6; all LOW); M-54 MET (findings 8, 9 LOW); M-55 MET; M-56 MET (findings 3 and 7 LOW); M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. No HIGH; one MEDIUM; nine LOW. The nineteen findings of rounds 1 and 2 are CLOSED by the grader's reading. The whole answer: `GRADE/469/round-p5-3/grade.md`.
+- **Coach:** none (the lighter loop has a coach after round 2 alone).
+- **Tokens (bytes / 4):** the prompt 5907; the spec 20319; the verdict 3585.
+- **Classes:** (A) a sentence false or wider than the code: 5-20, 5-22, 5-26. (B) a passage written more than once by the script of a fix: 5-21. (C) an error not named, an argument accepted and not said, a refusal the core runs into and the entry is silent on: 5-23, 5-24, 5-25. (D) an example that changes the editor of the reader and does not say what stays: 5-27, 5-28. (E) an example that shows nothing of its word: 5-29.
+- **Fix (NOT graded: the piece is at its cap):** measured first in a fresh editor (`GRADE/469/piece-5/probe-round-p5-3.log`; the repeats by `duplicates.ts`), then by class, in `4191240b` (`fix-round-p5-3.ts`).
+  - A: `comint-history-prev` gives the last input at its first call, and with each call the one before it; `comint-send` keeps nothing for a buffer that never was a comint buffer; `scan-visible-column` says that in a link of markdown the part `](target)` has no cell, with an example line (columns 2 to 8 of `](b.md)` are given as 9).
+  - B: the five passages stand once; `duplicates.ts` finds none left but the second calls of the fork's own examples.
+  - C: `buffer-sexp-before-point` names `no-current-buffer`; `module-reload` and `project-detect-root` say that `nil` stands for no path and for no start; the introduction of Grep and Projects says that two commands of the core pass an ignores list the two names refuse.
+  - D: the second block of `scan-visible-column` puts the mode back in `fundamental` on its last line; the introduction of Comint Buffers says that its examples leave `*sh*` and `*cat*`.
+  - E: the example of `shell` names the folder `/`, and the entry says that the examples do not show the folder.
+- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round3-1.log`).
+
+### THE CAP — 2026-12-16 (about 04:50): three rounds gave 8, 8 and 8
+
+The lighter loop of a documentation piece is at most three rounds. Piece 5 gave 8 of 10 at rounds 1, 2 and 3, by glm-5.4[1m]. No HIGH finding stands since round 1; the MEDIUM of round 3 (5-20) is fixed on the head, not graded. By the order the decision is the user's: the tab asks in its pane and stops (`MANUALS: 469 piece 5 AT THE CAP 8`). What stands on the head `4191240b`: the fix of the ten findings of round 3, the evidence on that head under `GRADE/469/piece-5/` (`green-p5-5.log`, `typecheck-*-p5-5.log`, `tests-p5-5.log`, `info-build-text-4.log`). The piece is NOT landed.
+
+### THE WORD OF THE USER at the cap — 2026-12-16 (12:55): "Land it at 8"
+
+The tab asked in its pane (the dialog `/ask-user-question`), at the cap, with three choices (one round more, stop here, land it at 8); the label the user chose, quoted: **"Land it at 8"**. So piece 5 is landed at 8, by the word of the user, with a note that says that three rounds gave 8 and what the last round named. The chain of the end follows as for every landing (the word of the user recorded in `MANUALS-ORDER.md`, word 20): the mutation run once, the full unit suite once and the sweep once behind the gate, the three criteria marked `(record)` read once, the push to `main` without force, one comment on the issue.
+
+## Evidence — piece 5 (written once, at the end)
+
+The landing is at 8 by the word of the user ("Land it at 8"); the chain of the end ran as for every landing. The head of the evidence is `7cfa1e91`
+(the branch rebased on `main` `82a6f857`: no file of the branch was touched by main; the blobs of the manual, of its `.info`, of the Makefile and of
+the test are the same before and after the rebase: `GRADE/469/piece-5/blobs-before-rebase.txt`, `blobs-after-rebase.txt`). The head that lands adds
+this section alone. Each run through `GRADE/common/private-run.sh`.
+
+- **M-57, the build of the `.info`:** `GRADE/469/piece-5/info-build-text-4.log`, on `7cfa1e91`: each committed `.info` is byte for byte the build of its
+  committed source by `makeinfo --no-split` (`cmp` exits 0 for each), and each build makes one file. Of the commits of the branch that touch the manual or
+  its build, none touches one and not the other (the prompt of the read: `GRADE/469/end/prompt-piece-5.txt`, made by `make-end-prompt.ts`, which checks it).
+- **M-58, the fence:** red on `main` (`GRADE/469/piece-5/red-3.log`: on `9a2ec15e` with the manual of `main`, 7 of the 8 new rows fail). The mutation run,
+  once, on the content of the head (`GRADE/469/mutations-p5-end-2.log`, made on `2cf900ec` before the rebase; the verdicts read from the output of each
+  run by `read-mutations-end.ts`: `mutations-p5-end-2.read.log`): **19 of 19 KILLED**. The summary of the run itself calls N5 and N7 SURVIVED: the
+  script expected the row of the `.info` for an entry removed while the `.info` is not rebuilt, and that row reads the `.info` alone (N8, with the rebuild, is
+  killed by it). A first attempt (`mutations-p5-end-1.log`) stopped at its ninth mutation on an anchor that stood twice: no result. The proof of the private
+  HOME (`home-fence-2.log`, on `1f18022d`; the test is the same since): with the test as committed the cache that stands for the user's is not touched;
+  with both doors taken out, it is written under it.
+- **M-59, the typechecks, the rows, the tests that read a manual:** the four typechecks, 0 lines with an error and exit 0 (`typecheck-*-p5-6.log`); the tests
+  that read a manual, each file alone: 15 files; 15 pass; 0 fail or error; 0 time out (`tests-p5-5.log`; the reference file itself: 25 pass, 0 fail). The full unit suite, once, behind an open gate
+  (`full-unit-p5-1.log`): 8397 pass, 1 todo, 16 fail; 8414 tests across 446 files. The failures by name
+  (`GRADE/469/piece-5/fails-on-7cfa1e91.txt`): every one of the 16 is in the list of the failures `main` had before this piece
+  (`GRADE/469/piece-3/fails-on-d2aa3c0f.txt`, 17); 0 is new; 1 of that list no longer fails
+  (#399 door 1 — the real TUI client, the bytes of a terminal > K6: Escape and `:` sent apart are t). The gate closed after the suite (a load of 11) and the chain stopped
+  before the sweep, as the rule wants; the sweep ran alone later behind an open gate (`sweep-once-p5-1.launcher.log`): 62 passed, 2 failed
+  (`sweep-p5-1.log`): eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml, the two known on `main` at the landings before.
+- **The read of the three, once** (`GRADE/469/end/piece-5.md`, by the verifier its `.verifier` names): M-57 PASS; M-58 PASS; M-59 PASS.  **EVIDENCE: PASS**.
+- **What the read says beside its verdicts (its caveats, as it wrote them; they do not change it):** the red on `main` is shown with the test of `6c9363d0`, not with the test at the head (that the test at the head is red on the manual of `main` is an inference, backed by N5, N7 and N8); of the 19 mutations, three remove an entry and two change what an entry says: the 48 entries are not each mutated; the list of the failures of `main` was taken on `d2aa3c0f`, the head of piece 3, not on `82a6f857`; and the log of the build of the `.info` has no header of the wrapper (it opens no socket).
+- **A slip of the tab in the chain, told as it happened:** the mutation script was started once outside the wrapper, to see whether it ran (it has no dry
+  mode). It was stopped at once: two runs went without private folders, the manual stood in the state of a mutation for a moment and was put back from the
+  commit, compared byte for byte; one folder of that run in the temp folder of the system was removed by its literal name. The cache of the user was not
+  touched (its time of change is 28 November). The complete run was made after, through the wrapper.
