@@ -18,6 +18,7 @@ module ADW.Job.Report
   , Events
   , Change(..)
   , Usage
+  , endedCalls
   , sameSeeing
   , blank
   , observe
@@ -33,8 +34,8 @@ module ADW.Job.Report
 import Prelude
 
 import Data.Argonaut.Core (Json, toObject, toArray)
-import Data.Array (all, elem, filter, foldl, length, mapMaybe)
-import Data.Either (Either(..), note)
+import Data.Array (all, elem, filter, foldl, length, mapMaybe, uncons)
+import Data.Either (Either(..), either, note)
 import Data.Int (floor, toNumber)
 import Data.Number (log)
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -95,7 +96,7 @@ data Change
   | ProviderOver Int Boolean Number -- the provider ended: its exit code, whether its deadline ended it, when
   | UsageAt Int Int -- the usage the provider reported reached a mark: its tokens so far (a lower bound), its limit
   | StoppedAtLimit Int -- the provider was told to end: it passed its limit of tokens (its tokens so far)
-  | UsageSilent Int Int -- its first message(s) came with NO usage: how many came, the limit (0: none): the limit holds nothing in flight
+  | UsageSilent Int Int -- call(s) of the model ended and reported NO usage: how many ended, the limit (0: none): the limit holds nothing in flight
 
 derive instance eqChange :: Eq Change
 
@@ -243,6 +244,25 @@ eventOf line = case parse line >>= decObj "an event" of
     Left _ -> Nothing
     Right t
       | not (plainName t) -> Nothing
+      -- a line of the user: the result of a tool is named so (`user/tool_result`); the first line of the
+      -- user of a stream is the prompt itself, and ends no call
+      | t == "user" ->
+          case lookup "message" o >>= toObject >>= \m -> lookup "content" m >>= toArray >>= uncons of
+            Just { head } ->
+              let
+                isToolResult = case toObject head of
+                  Nothing -> false
+                  Just block -> either (const false) (_ == "tool_result") (decStr "type" block)
+              in
+                Just (if isToolResult then "user/tool_result" else t)
+            Nothing -> Just t
+      -- a raw event of the API (the stream asked with `--include-partial-messages`): the kind of that event too
+      | t == "stream_event" ->
+          case lookup "event" o >>= toObject of
+            Nothing -> Just t
+            Just e -> case decStr "type" e of
+              Right et | plainName et -> Just (t <> "/" <> et)
+              _ -> Just t
       | elem t [ "item.started", "item.completed" ] ->
           case lookup "item" o >>= toObject of
             Nothing -> Just t
@@ -273,8 +293,8 @@ changes before now =
     -- no limit: at each doubling of what was said).
     <> ( case now.usage, before.usage of
           Just n, Just b
-            -- The first message(s) came and say 0: the provider reports no usage while it runs.
-            | b.messages == 0 && n.messages > 0 && n.tokens == 0 -> [ UsageSilent n.messages n.limit ]
+            -- A call ended and no usage came with it: the provider reports none while the job runs.
+            | endedCalls before.events == 0 && endedCalls now.events > 0 && n.tokens == 0 -> [ UsageSilent (endedCalls now.events) n.limit ]
             | b.tokens == 0 && n.tokens > 0 -> [ UsageAt n.tokens n.limit ]
             | n.tokens > b.tokens && markOf n.tokens n.limit > markOf b.tokens b.limit -> [ UsageAt n.tokens n.limit ]
             | otherwise -> []
@@ -282,6 +302,27 @@ changes before now =
       )
     <> (if now.stoppedBy == "token-limit" && before.stoppedBy /= "token-limit" then [ StoppedAtLimit (fromMaybe 0 (map (_.tokens) now.usage)) ] else [])
     <> (if before.provider.state == "running" && now.provider.state /= "running" then [ ProviderOver now.provider.exitCode now.endedByDeadline now.provider.exitedAt ] else [])
+
+-- How many calls of the model ENDED, as the kinds of the lines of the provider say. With the raw
+-- events of the API (the stream asked with `--include-partial-messages`): one `message_stop` a
+-- call. Without them: the result of a tool (`user/tool_result`) comes only after a call ended, and
+-- how many ended is not to be known: one is said, which is all the reader needs. For a stream
+-- WITHOUT raw events alone: in one that carries them the result of a tool can come before the
+-- `message_stop` of its call (the recording of 2026-12-16: a tool result at its line 51, the first
+-- `message_stop` at its 64), and its first raw event comes before any result of a tool.
+endedCalls :: Maybe Events -> Int
+endedCalls Nothing = 0
+endedCalls (Just e) =
+  let
+    nOf kind = foldl (\n k -> if k.kind == kind then n + k.n else n) 0 e.byKind
+
+    raw = nOf "stream_event/message_stop"
+
+    anyRaw = any (\k -> length (split (Pattern "stream_event/") k.kind) > 1) e.byKind
+  in
+    if raw > 0 then raw
+    else if not anyRaw && nOf "user/tool_result" > 0 then 1
+    else 0
 
 -- The mark a usage has reached: each tenth of the limit; with no limit (0), each doubling.
 markOf :: Int -> Int -> Int

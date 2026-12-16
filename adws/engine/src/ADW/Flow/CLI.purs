@@ -75,11 +75,12 @@ usage =
     <> "                       --criterion \"<id>: <the criterion>\" (one or more) and --check-final \"<command>\"\n"
     <> "  --repo <folder>      the source checkout the worktree is made from (default: this folder; it is read, never written)\n"
     <> "  --base <rev>         the commit the worktree starts from (default HEAD): a full id, a short id, a branch\n"
-    <> "  --max-tokens <n>     the limit of tokens in flight of a job of GLM (default: the tokens that remain of the\n"
-    <> "                       allowance of the task). It holds only on a provider that reports its usage while a\n"
-    <> "                       job runs: the CLI 2.1.329 on glm-5.4 reports none (measured 2026-12-15), and then\n"
-    <> "                       only the deadline bounds the job. Give it again at a resume\n"
-    <> "  --no-token-limit     no limit of tokens in flight: the CLI of GLM answers once, at its end, as before\n"
+    <> "  --max-tokens <n>     the limit of tokens in flight of a job of GLM (opt-in): the CLI is asked for its\n"
+    <> "                       stream with the raw events of its API, and the job is told to end when the usage\n"
+    <> "                       its calls report reaches n (capped at what remains of the allowance of the task).\n"
+    <> "                       The call in flight is not in it: a bound, not a hard cap. Give it again at a resume\n"
+    <> "  --no-token-limit     says that no limit is asked (which is the default): the CLI of GLM answers once,\n"
+    <> "                       at its end\n"
     <> "  --docs               after the steps, the documentation of what the run changed: an impact is read, the\n"
     <> "                       documentation is written, and only documents may differ from the verified candidate;\n"
     <> "                       needs --check-docs \"<command>\" (its validation, once)\n"
@@ -1177,8 +1178,8 @@ liveSaid now head a r file =
     usageLine = case r.usage of
       Nothing -> "  its usage is known at its end only (the provider reports none while it runs)"
       Just u
-        | u.tokens <= 0 && u.messages > 0 ->
-            "  the provider reports no usage while it runs (" <> show u.messages <> " message(s) so far carry 0)"
+        | u.tokens <= 0 && Report.endedCalls r.events > 0 ->
+            "  the provider reports no usage while a job runs (" <> show (Report.endedCalls r.events) <> " call(s) ended and said none)"
               <> (if u.limit > 0 then ": the limit of " <> show u.limit <> " tokens holds nothing in flight" else "")
               <> " — the job is bounded by its deadline"
         | u.tokens <= 0 -> "  no usage reported yet (it is counted as the provider reports it; " <> limitOf u <> ")"
