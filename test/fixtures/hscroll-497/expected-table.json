@@ -3424,5 +3424,123 @@
    "cols": 80,
    "settingsNvim": "set nonumber"
   }
+ },
+ {
+  "id": "count2-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "b",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 2,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "count2-g$",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "che quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "2g$",
+   "keysTmax": "2g$",
+   "cols": 20
+  }
+ },
+ {
+  "id": "zh-pull-margin2",
+  "answer": {
+   "firstVisibleCol": "5",
+   "cursorScreenCol": "18",
+   "firstCell": "u",
+   "lastCell": "s",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 22
+  },
+  "case": {
+   "id": "zh-pull-margin2",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "30zl25zh",
+   "keysTmax": "30zl25zh",
+   "cols": 20,
+   "settingsNvim": "set sidescrolloff=2",
+   "settingsTmax": "(sidescrolloff-set 2)"
+  }
+ },
+ {
+  "id": "cjk-zh-pull-cut",
+  "answer": {
+   "firstVisibleCol": "6",
+   "cursorScreenCol": "11",
+   "firstCell": "本",
+   "lastCell": ">",
+   "width": 13,
+   "cursorLine": 1,
+   "cursorChar": 8
+  },
+  "case": {
+   "id": "cjk-zh-pull-cut",
+   "lines": [
+    "中文文本很宽确实每一行都超过窗口的宽度很多字符"
+   ],
+   "cursorCharIdx": 1,
+   "keysNvim": "20zl14zh",
+   "keysTmax": "20zl14zh",
+   "cols": 13
+  }
+ },
+ {
+  "id": "cursor-outside-zH",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "t",
+   "lastCell": " ",
+   "width": 24,
+   "cursorLine": 1,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "cursor-outside-zH",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 25,
+   "keysNvim": "zH",
+   "keysTmax": "zH",
+   "cols": 20,
+   "number": true
+  }
+ },
+ {
+  "id": "wrap-count5-g$-two-lines",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "b",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 2,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "wrap-count5-g$-two-lines",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond",
+    "bhe quick brown fox jumps over the lazy dog and keeps running far beyond"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "5g$",
+   "keysTmax": "5g$",
+   "cols": 20,
+   "wrap": true,
+   "textOnly": true
+  }
  }
 ]

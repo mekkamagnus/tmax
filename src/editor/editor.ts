@@ -2828,6 +2828,17 @@ export class Editor {
    * Handle key input
    * @param key - Key pressed
    */
+  /** #497: the side-to-side view keeps the cursor in the text it shows, so that the column the editor holds is
+   *  the column every renderer draws from (THE calculation, `leftAfterKey`; a scroll asked by a key has moved the
+   *  cursor already, in `viewport-left-set`). Asked before a key and after it. Written only on a change. */
+  private followTheCursor(): void {
+    const held = this.model.viewportLeft ?? 0;
+    const modes = this.getCurrentModeState().activeMinorModes;
+    // measured in the columns of the pane of the focused window, as the renderer draws it (#497)
+    const left = leftAfterKey(this.model, wrapModesActive(modes), modes, focusedPaneWidth(this.model, this.terminal.getSize()));
+    if (left !== held) this.applyUpdate({ type: "SetViewportLeft", left });
+  }
+
   async handleKey(key: string): Promise<void> {
     // RFC-043, Phase 1: a key press is a command of an owner. In the daemon
     // the handler of the key press gives it the scope of its frame. A key
@@ -2837,6 +2848,11 @@ export class Editor {
     // it is not taken for a command.
     if (!currentScope()) return runInScope(this.keyScope(), () => this.handleKey(key));
     const keyLog = log.module('editor').fn('handleKey');
+
+    // #497: the view keeps the cursor in the text it shows BEFORE the key too, as Neovim validates the cursor
+    // before a command and after it: a cursor moved by a command (not by a key) sits outside the window until a
+    // key comes. After any key nothing changes here: the follow at the end of the key before has run.
+    this.followTheCursor();
 
     // Log key press in DEBUG mode (can be very verbose)
     const previousMode = this.model.mode;
@@ -2899,14 +2915,8 @@ export class Editor {
       });
     }
 
-    // #497: the key is done; the side-to-side view keeps the cursor in the text it shows, so that the
-    // column the editor holds is the column every renderer draws from (THE calculation, `leftAfterKey`;
-    // a scroll asked by a key has moved the cursor already, in `viewport-left-set`). Written only on a change.
-    const held = this.model.viewportLeft ?? 0;
-    const modes = this.getCurrentModeState().activeMinorModes;
-    // measured in the columns of the pane of the focused window, as the renderer draws it (#497)
-    const left = leftAfterKey(this.model, wrapModesActive(modes), modes, focusedPaneWidth(this.model, this.terminal.getSize()));
-    if (left !== held) this.applyUpdate({ type: "SetViewportLeft", left });
+    // #497: the key is done; the view keeps the cursor in the text it shows
+    this.followTheCursor();
 
     // Log errors
     if (this.model.statusMessage?.includes('Error')) {

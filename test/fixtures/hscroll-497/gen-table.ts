@@ -282,6 +282,22 @@ const TABLE: readonly Case[] = [
   // the keys of tmax must measure the whole pane, as Neovim does with no number column
   { id: "nonumber-g$", lines: [LONG200], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 80, settingsNvim: "set nonumber" },
   { id: "nonumber-gm", lines: [LONG200], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 80, settingsNvim: "set nonumber" },
+
+  // --- the end: the rows that the mutation run named (each mutation that lived named a missing row) ---
+  // `2g$` on three lines: one line down, not two
+  { id: "count2-g$", lines: THRICE, cursorCharIdx: 3, keysNvim: "2g$", keysTmax: "2g$", cols: 20 },
+  // a scroll back that passes the cursor with a margin set: the cursor is brought into the window `margin` cells
+  // before its right edge (30 cells right, then 25 back)
+  { id: "zh-pull-margin2", lines: [LONG], cursorCharIdx: 3, keysNvim: "30zl25zh", keysTmax: "30zl25zh", cols: 20, settingsNvim: "set sidescrolloff=2", settingsTmax: "(sidescrolloff-set 2)" },
+  // the same on a line of wide characters: the character at the right edge does not fit, the cursor goes to the
+  // one before it
+  { id: "cjk-zh-pull-cut", lines: [CJK], cursorCharIdx: 1, keysNvim: "20zl14zh", keysTmax: "20zl14zh", cols: 13 },
+  // the cursor outside the window (a command moved it) and a key that asks the column the view already holds:
+  // nothing moves in the primitive; the follow after the key brings the cursor back by its middle rule
+  { id: "cursor-outside-zH", lines: [LONG], cursorCharIdx: 25, keysNvim: "zH", keysTmax: "zH", cols: 20, number: true },
+  // `5g$` on two wrapped lines: four screen rows down is the FIRST row of the second line, and the cursor goes to
+  // the last cell of that row (read by the place)
+  { id: "wrap-count5-g$-two-lines", lines: [LONG, THRICE[1]!], cursorCharIdx: 3, keysNvim: "5g$", keysTmax: "5g$", cols: 20, wrap: true, textOnly: true },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));

@@ -250,3 +250,23 @@ describe("#497 — in a split, the cursor of the terminal and the block of the f
     }
   }, TIMEOUT);
 });
+
+describe("#497 — a tab is one cell for the cursor (the rule of #381 that the scroll keeps)", () => {
+  // The rows of the table with a tab are out of the issue (Q-3, #503): a tab with a width of its own is a change of
+  // the renderer outside the scroll. What the scroll itself holds is read here: for the cursor, a tab is ONE cell
+  // (the mutation "a tab is not one cell" of the end is killed by this row alone).
+  test("on a line with tabs the cursor after a tab is on the cell of its character, and the character at a cell is found with the tab as one cell", async () => {
+    const fixture = await createEditorFixture({ initialContent: "col1\tcol2\tcol3" });
+    try {
+      const { editor } = fixture;
+      const number = (expression: string): number => Number((executeTlisp(editor, expression) as { value: number }).value);
+      executeTlisp(editor, "(cursor-move 0 9)");
+      // "col1" (4 cells), the tab (1), "col2" (4): character 9 begins at cell 9 and covers it alone, and the
+      // character at cell 5 is character 5 (`column-at-display-column`: the rule the keys place the cursor by).
+      // (The width of a LINE counts a tab as no cell: the gap of the rows with a tab, #503; not read here.)
+      expect([number("(nth 0 (cursor-display-columns))"), number("(nth 1 (cursor-display-columns))"), number("(column-at-display-column 5)")]).toEqual([9, 9, 5]);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+});
