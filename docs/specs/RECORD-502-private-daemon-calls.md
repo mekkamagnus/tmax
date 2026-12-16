@@ -28,8 +28,8 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-15 | 3 | C-14 | LOW | `bin/trt:19-20`: `FLAG=()` and `"${FLAG[@]}"` under `set -euo pipefail`: on a bash older than 4.4 (the 3.2 of macOS) an empty array is an unbound variable, and `bin/trt` without the flag exits 1 before tmax; the row of the scripts test matches the text and does not run the script | fixed `0e5cebdf`, closed round 4 by reading (measured on the bash 3.2 of macOS in round 3) |
 | F-16 | 3 | C-21 | LOW | `--init-file` is a sixth setting that names a place the guard does not judge (`launcher.ts:132-133`, `server.ts:1866`): inside the home of the account it is admitted with a private `HOME`; the daemon reads it | fixed `0e5cebdf`, closed round 4 (Q-13 asks the user) |
 | F-17 | 3 | C-2, C-7 (old) | LOW | to measure: `treeOf` leaves out `Library` only (`daemon-call-guard-live.test.ts:139-151`); on Linux bun keeps its cache under `$HOME/.cache`, so row C-2 may be red on the Linux runner | `Library` and `.cache` left out in `0e5cebdf`; round 4: open, not measured on a Linux machine |
-| F-18 | 4 | C-21 | LOW | a relative `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` or `--init-file` is judged against the working folder of the caller (`resolvedPath`, `socket-path.ts:51`), and the daemon of the source tree reads it against the root of the repository (`exec-target.ts:43-46`): admitted from a folder outside the home, the daemon writes into the working tree of the repository; no row sends a relative name | found in round 4; fixed after the 9 (not graded by a round) |
-| F-19 | 4 | C-18 | LOW | "with the flag they are admitted" is proven for `-w NAME` only: `--workspace NAME` with the flag goes through no door, and `-w new:NAME` through none, bare or with the flag | found in round 4; fixed after the 9 (not graded by a round) |
+| F-18 | 4 | C-21 | LOW | a relative `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` or `--init-file` is judged against the working folder of the caller (`resolvedPath`, `socket-path.ts:51`), and the daemon of the source tree reads it against the root of the repository (`exec-target.ts:43-46`): admitted from a folder outside the home, the daemon writes into the working tree of the repository; no row sends a relative name | fixed `9bf81dde` after the 9, red first on the head of round 4 (`GRADE/502/files/red-f18/`); not graded by a round |
+| F-19 | 4 | C-18 | LOW | "with the flag they are admitted" is proven for `-w NAME` only: `--workspace NAME` with the flag goes through no door, and `-w new:NAME` through none, bare or with the flag | rows in `9bf81dde` after the 9 (green before and after: rows that were missing); not graded by a round |
 
 ## Before the rounds
 
@@ -200,6 +200,32 @@ One line by finding. A finding that is fixed stays here with the round that clos
 - **Classes:** (1) the guard reads a value otherwise than the daemon uses it â€” a RELATIVE name, the class of F-3, F-11 and F-13 (F-18); (2) a shape that no row sends through a door (F-19, the class of F-2 and F-14).
 - **Fix:** after the 9, not graded by a round: (1) a relative `HOME`, `TMPDIR`, `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` or `--init-file` is refused (the daemon of the source tree reads a relative name against the root of the repository, not against the working folder of the caller); (2) `--workspace NAME` and `-w new:NAME` have their rows, bare and with the flag, through the fixture and through `bin/tmax`. The commits are in the section "Evidence".
 - **Tokens (bytes / 4):** prompt 5437, spec 5263, verdict 1522, coach 0.
+
+## After the 9 â€” 2026-12-16
+
+The loop stopped at the 9 of round 4. Its two LOW findings were read against the code by the tab and
+fixed after the 9; no round graded them and no coach ran (the lead decides whether a read of them is
+wanted before the landing).
+
+- **F-18, a relative name.** Red first, on the head of round 4: a relative Â`HOMEÂ` was admitted
+  (`GRADE/502/files/red-f18/`). The fix (`9bf81dde`, the spec in `e6b967a0`): a relative
+  Â`TMAX_SOCKETÂ`, Â`HOMEÂ`, Â`TMPDIRÂ`, Â`TMAX_WORKSPACE_DIRÂ`, Â`TMAX_LOG_PATHÂ` or Â`--init-fileÂ` is refused â€”
+  first, wherever the caller stands. Through the real entry the worktree is under the home of the
+  account, and a relative Â`wsÂ` was refused as "inside the home" by the rule that came first: refused
+  either way, but by a rule that depended on where the caller stands; the rule of the relative name
+  stands before it now (one row of the table and one of the live file, with the home of the account
+  set to the parent of the working folder). Measured on the way: the bun RUNTIME puts its cache
+  under whatever Â`HOMEÂ` it is given, a relative one too; the two children of the row that carry a
+  relative Â`HOMEÂ` or Â`TMPDIRÂ` run in the private folder of the test, so that what the row compares
+  under the root of the repository is only what tmax could write.
+- **F-19, the two spellings of Â`-wÂ`.** Rows in Â`9bf81ddeÂ`: Â`--workspace NAMEÂ` and Â`-w new:NAMEÂ`, bare
+  through Â`bin/tmaxÂ` (refused), and with the flag through Â`bin/tmaxÂ` on the stand-in socket with a
+  private Â`HOMEÂ` (admitted: the workspace is made in the daemon of the stand-in).
+- **One row more before the mutation run (`23dde079`).** Walking the mutations planned, one had no
+  row to kill it: had the launcher stopped handing the flag to the client's door on the diagnostic
+  pass-through, Â`tmax --not-private --captureÂ` would have been refused there. The row sends that call
+  through Â`bin/tmaxÂ`.
+- **Tokens of round 4 (bytes / 4):** prompt 5437, spec 5263, verdict 1522.
 
 ## Evidence (written once, at the end)
 
