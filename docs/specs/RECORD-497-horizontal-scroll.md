@@ -305,6 +305,12 @@ round needs to judge the spec.
   both; the two files were restored from the last commit and the edits made again through ONE helper
   (`scratch-hscroll/edit-lib.ts`: every occurrence replaced through a function, one at a time).
 - **Tokens (bytes / 4):** prompt 3578 (with the section of round 2: 1139), spec 7856 (as the round read it), verdict 984, coach 2411.
+- **After the round, told as it happened:** the first run of round 4 (16:04:57 to 16:14:08, on `9cff0a58`, with
+  the evidence `GRADE/497/rows-r4.log`: 103 files of 103 pass, the typechecks 0 errors) ended with NO verdict: the
+  session of the grader was refused by the usage limit of GLM (`API Error: Request rejected (429)`, in a `grade.md`
+  of three lines; that file and its `.done`, `.log`, `.verifier` and `.launcher.log` were removed by their names
+  before the second run). Round 4 was started again at 19:38:33 on the same head and the same prompt (sha
+  `4f10671dd664`). The scores so far are 5, 7, 8; the cap is ten rounds.
 
 ## Evidence (written once, at the end)
 
