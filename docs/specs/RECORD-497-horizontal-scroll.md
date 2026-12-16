@@ -7,10 +7,16 @@ Rule: `rules/specs.md`.
 
 ## Findings
 
-One line by finding. A finding that is fixed stays here with the round that closed it. No round has run.
+One line by finding. A finding that is fixed stays here with the round that closed it.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-8 | HIGH | The source of the head (`909a62e5`, from `8cb4d526`) does NOT refuse a negative number: the setters hold the MUTATION of the settings (`if (!Number.isInteger(value))`), because the script of that mutation ended with `process.exit` inside its `try`, so its `finally` never put the source back, and the commit was made from that file. The four rows of the settings are red on the head. The manual says a refusal the code has not. | fixed `5f3af17e`, awaiting round 2 |
+| F-2 | 1 | C-5 | MEDIUM | The criterion says `ze` "does not scroll when the cursor is on the screen"; the code and Neovim's row `ze-scrolled-cursor-on-screen` (`5zlze`: from 5 to 0 with the cursor on screen) say the opposite. The name of the row says it too. | fixed `5f3af17e` (the docstring) and in the spec, awaiting round 2 |
+| F-3 | 1 | the design 6 | MEDIUM | The renderer reads the marks from `state.activeMinorModes`, the modes of the FOCUSED buffer, for every pane (`buffer-lines.ts:1388`): a pane that shows a buffer without the mode draws the marks of the focused buffer. `windowWrapActive` derives wrap for each pane from its own buffer. No row reaches it: the rows have one window. | fixed `5f3af17e` (the code and two rows), awaiting round 2 |
+| F-4 | 1 | C-1, C-2, C-3 | LOW | The evidence of the live half (`rows-r1.log`) holds 75 files and NONE of the three files of the piece: `files.txt` was made from the list of the first session, before they existed. No log under `GRADE/497` with a line of head records a run of the renderer and of the client file; the only green of the editor file (`settings-green-table.log`) was written before the commit it claims. | closed in the scripts of the evidence (`GRADE/497/files-of.ts`), awaiting round 2 |
+| F-5 | 1 | C-3 | LOW | The Evidence of C-3 says 9 rows and lists nine; the file of the real client runs ten (`dots-g$` was added). | fixed in the spec, awaiting round 2 |
+| F-6 | 1 | the design 1 | LOW | "When there is no room on both sides, the cursor goes to the middle": the branch `offRight >= offLeft` of `followLeft` (`horizontal-scroll.ts:99`) is reached by no row of the table (the cases set a margin of 1 or 2 only). | fixed `5f3af17e` (five rows), awaiting round 2 |
 
 ## Measured before round 1
 
@@ -124,13 +130,64 @@ round needs to judge the spec.
   (M11, M13); when that line is on `main`, the branch is rebased and the `.info` is built once more with the
   Makefile before the landing.
 
-## Round 1 — begun 2026-12-16, after 13:30
+## Round 1 — 2026-12-16
 
-Round 1 runs on `3fbdb1bc` with the spec of that head. The evidence of the live half is made by the tab
-behind its guard (a private socket, a private temp folder, a private home) and given to the grader as logs.
+- **Head:** `909a62e5` (on `main` `82a6f857`). **Grader:** glm-5.4[1m], headless and read-only (13:59:05 to
+  14:08:38). The evidence: `GRADE/497/rows-r1.log` (75 files of 75 pass, on `c44bfd34`: `909a62e5` changes
+  docs only), `main-red-r1.log` (2 + 1 rows red on main too), `typecheck-r1.log` (the four projects, 0 errors).
+- **Verdict:** C-1, C-2, C-3, C-4, C-6, C-7, C-9, C-10, C-11 MET; C-5 and C-8 NOT MET; C-12 and C-13 DEFERRED.
+  `GRADE: 5/10`. Six findings (one HIGH, two MEDIUM, three LOW), `GRADE/497/round-1/grade.md`. What it attacked
+  and found holding: the cells that are not Neovim's (`tmaxCells`) are only where the user decided; the pins;
+  the rows of the table against the rules.
+- **Read against the code by the tab before the coach:** F-1 is TRUE (`git show HEAD:src/editor/api/jump-ops.ts`
+  holds `if (!Number.isInteger(value))`): the script of the mutation of the settings (`GRADE/497/mutate-settings.ts`)
+  called `process.exit` inside its `try`, its `finally` never ran, the file kept the mutation, and the tab
+  committed it (`8cb4d526`) without running the rows after the mutation; the one look of the tab after the
+  script compared the NUMBER of changed lines, which is the same with and without the refusal.
+- **Coach:** glm-5.4[1m], read only, with the answer of the grader (`GRADE/497/round-1/COACH.md`,
+  14:09:45 to 14:15:00; its lines, one by finding):
+  - F-1, C-8, HIGH, `jump-ops.ts:733`: of one rule the code says less than its rows and its manual; put the check
+    back, one line. No other member: the clamp of `sidescrollOf` answers a config written another way, C-8 does not
+    ask for it.
+  - F-2, C-5, MEDIUM, `SPEC-497:122`: a sentence of the criterion narrower than the code and than Neovim; say what
+    the code does. Members: the docstring of `scroll-cursor-end` (`motions.tlisp:208`), which told half.
+  - F-3, the design 6, MEDIUM, `buffer-lines.ts:1388`: a property of the display read once from the focused buffer
+    and drawn in a pane that shows another buffer. The coach recommended naming the limit and leaving the code
+    (it crosses the wire). Members: the comment at `:778`, the comment of the renderer file.
+  - F-4, C-1 to C-3, LOW: evidence of another source than the committed one — a log with no head line, written
+    before the commit it stands for, or a list that leaves out the files of the piece. Members: three logs without
+    a head line (`settings-red-table.log`, `typecheck-src-r1.log`, `typecheck-test-r1.log`), `mutate-settings.out`.
+  - F-5, C-3, LOW: a number in the spec that the file left behind. Members: the counts in the Evidence of C-1 and
+    C-2, and the count of the table in the introduction.
+  - F-6, the design 1, LOW: a rule that states what Neovim does where no case asked Neovim; one case, Neovim
+    answers. The coach corrected the grader on one statement: the branch IS reached by the rows that bring the
+    cursor back left (`left-margin2`, `left-step1-margin2`); what no case had is "no room on both sides".
+- **Classes:** (1) a script that changes a file for a measure and does not put it back on every exit (F-1);
+  (2) a sentence wider or narrower than the code, in a criterion and in a docstring (F-2); (3) a property of the
+  display read from the focused buffer for every pane (F-3); (4) evidence of another source than the committed
+  one (F-4); (5) a number in the spec that a file left behind (F-5); (6) a rule of the design that no case asked
+  of Neovim (F-6).
+- **Fix:** `5f3af17e` (the code, the rows and one file of another issue) and the commit of the spec that follows it.
+  By class: (1) the line back; the script of the mutation puts its file back before anything else and compares
+  it (`mutate-settings-r2.out`: the two negative rows red, "as it was"); (2) the sentence of C-5 and the
+  docstring; (3) ONE DEPARTURE from the coach: the code is changed, not only the spec — the marks of each pane
+  travel beside its wrap (`windowEdgeMarks`: the contract, `computeWindowEdgeMarks`, the wire record, the two
+  ends of the serialization, `windowEdgeMarksActive`), and two rows prove it (`hscroll-497-panes.test.ts`:
+  seen red before the fix, `GRADE/497/panes-red.log`, green after), because the audit of #334 asks it of every
+  pane and a row can prove it; (4) the list of the files is MADE FROM THE CODE now (`GRADE/497/files-of.ts`: 105
+  files; the first list had 77 and missed 27), the three files of the piece are in it, and the logs without a
+  head line are named here: `settings-red-table.log` (13:38) is the red first on the tree before `8cb4d526`;
+  `typecheck-src-r1.log` and `typecheck-test-r1.log` (13:40, empty) are not the evidence; `typecheck-r1.log`
+  (13:58, the four projects, 0 errors, on `c44bfd34`) is; (5) the numbers that are not the claim are gone from
+  the spec; (6) five cases answered by Neovim (`GRADE/497/gen-table-r1fix.out`): `noroom-cjk` L0 C3,
+  `noroom-l-move` L13 C11, `noroom-1l` L0 C5, `noroom-wide` L0 C11, `noroom-left` L2 C11 — the middle; the code
+  already held the rule.
+- **A regression the fix found on the way, in a file of no list:** `test/unit/visual-line-mode.test.ts` had 3
+  rows red on the piece and whole on `main` `82a6f857` (`GRADE/497/main-visual-line-mode.log`: 22 pass). The
+  three took the old unconditional `...` for their proof that a pane clips. Each keeps its title and proves it
+  by what was decided (nothing with the marks off, `..` and `>` with them on); one row added. 23 pass.
+- **Tokens (bytes / 4):** prompt 2143, spec 7002 (as the round read it: 27178 bytes before the lines of 13:56), verdict 1219, coach 4440.
 
-Round 1 waits for the answer of the user to Q-1 (the lead, 03:50 on 2026-12-16): until it comes nothing
-changes about the marks, and C-10 has no row.
 
 ## Evidence (written once, at the end)
 
