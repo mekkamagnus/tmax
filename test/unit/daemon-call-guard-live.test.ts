@@ -637,6 +637,11 @@ describe("#502: a daemon call without private settings is refused before anythin
     expect(binTmax([NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"], person).stdout.trim()).toBe("3");
     expect(binTmaxclient([NOT_PRIVATE_FLAG, "--eval", "(+ 40 2)"], person).stdout.trim()).toBe("42");
     expect(realEntry([NOT_PRIVATE_FLAG, "--ping"], person).code).toBe(0);
+    // The diagnostic pass-through: the launcher hands the flag on to the client's door, which judges the call again.
+    const captured = binTmax([NOT_PRIVATE_FLAG, "--capture"], person);
+    expect(captured.code).toBe(0);
+    expect(captured.stderr).not.toContain("tmax: refused");
+    expect(captured.stdout.length).toBeGreaterThan(0);
     const workspace = Bun.spawn([join(REPO, "bin", "tmax"), NOT_PRIVATE_FLAG, "-w", "guard502"], { env: person, cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "pipe" });
     const said = await Promise.race([new Response(workspace.stderr).text(), sleep(15_000).then(() => "still running")]);
     try { workspace.kill("SIGKILL"); } catch { /* gone already */ }
