@@ -669,4 +669,47 @@ round needs to judge the spec.
 
 ## Evidence (written once, at the end)
 
-Empty until the chain of the end runs on the head that lands.
+Written 2026-12-17 at 05:59, on the head `9d90646e` (the branch rebased on `origin/main` `9a564b7a`; the commit
+that holds this section follows it and changes docs only). Every run behind the gate (`GRADE/497/gate.sh`: one
+heavy run at a time), each file alone, through `GRADE/497/private-run.sh` (a private socket, a private temp folder
+and a private home in the same command line). No script removed a folder: every private folder was removed by its
+literal names, in a command of its own.
+
+**C-12 — what the change must not break.**
+- The files that can see the change: 138, from four sources (`GRADE/497/files-of.ts`: the names of the scroll, the
+  marks and the help; the callers of the renderer; the readers of the manual and of its built info; the tests that
+  record the commands, the callables or a rule on the docstrings). Each alone: 138 of 138 pass (`rows-final.log`,
+  04:57:54 to 05:14:31).
+- Two files are red on main as well and run apart: `chore44-baseline-inventory` (2 rows) and `helpful-rich-help`
+  (1 row) (`main-red-final.log`).
+- The full unit suite on the head (`full-unit-final.log`, 05:32:26 to 05:50:07): 8811 pass, 16 skip, 1 todo,
+  17 fail (8845 tests, 454 files).
+- The full unit suite on main `9a564b7a`, in a worktree apart (`full-unit-main.log`, 02:31:30 to 02:52:25): 8476
+  pass, 1 todo, 21 fail (8498 tests, 450 files). The first line of that log names the head of the branch, because the
+  wrapper prints the head of this worktree; the folder and the commit of the run are in `main-suite.launcher.log`.
+- Compared BY NAME (`failures-final.txt`, `failures-main.txt`): every row that fails on the head fails on main —
+  17 of 17 — and no row fails on the head that does not fail on main. Four rows failed in the run of main and not
+  in the run of the head (`#290 — checkout > no ref → DETACHED at the sha`, `#426 … THE PROOF (M10)`, and two of
+  `#428`): rows through a real client or a checkout, which fail in one run and pass in another under the load (one of
+  them had failed in the first run of the branch).
+- The first comparison, on the head before the commit of the end (`full-unit-end.log` on `947bfc8e`: 8794 pass,
+  24 fail), found four rows red on the branch and not on main, all of this piece: five docstrings began with "To"
+  (the rule of #447), and three tests record the count or the list of the commands and of the callables (the piece
+  adds 9 commands and 17 callables, measured in an editor of each tree). Translated in `9d90646e`.
+- The sweep on the head (`sweep-final.log`, 05:51:08 to 05:57:53): 62 passed, 2 failed —
+  `eval-27-eval-last-sexp-buffer`, `eval-47-tabs-viewport-misc`. On main (`sweep-main.log`, 04:41:48 to 04:48:21):
+  62 passed, 2 failed — the same two (`failures-final-sweep.txt`, `failures-main-sweep.txt`).
+
+**C-13 — the chain of the end.**
+- The typechecks: `typecheck:src`, `typecheck:test`, `typecheck:tmax-use` and `typecheck:bench` exit 0
+  (`typecheck-final.log`).
+- The mutations, once (`mutations-end.log`, on `947bfc8e`, 00:32:04 to 01:01:31): 50 of 59 killed. The nine that
+  were not are settled under "The end": five by rows written for them and measured by hand, three equivalent for a
+  reason read in the code, one out of the list. The list has 58 mutations.
+- The full suite and the sweep: above, run once on the final code.
+
+**What was not graded again.** Two changes under `src/` came after the grade of round 7: the place of the terminal's
+cursor is computed with the width of the focused pane (`228bad36`), and the view keeps the cursor in the text before
+a key too (`edfa50e1`); with them five docstrings that begin with an act (`9d90646e`). Each was measured before it
+was made and has its row. The rule of the user is that a part lands at the first 9 and that the suite and the sweep
+run once, on the final code.
