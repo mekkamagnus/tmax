@@ -4,7 +4,8 @@ Status: <planned | in grading, branch `<branch>` | landed `<sha>`, grade N>
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-<n>-<name>.md` beside this file. This file changes only when the goal, a
-criterion, a decision, the census or a point under Open changes. Rule: `rules/specs.md`.
+criterion, a decision, the census, a point under Open, a point under "Out of this piece" or
+"Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
 
 ## Goal
 

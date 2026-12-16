@@ -8,20 +8,23 @@ the table of findings. Rule: `rules/specs.md`.
 
 ## Findings
 
-One line by finding. A finding that is fixed stays here with the round that closed it.
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status
+names rounds, never a sha: the commits of a fix are named, by sha and subject, in the section of
+their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | <k> | C-<n> | HIGH \| MEDIUM \| LOW | <one line> | open \| fixed `<sha>`, closed round <k> |
+| F-1 | <k> | C-<n> | HIGH \| MEDIUM \| LOW | <one line> | open \| fixed after round <k>, closed round <k> |
 
 ## Measured before round 1
 
 <What was measured to write the spec: the census and its numbers. One line by measure: what was
-measured, by what command, what was observed. These lines are not changed after round 1.>
+measured, by what command, what was observed. A sentence that a round finds without a measure is
+measured in that round: its row joins this table and names the round. A row is not changed.>
 
 ## Round <k> — <date>
 
-- **Head:** `<sha>`. **Grader:** <codex \| glm-5.4[1m]> (a change of grader is written here).
+- **Head:** `<sha>`, `<the subject of that commit>`. **Grader:** <codex \| glm-5.4[1m]> (a change of grader is written here).
 - **Verdict:** C-1 MET; C-2 NOT MET; … `GRADE: N/10`.
 - **Coach:** <one line by finding, in the form the coach was asked for; its lines are the rows of the table above. Its whole answer is `GRADE/<n>/round-<k>/COACH.md`. `none` in a round without a coach.>
 - **Classes:** <the classes of the findings not met>.
@@ -30,7 +33,8 @@ measured, by what command, what was observed. These lines are not changed after 
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines.
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
+make is written `none`, with its reason in a clause.
 
 - **Full unit suite:** <n pass, n fail: the failures of main by name>. Log: `GRADE/<n>/…`.
 - **Sweep:** <n passed, n failed: the known failures>. Log: `GRADE/<n>/…`.

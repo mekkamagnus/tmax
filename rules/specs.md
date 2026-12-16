@@ -9,8 +9,8 @@ A piece that goes through a grading loop has TWO committed files beside each oth
 
 | File | Holds | Changes |
 |---|---|---|
-| `SPEC-<n>-<name>.md` | The goal, the decisions of the user, the criteria, the census, Open | Only when one of those changes |
-| `RECORD-<n>-<name>.md` | The findings, what was measured before round 1, the history of the rounds, the evidence of the end | After each round |
+| `SPEC-<n>-<name>.md` | The goal, the decisions of the user, the criteria, the census, Open, what is out of the piece, and where the rest is | Only when one of those, or its Status, changes |
+| `RECORD-<n>-<name>.md` | The findings, what was measured before round 1, the history of the rounds, the evidence of the end | Before round 1, after each round, at the end |
 
 Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-record-template.md`.
 
@@ -22,8 +22,9 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
 - A finding, a verdict, the answer of a coach, the fix of a round and the numbers of the evidence
   go to the record. They are history: they are not reworded after they are written. The Status of
   a finding is the one thing a round brings up to date.
-- What was measured before round 1 goes to the record, under "Measured before round 1", and is
-  not changed after.
+- What was measured before round 1 goes to the record, under "Measured before round 1". A sentence
+  that a round finds without a measure is measured in that round: its row joins the same table and
+  names the round. A row is not changed.
 - A finding that belongs to another issue goes under "Out of this piece" of the spec: one line by
   point, with the issue when it has one.
 - A criterion that asks for the record of a run is marked `(record)` in the spec and is judged
@@ -33,7 +34,8 @@ Templates: `docs/templates/graded-spec-template.md` and `docs/templates/graded-r
 
 - The prompt of a round carries the spec WHOLE, the section of the round before, and the table of
   findings. It does not carry the whole record.
-- After a round only the record is written. The spec is not rewritten by a script after a round.
+- After a round, of the two files only the record is written. The spec is not rewritten by a script
+  after a round.
 - A change to the spec is a commit of its own that says what changed and why.
 - A rebase renames the commits of a branch: the record names the subject of a commit beside its
   sha.
@@ -76,7 +78,8 @@ criteria, the decisions and Open in the spec. Nothing else of it is rewritten.
 
 ## Why
 
-On 2026-12-15 `SPEC-469` read 24.9K tokens, and about 11.4K of them were the history of its
+Before its history was moved, on 2026-12-15, `SPEC-469` read 24.9K tokens, and about 11.4K of
+them were the history of its
 rounds. What a session reads stays in its context and is paid for again at every later call.
 At bytes / 4: 99,471 bytes at the commit before the move (`ba878ede`), 53,927 at the move (`ec6d063e`).
 The user chose the split on 2026-12-15 ("Let's implement R2").
