@@ -725,13 +725,14 @@ export function createJumpOps(
     if (Either.isLeft(count)) return Either.left(count.left);
     return number(stringWidth(cursorLineText()));
   });
-  /** A setting of the scroll written into the editor config: the rest of the config stays. */
+  /** A setting of the scroll written into the editor config: the rest of the config stays. A negative number
+   *  and a fraction are refused and the setting keeps its value, as Neovim refuses them (E487, E521). */
   const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff", primitive: string): Either<AppError, TLispValue> => {
     const value = numberArg(args, primitive);
     if (typeof value !== "number") return value;
-    if (!Number.isFinite(value) || value < 0) return Either.left(createValidationError("RangeError", `${name} must be a number of 0 or more`, name, value));
-    setConfig?.({ ...config(), [name]: Math.floor(value) });
-    return number(Math.floor(value));
+    if (!Number.isInteger(value)) return Either.left(createValidationError("RangeError", `${name} must be a whole number of 0 or more`, name, value));
+    setConfig?.({ ...config(), [name]: value });
+    return number(value);
   };
   api.set("sidescroll-set", (args) => setSetting(args, "sidescroll", "sidescroll-set"));
   api.set("sidescrolloff-set", (args) => setSetting(args, "sidescrolloff", "sidescrolloff-set"));

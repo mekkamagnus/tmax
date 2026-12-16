@@ -25,6 +25,7 @@ import { createEditorFixture, executeTlisp, type EditorFixture } from "../helper
 import { MockTerminal } from "../mocks/terminal.ts";
 import { tokenizeTerminalInput } from "../../src/core/terminal.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
+import { Either } from "../../src/utils/task-either.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
 import { answerOf, givenOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
 
@@ -104,6 +105,32 @@ describe("#497 — the table of Neovim in an editor: the keys of a row give the 
     test(titleOf(row), { timeout: TIMEOUT }, async () => {
       expect(await runRow(row)).toEqual(givenOf(row));
     });
+  }
+});
+
+describe("#497 — the two settings refuse what Neovim refuses: a negative number and a fraction are refused, and the setting keeps its value", () => {
+  // Neovim 0.11.2: `set sidescroll=-1` answers E487 "Argument must be positive", `set sidescroll=2.5` answers
+  // E521 "Number required after =", and the setting keeps its value (GRADE/497/neovim-settings-probe.out).
+  const REFUSED: readonly [name: string, set: string, get: string, byDefault: number][] = [
+    ["sidescroll", "sidescroll-set", "sidescroll-get", 1],
+    ["sidescrolloff", "sidescrolloff-set", "sidescrolloff-get", 0],
+  ];
+  for (const [name, set, get, byDefault] of REFUSED) {
+    for (const [what, value] of [["a negative number", "-1"], ["a fraction", "2.5"]] as const) {
+      test(`${name}: ${what} (${value}) is refused, and the setting keeps its value: ${byDefault} by default, and 3 after it was set to 3`, async () => {
+        const fixture: EditorFixture = await createEditorFixture({ initialContent: "the quick brown fox jumps over the lazy dog and keeps running far beyond" });
+        try {
+          const refused = (): boolean => Either.isLeft(fixture.editor.getInterpreter().execute(`(${set} ${value})`));
+          expect(refused()).toBe(true);
+          expect(text(executeTlisp(fixture.editor, `(${get})`))).toBe(String(byDefault));
+          executeTlisp(fixture.editor, `(${set} 3)`);
+          expect(refused()).toBe(true);
+          expect(text(executeTlisp(fixture.editor, `(${get})`))).toBe("3");
+        } finally {
+          fixture.dispose();
+        }
+      }, TIMEOUT);
+    }
   }
 });
 

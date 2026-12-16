@@ -10369,7 +10369,7 @@ Return the number of screen columns the cursor's line takes (a wide character co
 @end deffn
 
 @deffn Function sidescroll-set n
-Set the least number of columns a sideways scroll moves when the cursor would leave the window (the default is 1). With 0 the cursor is put in the middle of the window instead. Not used by @code{zl}, @code{zh}, @code{zL} and @code{zH}.
+Set the least number of columns a sideways scroll moves when the cursor would leave the window (the default is 1). With 0 the cursor is put in the middle of the window instead. Not used by @code{zl}, @code{zh}, @code{zL} and @code{zH}. A negative number or a fraction is refused and the setting keeps its value, as in Neovim.
 @end deffn
 
 @deffn Function sidescroll-get
@@ -10377,7 +10377,7 @@ Return the value of @code{sidescroll} (by default 1).
 @end deffn
 
 @deffn Function sidescrolloff-set n
-Set the number of screen columns kept free to the left and to the right of the cursor when lines do not wrap (the default is 0).
+Set the number of screen columns kept free to the left and to the right of the cursor when lines do not wrap (the default is 0). A negative number or a fraction is refused and the setting keeps its value, as in Neovim.
 @end deffn
 
 @deffn Function sidescrolloff-get

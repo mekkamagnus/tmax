@@ -9180,14 +9180,17 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      Set the least number of columns a sideways scroll moves when the
      cursor would leave the window (the default is 1).  With 0 the
      cursor is put in the middle of the window instead.  Not used by
-     ‘zl’, ‘zh’, ‘zL’ and ‘zH’.
+     ‘zl’, ‘zh’, ‘zL’ and ‘zH’.  A negative number or a fraction is
+     refused and the setting keeps its value, as in Neovim.
 
  -- Function: sidescroll-get
      Return the value of ‘sidescroll’ (by default 1).
 
  -- Function: sidescrolloff-set n
      Set the number of screen columns kept free to the left and to the
-     right of the cursor when lines do not wrap (the default is 0).
+     right of the cursor when lines do not wrap (the default is 0).  A
+     negative number or a fraction is refused and the setting keeps its
+     value, as in Neovim.
 
  -- Function: sidescrolloff-get
      Return the value of ‘sidescrolloff’ (by default 0).
@@ -9877,10 +9880,10 @@ Node: Editor API --- Miscellaneous402925
 Node: Editor API --- AST471868
 Node: Editor API --- Clipboard474740
 Node: Editor API --- Terminal & Viewport475477
-Node: Editor API --- Browse URL479412
-Node: Editor API --- Confirmations483760
-Node: Testing Framework501028
-Node: Index502407
+Node: Editor API --- Browse URL479609
+Node: Editor API --- Confirmations483957
+Node: Testing Framework501225
+Node: Index502604
 
 End Tag Table
 
