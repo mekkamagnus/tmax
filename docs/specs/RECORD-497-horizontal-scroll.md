@@ -625,6 +625,48 @@ round needs to judge the spec.
   are over, and 8 lesson lines of work landed on or before 2026-12-14.
 - **Tokens (bytes / 4):** prompt 4198 (with the section of round 6: 1549), verdict 767, no coach.
 
+## The end — 2026-12-17 (after the grade of round 7; not graded again)
+
+- **The rebase and the papers.** The branch was rebased on `origin/main` `9a564b7a` (59 commits ahead of the base): one
+  stop, the built file; `tlisp.info` is built again with the Makefile of main (`947bfc8e` before the commit of the
+  end). The two papers of the tab are out of the history of the branch (`git filter-branch` over the commits above
+  main; verified: the same 28 subjects, the trees differ by the two files alone) and stay in the worktree, untracked.
+  The shas of every commit changed: the fix of round 4 is `cc1d5209`, round 5 `af3782e8`, round 6 `43567cf5`, the fix
+  after round 7 `228bad36`.
+- **The chain of the end on `947bfc8e`** (`GRADE/497/end-end.launcher.log`, 00:19:04 to 01:26:08, detached): the
+  evidence (`rows-end.log`: 119 files of 119 pass; `main-red-end.log`: 2 + 1 rows red on main too; `typecheck-end.log`:
+  the four projects, 0 errors); the mutation run ONCE; the full unit suite; the sweep.
+- **The mutation run, once** (`GRADE/497/mutations-end.log`, 00:32:04 to 01:01:31): 50 of 59 killed; every file as it
+  was. The list had not parsed until then (two `const` lines inside its array, written in round 4; the list is
+  loaded only by this run). The nine, each read against the code and measured by hand (`GRADE/497/mutate-end.log`,
+  `mutate-end-m23.log`, `mutate-end-m51.log`, `m51-probe.launcher.log`):
+  - Killed by rows written for them, every answer Neovim's: m08 by `zh-pull-margin2`; m09 by `cjk-zh-pull-cut`; m46 by
+    `count2-g$`; m23 by the row of the panes file on a line with a tab (the cursor's cells and the character at a
+    cell: the rows of the table with a tab are out of the issue, #503); m45, stale since round 3, re-pointed and
+    killed by nine rows.
+  - m13 led further than a row. The row written for it (the cursor on character 25 by a command, no key, then `zH`)
+    made Neovim answer the first column 0 and the cursor on character 19, where tmax answered 6 and 25. Read in the
+    source of Neovim: the cursor is validated BEFORE a key and after it (`curs_columns`), while `set_leftcol` itself
+    returns quickly when the column does not change. In tmax the follow was asked after a key only. So
+    `Editor.followTheCursor()` is asked before the key and after it (`edfa50e1`); after any key it changes nothing. The
+    row passes; m13 is equivalent now (the cursor is inside the window when a key comes).
+  - Equivalent, each for a reason read in the code: m36 (the primitive clamps a negative column to 0: `ze` gives the
+    same column with and without its test); m51 (after the step down, `g$` moves the cursor to the last cell of the
+    screen row it is on: the cell chosen on the next line decides the row only — found at the fourth probe; the first
+    three were wrong: the counts were chained, the terminal was not sized as the rows size it, and a copy of the loop
+    had a parenthesis too many).
+  - Out of the list: m28. No one line decides that a mode is off at start (the fourth argument of `define-minor-mode`
+    says GLOBAL, and `initValue` is written twice and read nowhere); the rows of a fresh editor prove it
+    (`marks-off-long`, `dots-off`, `long-ze`, `cjk-zl`).
+- **Seen at the end and not changed** (outside the piece, #503): the width of a LINE (`line-display-width`) counts a
+  tab as no cell, where the cursor counts one.
+- **The table has 145 rows** (5 at the end: the rows the run named and the row of the follow before the key).
+- **A slip that cost a run, told:** the first "run of main" for the comparison by name was no run of main: its script
+  went back to the worktree of the branch inside its gate (a `cd`), the full unit suite ran on the tree of the branch
+  while it was being edited, and its sweep was stopped. Its logs are kept apart under `GRADE/497/wrong-run-of-main/`
+  with a README; the list it produced was discarded before any use was made of it. The script opens the gate in a
+  subshell now and refuses to run outside the worktree of main.
+
 ## Evidence (written once, at the end)
 
 Empty until the chain of the end runs on the head that lands.
