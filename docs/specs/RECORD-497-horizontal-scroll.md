@@ -17,13 +17,16 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-4 | 1 | C-1, C-2, C-3 | LOW | The evidence of the live half (`rows-r1.log`) holds 75 files and NONE of the three files of the piece: `files.txt` was made from the list of the first session, before they existed. No log under `GRADE/497` with a line of head records a run of the renderer and of the client file; the only green of the editor file (`settings-green-table.log`) was written before the commit it claims. | closed in the scripts of the evidence (`GRADE/497/files-of.ts`); closed round 2 (none is named again) |
 | F-5 | 1 | C-3 | LOW | The Evidence of C-3 says 9 rows and lists nine; the file of the real client runs ten (`dots-g$` was added). | fixed in the spec; closed round 2 (none is named again) |
 | F-6 | 1 | the design 1 | LOW | "When there is no room on both sides, the cursor goes to the middle": the branch `offRight >= offLeft` of `followLeft` (`horizontal-scroll.ts:99`) is reached by no row of the table (the cases set a margin of 1 or 2 only). | fixed `5f3af17e` (five rows); closed round 2 (none is named again) |
-| F-7 | 2 | C-11 | MEDIUM | C-11 says the manual has an entry for each of the mode and its three names. It has one entry, `edge-marks-set`: `global-edge-marks-mode` is in neither the manual nor the built info (`rg -c` answers nothing in both), and `edge-marks-mode` has no entry of its own. | fixed `610c779a` (two entries of the manual and the .info), awaiting round 3 |
-| F-8 | 2 | C-10 | LOW | No row proves "a wide character that does not fit before them leaves its cell blank": in `dots-wide` the wide characters end at cell 10 and fit before the dots at 11 to 13; no case places a wide character at cell 11 of 13. | fixed `610c779a` (two rows), awaiting round 3 |
-| F-9 | 2 | C-5 | LOW | The sentence of C-5 says "less the margin" where the code and Neovim ADD it (`normal.c:2900`: `if (col + siso < n) col = 0; else col = col + siso - n + 1`). No row stands at the boundary (the cursor's character ending at cell 18 or 19 of 20 with a margin of 2). The class of finding 2 of round 1, on the same sentence: the sentence proposed by the coach was taken without reading its sign against the code. | fixed in the spec and `610c779a` (three rows, the docstring), awaiting round 3 |
-| F-10 | 2 | C-7 | LOW | `g$` with a count in Neovim goes down count − 1 lines first (`normal.c:5334`); tmax consumes the count and drops it. No row has a count on a `g` key but `gM`. | fixed `610c779a` (the code and five rows), awaiting round 3 |
-| F-11 | 2 | C-4 | LOW | In a window that is not the only one, the editor asks the calculation with the width of the WHOLE terminal (`editor.ts:2903`, and `window-text-width`, `viewport-left-set`) while the renderer asks it with the width of the pane (`buffer-lines.ts:1367`): read in the code, in a side-by-side split each key makes the text slide under the cursor. No row reaches it; "Out of this piece" does not say it. | fixed `610c779a` (the code and one row), awaiting round 3 |
-| F-12 | 2 | C-8 | LOW | No row proves that the renderer reads the two settings: the renderer file builds every state with a config that has neither, and in the editor file the ask of the renderer changes nothing. A renderer with the step 1 and the margin 0 would pass every row. | fixed `610c779a` (the config of the renderer's state and eleven rows), awaiting round 3 |
-| F-13 | 2 | — | LOW | Two places of the spec keep the text of an earlier state beside the new one: the line of status has a stray line ("the user to Q-1 (the old marks). Not pushed."), and rule 7 of the design tells what the rows drew before the change beside what they draw now. | fixed in the spec, awaiting round 3 |
+| F-7 | 2 | C-11 | MEDIUM | C-11 says the manual has an entry for each of the mode and its three names. It has one entry, `edge-marks-set`: `global-edge-marks-mode` is in neither the manual nor the built info (`rg -c` answers nothing in both), and `edge-marks-mode` has no entry of its own. | fixed `610c779a` (two entries of the manual and the .info); closed round 3 (none is named again) |
+| F-8 | 2 | C-10 | LOW | No row proves "a wide character that does not fit before them leaves its cell blank": in `dots-wide` the wide characters end at cell 10 and fit before the dots at 11 to 13; no case places a wide character at cell 11 of 13. | fixed `610c779a` (two rows); closed round 3 (none is named again) |
+| F-9 | 2 | C-5 | LOW | The sentence of C-5 says "less the margin" where the code and Neovim ADD it (`normal.c:2900`: `if (col + siso < n) col = 0; else col = col + siso - n + 1`). No row stands at the boundary (the cursor's character ending at cell 18 or 19 of 20 with a margin of 2). The class of finding 2 of round 1, on the same sentence: the sentence proposed by the coach was taken without reading its sign against the code. | fixed in the spec and `610c779a` (three rows, the docstring); closed round 3 (none is named again) |
+| F-10 | 2 | C-7 | LOW | `g$` with a count in Neovim goes down count − 1 lines first (`normal.c:5334`); tmax consumes the count and drops it. No row has a count on a `g` key but `gM`. | fixed `610c779a` (the code and five rows); closed round 3 (none is named again) |
+| F-11 | 2 | C-4 | LOW | In a window that is not the only one, the editor asks the calculation with the width of the WHOLE terminal (`editor.ts:2903`, and `window-text-width`, `viewport-left-set`) while the renderer asks it with the width of the pane (`buffer-lines.ts:1367`): read in the code, in a side-by-side split each key makes the text slide under the cursor. No row reaches it; "Out of this piece" does not say it. | fixed `610c779a` (the code and one row); closed round 3 (none is named again) |
+| F-12 | 2 | C-8 | LOW | No row proves that the renderer reads the two settings: the renderer file builds every state with a config that has neither, and in the editor file the ask of the renderer changes nothing. A renderer with the step 1 and the margin 0 would pass every row. | fixed `610c779a` (the config of the renderer's state and eleven rows); closed round 3 (none is named again) |
+| F-13 | 2 | — | LOW | Two places of the spec keep the text of an earlier state beside the new one: the line of status has a stray line ("the user to Q-1 (the old marks). Not pushed."), and rule 7 of the design tells what the rows drew before the change beside what they draw now. | fixed in the spec; closed round 3 (none is named again) |
+| F-14 | 3 | C-6 | MEDIUM | The key `0` (`normal.tlisp:177`: `(progn (line-first-column) (viewport-left-set 0))`) puts the cursor on the first column BEFORE it calls the primitive, and the primitive moves the cursor since the change: with `sidescrolloff` 2 and a scrolled view, `0` ends on the third character where Neovim ends on the first. No row runs `0`, nor any key outside the key set with a margin set. The primitive itself matches `set_leftcol`; the caller is what Neovim does not route through it. | fixed `1a91fe49` (the binding and four rows), awaiting round 4 |
+| F-15 | 3 | C-7 | LOW | `g$` with a count in a buffer that wraps goes down count − 1 LOGICAL lines; Neovim takes another path with 'wrap' on (`normal.c:5329`, `nv_screego`): count − 1 SCREEN lines, then the end of that screen line. No row has a count with wrap on; C-7 does not say what a count does with wrap on. | fixed `1a91fe49` (the code and six rows), awaiting round 4 |
+| F-16 | 3 | C-4 | LOW | Two sentences of `horizontal-scroll.ts` differ from what is: the header says "the table of 88 answers" (it has 103), and the docstring of `followLeft` says "more than half the window" where the code and Neovim say half the window OR MORE. The grader adds that no row of the table has the difference equal to half the window: the rows of the editor move the cursor key by key; the renderer's own describe reads `middle-step5-far` from the first column, where the difference IS half the window (to be seen in the mutation run). | fixed `1a91fe49` (two comments, one row at the boundary), awaiting round 4 |
 
 ## Measured before round 1
 
@@ -245,6 +248,63 @@ round needs to judge the spec.
   line. It reads the cursor's row now, and its answer carries the cursor's line (`cursorLine`), which the renderer
   test uses to put the cursor there. The table has 103 rows; the 93 old ones are identical.
 - **Tokens (bytes / 4):** prompt 3850 (with the section of round 1: 1412), spec 7373 (as the round read it), verdict 1483, coach 2675.
+
+## Round 3 — 2026-12-16
+
+- **Head:** `2ca6c693` (the fix `610c779a`, the spec and the record). **Grader:** glm-5.4[1m], headless and
+  read-only (15:18:44 to 15:25:52). The evidence: `GRADE/497/rows-r3.log` (103 files of 103 pass),
+  `main-red-r3.log` (2 + 1 rows red on main too), `typecheck-r3.log` (the four projects, 0 errors).
+- **Verdict:** C-1 to C-11 MET; C-12 and C-13 DEFERRED. `GRADE: 8/10`. Three findings (one MEDIUM, two LOW),
+  `GRADE/497/round-3/grade.md`. The seven findings of round 2 are closed by this verdict: none is named again.
+  What it attacked and found holding: the twelve names in `tlisp.info`; the two lists of the wrap modes; the five
+  rows whose cells are not Neovim's; the three logs on the head.
+- **Coach:** glm-5.4[1m], read only (`GRADE/497/round-3/COACH.md`, 15:26:50 to 15:35:19; its lines, one by
+  finding):
+  - F-14, C-6, MEDIUM: a key that puts the cursor where it must end and THEN asks `viewport-left-set`, a primitive
+    whose contract is to move the cursor into the window; swap the two calls, write the rule where every caller
+    reads the contract. Members: none (`zs` looks like one and is not: no state reaches its branch).
+  - F-15, C-7, LOW: a rule with a count written for lines that do not wrap and applied where they wrap; Neovim's
+    step (`nv_screengo`) in T-Lisp, and the criterion says both. Members: the docstring, the comment, the sentence
+    of C-7. The coach asked to read three rows again before the code followed them: they answered as a blank row.
+  - F-16, LOW, two classes: a number of an earlier state left in a comment (take the number out), and a sentence of
+    a limit that differs from the code with no row where the two readings differ (the class of finding 2 of round
+    1 and 3 of round 2): "half the window or more", and one row at the boundary (`20zl10h`).
+  - The coach corrected the grader on the reach of F-14: rows with a margin and a key outside the key set exist
+    (`sso2-l-move`, `left-*`, `noroom-*`); what no row ran is a key that WRITES the first visible column after a
+    scroll with a margin set.
+- **Classes:** back from the rounds before — a sentence that differs from the code with no row where the two
+  readings differ (F-2, F-9 → F-16), the text of an earlier state (F-5, F-13 → F-16) — and two new: a caller that
+  sets the cursor before a primitive whose contract is to move it (F-14); a rule with a count applied under wrap
+  where Neovim takes another path (F-15).
+- **Fix:** `1a91fe49` (the code, the rows, the tool) and the commit of the spec that follows it. (F-14) the binding
+  of `0` asks the scroll first; the rule beside the contract; four rows, two seen red before the fix
+  (`GRADE/497/r3-red-table.log`: with a margin, `0` ended on the third character). (F-15) `g$` with a count under
+  wrap goes by Neovim's own step, read in `normal.c` (`nv_screengo`): six rows, five red before the fix. (F-16)
+  the number is out of the header; "half the window or more"; the row at the boundary (`left-half-window`: Neovim
+  answers the first column 0, the cursor at 11).
+- **What the fix found on the way — three defects of the comparison tool, and a limit of the oracle:**
+  1. A case file was named after the id of its row; an id with `$-` (`g$-two-lines`) makes a name that Vim
+     mangles in `:edit`: Neovim opened a file that did not exist and answered about an EMPTY buffer (the three
+     two-line rows answered a blank row at column 1 — what the coach had asked to read again). No earlier id has
+     `$-`: no earlier row was touched.
+  2. The guard added for the first defect (Neovim must show the case file) refused ten rows at once: on macOS
+     `case-long-zl.txt` and `case-long-zL.txt` are one file. Each row wrote its content just before its run, so no
+     answer was wrong. The names carry the row's number now, for the case file and for the answer file.
+  3. The two cells of Neovim were read on screen row `line('.')` — the number of the BUFFER line: right only
+     while the cursor is on the first screen row of its line. The tool reads the cursor's screen row
+     (`winline()`); the 103 old rows answer the same.
+  4. The limit: tmax wraps a long line at word boundaries, Neovim at fixed cells (the wrapper of tmax, from before
+     this piece; the same function places the terminal's cursor in the client). So the six rows whose cursor
+     leaves the first screen row of a wrapped line cannot equal Neovim's column on the screen or cells. What
+     Neovim answers exactly is the PLACE of the cursor in the text: its answer carries the cursor's character
+     (`cursorChar`), the editor file compares the line and the character for every row (two assertions by row),
+     and the six rows are read by that place and the first visible column alone (`textOnly`); the renderer file
+     skips them with that reason. Written in C-2 and under "Out of this piece".
+- **A slip of the tab, told:** two edit scripts replaced several occurrences with `split(from).join(() => to)`;
+  `join` takes a separator STRING, so the text "() => to" was written into two test files. The loader refused
+  both; the two files were restored from the last commit and the edits made again through ONE helper
+  (`scratch-hscroll/edit-lib.ts`: every occurrence replaced through a function, one at a time).
+- **Tokens (bytes / 4):** prompt 3578 (with the section of round 2: 1139), spec 7856 (as the round read it), verdict 984, coach 2411.
 
 ## Evidence (written once, at the end)
 
