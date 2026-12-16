@@ -678,10 +678,40 @@ On a resume each phase looks at the ledger: a request that settled is read into 
 
 **Limits.**
 
-- The final checks are one command of the operator, run once; its failures are its exit code. The comparison of failures against a clean base and a baseline run are not built.
+- The final checks are one command of the operator, run once; its failures are its exit code — read **by name** against the baseline of main when the run has one (the section after this one). The comparison of failure *signatures* against a clean base, beyond names, is not built.
 - The allowance of time has to cover the estimate of the final checks (`--final-estimate-ms`, half an hour by default), and the calls those of every round (four by round below the bar): a run opened without room is held where it runs out.
 - The criteria are pinned at the start; a change of scope is a new run. A `landing` record is never written by the flow.
 - One review a round: there is no second reviewer and no adjudication of an inconsistent verdict, the loop stops for the operator.
+
+## A failure that main also has, allowed by name — `--baseline` (RFC-056, 2026-12-17)
+
+Decided by the user on 2026-12-17 ("Allow, by name"): a failure of the test run of a piece that `main` **also has**, compared **by name** with the baseline of `origin/main`, does not block the piece. Any **new** failure blocks, as before. Without it every piece of the pilot would have stopped at its check: `main` has failures of its own on this machine.
+
+```sh
+B=adws/engine/bundle/adw-gate.js
+# 1. the baseline: the SAME check, run once on a checkout of origin/main behind the gate, its log kept in a
+#    private folder of yours; the names of its failures, one by line (what the engine reads from a log):
+grep '(fail)' <the log of that run> | sed -E 's/^\(fail\) *//; s/ *\[[0-9.]+ms\] *$//' | sort -u > <a private folder>/baseline.txt
+# 2. the graded run keeps the baseline in its record
+bun $B flow start --graded --recipe patch --input "…" --criterion "C1: …" --check-verify "bun run test:unit" --check-final "bun run test:unit" \
+                  --baseline <a private folder>/baseline.txt --calls 30 --time-ms 14400000 --by coordinator
+```
+
+**What happens when a check fails.** The check of the round and the final checks are read the same way. The names of the failing tests are taken from what the command printed (every line that carries `(fail)` gives the name that follows it; a time in brackets and a colon at its end are dropped) and compared with the names of the baseline.
+
+| The failures of the check | What the loop does |
+|---|---|
+| all in the baseline (at least one) | **Verified, by name**: the code the rules act on is 0 and the loop goes on. The line says `verified: N failures, all in the baseline of main: the receipt says exit code 1`. |
+| one that the baseline has not | **Blocked**: the line says `BLOCKED: a failure that main has not: <name>` (each of them), and the check fails as it would have. A correction is told those names first, before what the check printed. |
+| none named (the command crashed, hung, or prints its failures otherwise) | Blocked: the check named no failing test, so nothing allows it by name. |
+| the baseline of the run cannot be read | Said (`the baseline of main could not be read …`), and the check fails. |
+| no baseline in the run | As before: a failed check fails. |
+
+**What is kept.** `baseline.txt` in the folder of the run (written at the start, read at each check that failed; `flow status` says how many names it holds) and, by request, `baseline-<request>.json`: the exit code of the receipt, the failures, how many names the baseline has, those that are new, and whether it was allowed by name. The event of the loop carries the code the rules acted on and, in `why`, what the receipt really said. The receipt and the ledger of the task keep the exit code of the command itself.
+
+**What it is not.** A count is never compared, and a failure is never *inferred* from a number: a name is in the baseline, or it blocks. The baseline is the operator's file: a name put there by hand allows that failure in every run that is given the file. Whether the baseline is read from the same command on the same machine is not checked here.
+
+PureScript: `Test.ADW.Baseline` (the names, the comparison). Tests: `test/unit/adw-flow.test.ts`, "a failure that main also has is allowed BY NAME" (5): verified by name with the record of the receipt; a new failure blocked and named to the correction; a baseline that cannot be read; a start refused; a run without a baseline as before.
 
 ## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in
 
@@ -947,22 +977,28 @@ the hold is a record of the ledger; nothing was launched
 
 The engine is on `main` and **opt-in**: the default is still the TypeScript runner (`bun run adw`, the skills `/adw-plan` and `/adw-implement`), and nothing under `adws/*.ts` calls the engine. Three real issues run on the engine before the default switches to it (RFC-056, section 6; [ADR-0336](../../docs/adrs/ADR-0336-adw-engine-opt-in.md)). The lead names the three issues; this section starts none.
 
-The block below was run as it is written, with the stand-in of the CLI in place of the real one (no model is called): the start ended `DONE: 4 of 4 steps`, and the records were where the table says.
+The block below was run as it is written, with the stand-ins in place of the two CLIs (no model is called) and the final checks a stand-in that fails with two failures the baseline has: the run said `verified: 2 failures, all in the baseline of main: the receipt says exit code 1` and ended VERIFIED, 3 of 3 steps. Its records were where the table says.
 
 One issue runs on the engine by the engine's own command, from the root of a checkout of `main`:
 
 ```sh
 B=adws/engine/bundle/adw-gate.js
-bun $B flow preview --recipe bugfix --issue <N> --input "<what is wrong in #N, and what right looks like>" --check-verify "bun test <the test files of the fix>"
-bun $B flow start   --recipe bugfix --issue <N> --input "<the same text>" --repo . --route glm-auto \
-                    --check-verify "bun test <the test files of the fix>" \
-                    --calls 12 --time-ms 7200000 --tokens 900000 --by coordinator
+# A graded run: each round builds, checks and reviews the candidate; a verdict at 9 or 10 accepts it, and the
+# final checks run once on what was accepted. A failure that main also has is allowed by name (the baseline).
+bun $B flow preview --graded --recipe bugfix --issue <N> --input "<what is wrong in #N, and what right looks like>" \
+                    --criterion "C1: <what right looks like, so that a test can tell>" \
+                    --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit"
+bun $B flow start   --graded --recipe bugfix --issue <N> --input "<the same text>" --repo . --route glm-auto \
+                    --criterion "C1: …" --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit" \
+                    --baseline <a private folder>/baseline.txt --calls 24 --time-ms 14400000 --tokens 2700000 --by coordinator
 bun $B flow status  --id <the workspace the start prints>        # where the run stands
-bun $B flow resume  --id <the workspace> --retry                 # after a step failed and its cause was fixed
+bun $B flow resume  --id <the workspace>                         # after a hold, or a pause before the final checks
 ```
 
 - The preview is refused when a word is missing, and starts nothing: run it first.
-- `--input` is ONE word of the command: write it between quotes. `--check-verify` is the operator's command, run in the worktree of the run with no shell: give it the **targeted** tests of the fix, never the whole suite (it is a heavy run).
+- `--input` is ONE word of the command: write it between quotes. `--check-verify` and `--check-final` are the operator's commands, run in the worktree of the run with no shell: the first with the **targeted** tests of the fix, the second a heavy run (the engine takes the heavy lock before it).
+- `--baseline <file>` is the failing tests of `origin/main`, one name by line ([how it is made](#a-failure-that-main-also-has-allowed-by-name--baseline-rfc-056-2026-12-17)). Without it a failed check fails, and `main` has failures of its own: a graded piece would stop at its first check.
+- Start the flow as every test command of this repository is started, with a private `TMAX_SOCKET`, `TMPDIR` and `HOME`: the final checks are the unit suite.
 - The checkout is **read, never written**: the run works in a worktree of its own. Do not start it in a checkout that is not at `main` without `--base <rev>`.
 - On a weekday between 14:00 and 18:00 by the clock of Shanghai the model is `glm-5.3-flash`; outside those hours it is `glm-5.4`.
 
@@ -972,7 +1008,7 @@ bun $B flow resume  --id <the workspace> --retry                 # after a step 
 | `agents/ledger/adw-<workspace>-<run>.jsonl`, `agents/ledger/adw-<workspace>.jsonl` | The committed record of the run and the links of its workspace, in the convention of [agents/ledger/README.md](../../agents/ledger/README.md). The flow stages and commits nothing: commit them with the landing of the issue. |
 | `<repo>.adw-<run>/`, branch `adw/<workspace>-<run>` | The worktree of the run: the change the engine made, **uncommitted**. Whether the result was good is read there and in the answer of the review; the commit, the tests of the whole repository and the landing are the operator's. |
 
-**What such a run is.** Not graded: four steps (a research that reads, a fix that writes, the check, a review that reads), each tried at most three times; it ends at *fixed, checked and reviewed*. Each job of GLM is bounded by its deadline (20 minutes) and, by default, by the limit of tokens in flight at what remains of the allowance (900,000 tokens for the run here; the estimate of a step stays 100,000 and is not resized). The window of five hours of the plan is read before each launch, and the launch is held at 90 per cent used or more. The exit code of the start is 0 when the recipe is done, 1 when a step failed, 6 when a hold ended it; `flow status` says which.
+**What such a run is.** Three steps: a research that reads and is the plan of the fix, a fix that writes, and **the loop** (the check of the round, the verdict, and below 9 a coach and a correction). It ends VERIFIED (a verdict at 9 or 10, and the final checks passed on what was accepted), BLOCKED (a check that failed twice with a failure main has not, a verdict that does not stand, the same score three times, ten rounds), FAILED (the final checks, with a failure main has not) or HELD (an allowance ran out). Each job of GLM is bounded by its deadline (20 minutes) and, by default, by the limit of tokens in flight at what remains of the allowance (the estimate of a step stays 100,000 and is not resized). The window of five hours of the plan is read before each launch, and the launch is held at 90 per cent used or more. The exit code of the start is 0 when the recipe is done, 1 when the loop is over without a 9, 3 when it is paused, 6 when a hold ended it; `flow status` says which. After VERIFIED the change is in the worktree, **uncommitted**: the commit, the suite and the sweep compared with `main` by name, the commit check and the push are the operator's, as for every landing of this repository.
 
 ## Not in phases 1 and 2
 

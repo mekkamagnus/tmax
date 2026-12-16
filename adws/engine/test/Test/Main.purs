@@ -25,7 +25,8 @@ import Test.ADW.Issue452 (cases) as Issue452
 import Test.ADW.Recording (cases) as Recording
 import Test.ADW.Task (cases) as Task
 import Test.ADW.Rules (cases) as Rules
+import Test.ADW.Baseline (cases) as Baseline
 import Test.Support (run)
 
 main :: Effect Unit
-main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases <> Document.cases <> Ledger.cases <> Flow.cases <> Loop.cases <> Docs.cases <> Trigger.cases <> JobReport.cases)
+main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases <> Document.cases <> Ledger.cases <> Flow.cases <> Loop.cases <> Docs.cases <> Trigger.cases <> JobReport.cases <> Baseline.cases)

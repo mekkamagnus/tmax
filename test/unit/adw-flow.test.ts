@@ -1023,3 +1023,117 @@ function statMode(path: string): string {
 
 const events = (path: string): Record<string, any>[] => lines(path).map((l) => JSON.parse(l));
 const kinds = (path: string): string[] => lines(path).map((l) => JSON.parse(l).event);
+
+// -- A failure that main ALSO has, allowed BY NAME (the user, 2026-12-17: "Allow, by name") ------------------
+//
+// A graded run is given the failing tests of origin/main, one name by line (`--baseline <file>`): the same
+// check, run once on main. A check that failed is read by name against it: all its failures in the baseline,
+// it is VERIFIED; one that main has not, it is BLOCKED and fails as it would have. A count is never compared.
+
+/** A stand-in for the test command of an operator: it prints what a failing run prints and exits with the
+ *  code given. A second word names a file to remove first (a baseline that disappears); the third, `new`,
+ *  adds one failure that is in no baseline. */
+function checkStandIn(b: Pick<Box, "folder">): string {
+  const file = join(b.folder, "check.ts");
+  writeFileSync(
+    file,
+    [
+      'import { rmSync } from "node:fs";',
+      "const [code, damage, extra] = [Number(process.argv[2]), process.argv[3], process.argv[4]];",
+      "if (damage && damage !== \"-\") rmSync(damage, { force: true });",
+      'console.log("bun test v1.4.5");',
+      'console.log("(fail) test/unit/old.test.ts > already on main [3ms]");',
+      'console.log("(fail) ./test/unit/older.test.ts > also on main:");',
+      'if (extra === "new") console.log("(fail) test/unit/new.test.ts > fresh [3ms]");',
+      'console.log(" " + (extra === "new" ? "3" : "2") + " fail");',
+      "process.exit(code);",
+      "",
+    ].join("\n"),
+  );
+  return file;
+}
+const BASELINE = ["# the baseline of main", "test/unit/old.test.ts > already on main", "test/unit/older.test.ts > also on main", "test/unit/other.test.ts > never fails here", ""].join("\n");
+const gradedOn = (check: string, more: string[] = []): string[] =>
+  ["--graded", "--recipe", "patch", "--input", "make the change", "--criterion", "C1: the file says version two", "--check-verify", check, "--check-final", check, "--calls", "24", "--time-ms", "7200000", ...more];
+
+describe("adw flow, graded: a failure that main also has is allowed BY NAME (2026-12-17)", () => {
+  test("a check that failed only with failures the baseline of main has is VERIFIED, by name: the loop goes on to its review and to VERIFIED; the record says what the receipt said", 120_000, () => {
+    const s = source();
+    const checkFile = checkStandIn(s);
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, BASELINE);
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "minor")] });
+    const check = `bun ${checkFile} 1`;
+    const { box: b, r } = startWith(s, gradedOn(check, ["--baseline", baseline]));
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    // said at the start, and at each check that was allowed
+    expect(r.all).toContain("the baseline of main: 3 failing name(s) are allowed by name (--baseline)");
+    expect(r.all.split("verified: 2 failures, all in the baseline of main: the receipt says exit code 1").length).toBe(3); // the check of the round and the final checks
+    expect(r.all).not.toContain("BLOCKED");
+    // the journal: no correction was asked; the event of the check carries the code the rules acted on and the reason
+    const j = journal(b);
+    expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final"]);
+    expect([j[1].exitCode, j[1].why]).toEqual([0, "2 failures, all in the baseline of main: the receipt says exit code 1"]);
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1"]);
+    // the receipt and the ledger say what really happened: the check exited with 1
+    const settled = readdirSync(ledgerOf(b)).sort().map((f) => JSON.parse(text(join(ledgerOf(b), f)))).filter((e) => e.kind === "settled");
+    expect(settled.map((e: Record<string, any>) => [e.request, e.exitCode])).toEqual([["patch.1", 0], ["verify.1", 1], ["review.1", 0], ["final.1", 1]]);
+    // the comparison is kept in the record of the run
+    const kept = JSON.parse(text(join(runDir(b), "baseline-verify.1.json")));
+    expect(kept).toEqual({ v: 1, request: "verify.1", exitCode: 1, failures: ["test/unit/old.test.ts > already on main", "test/unit/older.test.ts > also on main"], baseline: 3, new: [], allowedByName: true });
+    expect(text(join(runDir(b), "baseline.txt"))).toBe(BASELINE); // the baseline itself, in the record
+    expect(cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b)).out).toContain("the baseline of main: 3 failing name(s) in `baseline.txt`");
+  });
+
+  test("a failure that main has NOT blocks: it is named, the correction is told which one, and the second time the loop is BLOCKED", 120_000, () => {
+    const s = source();
+    const checkFile = checkStandIn(s);
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, BASELINE);
+    script(s, { build: versions.slice(0, 2), verdict: [V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOn(`bun ${checkFile} 1 - new`, ["--baseline", baseline]));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-twice): the check failed twice in a row")]);
+    expect(r.all).toContain("BLOCKED: a failure that main has not: test/unit/new.test.ts > fresh");
+    expect(r.all).not.toContain("verified:");
+    // the two failures that are in the baseline did not make the check pass: three failed, one is new
+    expect(JSON.parse(text(join(runDir(b), "baseline-verify.1.json")))).toMatchObject({ exitCode: 1, new: ["test/unit/new.test.ts > fresh"], allowedByName: false });
+    // the correction was told the failure that main has not, before what the check printed
+    const corrections = asked(b).filter((x) => x.role === "build");
+    expect(corrections.length).toBe(2); // the patch, then one correction
+    expect(String(corrections[1].stdin)).toContain("## The failures that main has NOT (the others are in its baseline, allowed by name)\n\n- test/unit/new.test.ts > fresh\n\n");
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify"]);
+    expect([journal(b)[1].exitCode, journal(b)[4].exitCode]).toEqual([1, 1]);
+  });
+
+  test("a baseline that cannot be read when a failed check is judged is said, and the check fails: nothing is allowed by a baseline that is not there", 120_000, () => {
+    const s = source();
+    const checkFile = checkStandIn(s);
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, BASELINE);
+    script(s, { build: versions.slice(0, 2) });
+    // the check removes the baseline of the run before it ends: the ids are those the hook hands out
+    const { box: b, r } = startWith(s, gradedOn(`bun ${checkFile} 1 ${join(s.agents, "0f0e0d0c", "runs", "aaaaaaaa", "baseline.txt")} -`, ["--baseline", baseline]));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-twice): the check failed twice in a row")]);
+    expect(r.all).toContain("the baseline of main could not be read");
+    expect(r.all).not.toContain("verified:");
+    expect([journal(b)[1].exitCode, existsSync(join(runDir(b), "baseline-verify.1.json"))]).toEqual([1, false]); // no comparison could be kept
+  });
+
+  test("a baseline that is not there refuses the start before anything is made", () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "minor")] });
+    const r = cmd(started(s, gradedOn("true", ["--baseline", join(s.folder, "no-such-baseline.txt")])), gradedEnv(s), ids("0f0e0d0c", "aaaaaaaa"));
+    expect([r.code, r.all]).toEqual([2, expect.stringContaining("adw-flow: the baseline of main is not there: " + join(s.folder, "no-such-baseline.txt"))]);
+    expect([existsSync(s.agents), existsSync(`${s.src}.adw-aaaaaaaa`)]).toEqual([false, false]);
+  });
+
+  test("a run WITHOUT a baseline is as before: a failed check fails, whatever its failures are named", 120_000, () => {
+    const s = source();
+    const checkFile = checkStandIn(s);
+    script(s, { build: versions.slice(0, 2) });
+    const { box: b, r } = startWith(s, gradedOn(`bun ${checkFile} 1`));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-twice): the check failed twice in a row")]);
+    expect(r.all).not.toContain("baseline of main"); // nothing is said of a baseline nobody gave
+    expect([journal(b)[1].exitCode, text(join(runDir(b), "baseline.txt"))]).toEqual([1, "# no baseline of main was given: a failed check fails\n"]); // and its record says so
+  });
+});

@@ -6,6 +6,8 @@
 --   flow preview --id <workspace> [--run <run>] --shadow     what would be decided for each step left; nothing is written or started
 --   flow start   the flags of preview, and --route codex-first|glm-auto, --calls <n> --time-ms <n> [--tokens <n>] [--by <who>]
 --                [--max-tokens <n> | --no-token-limit] (the limit of tokens in flight of a job of GLM)
+--                [--baseline <file>] (the failing tests of origin/main, one name by line: a failed check
+--                whose failures are all in it is verified, by name — the user, 2026-12-17)
 --                [--issue <n>]… [--id <workspace>] [--run <run>] [--codex <exe>] [--glm <exe>]
 --   flow resume  --id <workspace> [--run <run>] [--retry]
 --   flow status  --id <workspace> [--run <run>] [--json]
@@ -44,6 +46,7 @@ import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkN
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
+import ADW.Flow.Baseline (failuresOf, fresh, isNoneGiven, namesOf, noneGiven) as B
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
 import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, writePrivateExclusive)
 import ADW.Json (decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
@@ -75,6 +78,10 @@ usage =
     <> "                       --criterion \"<id>: <the criterion>\" (one or more) and --check-final \"<command>\"\n"
     <> "  --repo <folder>      the source checkout the worktree is made from (default: this folder; it is read, never written)\n"
     <> "  --base <rev>         the commit the worktree starts from (default HEAD): a full id, a short id, a branch\n"
+    <> "  --baseline <file>    the failing tests of the baseline of main, one name by line, as the test command names\n"
+    <> "                       them: the same check, run once on origin/main. A graded run keeps the file in its record;\n"
+    <> "                       a check that failed and whose failures are ALL in it is verified, by name; a failure\n"
+    <> "                       that main has not blocks. Without it a failed check fails (2026-12-17)\n"
     <> "  --max-tokens <n>     the limit of tokens in flight of a job of GLM: the CLI is asked for its stream\n"
     <> "                       with the raw events of its API, and the job is told to end when the usage its\n"
     <> "                       calls report reaches n (capped at what remains of the allowance of the task).\n"
@@ -107,6 +114,7 @@ valueFlags =
   , "--input"
   , "--spec"
   , "--base"
+  , "--baseline"
   , "--repo"
   , "--route"
   , "--issue"
@@ -447,6 +455,34 @@ flowFile ctx = runDir ctx.agents ctx.workspace ctx.run <> "/flow.json"
 worktreeFile :: Ctx -> String
 worktreeFile ctx = runDir ctx.agents ctx.workspace ctx.run <> "/worktree.json"
 
+-- The baseline of main of a graded run (the user, 2026-12-17: "Allow, by name"): the failing tests of
+-- origin/main, one name by line, given by `--baseline <file>` at the start and kept in the record of
+-- the run. A check that failed is read by name against it (`judged`).
+baselineFile :: Ctx -> String
+baselineFile ctx = runDir ctx.agents ctx.workspace ctx.run <> "/baseline.txt"
+
+-- The baseline asked for on a command line: Nothing when none is. A file that is not there is
+-- refused before anything is made.
+baselineGiven :: Flags -> Effect (Either String (Maybe String))
+baselineGiven flags = case givenOrNothing (f "baseline" "" flags) of
+  Nothing -> pure (Right Nothing)
+  Just file -> do
+    there <- pathExists file
+    if not there then
+      pure (Left ("the baseline of main is not there: " <> file))
+    else
+      map (\text -> Right (Just text)) (readText file)
+
+-- A file read when it is there (a file that cannot be read at all ends the command, as elsewhere);
+-- Nothing when it is not.
+readIfThere :: String -> Effect (Maybe String)
+readIfThere file = do
+  there <- pathExists file
+  if not there then
+    pure Nothing
+  else
+    map Just (readText file)
+
 -- The prompt of one attempt of one step: private, under the folder of the flow.
 promptFile :: Ctx -> String -> Int -> Int -> String
 promptFile ctx step n try = runDir ctx.agents ctx.workspace ctx.run <> "/flow/" <> step <> "." <> show n <> promptSuffix try <> ".prompt.md"
@@ -552,18 +588,22 @@ startOf flags shadow graded docs
               recipe = recipeFor graded docs given
 
             -- A new run is opened here: its allowances are asked for before anything is made.
-            orStop (if isJust (givenOrNothing (f "run" "" flags)) then Right unit else needAllowances flags) \_ -> do
-              agents <- agentsDir (f "agents-dir" "agents" flags)
-              wE <- case givenOrNothing (f "id" "" flags) of
-                Just id -> readWorkspace agents id
-                Nothing ->
-                  createWorkspace agents
-                    { description: "flow " <> recipe.name <> ": " <> Str.take 120 fl.request
-                    , repository: basename source
-                    , issues: fl.issues
-                    , parent: Nothing
-                    }
-              orStopM (pure wE) \w -> startRun flags agents source recipe fl w
+            orStop (if isJust (givenOrNothing (f "run" "" flags)) then Right unit else needAllowances flags) \_ ->
+              -- The baseline of main, when one is given, is read BEFORE anything is made (the workspace
+              -- here, the run and the worktree below): a file that is not there refuses the start and
+              -- leaves nothing behind.
+              orStopM (baselineGiven flags) \_ -> do
+                agents <- agentsDir (f "agents-dir" "agents" flags)
+                wE <- case givenOrNothing (f "id" "" flags) of
+                  Just id -> readWorkspace agents id
+                  Nothing ->
+                    createWorkspace agents
+                      { description: "flow " <> recipe.name <> ": " <> Str.take 120 fl.request
+                      , repository: basename source
+                      , issues: fl.issues
+                      , parent: Nothing
+                      }
+                orStopM (pure wE) \w -> startRun flags agents source recipe fl w
 
 -- Gives a run its flow: a new run of the workspace, or the one named (which must have
 -- none). Everything is checked before anything is made: the allowances a new run needs
@@ -571,9 +611,14 @@ startOf flags shadow graded docs
 -- Then the worktree, the two records and the opening of the task, in that order.
 startRun :: Flags -> String -> String -> Recipe -> Flow -> Workspace -> Effect Unit
 startRun flags agents source r fl w = do
-  runE <- case givenOrNothing (f "run" "" flags) of
-    Just run -> resolveRun agents w.id (Just run)
-    Nothing -> createRun agents w.id ("flow " <> r.name)
+  -- The baseline, when one is given, is read again before the run is made: a file that disappeared
+  -- between the two refuses here, with no run behind.
+  baseE <- baselineGiven flags
+  runE <- case baseE of
+    Left why -> pure (Left why)
+    Right _ -> case givenOrNothing (f "run" "" flags) of
+      Just run -> resolveRun agents w.id (Just run)
+      Nothing -> createRun agents w.id ("flow " <> r.name)
   orStopM (pure runE) \run -> orStopM (ctxOf agents w.id (Just run.id)) \ctx -> do
     hasFlow <- pathExists (flowFile ctx)
     hasWorktree <- pathExists (worktreeFile ctx)
@@ -598,15 +643,27 @@ startRun flags agents source r fl w = do
               , path: destination source run.id
               , branch: branchName w.id run.id
               }
-          orStopM (make fresh) \wt -> do
+          -- The baseline read before the run was made is the one the run keeps: read by name at
+          -- each check that failed.
+          orStopM (pure baseE) \baseline -> orStopM (make fresh) \wt -> do
             wroteWorktree <- writePrivateExclusive (worktreeFile ctx) (encodeWorktree wt)
             wroteFlow <-
               if wroteWorktree then writePrivateExclusive (flowFile ctx) (encodeFlow fl)
               else pure false
-            if not (wroteWorktree && wroteFlow) then
+            -- The baseline is kept in the record of a GRADED run (its checks are read by name when they
+            -- fail). A graded run without one says so there too, so that a record that is gone is told
+            -- from none given. A run that is not graded has no such record.
+            wroteBaseline <-
+              if not (wroteWorktree && wroteFlow) || not fl.graded then pure true
+              else writePrivateExclusive (baselineFile ctx) (fromMaybe B.noneGiven baseline)
+            if not (wroteWorktree && wroteFlow && wroteBaseline) then
               stop 2
                 [ "adw-flow: the flow of the run " <> ctx.run <> " could not be recorded (" <> flowFile ctx <> ", " <> worktreeFile ctx
-                    <> "): the worktree " <> wt.path <> " was made; nothing was dispatched"
+                    <> ", "
+                    <> baselineFile ctx
+                    <> "): the worktree "
+                    <> wt.path
+                    <> " was made; nothing was dispatched"
                 ]
             else do
               _ <- if t.opened then pure unit else Task.opened ctx flags
@@ -620,6 +677,13 @@ startRun flags agents source r fl w = do
                         <> show (length r.steps) <> " steps"
                     )
                   log ("its worktree: " <> wt.path <> " (branch " <> wt.branch <> ", from the commit " <> Str.take 12 wt.base <> ")")
+                  case baseline of
+                    Just text ->
+                      log
+                        ( "the baseline of main: " <> show (length (B.namesOf text))
+                            <> " failing name(s) are allowed by name (--baseline): a check that failed and whose failures are all in it is verified"
+                        )
+                    Nothing -> pure unit
                   underRunLock ctx (drive ctx flags r fl wt false)
 
 -- A run that is not opened yet needs its allowances on this command line.
@@ -1098,6 +1162,17 @@ statusOf flags ctx =
               , "documents named: " <> (if length dd.documents == 0 then "none" else joinWith ", " dd.documents)
                   <> "; an ADR " <> (if dd.adr then "proposed" else "not proposed")
               ]
+        -- The baseline of main of the run, when it has one (the user, 2026-12-17: "Allow, by name").
+        baseM <- readIfThere (baselineFile ctx)
+        let
+          baselineLines = case baseM of
+            Nothing -> []
+            Just text
+              | B.isNoneGiven text -> []
+            Just text ->
+              [ "the baseline of main: " <> show (length (B.namesOf text))
+                  <> " failing name(s) in `baseline.txt`: a check that failed and whose failures are all in it is verified, by name"
+              ]
         live <- liveOf ctx kept.recipe p.current t
         if on "--json" flags then log (jsonOf ctx kept state t p l dd live.json)
           else
@@ -1111,6 +1186,7 @@ statusOf flags ctx =
                     ]
                       <> mapWithIndex (\i s -> statusLine kept.recipe t (i + 1) s) p.steps
                       <> budgetLines t
+                      <> baselineLines
                       <> live.lines
                       <> loopLines
                       <> docsLines
@@ -2069,7 +2145,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     L.VerifyRound ->
       withRequest l t "verify-failed"
         (launchCheck l "verify" (commandOf fl checkName))
-        (\a -> pure (Right (blankEvent { kind = "verify", round = l.round, request = L.requestId l, exitCode = a.exitCode })))
+        (\a -> judged (blankEvent { kind = "verify", round = l.round, request = L.requestId l, exitCode = a.exitCode }))
         (\why -> end l "blocked" "verify-failed" why)
     L.ReviewRound ->
       unchanged l \l' ->
@@ -2083,9 +2159,62 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     L.FinalChecks ->
       unchanged l \l' ->
         withRequest l' t "final-failed" (launchCheck l' "final" (commandOf fl "final"))
-          (\a -> pure (Right (blankEvent { kind = "final", round = l'.round, request = L.requestId l', exitCode = a.exitCode, candidate = l'.candidate })))
+          (\a -> judged (blankEvent { kind = "final", round = l'.round, request = L.requestId l', exitCode = a.exitCode, candidate = l'.candidate }))
           (end l' "blocked" "final-failed")
     L.Over state rule -> report l state rule Nothing
+
+  -- A CHECK that failed is judged BY NAME (the user, 2026-12-17: "Allow, by name"). The failures of
+  -- what it printed are compared with the baseline of main kept in the run. All in it: the check is
+  -- VERIFIED — the code the rules of the loop act on is 0, and the event, a record beside the journal
+  -- and the line say what the receipt really said. One that main has not: BLOCKED, and the check fails
+  -- as it would have. A run without a baseline: as before. A baseline that cannot be read: said, and
+  -- the check fails. A count is never compared: a name is, or nothing is allowed.
+  judged ev
+    | ev.exitCode == 0 = pure (Right ev)
+    | otherwise = do
+        baseM <- readIfThere (baselineFile ctx)
+        case baseM of
+          Nothing -> do
+            log ("the baseline of main could not be read (" <> baselineFile ctx <> " is not there): a failure is not allowed by name")
+            pure (Right ev)
+          Just baseText
+            | B.isNoneGiven baseText -> pure (Right ev)
+            | otherwise -> do
+            printed <- readIfThere (ctx.dir <> "/receipts/" <> ev.request <> ".log")
+            let
+              failures = B.failuresOf (fromMaybe "" printed)
+
+              new = B.fresh failures (B.namesOf baseText)
+
+              allowed = length new == 0 && length failures > 0
+
+              why
+                | allowed = show (length failures) <> " failures, all in the baseline of main: the receipt says exit code " <> show ev.exitCode
+                | length failures == 0 = "the check named no failing test (exit code " <> show ev.exitCode <> "): nothing allows it by name"
+                | otherwise = "a failure that main has not: " <> joinWith ", " new
+
+              recordFile = runDir ctx.agents ctx.workspace ctx.run <> "/baseline-" <> ev.request <> ".json"
+            _ <-
+              writePrivateExclusive recordFile
+                ( stringify
+                    ( enc
+                        [ { k: "v", v: jInt 1 }
+                        , { k: "request", v: jStr ev.request }
+                        , { k: "exitCode", v: jInt ev.exitCode }
+                        , { k: "failures", v: jArr (map jStr failures) }
+                        , { k: "baseline", v: jInt (length (B.namesOf baseText)) }
+                        , { k: "new", v: jArr (map jStr new) }
+                        , { k: "allowedByName", v: jBool allowed }
+                        ]
+                    )
+                )
+            log
+              ( if allowed then
+                  "verified: " <> why
+                else
+                  "BLOCKED: " <> why
+              )
+            pure (Right (if allowed then ev { exitCode = 0, why = why } else ev))
 
   launchCheck l stage argv = case argv of
     [] -> stop 2 [ "adw-flow: the check `" <> stage <> "` has no command in the flow of this run" ]
@@ -2157,7 +2286,28 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
   -- the coach of the round.
   launchCorrect l why = do
     given <-
-      if why == "verify-failed" then tailOf (ctx.dir <> "/receipts/verify." <> show l.round <> ".log")
+      if why == "verify-failed" then do
+        tailPrinted <- tailOf (ctx.dir <> "/receipts/verify." <> show l.round <> ".log")
+        -- A failure that main has not is named to the correction first: the end of what the check
+        -- printed may not show which of its failures is the new one.
+        baseM <- readIfThere (baselineFile ctx)
+        printedM <- readIfThere (ctx.dir <> "/receipts/verify." <> show l.round <> ".log")
+        let
+          newNames = case baseM, printedM of
+            Just baseText, Just printed
+              | not (B.isNoneGiven baseText) -> B.fresh (B.failuresOf printed) (B.namesOf baseText)
+            _, _ -> []
+
+          named =
+            if length newNames == 0 then
+              ""
+            else
+              "## The failures that main has NOT (the others are in its baseline, allowed by name)\n\n"
+                <> joinWith "\n"
+                  ( map (\name -> "- " <> name) newNames
+                  )
+                <> "\n\n"
+        pure (named <> tailPrinted)
       else coachAnswer l
     launchJob l "correct" Build "the correction of the round"
       (loopPrompt ctx r fl wt l "correct" Build correctInstruction ("## What this correction answers\n\n" <> given))
