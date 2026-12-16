@@ -646,6 +646,16 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | 5-17 | 2 | M-56 | LOW | `buffer-face-clear`: a double negative, written in the fix of round 1 | fixed `b908da5d` |
 | 5-18 | 2 | M-54 | LOW | the four names of the case: the last block marks the buffer read-only and nothing said that the buffer of the reader stays so | fixed `b908da5d` |
 | 5-19 | 2 | M-54 | LOW | `comint-history-prev` and `comint-history-next`: "it does not change the editor" stood beside a block that shows `*cat*` | fixed `b908da5d` |
+| 5-20 | 3 | M-52 | MEDIUM | `comint-history-prev`: its first sentence said "the input before the last one"; the first call gives the last input, as its own example does | fixed `4191240b`, NOT graded |
+| 5-21 | 3 | M-56 | LOW | five passages stood twice or three times in the manual (the script of the fix of round 2 was run again): the sentence of `module-reload` on the folder `p5` and the last sentence of the introduction of Evaluating T-Lisp three times; the clause of `rg-event->hit` on a first match without `start`, the sentence of `project-search` on the folder, and the example `(buffer-set-languages (list (list 0 0 1)))` twice | fixed `4191240b`, NOT graded |
+| 5-22 | 3 | M-56 | LOW | `comint-send`: "kept whether or not it was written" is wider than the code: for a buffer that never was a comint buffer nothing is kept | fixed `4191240b`, NOT graded |
+| 5-23 | 3 | M-53 | LOW | `buffer-sexp-before-point`: the error `no-current-buffer` was not named | fixed `4191240b`, NOT graded |
+| 5-24 | 3 | M-53 | LOW | `module-reload` and `project-detect-root`: `nil` is accepted for `path` and for `start`; neither entry said so | fixed `4191240b`, NOT graded |
+| 5-25 | 3 | M-53 | LOW | `project-search` and `project-files-walk`: the commands of the core pass them an ignores list that they refuse; the entries were silent, where `comint-run` names #500 | fixed `4191240b`, NOT graded |
+| 5-26 | 3 | M-52 | LOW | `scan-visible-column`: the `](target)` of a link of markdown has no cell either; the entry named the hidden cells of `[[target|alias]]` alone | fixed `4191240b`, NOT graded |
+| 5-27 | 3 | M-54 | LOW | `scan-visible-column`: its second block sets the major mode to `markdown` and did not set it back | fixed `4191240b`, NOT graded |
+| 5-28 | 3 | M-54 | LOW | `comint-run`, `comint-buffer-p`, `comint-list`, `comint-process-status`, `comint-signal`: their examples leave the buffers `*sh*` and `*cat*`; the introduction did not say so | fixed `4191240b`, NOT graded |
+| 5-29 | 3 | M-51 | LOW | `shell`: its one example with `cwd` passed `"."`, the working folder itself, which shows nothing of what the word does | fixed `4191240b`, NOT graded |
 
 Under "out of this piece", not counted: the comment of the test called the private HOME a decision of the user for this piece (it is the first option of point 18); corrected in `ba30d2d3`.
 
@@ -702,3 +712,26 @@ them are decided now, by the word of the lead (`MANUALS-ORDER.md`, words 18 and 
   - E: the parenthesis of `buffer-face-clear` is as the four others; the blocks of comint that show a comint buffer end with `(buffer-switch "a.txt")`, and the introduction says what that line does.
 - **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round2-2.log`).
 - **Under "out of this piece", not counted:** `project-detect-root` never looks at the root folder itself (`project-ops.ts:51`); the walk of a project skips a link that is neither a folder nor a file.
+
+### Round 3 — 2026-12-16 (04:45 to 04:50)
+
+- **Head:** `f3bd30d9` (the fix of round 2 in `b908da5d`; the evidence made on `b908da5d`). **Grader:** glm-5.4[1m] (codex at its limit).
+- **Verdict:** M-49 MET; M-50 MET; M-51 MET (finding 10 LOW); M-52 NOT MET (finding 1); M-53 NOT MET (findings 4, 5, 6; all LOW); M-54 MET (findings 8, 9 LOW); M-55 MET; M-56 MET (findings 3 and 7 LOW); M-57 MET (record); M-58 MET (record); M-59 MET (record); M-60 MET; M-61 MET; M-62 MET; M-63 MET; M-64 MET. `GRADE: 8/10`. No HIGH; one MEDIUM; nine LOW. The nineteen findings of rounds 1 and 2 are CLOSED by the grader's reading. The whole answer: `GRADE/469/round-p5-3/grade.md`.
+- **Coach:** none (the lighter loop has a coach after round 2 alone).
+- **Tokens (bytes / 4):** the prompt 5907; the spec 20319; the verdict 3585.
+- **Classes:** (A) a sentence false or wider than the code: 5-20, 5-22, 5-26. (B) a passage written more than once by the script of a fix: 5-21. (C) an error not named, an argument accepted and not said, a refusal the core runs into and the entry is silent on: 5-23, 5-24, 5-25. (D) an example that changes the editor of the reader and does not say what stays: 5-27, 5-28. (E) an example that shows nothing of its word: 5-29.
+- **Fix (NOT graded: the piece is at its cap):** measured first in a fresh editor (`GRADE/469/piece-5/probe-round-p5-3.log`; the repeats by `duplicates.ts`), then by class, in `4191240b` (`fix-round-p5-3.ts`).
+  - A: `comint-history-prev` gives the last input at its first call, and with each call the one before it; `comint-send` keeps nothing for a buffer that never was a comint buffer; `scan-visible-column` says that in a link of markdown the part `](target)` has no cell, with an example line (columns 2 to 8 of `](b.md)` are given as 9).
+  - B: the five passages stand once; `duplicates.ts` finds none left but the second calls of the fork's own examples.
+  - C: `buffer-sexp-before-point` names `no-current-buffer`; `module-reload` and `project-detect-root` say that `nil` stands for no path and for no start; the introduction of Grep and Projects says that two commands of the core pass an ignores list the two names refuse.
+  - D: the second block of `scan-visible-column` puts the mode back in `fundamental` on its last line; the introduction of Comint Buffers says that its examples leave `*sh*` and `*cat*`.
+  - E: the example of `shell` names the folder `/`, and the entry says that the examples do not show the folder.
+- **After the fix:** the rows of piece 5 and the three closing rows 8 of 8 (`GRADE/469/piece-5/green-round3-1.log`).
+
+### THE CAP — 2026-12-16 (about 04:50): three rounds gave 8, 8 and 8
+
+The lighter loop of a documentation piece is at most three rounds. Piece 5 gave 8 of 10 at rounds 1, 2 and 3, by glm-5.4[1m]. No HIGH finding stands since round 1; the MEDIUM of round 3 (5-20) is fixed on the head, not graded. By the order the decision is the user's: the tab asks in its pane and stops (`MANUALS: 469 piece 5 AT THE CAP 8`). What stands on the head `4191240b`: the fix of the ten findings of round 3, the evidence on that head under `GRADE/469/piece-5/` (`green-p5-5.log`, `typecheck-*-p5-5.log`, `tests-p5-5.log`, `info-build-text-4.log`). The piece is NOT landed.
+
+### THE WORD OF THE USER at the cap — 2026-12-16 (12:55): "Land it at 8"
+
+The tab asked in its pane (the dialog `/ask-user-question`), at the cap, with three choices (one round more, stop here, land it at 8); the label the user chose, quoted: **"Land it at 8"**. So piece 5 is landed at 8, by the word of the user, with a note that says that three rounds gave 8 and what the last round named. The chain of the end follows as for every landing (the word of the user recorded in `MANUALS-ORDER.md`, word 20): the mutation run once, the full unit suite once and the sweep once behind the gate, the three criteria marked `(record)` read once, the push to `main` without force, one comment on the issue.

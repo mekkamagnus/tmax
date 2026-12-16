@@ -17,7 +17,8 @@ it was moved there on 2026-12-15, in one commit that changed no word. The rounds
 
 **Piece 5 is BUILT on the branch
 `docs-469-p5`**, made from `main` `9a2ec15e`: the last 48 names of the editor API in twelve families, and the three rows that close the
-lists; not graded. Piece 4 is BUILT on `docs-469-p4` and NOT landed (it stopped at 8 of 10).
+lists; graded 8 of 10 at three rounds and LANDED at 8 by the word of the user (2026-12-16, at the cap: "Land it at 8"). Piece 4 is
+BUILT on `docs-469-p4` and NOT landed (it stopped at 8 of 10).
 - **The questions (2026-12-13, about 02:15):** the six points under Open were put to the user before
   round 1 (`GRADE/469/QUESTIONS.md`). Twelve hours passed with no answer: no answer is no decision,
   each point stays as its first option and under Open. The lead said (14:25) that it files an issue
@@ -286,6 +287,11 @@ round, and are judged once, at the end, from the record file.
 
 ## Piece 5 — the last 48 names of the editor API: the faces, comint, the shells, the cache, evaluation, grep, the projects, flash, the search, the cursor, the vault of markdown, and the rest; the lists are closed
 
+**LANDED at 8 by the word of the user (2026-12-16, 12:55, at the cap: "Land it at 8").** Three rounds by glm-5.4[1m] gave 8, 8 and 8:
+round 1 with nine findings and round 2 with ten, each closed and seen closed by the grader after it; round 3 with ten (one MEDIUM, nine
+LOW), fixed on the head after it and not graded. The lighter loop allows three rounds: the decision was the user's. The note of the landing
+says what the last round named. The rounds, the findings, the tokens and the evidence of the end are in the record file.
+
 **State (2026-12-16):** BUILT in the working tree on the branch `docs-469-p5`, made from `main` `9a2ec15e`; NOT graded. The Makefile of the manuals
 was changed first, in a commit of its own (`a42de2c9`: the patch `1d361884` of piece 4 brought over unchanged, because piece 4 is not landed). The red
 rows were committed next (`6c9363d0`: on the manual of `main`, 7 of the 8 new rows fail), then the three old entries `=`, `<` and `>` and the item
@@ -459,7 +465,7 @@ start of the piece and written under "The census" here and in `GRADE/469/census.
 | 2 | Values of the editor API: text, regular expressions, JSON, vectors, files, processes, HTTP, folds, timers, messages | 52 | in work |
 | 3 | Buffers, the undo, where tmax is installed, the major modes, the minor modes, the confirmations | 39 | in work |
 | 4 | Text objects, words, comments, snippets, dired, occur, ghost text | 50 | not begun | (BUILT on `docs-469-p4`, stopped at 8 of 10, NOT landed)
-| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 46 | not begun | (BUILT on `docs-469-p5`, not graded; 48 names: the recount on `9a2ec15e`, `GRADE/469/population-5.log`)
+| 5 | Faces, comint, the shell, the cache, evaluation, grep, projects, flash, search, the cursor, the vault of markdown, and the rest; the row over every name of list A closes the list | 48 | landed at 8 | (three rounds gave 8, 8 and 8; the user chose "Land it at 8" at the cap; the recount on `9a2ec15e`: `GRADE/469/population-5.log`)
 
 135 names of list A stay after piece 2 (`GRADE/469/population-30.log`): three pieces at about fifty,
 by the family cut read from the code at the start of each. The cut was read on `main` `fbee7efa`
