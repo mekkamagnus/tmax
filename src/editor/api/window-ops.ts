@@ -9,7 +9,7 @@ import type { Window } from "../../core/contracts/editor.ts";
 import type { TextBuffer } from "../../core/contracts/buffer.ts";
 import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
 import { computeLayout, flatTree, pruneTree, annotateLayout, type AnnotatedLayout } from "../../core/window-layout.ts";
-import { gutterConfigFromState, gutterDisplayWidth } from "../../frontend/render/gutter.ts";
+import { textWidthOf } from "../../frontend/render/horizontal-scroll.ts";
 import type { LayoutNode } from "../../core/contracts/editor.ts";
 import { layoutSplit } from "../../core/contracts/editor.ts";
 import { AppError } from "../../error/types.ts";
@@ -33,6 +33,10 @@ export function createWindowOps(
   mintWindowId: () => string,
   getLayout: () => LayoutNode | undefined,
   setLayout: (layout: LayoutNode | undefined) => void,
+  /** The minor modes in force in the buffer shown (merged with the global ones): the list the renderer and the
+   *  follow after a key read the gutter from (#497, round 6). Without it no mode is read: the gutter comes from
+   *  the config alone — never from the list of the model, which only a restored workspace writes. */
+  getMinorModes?: () => readonly string[],
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: window/index/buffer reads flow through the State monad
   // against EditorModel; writes + terminal-size accessor stay on callbacks.
@@ -715,7 +719,8 @@ export function createWindowOps(
   /**
    * The cells a row of text has in the CURRENT window (RFC-052, 6.3; the decision of the user
    * on how wide a value is written): the width of the window's cell less its gutter. The gutter
-   * is read with the two functions the renderers use, on the buffer the editor shows.
+   * is read with the functions the renderers use, from the modes IN FORCE in the buffer the editor
+   * shows (#497, round 6: never from the list of the model, which only a restored workspace writes).
    * Usage: (window-text-width &optional LINES). LINES is the number of lines of a page that is being
    * composed for this window: its gutter is read for that count, not for the buffer shown now.
    */
@@ -726,13 +731,14 @@ export function createWindowOps(
     const current = getWindows()[getCurrentWindowIndex()];
     const cell = layoutCells().find((c) => c.windowId === current?.id);
     const width = cell?.width ?? getTerminalSize().width;
-    const modes = runModel(access, readModelField("activeMinorModes"));
     const config = runModel(access, readModelField("config"));
-    const gutterCfg = gutterConfigFromState([...(modes ?? [])], { showLineNumbers: config.showLineNumbers, relativeLineNumbers: config.relativeLineNumbers });
     const shown = getCurrentBuffer()?.getLineCount();
     const lines = args[0] !== undefined ? (args[0].value as number) : shown && Either.isRight(shown) ? shown.right : 0;
-    const gutter = gutterDisplayWidth(lines, gutterCfg);
-    return Either.right(createNumber(Math.max(1, width - gutter)));
+    // #497, round 6: ONE calculation of the width of the text (`textWidthOf`), asked here with the modes in
+    // force as the follow after a key and `viewport-left-set` ask it. This body was a second copy of the sum
+    // that read the list of the model: after a restored workspace and `set nonu` the renderer had no gutter
+    // and this function still took four cells off.
+    return Either.right(createNumber(textWidthOf(width, lines, getMinorModes?.() ?? [], config)));
   });
 
   ops.set("window-width", (args: TLispValue[]) => {

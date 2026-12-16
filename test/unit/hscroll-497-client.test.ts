@@ -24,7 +24,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
-import { WRAP_KEYS, givenOf, readTable, rowsSay, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
+import { WRAP_KEYS, charactersOf, givenOf, readTable, rowsSay, runTmaxCase, startHscrollSession, stopHscrollSession } from "../helpers/hscroll-497.ts";
 
 /** The rows of the table this test runs, and what each is here for. */
 const RUN: readonly [id: string, what: string][] = [
@@ -53,7 +53,7 @@ const rowOf = (id: string) => {
 describe("#497 — the real client: the keys of a row give Neovim's first visible column, cursor column and edge cells", () => {
   for (const [id, what] of RUN) {
     const row = rowOf(id);
-    test(`${id} (${what}): ${JSON.stringify(row.case.keysTmax)}${row.case.thenKeysTmax ? ` then ${JSON.stringify(row.case.thenKeysTmax)}` : ""} on a line of ${row.case.lines[0]!.length} characters from character ${row.case.cursorCharIdx}, a text area of ${row.case.cols} columns${row.case.settingsTmax ? ` after ${row.case.settingsTmax}` : ""}${row.case.wrapAfter ? ` then ${JSON.stringify(WRAP_KEYS)}` : ""}`
+    test(`${id} (${what}): ${JSON.stringify(row.case.keysTmax)}${row.case.thenKeysTmax ? ` then ${JSON.stringify(row.case.thenKeysTmax)}` : ""} on a line of ${charactersOf(row.case.lines[0]!)} characters from character ${row.case.cursorCharIdx}, a text area of ${row.case.cols} columns${row.case.settingsTmax ? ` after ${row.case.settingsTmax}` : ""}${row.case.wrapAfter ? ` then ${JSON.stringify(WRAP_KEYS)}` : ""}`
       + ` — first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]${rowsSay(row)}`, { timeout: TIMEOUT }, async () => {
       const dir = mkdtempSync(join(tmpdir(), "hscroll-497-case-"));
       const caseFile = join(dir, `${id}.txt`);

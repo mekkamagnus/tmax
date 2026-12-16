@@ -2274,6 +2274,8 @@ export class Editor {
       // #260: layout-tree accessors (mixed-axis geometry).
       () => this.model.windowLayout,
       (layout) => { this.applyUpdate({ type: "SetWindowLayout", layout }); },
+      // #497, round 6: the modes in force, for the gutter `window-text-width` takes off (as the renderer reads it)
+      () => this.getCurrentModeState().activeMinorModes,
     );
 
     for (const [name, fn] of windowOps) {

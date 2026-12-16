@@ -3378,5 +3378,51 @@
    "wrap": true,
    "textOnly": true
   }
+ },
+ {
+  "id": "nonumber-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "80",
+   "firstCell": "t",
+   "lastCell": "i",
+   "width": 80,
+   "cursorLine": 1,
+   "cursorChar": 79
+  },
+  "case": {
+   "id": "nonumber-g$",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond the quick brown fox jumps over the lazy dog and keeps running far beyond the quick brown fox jumps over the lazy dog and keeps"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "g$",
+   "keysTmax": "g$",
+   "cols": 80,
+   "settingsNvim": "set nonumber"
+  }
+ },
+ {
+  "id": "nonumber-gm",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "41",
+   "firstCell": "t",
+   "lastCell": "i",
+   "width": 80,
+   "cursorLine": 1,
+   "cursorChar": 40
+  },
+  "case": {
+   "id": "nonumber-gm",
+   "lines": [
+    "the quick brown fox jumps over the lazy dog and keeps running far beyond the quick brown fox jumps over the lazy dog and keeps running far beyond the quick brown fox jumps over the lazy dog and keeps"
+   ],
+   "cursorCharIdx": 3,
+   "keysNvim": "gm",
+   "keysTmax": "gm",
+   "cols": 80,
+   "settingsNvim": "set nonumber"
+  }
  }
 ]

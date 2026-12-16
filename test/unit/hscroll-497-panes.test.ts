@@ -20,6 +20,7 @@ import { createEditorFixture, executeTlisp, type EditorFixture } from "../helper
 import { MockTerminal } from "../mocks/terminal.ts";
 import { getCursorScreenOffset, renderBufferLines } from "../../src/frontend/render/buffer-lines.ts";
 import { plainText } from "../helpers/terminal-screen.ts";
+import { readTable } from "../helpers/hscroll-497.ts";
 
 const LONG = "the quick brown fox jumps over the lazy dog and keeps running far beyond";
 const WIDTH = 80;
@@ -170,6 +171,45 @@ describe("#497 — the marks of each pane come from the buffer it shows (two sid
       expect(first.trimEnd().endsWith("..>")).toBe(true);
       expect(marksOf(first)).toEqual(["..>"]);
       expect(marksOf(second)).toEqual([]);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+});
+
+describe("#497 — the keys and the follow read the same width after a restored workspace and set nonu (round 6, finding 1)", () => {
+  // MEASURED before the fix (GRADE/497/r6-two-measures-red.log; this row itself red in GRADE/497/r6-sixth-row-red.log,
+  // `window-text-width` answering 76 in a pane of 80): a restored workspace writes the list of modes of the MODEL once. When the mode of the line numbers
+  // is then turned off by its command, the list in force and the renderer have no gutter, but `window-text-width`
+  // (RFC-052) read the list of the model and still took four cells off: `g$` put the cursor on character 75 of the
+  // pane and `gm` on 38.
+  test("g$ and gm put the cursor where Neovim puts it without line numbers: the answers of the rows nonumber-g$ and nonumber-gm", async () => {
+    const line = Array.from({ length: 6 }, () => LONG).join(" ").slice(0, 200).trimEnd();
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: line, terminal: new SizedTerminal() });
+    try {
+      const { editor } = fixture;
+      const rowOf = (id: string) => {
+        const row = readTable().find((r) => r.id === id);
+        if (!row) throw new Error(`no row ${id} in the table`);
+        return row;
+      };
+      const number = (expression: string): number => Number((executeTlisp(editor, expression) as { value: number }).value);
+      executeTlisp(editor, "(global-line-numbers-mode t)");
+      const inForce = editor.getState().activeMinorModes ?? [];
+      // what a restored workspace writes (runtime/workspace-runtime.ts): the list of the model, from the list in force
+      editor.applyUpdate({ type: "SetActiveMinorModes", modes: [...inForce] });
+      executeTlisp(editor, "(global-line-numbers-mode nil)");
+      // the renderer draws no gutter now: the pane is the whole terminal
+      const firstRow = plainText(renderBufferLines(editor.getState(), WIDTH, HEIGHT)[0] ?? "");
+      expect({ beginsWithTheText: firstRow.startsWith("the quick"), width: number("(window-text-width)") }).toEqual({ beginsWithTheText: true, width: WIDTH });
+      await editor.handleKey("g");
+      await editor.handleKey("$");
+      const afterG$ = number("(cursor-column)");
+      executeTlisp(editor, "(cursor-move 0 0)");
+      await editor.handleKey("g");
+      await editor.handleKey("m");
+      expect({ afterG$, afterGm: number("(cursor-column)") })
+        .toEqual({ afterG$: Number(rowOf("nonumber-g$").answer.cursorChar), afterGm: Number(rowOf("nonumber-gm").answer.cursorChar) });
     } finally {
       fixture.dispose();
     }

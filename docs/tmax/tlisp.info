@@ -9157,10 +9157,11 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
 
  -- Function: window-text-width
      Return the number of screen columns the text of the buffer has: the
-     width of the pane of the focused window less its gutter, with the
-     line numbers on or off.  With LINES, the gutter is read for a page
-     of that many lines instead of the buffer.  A buffer whose lines do
-     not wrap is measured in these columns (‘viewport-left-get’,
+     width of the pane of the focused window less the gutter the
+     renderer draws it with (the modes in force and their settings).
+     With LINES, the gutter is read for a page of that many lines
+     instead of the buffer.  A buffer whose lines do not wrap is
+     measured in these columns (‘viewport-left-get’,
      ‘cursor-display-columns’); ‘zL’ and ‘zH’ alone are measured in the
      width of the whole pane (‘window-width’).
 
@@ -9894,10 +9895,10 @@ Node: Editor API --- Miscellaneous402925
 Node: Editor API --- AST471868
 Node: Editor API --- Clipboard474740
 Node: Editor API --- Terminal & Viewport475477
-Node: Editor API --- Browse URL480443
-Node: Editor API --- Confirmations484791
-Node: Testing Framework502059
-Node: Index503438
+Node: Editor API --- Browse URL480481
+Node: Editor API --- Confirmations484829
+Node: Testing Framework502097
+Node: Index503476
 
 End Tag Table
 

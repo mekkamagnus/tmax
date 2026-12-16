@@ -10353,7 +10353,7 @@ Scroll the buffer sideways so that @var{left} (a cell of the screen, counted fro
 @end deffn
 
 @deffn Function window-text-width
-Return the number of screen columns the text of the buffer has: the width of the pane of the focused window less its gutter, with the line numbers on or off. With @var{lines}, the gutter is read for a page of that many lines instead of the buffer. A buffer whose lines do not wrap is measured in these columns (@code{viewport-left-get}, @code{cursor-display-columns}); @code{zL} and @code{zH} alone are measured in the width of the whole pane (@code{window-width}).
+Return the number of screen columns the text of the buffer has: the width of the pane of the focused window less the gutter the renderer draws it with (the modes in force and their settings). With @var{lines}, the gutter is read for a page of that many lines instead of the buffer. A buffer whose lines do not wrap is measured in these columns (@code{viewport-left-get}, @code{cursor-display-columns}); @code{zL} and @code{zH} alone are measured in the width of the whole pane (@code{window-width}).
 @end deffn
 
 @deffn Function cursor-display-columns

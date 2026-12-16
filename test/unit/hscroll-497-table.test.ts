@@ -24,6 +24,10 @@
  * the terminal of tmax: that matters to `zL` and `zH` alone, which move by half of the WHOLE window. A row with
  * `wrapAfter` turns the wrap on after its keys, by the key that turns its mode on (`SPC v`), and runs
  * `thenKeysTmax` after that.
+ *
+ * A limit of this file: every row runs with the gutter of the line numbers (the terminal is `cols` plus it). The
+ * rows without it — a restored workspace, then the mode of the line numbers turned off — are in
+ * `hscroll-497-panes.test.ts` (round 6 of the grading loop).
  */
 
 import { describe, expect, test } from "bun:test";
@@ -33,7 +37,7 @@ import { tokenizeTerminalInput } from "../../src/core/terminal.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
-import { WRAP_KEYS, answerOf, givenOf, nvimColumnsOf, placeOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
+import { WRAP_KEYS, answerOf, charactersOf, givenOf, nvimColumnsOf, placeOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
 
 /** Whether the rows with a tab are in the issue. They are not (measured 2026-12-16 by the lead's rule of 00:57:
  *  `tabRowReasonOf` in the helper); this turns them on. */
@@ -57,7 +61,8 @@ const waitingReasonOf = (row: TableRow): string | undefined => (TAB_ROWS_IN_SCOP
 
 /** Run one row of the table in an editor and read its answers (the four of every row, and the whole rows a row
  *  asks for). The terminal is as wide as the text area of the row plus the gutter the renderer gives the lines of
- *  the case, so that the text area is exactly `cols`. */
+ *  the case, so that the text area is exactly `cols`. The gutter is always the one of a fresh editor with the line numbers on
+ *  (4 cells): no row of this file runs without it (the header says where those rows are). */
 const runRow = async (row: TableRow): Promise<Answer & { place: { line: number; column: number } }> => {
   const c = row.case;
   const terminal = new SizedTerminal();
@@ -90,12 +95,10 @@ const settingsOf = (row: TableRow): string => [row.case.wrap ? "wrap on" : "", r
  *  the keys that run after those. */
 const keysOf = (c: TableRow["case"]): string => [JSON.stringify(c.keysTmax), c.wrapAfter ? JSON.stringify(WRAP_KEYS) : "", c.thenKeysTmax ? JSON.stringify(c.thenKeysTmax) : ""].filter(Boolean).join(" then ");
 
-/** The number of characters of a line (a wide character is one). */
-const characters = (line: string): number => [...line].length;
 
 const titleOf = (row: TableRow): string => {
   const c = row.case;
-  const line = characters(c.lines[0] ?? "");
+  const line = charactersOf(c.lines[0] ?? "");
   const settings = settingsOf(row);
   const a = row.answer;
   const text = c.lines.length === 1 ? `a line of ${line} characters` : `a text of ${c.lines.length} lines, the first of ${line} characters`;

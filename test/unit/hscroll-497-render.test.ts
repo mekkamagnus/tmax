@@ -22,7 +22,7 @@ import { TextBufferImpl } from "../../src/core/buffer.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { stringWidth } from "../../src/frontend/render/width.ts";
 import { followedLeft } from "../../src/frontend/render/horizontal-scroll.ts";
-import { answerOf, givenOf, readTable, rowsSay, screenOfState, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
+import { answerOf, charactersOf, givenOf, readTable, rowsSay, screenOfState, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
 
 const HEIGHT = 24;
 /** The minor mode of the marks setting: `>` in the last column and `<` in the first, when they are drawn. */
@@ -144,7 +144,7 @@ describe("#497 — the renderer alone finds Neovim's first visible column from t
     if (!match || c.wrap || marksOnOf(c)) continue;
     const n = match[1] ? Number(match[1]) : 1;
     const column = c.cursorCharIdx + n;
-    const line = [...(c.lines[0] ?? "")].length;
+    const line = charactersOf(c.lines[0] ?? "");
     test(`${row.id}: the renderer holds the first column 0 and the cursor is on character ${column} of a line of ${line} characters, a text area of ${c.cols} columns${c.settingsTmax ? ` after ${c.settingsTmax}` : ""} — Neovim's first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]`, () => {
       const state: EditorState = { ...stateOf(row), cursorPosition: { line: 0, column }, viewportLeft: 0 };
       const left = followedLeft(c.lines[0]!, column, 0, c.cols, state.config);

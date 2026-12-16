@@ -29,6 +29,8 @@ const MARKS_ON = "set list listchars=extends:>,precedes:<";
 const DOTS20: Array<[number, string]> = [[18, "."], [19, "."], [20, ">"]];
 /** One line under another: the `g` keys with a count move down (or not) from the first. */
 const THRICE = [LONG, `b${LONG.slice(1)}`, `c${LONG.slice(1)}`];
+/** A line of 200 characters, without a blank at its end: longer than a window of 80. */
+const LONG200 = Array.from({ length: 6 }, () => LONG).join(" ").slice(0, 200).trimEnd();
 const TABLE: readonly Case[] = [
   // --- the ground: a short line (all keys are no-ops or harmless) ---
   { id: "short-zl", lines: ["hi"], cursorCharIdx: 0, keysNvim: "zl", keysTmax: "zl", cols: 20 },
@@ -274,6 +276,12 @@ const TABLE: readonly Case[] = [
   // row (the screen row is found from the cursor's cell), and `g$` on a wide character ends its screen row
   { id: "wrap-g0-row-2", lines: [LONG], cursorCharIdx: 25, keysNvim: "g0", keysTmax: "g0", cols: 20, wrap: true, textOnly: true },
   { id: "wrap-cjk-g$", lines: [CJK], cursorCharIdx: 9, keysNvim: "g$", keysTmax: "g$", cols: 20, wrap: true, textOnly: true },
+
+  // --- after round 6: Neovim WITHOUT its column of line numbers, on a line of 200 characters in a window of 80 ---
+  // The answers the sixth row of the panes file reads (round 6, finding 1): after a restored workspace and `set nonu`
+  // the keys of tmax must measure the whole pane, as Neovim does with no number column
+  { id: "nonumber-g$", lines: [LONG200], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 80, settingsNvim: "set nonumber" },
+  { id: "nonumber-gm", lines: [LONG200], cursorCharIdx: 3, keysNvim: "gm", keysTmax: "gm", cols: 80, settingsNvim: "set nonumber" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));

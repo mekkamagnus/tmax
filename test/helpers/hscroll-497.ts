@@ -119,6 +119,9 @@ export const nvimColumnsOf = (c: Pick<Case, "cols" | "number">): number => c.col
  *  buffer never wrapped (round 4 of the grading loop). */
 export const WRAP_KEYS = " v";
 
+/** The number of characters of a line (a wide character is one; `.length` counts code units). */
+export const charactersOf = (line: string): number => [...line].length;
+
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A T-Lisp form run in an editor through the interpreter's synchronous path; fails on the left. */

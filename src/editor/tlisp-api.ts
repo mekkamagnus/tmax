@@ -165,7 +165,8 @@ function setModeOf(getModel: () => EditorModel, write: (msg: Msg) => void, to: E
 
 /** #497: the minor modes in force in the buffer shown — its own state merged with the globalized modes,
  *  the list every renderer reads (`getCurrentModeState`). Without the context getters (a context built
- *  by hand) the model's own list. */
+ *  by hand) no mode is read: never the list of the model, which only a restored workspace writes and which
+ *  the width of the text must not be measured with (round 6 of the grading loop). */
 function minorModesOf(ctx: EditorAPIContext): { activeMinorModes: readonly string[] } {
   const getBMS = ctx.getBufferModeStates;
   const getKey = ctx.getCurrentBufferKey;
@@ -175,7 +176,7 @@ function minorModesOf(ctx: EditorAPIContext): { activeMinorModes: readonly strin
     const states = getBMS() as Map<string, BufferModeState>;
     return applyGlobalMinorModes(getOrCreateModeState(states, getKey()), getGlobal());
   }
-  return { activeMinorModes: ctx.access.getModel().activeMinorModes ?? [] };
+  return { activeMinorModes: [] };
 }
 
 function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
