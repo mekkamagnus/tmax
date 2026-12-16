@@ -309,14 +309,16 @@ describe("SPEC-428 S-1: describe-form-data for a special form — its kind and i
 });
 
 describe("SPEC-428 S-2: the text of the manual", () => {
-  test("S-2 the manual has an entry for 21 of the 33 forms and none for 12; the twelve of the node Special Forms have one (M6)", () => {
+  test("S-2 the manual has an entry for 33 of the 33 forms and none is without one; the twenty-four of the node Special Forms have one (M6; #473 gave the twelve)", () => {
     // 51: the 45 of before, the five chapters #469 piece 2 adds (Strings and Arrays, Regular Expressions, JSON, Processes, Folds),
-    // and the one #469 piece 3 adds (Confirmations)
+    // and the one #469 piece 3 adds (Confirmations); #473 adds entries to the node Special Forms and no chapter
     expect(MANUAL_READ.nodes).toBe(51);
-    expect(WITH_ENTRY.length).toBe(21);
-    expect(WITHOUT_ENTRY.sort()).toEqual(["and", "assert-type", "async-let", "condition-case", "dolist", "let*", "or", "return-from", "unless", "unwind-protect", "when", "while"]);
+    // #473: the twelve that had no entry (`and`, `assert-type`, `async-let`, `condition-case`, `dolist`, `let*`, `or`,
+    // `return-from`, `unless`, `unwind-protect`, `when`, `while`) have one in the node Special Forms
+    expect(WITH_ENTRY.length).toBe(33);
+    expect(WITHOUT_ENTRY).toEqual([]);
     const specialForms = Object.entries(MANUAL_READ.entries).filter(([, entry]) => entry.node === "Special Forms").map(([name]) => name);
-    expect(specialForms.sort()).toEqual(["cond", "defmacro", "defmodule", "defun", "defvar", "if", "lambda", "let", "progn", "quote", "require-module", "set!"]);
+    expect(specialForms.sort()).toEqual(["and", "assert-type", "async-let", "cond", "condition-case", "defmacro", "defmodule", "defun", "defvar", "dolist", "if", "lambda", "let", "let*", "or", "progn", "quote", "require-module", "return-from", "set!", "unless", "unwind-protect", "when", "while"]);
     for (const name of specialForms) expect(WITH_ENTRY).toContain(name);
     // the six entries written by hand are what the oracle read
     expect(Object.keys(BY_HAND).sort()).toEqual(["assert-error", "defun", "quasiquote", "quote", "require-module", "setq"]);
@@ -369,7 +371,7 @@ describe("SPEC-428 S-3: the page of a special form", () => {
     } finally { fixture.dispose(); }
   });
 
-  test("S-3 each of the 33 forms has a page: its title, its signature, the text of the manual and its node, or the one line; two names of functions are in brackets", async () => {
+  test("S-3 each of the 33 forms has a page: its title, its signature, the text of the manual and its node (or, before #473, the one line); the names of functions are in brackets", async () => {
     const fixture = await open();
     try {
       const wrong: string[] = [];
@@ -384,12 +386,20 @@ describe("SPEC-428 S-3: the page of a special form", () => {
       }
       expect(wrong).toEqual([]);
       // the text of the manual has the names of functions in brackets, as every text of a documentation
-      // on a page has: two names, both in the example of progn
-      expect(bracketed).toEqual([{ name: "buffer-insert", where: "Special form: progn" }, { name: "cursor-move", where: "Special form: progn" }]);
-      // the two kinds of page are both among the 33
-      expect(WITH_ENTRY.length).toBeGreaterThan(12);
-      expect(WITHOUT_ENTRY.length).toBe(12);
-      expect(page(fixture.editor, '(describe-function "when")')).toBe(`Special form: when\n\n${SIGNATURES["when"]}\n\n${NO_ENTRY}`);
+      // on a page has: two names, both in the example of progn; and, since #473, make-promise four times
+      // on the page of async-let (its text and its examples)
+      expect(bracketed).toEqual([
+        { name: "buffer-insert", where: "Special form: progn" },
+        { name: "cursor-move", where: "Special form: progn" },
+        { name: "make-promise", where: "Special form: async-let" },
+        { name: "make-promise", where: "Special form: async-let" },
+        { name: "make-promise", where: "Special form: async-let" },
+        { name: "make-promise", where: "Special form: async-let" },
+      ]);
+      // #473: no form is without an entry now (before it: 21 with one, 12 without, and the page of `when` was the one
+      // line `NO_ENTRY`); the page of `when` is the page of its entry
+      expect(WITHOUT_ENTRY).toEqual([]);
+      expect(page(fixture.editor, '(describe-function "when")')).toBe(expectedFormPage("when").join("\n"));
     } finally { fixture.dispose(); }
   });
 
