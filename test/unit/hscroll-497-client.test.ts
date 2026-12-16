@@ -34,6 +34,7 @@ const RUN: readonly [id: string, what: string][] = [
   ["marks-on-left", "the marks are on: < over the first cell and > over the last"],
   ["cjk-zl", "a wide character cut by both edges: < and > with the marks off"],
   ["rows-marks-on-short-line-below", "a row that asks for whole rows: the short line under the scrolled one draws no <, and the rows are read from what the client writes"],
+  ["dots-g$", "the marks on and the line not scrolled: it ends in ..> and the cursor stands on the cell of >"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;

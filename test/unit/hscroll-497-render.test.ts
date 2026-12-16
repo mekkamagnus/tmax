@@ -40,6 +40,10 @@ const charAtCell = (line: string, cell: number): number | undefined => {
   return undefined;
 };
 
+/** Whether the marks are on at the END of the settings of a case: the LAST `edge-marks-set` of the row decides
+ *  (a row may turn them on and off again). */
+const marksOnOf = (c: TableRow["case"]): boolean => /edge-marks-set t\)?\s*$/.test(c.settingsTmax ?? "");
+
 /** The state of a frame after the keys of a row: the buffer of the case, the first visible column and the cursor
  *  that the table gives. The cursor is found from its column on the screen (the table's) and the first visible
  *  column. */
@@ -51,7 +55,7 @@ const stateOf = (row: TableRow): EditorState => {
   const column = charAtCell(line, left + onScreen - 1);
   if (column === undefined) throw new Error(`${c.id}: no character of the line starts at column ${left + onScreen - 1}`);
   const modes = [
-    ...(c.settingsTmax?.includes("edge-marks-set t") ? [EDGE_MARKS_MODE] : []),
+    ...(marksOnOf(c) ? [EDGE_MARKS_MODE] : []),
     ...(c.wrap ? ["visual-line"] : []),
   ];
   return {
@@ -81,7 +85,7 @@ const answerOfRow = (row: TableRow): Given => {
 
 const says = (row: TableRow): string =>
   `${row.id}: a text area of ${row.case.cols} columns, the first visible column ${row.answer.firstVisibleCol}, the cursor on screen column ${row.answer.cursorScreenCol}`
-  + `${row.case.settingsTmax?.includes("edge-marks-set t") ? ", the marks on" : ""}${row.case.wrap ? ", wrap on" : ""}`
+  + `${marksOnOf(row.case) ? ", the marks on" : ""}${row.case.wrap ? ", wrap on" : ""}`
   + ` — cells [${row.answer.firstCell}] and [${row.answer.lastCell}], the terminal's cursor on that column${rowsSay(row)}`;
 
 describe("#497 — the table of Neovim on the renderer: a frame drawn from a first visible column shows the two edge cells Neovim shows and puts the cursor on its column", () => {

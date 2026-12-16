@@ -27,7 +27,7 @@
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startHscrollSession, runTmaxCase, stopHscrollSession, type Answer, type Case } from "../../helpers/hscroll-497.ts";
+import { expectedOf, startHscrollSession, runTmaxCase, stopHscrollSession, type Answer, type Case } from "../../helpers/hscroll-497.ts";
 
 /** A case and its answers, as `test/helpers/hscroll-497.ts` defines them. */
 export type { Answer, Case };
@@ -111,11 +111,13 @@ export const runComparison = async (cases: readonly Case[]): Promise<boolean> =>
       } finally {
         await stopHscrollSession(session).catch(() => {});
       }
-      const ok = same(nvim, tmax);
+      // what tmax must answer: Neovim's answer, with the cells a decision of the user puts on a row (`tmaxCells`)
+      const expected = expectedOf(nvim, c);
+      const ok = same(expected, tmax);
       if (!ok) allMatch = false;
       console.log(`${ok ? "MATCH " : "FAIL  "} ${c.id}`);
       if (!ok) {
-        console.log(`        nvim ${show(nvim)}`);
+        console.log(`        want ${show(expected)}`);
         console.log(`        tmax ${show(tmax)}`);
       }
     }

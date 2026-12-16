@@ -10385,7 +10385,7 @@ Return the value of @code{sidescrolloff} (by default 0).
 @end deffn
 
 @deffn Command edge-marks-set arg
-Turn the edge marks on in every buffer when @var{arg} is @code{t} (or a positive number), and off otherwise. With the marks on, a row of a buffer whose lines do not wrap shows @code{>} in its last column when the line goes on past it and @code{<} over its first character when text is hidden to the left. The mode of one buffer is @code{edge-marks-mode} (@code{M-x edge-marks-mode} toggles it there).
+Turn the edge marks on in every buffer when @var{arg} is @code{t} (or a positive number), and off otherwise. With the marks on, a row of a buffer whose lines do not wrap shows @code{>} in its last column when the line goes on past it and @code{<} over its first character when text is hidden to the left; a long line that is not scrolled to the side ends in @code{..>} (the two dots of the marks of earlier versions, then the @code{>}), and the marks @code{...}, @code{«} and @code{»} of earlier versions are drawn nowhere. A wide character that an edge cuts is never drawn: @code{<} or @code{>} stands on its cell, with the marks off too. With the marks off, nothing else is drawn at either edge. The mode of one buffer is @code{edge-marks-mode} (@code{M-x edge-marks-mode} toggles it there).
 @end deffn
 
 @node Editor API --- Browse URL

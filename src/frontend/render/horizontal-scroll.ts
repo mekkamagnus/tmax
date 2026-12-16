@@ -1,7 +1,7 @@
 // horizontal-scroll.ts — #497: the side-to-side scroll of a buffer whose lines do not wrap.
 //
 // THE RULES ARE NEOVIM 0.11.2's, read from its source and measured against it
-// (test/fixtures/hscroll-497/: the table of 56 answers and the two probes). The
+// (test/fixtures/hscroll-497/: the table of 88 answers and the probes). The
 // names in comments are its functions:
 //
 //   followLeft      curs_columns()   (src/nvim/move.c): the first visible column
@@ -181,12 +181,16 @@ export interface RowWindow {
  *   - a wide character the left edge cuts is not drawn: a `<` stands on the cell it leaves;
  *   - a wide character that does not fit in the last cell is not drawn: a `>` stands there;
  *   - with the marks on, the character at the first visible column (when text is hidden to the left) is
- *     covered by `<` on each of its cells, and the last cell shows `>` when the line goes on past it.
+ *     covered by `<` on each of its cells, and the last cell shows `>` when the line goes on past it;
+ *   - with the marks on, a line that is NOT scrolled and goes on past the window ends in `..>`: the decision
+ *     of the user (2026-12-16, "Dots then >") — Neovim's `>` in the last cell, and the two dots of the old
+ *     `...` of tmax on the two cells before it, over the text. The old `«` and `»` are drawn nowhere: their
+ *     cells are the cells of `<` and `>`. With the marks off nothing is drawn at either edge.
  * The character at the first visible column is taken from the line, never from the slice: a cut that
  * falls inside a wide character drops that character (#382).
  */
 export function windowRow(line: string, left: number, width: number, marks: boolean): RowWindow {
-  if (left <= 0) return cutRow(line, 0, 0, width, marks);
+  if (left <= 0) return cutRow(line, 0, 0, width, marks, marks);
   const lineWidth = stringWidth(line);
   if (lineWidth <= left) return { text: " ".repeat(width), lead: 0, from: line.length, shown: 0 };
   const units = unitsOf(line);
@@ -201,13 +205,22 @@ export function windowRow(line: string, left: number, width: number, marks: bool
   return cutRow(text, lead, first?.from ?? line.length, width, marks);
 }
 
-/** The row from TEXT (the rest of the line), after LEAD cells of marks; FROM is the column of its first character. */
-function cutRow(text: string, lead: number, from: number, width: number, marks: boolean): RowWindow {
+/** The row from TEXT (the rest of the line), after LEAD cells of marks; FROM is the column of its first character.
+ *  With DOTS (a line that is not scrolled, the marks on) a line that goes on past the window ends in `..>`. */
+function cutRow(text: string, lead: number, from: number, width: number, marks: boolean, dots = false): RowWindow {
   const room = width - lead;
+  const textWidth = stringWidth(text);
+  // DOTS is passed only with the marks on. A line that is not scrolled and goes on past the window: the last
+  // three cells are `..>` (a wide character that does not fit before them leaves its cell blank, as the old
+  // `...` did). A window of three cells or fewer has no room for the dots: it is cut as every row is.
+  if (dots && room > 3 && textWidth > room) {
+    const body = sliceToVisualWidth(text, room - 3);
+    const blank = room - 3 - stringWidth(body);
+    return { text: "<".repeat(lead) + body + " ".repeat(Math.max(0, blank)) + "..>", lead, from, shown: body.length };
+  }
   const fits = sliceToVisualWidth(text, room);
   const used = stringWidth(fits);
   const lastFit = unitsOf(fits).at(-1);
-  const textWidth = stringWidth(text);
   // the row is exactly full and a NARROW character sits on its last cell while the line goes on: with
   // the marks on that character makes room for a `>` (a wide character that ends on the last cell takes
   // both cells, as in Neovim: no `>` beside it)

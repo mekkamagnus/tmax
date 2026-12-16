@@ -9144,8 +9144,67 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      Return the current viewport left column (horizontal scroll).
 
  -- Function: viewport-left-set left
-     Set the viewport left column to LEFT (clamped to ‘>= 0’) and return
-     the new value.
+     Scroll the buffer sideways so that LEFT (a cell of the screen,
+     counted from the first character of the line; clamped to ‘>= 0’) is
+     the first visible column, and return the new value.  The cursor is
+     moved into the text the window shows when the scroll has left it
+     outside: to the last visible character (less ‘sidescrolloff’) or to
+     the first one (plus ‘sidescrolloff’); a wide character cut by an
+     edge is left for its neighbour, and when the scroll passes the last
+     character of the line the column comes back to that character.
+     Nothing moves when the column does not change.  (‘set_leftcol’ of
+     Neovim.)
+
+ -- Function: window-text-width
+     Return the number of screen columns the text of the buffer has: the
+     width of the terminal less the gutter.  A buffer whose lines do not
+     wrap is measured in these columns (‘viewport-left-get’,
+     ‘cursor-display-columns’).
+
+ -- Function: cursor-display-columns
+     Return a list of two numbers: the first and the last screen column
+     of the cursor's character, counted from the first character of its
+     line (a wide character covers two columns).  Past the end of the
+     line the two are the same.
+
+ -- Function: column-at-display-column cell
+     Return the column (an offset in the line) of the character that
+     covers screen column CELL of the cursor's line; the last character
+     of the line when CELL lies past its end.  (‘coladvance’ of Neovim.)
+
+ -- Function: line-display-width
+     Return the number of screen columns the cursor's line takes (a wide
+     character counts two).
+
+ -- Function: sidescroll-set n
+     Set the least number of columns a sideways scroll moves when the
+     cursor would leave the window (the default is 1).  With 0 the
+     cursor is put in the middle of the window instead.  Not used by
+     ‘zl’, ‘zh’, ‘zL’ and ‘zH’.
+
+ -- Function: sidescroll-get
+     Return the value of ‘sidescroll’ (by default 1).
+
+ -- Function: sidescrolloff-set n
+     Set the number of screen columns kept free to the left and to the
+     right of the cursor when lines do not wrap (the default is 0).
+
+ -- Function: sidescrolloff-get
+     Return the value of ‘sidescrolloff’ (by default 0).
+
+ -- Command: edge-marks-set arg
+     Turn the edge marks on in every buffer when ARG is ‘t’ (or a
+     positive number), and off otherwise.  With the marks on, a row of a
+     buffer whose lines do not wrap shows ‘>’ in its last column when
+     the line goes on past it and ‘<’ over its first character when text
+     is hidden to the left; a long line that is not scrolled to the side
+     ends in ‘..>’ (the two dots of the marks of earlier versions, then
+     the ‘>’), and the marks ‘...’, ‘«’ and ‘»’ of earlier versions are
+     drawn nowhere.  A wide character that an edge cuts is never drawn:
+     ‘<’ or ‘>’ stands on its cell, with the marks off too.  With the
+     marks off, nothing else is drawn at either edge.  The mode of one
+     buffer is ‘edge-marks-mode’ (‘M-x edge-marks-mode’ toggles it
+     there).
 
 
 File: tlisp.info,  Node: Editor API --- Browse URL,  Next: Editor API --- Confirmations,  Prev: Editor API --- Terminal & Viewport,  Up: Top
@@ -9818,10 +9877,10 @@ Node: Editor API --- Miscellaneous402925
 Node: Editor API --- AST471868
 Node: Editor API --- Clipboard474740
 Node: Editor API --- Terminal & Viewport475477
-Node: Editor API --- Browse URL476362
-Node: Editor API --- Confirmations480710
-Node: Testing Framework497978
-Node: Index499357
+Node: Editor API --- Browse URL479412
+Node: Editor API --- Confirmations483760
+Node: Testing Framework501028
+Node: Index502407
 
 End Tag Table
 

@@ -25,6 +25,7 @@ import {
   getCursorScreenOffset, getWrappedCursorColumn, getWrappedCursorRow, renderBufferLines, wordWrapActive,
 } from "../../src/frontend/render/buffer-lines.ts";
 import { restoreClientEnv, startTuiInPty, type PtyTuiClient } from "./tui-client-pty.ts";
+import { stringWidth } from "../../src/frontend/render/width.ts";
 import { columnTexts, plainText } from "./terminal-screen.ts";
 
 /** One case. cursorCharIdx is a 0-based CHARACTER index into lines[0]. */
@@ -49,6 +50,10 @@ export interface Case {
    *  row other than the cursor's (a short line under a scrolled one) or on a cell that is neither the first nor
    *  the last of the text area (`<` on both cells of a wide character). */
   wholeRows?: boolean;
+  /** Cells of the first row that tmax draws by a decision of the user where Neovim draws text: `[column in the
+   *  text area, from 1; text]`. The answer tmax must give is Neovim's answer with these cells (the user,
+   *  2026-12-16: a long line that is not scrolled ends in `..>`; Neovim draws text under the two dots). */
+  tmaxCells?: Array<[number, string]>;
 }
 
 /** What one editor answered for a case. */
@@ -143,9 +148,40 @@ export const answerOf = (screen: Screen, gutter: number, textWidth: number, firs
   };
 };
 
+/** The cells of a row of the text area, one a column: a wide character stands on its first column and leaves an
+ *  empty string on the one it covers after it. */
+const cellsOf = (text: string): string[] => {
+  const out: string[] = [];
+  for (const ch of text) {
+    const width = stringWidth(ch);
+    if (width <= 0) continue;
+    out.push(ch);
+    for (let i = 1; i < width; i++) out.push("");
+  }
+  return out;
+};
+
+/** What one editor must answer for a case: the answer of Neovim with the cells of `tmaxCells` put on the first
+ *  row (the row of the cursor), and on the first and the last cell when one of them is named. */
+export const expectedOf = (answer: Answer, c: Pick<Case, "tmaxCells" | "cols">): Answer => {
+  const cells = c.tmaxCells;
+  if (!cells || cells.length === 0) return answer;
+  const out: Answer = { ...answer };
+  if (out.rows) {
+    const row = cellsOf(out.rows[0] ?? "");
+    for (const [column, text] of cells) row[column - 1] = text;
+    out.rows = [row.join(""), ...out.rows.slice(1)];
+  }
+  for (const [column, text] of cells) {
+    if (column === 1) out.firstCell = text;
+    if (column === c.cols) out.lastCell = text;
+  }
+  return out;
+};
+
 /** The answers of a table row, as a test compares them. */
 export const givenOf = (row: TableRow): Given => {
-  const { firstVisibleCol, cursorScreenCol, firstCell, lastCell, rows } = row.answer;
+  const { firstVisibleCol, cursorScreenCol, firstCell, lastCell, rows } = expectedOf(row.answer, row.case);
   return { firstVisibleCol, cursorScreenCol, firstCell, lastCell, ...(rows ? { rows } : {}) };
 };
 
@@ -157,8 +193,12 @@ export const tabRowReasonOf = (row: TableRow): string | undefined =>
   row.case.lines.some((line) => line.includes("\t")) ? "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll" : undefined;
 
 /** The whole rows of a row's answer, as a test's title says them (a row without its trailing blanks). */
-export const rowsSay = (row: TableRow): string =>
-  row.answer.rows ? `; the rows of the text area ${row.answer.rows.map((text) => JSON.stringify(text.trimEnd())).join(" ")}` : "";
+export const rowsSay = (row: TableRow): string => {
+  const rows = expectedOf(row.answer, row.case).rows;
+  if (!rows) return "";
+  const own = row.case.tmaxCells?.length ? ` (the cells ${row.case.tmaxCells.map(([column, text]) => `${column}=${JSON.stringify(text)}`).join(" ")} are the decision of the user, not Neovim's)` : "";
+  return `; the rows of the text area ${rows.map((text) => JSON.stringify(text.trimEnd())).join(" ")}${own}`;
+};
 
 // ---------- the real client ----------
 

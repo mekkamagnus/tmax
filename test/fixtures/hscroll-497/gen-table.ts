@@ -22,7 +22,11 @@ const LONG = "the quick brown fox jumps over the lazy dog and keeps running far 
 const WORD = "supercalifragilisticexpialidociousandthensomemorelettersafterthatforever";
 const CJK = "中文文本很宽确实每一行都超过窗口的宽度很多字符";
 const TABLINE = "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8";
+/** Neovim's marks: the characters at the edges, drawn only while 'list' is on. */
+const MARKS_ON = "set list listchars=extends:>,precedes:<";
 
+/** The last three cells of a text area of 20 columns: the dots and the `>` of a long line that is not scrolled. */
+const DOTS20: Array<[number, string]> = [[18, "."], [19, "."], [20, ">"]];
 const TABLE: readonly Case[] = [
   // --- the ground: a short line (all keys are no-ops or harmless) ---
   { id: "short-zl", lines: ["hi"], cursorCharIdx: 0, keysNvim: "zl", keysTmax: "zl", cols: 20 },
@@ -137,6 +141,27 @@ const TABLE: readonly Case[] = [
   { id: "rows-marks-on-short-line-below", lines: [LONG, "short", ""], cursorCharIdx: 3, keysNvim: "5zl", keysTmax: "5zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)", wholeRows: true },
   { id: "rows-marks-on-scrolled-past-longer-line", lines: ["short", LONG], cursorCharIdx: 0, keysNvim: "999zl", keysTmax: "999zl", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)", wholeRows: true },
   { id: "rows-marks-on-wide-char-first-column", lines: [CJK], cursorCharIdx: 0, keysNvim: "2zl", keysTmax: "2zl", cols: 12, settingsNvim: "set list listchars=extends:>,precedes:<", settingsTmax: "(edge-marks-set t)", wholeRows: true },
+
+  // --- the marks of today, by the word "Dots then >" (2026-12-16, 13:15; C-10) ---
+  // With the setting on, a long line that is NOT scrolled ends in `..>`: Neovim's `>` in the last cell and the
+  // two dots of the old `...` on the two cells before it (the text under them is not drawn). Neovim draws text
+  // under the dots, so each row names the cells that are the decision of the user (`tmaxCells`); everything
+  // else in the answer is Neovim's. The old `«` and `»` are drawn nowhere: a scrolled row is Neovim's row.
+  // With the setting off nothing is drawn.
+  { id: "dots-unscrolled", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: DOTS20 },
+  { id: "dots-narrow", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 12, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: [[10, "."], [11, "."], [12, ">"]] },
+  // a wide character under the dots: Neovim shows it; tmax leaves the cell it does not fit in blank, as the old `...` did
+  { id: "dots-wide", lines: [CJK], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 13, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: [[11, "."], [12, "."], [13, ">"]] },
+  // the cursor stands on the cell of `>` (Neovim draws the mark over the character under the cursor)
+  { id: "dots-g$", lines: [LONG], cursorCharIdx: 3, keysNvim: "g$", keysTmax: "g$", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: DOTS20 },
+  // scrolled to the end and back to the first column: no `<` is left, the dots are back
+  { id: "dots-back-to-start", lines: [LONG], cursorCharIdx: 3, keysNvim: "999zl999zh", keysTmax: "999zl999zh", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true, tmaxCells: DOTS20 },
+  // a line that ends before the right edge: nothing is drawn, with the marks on
+  { id: "dots-none-line-ends", lines: ["x".repeat(19)], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true },
+  { id: "dots-none-line-fills", lines: ["y".repeat(20)], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: MARKS_ON, settingsTmax: "(edge-marks-set t)", wholeRows: true },
+  // the setting off: nothing is drawn
+  { id: "dots-off", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, wholeRows: true },
+  { id: "dots-off-after-on", lines: [LONG], cursorCharIdx: 3, keysNvim: "", keysTmax: "", cols: 20, settingsNvim: "set list listchars=extends:>,precedes:< | set nolist", settingsTmax: "(progn (edge-marks-set t) (edge-marks-set nil))", wholeRows: true },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));
@@ -148,7 +173,8 @@ try {
     const answer = runNvim(c, work, caseFile);
     rows.push({ id: c.id, answer, case: c });
     console.log(`${c.id}: ${answer.firstVisibleCol} ${answer.cursorScreenCol} [${answer.firstCell}]..[${answer.lastCell}]`
-      + (answer.rows ? ` rows ${answer.rows.map((row) => JSON.stringify(row.trimEnd())).join(" ")}` : ""));
+      + (answer.rows ? ` rows ${answer.rows.map((row) => JSON.stringify(row.trimEnd())).join(" ")}` : "")
+      + (c.tmaxCells ? ` tmax's cells ${c.tmaxCells.map(([column, text]) => `${column}=${JSON.stringify(text)}`).join(" ")}` : ""));
   }
   const out = join(import.meta.dir, "expected-table.json");
   writeFileSync(out, JSON.stringify(rows, null, 1) + "\n");
