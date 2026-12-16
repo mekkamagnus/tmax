@@ -10,65 +10,24 @@ piece" or "Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
 ## Goal
 
 A piece that goes through a grading loop has two committed files, and the rule that says so is on
-`main` with its two templates: `rules/specs.md`, `docs/templates/graded-spec-template.md`,
-`docs/templates/graded-record-template.md`, and one row in the table of the path-scoped rules of
-`CLAUDE.md`. The lead wrote the four files on 2026-12-15; they stood uncommitted in the main
-checkout, and the tab lands them (it reads that checkout and never writes there). This spec is
-written from the spec template and its record from the record template. No test is added: every
-criterion is read from the files and from git.
+`main` with its two templates and one row in the table of the path-scoped rules of `CLAUDE.md`:
+`rules/specs.md`, `docs/templates/graded-spec-template.md` and
+`docs/templates/graded-record-template.md`. The lead wrote the four files on 2026-12-15; they
+stood uncommitted in the main checkout (the tab reads that checkout and never writes there), and
+the tab lands them, with this spec written from the spec template and its record from the record
+template. No test is added: every criterion is read from the files and from git.
 
-The order of the tab allows the tab to correct a sentence of the four files that is wrong, and asks
-that each correction is said. The four files as the lead wrote them are the oldest commit of the
-branch. Four sentences are wrong, or narrower than what the rule, its templates and the tabs write,
-and are corrected, each by a measure that is a row of the table `## Measured before round 1` in the
-record:
-
-1. `rules/specs.md`, "Why": the history that left `SPEC-469` was about 11.4K tokens, not "about
-   15K". The spec was 99,471 bytes at `ba878ede`, the commit before the move, and 53,927 at
-   `ec6d063e`, the move: 45,544 bytes left it, 11,386 tokens at bytes / 4. The body of the issue
-   says 15K too; the tab does not edit the body of an issue. (B-7, B-8)
-2. `docs/templates/graded-record-template.md`, first paragraph: a section is added after each
-   round and a line by finding in the table, not "one line". The template gives `## Round <k>` six
-   bullets, and a table of findings. (B-17)
-3. `rules/specs.md`, the lighter loop: about half of piece 2 went into the mutation runs, not "two
-   thirds of it". The measure rests on logs that are not committed (`GRADE/469/`): by every log of
-   those runs that the tab kept, 7.77 of its 15.89 hours (49 percent), a lower bound, since a run of
-   which no log is left is not seen. The same numbers are in the body of the commit of this
-   correction, which its subject names. (B-20)
-4. `rules/specs.md`, the table of the two files: it was narrower than what the rule, its templates
-   and the tabs write. A spec holds also what is out of the piece, where the rest is, and its
-   Status; a record is written before round 1 and at the end as well as after each round. (B-22)
-
-The rule, its two templates and this spec say the same thing. Ten lines were added to the files of
-the lead for that; each is said here:
-
-- (a) `graded-spec-template.md`: what lets a spec change is what the table of the rule names, the
-  Status included.
-- (b) `rules/specs.md` and `graded-record-template.md`: the Status of a finding is the one thing a
-  round brings up to date in a record.
-- (c) `graded-record-template.md` and the table of the rule: a section "Measured before round 1"
-  in the record, where the records of the lead already have one (`RECORD-490-repl-syntax`,
-  `RECORD-495-ranges-travel`).
-- (d) `rules/specs.md`: a finding that belongs to another issue goes under "Out of this piece".
-- (e) `rules/specs.md`: under Open, a decided point keeps only its `DECIDED` line, which sends the
-  reader to the decision.
-- (f) `graded-record-template.md`: the form of a round without a coach (`none`, `coach 0`).
-- (g) `rules/specs.md` and `graded-record-template.md`: the subject of a commit beside its sha,
-  because a rebase renames a sha.
-- (h) `rules/specs.md` and `graded-record-template.md`: a sentence that a round finds without a
-  measure is measured in that round; its row joins the table of the record and names the round.
-- (i) `graded-record-template.md`: the Status of a finding names rounds and never a sha; the
-  commits of a fix are named, by sha and subject, in the section of their round.
-- (j) `graded-record-template.md`: a run the piece does not make is written `none`, with its
-  reason, under Evidence.
-
-Every sentence of the four files that states a fact about this repository has its row in that
-table, with its measure: nineteen rows were measured before the first round and three after one
-(each row names its round).
+After the commit that holds the four files as the lead wrote them, the tab corrected the sentences
+of the lead that a measure found wrong, or narrower than what the rule, its templates and the tabs
+write, and added to the three files the lines that make them say the same thing. Every sentence
+changed or added (twelve and nineteen) is listed under Evidence in the record, read from the diff
+by a script (C-15). A sentence that was wrong has its measure in the table `## Measured before
+round 1` of the record (B-8, B-17, B-20, B-22, B-23), and each correction is said, as the order of
+the tab asks, in the message of the commit that made it and in that list.
 
 ## Decisions of the user
 
-Each is quoted in `MANUALS-ORDER.md` (not committed). The rule holds the first and the last as
+Each is quoted in `MANUALS-ORDER.md` (not committed). The rule holds the first and the fifth as
 rules, and two of its lines come from the third and the fourth.
 
 - 2026-12-15 at about 01:45: "Let's implement R2" (message to the lead): the history of the rounds
@@ -81,12 +40,17 @@ rules, and two of its lines come from the third and the fourth.
   measured, so that the saving is measured and not assumed. Word 11.
 - 2026-12-15 at about 02:10: "Lighter loop for docs" (dialog of the lead): a documentation piece
   uses the lighter loop. Word 13.
+- 2026-12-17 at about 00:50: "Land it at 8" (dialog `/ask-user-question` of the lead, at the cap
+  of three rounds): the eleven findings of round 3 are fixed with no new round, the full checks
+  are run, and the piece lands on `main` with a note. Word 21.
+- 2026-12-17 at about 00:50: "Leave it (Recommended)" (the same dialog): the sentence of the rule
+  about the id of the run stays. Word 21.
 
 ## Criteria
 
 A commit of a branch is renamed by a rebase, so no criterion names one by its sha. The commands
-below name `06e79fa4`, a `main` the row was rebased on before its first round: it keeps its name
-where `origin/main` moves to hold the row after the landing. `git log --name-only
+below name `06e79fa4`, a `main` the row was rebased on before its first round, and `HEAD`: `HEAD`
+is the head of the branch, which is the head of `main` after the landing. `git log --name-only
 --format='COMMIT %h %s' --grep=483 06e79fa4..HEAD` gives the commits of the row, the oldest last.
 
 | ID | Criterion | Evidence |
@@ -95,7 +59,7 @@ where `origin/main` moves to hold the row after the landing. `git log --name-onl
 | C-2 | The two templates are on the branch, at the two paths the rule names | `sed -n '15p' rules/specs.md`; `ls docs/templates` |
 | C-3 | The table of the path-scoped rules of `CLAUDE.md` has exactly one row that names `rules/specs.md`, and the row holds the scope of the rule | `grep -n 'rules/specs.md' CLAUDE.md` gives one line, and it holds `` `docs/specs/**/*` `` |
 | C-4 | No record file is a name the ADW pipeline lists as a spec, and every record file has its spec beside it under the same `<n>-<name>.md` | `sed -n '142p' adws/adws-modules/agent.ts`; `ls docs/specs \| grep '^RECORD-'` against `ls docs/specs \| grep '^SPEC-'` |
-| C-5 | Each sentence of the four files that states a fact about this repository as it is on this head is true, by a measure; a sentence that was wrong is corrected and its correction is said under Goal; a sentence about what is not yet on `main` is under Open | the table of `## Measured before round 1` in the record: eighteen sentences of the four files (B-1, B-4 to B-17, B-20 to B-22), twelve true, four corrected, two open |
+| C-5 | Each sentence of the four files that states a fact about this repository as it is on this head is true, by a measure; a sentence that was wrong is corrected and its correction is said; a sentence about what is not yet on `main` is under Open | the table of `## Measured before round 1` in the record: nineteen sentences of the four files (B-1, B-4 to B-17, B-20 to B-23), twelve true, five corrected, two open; the corrections under Evidence |
 | C-6 | The four files are on the branch in one commit by explicit path, as the lead wrote them; every change to them after that is in a commit whose message says what it changed and why; the branch touches no file but these four, the spec and the record | the command above: the oldest commit names the four files; every commit says its change in its message; no file but the six |
 | C-7 | This spec has the headings of the spec template, in the order of the template, and no other heading | `grep -n '^#' docs/specs/SPEC-483-graded-spec-two-files.md` against `grep -n '^#' docs/templates/graded-spec-template.md` |
 | C-8 | The record has the headings of the record template, in that order: `Findings`, `Measured before round 1`, one `Round <k>` by round, `Evidence` at the end where a run this piece does not make is written `none` with its reason, and no other heading `(record)` | `grep -n '^#' docs/specs/RECORD-483-graded-spec-two-files.md` against `grep -n '^#' docs/templates/graded-record-template.md`, judged once at the end |
@@ -105,26 +69,27 @@ where `origin/main` moves to hold the row after the landing. `git log --name-onl
 | C-12 | The order of the tab says that a round reads the spec whole, the section of the round before and the table of findings, as the issue asks ("Done when") | `grep -n 'carries the spec WHOLE' MANUALS-ORDER.md` (not committed) |
 | C-13 | The comment that closes the issue says the size in tokens (bytes / 4) of this spec and of its record, and of `SPEC-469` and `RECORD-469` on the head that lands: the saving is measured and not assumed, as the issue asks ("Done when") `(record)` | the comment on #483, judged once at the end |
 | C-14 | The evidence of each criterion can be followed after the landing: it is a file of the branch, a command that holds after the landing, or (for C-12 alone) the order of the tab; none depends on `GRADE/` | the Evidence column of this table |
+| C-15 | Every sentence of the three files of the lead that was changed or added after the commit that holds them as the lead wrote them is listed under Evidence in the record, and that list is the diff of that commit and the head `(record)` | the command of C-6 gives that commit; `git diff <that commit> HEAD -- rules/specs.md docs/templates/` against the list under Evidence |
 
 ## The census of each class
 
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The files of the row | 4 | The issue #483, "What is written, not yet on main": `rules/specs.md`, the two templates, `CLAUDE.md`; the oldest commit of the branch, by the command above the table of criteria |
-| The rows of the table `## Measured before round 1` in the record | 22 | The record; made by a script from the files and from git (`GRADE/483/facts.ts`, not committed) |
-| Of them, sentences of the four files that state a fact about this repository | 18 | B-1, B-4 to B-17, B-20 to B-22 |
-| Of them, true by a measure | 16 | The sentences B-1, B-4 to B-7, B-9 to B-14, B-21; the rows that are not sentences: B-2, B-3, B-18, B-19 |
-| Of them, wrong and corrected | 4 | B-8, B-17, B-20, B-22: the corrections 1 to 4 under Goal |
-| Of them, about what is not on `main`: open | 2 | B-15, B-16 (`rules/specs.md`, "Landing and after") |
-| Of them, rows that are not a sentence of the four files | 4 | B-2 and B-3 (the row of `CLAUDE.md` against the rule); B-18 (a sentence of the issue); B-19 (the spec template against the rule) |
-| Of them, measured after a round | 3 | B-20 and B-21 after round 1; B-22 after round 2; each row says its round |
-| The corrections of the sentences of the lead | 4 | 1 to 4 under Goal |
-| The additions to the four files | 10 | (a) to (j) under Goal |
+| The rows of the table `## Measured before round 1` in the record | 23 | The record; made by a script from the files and from git (`GRADE/483/facts.ts`, not committed) |
+| Of them, sentences of the four files that state a fact about this repository | 19 | B-1, B-4 to B-17, B-20 to B-23 |
+| Of the sentences, true by a measure | 12 | B-1, B-4 to B-7, B-9 to B-14, B-21 |
+| Of the sentences, wrong and corrected | 5 | B-8, B-17, B-20, B-22, B-23 |
+| Of the sentences, about what is not on `main`: open | 2 | B-15, B-16 (`rules/specs.md`, "Landing and after") |
+| Of them, rows that are not a sentence of the four files, all true | 4 | B-2 and B-3 (the row of `CLAUDE.md` against the rule); B-18 (a sentence of the issue); B-19 (the spec template against the rule) |
+| Of them, measured after a round | 4 | B-20 and B-21 after round 1; B-22 after round 2; B-23 after round 3: B-22 and B-23 name their round in the row, the other two in the correction lines under the table |
+| The sentences of the files of the lead changed after the commit that holds them as the lead wrote them | 12 | X-1 to X-12 under Evidence in the record, read from the diff |
+| The sentences added to the files of the lead | 19 | A-1 to A-19 under Evidence in the record, read from the diff |
 | The rows of `CLAUDE.md` that name `rules/specs.md` | 1 | `grep -c 'rules/specs.md' CLAUDE.md` |
 | The rows of the table of the path-scoped rules of `CLAUDE.md` | 7 | The lines that start with `` | `rules/ `` between `## Path-Scoped Rules` and the next `## `: 6 on `main` and 1 added |
-| The files of `docs/specs/` whose name ends in `.md`, on `main` `06e79fa4` | 432 | `git ls-tree --name-only 06e79fa4 docs/specs/`: `SPEC-` 265, `BUG-` 82, `CHORE-` 77, `RECORD-` 4, `FEAT-` 1, no prefix 3 |
-| The files of `docs/specs/` the ADW pipeline lists as specs, on `main` `06e79fa4` | 424 | The filter of `adws/adws-modules/agent.ts` line 142 over the 432: 265 + 82 + 77 |
-| The record files, on this branch | 5 | The four of `main` and `RECORD-483-graded-spec-two-files.md`: `ls docs/specs \| grep '^RECORD-'` |
+| The files of `docs/specs/` whose name ends in `.md`, on `main` `9a564b7a` | 434 | `git ls-tree --name-only 9a564b7a docs/specs/`: `SPEC-` 266, `BUG-` 82, `CHORE-` 77, `RECORD-` 5, `FEAT-` 1, no prefix 3 |
+| The files of `docs/specs/` the ADW pipeline lists as specs, on `main` `9a564b7a` | 425 | The filter of `adws/adws-modules/agent.ts` line 142 over the 434: 266 + 82 + 77 |
+| The record files, on this branch | 6 | The five of `main` and `RECORD-483-graded-spec-two-files.md`: `ls docs/specs \| grep '^RECORD-'` |
 | The headings of the spec template and of the record template | 8 and 5 | `grep -c '^#' docs/templates/graded-spec-template.md docs/templates/graded-record-template.md` |
 
 ## Open (proposals, until the user decides)
@@ -132,17 +97,19 @@ where `origin/main` moves to hold the row after the landing. `git log --name-onl
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1.
 
-- **Q-1 (asks)** `rules/specs.md`, "Landing and after": "the spec then carries the id of the run"
-  when the ledger of RFC-056 lands. The issue and the order do not say it: it is the sentence of
-  the lead. The ledger is on no branch this tab read: no file of it is in `docs/rfcs/` on this
-  head, and two branches carry its name (`rfc056-p2-opt-in`, `rfc056-purescript-adw`), which this
-  tab does not read. (a) leave the sentence; (b) strike it until the ledger lands. Recommended:
-  (a): the lead gave the file to land as written. State: open. It is posted to the user as
-  `MANUALS: QUESTIONS FOR THE USER 483` (2026-12-16); the text stands as (a) until the user
-  answers.
+- **Q-1** `rules/specs.md`, "Landing and after": "the spec then carries the id of the run" when
+  the ledger of RFC-056 lands. The issue and the order do not say it: it is the sentence of the
+  lead. The ledger is on no branch this tab read: no file of it is in `docs/rfcs/` on this head,
+  and two branches carry its name (`rfc056-p2-opt-in`, `rfc056-purescript-adw`), which this tab
+  does not read. (a) leave the sentence; (b) strike it until the ledger lands. Recommended: (a).
+  State: DECIDED 2026-12-17: "Leave it (Recommended)".
 - **Q-2** The same section: the ledger of RFC-056 is not on `main`, so "when the ledger of RFC-056
   lands, the record moves to the run workspace `agents/<adw-id>/`" cannot be measured on this head.
   Recommended: leave (the issue says the same). State: open.
+- **Q-3** At the cap of three rounds (8, 8 and 8 on 2026-12-16): what becomes of the piece. (a)
+  one round more, on the fix of round 3; (b) land it at 8: the findings of round 3 fixed with no
+  new round, the full checks run, a note on the landing; (c) leave it stopped. Recommended: (a).
+  State: DECIDED 2026-12-17: "Land it at 8".
 
 ## Out of this piece
 
@@ -150,9 +117,10 @@ text: it is put to the user before round 1.
   no prefix. No issue.
 - The two older templates, `docs/templates/spec-template.md` and `spec-template-generic.md`, are
   named by no tracked file outside their folder. The issue says they are not changed here.
-- The four record files of `main` other than this one (`RECORD-469`, `RECORD-490`, `RECORD-495`,
-  `RECORD-RFC054`) carry at their third line the sentence the template no longer has ("One line is
-  added after each round"). The rule leaves a spec written before it, and its record, as they are.
+- The four record files of `main` written before this rule (`RECORD-469`, `RECORD-490`,
+  `RECORD-495`, `RECORD-RFC054`) carry at their third line the sentence the template no longer
+  has ("One line is added after each round"). The rule leaves a spec written before it, and its
+  record, as they are.
 - The order of the tab says "two thirds" where the logs give 49 percent, and says that the spec
   changes when the goal, a criterion, a decision or a point under Open changes, where the rule
   also lets the census change it. The order is the lead's; the tab does not edit it.
