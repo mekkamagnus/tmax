@@ -107,6 +107,17 @@ round needs to judge the spec.
 - **Correction of M7.** C-11 is met on `3fbdb1bc` (M11). C-10 is built and has its rows (M10). Still not
   run on the branch: `typecheck` plain, the full unit suite, the sweep, the mutation run of the piece.
 
+- **M13, the two settings refuse what Neovim refuses (C-8), 13:37 to 13:41.** Asked of Neovim
+  (`GRADE/497/neovim-settings-probe.out`): `set sidescroll=-1` and `set sidescrolloff=-3` answer E487 "Argument
+  must be positive"; `set sidescroll=2.5`, `set sidescrolloff=2.9` and a word answer E521 "Number required after
+  ="; the setting keeps its value. tmax refused the negative number and took the fraction (2.5 became 2). Four
+  rows were written in the editor file: seen red first (`settings-red-table.log`: 90 pass, 3 skip, 2 fail — the
+  two of the fraction; the two of the negative number hold by nature). The change: the setter refuses what is
+  not a whole number of 0 or more. Green (`settings-green-table.log`: 92 pass, 3 skip, 80 s under the load of
+  another tab). The pins take their red from a mutation, the refusal of a negative number removed: the two rows
+  red (`mutate-settings.out`). The manual says it in the two entries; `tlisp.info` is built again.
+  `typecheck:src` and `typecheck:test` exit 0.
+
 ## Round 1 — begun 2026-12-16, after 13:30
 
 Round 1 runs on `3fbdb1bc` with the spec of that head. The evidence of the live half is made by the tab
