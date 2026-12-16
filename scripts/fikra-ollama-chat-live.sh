@@ -14,6 +14,11 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${HOME}/.bun/bin"
 SOCK="/tmp/fikra-olchat-verify-$$.sock"
 LOG="$(mktemp -d /tmp/fikra-olchat-verify-XXXXXX)"
+# #502: the daemon this script starts gets a private HOME and TMPDIR, typed on each call
+# (tmax asks them of a call that starts a daemon): the init file and the saved
+# workspace of the account are never read.
+PRIV="$(mktemp -d /tmp/fikra-olchat-priv-XXXXXX)"
+mkdir -p "$PRIV/home"
 DAEMON_PID=""
 KEEP="${1:-}"
 PASS=0; FAIL=0
@@ -22,10 +27,10 @@ ok()  { PASS=$((PASS+1)); say "  ok: $*"; }
 bad() { FAIL=$((FAIL+1)); say "  FAIL: $*"; }
 cleanup() {
   [ -n "$DAEMON_PID" ] && kill "$DAEMON_PID" 2>/dev/null
-  [ "$KEEP" != "--keep" ] && rm -rf "$LOG" "$SOCK"
+  [ "$KEEP" != "--keep" ] && rm -rf "$LOG" "$SOCK" "$PRIV"
 }
 trap cleanup EXIT
-ev() { TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" --not-private -e "$1" 2>&1; }
+ev() { TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" "$REPO/bin/tmax" -e "$1" 2>&1; }
 
 command -v bun >/dev/null || { say "bun missing"; exit 2; }
 command -v curl >/dev/null || { say "curl missing"; exit 2; }
@@ -55,7 +60,7 @@ printf '.tmax/\n' > "$LOG/repo/.gitignore"
 printf 'base\n' > "$LOG/repo/base.txt"
 git -C "$LOG/repo" add -A
 git -C "$LOG/repo" -c user.email=t@t -c user.name=t commit -q -m init
-( cd "$LOG/repo" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --not-private --daemon > "$LOG/daemon.log" 2>&1 ) &
+( cd "$LOG/repo" && TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" exec "$REPO/bin/tmax" --daemon > "$LOG/daemon.log" 2>&1 ) &
 DAEMON_PID=$!
 for i in $(seq 1 40); do [ -S "$SOCK" ] && break; sleep 0.5; done
 [ -S "$SOCK" ] && ok "daemon up" || { bad "daemon socket never appeared"; exit 1; }

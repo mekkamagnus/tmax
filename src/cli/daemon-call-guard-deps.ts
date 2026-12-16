@@ -12,7 +12,7 @@
  *   TMPDIR that is missing or `/tmp` is refused and any other folder is taken
  *   for private.
  *
- *   A source that does not answer makes the home "not known", never a guess:
+ *   A source that does not answer makes its answer "not known", never a guess:
  *   the guard then refuses a guarded call and says why.
  */
 
@@ -36,44 +36,53 @@ export const realSystemRunner: SystemRunner = (command, args) => {
   return { status: run.status, stdout: run.stdout ?? '', problem };
 };
 
-/** The home of the account of `uid`, or why it is not known. */
-export const accountHomeOf = (
-  platform: NodeJS.Platform,
-  uid: number | undefined,
-  run: SystemRunner,
-): { readonly home: string | undefined; readonly why: string } => {
-  if (uid === undefined) return { home: undefined, why: 'this system has no uid for the process' };
+/** An answer of the system: the folder, or why it is not known (empty `why` when it is). */
+export interface SystemFolder {
+  readonly folder: string | undefined;
+  readonly why: string;
+}
+
+/** The home of the account of `uid`. */
+export const accountHomeOf = (platform: NodeJS.Platform, uid: number | undefined, run: SystemRunner): SystemFolder => {
+  if (uid === undefined) return { folder: undefined, why: 'this system has no uid for the process' };
   if (platform === 'darwin') {
     const answer = run('/usr/bin/dscacheutil', ['-q', 'user', '-a', 'uid', String(uid)]);
     const home = /^dir: (.+)$/m.exec(answer.stdout)?.[1]?.trim();
-    if (answer.status === 0 && home !== undefined && home !== '') return { home, why: '' };
-    return { home: undefined, why: `dscacheutil did not name it (${answer.problem || `exit ${answer.status}`})` };
+    if (answer.status === 0 && home !== undefined && home !== '') return { folder: home, why: '' };
+    return { folder: undefined, why: `dscacheutil did not name it (${answer.problem || `exit ${answer.status}`})` };
   }
   if (platform === 'linux') {
     const answer = run('getent', ['passwd', String(uid)]);
     const home = answer.stdout.trim().split(':')[5];
-    if (answer.status === 0 && home !== undefined && home !== '') return { home, why: '' };
-    return { home: undefined, why: `getent did not name it (${answer.problem || `exit ${answer.status}`})` };
+    if (answer.status === 0 && home !== undefined && home !== '') return { folder: home, why: '' };
+    return { folder: undefined, why: `getent did not name it (${answer.problem || `exit ${answer.status}`})` };
   }
-  return { home: undefined, why: `no source is known on ${platform}` };
+  return { folder: undefined, why: `no source is known on ${platform}` };
 };
 
-/** The temp folder of the user on macOS; `undefined` where the system has no name for it. */
-export const userTempFolderOf = (platform: NodeJS.Platform, run: SystemRunner): string | undefined => {
-  if (platform !== 'darwin') return undefined;
+/**
+ * The temp folder of the user on macOS. On a system that has no name for it the
+ * answer is "nothing to compare" (`why` empty, no folder); on macOS a command
+ * that does not answer is "not known".
+ */
+export const userTempFolderOf = (platform: NodeJS.Platform, run: SystemRunner): SystemFolder => {
+  if (platform !== 'darwin') return { folder: undefined, why: '' };
   const answer = run('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR']);
   const folder = answer.stdout.trim().replace(/\/+$/, '');
-  return answer.status === 0 && folder !== '' ? folder : undefined;
+  if (answer.status === 0 && folder !== '') return { folder, why: '' };
+  return { folder: undefined, why: `getconf did not name it (${answer.problem || `exit ${answer.status}`})` };
 };
 
 /** What the system says, from the sources named above. */
 export const guardFactsOf = (platform: NodeJS.Platform, uid: number | undefined, run: SystemRunner): GuardFacts => {
   const account = accountHomeOf(platform, uid, run);
+  const userTemp = userTempFolderOf(platform, run);
   return {
     defaultSocket: canonicalSocketPath(),
-    accountHome: account.home,
-    userTempFolder: userTempFolderOf(platform, run),
-    notKnown: account.why,
+    accountHome: account.folder,
+    accountHomeNotKnown: account.why,
+    userTempFolder: userTemp.folder,
+    userTempFolderNotKnown: userTemp.why,
   };
 };
 

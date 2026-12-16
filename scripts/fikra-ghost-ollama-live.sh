@@ -16,6 +16,11 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${HOME}/.bun/bin"
 SOCK="/tmp/fikra-ghost-verify-$$.sock"
 LOG="$(mktemp -d /tmp/fikra-ghost-verify-XXXXXX)"
+# #502: the daemon this script starts gets a private HOME and TMPDIR, typed on each call
+# (tmax asks them of a call that starts a daemon): the init file and the saved
+# workspace of the account are never read.
+PRIV="$(mktemp -d /tmp/fikra-ghost-priv-XXXXXX)"
+mkdir -p "$PRIV/home"
 DAEMON_PID=""
 KEEP="${1:-}"
 PASS=0; FAIL=0
@@ -24,11 +29,11 @@ ok()  { PASS=$((PASS+1)); say "  ok: $*"; }
 bad() { FAIL=$((FAIL+1)); say "  FAIL: $*"; }
 cleanup() {
   [ -n "$DAEMON_PID" ] && kill "$DAEMON_PID" 2>/dev/null
-  [ "$KEEP" != "--keep" ] && rm -rf "$LOG" "$SOCK"
+  [ "$KEEP" != "--keep" ] && rm -rf "$LOG" "$SOCK" "$PRIV"
 }
 trap cleanup EXIT
 
-ev() { TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" --not-private -e "$1" 2>&1; }
+ev() { TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" "$REPO/bin/tmax" -e "$1" 2>&1; }
 
 command -v bun >/dev/null || { say "bun missing"; exit 2; }
 command -v curl >/dev/null || { say "curl missing"; exit 2; }
@@ -44,7 +49,7 @@ curl -s --max-time 120 http://localhost:11434/api/generate \
 ok "model warm ($MODEL)"
 
 # ── isolated daemon ───────────────────────────────────────────────────
-( cd "$LOG" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --not-private --daemon > "$LOG/daemon.log" 2>&1 ) &
+( cd "$LOG" && TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" exec "$REPO/bin/tmax" --daemon > "$LOG/daemon.log" 2>&1 ) &
 DAEMON_PID=$!
 for i in $(seq 1 40); do [ -S "$SOCK" ] && break; sleep 0.5; done
 [ -S "$SOCK" ] && ok "daemon up" || { bad "daemon socket never appeared"; exit 1; }
@@ -73,7 +78,7 @@ echo "$STATUS" | grep -Eq "[0-9]+ms" && ok "latency measured" || bad "no latency
 # ── TAB accepts it — through the REAL key path (r90: the fn call proved
 # the mechanism; the daemon keypress dispatch proves the KEY) ──────────
 ev '(editor-set-mode "insert")' > /dev/null
-TMAX_SOCKET="$SOCK" "$REPO/bin/tmaxclient" --not-private --key TAB > /dev/null 2>&1
+TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" "$REPO/bin/tmaxclient" --key TAB > /dev/null 2>&1
 LINE=$(ev '(buffer-line)' | tail -1)
 BEFORE="const total = items."
 if [ "${LINE#"$BEFORE"}" != "$LINE" ] && [ "${#LINE}" -gt "${#BEFORE}" ]; then

@@ -29,6 +29,8 @@ interface Spec {
   readonly door?: 'launcher' | 'client';
   readonly accountHome?: string;
   readonly userTempFolder?: string;
+  /** True: the fixture says the system did not name the temp folder of the user. */
+  readonly userTempNotKnown?: boolean;
 }
 
 const spec = JSON.parse(process.env.TMAX_GUARD_FIXTURE ?? '{}') as Partial<Spec>;
@@ -37,7 +39,8 @@ const facts = (): GuardFacts => ({
   defaultSocket: canonicalSocketPath(),
   accountHome: spec.accountHome,
   userTempFolder: spec.userTempFolder,
-  notKnown: spec.accountHome === undefined ? 'the fixture names no home of an account' : '',
+  accountHomeNotKnown: spec.accountHome === undefined ? 'the fixture names no home of an account' : '',
+  userTempFolderNotKnown: spec.userTempNotKnown === true ? 'the fixture says the system did not name it' : '',
 });
 
 const guard: GuardDeps = { facts };

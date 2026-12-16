@@ -78,6 +78,8 @@ interface Spec {
   readonly door: "launcher" | "client";
   readonly accountHome?: string;
   readonly userTempFolder?: string;
+  /** True: the fixture says the system did not name the temp folder of the user. */
+  readonly userTempNotKnown?: boolean;
 }
 type Child = ReturnType<typeof Bun.spawn>;
 
@@ -109,10 +111,13 @@ const runShell = (line: string, env: Env): Ran => runCommand(["/bin/zsh", "-c", 
 /** The real door, with the facts of the test. */
 const throughDoor = (door: Spec["door"], argv: readonly string[], env: Env, facts: Partial<Spec> = {}): Ran =>
   run([FIXTURE], argv, fixtureEnv(env, door, facts));
-/** `bin/tmax` itself (`src/main.ts`), with the facts of the system. */
+/** `src/main.ts` by this bun, with the facts of the system. */
 const realEntry = (argv: readonly string[], env: Env): Ran => run([MAIN], argv, env);
+/** The two entries a person and an agent really type, with the facts of the system. */
+const binTmax = (argv: readonly string[], env: Env): Ran => runCommand([join(REPO, "bin", "tmax"), ...argv], REPO, env);
+const binTmaxclient = (argv: readonly string[], env: Env): Ran => runCommand([join(REPO, "bin", "tmaxclient"), ...argv], REPO, env);
 
-const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm;
+const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR|TMAX_WORKSPACE_DIR|TMAX_LOG_PATH) /gm;
 /** The settings a refusal names, in its order. */
 const settingsNamed = (stderr: string): string[] => [...stderr.matchAll(SETTINGS_NAMED)].map((match) => match[1] ?? "");
 
@@ -293,6 +298,8 @@ describe("#502: a daemon call without private settings is refused before anythin
     const before = treeOf(P.home);
     expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
     expectRefusal(realEntry(["-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    // The entry a person or an agent really types.
+    expectRefusal(binTmax(["-e", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
     expect(readdirSync(standIn.dir)).toEqual([]);
     expect(treeOf(P.home)).toEqual(before);
     expect(realEntry(["--ping"], bareEnv()).code).toBe(1);
@@ -337,6 +344,7 @@ describe("#502: a daemon call without private settings is refused before anythin
       expectRefusal(throughDoor("client", ["--insert", "FROM-THE-REFUSED-CALL"], bareEnv()), ["TMAX_SOCKET"]);
       expectRefusal(throughDoor("client", ["--capture"], bareEnv()), ["TMAX_SOCKET"]);
       expectRefusal(throughDoor("launcher", ["--capture"], bareEnv()), ["TMAX_SOCKET"]);
+      expectRefusal(binTmaxclient(["--capture"], bareEnv()), ["TMAX_SOCKET"]);
       const captured = realEntry(["--capture"], bareEnv());
       expect(captured.code).toBe(1);
       expect(captured.stdout).toBe("");
@@ -398,8 +406,43 @@ describe("#502: a daemon call without private settings is refused before anythin
 
   test("C-6a, C-6b: a call with the three private settings is admitted, by the environment and with the socket given by -s", () => {
     expect(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s2)).stdout.trim()).toBe("3");
-    // No TMAX_SOCKET here: the socket of the call is the one `-s` names.
+    // No TMAX_SOCKET in any of these: the socket of the call is the one `-s` (or `--socket`) names.
+    expect(throughDoor("client", ["-s", P.s2, "--eval", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
     expect(throughDoor("client", ["--socket", P.s2, "--eval", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
+    expect(binTmaxclient(["-s", P.s2, "--eval", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
+    expect(binTmaxclient(["--socket", P.s2, "--eval", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
+  }, 60_000);
+
+  test("C-19: the socket judged is the socket the client uses: --socket replaces -s, in both orders, through bin/tmaxclient", () => {
+    // The daemon of C-6 listens on P.s2. A private `-s` and `--socket` naming the default socket: the call would go to the default socket.
+    expectRefusal(binTmaxclient(["-s", P.s2, "--socket", standIn.socket, "--eval", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+    // `-s` naming the default socket and a private `--socket`: the call goes to the private one and is admitted.
+    expect(binTmaxclient(["-s", standIn.socket, "--socket", P.s2, "--eval", "(+ 1 2)"], bareEnv()).stdout.trim()).toBe("3");
+    // `-s` alone, naming the default socket.
+    expectRefusal(binTmaxclient(["-s", standIn.socket, "--eval", "(+ 1 2)"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
+  }, 60_000);
+
+  test("C-20: a guarded verb after `--` is judged on both doors (the parsers of the doors read a verb wherever it stands)", () => {
+    expectRefusal(throughDoor("client", ["-n", "--", "--eval", "(+ 40 2)"], bareEnv()), ["TMAX_SOCKET"]);
+    expectRefusal(throughDoor("client", ["--", "--insert-stdin"], bareEnv()), ["TMAX_SOCKET"]);
+    expectRefusal(throughDoor("launcher", ["--", "--list-buffers"], bareEnv()), ["TMAX_SOCKET"]);
+    expectRefusal(throughDoor("launcher", ["--", "--last-error"], bareEnv()), ["TMAX_SOCKET"]);
+    expect(readdirSync(standIn.dir)).toEqual([]);
+  }, 60_000);
+
+  test("C-21: a private HOME with a TMAX_WORKSPACE_DIR or a TMAX_LOG_PATH inside the home of the account is refused (a daemon reads both before HOME)", () => {
+    const workspaces = join(P.account, ".config", "tmax", "workspaces");
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s4, { TMAX_WORKSPACE_DIR: workspaces })), ["TMAX_WORKSPACE_DIR"], [workspaces, "saved workspaces"]);
+    expectRefusal(throughDoor("client", ["-s", P.s4, "--eval", "(+ 1 2)"], privateEnv(P.s4, { TMAX_LOG_PATH: join(P.account, ".config", "tmax", "messages.log") })), ["TMAX_LOG_PATH"], ["log"]);
+    // The same two settings in a private folder: admitted.
+    const privatePlaces = privateEnv(P.s4, { TMAX_WORKSPACE_DIR: join(P.home, "ws"), TMAX_LOG_PATH: join(P.home, "log") });
+    expect(throughDoor("launcher", ["-e", "(+ 1 2)"], privatePlaces).stdout.trim()).toBe("3");
+    stopDaemonAt(P.s4);
+  }, 60_000);
+
+  test("C-22: when the system does not name the temp folder of the user, a private TMPDIR cannot be judged: refused, and said so", () => {
+    expectRefusal(throughDoor("launcher", ["-e", "(+ 1 2)"], privateEnv(P.s5), { userTempNotKnown: true }), ["TMPDIR"], ["cannot be judged"]);
+    expect(existsSync(P.s5)).toBe(false);
   }, 60_000);
 
   test("C-6c, C-5d: through `src/main.ts` itself, with what the system says: a private call is admitted", () => {
@@ -415,8 +458,8 @@ describe("#502: a daemon call without private settings is refused before anythin
 
   test("C-11: on the real doors, EVERY guarded verb is refused when the call is bare, and by the one judgement (the socket named, nothing else)", () => {
     const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
-    expect(launcherVerbs.length).toBe(10);
-    const withArgument: Record<string, string[]> = { "-e": ["-e", "(+ 1 2)"], "--workspace-kill": ["--workspace-kill", "x"] };
+    expect(launcherVerbs.length).toBe(12);
+    const withArgument: Record<string, string[]> = { "-e": ["-e", "(+ 1 2)"], "--workspace-kill": ["--workspace-kill", "x"], "-w": ["-w", "x"], "--workspace": ["--workspace", "x"] };
     for (const verb of launcherVerbs) {
       expectRefusal(throughDoor("launcher", withArgument[verb] ?? [verb], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
     }
@@ -427,7 +470,7 @@ describe("#502: a daemon call without private settings is refused before anythin
     expect(readdirSync(standIn.dir)).toEqual([]);
   }, 120_000);
 
-  test("C-7a, C-7b, C-7c, C-15: --not-private admits a guarded call on both doors, reaches the daemon the launcher starts, and changes nothing on a free one", () => {
+  test("C-7a, C-7b, C-7c, C-15: --not-private admits a guarded call on both doors, reaches the daemon the launcher starts, and changes nothing on a free one", async () => {
     // Nobody holds the default socket: the person's call starts the editor there, as it did before the guard.
     expect(readdirSync(standIn.dir)).toEqual([]);
     // `--daemon` with the flag takes the route of the daemon (the fixture stops there: no editor is started).
@@ -440,6 +483,13 @@ describe("#502: a daemon call without private settings is refused before anythin
     const command = spawnSync("/bin/ps", ["-o", "command=", "-p", String(lock.pid)], { encoding: "utf8" }).stdout;
     expect(command).toContain(NOT_PRIVATE_FLAG);
     expect(command).toContain("server.ts");
+    // C-18: `-w` starts a daemon too; with the flag it is admitted: the launcher goes on
+    // (the daemon is up; it would attach a TUI, which ends at once without a terminal).
+    const workspace = Bun.spawn([process.execPath, FIXTURE, NOT_PRIVATE_FLAG, "-w", "guard502"], { env: fixtureEnv(bareEnv(), "launcher"), cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+    const said = await Promise.race([new Response(workspace.stderr).text(), sleep(15_000).then(() => "still running")]);
+    try { workspace.kill("SIGKILL"); } catch { /* gone already */ }
+    expect(said).not.toBe("still running");
+    expect(said).not.toContain("tmax: refused");
     stopDaemonAt(standIn.socket);
     expect(throughDoor("launcher", [NOT_PRIVATE_FLAG, "--ping"], bareEnv()).code).toBe(1);
   }, 60_000);

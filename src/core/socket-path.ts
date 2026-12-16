@@ -100,6 +100,17 @@ export function namesSamePath(path: string, other: string): boolean {
 }
 
 /**
+ * Does `path` name `folder` itself, or something inside it (#502)? Judged on the
+ * names as the system reads them (every link resolved, one component at a time),
+ * so `/tmp/x`, `/private/tmp/x/a` and a link into `x` are all inside `/tmp/x`.
+ */
+export function isInsideFolder(path: string, folder: string): boolean {
+  const real = resolvedPath(path).replace(/\/+$/, "");
+  const parent = resolvedPath(folder).replace(/\/+$/, "");
+  return real === parent || real.startsWith(`${parent}/`);
+}
+
+/**
  * Is `path` the folder of the default socket, or a folder inside it (#380)?
  * Judged on the resolved names, so another spelling of that folder is seen
  * too (on macOS `/tmp` is `/private/tmp`; a link can lead there).

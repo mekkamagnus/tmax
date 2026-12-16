@@ -9,12 +9,13 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 import {
   FREE_FLAGS,
   GUARDED_FLAGS,
+  LAUNCHER_GUARDED_FLAGS,
   MODIFIER_FLAGS,
   NOT_PRIVATE_FLAG,
   PRIVATE_WAY,
@@ -28,8 +29,8 @@ import {
   type CallSettings,
   type GuardFacts,
 } from "../../src/cli/daemon-call-guard.ts";
-import { LAUNCHER_GUARDED_FLAGS } from "../../src/cli/daemon-call-guard.ts";
 import { accountHomeOf, guardFactsOf, userTempFolderOf, type SystemRunner } from "../../src/cli/daemon-call-guard-deps.ts";
+import { isInsideFolder } from "../../src/core/socket-path.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const SPEC = join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md");
@@ -39,10 +40,11 @@ const T = "/private/nowhere-502";
 const FACTS: GuardFacts = {
   defaultSocket: "/tmp/tmax-4294967000/server",
   accountHome: `${T}/account`,
+  accountHomeNotKnown: "",
   userTempFolder: `${T}/usertmp`,
-  notKnown: "",
+  userTempFolderNotKnown: "",
 };
-const PRIVATE: CallSettings = { socket: `${T}/run/s`, home: `${T}/run/home`, tmpdir: `${T}/run/tmp` };
+const PRIVATE: CallSettings = { socket: `${T}/run/s`, home: `${T}/run/home`, tmpdir: `${T}/run/tmp`, workspaceDir: undefined, logPath: undefined };
 const problemsOf = (settings: CallSettings, facts: GuardFacts = FACTS): string[] => {
   const judged = judgeSettings(settings, facts);
   return judged._tag === "Left" ? judged.left.map((problem) => `${problem.setting}: ${problem.reason}`) : [];
@@ -50,7 +52,7 @@ const problemsOf = (settings: CallSettings, facts: GuardFacts = FACTS): string[]
 const settingsNamed = (problems: string[]): string[] => problems.map((problem) => problem.split(":")[0] ?? "");
 
 describe("#502: judgeSettings", () => {
-  test("C-6: the three private settings are admitted, and given back as they are", () => {
+  test("C-6: the private settings are admitted, and given back as they are", () => {
     const judged = judgeSettings(PRIVATE, FACTS);
     expect(judged._tag).toBe("Right");
     expect(judged._tag === "Right" ? judged.right : undefined).toEqual(PRIVATE);
@@ -72,6 +74,8 @@ describe("#502: judgeSettings", () => {
     expect(problemsOf({ ...PRIVATE, socket: `${T}/s TMPDIR=x HOME=y` })[0]).toContain(carried);
     expect(settingsNamed(problemsOf({ ...PRIVATE, home: `${T}/h TMPDIR=x` }))).toEqual(["HOME"]);
     expect(settingsNamed(problemsOf({ ...PRIVATE, tmpdir: `${T}/t HOME=y` }))).toEqual(["TMPDIR"]);
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: `${T}/w HOME=y` }))).toEqual(["TMAX_WORKSPACE_DIR"]);
+    expect(settingsNamed(problemsOf({ ...PRIVATE, logPath: `${T}/l HOME=y` }))).toEqual(["TMAX_LOG_PATH"]);
   });
 
   test("C-4: a HOME that is missing, is the home of the account, or cannot be judged is refused", () => {
@@ -79,9 +83,30 @@ describe("#502: judgeSettings", () => {
     expect(settingsNamed(problemsOf({ ...PRIVATE, home: "" }))).toEqual(["HOME"]);
     expect(settingsNamed(problemsOf({ ...PRIVATE, home: FACTS.accountHome }))).toEqual(["HOME"]);
     expect(problemsOf({ ...PRIVATE, home: FACTS.accountHome })[0]).toContain(FACTS.accountHome ?? "");
-    // A folder of its own INSIDE the home of the account is a home of its own.
+    // A folder of its own INSIDE the home of the account is a home of its own: the daemon
+    // keeps its files under the HOME it is given.
     expect(problemsOf({ ...PRIVATE, home: `${FACTS.accountHome}/runs/home` })).toEqual([]);
     expect(problemsOf({ ...PRIVATE, home: `${FACTS.accountHome}/` })[0]).toContain("is the home of your account");
+  });
+
+  test("C-21: a TMAX_WORKSPACE_DIR or a TMAX_LOG_PATH inside the home of the account is refused (a daemon reads both before HOME); unset, or private, they are admitted", () => {
+    const workspaces = `${FACTS.accountHome}/.config/tmax/workspaces`;
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: workspaces }))).toEqual(["TMAX_WORKSPACE_DIR"]);
+    expect(problemsOf({ ...PRIVATE, workspaceDir: workspaces })[0]).toContain("saved workspaces");
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: FACTS.accountHome }))).toEqual(["TMAX_WORKSPACE_DIR"]);
+    // Another spelling: a trailing slash, a `..` that comes back.
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: `${FACTS.accountHome}/` }))).toEqual(["TMAX_WORKSPACE_DIR"]);
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: `${FACTS.accountHome}/../account/x-ws` }))).toEqual(["TMAX_WORKSPACE_DIR"]);
+    expect(settingsNamed(problemsOf({ ...PRIVATE, logPath: `${FACTS.accountHome}/.config/tmax/messages.log` }))).toEqual(["TMAX_LOG_PATH"]);
+    expect(problemsOf({ ...PRIVATE, logPath: `${FACTS.accountHome}/log` })[0]).toContain("log");
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: workspaces, logPath: `${FACTS.accountHome}/log` }))).toEqual(["TMAX_WORKSPACE_DIR", "TMAX_LOG_PATH"]);
+    expect(problemsOf({ ...PRIVATE, workspaceDir: `${T}/run/ws`, logPath: `${T}/run/log` })).toEqual([]);
+    // A private HOME does not make a private workspace folder: that is the hole of this row.
+    expect(settingsNamed(problemsOf({ ...PRIVATE, home: `${T}/run/home`, workspaceDir: workspaces }))).toEqual(["TMAX_WORKSPACE_DIR"]);
+    // The home of the account not known: the two cannot be judged either.
+    const unknown = { ...FACTS, accountHome: undefined, accountHomeNotKnown: "getent did not name it (exit 2)" };
+    expect(settingsNamed(problemsOf({ ...PRIVATE, workspaceDir: `${T}/run/ws` }, unknown))).toEqual(["HOME", "TMAX_WORKSPACE_DIR"]);
+    expect(problemsOf({ ...PRIVATE, logPath: `${T}/run/log` }, unknown)[0]).toContain("getent did not name it");
   });
 
   test("C-5: a TMPDIR that is missing, is /tmp, or is the temp folder of the user is refused; a folder inside that temp folder is private", () => {
@@ -96,14 +121,21 @@ describe("#502: judgeSettings", () => {
   });
 
   test("C-13: when the system cannot name the home of the account, HOME is refused and the reason says why", () => {
-    const problems = problemsOf(PRIVATE, { ...FACTS, accountHome: undefined, notKnown: "getent did not name it (exit 2)" });
+    const problems = problemsOf(PRIVATE, { ...FACTS, accountHome: undefined, accountHomeNotKnown: "getent did not name it (exit 2)" });
     expect(settingsNamed(problems)).toEqual(["HOME"]);
     expect(problems[0]).toContain("getent did not name it (exit 2)");
   });
 
-  test("every wrong setting is named at once, in the order socket, home, temp folder", () => {
-    const problems = problemsOf({ socket: undefined, home: FACTS.accountHome, tmpdir: "/tmp" });
-    expect(settingsNamed(problems)).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR"]);
+  test("C-13: when the system has a name for the temp folder of the user and does not answer, TMPDIR is refused and the reason says why (never taken for \"nothing to compare\")", () => {
+    const notKnown = { ...FACTS, userTempFolder: undefined, userTempFolderNotKnown: "getconf did not name it (killed by SIGTERM)" };
+    expect(settingsNamed(problemsOf(PRIVATE, notKnown))).toEqual(["TMPDIR"]);
+    expect(problemsOf(PRIVATE, notKnown)[0]).toContain("getconf did not name it (killed by SIGTERM)");
+    expect(settingsNamed(problemsOf({ ...PRIVATE, tmpdir: "/var/folders/ab/abc/T/" }, notKnown))).toEqual(["TMPDIR"]);
+  });
+
+  test("every wrong setting is named at once, in the order socket, home, temp folder, the two the daemon reads first", () => {
+    const problems = problemsOf({ socket: undefined, home: FACTS.accountHome, tmpdir: "/tmp", workspaceDir: `${FACTS.accountHome}/ws`, logPath: `${FACTS.accountHome}/log` });
+    expect(settingsNamed(problems)).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR", "TMAX_WORKSPACE_DIR", "TMAX_LOG_PATH"]);
   });
 });
 
@@ -116,13 +148,19 @@ describe("#502: what a command line is", () => {
     expect(GUARDED_FLAGS.size).toBe(17);
   });
 
-  test("C-11: what the launcher adds is guarded on the launcher's door only", () => {
+  test("C-11, C-18: what the launcher adds is guarded on the launcher's door only — `-w` with it: it starts a daemon", () => {
     for (const flag of LAUNCHER_GUARDED_FLAGS) {
       expect(isGuardedCall([flag, "x"], "launcher")).toBe(true);
     }
     // `--workspaces` only lists on the client's door: it starts nothing there.
     expect(isGuardedCall(["--workspaces"], "client")).toBe(false);
     expect(isGuardedCall(["-e", "(+ 1 2)"], "client")).toBe(false);
+    expect(isGuardedCall(["-w"], "client")).toBe(false);
+    // On the client's door `--workspace` is the target of another verb.
+    expect(isGuardedCall(["--workspace", "name"], "client")).toBe(false);
+    expect(isGuardedCall(["-w", "name", "note.txt"], "launcher")).toBe(true);
+    expect(isGuardedCall(["--workspace", "new:name"], "launcher")).toBe(true);
+    expect(isGuardedCall(["-t", "note.txt"], "launcher")).toBe(false);
   });
 
   test("C-8, C-9: the calls that start nothing or open the editor are free, and so is a command line of modifiers", () => {
@@ -133,15 +171,13 @@ describe("#502: what a command line is", () => {
     }
     expect(isGuardedCall([], "launcher")).toBe(false);
     expect(isGuardedCall(["note.txt"], "launcher")).toBe(false);
-    expect(isGuardedCall(["--", "note.txt"], "launcher")).toBe(false);
     expect(isGuardedCall(["-s", "/x/s", "note.txt"], "client")).toBe(false);
     expect(isGuardedCall(["-n", "-c", "-nw", "--socket", "/x/s"], "client")).toBe(false);
-    expect(isGuardedCall(["-w", "new:name", "note.txt"], "launcher")).toBe(false);
     expect(isGuardedCall(["--size=80x24"], "launcher")).toBe(false);
     for (const flag of MODIFIER_FLAGS) {
       expect(isGuardedCall([flag, "value"], "client")).toBe(false);
     }
-    expect(FREE_FLAGS.size).toBe(16);
+    expect(FREE_FLAGS.size).toBe(15);
     expect(MODIFIER_FLAGS.size).toBe(17);
   });
 
@@ -151,11 +187,14 @@ describe("#502: what a command line is", () => {
     expect(isGuardedCall(["-z"], "client")).toBe(false);
   });
 
-  test("C-11: a guarded verb anywhere before `--` makes the call guarded; after `--` it is a file name", () => {
+  test("C-11, C-20: a guarded verb anywhere makes the call guarded, after `--` too: the parsers of the doors read a verb wherever it stands", () => {
     expect(isGuardedCall(["-n", "--json", "--eval", "(+ 1 2)"], "client")).toBe(true);
     expect(isGuardedCall(["--frame", "f1", "--keys", "ihello<Escape>"], "client")).toBe(true);
-    expect(isGuardedCall(["--", "--eval"], "client")).toBe(false);
-    expect(isGuardedCall(["note.txt", "--"], "client")).toBe(false);
+    expect(isGuardedCall(["--", "--eval", "(+ 1 2)"], "client")).toBe(true);
+    expect(isGuardedCall(["--", "--list-buffers"], "launcher")).toBe(true);
+    expect(isGuardedCall(["--", "--last-error"], "launcher")).toBe(true);
+    expect(isGuardedCall(["note.txt", "--", "other.txt"], "client")).toBe(false);
+    expect(isGuardedCall(["note.txt", "--"], "launcher")).toBe(false);
   });
 
   test("C-11: the census is read from the sources — every flag a door handles is in a list of the guard", () => {
@@ -184,7 +223,7 @@ describe("#502: what a command line is", () => {
     };
     // What the launcher's own source handles among the guarded verbs (its pass-through and its `--workspace-kill`), and what it adds.
     const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
-    expect(launcherVerbs).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--test", "--workspace-kill", "--workspaces", "-e"]);
+    expect(launcherVerbs).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--test", "--workspace", "--workspace-kill", "--workspaces", "-e", "-w"]);
     expect(countOf("Guarded verbs of the launcher")).toBe(launcherVerbs.length);
     expect(countOf("Guarded verbs of the client")).toBe(GUARDED_FLAGS.size);
     const free = countOf("Calls that start nothing or open the editor \\(free\\)");
@@ -193,11 +232,15 @@ describe("#502: what a command line is", () => {
     const modifiers = /\(free\) \| [0-9,]+, and ([0-9]+) modifiers/.exec(spec)?.[1];
     expect(modifiers).toBeDefined();
     expect(Number(modifiers)).toBe(MODIFIER_FLAGS.size);
+    // The settings of a call that name a place: read from the type of the guard's own source.
+    const settings = /^export type Setting = (.*);$/m.exec(readFileSync(join(REPO, "src", "cli", "daemon-call-guard.ts"), "utf8"))?.[1] ?? "";
+    expect(settings.match(/'[A-Z_]+'/g)?.length).toBe(5);
+    expect(countOf("The settings of a call that name a place")).toBe(5);
   });
 });
 
 describe("#502: the flag and the settings of a command line", () => {
-  test("C-7: --not-private is taken out wherever it stands, once; the words after `--` are not read", () => {
+  test("C-7: --not-private is taken out wherever it stands before `--`, once; the words after `--` are not read", () => {
     expect(takeNotPrivateFlag([NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"])).toEqual({ notPrivate: true, rest: ["-e", "(+ 1 2)"] });
     expect(takeNotPrivateFlag(["-e", "(+ 1 2)", NOT_PRIVATE_FLAG])).toEqual({ notPrivate: true, rest: ["-e", "(+ 1 2)"] });
     expect(takeNotPrivateFlag([NOT_PRIVATE_FLAG, NOT_PRIVATE_FLAG, "-e", "x"])).toEqual({ notPrivate: true, rest: ["-e", "x"] });
@@ -207,15 +250,31 @@ describe("#502: the flag and the settings of a command line", () => {
     expect(takeNotPrivateFlag(["-e", `(insert "${NOT_PRIVATE_FLAG}")`])).toEqual({ notPrivate: false, rest: ["-e", `(insert "${NOT_PRIVATE_FLAG}")`] });
   });
 
-  test("C-6b: the socket of a call is the one -s names when the command line names one, and TMAX_SOCKET otherwise", () => {
-    expect(readSettings(["--socket", "/a/s", "--eval", "x"], { TMAX_SOCKET: "/b/s" })).toEqual({ socket: "/a/s", home: undefined, tmpdir: undefined });
-    expect(readSettings(["-s", "/a/s"], {})).toEqual({ socket: "/a/s", home: undefined, tmpdir: undefined });
-    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "/b/s", HOME: "/h", TMPDIR: "/t" })).toEqual({ socket: "/b/s", home: "/h", tmpdir: "/t" });
-    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "", HOME: "", TMPDIR: "" })).toEqual({ socket: undefined, home: undefined, tmpdir: undefined });
-    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "" })).toEqual({ socket: undefined, home: undefined, tmpdir: undefined });
+  test("C-6b, C-19: the socket of a call is read as the client reads it: the first -s names it, the first --socket replaces it, TMAX_SOCKET when the command line names none", () => {
+    const none = { workspaceDir: undefined, logPath: undefined };
+    expect(readSettings(["--socket", "/a/s", "--eval", "x"], { TMAX_SOCKET: "/b/s" })).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
+    expect(readSettings(["-s", "/a/s"], {})).toEqual({ ...none, socket: "/a/s", home: undefined, tmpdir: undefined });
+    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "/b/s", HOME: "/h", TMPDIR: "/t" })).toEqual({ ...none, socket: "/b/s", home: "/h", tmpdir: "/t" });
+    expect(readSettings(["--eval", "x"], { TMAX_SOCKET: "", HOME: "", TMPDIR: "" })).toEqual({ ...none, socket: undefined, home: undefined, tmpdir: undefined });
+    // Both spellings, in both orders: the client lets `--socket` win over `-s`, wherever each stands.
+    expect(readSettings(["-s", "/short/s", "--socket", "/long/s"], {}).socket).toBe("/long/s");
+    expect(readSettings(["--socket", "/long/s", "-s", "/short/s"], {}).socket).toBe("/long/s");
+    expect(readSettings(["--socket", "--eval"], {}).socket).toBeUndefined();
+    // The two settings a daemon reads before HOME.
+    expect(readSettings([], { TMAX_WORKSPACE_DIR: "/w", TMAX_LOG_PATH: "/l" })).toEqual({ ...none, socket: undefined, home: undefined, tmpdir: undefined, workspaceDir: "/w", logPath: "/l" });
   });
 
-  test("C-7, C-8, C-9, C-2: the gate", () => {
+  test("C-21: a place is inside a folder by what the names resolve to, not by their spelling", () => {
+    expect(isInsideFolder("/tmp", "/tmp")).toBe(true);
+    expect(isInsideFolder("/tmp/", "/tmp")).toBe(true);
+    expect(isInsideFolder("/tmp/x/a", "/tmp/x")).toBe(true);
+    expect(isInsideFolder("/tmp/x/../x/a", "/tmp/x")).toBe(true);
+    expect(isInsideFolder("/tmp/xy", "/tmp/x")).toBe(false);
+    expect(isInsideFolder("/tmp/x-sibling/a", "/tmp/x")).toBe(false);
+    expect(isInsideFolder("/private/tmp/x/a", "/tmp/x")).toBe(true);
+  });
+
+  test("C-7, C-8, C-9, C-2, C-18, C-19, C-20: the gate", () => {
     const bare = { HOME: `${T}/h`, TMPDIR: `${T}/t` };
     const byFlag = gateDaemonCall([NOT_PRIVATE_FLAG, "-e", "(+ 1 2)"], "launcher", bare, { facts: () => FACTS });
     expect(byFlag.notPrivate).toBe(true);
@@ -225,13 +284,25 @@ describe("#502: the flag and the settings of a command line", () => {
     expect(free.notPrivate).toBe(false);
     expect(free.refusal).toBeNull();
     expect(gateDaemonCall(["note.txt"], "launcher", {}, { facts: () => FACTS }).refusal).toBeNull();
-    const admitted = gateDaemonCall(["--eval", "(+ 1 2)"], "client", { TMAX_SOCKET: PRIVATE.socket ?? "", HOME: PRIVATE.home ?? "", TMPDIR: PRIVATE.tmpdir ?? "" }, { facts: () => FACTS });
+    const allPrivate = { TMAX_SOCKET: PRIVATE.socket ?? "", HOME: PRIVATE.home ?? "", TMPDIR: PRIVATE.tmpdir ?? "" };
+    const admitted = gateDaemonCall(["--eval", "(+ 1 2)"], "client", allPrivate, { facts: () => FACTS });
     expect(admitted.refusal).toBeNull();
+    // The socket of the call is the one the client uses: `-s` names the default socket, `--socket` a private one.
+    expect(gateDaemonCall(["-s", FACTS.defaultSocket, "--socket", PRIVATE.socket ?? "", "--eval", "x"], "client", bare, { facts: () => FACTS }).refusal).toBeNull();
+    const toDefault = gateDaemonCall(["-s", PRIVATE.socket ?? "", "--socket", FACTS.defaultSocket, "--eval", "x"], "client", bare, { facts: () => FACTS });
+    expect(toDefault.refusal).not.toBeNull();
+    expect(toDefault.refusal?.includes(`TMAX_SOCKET names the default socket`)).toBe(true);
+    // A line of a problem: two spaces, the setting, a space, a word of the reason.
+    expect(toDefault.refusal?.match(/^ {2}[A-Z_]+ [a-z]+/gm)).toEqual(["  TMAX_SOCKET names"]);
     const refused = gateDaemonCall(["-e", "(+ 1 2)"], "launcher", bare, { facts: () => FACTS });
     expect(refused.notPrivate).toBe(false);
     expect(refused.refusal).not.toBeNull();
     expect(refused.refusal?.includes(PRIVATE_WAY)).toBe(true);
     expect(refused.refusal?.includes(NOT_PRIVATE_FLAG)).toBe(true);
+    // `-w` starts a daemon with nobody on the socket: a bare one is refused; after `--` a verb is read too.
+    expect(gateDaemonCall(["-w", "name"], "launcher", bare, { facts: () => FACTS }).refusal).not.toBeNull();
+    expect(gateDaemonCall(["--", "--eval", "x"], "client", bare, { facts: () => FACTS }).refusal).not.toBeNull();
+    expect(gateDaemonCall([NOT_PRIVATE_FLAG, "-w", "name"], "launcher", {}, { facts: () => FACTS }).refusal).toBeNull();
   });
 
   test("C-10: the refusal names each setting and its reason, the private way and the flag, once per line", () => {
@@ -265,31 +336,40 @@ describe("#502: what the system says (the commands answer through a stand-in)", 
   };
 
   test("macOS: the home of the account by dscacheutil, the temp folder of the user by getconf, without a trailing slash", () => {
-    expect(accountHomeOf("darwin", 501, answering)).toEqual({ home: "/Users/someone", why: "" });
-    expect(userTempFolderOf("darwin", answering)).toBe("/var/folders/ab/abc/T");
+    expect(accountHomeOf("darwin", 501, answering)).toEqual({ folder: "/Users/someone", why: "" });
+    expect(userTempFolderOf("darwin", answering)).toEqual({ folder: "/var/folders/ab/abc/T", why: "" });
     const facts = guardFactsOf("darwin", 501, answering);
     expect(facts.accountHome).toBe("/Users/someone");
     expect(facts.userTempFolder).toBe("/var/folders/ab/abc/T");
-    expect(facts.notKnown).toBe("");
+    expect(facts.accountHomeNotKnown).toBe("");
+    expect(facts.userTempFolderNotKnown).toBe("");
     expect(facts.defaultSocket).toContain("/server");
   });
 
-  test("Linux: the home of the account by getent; no name for the temp folder of the user", () => {
-    expect(accountHomeOf("linux", 501, answering)).toEqual({ home: "/home/someone", why: "" });
-    expect(userTempFolderOf("linux", answering)).toBeUndefined();
-    expect(guardFactsOf("linux", 501, answering).notKnown).toBe("");
+  test("Linux: the home of the account by getent; no name for the temp folder of the user, which is \"nothing to compare\", not \"not known\"", () => {
+    expect(accountHomeOf("linux", 501, answering)).toEqual({ folder: "/home/someone", why: "" });
+    expect(userTempFolderOf("linux", answering)).toEqual({ folder: undefined, why: "" });
+    const facts = guardFactsOf("linux", 501, answering);
+    expect(facts.accountHomeNotKnown).toBe("");
+    expect(facts.userTempFolderNotKnown).toBe("");
   });
 
-  test("C-13: a source that does not answer, is not there, or has no record makes the home not known, never a guess", () => {
+  test("C-13, C-22: a source that does not answer, is not there, or has no record makes its answer not known, never a guess — the temp folder of the user too", () => {
     const silent: SystemRunner = () => ({ status: 1, stdout: "", problem: "" });
-    expect(accountHomeOf("darwin", 501, silent).home).toBeUndefined();
-    expect(accountHomeOf("darwin", 501, silent).why).toContain("dscacheutil");
-    expect(accountHomeOf("darwin", 4294967000, answering).home).toBeUndefined();
+    expect(accountHomeOf("darwin", 501, silent)).toEqual({ folder: undefined, why: "dscacheutil did not name it (exit 1)" });
+    expect(accountHomeOf("darwin", 4294967000, answering).folder).toBeUndefined();
+    expect(accountHomeOf("darwin", 4294967000, answering).why).toContain("dscacheutil");
     expect(accountHomeOf("linux", 501, silent).why).toContain("getent");
     const absent: SystemRunner = () => ({ status: null, stdout: "", problem: "spawn getent ENOENT" });
     expect(accountHomeOf("linux", 501, absent).why).toContain("spawn getent ENOENT");
-    expect(accountHomeOf("win32", 501, answering).home).toBeUndefined();
-    expect(accountHomeOf("darwin", undefined, answering).home).toBeUndefined();
-    expect(userTempFolderOf("darwin", silent)).toBeUndefined();
+    expect(accountHomeOf("win32", 501, answering).folder).toBeUndefined();
+    expect(accountHomeOf("darwin", undefined, answering).folder).toBeUndefined();
+    const killed: SystemRunner = () => ({ status: null, stdout: "", problem: "killed by SIGTERM" });
+    expect(userTempFolderOf("darwin", silent)).toEqual({ folder: undefined, why: "getconf did not name it (exit 1)" });
+    expect(userTempFolderOf("darwin", killed).why).toContain("killed by SIGTERM");
+    const facts = guardFactsOf("darwin", 501, killed);
+    expect(facts.userTempFolder).toBeUndefined();
+    expect(facts.userTempFolderNotKnown).toBe("getconf did not name it (killed by SIGTERM)");
+    expect(userTempFolderOf("linux", silent)).toEqual({ folder: undefined, why: "" });
   });
 });

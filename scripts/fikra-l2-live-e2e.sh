@@ -24,6 +24,11 @@ SOCK="/tmp/fikra-l2-verify-$$.sock"
 LIVE="$(mktemp -d /tmp/fikra-l2-verify-XXXXXX)"
 TMUX_SESS="fikra-l2-verify-$$"
 LOG="$LIVE/e2e.log"
+# #502: the daemon this script starts gets a private HOME and TMPDIR, typed on each call
+# (tmax asks them of a call that starts a daemon): the init file and the saved
+# workspace of the account are never read. Outside $LIVE, which is a git project here.
+PRIV="$(mktemp -d /tmp/fikra-l2-priv-XXXXXX)"
+mkdir -p "$PRIV/home"
 KEEP="${1:-}"
 PASS=0; FAIL=0
 say()  { printf '%s\n' "$*" | tee -a "$LOG"; }
@@ -35,12 +40,12 @@ cleanup() {
   # PID-scoped ONLY (codex r83 catch: a pkill on the daemon pattern could
   # kill ANOTHER checkout's daemon on a shared machine).
   [ -n "$DAEMON_PID" ] && kill "$DAEMON_PID" 2>/dev/null
-  if [ "$KEEP" != "--keep" ]; then rm -rf "$LIVE" "$SOCK"; fi
+  if [ "$KEEP" != "--keep" ]; then rm -rf "$LIVE" "$SOCK" "$PRIV"; fi
 }
 trap cleanup EXIT
 
 ev() {  # daemon eval (HEADLESS by construction — that is part of the proof)
-  TMAX_SOCKET="$SOCK" "$REPO/bin/tmax" --not-private -e "$1" 2>&1
+  TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" "$REPO/bin/tmax" -e "$1" 2>&1
 }
 
 command -v bun    >/dev/null || { say "bun missing"; exit 2; }
@@ -57,7 +62,7 @@ say "== fikra L2 live e2e ($(date '+%H:%M:%S')) =="
 git init -q "$LIVE" && git -C "$LIVE" config user.email t@t && git -C "$LIVE" config user.name t
 printf 'Answer in one short sentence. Do not explore.\n' > "$LIVE/CLAUDE.md"
 git -C "$LIVE" add -A && git -C "$LIVE" commit -q -m init
-( cd "$LIVE" && TMAX_SOCKET="$SOCK" exec "$REPO/bin/tmax" --not-private --daemon > "$LIVE/daemon.log" 2>&1 ) &
+( cd "$LIVE" && TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" exec "$REPO/bin/tmax" --daemon > "$LIVE/daemon.log" 2>&1 ) &
 DAEMON_PID=$!
 for i in $(seq 1 40); do [ -S "$SOCK" ] && break; sleep 0.5; done
 [ -S "$SOCK" ] && ok "daemon up on $SOCK" || { bad "daemon socket never appeared"; tail -5 "$LIVE/daemon.log"; exit 1; }
