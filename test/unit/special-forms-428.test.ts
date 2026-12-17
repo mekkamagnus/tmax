@@ -386,14 +386,15 @@ describe("SPEC-428 S-3: the page of a special form", () => {
       }
       expect(wrong).toEqual([]);
       // the text of the manual has the names of functions in brackets, as every text of a documentation
-      // on a page has: two names, both in the example of progn; and, since #473, make-promise seven times
-      // on the page of async-let (its text and its examples), and json-encode three times on the pages of
+      // on a page has: two names, both in the example of progn; and, since #473, make-promise nine times
+      // on the page of async-let (its text, its examples and the messages of their errors), and json-encode
+      // three times on the pages of
       // and and of or (their examples, which tell the Boolean false from nil)
       const of473 = (name: string, where: string, times: number) => Array.from({ length: times }, () => ({ name, where }));
       expect(bracketed).toEqual([
         { name: "buffer-insert", where: "Special form: progn" },
         { name: "cursor-move", where: "Special form: progn" },
-        ...of473("make-promise", "Special form: async-let", 7),
+        ...of473("make-promise", "Special form: async-let", 9),
         ...of473("json-encode", "Special form: and", 2),
         ...of473("json-encode", "Special form: or", 1),
       ]);
