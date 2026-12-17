@@ -30,10 +30,10 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-17 | 3 | C-2, C-7 (old) | LOW | to measure: `treeOf` leaves out `Library` only (`daemon-call-guard-live.test.ts:139-151`); on Linux bun keeps its cache under `$HOME/.cache`, so row C-2 may be red on the Linux runner | `Library` and `.cache` left out in `0e5cebdf`; round 4: open, not measured on a Linux machine |
 | F-18 | 4 | C-21 | LOW | a relative `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` or `--init-file` is judged against the working folder of the caller (`resolvedPath`, `socket-path.ts:51`), and the daemon of the source tree reads it against the root of the repository (`exec-target.ts:43-46`): admitted from a folder outside the home, the daemon writes into the working tree of the repository; no row sends a relative name | fixed `9bf81dde` after the 9, red first on the head of round 4 (`GRADE/502/files/red-f18/`); not graded by a round |
 | F-19 | 4 | C-18 | LOW | "with the flag they are admitted" is proven for `-w NAME` only: `--workspace NAME` with the flag goes through no door, and `-w new:NAME` through none, bare or with the flag | rows in `9bf81dde` after the 9 (green before and after: rows that were missing); not graded by a round |
-| D-1 | decisions 1 | P-2 | MEDIUM | the DECIDED line of Q-12 adds a private `TMPDIR` to the decision of the user, whose label ("Private home too") and option (b) name a private `HOME` only | fixed `8f6b2b36`; round 2 judges |
-| D-2 | decisions 1 | P-3 | MEDIUM | the DECIDED line of Q-9 reads as if a call were admitted by its `HOME` alone; the guard judges each setting by its own line and admits a call only when none is named | fixed `8f6b2b36`; round 2 judges |
-| D-3 | decisions 1 | P-4 | MEDIUM | a line under "Out of this piece" puts `--workspace-new` outside the rule with the other three commands; it is one of the guarded verbs of the client (`daemon-call-guard.ts:40`), which both doors read | fixed `8f6b2b36`; round 2 judges |
-| D-4 | decisions 1 | P-1 | LOW | the heading of Open still says "proposals, until the user decides" | fixed `8f6b2b36`; round 2 judges |
+| D-1 | decisions 1 | P-2 | MEDIUM | the DECIDED line of Q-12 adds a private `TMPDIR` to the decision of the user, whose label ("Private home too") and option (b) name a private `HOME` only | fixed `8f6b2b36`, closed round 2 |
+| D-2 | decisions 1 | P-3 | MEDIUM | the DECIDED line of Q-9 reads as if a call were admitted by its `HOME` alone; the guard judges each setting by its own line and admits a call only when none is named | fixed `8f6b2b36`, closed round 2 |
+| D-3 | decisions 1 | P-4 | MEDIUM | a line under "Out of this piece" puts `--workspace-new` outside the rule with the other three commands; it is one of the guarded verbs of the client (`daemon-call-guard.ts:40`), which both doors read | fixed `8f6b2b36`, closed round 2 |
+| D-4 | decisions 1 | P-1 | LOW | the heading of Open still says "proposals, until the user decides" | fixed `8f6b2b36`, closed round 2 |
 
 ## Before the rounds
 
@@ -294,3 +294,17 @@ D-n in the table above. No file of code is changed by it. Its criteria:
   script read three facts more on that head (the four commands on the two doors; the bridge, which
   reads no guard; `9a564b7a` an ancestor of the head): 29 OK, 0 NO.
 - **Tokens (bytes / 4):** prompt 3540, spec 6016, verdict 391, coach 0.
+
+### Round 2 — 2026-12-17
+
+- **Head:** `70a68127`, "docs(specs): RECORD-502 — round 1 of the piece of the decisions: four
+  findings (D-1 to D-4), 7/10".
+- **Grader:** codex, at its default model (the probe answered OK).
+- **Verdict:** P-1 MET; P-2 MET; P-3 MET; P-4 MET; P-5 MET; P-6 MET. `GRADE: 10/10`.
+- **Coach:** none (the loop stopped at the first grade at the bar; no coach ran in this piece).
+- **Classes:** none left open. The four findings of round 1 are closed: by the verdict ("Findings:
+  none") and by the facts script on `70a68127` (29 OK, 0 NO; three lines more than before round 1:
+  the four commands on the two doors, the bridge without a guard, `9a564b7a` an ancestor of the
+  head).
+- **Fix:** none in this round (the head is the commit of the record of round 1).
+- **Tokens (bytes / 4):** prompt 4607, spec 6095, verdict 19, coach 0.
