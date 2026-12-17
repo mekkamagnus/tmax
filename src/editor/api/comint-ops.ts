@@ -181,24 +181,48 @@ export function createComintOps(
   const api = new Map<string, TLispFunctionImpl>();
 
   api.set("comint-run", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    const vc = validateArgsCount(args, 2, "comint-run");
-    if (Either.isLeft(vc)) return Either.left(vc.left);
+    // #500: COMMAND, ARGS and, as the third, the name of the buffer. The line that read it
+    // was never reached while the count was exactly two.
+    if (args.length < 2 || args.length > 3) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'comint-run requires 2 or 3 arguments: optional buffer name',
+        'args',
+        args.length,
+        '2 or 3'
+      ));
+    }
     const cmdV = validateArgType(args[0], "string", 0, "comint-run");
     if (Either.isLeft(cmdV)) return Either.left(cmdV.left);
     const argListV = validateArgType(args[1], "list", 1, "comint-run");
     if (Either.isLeft(argListV)) return Either.left(argListV.left);
+    if (args.length === 3) {
+      const nameV = validateArgType(args[2], "string", 2, "comint-run");
+      if (Either.isLeft(nameV)) return Either.left(nameV.left);
+    }
 
     const command = args[0]!.value as string;
-    const argList = (args[1]!.value as TLispValue[]).map(v => v.type === "string" ? v.value as string : "");
-    const bufferName = args.length > 2 && args[2]?.type === "string" ? args[2]!.value as string : `*${command}*`;
-    const cwd = args.length > 3 && args[3]?.type === "string" ? args[3]!.value as string : undefined;
-    const env: Record<string, string> | undefined = undefined;
+    const given = args[1]!.value as TLispValue[];
+    // #500: an argument that is not a string used to be passed as the empty string
+    for (let index = 0; index < given.length; index++) {
+      if (given[index]!.type !== "string") {
+        return Either.left(createValidationError(
+          'TypeError',
+          `comint-run requires a string for element ${index + 1} of its list`,
+          'arg2',
+          given[index]!.value,
+          'string'
+        ));
+      }
+    }
+    const argList = given.map(v => v.value as string);
+    const bufferName = args.length === 3 ? args[2]!.value as string : `*${command}*`;
 
     // Create the buffer
     createBuffer(bufferName);
 
     // Spawn the process, wire output to the buffer
-    manager.run(command, argList, bufferName, cwd, env, (_bn, line) => {
+    manager.run(command, argList, bufferName, undefined, undefined, (_bn, line) => {
       appendToBuffer(bufferName, line + "\n");
     });
 

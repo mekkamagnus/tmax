@@ -6820,29 +6820,37 @@ a comint buffer, as is read with @code{comint-buffer-p}.
 @end example
 @end deffn
 
-@deffn Function comint-run command args
+@deffn Function comint-run command args &optional buffer-name
 Start the program @var{command} with the arguments @var{args}, a list of
 strings, and give the name of its comint buffer as a string:
-@code{*COMMAND*}.  The buffer is made when it does not exist, and what the
+@var{buffer-name} when it is given, else @code{*COMMAND*}.  The buffer is made
+when it does not exist, and what the
 program writes on its output and on its errors goes into it, one line at a
 time.  The buffer shown does not change.  A comint program started for the same
 buffer name is ended first.  The program runs in the working folder of the
-editor.  An element of @var{args} that is not a string is passed as the empty
-string.  A program that is not found is the error of Bun, which starts the
+editor.  An element of @var{args} that is not a string, and a
+@var{buffer-name} that is not a string, are errors: nothing is started and no
+buffer is made.  A program that is not found is the error of Bun, which starts the
 program: the text is Bun's, and the buffer is made before the start is tried,
 so it stays.  The commands @code{run-node} and @code{run-python} of the core
-pass this name three arguments, and fail on this head (#500).
+give the name of their buffer as the third argument (#500).
 @example
-(let ((command "sh") (args (list "-c" "echo hi"))) (comint-run command args))  ; => "*sh*"
-(comint-list)                                 ; => ("*sh*")
-(comint-buffer-p "*sh*")                      ; => t
+(let ((command "sh") (args (list "-c" "echo hi")) (buffer-name "*hi*")) (comint-run command args buffer-name))  ; => "*hi*"
+(comint-list)                                 ; => ("*hi*")
+(comint-buffer-p "*hi*")                      ; => t
 (comint-run "cat" (list))                     ; => "*cat*"
-(comint-list)                                 ; => ("*sh*" "*cat*")
-(comint-run "no-such-program")                ; => error "comint-run requires exactly 2 arguments"
+(comint-run "sleep" (list "30") "*sleepy*")   ; => "*sleepy*"
+(comint-list)                                 ; => ("*hi*" "*cat*" "*sleepy*")
+(comint-run "no-such-program")                ; => error "comint-run requires 2 or 3 arguments: optional buffer name"
+(comint-run "sleep" (list "30") "*s*" "/")    ; => error "comint-run requires 2 or 3 arguments: optional buffer name"
+(comint-run "sleep" (list "30") 5)            ; => error "comint-run requires a string for argument at position 3"
 (comint-run "echo" "hi")                      ; => error "comint-run requires a list for argument at position 2"
+(comint-run "sleep" (list 30))                ; => error "comint-run requires a string for element 1 of its list"
+(comint-list)                                 ; => ("*hi*" "*cat*" "*sleepy*")
 (comint-run "no-such-program" (list))         ; => error "Executable not found in $PATH: \"no-such-program\""
-(comint-kill "*sh*")
+(comint-kill "*hi*")
 (comint-kill "*cat*")
+(comint-kill "*sleepy*")
 (buffer-switch "a.txt")
 @end example
 @end deffn

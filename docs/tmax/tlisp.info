@@ -5988,30 +5988,37 @@ is read with ‘comint-buffer-p’.
           (comint-kill)                                 ; => error "comint-kill requires exactly 1 argument"
           (comint-kill 1)                               ; => error "comint-kill requires a string for argument at position 1"
 
- -- Function: comint-run command args
+ -- Function: comint-run command args &optional buffer-name
      Start the program COMMAND with the arguments ARGS, a list of
      strings, and give the name of its comint buffer as a string:
-     ‘*COMMAND*’.  The buffer is made when it does not exist, and what
-     the program writes on its output and on its errors goes into it,
-     one line at a time.  The buffer shown does not change.  A comint
-     program started for the same buffer name is ended first.  The
-     program runs in the working folder of the editor.  An element of
-     ARGS that is not a string is passed as the empty string.  A program
-     that is not found is the error of Bun, which starts the program:
-     the text is Bun's, and the buffer is made before the start is
-     tried, so it stays.  The commands ‘run-node’ and ‘run-python’ of
-     the core pass this name three arguments, and fail on this head
-     (#500).
-          (let ((command "sh") (args (list "-c" "echo hi"))) (comint-run command args))  ; => "*sh*"
-          (comint-list)                                 ; => ("*sh*")
-          (comint-buffer-p "*sh*")                      ; => t
+     BUFFER-NAME when it is given, else ‘*COMMAND*’.  The buffer is made
+     when it does not exist, and what the program writes on its output
+     and on its errors goes into it, one line at a time.  The buffer
+     shown does not change.  A comint program started for the same
+     buffer name is ended first.  The program runs in the working folder
+     of the editor.  An element of ARGS that is not a string, and a
+     BUFFER-NAME that is not a string, are errors: nothing is started
+     and no buffer is made.  A program that is not found is the error of
+     Bun, which starts the program: the text is Bun's, and the buffer is
+     made before the start is tried, so it stays.  The commands
+     ‘run-node’ and ‘run-python’ of the core give the name of their
+     buffer as the third argument (#500).
+          (let ((command "sh") (args (list "-c" "echo hi")) (buffer-name "*hi*")) (comint-run command args buffer-name))  ; => "*hi*"
+          (comint-list)                                 ; => ("*hi*")
+          (comint-buffer-p "*hi*")                      ; => t
           (comint-run "cat" (list))                     ; => "*cat*"
-          (comint-list)                                 ; => ("*sh*" "*cat*")
-          (comint-run "no-such-program")                ; => error "comint-run requires exactly 2 arguments"
+          (comint-run "sleep" (list "30") "*sleepy*")   ; => "*sleepy*"
+          (comint-list)                                 ; => ("*hi*" "*cat*" "*sleepy*")
+          (comint-run "no-such-program")                ; => error "comint-run requires 2 or 3 arguments: optional buffer name"
+          (comint-run "sleep" (list "30") "*s*" "/")    ; => error "comint-run requires 2 or 3 arguments: optional buffer name"
+          (comint-run "sleep" (list "30") 5)            ; => error "comint-run requires a string for argument at position 3"
           (comint-run "echo" "hi")                      ; => error "comint-run requires a list for argument at position 2"
+          (comint-run "sleep" (list 30))                ; => error "comint-run requires a string for element 1 of its list"
+          (comint-list)                                 ; => ("*hi*" "*cat*" "*sleepy*")
           (comint-run "no-such-program" (list))         ; => error "Executable not found in $PATH: \"no-such-program\""
-          (comint-kill "*sh*")
+          (comint-kill "*hi*")
           (comint-kill "*cat*")
+          (comint-kill "*sleepy*")
           (buffer-switch "a.txt")
 
 25.5 Shells
@@ -9826,7 +9833,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  555)
+                                                             (line  562)
 * signaling an error:                    Standard Library.   (line  646)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  814)
@@ -9847,7 +9854,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  555)
+                                                             (line  562)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -9903,31 +9910,31 @@ Node: Editor API --- Modes249181
 Node: Editor API --- Files250370
 Node: Editor API --- JSON266706
 Node: Editor API --- Processes271803
-Node: Editor API --- Folds312582
-Node: Editor API --- Key Bindings320035
-Node: Editor API --- Modules320401
-Node: Editor API --- Hooks327180
-Node: Editor API --- Loading327970
-Node: Editor API --- Syntax328885
-Node: Editor API --- Major Modes346071
-Node: Editor API --- Minor Modes362251
-Node: Editor API --- Plugins368362
-Node: Editor API --- Windows369331
-Node: Editor API --- Registers370126
-Node: Editor API --- LSP370925
-Node: Editor API --- Navigation372919
-Node: Editor API --- Count Prefix390910
-Node: Editor API --- Dired391363
-Node: Editor API --- Replace402073
-Node: Editor API --- Indent402893
-Node: Editor API --- Miscellaneous403518
-Node: Editor API --- AST472461
-Node: Editor API --- Clipboard475333
-Node: Editor API --- Terminal & Viewport476070
-Node: Editor API --- Browse URL482157
-Node: Editor API --- Confirmations486505
-Node: Testing Framework503773
-Node: Index505152
+Node: Editor API --- Folds313342
+Node: Editor API --- Key Bindings320795
+Node: Editor API --- Modules321161
+Node: Editor API --- Hooks327940
+Node: Editor API --- Loading328730
+Node: Editor API --- Syntax329645
+Node: Editor API --- Major Modes346831
+Node: Editor API --- Minor Modes363011
+Node: Editor API --- Plugins369122
+Node: Editor API --- Windows370091
+Node: Editor API --- Registers370886
+Node: Editor API --- LSP371685
+Node: Editor API --- Navigation373679
+Node: Editor API --- Count Prefix391670
+Node: Editor API --- Dired392123
+Node: Editor API --- Replace402833
+Node: Editor API --- Indent403653
+Node: Editor API --- Miscellaneous404278
+Node: Editor API --- AST473221
+Node: Editor API --- Clipboard476093
+Node: Editor API --- Terminal & Viewport476830
+Node: Editor API --- Browse URL482917
+Node: Editor API --- Confirmations487265
+Node: Testing Framework504533
+Node: Index505912
 
 End Tag Table
 

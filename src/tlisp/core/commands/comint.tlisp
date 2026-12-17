@@ -6,19 +6,36 @@
 ;; Comint buffers are normal editor buffers with a running subprocess.
 ;; Output accumulates; input is typed at the bottom; RET sends to stdin.
 
-(defun run-node ()
-  "Start a Node.js REPL in a comint buffer."
-  (interactive)
-  (let ((buf (comint-run "node" (list) "*node-repl*")))
-    (buffer-switch buf)
-    (message (concat "Node REPL: " buf))))
+;; #500: the two commands share this. With FILE the program runs the file in a
+;; comint buffer named after it (`*LABEL:NAME*`), so that a second file does not
+;; end the program of the first. The path is made absolute first, and `~` counts
+;; from the home folder: the program itself would not read `~`. Without FILE the
+;; program starts with REPL-ARGS in the buffer REPL-BUFFER.
+;; A file that is not on the disk is refused: a mistyped path starts nothing.
+(defun comint-run-program (label program repl-args repl-buffer file)
+  (if file
+    (let ((path (file-realpath file)))
+      (if (string= path "")
+        (message (concat label ": no such file: " file))
+        ;; The name of the buffer is built before the program starts: a failure
+        ;; after the start would leave a program running that nobody shows.
+        (let ((buf (concat "*" label ":" (last (string-split path "/")) "*")))
+          (comint-run program (list path) buf)
+          (buffer-switch buf)
+          (message (concat label ": " buf)))))
+    (let ((buf (comint-run program repl-args repl-buffer)))
+      (buffer-switch buf)
+      (message (concat label " REPL: " buf)))))
 
-(defun run-python ()
-  "Start a Python REPL in a comint buffer."
+(defun run-node (&optional file)
+  "Run a JavaScript file with Node.js in a comint buffer, or start a Node.js REPL without a file."
   (interactive)
-  (let ((buf (comint-run "python3" (list "-i") "*python-repl*")))
-    (buffer-switch buf)
-    (message (concat "Python REPL: " buf))))
+  (comint-run-program "node" "node" (list) "*node-repl*" file))
+
+(defun run-python (&optional file)
+  "Run a Python file with python3 in a comint buffer, or start a Python REPL without a file."
+  (interactive)
+  (comint-run-program "python" "python3" (list "-i") "*python-repl*" file))
 
 (defun comint-send-input ()
   "Send the current line to the comint process."

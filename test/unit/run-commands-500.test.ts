@@ -1,0 +1,247 @@
+/**
+ * @file run-commands-500.test.ts
+ * @description #500 / SPEC-500 — `run-node` and `run-python` take an optional file, and `comint-run` reads its
+ * third argument. Every row goes through a daemon of this process on a socket of its own: the commands are
+ * T-Lisp of the core, and the defect was a call of the core that the primitive refused, so the row has to run
+ * the module and the primitive together, as the editor does.
+ *
+ * The daemon is made under a private TMAX_SOCKET, TMPDIR and HOME (the test sets HOME itself, as
+ * test/unit/special-forms-428-real.test.ts does). The scripts are written in a folder of the test's own.
+ */
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { connect } from "node:net";
+import { join } from "node:path";
+import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { TmaxServer } from "../../src/server/server.ts";
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+const NODE = Bun.which("node");
+const PYTHON = Bun.which("python3");
+
+/** One request to the daemon; the whole JSON-RPC answer. */
+type Answer = { result?: unknown; error?: { code?: number; message?: string } };
+
+describe("#500 — run-node and run-python take a file; comint-run reads the name of the buffer", () => {
+  let server: TmaxServer | undefined;
+  let sockPath: string;
+  let own: string;
+  let isoHome: string;
+  let previousHome: string | undefined;
+
+  const rpc = (method: string, params: unknown): Promise<Answer> => new Promise((resolve, reject) => {
+    const sock = connect(sockPath, () => {
+      sock.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) + "\n");
+    });
+    let buf = "";
+    sock.on("data", (d: Buffer) => {
+      buf += d.toString();
+      for (const line of buf.split("\n")) {
+        if (!line.trim()) continue;
+        let resp: Answer;
+        try { resp = JSON.parse(line); } catch { continue; }
+        if ((resp as { id?: unknown }).id !== 1) continue;
+        sock.destroy();
+        resolve(resp);
+        return;
+      }
+    });
+    sock.on("error", reject);
+    setTimeout(() => { sock.destroy(); reject(new Error(`timeout waiting for ${method}`)); }, 20_000);
+  });
+
+  /** A form run on the daemon: the text of its value. An error of T-Lisp fails the row with its message. */
+  const evalOnDaemon = async (code: string): Promise<string> => {
+    const answer = await rpc("eval", { code });
+    if (answer.error) throw new Error(`the daemon answered an error for ${code}: ${answer.error.message}`);
+    const result = answer.result;
+    return typeof result === "string" ? result : String(JSON.stringify(result));
+  };
+
+  /** The message of the error a form gives; the row fails when the form gives none. */
+  const errorOf = async (code: string): Promise<string> => {
+    const answer = await rpc("eval", { code });
+    if (!answer.error) throw new Error(`the form gave no error, it answered ${JSON.stringify(answer.result)}: ${code}`);
+    return answer.error.message ?? "";
+  };
+
+  /** The text of the buffer NAME, read without changing the buffer shown. */
+  const textOf = (name: string): Promise<string> => evalOnDaemon(
+    `(let ((cb (buffer-name))) (buffer-switch "${name}") (let ((text (buffer-text))) (buffer-switch cb) text))`);
+
+  /** Waits until the comint buffer NAME holds TEXT. Fails the row with what the buffer holds when it never does. */
+  const waitForText = async (name: string, text: string, what: string, deadlineMs = 20_000): Promise<string> => {
+    const start = Date.now();
+    for (;;) {
+      const held = await textOf(name);
+      if (held.includes(text)) return held;
+      if (Date.now() - start > deadlineMs) {
+        throw new Error(`timed out waiting for ${what}: the buffer ${name} holds ${JSON.stringify(await textOf(name))}; the process is ${JSON.stringify(await evalOnDaemon(`(comint-process-status "${name}")`))}`);
+      }
+      await sleep(50);
+    }
+  };
+
+  beforeEach(async () => {
+    own = mkdtempSync(join(tmpdir(), "bug500-t-"));
+    isoHome = join(own, "home");
+    mkdirSync(isoHome);
+    previousHome = process.env.HOME;
+    process.env.HOME = isoHome;
+    process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
+    server = new TmaxServer(testSocketPath("bug500-run-commands"), true);
+    await server.start();
+    sockPath = (server as unknown as { socketPath: string }).socketPath;
+    // the daemon loads the bindings of the editor after it answers (SPEC-427)
+    const start = Date.now();
+    while ((await evalOnDaemon('(if (describe-function-data "editor-handle-space") t nil)')) !== "true") {
+      if (Date.now() - start > 60_000) throw new Error("the bindings of the editor were not loaded in 60 s");
+      await sleep(100);
+    }
+    if ((await evalOnDaemon('(buffer-name)')) !== "*scratch*") throw new Error(`the test proves its setup: the daemon is on ${await evalOnDaemon('(buffer-name)')}, not on *scratch*`);
+  });
+
+  afterEach(async () => {
+    // the programs the rows started are ended by name, before the daemon goes
+    const started = JSON.parse(await evalOnDaemon("(comint-list)").catch(() => "[]")) as string[];
+    for (const name of started) await evalOnDaemon(`(comint-kill "${name}")`).catch(() => undefined);
+    if (server) { await (server as unknown as { shutdown: () => Promise<void> }).shutdown(); server = undefined; }
+    if (previousHome !== undefined) process.env.HOME = previousHome;
+    rmSync(own, { recursive: true, force: true });
+  });
+
+  // ── C-1, C-2: a file that is on the disk ──────────────────────────────────
+
+  test.skipIf(!NODE)("run-node with a file: node runs the file in a comint buffer named after it; the buffer is shown and holds what the script writes", async () => {
+    const js = join(own, "one.js");
+    writeFileSync(js, 'console.log("hello from node 500"); console.log(process.argv[1]);\n');
+    await evalOnDaemon(`(run-node "${js}")`);
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*node:one.js*");
+    expect(await evalOnDaemon('(comint-buffer-p "*node:one.js*")')).toBe("true");
+    const held = await waitForText("*node:one.js*", "hello from node 500", "the line of the script");
+    // the program was given the file, by its absolute path
+    expect(held.trimEnd().split("\n")).toEqual(["hello from node 500", realpathSync(js)]);
+    await waitForStatus("*node:one.js*", "exited:0");
+  }, 60_000);
+
+  test.skipIf(!PYTHON)("run-python with a file: python3 runs the file in a comint buffer named after it; the buffer is shown and holds what the script writes", async () => {
+    const py = join(own, "one.py");
+    writeFileSync(py, 'import sys\nprint("hello from python 500")\nprint(sys.argv[0])\n');
+    await evalOnDaemon(`(run-python "${py}")`);
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*python:one.py*");
+    expect(await evalOnDaemon('(comint-buffer-p "*python:one.py*")')).toBe("true");
+    const held = await waitForText("*python:one.py*", "hello from python 500", "the line of the script");
+    expect(held.trimEnd().split("\n")).toEqual(["hello from python 500", realpathSync(py)]);
+    await waitForStatus("*python:one.py*", "exited:0");
+  }, 60_000);
+
+  test.skipIf(!NODE)("a path that starts with ~ names the file: the home folder of the test", async () => {
+    writeFileSync(join(isoHome, "athome.js"), 'console.log("hello from the home folder 500");\n');
+    await evalOnDaemon('(run-node "~/athome.js")');
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*node:athome.js*");
+    await waitForText("*node:athome.js*", "hello from the home folder 500", "the line of the script");
+  }, 60_000);
+
+  test.skipIf(!NODE)("a second file does not end the program of the first: each file has its buffer", async () => {
+    const slow = join(own, "slow.js");
+    const quick = join(own, "quick.js");
+    writeFileSync(slow, 'setTimeout(() => {}, 4000);\n');
+    writeFileSync(quick, 'console.log("quick 500");\n');
+    await evalOnDaemon(`(run-node "${slow}")`);
+    await evalOnDaemon(`(run-node "${quick}")`);
+    expect(JSON.parse(await evalOnDaemon("(comint-list)")).sort()).toEqual(["*node:quick.js*", "*node:slow.js*"]);
+    await waitForText("*node:quick.js*", "quick 500", "the line of the second script");
+    expect(await evalOnDaemon('(comint-process-status "*node:slow.js*")')).toBe("running");
+  }, 60_000);
+
+  // ── C-3: without a file ──────────────────────────────────────────────────
+
+  test.skipIf(!NODE)("without a file: run-node starts node in *node-repl* and shows that buffer", async () => {
+    await evalOnDaemon("(run-node)");
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*node-repl*");
+    expect(await evalOnDaemon('(comint-buffer-p "*node-repl*")')).toBe("true");
+    expect(await evalOnDaemon('(comint-process-status "*node-repl*")')).toBe("running");
+  }, 60_000);
+
+  // The row waits for the banner and not for the prompt `>>> `: the reader of the output gives a line
+  // at a time (src/editor/api/comint-ops.ts, readStream), and a prompt has no end of line, so it stays
+  // back until the program writes a line (SPEC-500, out of this piece).
+  test.skipIf(!PYTHON)("without a file: run-python starts python3 -i in *python-repl*; the buffer is shown and holds the banner of Python", async () => {
+    await evalOnDaemon("(run-python)");
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*python-repl*");
+    expect(await evalOnDaemon('(comint-buffer-p "*python-repl*")')).toBe("true");
+    await waitForText("*python-repl*", 'Type "help", "copyright"', "the banner of Python");
+    expect(await evalOnDaemon('(comint-process-status "*python-repl*")')).toBe("running");
+  }, 60_000);
+
+  // ── C-4: the arguments of comint-run ─────────────────────────────────────
+
+  test("comint-run with two arguments: the buffer is *COMMAND*, as before", async () => {
+    expect(await evalOnDaemon('(comint-run "sleep" (list "30"))')).toBe("*sleep*");
+    expect(await evalOnDaemon('(comint-buffer-p "*sleep*")')).toBe("true");
+  }, 60_000);
+
+  test("comint-run with three arguments: the buffer is the name given", async () => {
+    expect(await evalOnDaemon('(comint-run "sleep" (list "30") "*named-500*")')).toBe("*named-500*");
+    expect(await evalOnDaemon('(comint-buffer-p "*named-500*")')).toBe("true");
+    expect(await evalOnDaemon('(comint-buffer-p "*sleep*")')).toBe("false");
+  }, 60_000);
+
+  test("comint-run with zero, one or four arguments: the error says 2 or 3, and nothing is started", async () => {
+    const before = await evalOnDaemon("(comint-list)");
+    expect(await errorOf('(comint-run)')).toContain("comint-run requires 2 or 3 arguments");
+    expect(await errorOf('(comint-run "sleep")')).toContain("comint-run requires 2 or 3 arguments");
+    expect(await errorOf('(comint-run "sleep" (list "30") "*a*" "/")')).toContain("comint-run requires 2 or 3 arguments");
+    expect(await evalOnDaemon("(comint-list)")).toBe(before);
+  }, 60_000);
+
+  test("comint-run with a third argument that is not a string: the error says so, and nothing is started", async () => {
+    expect(await errorOf('(comint-run "sleep" (list "30") 5)')).toContain("comint-run requires a string for argument at position 3");
+    expect(await evalOnDaemon("(comint-list)")).toBe("[]");
+  }, 60_000);
+
+  // ── C-5: an element of the list that is not a string ─────────────────────
+
+  test("not a string: an element of the list that is a number, a symbol or a list is an error that names its place; nothing is started", async () => {
+    const buffersBefore = await evalOnDaemon("(buffer-list)");
+    expect(await errorOf('(comint-run "sleep" (list 30))')).toBe("T-Lisp evaluation error: comint-run requires a string for element 1 of its list");
+    expect(await errorOf('(comint-run "sleep" (list "30" 2))')).toBe("T-Lisp evaluation error: comint-run requires a string for element 2 of its list");
+    expect(await errorOf("(comint-run \"sleep\" (list 'x))")).toBe("T-Lisp evaluation error: comint-run requires a string for element 1 of its list");
+    expect(await errorOf('(comint-run "sleep" (list (list "30")))')).toBe("T-Lisp evaluation error: comint-run requires a string for element 1 of its list");
+    expect(await evalOnDaemon("(comint-list)")).toBe("[]");
+    expect(await evalOnDaemon("(buffer-list)")).toBe(buffersBefore);
+  }, 60_000);
+
+  // ── C-6: a file that is not on the disk ──────────────────────────────────
+
+  test("no such file: run-node refuses, says so on the status line, starts nothing and makes no buffer", async () => {
+    const buffersBefore = await evalOnDaemon("(buffer-list)");
+    await evalOnDaemon(`(run-node "${join(own, "no-such.js")}")`);
+    expect(await evalOnDaemon("(editor-status)")).toContain("no such file");
+    expect(await evalOnDaemon("(editor-status)")).toContain("no-such.js");
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*scratch*");
+    expect(await evalOnDaemon("(comint-list)")).toBe("[]");
+    expect(await evalOnDaemon("(buffer-list)")).toBe(buffersBefore);
+  }, 60_000);
+
+  test.skipIf(!PYTHON)("no such file: run-python refuses the same way", async () => {
+    await evalOnDaemon(`(run-python "${join(own, "no-such.py")}")`);
+    expect(await evalOnDaemon("(editor-status)")).toContain("no such file: ");
+    expect(await evalOnDaemon("(buffer-name)")).toBe("*scratch*");
+    expect(await evalOnDaemon("(comint-list)")).toBe("[]");
+  }, 60_000);
+
+  /** Waits until the comint program of the buffer NAME has ended with the given status. */
+  async function waitForStatus(name: string, status: string): Promise<void> {
+    const start = Date.now();
+    while ((await evalOnDaemon(`(comint-process-status "${name}")`)) !== status) {
+      if (Date.now() - start > 20_000) {
+        throw new Error(`timed out waiting for the status ${status} of ${name}; the process is ${JSON.stringify(await evalOnDaemon(`(comint-process-status "${name}")`))}; the buffer holds ${JSON.stringify(await textOf(name))}`);
+      }
+      await sleep(50);
+    }
+  }
+});
