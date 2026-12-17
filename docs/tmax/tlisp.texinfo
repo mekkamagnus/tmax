@@ -398,27 +398,34 @@ be a list of two elements whose first is a symbol.
 
 @deffn Special Form async-let bindings body...
 Evaluate @var{body} with the asynchronous evaluator, in the bindings of
-@var{bindings}.  Only that evaluator knows this form: in a synchronous
-evaluation its name is not defined (@samp{Undefined symbol: async-let}).
-The values of @var{bindings} are evaluated one after the other, each in
-the environment outside the form, as @code{let} does: a value does not
-see the other names.  A binding is a list of two elements whose first is
-a symbol, and the errors of the bindings carry the word @code{let}.  The
-last form of @var{body} gives the value.
+@var{bindings}.  Only that evaluator knows this form: a synchronous
+evaluation takes it for the call of a function of that name, and gives
+@samp{Undefined symbol: async-let} when no function has it.  The values
+of @var{bindings} are evaluated one after the other, each in the
+environment outside the form, as @code{let} does: a value does not see
+the other names.  A value that is a promise, and the value a function
+gives when it is a promise, are waited for: what is bound, and what the
+call gives, is the resolved value.  A binding is a list of two elements
+whose first is a symbol, and the errors of the bindings carry the word
+@code{let}.  The last form of @var{body} gives the value.
 
-Inside the form, directly in its body or in a form that the
+The names that need the asynchronous mode, such as @code{make-promise},
+work directly in the body of the form and in a form that the
 asynchronous evaluator runs itself (@code{if}, @code{cond}, @code{let},
 @code{let*}, @code{progn}, @code{while}, and a @code{lambda} applied in
-place), the names that need the asynchronous mode work, such as
-@code{make-promise}.  In a form that it does not run itself
+place); the arguments of a call are evaluated and waited for there too.
+The body of a form that the evaluator does not run itself
 (@code{when}, @code{unless}, @code{and}, @code{or}, @code{dolist},
-@code{unwind-protect}, @code{condition-case}, or a call through
-@code{funcall}) the forms are evaluated synchronously, and those names
-give their error.  The core of the editor does not call this form.
+@code{unwind-protect}, @code{condition-case}) is evaluated
+synchronously, and so is the function given to @code{funcall}: there
+those names give their error.  The core of the editor does not call this
+form.
 @example
 (async-let ((a 1)) a)  ; => 1
 (async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
 (async-let () (if t (make-promise (lambda () (+ 1 2)))))  ; => 3
+(async-let ((x (make-promise (lambda () 3)))) x)  ; => 3
+(async-let () (funcall (lambda (x) x) (make-promise (lambda () 3))))  ; => 3
 (async-let () (when t (make-promise (lambda () (+ 1 2)))))  ; => error "make-promise requires async evaluation; use async-let"
 (async-let () (make-promise 42))  ; => error "make-promise thunk must be a function"
 (async-let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
@@ -540,20 +547,21 @@ as @code{nil}, and is still false.  @code{(or)} gives @code{nil}.
 Evaluate @var{body-form}.  When it gives a value, that is the value and
 no handler runs: the clauses are not read.  When it gives an error, the
 handler clauses are read in order and the first that matches runs.  A
-clause is a list whose first element is the condition, a symbol or a
-string, and whose second is a list of parameters.  The condition matches
-when it is @code{error}, or @code{t}, or the Boolean true: no other
-condition matches.  Each symbol of the parameter list is bound to the
-message of the error, a string, in an environment of its own; the forms
-of the @var{handler-body} are evaluated in order and the last gives the
-value (no form: @code{nil}).  An error in a handler is the answer.  When
-no clause matches, the error of @var{body-form} is the answer.
+clause is a list of at least two elements.  Its first is the condition,
+a symbol, a string or the Boolean true: the condition matches when it
+is @code{error}, or @code{t}, or the Boolean true, and no other
+condition matches.  Its second must be there and is the list of
+parameters: each symbol in it is bound to the message of the error, a
+string, in one environment of the handler; a second element that is not
+a list binds nothing.  The forms of the @var{handler-body} are evaluated
+in order and the last gives the value (no form: @code{nil}).  An error in
+a handler is the answer.  When no clause matches, the error of
+@var{body-form} is the answer.
 
 @var{var} is not read: neither bound nor checked.  A @code{return-from}
-in the body is not caught.  A clause that is not a list, or whose
-condition is neither a symbol, a string nor the Boolean true, is a
-syntax error.  A parameter list that is not a list, and a parameter that
-is not a symbol, are passed over.
+in the body is not caught.  A clause that is not a list, or has one
+element, or whose condition is not a symbol, a string or the Boolean
+true, is a syntax error.
 @example
 (condition-case err (/ 1 0) (error (text) text))  ; => "Division by zero"
 (condition-case err (+ 1 2) (error (text) text))  ; => 3
@@ -564,7 +572,7 @@ is not a symbol, are passed over.
 (condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
 (condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
 (condition-case err (/ 1 0) (error (text)))  ; => nil
-(condition-case err (/ 1 0) (error (text) (/ 1 0)))  ; => error "Division by zero"
+(condition-case err (/ 1 0) (error (text) no-such-variable-473))  ; => error "Undefined symbol: no-such-variable-473"
 (condition-case err (/ 1 0) (error (text 17) text))  ; => "Division by zero"
 (condition-case err (/ 1 0) (error 17 text))  ; => error "Undefined symbol: text"
 (condition-case err (/ 1 0) (error))  ; => error "condition-case handler clause requires a condition name and a parameter list"
@@ -603,9 +611,12 @@ Stop the function that encloses the form, named or anonymous, and make
 it give @var{value}, which is evaluated; without it the value is
 @code{nil}.  @var{name} is a symbol and is not evaluated.  Write the
 name of the function: the interpreter does not compare it, and the
-function in front is the one that returns.  @var{value} is evaluated
-before the form acts, so an error in it is the answer; anything after
-@var{value} is not read.
+function whose body is being evaluated is the one that returns.  The
+default of an optional parameter is evaluated before the body of its
+function is entered: a return there does not stop that function, and
+goes to the function outside it, when there is one.  @var{value} is
+evaluated before the form acts, so an error in it is the answer;
+anything after @var{value} is not read.
 
 Outside every function the form gives the error
 @samp{return-from: 'NAME' has no enclosing function}.  Without a name
@@ -620,6 +631,7 @@ the form is a syntax error.  A name that is not a symbol gives the error
          (list 1 2 3 4))  ; => 3
 (funcall (lambda () (return-from no-value) 99))  ; => nil
 (funcall (lambda () (return-from no-value 7 8 9)))  ; => 7
+(funcall (lambda (&optional (x (return-from early 7))) x))  ; => error "return-from: 'early' has no enclosing function"
 (return-from nowhere 1)  ; => error "return-from: 'nowhere' has no enclosing function"
 (return-from nowhere no-such-variable-473)  ; => error "Undefined symbol: no-such-variable-473"
 (return-from "name" 1)  ; => error "return-from: first argument must be a symbol (block name)"

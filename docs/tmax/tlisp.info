@@ -348,25 +348,33 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
 
  -- Special: Form async-let bindings body...
      Evaluate BODY with the asynchronous evaluator, in the bindings of
-     BINDINGS.  Only that evaluator knows this form: in a synchronous
-     evaluation its name is not defined (‘Undefined symbol: async-let’).
-     The values of BINDINGS are evaluated one after the other, each in
-     the environment outside the form, as ‘let’ does: a value does not
-     see the other names.  A binding is a list of two elements whose
-     first is a symbol, and the errors of the bindings carry the word
-     ‘let’.  The last form of BODY gives the value.
+     BINDINGS.  Only that evaluator knows this form: a synchronous
+     evaluation takes it for the call of a function of that name, and
+     gives ‘Undefined symbol: async-let’ when no function has it.  The
+     values of BINDINGS are evaluated one after the other, each in the
+     environment outside the form, as ‘let’ does: a value does not see
+     the other names.  A value that is a promise, and the value a
+     function gives when it is a promise, are waited for: what is bound,
+     and what the call gives, is the resolved value.  A binding is a
+     list of two elements whose first is a symbol, and the errors of the
+     bindings carry the word ‘let’.  The last form of BODY gives the
+     value.
 
-     Inside the form, directly in its body or in a form that the
+     The names that need the asynchronous mode, such as ‘make-promise’,
+     work directly in the body of the form and in a form that the
      asynchronous evaluator runs itself (‘if’, ‘cond’, ‘let’, ‘let*’,
-     ‘progn’, ‘while’, and a ‘lambda’ applied in place), the names that
-     need the asynchronous mode work, such as ‘make-promise’.  In a form
-     that it does not run itself (‘when’, ‘unless’, ‘and’, ‘or’,
-     ‘dolist’, ‘unwind-protect’, ‘condition-case’, or a call through
-     ‘funcall’) the forms are evaluated synchronously, and those names
-     give their error.  The core of the editor does not call this form.
+     ‘progn’, ‘while’, and a ‘lambda’ applied in place); the arguments
+     of a call are evaluated and waited for there too.  The body of a
+     form that the evaluator does not run itself (‘when’, ‘unless’,
+     ‘and’, ‘or’, ‘dolist’, ‘unwind-protect’, ‘condition-case’) is
+     evaluated synchronously, and so is the function given to ‘funcall’:
+     there those names give their error.  The core of the editor does
+     not call this form.
           (async-let ((a 1)) a)  ; => 1
           (async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
           (async-let () (if t (make-promise (lambda () (+ 1 2)))))  ; => 3
+          (async-let ((x (make-promise (lambda () 3)))) x)  ; => 3
+          (async-let () (funcall (lambda (x) x) (make-promise (lambda () 3))))  ; => 3
           (async-let () (when t (make-promise (lambda () (+ 1 2)))))  ; => error "make-promise requires async evaluation; use async-let"
           (async-let () (make-promise 42))  ; => error "make-promise thunk must be a function"
           (async-let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
@@ -469,21 +477,21 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      Evaluate BODY-FORM.  When it gives a value, that is the value and
      no handler runs: the clauses are not read.  When it gives an error,
      the handler clauses are read in order and the first that matches
-     runs.  A clause is a list whose first element is the condition, a
-     symbol or a string, and whose second is a list of parameters.  The
-     condition matches when it is ‘error’, or ‘t’, or the Boolean true:
-     no other condition matches.  Each symbol of the parameter list is
-     bound to the message of the error, a string, in an environment of
-     its own; the forms of the HANDLER-BODY are evaluated in order and
-     the last gives the value (no form: ‘nil’).  An error in a handler
-     is the answer.  When no clause matches, the error of BODY-FORM is
-     the answer.
+     runs.  A clause is a list of at least two elements.  Its first is
+     the condition, a symbol, a string or the Boolean true: the
+     condition matches when it is ‘error’, or ‘t’, or the Boolean true,
+     and no other condition matches.  Its second must be there and is
+     the list of parameters: each symbol in it is bound to the message
+     of the error, a string, in one environment of the handler; a second
+     element that is not a list binds nothing.  The forms of the
+     HANDLER-BODY are evaluated in order and the last gives the value
+     (no form: ‘nil’).  An error in a handler is the answer.  When no
+     clause matches, the error of BODY-FORM is the answer.
 
      VAR is not read: neither bound nor checked.  A ‘return-from’ in the
-     body is not caught.  A clause that is not a list, or whose
-     condition is neither a symbol, a string nor the Boolean true, is a
-     syntax error.  A parameter list that is not a list, and a parameter
-     that is not a symbol, are passed over.
+     body is not caught.  A clause that is not a list, or has one
+     element, or whose condition is not a symbol, a string or the
+     Boolean true, is a syntax error.
           (condition-case err (/ 1 0) (error (text) text))  ; => "Division by zero"
           (condition-case err (+ 1 2) (error (text) text))  ; => 3
           (condition-case err (+ 1 2) not-a-list)  ; => 3
@@ -493,7 +501,7 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
           (condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
           (condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
           (condition-case err (/ 1 0) (error (text)))  ; => nil
-          (condition-case err (/ 1 0) (error (text) (/ 1 0)))  ; => error "Division by zero"
+          (condition-case err (/ 1 0) (error (text) no-such-variable-473))  ; => error "Undefined symbol: no-such-variable-473"
           (condition-case err (/ 1 0) (error (text 17) text))  ; => "Division by zero"
           (condition-case err (/ 1 0) (error 17 text))  ; => error "Undefined symbol: text"
           (condition-case err (/ 1 0) (error))  ; => error "condition-case handler clause requires a condition name and a parameter list"
@@ -527,9 +535,12 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      make it give VALUE, which is evaluated; without it the value is
      ‘nil’.  NAME is a symbol and is not evaluated.  Write the name of
      the function: the interpreter does not compare it, and the function
-     in front is the one that returns.  VALUE is evaluated before the
-     form acts, so an error in it is the answer; anything after VALUE is
-     not read.
+     whose body is being evaluated is the one that returns.  The default
+     of an optional parameter is evaluated before the body of its
+     function is entered: a return there does not stop that function,
+     and goes to the function outside it, when there is one.  VALUE is
+     evaluated before the form acts, so an error in it is the answer;
+     anything after VALUE is not read.
 
      Outside every function the form gives the error ‘return-from:
      'NAME' has no enclosing function’.  Without a name the form is a
@@ -543,6 +554,7 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
                    (list 1 2 3 4))  ; => 3
           (funcall (lambda () (return-from no-value) 99))  ; => nil
           (funcall (lambda () (return-from no-value 7 8 9)))  ; => 7
+          (funcall (lambda (&optional (x (return-from early 7))) x))  ; => error "return-from: 'early' has no enclosing function"
           (return-from nowhere 1)  ; => error "return-from: 'nowhere' has no enclosing function"
           (return-from nowhere no-such-variable-473)  ; => error "Undefined symbol: no-such-variable-473"
           (return-from "name" 1)  ; => error "return-from: first argument must be a symbol (block name)"
@@ -10141,51 +10153,51 @@ Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
 Node: Special Forms9192
-Node: Quasiquote System27649
-Node: Standard Library28305
-Node: Macro System96012
-Node: Tail Call Optimization96795
-Node: Standalone Runtime97477
-Node: Module System114962
-Node: Editor API --- Buffer116416
-Node: Editor API --- Cursor146010
-Node: Editor API --- Text Editing151422
-Node: Editor API --- Strings and Arrays175578
-Node: Editor API --- Search182074
-Node: Editor API --- Regular Expressions190591
-Node: Editor API --- Visual202004
-Node: Editor API --- Text Objects205702
-Node: Editor API --- Kill Ring248778
-Node: Editor API --- Undo/Redo249635
-Node: Editor API --- Modes264433
-Node: Editor API --- Files265622
-Node: Editor API --- JSON281958
-Node: Editor API --- Processes287055
-Node: Editor API --- Folds328692
-Node: Editor API --- Key Bindings336145
-Node: Editor API --- Modules336511
-Node: Editor API --- Hooks343290
-Node: Editor API --- Loading344080
-Node: Editor API --- Syntax344995
-Node: Editor API --- Major Modes362181
-Node: Editor API --- Minor Modes378361
-Node: Editor API --- Plugins384472
-Node: Editor API --- Windows385441
-Node: Editor API --- Registers386236
-Node: Editor API --- LSP387035
-Node: Editor API --- Navigation389029
-Node: Editor API --- Count Prefix407020
-Node: Editor API --- Dired407473
-Node: Editor API --- Replace418183
-Node: Editor API --- Indent419003
-Node: Editor API --- Miscellaneous419628
-Node: Editor API --- AST488571
-Node: Editor API --- Clipboard491443
-Node: Editor API --- Terminal & Viewport492180
-Node: Editor API --- Browse URL498267
-Node: Editor API --- Confirmations502615
-Node: Testing Framework519883
-Node: Index521262
+Node: Quasiquote System28545
+Node: Standard Library29201
+Node: Macro System96908
+Node: Tail Call Optimization97691
+Node: Standalone Runtime98373
+Node: Module System115858
+Node: Editor API --- Buffer117312
+Node: Editor API --- Cursor146906
+Node: Editor API --- Text Editing152318
+Node: Editor API --- Strings and Arrays176474
+Node: Editor API --- Search182970
+Node: Editor API --- Regular Expressions191487
+Node: Editor API --- Visual202900
+Node: Editor API --- Text Objects206598
+Node: Editor API --- Kill Ring249674
+Node: Editor API --- Undo/Redo250531
+Node: Editor API --- Modes265329
+Node: Editor API --- Files266518
+Node: Editor API --- JSON282854
+Node: Editor API --- Processes287951
+Node: Editor API --- Folds329588
+Node: Editor API --- Key Bindings337041
+Node: Editor API --- Modules337407
+Node: Editor API --- Hooks344186
+Node: Editor API --- Loading344976
+Node: Editor API --- Syntax345891
+Node: Editor API --- Major Modes363077
+Node: Editor API --- Minor Modes379257
+Node: Editor API --- Plugins385368
+Node: Editor API --- Windows386337
+Node: Editor API --- Registers387132
+Node: Editor API --- LSP387931
+Node: Editor API --- Navigation389925
+Node: Editor API --- Count Prefix407916
+Node: Editor API --- Dired408369
+Node: Editor API --- Replace419079
+Node: Editor API --- Indent419899
+Node: Editor API --- Miscellaneous420524
+Node: Editor API --- AST489467
+Node: Editor API --- Clipboard492339
+Node: Editor API --- Terminal & Viewport493076
+Node: Editor API --- Browse URL499163
+Node: Editor API --- Confirmations503511
+Node: Testing Framework520779
+Node: Index522158
 
 End Tag Table
 
