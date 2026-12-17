@@ -2460,23 +2460,30 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       name: "comint",
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         const cm = (ctx as any)._comintManager ??= new ComintManager();
+        // #500: every name and every text goes into the form as the literal of a T-Lisp string. A name
+        // is not a word of the language: a quote, a backslash or an end of line in the name of a buffer
+        // ended the string, the buffer was not made, and the program ran with nobody to show it.
+        // A backslash is written FOUR times: the escapes of a string are read twice by the reader, so
+        // two read as none (measured 2026-12-17 by GRADE/500/probe-escape.ts; the reference of T-Lisp
+        // says the same of two).
+        const literal = (value: string): string => value.replace(/\\/g, "\\\\\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
         return createComintOps(
           ctx.access,
           cm,
           (name: string) => {
             // createBuffer: create a buffer with the given name via T-Lisp
-            ctx.evalTlisp?.(`(buffer-create "${name}")`);
+            ctx.evalTlisp?.(`(buffer-create "${literal(name)}")`);
           },
           (name: string, text: string) => {
             // appendToBuffer: switch to the buffer, append the text at its
             // end, switch back. `buffer-append` adds to the current buffer.
             // (The form used `goto-char` and `buffer-end`, which do not exist:
             // every line of output failed, and nothing showed it.)
-            const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            const escaped = literal(text);
             // RFC-043, Phase 1, item 9: the output of a process is a callback.
             // An error T-Lisp did not handle goes through the one door.
             reportCallbackResult(ctx.reportCallbackError, ctx.evalTlisp?.(
-              `(let ((cb (buffer-name))) (buffer-switch "${name}") (buffer-append "${escaped}") (if (not (string= cb "${name}")) (buffer-switch cb)))`,
+              `(let ((cb (buffer-name))) (buffer-switch "${literal(name)}") (buffer-append "${escaped}") (if (not (string= cb "${literal(name)}")) (buffer-switch cb)))`,
             ));
           },
           () => {

@@ -7,7 +7,7 @@ describe("#165 — comint-mode (command interpreter)", () => {
   test("comint-run spawns a process and produces output", async () => {
     const mgr = new ComintManager();
     const outputs: string[] = [];
-    const buf = mgr.run("echo", ["comint-test-ok"], "*test*", undefined, undefined, (_bn, line) => {
+    const buf = mgr.run("echo", ["comint-test-ok"], "*test*", (_bn, line) => {
       outputs.push(line);
     });
 
@@ -23,7 +23,7 @@ describe("#165 — comint-mode (command interpreter)", () => {
   test("comint-send writes to stdin (interactive echo)", async () => {
     const mgr = new ComintManager();
     const outputs: string[] = [];
-    mgr.run("cat", [], "*cat*", undefined, undefined, (_bn, line) => {
+    mgr.run("cat", [], "*cat*", (_bn, line) => {
       outputs.push(line);
     });
 
@@ -37,7 +37,7 @@ describe("#165 — comint-mode (command interpreter)", () => {
 
   test("comint-kill terminates the process", async () => {
     const mgr = new ComintManager();
-    mgr.run("sleep", ["30"], "*sleep*", undefined, undefined, () => {});
+    mgr.run("sleep", ["30"], "*sleep*", () => {});
     await new Promise(r => setTimeout(r, 200));
     expect(mgr.status("*sleep*")).toBe("running");
     mgr.kill("*sleep*");
@@ -48,7 +48,7 @@ describe("#165 — comint-mode (command interpreter)", () => {
 
   test("comint-process-status returns running then exited", async () => {
     const mgr = new ComintManager();
-    mgr.run("echo", ["done"], "*status*", undefined, undefined, () => {});
+    mgr.run("echo", ["done"], "*status*", () => {});
     expect(mgr.status("*status*")).toBe("running");
     await new Promise(r => setTimeout(r, 1000));
     expect(mgr.status("*status*")).toMatch(/^exited/);
@@ -57,8 +57,8 @@ describe("#165 — comint-mode (command interpreter)", () => {
 
   test("multiple comint buffers coexist", () => {
     const mgr = new ComintManager();
-    mgr.run("echo", ["1"], "*buf1*", undefined, undefined, () => {});
-    mgr.run("echo", ["2"], "*buf2*", undefined, undefined, () => {});
+    mgr.run("echo", ["1"], "*buf1*", () => {});
+    mgr.run("echo", ["2"], "*buf2*", () => {});
     expect(mgr.list()).toContain("*buf1*");
     expect(mgr.list()).toContain("*buf2*");
     expect(mgr.list()).toHaveLength(2);
@@ -67,7 +67,7 @@ describe("#165 — comint-mode (command interpreter)", () => {
 
   test("input history: push + prev + next", () => {
     const mgr = new ComintManager();
-    mgr.run("cat", [], "*hist*", undefined, undefined, () => {});
+    mgr.run("cat", [], "*hist*", () => {});
     mgr.pushHistory("*hist*", "first");
     mgr.pushHistory("*hist*", "second");
     mgr.pushHistory("*hist*", "third");
@@ -81,7 +81,7 @@ describe("#165 — comint-mode (command interpreter)", () => {
 
   test("comint-buffer-p identifies comint buffers", () => {
     const mgr = new ComintManager();
-    mgr.run("echo", ["x"], "*comint1*", undefined, undefined, () => {});
+    mgr.run("echo", ["x"], "*comint1*", () => {});
     expect(mgr.isComint("*comint1*")).toBe(true);
     expect(mgr.isComint("*nonexistent*")).toBe(false);
     mgr.destroyAll();

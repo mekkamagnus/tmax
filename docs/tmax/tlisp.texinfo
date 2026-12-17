@@ -6823,8 +6823,9 @@ a comint buffer, as is read with @code{comint-buffer-p}.
 @deffn Function comint-run command args &optional buffer-name
 Start the program @var{command} with the arguments @var{args}, a list of
 strings, and give the name of its comint buffer as a string:
-@var{buffer-name} when it is given, else @code{*COMMAND*}.  The buffer is made
-when it does not exist, and what the
+@var{buffer-name} when it is given, else @code{*COMMAND*}.  A new, empty buffer
+of that name is made at each call: a buffer that had the name is replaced, and
+its text is lost.  What the
 program writes on its output and on its errors goes into it, one line at a
 time.  The buffer shown does not change.  A comint program started for the same
 buffer name is ended first.  The program runs in the working folder of the
@@ -6833,7 +6834,8 @@ editor.  An element of @var{args} that is not a string, and a
 buffer is made.  A program that is not found is the error of Bun, which starts the
 program: the text is Bun's, and the buffer is made before the start is tried,
 so it stays.  The commands @code{run-node} and @code{run-python} of the core
-give the name of their buffer as the third argument (#500).
+give the name of their buffer as the third argument, and show that buffer
+(#500).
 @example
 (let ((command "sh") (args (list "-c" "echo hi")) (buffer-name "*hi*")) (comint-run command args buffer-name))  ; => "*hi*"
 (comint-list)                                 ; => ("*hi*")

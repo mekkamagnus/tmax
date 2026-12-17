@@ -19,6 +19,11 @@ import { TmaxServer } from "../../src/server/server.ts";
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/** The literal of T-Lisp that holds the string VALUE: a backslash, a quote and an end of line are escaped.
+ * A backslash is written four times: the reader reads the escapes of a string twice (measured by
+ * `GRADE/500/probe-escape.ts`; two read as none). */
+const q = (value: string): string => value.replace(/\\/g, "\\\\\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+
 const NODE = Bun.which("node");
 const PYTHON = Bun.which("python3");
 
@@ -70,7 +75,7 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
 
   /** The text of the buffer NAME, read without changing the buffer shown. */
   const textOf = (name: string): Promise<string> => evalOnDaemon(
-    `(let ((cb (buffer-name))) (buffer-switch "${name}") (let ((text (buffer-text))) (buffer-switch cb) text))`);
+    `(let ((cb (buffer-name))) (buffer-switch "${q(name)}") (let ((text (buffer-text))) (buffer-switch cb) text))`);
 
   /** Waits until the comint buffer NAME holds TEXT. Fails the row with what the buffer holds when it never does. */
   const waitForText = async (name: string, text: string, what: string, deadlineMs = 20_000): Promise<string> => {
@@ -107,7 +112,7 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
   afterEach(async () => {
     // the programs the rows started are ended by name, before the daemon goes
     const started = JSON.parse(await evalOnDaemon("(comint-list)").catch(() => "[]")) as string[];
-    for (const name of started) await evalOnDaemon(`(comint-kill "${name}")`).catch(() => undefined);
+    for (const name of started) await evalOnDaemon(`(comint-kill "${q(name)}")`).catch(() => undefined);
     if (server) { await (server as unknown as { shutdown: () => Promise<void> }).shutdown(); server = undefined; }
     if (previousHome !== undefined) process.env.HOME = previousHome;
     rmSync(own, { recursive: true, force: true });
@@ -145,7 +150,64 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
     await waitForText("*node:athome.js*", "hello from the home folder 500", "the line of the script");
   }, 60_000);
 
-  test.skipIf(!NODE)("a second file does not end the program of the first: each file has its buffer", async () => {
+  // Round 1 of the grading, F-2: the name of the buffer is put into the text of a form by the primitive
+  // (`src/editor/tlisp-api.ts`, the wiring of `comint-run`); a quote, a backslash or an end of line in the
+  // name of the file must come through as what it is.
+  test.skipIf(!NODE)("a file whose name holds a quote, a backslash or an end of line: node runs it, and its comint buffer is made, shown and filled", async () => {
+    for (const name of ['a"b.js', "a\\b.js", "a\nb.js"]) {
+      const file = join(own, name);
+      writeFileSync(file, 'console.log("odd name 500"); console.log(process.argv[1]);\n');
+      await evalOnDaemon(`(run-node "${q(file)}")`);
+      const buffer = `*node:${name}*`;
+      expect(await evalOnDaemon("(buffer-name)")).toBe(buffer);
+      expect(await evalOnDaemon(`(comint-buffer-p "${q(buffer)}")`)).toBe("true");
+      const held = await waitForText(buffer, "odd name 500", `the line of the script ${JSON.stringify(name)}`);
+      // the two lines are compared as one text: a path that holds an end of line is written as two lines
+      expect(held.trimEnd()).toBe(["odd name 500", realpathSync(file)].join("\n"));
+      await waitForStatus(buffer, "exited:0");
+    }
+  }, 60_000);
+
+  test.skipIf(!NODE)("what a program writes with a quote or a backslash in it reaches the buffer as it was written", async () => {
+    const js = join(own, "escapes.js");
+    writeFileSync(js, "console.log('a quote \" and a backslash \\\\ and a tab\\tthere');\n");
+    await evalOnDaemon(`(run-node "${js}")`);
+    const held = await waitForText("*node:escapes.js*", "a quote", "the line of the script");
+    await waitForStatus("*node:escapes.js*", "exited:0");
+    expect(held.trimEnd()).toBe('a quote " and a backslash \\ and a tab\tthere');
+  }, 60_000);
+
+  test.skipIf(!PYTHON)("a file whose name holds a quote: python3 runs it, and its comint buffer is made, shown and filled", async () => {
+    const file = join(own, 'a"b.py');
+    writeFileSync(file, 'import sys\nprint("odd name 500")\nprint(sys.argv[0])\n');
+    await evalOnDaemon(`(run-python "${q(file)}")`);
+    const buffer = '*python:a"b.py*';
+    expect(await evalOnDaemon("(buffer-name)")).toBe(buffer);
+    const held = await waitForText(buffer, "odd name 500", "the line of the script");
+    expect(held.trimEnd().split("\n")).toEqual(["odd name 500", realpathSync(file)]);
+    await waitForStatus(buffer, "exited:0");
+  }, 60_000);
+
+  test("a third argument of comint-run that holds a quote: the buffer of that name is made", async () => {
+    expect(await evalOnDaemon('(comint-run "echo" (list "named 500") "*a\\"b*")')).toBe('*a"b*');
+    expect(await evalOnDaemon('(comint-buffer-p "*a\\"b*")')).toBe("true");
+    await waitForText('*a"b*', "named 500", "the line of the program");
+  }, 60_000);
+
+  // Round 1 of the grading, F-4: what a second run on one file does. The entry of the reference says it:
+  // `comint-run` makes a NEW, empty buffer of the name at each call.
+  test.skipIf(!NODE)("a second run of one file: the buffer of the file is a new, empty one, and holds the output of the second run alone", async () => {
+    const js = join(own, "twice.js");
+    writeFileSync(js, 'console.log("second run 500");\n');
+    await evalOnDaemon(`(run-node "${js}")`);
+    await waitForStatus("*node:twice.js*", "exited:0");
+    await evalOnDaemon(`(run-node "${js}")`);
+    const held = await waitForText("*node:twice.js*", "second run 500", "the line of the second run");
+    await waitForStatus("*node:twice.js*", "exited:0");
+    expect(held.split("second run 500")).toHaveLength(2);
+  }, 60_000);
+
+  test.skipIf(!NODE)("a second file of another name does not end the program of the first: each file has its buffer", async () => {
     const slow = join(own, "slow.js");
     const quick = join(own, "quick.js");
     writeFileSync(slow, 'setTimeout(() => {}, 4000);\n');
@@ -237,9 +299,9 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
   /** Waits until the comint program of the buffer NAME has ended with the given status. */
   async function waitForStatus(name: string, status: string): Promise<void> {
     const start = Date.now();
-    while ((await evalOnDaemon(`(comint-process-status "${name}")`)) !== status) {
+    while ((await evalOnDaemon(`(comint-process-status "${q(name)}")`)) !== status) {
       if (Date.now() - start > 20_000) {
-        throw new Error(`timed out waiting for the status ${status} of ${name}; the process is ${JSON.stringify(await evalOnDaemon(`(comint-process-status "${name}")`))}; the buffer holds ${JSON.stringify(await textOf(name))}`);
+        throw new Error(`timed out waiting for the status ${status} of ${name}; the process is ${JSON.stringify(await evalOnDaemon(`(comint-process-status "${q(name)}")`))}; the buffer holds ${JSON.stringify(await textOf(name))}`);
       }
       await sleep(50);
     }

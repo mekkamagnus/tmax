@@ -7,8 +7,10 @@
 ;; Output accumulates; input is typed at the bottom; RET sends to stdin.
 
 ;; #500: the two commands share this. With FILE the program runs the file in a
-;; comint buffer named after it (`*LABEL:NAME*`), so that a second file does not
-;; end the program of the first. The path is made absolute first, and `~` counts
+;; comint buffer named after it (`*LABEL:NAME*`, the name of the file without its
+;; folder): a file of another name has its own buffer, and does not end the
+;; program of the first. Two files with one name in two folders have ONE buffer,
+;; and the second ends the first. The path is made absolute first, and `~` counts
 ;; from the home folder: the program itself would not read `~`. Without FILE the
 ;; program starts with REPL-ARGS in the buffer REPL-BUFFER.
 ;; A file that is not on the disk is refused: a mistyped path starts nothing.
@@ -25,10 +27,10 @@
           (message (concat label ": " buf)))))
     (let ((buf (comint-run program repl-args repl-buffer)))
       (buffer-switch buf)
-      (message (concat label " REPL: " buf)))))
+      (message (concat label ": " buf)))))
 
 (defun run-node (&optional file)
-  "Run a JavaScript file with Node.js in a comint buffer, or start a Node.js REPL without a file."
+  "Run a JavaScript file with Node.js in a comint buffer, or start Node.js without a file."
   (interactive)
   (comint-run-program "node" "node" (list) "*node-repl*" file))
 

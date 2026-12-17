@@ -29,13 +29,12 @@ export class ComintManager {
 
   /** Map of buffer-name → instance for quick lookup. */
 
-  /** Spawn a subprocess and accumulate output in a buffer. Returns buffer name. */
+  /** Spawn a subprocess in the working folder of the editor, with the environment of the
+   * editor, and accumulate its output in a buffer. Returns the name of the buffer. */
   run(
     command: string,
     args: string[],
     bufferName: string,
-    cwd: string | undefined,
-    env: Record<string, string> | undefined,
     onOutput: (bufferName: string, line: string) => void,
   ): string {
     // Kill existing instance with same buffer name
@@ -45,8 +44,6 @@ export class ComintManager {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
-      cwd,
-      env: { ...process.env, ...env },
     });
 
     const instance: ComintInstance = {
@@ -222,7 +219,7 @@ export function createComintOps(
     createBuffer(bufferName);
 
     // Spawn the process, wire output to the buffer
-    manager.run(command, argList, bufferName, undefined, undefined, (_bn, line) => {
+    manager.run(command, argList, bufferName, (_bn, line) => {
       appendToBuffer(bufferName, line + "\n");
     });
 
