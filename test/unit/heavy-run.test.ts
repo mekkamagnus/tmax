@@ -1,0 +1,501 @@
+/**
+ * @file heavy-run.test.ts
+ * @description #533 (RFC-060, S2): one lock and one queue for the heavy runs of a machine
+ *   (`scripts/heavy-run.ts`). Who runs is decided by the lock alone; the waiters are served
+ *   in order of arrival; a holder that died is taken over; the load is no signal.
+ *
+ *   A stand-in under the lock writes its start and its end to a log; the rows read the log.
+ *
+ *   A TEST NEVER TAKES THE LOCK OF THE MACHINE (`~/.heavy-run`). Every run of the script in
+ *   this file goes through ONE door, `heavy()`, which gives a private folder by the flag and
+ *   by the environment name; the last row reads this file and keeps it so. Bun marks a test
+ *   run in no way (measured 2026-12-18), so the door is what stands between a row and the
+ *   lock of the user's machine.
+ *
+ *   Every process a row starts is remembered, and ended by pid at the end of the file if
+ *   the row did not end it.
+ */
+
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+/** A process of the script, started by the door: its output and its error output are pipes. */
+type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
+
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { isAlive, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
+import {
+  DEFAULT_HOLD_MS,
+  EXIT_AS_GONE,
+  LOCK_DIR_ENV,
+  WRITTEN_GRACE_MS,
+  isGone,
+  livenessOf,
+  lockDirOf,
+  machineLockDir,
+  readCommand,
+  readHolder,
+  readQueue,
+  readRecord,
+  removeRecordDir,
+  statusLines,
+  worktreeOf,
+} from "../../scripts/heavy-run.ts";
+
+const REPO = join(import.meta.dir, "..", "..");
+/** The script under test. It is started in ONE place only: `heavy()` below. */
+const SCRIPT = join(REPO, "scripts", "heavy-run.ts");
+
+/** A private folder, and in it the private folder of the lock. */
+const DIR = mkdtempSync(join(tmpdir(), "tmax-hr-"));
+const LOCK = join(DIR, "lock");
+const LOG = join(DIR, "stand-in.log");
+
+/** A stand-in for a heavy run: writes its start, works a moment, writes its end. */
+const STAND_IN = join(DIR, "stand-in.sh");
+writeFileSync(STAND_IN, '#!/bin/sh\necho "start $2" >> "$1"\nsleep 1.2\necho "end $2" >> "$1"\n');
+
+/** A stand-in that does not end by itself: it is for the rows that end it another way. */
+const LONG = join(DIR, "long.sh");
+writeFileSync(LONG, '#!/bin/sh\necho "start $2" >> "$1"\nsleep 60\necho "end $2" >> "$1"\n');
+
+/** Every process of the script this file started. */
+const STARTED: Subprocess[] = [];
+
+/**
+ * THE door to the script: the private folder of the lock is given by the flag AND by the
+ * environment name, whatever the arguments say.
+ */
+const heavy = (args: string[]): Subprocess => {
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK], {
+    cwd: DIR,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, [LOCK_DIR_ENV]: LOCK },
+  });
+  STARTED.push(proc);
+  return proc;
+};
+
+/** What a run of the script answered. */
+interface Ran {
+  exit: number;
+  out: string;
+  stderr: string;
+}
+
+/** Waits for a run of the script and reads it. */
+const settled = async (proc: Subprocess): Promise<Ran> => ({
+  exit: await proc.exited,
+  out: await new Response(proc.stdout).text(),
+  stderr: await new Response(proc.stderr).text(),
+});
+
+/** Runs the script and waits for it. */
+const run = (args: string[]): Promise<Ran> => settled(heavy(args));
+
+/** What `status` says now. */
+const status = async (): Promise<string> => (await run(["status"])).out;
+
+/** The log of the stand-ins, line by line; nothing before the first stand-in wrote. */
+const log = (): string[] => {
+  try {
+    return readFileSync(LOG, "utf8").split("\n").filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+
+/** Waits until `true`, looking ten times a second; fails the row after `ms`. */
+const until = async (what: string, isTrue: () => boolean | Promise<boolean>, ms = 20_000): Promise<void> => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await isTrue()) return;
+    await Bun.sleep(100);
+  }
+  throw new Error(`waited ${ms} ms for: ${what}\nThe lock said then:\n${await status().catch((error: unknown) => String(error))}`);
+};
+
+/** SIGKILL to a process and to the tree it has now, by pid and by the start time a look just read. */
+const killTree = (pid: number): void => {
+  const table = readProcessTable() ?? [];
+  for (const row of [pid, ...treeOf(pid, table).map((r) => r.pid)]) {
+    try {
+      process.kill(row, "SIGKILL");
+    } catch {
+      // gone between the look and the signal
+    }
+  }
+};
+
+/** Writes a holder by hand. */
+const writeHolder = (pid: number, started: string, label = "by hand"): void => {
+  const dir = join(LOCK, "holder");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "pid"), String(pid));
+  writeFileSync(join(dir, "started"), started);
+  writeFileSync(join(dir, "label"), label);
+  writeFileSync(join(dir, "worktree"), DIR);
+  writeFileSync(join(dir, "since"), new Date().toISOString());
+};
+
+/** Starts a live process of this test, to be a holder or the subject of an acquire (nothing is read from it). Returns it; the row ends it. */
+const liveProcess = (): import("bun").Subprocess<"ignore", "ignore", "ignore"> => Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+
+/** Ends what an earlier row left running, and gives the next row a lock folder that is empty. */
+const sweep = (): void => {
+  for (const proc of STARTED) {
+    if (proc.exitCode === null && proc.signalCode === null && proc.pid !== undefined) killTree(proc.pid);
+  }
+  for (const proc of STARTED) if (proc.exitCode === null && proc.signalCode === null) void proc.exited;
+  rmSync(LOG, { force: true });
+  rmSync(LOCK, { recursive: true, force: true });
+};
+
+beforeEach(sweep);
+
+describe("heavy-run: one lock, one queue", () => {
+  test("at no moment do two heavy runs overlap: three started together, each stand-in writes its start and its end, and the log alternates", { timeout: 90_000 }, async () => {
+    const runs = ["one", "two", "three"].map((name) => heavy(["take", "--label", name, "--", "/bin/sh", STAND_IN, LOG, name]));
+    const answers = await Promise.all(runs.map(settled));
+    expect(answers.map((a) => a.exit)).toEqual([0, 0, 0]);
+    const lines = log();
+    expect(lines.filter((l) => l.startsWith("start ")).length).toBe(3);
+    expect(lines.length).toBe(6);
+    // Each line says the other side of the run before it: `start`, `end`, `start`, `end`…
+    expect(lines.every((l, i) => l.split(" ")[0] === (i % 2 === 0 ? "start" : "end"))).toBe(true);
+    expect(lines.every((l, i) => i % 2 === 0 || l.slice(4) === lines[i - 1]!.slice(6))).toBe(true);
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("in order of arrival: the second runs after the first and the third after the second; status names the queue in that order", { timeout: 90_000 }, async () => {
+    const first = heavy(["take", "--label", "first", "--", "/bin/sh", STAND_IN, LOG, "first"]);
+    await until("the first runs", () => log().includes("start first"));
+    const second = heavy(["take", "--label", "second", "--", "/bin/sh", STAND_IN, LOG, "second"]);
+    await until("the second waits alone", async () => {
+      const said = await status();
+      return said.includes("queue: 1 waiting") && said.includes('1. "second"');
+    });
+    const third = heavy(["take", "--label", "third", "--", "/bin/sh", STAND_IN, LOG, "third"]);
+    const said = await (async () => {
+      let text = "";
+      await until("the third waits behind the second", async () => (text = await status()).includes("queue: 2 waiting"));
+      return text;
+    })();
+    expect(said.indexOf('1. "second"')).toBeGreaterThan(-1);
+    expect(said.indexOf('2. "third"')).toBeGreaterThan(said.indexOf('1. "second"'));
+    expect(said).toContain('holder: "first"');
+    expect(said).toContain("limit 6h");
+    expect(said).toContain(`lock: ${LOCK}`);
+    const answers = await Promise.all([first, second, third].map(settled));
+    expect(answers.map((a) => a.exit)).toEqual([0, 0, 0]);
+    expect(log()).toEqual(["start first", "end first", "start second", "end second", "start third", "end third"]);
+    // The second said where it stood.
+    expect(answers[1]!.stderr).toContain("place 1 of 1 in the queue");
+  });
+
+  test("the lock of a killed holder is taken over, with a warning that names the dead holder", { timeout: 90_000 }, async () => {
+    const killed = heavy(["take", "--label", "the one that dies", "--", "/bin/sh", LONG, LOG, "dies"]);
+    await until("the run holds the lock and its command wrote its start", async () => (await status()).includes('holder: "the one that dies"') && log().includes("start dies"));
+    const pid = killed.pid!;
+    killTree(pid);
+    await killed.exited;
+    const next = await run(["take", "--label", "the next one", "--", "/bin/sh", "-c", "exit 0"]);
+    expect(next.exit).toBe(0);
+    expect(next.stderr).toContain("WARNING: the lock was held by a dead process and is taken over");
+    expect(next.stderr).toContain(`pid ${pid}`);
+    expect(next.stderr).toContain("the one that dies");
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("a holder that lives holds: a run waits behind it, and a waiter that is stopped leaves the queue", { timeout: 90_000 }, async () => {
+    writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
+    const waiting = heavy(["take", "--label", "the waiter", "--", "/bin/sh", "-c", "exit 0"]);
+    await until("the run is in the queue", async () => (await status()).includes('1. "the waiter"'));
+    expect(await status()).not.toContain("DEAD");
+    waiting.kill();
+    const answer = await settled(waiting);
+    expect(answer.exit).toBe(143);
+    expect(answer.stderr).toContain("it left the queue");
+    expect(await status()).toContain("queue: none");
+    expect(await status()).toContain('holder: "a live holder by hand"');
+  });
+
+  test("the same pid with another start time is a dead holder: it is taken over, with the warning", { timeout: 60_000 }, async () => {
+    writeHolder(process.pid, "Thu Jan  1 00:00:00 1970");
+    const said = await status();
+    expect(said).toContain("DEAD");
+    const next = await run(["take", "--", "/bin/sh", "-c", "exit 0"]);
+    expect(next.exit).toBe(0);
+    expect(next.stderr).toContain("taken over");
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("the holder frees the lock when its command ends by itself, and exits with its exit", { timeout: 60_000 }, async () => {
+    const ran = await run(["take", "--label", "exits with 3", "--", "/bin/sh", "-c", "exit 3"]);
+    expect(ran.exit).toBe(3);
+    expect(ran.stderr).toContain('the lock is taken for "exits with 3"');
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("the holder frees the lock when the limit ends its command: exit 124, the receipt says the limit", { timeout: 60_000 }, async () => {
+    const ran = await run(["take", "--timeout", "1s", "--", "/bin/sh", "-c", "sleep 30 & wait"]);
+    expect(ran.exit).toBe(124);
+    expect(ran.stderr).toContain("limit 1s");
+    expect(ran.stderr).toContain("ended BY THE LIMIT");
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("the holder frees the lock when a signal ends it: exit 143, its command is ended too", { timeout: 60_000 }, async () => {
+    const holder = heavy(["take", "--label", "signalled", "--", "/bin/sh", "-c", "sleep 60"]);
+    // The row waits until the command of the holder runs: what it starts is known then.
+    let tree: ReturnType<typeof treeOf> = [];
+    await until("the holder runs its command", () => {
+      tree = treeOf(holder.pid!, readProcessTable() ?? []);
+      return tree.some((row) => row.command.includes("sleep 60"));
+    });
+    expect(await status()).toContain('holder: "signalled"');
+    holder.kill();
+    const answer = await settled(holder);
+    expect(answer.exit).toBe(143);
+    expect(answer.stderr).toContain("ended by a signal to the runner (SIGTERM)");
+    expect(await status()).toContain("holder: none");
+    expect(tree.filter((row) => isAlive(row.pid) && startTimeOf(row.pid) === row.started)).toEqual([]);
+  });
+});
+
+describe("heavy-run: acquire and release", () => {
+  test("acquire holds the lock for another process; a run waits behind it; release --as of that pid frees it, of another pid removes nothing", { timeout: 90_000 }, async () => {
+    const subject = liveProcess();
+    try {
+      const pid = subject.pid!;
+      const acquired = await run(["acquire", "--as", String(pid), "--label", "the final checks of a run"]);
+      expect(acquired.exit).toBe(0);
+      const said = await status();
+      expect(said).toContain(`holder: "the final checks of a run" — pid ${pid}`);
+      const waiting = heavy(["take", "--", "/bin/sh", "-c", "exit 0"]);
+      await until("the run waits", async () => (await status()).includes("queue: 1 waiting"));
+      waiting.kill();
+      expect((await settled(waiting)).exit).toBe(143);
+      const other = await run(["release", "--as", String(process.pid)]);
+      expect(other.exit).toBe(1);
+      expect(other.stderr).toContain("nothing was removed");
+      expect(await status()).toContain(`pid ${pid}`);
+      const freed = await run(["release", "--as", String(pid)]);
+      expect(freed.exit).toBe(0);
+      expect(await status()).toContain("holder: none");
+    } finally {
+      subject.kill();
+      await subject.exited;
+    }
+  });
+
+  test("acquire for a pid that is gone: exit 3, nothing is held", { timeout: 60_000 }, async () => {
+    const ran = await run(["acquire", "--as", "999999"]);
+    expect(ran.exit).toBe(EXIT_AS_GONE);
+    expect(ran.stderr).toContain("is gone or its start time cannot be read");
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("acquire waits its turn, and gives up when the process it is for is gone: the queue is left", { timeout: 90_000 }, async () => {
+    writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
+    const subject = liveProcess();
+    try {
+      const asking = heavy(["acquire", "--as", String(subject.pid), "--label", "for a process that dies"]);
+      await until("the acquire waits", async () => {
+        const said = await status();
+        return said.includes("queue: 1 waiting") && said.includes('"for a process that dies"');
+      });
+      subject.kill();
+      await subject.exited;
+      const answer = await settled(asking);
+      expect(answer.exit).toBe(EXIT_AS_GONE);
+      expect(answer.stderr).toContain("is gone: nothing is held");
+      expect(await status()).toContain("queue: none");
+    } finally {
+      subject.kill();
+      await subject.exited;
+    }
+  });
+
+  test("release frees the lock of a holder that is gone and removes the waiters that are gone; it refuses a holder that lives", { timeout: 60_000 }, async () => {
+    writeHolder(999998, "Thu Jan  1 00:00:00 1970", "gone");
+    const dead = join(LOCK, "queue", "00000001-999997");
+    mkdirSync(dead, { recursive: true });
+    writeFileSync(join(dead, "pid"), "999997");
+    writeFileSync(join(dead, "started"), "Thu Jan  1 00:00:00 1970");
+    const freed = await run(["release"]);
+    expect(freed.exit).toBe(0);
+    expect(freed.stderr).toContain("freed: its holder was gone");
+    expect(await status()).toContain("queue: none");
+
+    writeHolder(process.pid, startTimeOf(process.pid)!, "alive");
+    const refused = await run(["release"]);
+    expect(refused.exit).toBe(1);
+    expect(refused.stderr).toContain("held by a LIVE process");
+    expect(refused.stderr).toContain('"alive"');
+    expect(await status()).toContain('holder: "alive"');
+  });
+});
+
+describe("heavy-run: the parts, by the function", () => {
+  test("the folder of the lock: the flag, else the environment name, else the folder of the home", () => {
+    expect(lockDirOf("/a", {})).toBe("/a");
+    expect(lockDirOf(undefined, { [LOCK_DIR_ENV]: "/b" })).toBe("/b");
+    expect(lockDirOf("/a", { [LOCK_DIR_ENV]: "/b" })).toBe("/a");
+    expect(lockDirOf(undefined, {})).toBe(machineLockDir());
+    expect(machineLockDir()).toBe(join(process.env.HOME!, ".heavy-run"));
+    expect(LOCK_DIR_ENV).toBe("TMAX_HEAVY_LOCK_DIR");
+  });
+
+  test("the command line: what each verb needs, and what does not stand", () => {
+    /** The reason a command does not stand (undefined when it does). */
+    const why = (args: string[]): string | undefined => {
+      const read = readCommand(args);
+      return "reason" in read ? read.reason : undefined;
+    };
+    /** The command read (the row fails when it does not stand). */
+    const ok = (args: string[]): Exclude<ReturnType<typeof readCommand>, { reason: string }> => {
+      const read = readCommand(args);
+      if ("reason" in read) throw new Error(read.reason);
+      return read;
+    };
+    expect(readCommand(["take", "--", "bun", "test", "--parallel", "x"])).toEqual({ verb: "take", command: ["bun", "test", "--parallel", "x"] });
+    expect(readCommand(["take", "--label", "a b", "--timeout", "40m", "--worktree", "/w", "--lock-dir", "/l", "--", "true"])).toEqual({
+      verb: "take",
+      label: "a b",
+      timeoutMs: 2_400_000,
+      worktree: "/w",
+      lockDir: "/l",
+      command: ["true"],
+    });
+    expect(readCommand(["status"])).toEqual({ verb: "status", command: [] });
+    expect(readCommand(["acquire", "--as", "42"])).toEqual({ verb: "acquire", as: 42, command: [] });
+    expect(readCommand(["release", "--as", "42"])).toEqual({ verb: "release", as: 42, command: [] });
+    expect(why([]) ?? "").toContain("none was given");
+    expect(why(["grab"])).toBe("the first word says what to do: take, status, release or acquire (the options come after it), not grab");
+    expect(why(["--lock-dir", "/l", "status"])).toContain("not --lock-dir");
+    expect(why(["take"])).toBe("take needs a command after --");
+    expect(why(["status", "--", "true"])).toBe("status takes no command");
+    expect(ok(["take", "--", "--lock-dir", "/l"]).command).toEqual(["--lock-dir", "/l"]);
+    expect(why(["take", "--timeout", "soon", "--", "true"])).toBe("--timeout is a duration (30s, 40m, 6h), not soon");
+    expect(why(["take", "--timeout", "0", "--", "true"])).toBe("--timeout is a duration (30s, 40m, 6h), not 0");
+    expect(why(["status", "--as", "5"])).toBe("--as is for acquire and release");
+    expect(why(["take", "--as", "5", "--", "true"])).toBe("--as is for acquire and release");
+    expect(why(["release", "--as", "0"])).toBe("--as gives the pid of a process");
+    expect(why(["acquire"])).toBe("acquire names the process the lock is for: --as <pid>");
+    expect(ok(["acquire", "--as", "5", "--timeout", "6h"]).timeoutMs).toBe(DEFAULT_HOLD_MS);
+    expect(why(["status", "--timeout", "6h"])).toBe("--timeout is for take and acquire");
+    expect(why(["take", "--unknown", "--", "true"])).toBe("not an option of heavy-run: --unknown (the command of take goes after --)");
+  });
+
+  test("what a folder holds: nothing, a folder being written (its age), or a record; a start time is read trimmed", () => {
+    const dir = join(DIR, "record");
+    expect(readRecord(dir)).toEqual({ kind: "none" });
+    mkdirSync(dir);
+    const written = readRecord(dir);
+    expect(written.kind).toBe("written");
+    expect((written as { ageMs: number }).ageMs).toBeLessThan(WRITTEN_GRACE_MS);
+    writeFileSync(join(dir, "pid"), "77\n");
+    writeFileSync(join(dir, "started"), "Thu Jan  1 00:00:00 1970 \n");
+    writeFileSync(join(dir, "label"), "a label");
+    expect(readRecord(dir)).toEqual({ kind: "read", record: { pid: 77, started: "Thu Jan  1 00:00:00 1970", label: "a label", worktree: "", since: "" } });
+    writeFileSync(join(dir, "pid"), "not a number");
+    expect(readRecord(dir).kind).toBe("written");
+  });
+
+  test("gone: nothing, a writer that never wrote (after the grace), or a dead process; alive is not gone, and unknown is not gone", () => {
+    expect(isGone({ kind: "none" })).toBe(true);
+    expect(isGone({ kind: "written", ageMs: WRITTEN_GRACE_MS - 1 })).toBe(false);
+    expect(isGone({ kind: "written", ageMs: WRITTEN_GRACE_MS + 1 })).toBe(true);
+    expect(isGone({ kind: "read", record: { pid: 999999, started: "x", label: "", worktree: "", since: "" } })).toBe(true);
+    expect(isGone({ kind: "read", record: { pid: process.pid, started: startTimeOf(process.pid)!, label: "", worktree: "", since: "" } })).toBe(false);
+    expect(isGone({ kind: "read", record: { pid: process.pid, started: "another start", label: "", worktree: "", since: "" } })).toBe(true);
+  });
+
+  test("live, dead, unknown: this process with its start time; the same pid with another start time; a pid that is gone", () => {
+    const me = { pid: process.pid, started: startTimeOf(process.pid)!, label: "", worktree: "", since: "" };
+    expect(livenessOf(me)).toBe("live");
+    expect(livenessOf({ ...me, started: "Fri Dec 18 00:00:00 1900" })).toBe("dead");
+    expect(livenessOf({ ...me, pid: 999999 })).toBe("dead");
+  });
+
+  test("the holder of a lock that was never taken is none; a holder without a limit says 6h; the queue of no waiter is empty", () => {
+    const fresh = join(DIR, "never-used");
+    expect(readHolder(fresh)).toEqual({ kind: "none" });
+    expect(readQueue(fresh)).toEqual([]);
+    writeHolder(process.pid, startTimeOf(process.pid)!, "no limit");
+    const holder = readHolder(LOCK);
+    expect(holder.kind).toBe("read");
+    expect(holder.kind === "read" && holder.record.limitMs).toBe(DEFAULT_HOLD_MS);
+    removeRecordDir(join(LOCK, "holder"));
+  });
+
+  test("a folder of a record is removed by the names of its files; a file that is not one of them keeps it, and that is said", () => {
+    const dir = join(DIR, "to-remove");
+    mkdirSync(dir);
+    for (const name of ["pid", "started", "label", "worktree", "since", "limitMs"]) writeFileSync(join(dir, name), "x");
+    expect(removeRecordDir(dir)).toBe(true);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "pid"), "1");
+    writeFileSync(join(dir, "stranger.txt"), "not ours");
+    expect(removeRecordDir(dir)).toBe(false);
+    expect(readFileSync(join(dir, "stranger.txt"), "utf8")).toBe("not ours");
+  });
+
+  test("status: the folder, the holder with its label, pid, limit and worktree, and the queue in order", () => {
+    const lock = join(DIR, "status-lock");
+    mkdirSync(lock, { recursive: true });
+    const since = new Date(1_800_000_000_000).toISOString();
+    mkdirSync(join(lock, "holder"));
+    for (const [name, text] of [["pid", "111"], ["started", "Thu Jan  1 00:00:00 1970"], ["label", "the suite"], ["worktree", "/w/a"], ["since", since], ["limitMs", "240000"]] as const)
+      writeFileSync(join(lock, "holder", name), text);
+    for (const [n, pid, label] of [["00000002", "222", "second"], ["00000001", "333", "first"]] as const) {
+      mkdirSync(join(lock, "queue", `${n}-${pid}`), { recursive: true });
+      for (const [name, text] of [["pid", pid], ["started", "Thu Jan  1 00:00:00 1970"], ["label", label], ["worktree", "/w/b"], ["since", since]] as const)
+        writeFileSync(join(lock, "queue", `${n}-${pid}`, name), text);
+    }
+    const lines = statusLines(lock, 1_800_000_000_000 + 90_000);
+    expect(lines[0]).toBe(`heavy-run: lock: ${lock}`);
+    expect(lines[1]).toBe('heavy-run: holder: "the suite" — pid 111, taken 08:00:00 (1m30s ago), limit 4m — worktree /w/a — DEAD');
+    expect(lines[2]).toBe("heavy-run: queue: 2 waiting");
+    expect(lines[3]).toBe('heavy-run:   1. "first" — pid 333, waiting since 08:00:00 (1m30s ago) — worktree /w/b — DEAD');
+    expect(lines[4]).toBe('heavy-run:   2. "second" — pid 222, waiting since 08:00:00 (1m30s ago) — worktree /w/b — DEAD');
+  });
+
+  test("the worktree of a working folder: what git says inside a repository, the folder itself outside", () => {
+    expect(worktreeOf(REPO)).toBe(realpathSync(REPO));
+    expect(worktreeOf(DIR)).toBe(DIR);
+  });
+
+  test("a test never takes the lock of the machine: the script is started in ONE door, and the door gives the private folder twice", () => {
+    // What is searched is the file BEFORE this row: a row that searches its own lines counts itself.
+    const all = readFileSync(import.meta.path, "utf8").split("\n");
+    const lines = all.slice(0, all.findIndex((l) => l.includes("the script is started in ONE door")));
+    const code = (i: number): boolean => !/^\s*(\/\/|\*|\/\*)/.test(lines[i]!);
+    // The path of the script is built once…
+    const named = lines.filter((l) => l.includes('"heavy-run.ts"'));
+    expect(named.length).toBe(1);
+    expect(named[0]!).toContain("const SCRIPT = join(");
+    // …and used to start it in one line only: the door. (The lines that SAY so are not uses.)
+    // The word is built here, so that this line does not hold it.
+    const word = new RegExp(String.raw`\b${["SCR", "IPT"].join("")}\b`);
+    const uses = (l: string): boolean => word.test(l) && !l.includes("const SCRIPT") && !l.includes("expect(");
+    const starts = lines.map((l, i) => ({ l, i })).filter(({ l, i }) => uses(l) && code(i));
+    expect(starts.length).toBe(1);
+    expect(starts[0]!.l).toContain('Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK]');
+    // The door sets the environment name too.
+    const door = lines.slice(starts[0]!.i, starts[0]!.i + 8).join("\n");
+    expect(door).toContain("[LOCK_DIR_ENV]: LOCK");
+    // No other way to START it: a path of the script in a string that is not the import of its functions, or a shell.
+    const paths = lines.filter((l, i) => /scripts\/heavy-run|"heavy-run"|bun scripts\/heavy/.test(l) && !l.includes('from "') && code(i));
+    expect(paths).toEqual([]);
+    expect(lines.filter((l) => l.includes('from "../../scripts/heavy-run.ts"')).length).toBe(1);
+  });
+});
+
+afterAll(() => {
+  sweep();
+  rmSync(DIR, { recursive: true, force: true });
+});
