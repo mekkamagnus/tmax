@@ -21,6 +21,9 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 | F-7 | 2 | C-3, C-2 | MEDIUM | `Ng$` with the wrap on, over a line whose tabs add cells, goes one screen row too far: the T-Lisp walk asks `string-display-width`, where a tab was 0 cells. The two readers of the tables of markdown measure a cell with the same builtin. | fixed after round 2 |
 | F-8 | 2 | C-2, C-3 | LOW | Three members of a class that no row reads: the follow by the tab's last cell at the right edge; the edge marks on a scrolled row with a tab; the cursor past the end of a line with tabs (and, by the coach: `g0`, `g^`, `gM`, `g$` on a tab cut by an edge). The row of `g$` found a defect. | fixed after round 2 |
 | F-9 | 2 | C-8 | LOW | The title of S-3 of `command-docstrings-429.test.ts` names the two names of the piece among the commands; they are callables only. | fixed after round 2 |
+| F-10 | 3 | C-3 | LOW | Under the wrap, the screen row of the cursor is found from the FIRST cell of a tab where the view draws the cursor on its LAST: `g0`, `gm` and `g$` take the row above the one the cursor is drawn on when a tab is cut by the edge of a row (`motions.tlisp`). | fixed after round 3, not graded |
+| F-11 | 3 | C-3 | LOW | A cell aligned on the right or in the centre pads on the left without looking at the cells its tab covers there: the padded cell ends before the last cell of its column, and the pipes of its row do not stand under the others (`markdown/tables.tlisp`). | fixed after round 3, not graded |
+| F-12 | 3 | C-4 | LOW | The ghost text with the cursor on a tab is spliced at the last cell of the tab, inside its blanks, where the rule of the function puts it after the whole unit (`buffer-lines.ts`, `renderWithGhost`). | fixed after round 3, not graded |
 
 ## Measured before round 1
 
@@ -379,6 +382,69 @@ about 13:08 — the six decisions in the spec — and the lead said: round 1 beg
   the T-Lisp of the tables ("let binding must have exactly 2 elements"), put right before anything else ran.
   (d) The builtin was first built with the second argument the coach proposed and taken back when the guard of
   the reference refused it.
+
+## Round 3 — 2026-12-17
+
+- **Head:** `d39dc5f1`, "fix(tab-stops-503): two docstrings of the tables of markdown no longer name the issue".
+  **Grader:** glm-5.4[1m]. 20:56:57 to 21:18:49.
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 DEFERRED; C-10
+  DEFERRED. `GRADE: 9/10` — three LOW findings (F-10, F-11, F-12), no HIGH, no MEDIUM. The findings of rounds 1
+  and 2 are not named again: CLOSED. **The bar is 9: the loop stops here, at its first 9.** No coach ran after
+  this grade (the order names the coach for a round below the bar); the tab read the three findings against the
+  code and fixed them by class.
+- **Read against the code by the tab after the grade:** each finding holds.
+  - F-10: `hscroll-screen-line-start` and `hscroll-screen-rows-down` took `(nth 0 (cursor-display-columns))`,
+    the first cell of a tab; the block is drawn on its last. The class is every reader of the screen row of the
+    cursor: the two helpers. Change: `hscroll-cursor-cell`, the cell where the view draws the cursor (the last
+    cell of a tab, the first cell of any other character); the two helpers read it.
+  - F-11: `md-table-pad-cell` padded a right- or centre-aligned cell on the left by its whole fill, measured at
+    the cell where the CELL begins; the text then begins `fill` cells later, where its tab covers other cells.
+    The class is the two branches that pad on the left. Change: `md-table-left-pad` (the largest pad not over
+    the wanted one behind which the text fits in the column), a right remainder measured behind that pad, and
+    `md-table-widths-of` widens a column aligned on the right to `md-table-right-width` (the least width at
+    which every cell of the column can end at its last cell). A row of the file of the piece reads it: `x<TAB>y`
+    in a column with `abcdefghij`, aligned on the right; the column takes 11 cells, the first cell a pad of 8,
+    the second a pad of 1.
+  - F-12: `renderWithGhost` spliced the ghost at the cell of the block. On a tab the block is its last cell.
+    Change: with the cursor on a tab (`afterUnit`) the ghost goes after the tab, as after a whole wide
+    character; the escapes of the cursor, its unit and the reset stay at the head of the row, and the SGR codes
+    in force before the cursor are put back behind the ghost (`activeSgrOf`). A row reads it: `col1<TAB>col2`
+    with the cursor on the tab and the ghost `ZZZ` gives `col1    ZZZcol2`, the block on the cell 7.
+- **N16, `g0`, `gm` and `g$` with the wrap on, the cursor on a tab cut by the edge of a row (the oracle, for
+  F-10).** `GRADE/503/gen-table-503-r3b.out`: `aaaaaaaa<TAB>bbbbbbbbbbbb`, 12 columns, 'wrap', the cursor on the
+  tab (the character 8; it covers the cells 8 to 15). Neovim answers `g0`: the character 8, the column 4; `gm`:
+  the character 11, the column 7; `g$`: the character 16, the column 12, the first column 0. Three rows:
+  `tab-wrap-g0`, `tab-wrap-gm`, `tab-wrap-after-g$` (the wrap comes on by its key, `SPC v`, then `g$`; a mode
+  comes on by a KEY through the real client, as the rounds of #497 taught). The table has 163 rows.
+- **Fix:** `8cd40a8c` "fix(tab-stops-503): after the grade of round 3 — three LOW findings fixed, not graded".
+- **Seen red first:** the three fixes were built before their rows were run whole, so no run shows the rows red
+  on `d39dc5f1`. Each is proved by a mutation that undoes its fix (M28, M29, M30, below): all three red.
+- **The walk of the mutations on `8cd40a8c`** (`GRADE/503/mutations-end.log`, 21:54 to 21:58; M28 alone in
+  `mutations-end-m28.log`, 21:58 to 21:59): 30 mutations, 29 killed, 0 survived, 1 equivalent (M22, by
+  construction). M28 was REFUSED in the walk: its text, `(nth 1 cells)`, is in the file twice (the same words
+  serve `vim-g-dollar`, line 331), and the walk refuses a text that is not found once. Its text was made
+  longer and the mutation was run alone: killed by the editor of #497 (168 pass, 3 fail). M29 (the ghost inside
+  the tab again) is killed by the file of the piece (37 pass, 1 fail); M30 (a pad on the left that looks at
+  nothing) by the file of the piece.
+- **Green after the fix** (`GRADE/503/r3fix3-launcher.out`, 21:48 to 21:50): the file of the piece 38 pass; the
+  renderer of #497 186 pass, 10 skip; the editor 171; the ghost and the block 83; the tables and the rules of
+  the descriptions 32; the real client 24; `typecheck:src` and `typecheck:test` exit 0.
+- **Tokens (bytes / 4):** prompt 2767, verdict 983.
+- **The list of the 158 files on `241504b8`** (`GRADE/503/files-r3.log`, 19:43:45 to 20:26:22): 156 pass, 2
+  fail — `description-rules-447.test.ts` (two docstrings of the tables of markdown named the issue: a defect of
+  the piece, fixed in `d39dc5f1`) and `languages.test.ts` (a row of the real client past its 5000 ms: `timed out`; the file passes in the list
+  of `d39dc5f1`).
+  **On `d39dc5f1`** (`GRADE/503/files-r3b.log`, 20:34:37 to 20:55:11): 158 pass, 0 fail, 0 not run. The three
+  files that run apart (`apart-r3b.md`) pass.
+- **What was wrong on the way, told.** (a) The row of the table of markdown expected `| a |        x\ty |` on
+  its first writing: a pad of 8 written after `| a |` and not after the blank that opens every cell; the editor
+  gave `| a |         x\ty |`, which is the same pad behind that blank. The tab took the answer for a defect of
+  the fix and looked for it in the widths of the columns before it counted the cells of the expected text against
+  the rule (`| a | `, six cells; the text at the cell 14). Lesson 5 a third time. (b) M28 refused by the walk,
+  its text not unique (above). (c) The row of `g$` was first `tab-wrap-g$`, with the wrap on by a command; it was
+  renamed `tab-wrap-after-g$` and gives Neovim and the editor the wrap by the key. (d) A debug row written in the
+  file of the piece to call the functions of the module by other names, then removed; the functions answered the
+  expected values (11, 8, `"        x\ty"`), which is what sent the tab back to its own expectation.
 
 ## Evidence (written once, at the end)
 

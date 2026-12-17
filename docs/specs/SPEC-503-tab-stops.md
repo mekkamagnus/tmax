@@ -1,6 +1,7 @@
 # SPEC-503 — A tab counts to the next tab stop in the width of a row (#503)
 
-Status: in grading, branch `issue-503` (round 1 begun 2026-12-17 at about 13:20)
+Status: graded 9 of 10 in round 3 (2026-12-17, 21:18, on `d39dc5f1`; the loop stopped at its first 9), branch
+`issue-503`; the three LOW findings of that round are fixed after the grade and not graded (`8cd40a8c`)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-503-tab-stops.md` beside this file. This file changes only when the goal, a criterion, a decision, the
