@@ -1,8 +1,10 @@
 import { describe, expect, test, beforeEach, afterAll } from "bun:test";
 import { createServer, type Socket } from "net";
-import { mkdtempSync, rmSync } from "fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { NOT_PRIVATE_FLAG, PRIVATE_WAY } from "../../src/cli/daemon-call-guard.ts";
+import { DefaultSocketStandIn } from "../helpers/default-socket-standin.ts";
 
 // #220 (RFC-027 §D5 L2) — the GENERIC MCP-stdio→daemon confirmation bridge.
 // Hermetic: a fake daemon Unix socket plays the daemon's side of
@@ -92,11 +94,19 @@ interface ShimProc {
   kill: () => void;
 }
 
-function spawnShim(source: string, token: string, socketPath: string): ShimProc {
-  const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", source, token, socketPath], {
+/** How a row starts the bridge: with the flag unless it says not to (the daemon writes `--not-private` in the config it gives its CLI: #505), and with the environment of this process unless the row gives one. */
+interface ShimOptions {
+  readonly flag?: boolean;
+  readonly env?: Record<string, string>;
+}
+
+function spawnShim(source: string, token: string, socketPath: string | undefined, options: ShimOptions = {}): ShimProc {
+  const args = ["bin/tmax-mcp-confirmation.ts", ...(options.flag === false ? [] : [NOT_PRIVATE_FLAG]), source, token, ...(socketPath === undefined ? [] : [socketPath])];
+  const proc = Bun.spawn(["bun", ...args], {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "ignore",
+    ...(options.env === undefined ? {} : { env: options.env }),
   });
   procs.push({ kill: () => proc.kill(), stdin: proc.stdin as unknown as ProcHandle["stdin"] });
   let outBuffer = "";
@@ -214,4 +224,98 @@ describe("#220 MCP bridge — the deferred mediate round trip", () => {
     expect((result.result as { content?: Array<{ text: string }> }).content![0]!.text).toContain("bridge error");
     shim.kill();
   });
+});
+
+// #505 — the bridge is one of the four commands that come under the guard of the daemon calls
+// (#502): refused without the three private settings, admitted by them or by `--not-private`.
+// And it dials THE DAEMON'S SOCKET (the user, 2026-12-17: "The daemon's socket"): the third
+// argument of its command line, else the `TMAX_SOCKET` the daemon hands its children, else the
+// default socket. Nothing real is used: the default socket is the stand-in of a uid that has no
+// account, and every child gets a private HOME and TMPDIR built here.
+describe("#505: the confirmation bridge under the guard", () => {
+  /** A private HOME and TMPDIR for a bridge of this row (so that nothing reads a startup file of the account). */
+  const privateFolders = (): { home: string; tmp: string } => {
+    const home = join(dir, "bridge-home");
+    mkdirSync(home, { recursive: true });
+    return { home, tmp: dir };
+  };
+  /** Asks the bridge for a permission and returns the promise of the tool result. The waiter of
+   *  the result is registered BEFORE the question is sent: the fake daemon answers at once, and
+   *  the helper gives a message to the waiter that is there when it arrives. */
+  const askPermission = (shim: ShimProc): Promise<{ id: number | string; result?: Record<string, unknown>; error?: { message: string } }> => {
+    shim.send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    void shim.next();
+    const answer = shim.next();
+    shim.send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "permission", arguments: { tool_name: "write-file", input: { path: "src/x.ts" } } } });
+    return answer;
+  };
+
+  test("C-4: a bridge with no flag and no private setting is refused before it dials anything: exit 1, the settings named, the private way and the flag", async () => {
+    const standIn = DefaultSocketStandIn.reserve();
+    const folders = privateFolders();
+    try {
+      const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", "fikra", "a-token"], {
+        stdin: "ignore", stdout: "pipe", stderr: "pipe",
+        env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() },
+      });
+      procs.push({ kill: () => proc.kill(), stdin: { write: () => undefined, end: () => undefined } });
+      const stderr = new Response(proc.stderr).text();
+      const code = await proc.exited;
+      expect(code).toBe(1);
+      expect(await stderr).toContain("tmax: refused");
+      expect(await stderr).toContain(PRIVATE_WAY);
+      expect(await stderr).toContain(NOT_PRIVATE_FLAG);
+      // The reserved folder of the stand-in was touched by nothing.
+      expect(readdirSync(standIn.dir)).toEqual([]);
+    } finally {
+      standIn.release();
+    }
+  }, 30_000);
+
+  test("C-4: with the three private settings and no third argument, the bridge dials the TMAX_SOCKET of the daemon that wrote its config", async () => {
+    const daemon = await fakeDaemon((d, req) => {
+      if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+    });
+    const folders = privateFolders();
+    // The stand-in of the default socket is in the environment: on a tree where the bridge
+    // dials the default socket, it must never be the socket of the user.
+    const standIn = DefaultSocketStandIn.reserve();
+    let shim: ShimProc | undefined;
+    try {
+      // No flag: the call is admitted by its settings alone, and names its daemon by TMAX_SOCKET only.
+      shim = spawnShim("fikra", "tok-505", undefined, { flag: false, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: daemon.socketPath, ...standIn.env() } });
+      const answer = askPermission(shim);
+      const mediate = await waitFor(() => daemon.requests.find((req) => req.method === "confirmation/mediate"), 8000);
+      expect(mediate).toBeTruthy();
+      expect(mediate!.params.token).toBe("tok-505");
+      const result = await answer;
+      expect(JSON.parse((result.result as { content: Array<{ text: string }> }).content[0]!.text)).toEqual(expect.objectContaining({ behavior: "allow" }));
+    } finally {
+      shim?.kill();
+      standIn.release();
+    }
+  }, 30_000);
+
+  test("C-4: a third argument names the daemon and wins over TMAX_SOCKET", async () => {
+    const named = await fakeDaemon((d, req) => {
+      if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+    });
+    const other = await fakeDaemon(() => { /* must not be reached */ });
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    let shim: ShimProc | undefined;
+    try {
+      shim = spawnShim("fikra", "tok-505", named.socketPath, { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: other.socketPath, ...standIn.env() } });
+      const answer = askPermission(shim);
+      const mediate = await waitFor(() => named.requests.find((req) => req.method === "confirmation/mediate"), 8000);
+      expect(mediate).toBeTruthy();
+      expect(mediate!.params.token).toBe("tok-505");
+      expect(other.requests).toEqual([]);
+      const result = await answer;
+      expect(result.error).toBeUndefined();
+    } finally {
+      shim?.kill();
+      standIn.release();
+    }
+  }, 30_000);
 });

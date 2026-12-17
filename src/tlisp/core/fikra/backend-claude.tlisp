@@ -195,7 +195,11 @@ config is written per turn by fikra-claude-write-mcp-config)."
 ;; The adapter mints the one-time token itself and writes the config
 ;; pointing claude at the bridge (source+token in argv — the token never
 ;; transits model-controlled space). Socket: the bridge resolves the
-;; default daemon socket itself.
+;; default daemon socket itself. The first
+;; argument is --not-private (#505): the bridge is a call through a daemon
+;; and the guard of #502 refuses it without the flag when the settings of
+;; this daemon are not private — the editor of a person. A daemon with
+;; private settings would be admitted by them; the flag is written always.
 (defun fikra-claude-mcp-config-path ()
   ;; #298: the thread's PERSISTED root (the legacy daemon-cwd resolver
   ;; would split the config path from the mkdir below once client
@@ -245,7 +249,7 @@ Returns the token (nil when the capability probe failed — L2 stays off)."
       (write-file-content path
         (concat "{\"mcpServers\":{\"tmax-confirmation\":{"
                 "\"command\":\"bun\","
-                "\"args\":[\"" (fikra-claude-mcp-bridge-path) "\",\"fikra\",\""
+                "\"args\":[\"" (fikra-claude-mcp-bridge-path) "\",\"--not-private\",\"fikra\",\""
                 token "\"]}}}"))
       (editor/keymaps/keymap-mutable-set! fikra-claude-tokens
         (fikra/thread/fikra-thread-current) token)

@@ -13,6 +13,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { launcherGuardedVerbs } from "../helpers/daemon-guard-census.ts";
 import {
+  FLAG_ONLY_FLAGS,
   FREE_FLAGS,
   GUARDED_FLAGS,
   LAUNCHER_GUARDED_FLAGS,
@@ -190,7 +191,7 @@ describe("#502: what a command line is", () => {
       expect(isGuardedCall([flag, "x"], "client")).toBe(true);
       expect(isGuardedCall([flag, "x"], "launcher")).toBe(true);
     }
-    expect(GUARDED_FLAGS.size).toBe(17);
+    expect(GUARDED_FLAGS.size).toBe(18);
   });
 
   test("C-11, C-18: what the launcher adds is guarded on the launcher's door only — `-w` with it: it starts a daemon", () => {
@@ -222,8 +223,10 @@ describe("#502: what a command line is", () => {
     for (const flag of MODIFIER_FLAGS) {
       expect(isGuardedCall([flag, "value"], "client")).toBe(false);
     }
-    expect(FREE_FLAGS.size).toBe(15);
-    expect(MODIFIER_FLAGS.size).toBe(17);
+    // #505: --stop left the free flags for the guarded verbs; --apply left the modifiers (it is the verb only the flag admits).
+    expect(FREE_FLAGS.size).toBe(14);
+    expect(MODIFIER_FLAGS.size).toBe(16);
+    expect(FLAG_ONLY_FLAGS.size).toBe(1);
   });
 
   test("C-11: a long flag that neither list names is guarded (the call fails closed), a short one is left to the parser", () => {
@@ -248,7 +251,7 @@ describe("#502: what a command line is", () => {
     const LONG_FLAG = /['"](--[a-z-]+)['"]/g;
     const handled = (source: string): Set<string> => new Set([...source.matchAll(LONG_FLAG)].map((match) => match[1] ?? ""));
     // The help of the client names a flag the parser does not read alone (`--size=…`): the prefix is a modifier.
-    const known = (flag: string): boolean => GUARDED_FLAGS.has(flag) || FREE_FLAGS.has(flag) || MODIFIER_FLAGS.has(flag);
+    const known = (flag: string): boolean => GUARDED_FLAGS.has(flag) || FREE_FLAGS.has(flag) || MODIFIER_FLAGS.has(flag) || FLAG_ONLY_FLAGS.has(flag);
     for (const flag of handled(client)) {
       if (flag === "--size=" || flag === "--tui-client") continue;
       expect(known(flag)).toBe(true);
@@ -268,7 +271,8 @@ describe("#502: what a command line is", () => {
     };
     // What the launcher's own source handles among the guarded verbs (its pass-through and its `--workspace-kill`), and what it adds.
     const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
-    expect(launcherVerbs).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--test", "--workspace", "--workspace-kill", "--workspaces", "-e", "-w"]);
+    // #505: --stop is a guarded verb of both doors now.
+    expect(launcherVerbs).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--stop", "--test", "--workspace", "--workspace-kill", "--workspaces", "-e", "-w"]);
     expect(countOf("Guarded verbs of the launcher")).toBe(launcherVerbs.length);
     expect(countOf("Guarded verbs of the client")).toBe(GUARDED_FLAGS.size);
     const free = countOf("Calls that start nothing or open the editor \\(free\\)");

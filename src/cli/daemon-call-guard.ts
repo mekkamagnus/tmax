@@ -33,11 +33,12 @@ export const NOT_PRIVATE_FLAG = '--not-private';
 /** The private way, named by every refusal. */
 export const PRIVATE_WAY = 'scripts/run-tmax-private.ts';
 
-/** The verbs of the client that evaluate, type into, capture or change an editor through a daemon. */
+/** The verbs of the client that evaluate, type into, capture or change an editor through a daemon.
+ *  `--stop` changes one: it ends the editor of the socket (#505). */
 export const GUARDED_FLAGS: ReadonlySet<string> = new Set([
   '--eval', '--script', '--key', '--keys', '--command', '--insert', '--insert-stdin',
   '--capture', '--capture-html', '--list-buffers', '--kill-buffer', '--save', '--save-as',
-  '--last-error', '--backtrace', '--workspace-new', '--workspace-kill',
+  '--last-error', '--backtrace', '--workspace-new', '--workspace-kill', '--stop',
 ]);
 
 /**
@@ -50,20 +51,36 @@ export const LAUNCHER_GUARDED_FLAGS: ReadonlySet<string> = new Set(['-e', '--tes
 /** The calls that start nothing and open no editor. */
 export const FREE_FLAGS: ReadonlySet<string> = new Set([
   '--help', '--version', '--ping', '--status', '--server-info', '--frames', '--clients',
-  '--diagnostics', '--since-request', '--messages', '--workspaces', '--stop', '--sweep',
+  '--diagnostics', '--since-request', '--messages', '--workspaces', '--sweep',
   '-t', '--tui',
 ]);
 
 /** The options that only modify another verb. */
 export const MODIFIER_FLAGS: ReadonlySet<string> = new Set([
-  '-s', '--socket', '--frame', '--workspace', '--json', '-n', '-c', '-nw', '--apply', '--force',
+  '-s', '--socket', '--frame', '--workspace', '--json', '-n', '-c', '-nw', '--force',
   '--init-file', '--clean', '--tab-bar', '--dev', '--no-tty', '--size', '--no-wait',
 ]);
+
+/**
+ * The verbs the three private settings do not make private: only `--not-private` admits
+ * them (#505). `--apply` makes the sweep act, and a sweep acts on every daemon of the
+ * account whatever socket the call names: it signals each daemon whose parent is gone and
+ * removes each stale lock it finds, and with `--force` it stops the daemon of the default
+ * socket too. The user, 2026-12-17: "Only --not-private". The dry run (`--sweep` alone)
+ * is free: it reads and changes nothing.
+ */
+export const FLAG_ONLY_FLAGS: ReadonlySet<string> = new Set(['--apply']);
 
 /** A value that carries another setting: what a shell variable that was not split leaves. */
 const ANOTHER_SETTING = /\s[A-Za-z_][A-Za-z0-9_]*=/;
 
 export type Door = 'launcher' | 'client';
+
+/** Does the command line carry a verb that only the flag admits? Read wherever it stands before `--`. */
+export const isFlagOnlyCall = (argv: readonly string[]): boolean => {
+  const end = argv.indexOf('--');
+  return (end === -1 ? argv : argv.slice(0, end)).some((arg) => FLAG_ONLY_FLAGS.has(arg));
+};
 
 /** A command line with the flag taken out. */
 export interface Split {
@@ -92,6 +109,7 @@ export const isGuardedCall = (argv: readonly string[], door: Door): boolean => {
   for (const arg of argv) {
     if (arg === '--') continue;
     if (GUARDED_FLAGS.has(arg)) return true;
+    if (FLAG_ONLY_FLAGS.has(arg)) return true;
     if (door === 'launcher' && LAUNCHER_GUARDED_FLAGS.has(arg)) return true;
     if (!arg.startsWith('--') || arg.startsWith('--size=')) continue;
     if (!FREE_FLAGS.has(arg) && !MODIFIER_FLAGS.has(arg)) return true;
@@ -272,14 +290,38 @@ export const refusalText = (problems: readonly Problem[]): string => {
   ].join('\n');
 };
 
+/** The refusal of a verb that only the flag admits: the three private settings are not the way to it. */
+export const flagOnlyRefusalText = (): string => [
+  'tmax: refused. This command is admitted by --not-private alone: a sweep acts on every daemon',
+  'of this account, whatever socket the call names (with --force, on the daemon of the default',
+  'socket too). The three private settings do not make it private.',
+  'You are a person and mean to sweep your own daemons: tmax --not-private --sweep --apply',
+].join('\n');
+
 /**
  * The gate a door calls first. The flag admits the call. A call that is not
- * guarded is not judged. Otherwise the settings are judged, and `refusal`
- * holds the text of the refusal (`null` when the call is admitted).
+ * guarded is not judged. A call that carries a verb only the flag admits is
+ * refused, whatever its settings. Otherwise the settings are judged, and
+ * `refusal` holds the text of the refusal (`null` when the call is admitted).
  */
 export const gateDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
   const split = takeNotPrivateFlag(argv);
   if (split.notPrivate || !isGuardedCall(split.rest, door)) return { ...split, refusal: null };
+  if (isFlagOnlyCall(split.rest)) return { ...split, refusal: flagOnlyRefusalText() };
+  return judgeDaemonCall(split.rest, door, env, deps);
+};
+
+/**
+ * The gate of a call that is guarded by WHAT IT DOES and carries no verb of
+ * the lists (#505: the confirmation bridge, whose command line is a source,
+ * a token and, maybe, a socket). The flag admits it; otherwise its settings
+ * are judged like those of every guarded call. A verb only the flag admits
+ * is refused like the others.
+ */
+export const judgeDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
+  const split = takeNotPrivateFlag(argv);
+  if (split.notPrivate) return { ...split, refusal: null };
+  if (isFlagOnlyCall(split.rest)) return { ...split, refusal: flagOnlyRefusalText() };
   const judged = judgeSettings(readSettings(split.rest, env, door), deps.facts());
   return Either.isLeft(judged) ? { ...split, refusal: refusalText(judged.left) } : { ...split, refusal: null };
 };

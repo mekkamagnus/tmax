@@ -19,6 +19,8 @@ import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from 'fs';
 import { resolveUid } from '../core/socket-path.ts';
 import { readLockRaw } from './lock-file.ts';
+import { gateDaemonCall, type Gate, type GuardDeps } from '../cli/daemon-call-guard.ts';
+import { realGuardDeps } from '../cli/daemon-call-guard-deps.ts';
 import path from 'path';
 
 // ---------------------------------------------------------------------------
@@ -448,11 +450,23 @@ function printUsage(): void {
   );
 }
 
+/** #505: the gate of the daemon calls for the sweep's own entry (`bun src/server/sweep.ts --apply`).
+ *  The launcher judges a sweep on its door first and hands the flag on; this gate stands for the
+ *  entry that takes no door. `deps`: the facts of the system (real: `realGuardDeps()`). */
+export const gateOfSweep = (argv: readonly string[], env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate =>
+  gateDaemonCall(argv, 'client', env, deps);
+
 export async function main(argv: string[]): Promise<number> {
+  // #505: a sweep with --apply is admitted by --not-private alone, before anything is swept.
+  const gate = gateOfSweep(argv, process.env, realGuardDeps());
+  if (gate.refusal !== null) {
+    console.error(gate.refusal);
+    return 1;
+  }
   // #380: the same uid rule as every other site (socket-path.ts, BUG-30).
   const uid = Number(resolveUid());
   const opts: SweepOptions = { apply: false, force: false, uid };
-  for (const a of argv) {
+  for (const a of gate.rest) {
     if (a === '--apply') opts.apply = true;
     else if (a === '--force') opts.force = true;
     else if (a === '-h' || a === '--help') {

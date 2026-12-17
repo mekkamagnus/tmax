@@ -70,8 +70,10 @@ describe("#276 e2e — embedded session survives --stop (the original repro)", (
     expect(ident?.result?.mode).toBe("embedded");
     expect(ident?.result?.pid).toBe(child.pid);
 
-    // 3) `tmax --stop` refuses: the embedded row, exit 1.
-    const stop = spawnSync("bun", ["src/main.ts", "--stop"], { cwd: REPO, encoding: "utf8", timeout: 15000 });
+    // 3) `tmax --stop` refuses: the embedded row, exit 1. The call carries --not-private
+    //    (#505): --stop is a guarded call, and this row is the repro of a person on the
+    //    real default socket (its premise, #276).
+    const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], { cwd: REPO, encoding: "utf8", timeout: 15000 });
     expect(stop.stdout ?? "").toContain("embedded tmax session running (not stopped)");
     expect(stop.status).toBe(1);
 

@@ -13,7 +13,20 @@
  * space. The shim listens on nothing — it dials the daemon's existing
  * socket and exits with the turn.
  *
- * Usage: tmax-mcp-confirmation <socket-path> <source> <token>
+ * Usage: tmax-mcp-confirmation [--not-private] <source> <token> [socket-path]
+ *
+ * #505: the bridge is a call through a daemon, and comes under the guard of
+ * the daemon calls (#502, src/cli/daemon-call-guard.ts). Without the three
+ * private settings and without `--not-private` it is refused before it
+ * dials anything. The daemon writes the flag in the --mcp-config it gives
+ * its CLI: with it the bridge is admitted whatever the settings of the
+ * daemon (the editor of a person has none that is private).
+ *
+ * The socket it dials is THE DAEMON'S, and was before this piece: the third
+ * argument, else what `defaultSocketPath()` names — the TMAX_SOCKET the
+ * daemon hands its children, else the canonical socket. The gate judges the
+ * same socket: a third argument, as -s names it; without one, TMAX_SOCKET,
+ * else the default socket.
  */
 
 import { connect, Socket } from 'net';
@@ -22,6 +35,8 @@ import { EOL } from 'os';
 // --mcp-config only needs to plant source+token; an explicit third argv
 // overrides (tests point the shim at a fake daemon).
 import { defaultSocketPath } from '../src/core/socket-path.ts';
+import { judgeDaemonCall, takeNotPrivateFlag } from '../src/cli/daemon-call-guard.ts';
+import { realGuardDeps } from '../src/cli/daemon-call-guard-deps.ts';
 
 interface JSONRPCMessage {
   jsonrpc: '2.0';
@@ -81,10 +96,19 @@ function toolResult(text: string, isError = false): Record<string, unknown> {
 }
 
 async function main(): Promise<void> {
-  const [source, token, socketOverride] = process.argv.slice(2);
+  const [source, token, socketOverride] = takeNotPrivateFlag(process.argv.slice(2)).rest;
   if (!source || !token) {
-    process.stderr.write('usage: tmax-mcp-confirmation <source> <token> [socket-path]\n');
+    process.stderr.write('usage: tmax-mcp-confirmation [--not-private] <source> <token> [socket-path]\n');
     process.exit(2);
+  }
+  // #505: the gate of the daemon calls, before anything is dialed. The command line carries no
+  // verb of the guard: the bridge is guarded by what it does. A third argument names the socket
+  // the way -s names it on a client's command line; without one, the socket the gate judges is
+  // TMAX_SOCKET, else the default socket.
+  const gate = judgeDaemonCall(socketOverride === undefined ? [source, token] : ['-s', socketOverride, source, token], 'client', process.env, realGuardDeps());
+  if (gate.refusal !== null) {
+    process.stderr.write(`${gate.refusal}\n`);
+    process.exit(1);
   }
   const socketPath = socketOverride ?? defaultSocketPath();
 

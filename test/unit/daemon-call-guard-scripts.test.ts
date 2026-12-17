@@ -21,19 +21,21 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { GUARDED_FLAGS, LAUNCHER_GUARDED_FLAGS, NOT_PRIVATE_FLAG } from "../../src/cli/daemon-call-guard.ts";
+import { FLAG_ONLY_FLAGS, GUARDED_FLAGS, LAUNCHER_GUARDED_FLAGS, NOT_PRIVATE_FLAG } from "../../src/cli/daemon-call-guard.ts";
 
-/** The test files outside the piece that name an entry of a door in a string, and their way:
+/** The test files outside the pieces #502 and #505 that name an entry of a door in a string, and their way:
  *  `settings` (they carry a private HOME and TMPDIR themselves), `free` (free calls only),
+ *  `flag` (they work on a socket that must be the real default one, as a person does: #505),
  *  `mention` (a string given to a function; nothing is started). */
-type TestWay = "settings" | "free" | "mention";
+type TestWay = "settings" | "free" | "flag" | "mention";
 const TEST_FILES: Record<string, TestWay> = {
   "test/integration/binary-info-332.test.ts": "settings",
-  "test/integration/stop-embedded.test.ts": "free",
+  "test/integration/stop-embedded.test.ts": "flag",
   "test/integration/teval-error-output.test.ts": "settings",
   "test/unit/capture-meta-411.test.ts": "settings",
   "test/unit/capture-size-411.test.ts": "settings",
   "test/unit/capture-tab-bar-411.test.ts": "settings",
+  "test/unit/daemon-call-guard-505-live.test.ts": "settings",
   "test/unit/daemon-capture-parity.test.ts": "settings",
   "test/unit/legacy-scaffolding-removed.test.ts": "free",
   "test/unit/server-daemon.test.ts": "settings",
@@ -66,8 +68,8 @@ const GUARDED_LINES: Record<string, number> = {
   "scripts/fikra-ghost-ollama-live.sh": 3,
   "scripts/fikra-l2-live-e2e.sh": 2,
   "scripts/fikra-ollama-chat-live.sh": 2,
-  "scripts/verify-socket-lifecycle.sh": 4,
-  "demos/demo-runner.py": 7,
+  "scripts/verify-socket-lifecycle.sh": 9,
+  "demos/demo-runner.py": 8,
 };
 /** For the scripts of the way "name": the lines that make the name (`defined`: how many,
  *  each carries the flag) and what a call line must show (`used`). */
@@ -83,10 +85,10 @@ const ENTRY = /bin\/tmax(?![\w-])|\$TMAX(?![\w])|tmaxclient|\$TMAXCLIENT|\{clien
 /** The entry of the client's door on a line. */
 const CLIENT_ENTRY = /tmaxclient|\$TMAXCLIENT|\{client\}/;
 const escape = (flag: string): string => flag.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
-/** A guarded verb as an argument, not as a word of the script. The lists are the guard's. */
-const CLIENT_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS].map(escape).join("|")})(?![\\w-])`);
+/** A guarded verb as an argument, not as a word of the script. The lists are the guard's (the verb only the flag admits, `--apply`, among them: #505). */
+const CLIENT_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS, ...FLAG_ONLY_FLAGS].map(escape).join("|")})(?![\\w-])`);
 /** What the launcher adds (`-e`, `-w`, `--workspace`, …) guards a call to the launcher only. */
-const LAUNCHER_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS, ...LAUNCHER_GUARDED_FLAGS].map(escape).join("|")})(?![\\w-])`);
+const LAUNCHER_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS, ...LAUNCHER_GUARDED_FLAGS, ...FLAG_ONLY_FLAGS].map(escape).join("|")})(?![\\w-])`);
 
 /** Is `line` a call of a door with a guarded verb? (The line of a comment is not a call: `#`, `//`, or the `*` of a block of documentation.) */
 const isGuardedCallLine = (line: string): boolean =>
@@ -117,11 +119,16 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(isGuardedCallLine(['exec "$PROJECT_DIR/bin/tmax"', '"${FLAG[@]}"', '--test', '"$@"'].join(" "))).toBe(true);
     expect(isGuardedCallLine(`bun src/main.ts --daemon`)).toBe(true);
     expect(isGuardedCallLine(`bun src/main.ts note.txt`)).toBe(false);
-    for (const free of ["--stop", "--ping", "--status", "--help", "--tui", "--frames", "--workspaces"]) {
+    for (const free of ["--ping", "--status", "--help", "--tui", "--frames", "--workspaces", "--sweep"]) {
       expect(isGuardedCallLine(`"$REPO/bin/tmaxclient" ${free}`)).toBe(false);
     }
-    expect(isGuardedCallLine(`"$TMAX" --stop`)).toBe(false);
-    expect(isGuardedCallLine(`"$TMAX" --sweep --apply`)).toBe(false);
+    // On the launcher's door a bare `--sweep` is a dry run (a read); `--workspaces` there starts a daemon.
+    expect(isGuardedCallLine('"$TMAX" --sweep')).toBe(false);
+    // #505: --stop is a guarded verb; --apply with the sweep is the verb only the flag admits.
+    expect(isGuardedCallLine(`"$TMAX" --stop`)).toBe(true);
+    expect(isGuardedCallLine(`"$REPO/bin/tmaxclient" --stop`)).toBe(true);
+    expect(isGuardedCallLine(`"$TMAX" --sweep --apply`)).toBe(true);
+    expect(isGuardedCallLine(`"$REPO/bin/tmaxclient" --apply`)).toBe(true);
     expect(isGuardedCallLine(`# "$REPO/bin/tmaxclient" --eval x`)).toBe(false);
     expect(isGuardedCallLine(`// bun src/main.ts --daemon`)).toBe(false);
     expect(isGuardedCallLine(` * Spawn \`bin/tmaxclient\` with the given args: --eval, --keys…`)).toBe(false);
@@ -157,9 +164,9 @@ describe("#502: the scripts of the repository that call a door", () => {
     const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
     const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
     expect(said).toBeDefined();
-    // Six scripts (WAY_OF), seven tests with the three settings, one spawn in the harness (tmax-use/src/client.ts).
+    // Six scripts (WAY_OF), eight tests with the three settings, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings").length + 1);
-    expect(Number(said)).toBe(14);
+    expect(Number(said)).toBe(15);
     expect(Object.keys(WAY_OF).length).toBe(6);
   });
 
@@ -172,11 +179,21 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files).toEqual(Object.keys(TEST_FILES).sort());
     // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
     const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
-    expect(withSettings.length).toBe(7);
+    expect(withSettings.length).toBe(8);
     for (const [file] of withSettings) {
       const source = readFileSync(join(REPO, file), "utf8");
       expect(source).toMatch(/\bHOME: /);
       expect(source).toMatch(/\bTMPDIR: /);
+    }
+    // #505: a test of the way "flag" names the real default socket (its premise is that socket): its call of --stop carries the flag.
+    const withFlag = Object.entries(TEST_FILES).filter(([, way]) => way === "flag");
+    expect(withFlag.map(([file]) => file)).toEqual(["test/integration/stop-embedded.test.ts"]);
+    for (const [file] of withFlag) {
+      const source = readFileSync(join(REPO, file), "utf8");
+      expect(source).toMatch(/\/tmax-\$\{userInfo\(\)\.uid\}\/server/);
+      const calls = source.split("\n").filter((line) => line.includes('"--stop"'));
+      expect(calls.length).toBe(1);
+      for (const line of calls) expect(line.indexOf(NOT_PRIVATE_FLAG)).toBeLessThan(line.indexOf('"--stop"'));
     }
   });
 

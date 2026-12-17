@@ -58,9 +58,10 @@ Options:
   --test         Run the trt native test suite (exit 0 pass / 1 fail / 2 no-tests)
   --json         With --test: emit JSON results (parseable by jq)
   -t             Open a new terminal frame
-  --not-private  With -e, --test, --capture and the other calls through a daemon: do not
+  --not-private  With -e, --test, --capture, --stop and the other calls through a daemon: do not
                  ask for a private socket, HOME and TMPDIR (you are a person and mean your
-                 own editor). An agent types the three settings instead, or uses
+                 own editor). With --sweep --apply it is the ONLY way: a sweep touches every
+                 daemon of the account. An agent types the three settings instead, or uses
                  scripts/run-tmax-private.ts
   -h, --help     Show this help message
 
@@ -72,7 +73,7 @@ Examples:
   tmax -e '(buffer-text)'  Evaluate T-Lisp
   tmax --capture        Dump current frame with colors
   tmax --capture-html > /tmp/frame.html && open /tmp/frame.html
-  tmax --stop           Stop daemon`);
+  tmax --not-private --stop  Stop your daemon`);
   process.exit(0);
 }
 
@@ -355,7 +356,8 @@ export async function runLauncher(argv: string[], guard: GuardDeps = realGuardDe
 
   // --sweep: delegate to the sweep CLI (BUG-29).
   if (p.sweep) {
-    const sweepArgv: string[] = [];
+    // #505: the sweep's own entry judges its command line too; the flag travels when the call was admitted by it.
+    const sweepArgv: string[] = gate.notPrivate ? [NOT_PRIVATE_FLAG] : [];
     if (p.sweepApply) sweepArgv.push('--apply');
     if (p.sweepForce) sweepArgv.push('--force');
     process.exit(await sweepMain(sweepArgv));

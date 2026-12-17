@@ -14,7 +14,9 @@
 #
 # A SCRIPT FOR A PERSON, ON THEIR OWN EDITOR: an agent must not run it (it works on the
 # real default socket). Its guarded calls carry --not-private (#502): the person who runs
-# it means the editor of the default socket, with the HOME and TMPDIR of their shell.
+# it means the editor of the default socket, with the HOME and TMPDIR of their shell. Its
+# `--stop` calls and its `--sweep --apply` carry it too (#505): a sweep is admitted by the
+# flag alone, and it sweeps every daemon of the account, not only the one of this socket.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,7 +35,7 @@ fail() { echo "FAIL  $1" >&2; exit 1; }
 cleanup() {
   if [ "$OWNED" = true ]; then
     [ -n "$DAEMON_PID" ] && kill -9 "$DAEMON_PID" 2>/dev/null || true
-    "$TMAX" --stop >/dev/null 2>&1 || true
+    "$TMAX" --not-private --stop>/dev/null 2>&1 || true
   fi
 }
 trap cleanup EXIT
@@ -62,7 +64,7 @@ echo "Bun $(bun --version) — socket $SOCKET"
 
 # Abort if a daemon we don't own is already serving.
 if "$TMAXCLIENT" --not-private --eval '(+ 1 1)' >/dev/null 2>&1; then
-  fail "a live daemon is already at $SOCKET — run 'tmax --stop' first"
+  fail "a live daemon is already at $SOCKET — run 'tmax --not-private --stop' first"
 fi
 
 # --- 1. happy path -----------------------------------------------------------
@@ -70,7 +72,7 @@ start_daemon
 pass "1a daemon started, socket up"
 eval_ok "1b"
 pass "1b eval round-trip"
-"$TMAX" --stop >/dev/null 2>&1
+"$TMAX" --not-private --stop>/dev/null 2>&1
 DAEMON_PID=""
 for _ in $(seq 1 20); do [ ! -S "$SOCKET" ] && break; sleep 0.25; done
 [ ! -S "$SOCKET" ] || fail "socket still present after tmax --stop"
@@ -90,7 +92,7 @@ grep -qiE "already running|EADDRINUSE|cannot acquire" /tmp/tmax-235-second.log |
 pass "2b second daemon failed loudly (rc=$SECOND_RC, diagnostic present)"
 eval_ok "2c"
 pass "2c first daemon unaffected"
-"$TMAX" --stop >/dev/null 2>&1
+"$TMAX" --not-private --stop>/dev/null 2>&1
 DAEMON_PID=""
 
 # --- 3. SIGKILL recovery ------------------------------------------------------
@@ -103,7 +105,7 @@ start_daemon   # must reclaim stale socket+lock without manual cleanup
 pass "3a next start reclaimed the killed daemon's socket+lock"
 eval_ok "3b"
 pass "3b recovered daemon serves eval"
-"$TMAX" --stop >/dev/null 2>&1
+"$TMAX" --not-private --stop>/dev/null 2>&1
 DAEMON_PID=""
 
 # --- 4. sweep reaps killed-daemon remains ------------------------------------
@@ -111,7 +113,7 @@ start_daemon
 kill -9 "$DAEMON_PID"
 DAEMON_PID=""
 sleep 0.5
-"$TMAX" --sweep --apply >/tmp/tmax-235-sweep.log 2>&1 || true
+"$TMAX" --not-private --sweep --apply >/tmp/tmax-235-sweep.log 2>&1 || true
 sleep 0.5
 # Attribution: sweep itself must report having removed something — otherwise
 # the absent files could be start's own reclaim path, not sweep.

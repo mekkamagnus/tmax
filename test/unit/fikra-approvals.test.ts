@@ -512,7 +512,8 @@ describe("#220 L2 — capability gating (claude-first, probe-driven)", () => {
     const args = config.mcpServers["tmax-confirmation"].args as string[];
     expect(args[0]!.endsWith("/bin/tmax-mcp-confirmation.ts")).toBe(true);
     expect(args[0]!.startsWith("/")).toBe(true);
-    expect(args.slice(1)).toEqual(["fikra", token]);
+    // #505: the bridge is a guarded call; the daemon writes the flag in the config it gives its CLI.
+    expect(args.slice(1)).toEqual(["--not-private", "fikra", token]);
     // The turn's args reference the config + claude's MCP tool name.
     const argv = (e(editor, '(fikra/backend-claude/fikra-backend-claude-args "q" nil)').value as { value: string }[]).map((v) => String(v.value));
     expect(argv).toContain("--mcp-config");
