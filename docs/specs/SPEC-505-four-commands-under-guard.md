@@ -36,6 +36,10 @@ was refused or free changes.
   `TMAX_SOCKET` then); before, the empty word was dialed as it stood.
 - 2026-12-17, at about 13:12: "Recommended options at once" (dialog). A question for the user no
   longer stops a piece: the tab builds on the recommended options and goes on.
+- 2026-12-17, at 17:52: "Its own fix" (in the order of the lead). On the grades 1, 2, 2: the tab
+  does what it proposed in its record (the same-environment pairs, the exit witness, the dry-run
+  count through the real formatter, the caller checks made executable, the refusal per caller,
+  the census in the spec), and the rounds go on to 9 or the cap.
 
 ## Criteria
 
