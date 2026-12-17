@@ -66,7 +66,11 @@ describe("Sweep reap escalation (issue #251) — real processes", () => {
 
       const report = await runSweep({
         apply: true,
-        force: false,
+        // #505 (round 6): an orphan with NO lock has an unknown socket — it may be the
+        // canonical daemon whose sidecar is unreadable — and is reaped only under --force.
+        // This trapper writes no lock (discovery is injected); --force is the consent that
+        // reaches it. The subject here is the escalation, not the selection.
+        force: true,
         uid: NOBODY,
         // Look in this test's own folder only (#380): never in the real /tmp.
         scanRoot: dir,
@@ -103,7 +107,11 @@ describe("Sweep reap escalation (issue #251) — real processes", () => {
       await waitUntilListed(pid);
       const report = await runSweep({
         apply: true,
-        force: false,
+        // #505 (round 6): an orphan with NO lock has an unknown socket — it may be the
+        // canonical daemon whose sidecar is unreadable — and is reaped only under --force.
+        // This trapper writes no lock (discovery is injected); --force is the consent that
+        // reaches it. The subject here is the escalation, not the selection.
+        force: true,
         uid: NOBODY,
         scanRoot: dir,
         deps: {

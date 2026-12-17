@@ -34,7 +34,7 @@ import {
   isGuardedCall,
   judgeSocketCall,
 } from "../../src/cli/daemon-call-guard.ts";
-import { canonicalSocket, gateOfSweep, main, printReport, runSweep, type SweepOptions, type SweepReport, type SweepRunner } from "../../src/server/sweep.ts";
+import { canonicalSocket, gateOfSweep, main, pidsListedByLsof, printReport, runSweep, type SweepOptions, type SweepReport, type SweepRunner } from "../../src/server/sweep.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 
@@ -266,30 +266,111 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     }
   });
 
-  test("C-3: when the owner of the canonical socket is NOT KNOWN to the process holding it (lsof answers nothing), the lock beside the canonical socket is the second witness: the daemon is never classed an orphan and its lock is never removed, unless the sweep applies AND --force is given", async () => {
-    // Round 5, F-50 (HIGH) and its members F-58 to F-60: a failed or empty answer from lsof is
-    // not a proof that nobody owns the socket. The lock that names the canonical socket of the
-    // uid is read as a witness: here lsof is made to answer NOTHING, and the process table says
-    // either everything or nothing. Nothing real is read: the lock is planted in a private scan
-    // root, the pid exists on no machine, the uid has no account.
+  test("C-3: the witnesses of the canonical daemon — a witness PROTECTS and never authorizes a signal: the sidecar's pid is the canonical daemon when lsof answers nothing (never an orphan, never signalled without lsof's word); a dead daemon's sidecar is a stale lock an ordinary --apply removes; lsof's word alone keeps a sidecar out of the stale path", async () => {
+    // Rounds 5 and 6 (F-50, F-87, F-89, F-96, F-97): the sidecar of the canonical socket
+    // (the lock BESIDE that socket, found by its path in the private scan root — never a lock
+    // that says so in its text) and lsof are two witnesses. Evidence protects; only lsof
+    // authorizes a canonical reap. Nothing real is read or signalled: the lock is planted in a
+    // private scan root, the pid exists on no machine, the uid has no account and its canonical
+    // socket is never created (asserted).
     const scanRoot = mkdtempSync(join(tmpdir(), "tmax-505-witness-"));
     try {
       const PID = 555002;
-      const CANON = canonicalSocket(4294967000);
-      const lock = join(scanRoot, "tmax-canon", "server.lock");
-      const witness = (): void => {
-        mkdirSync(dirname(lock), { recursive: true });
-        writeFileSync(lock, JSON.stringify({ pid: PID, socketPath: CANON, startedAt: "x", cwd: "x" }));
+      const uid = 4294967000;
+      const CANON = canonicalSocket(uid);
+      const sidecarDir = join(scanRoot, `tmax-${uid}`);
+      const sidecar = join(sidecarDir, "server.lock");
+      expect(existsSync(CANON)).toBe(false);
+      const sidecarOf = (pid: number | undefined): void => {
+        mkdirSync(sidecarDir, { recursive: true });
+        writeFileSync(sidecar, JSON.stringify({ pid, socketPath: CANON, startedAt: "x", cwd: "x" }));
       };
-      const run = async (apply: boolean, force: boolean, ps: "lists" | "omits") => {
-        witness();
+      const DAEMON = { pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts" };
+      const run = async (apply: boolean, force: boolean, ps: readonly { pid: number; ppid: number; command: string }[], lsof: readonly number[]) => {
         const signals: string[] = [];
         let dead = false;
         const report = await runSweep({
-          apply, force, uid: 4294967000, scanRoot,
+          apply, force, uid, scanRoot,
           deps: {
-            ps: () => (ps === "lists" ? [{ pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts" }] : []),
-            // lsof failed or answered nothing: no owner is known.
+            ps: () => [...ps],
+            canonicalPids: () => new Set<number>(lsof),
+            kill: (pid: number, sig: string | number) => {
+              if (sig === 0) {
+                if (dead) throw new Error("ESRCH");
+                return;
+              }
+              signals.push(`${pid}:${String(sig)}`);
+              dead = true;
+            },
+          },
+        });
+        return { signals, report, sidecarKept: existsSync(sidecar), kinds: report.candidates.map((c) => c.kind) };
+      };
+      // A. lsof answers nothing; the daemon is listed with its parent gone (the shape of an
+      // orphan) and the sidecar names it: it is the canonical daemon. --apply alone: kept.
+      sidecarOf(PID);
+      const protectedAlone = await run(true, false, [DAEMON], []);
+      expect(protectedAlone.kinds).toEqual(["canonical-live"]);
+      expect(protectedAlone.signals).toEqual([]);
+      expect(protectedAlone.sidecarKept).toBe(true);
+      // ... and so under --apply with --force: the sidecar's word does not authorize a signal.
+      sidecarOf(PID);
+      const protectedForced = await run(true, true, [DAEMON], []);
+      expect(protectedForced.signals).toEqual([]);
+      expect(protectedForced.report.reaped).toEqual([]);
+      expect(protectedForced.sidecarKept).toBe(true);
+      // With lsof's word too, --apply with --force reaps it.
+      sidecarOf(PID);
+      const confirmed = await run(true, true, [DAEMON], [PID]);
+      expect(confirmed.signals).toEqual([`${PID}:SIGTERM`]);
+      expect(confirmed.sidecarKept).toBe(false);
+      // B. The process table omits the daemon while lsof names it: its sidecar is not stale.
+      sidecarOf(PID);
+      const omitted = await run(true, false, [], [PID]);
+      expect(omitted.report.removedLocks).toEqual([]);
+      expect(omitted.sidecarKept).toBe(true);
+      // C. The sidecar's pid now belongs to ANOTHER program (a recycled pid): nobody is
+      // signalled — not even under --apply with --force; the stale sidecar goes.
+      sidecarOf(PID);
+      const recycled = await run(true, true, [{ pid: PID, ppid: 1, command: "sleep 30" }], []);
+      expect(recycled.signals).toEqual([]);
+      expect(recycled.report.reaped).toEqual([]);
+      expect(recycled.sidecarKept).toBe(false);
+      // D. The daemon is DEAD (its pid is gone): its sidecar is a stale lock, and an ordinary
+      // --apply removes it (the lifecycle script of the repository relies on it).
+      sidecarOf(PID);
+      const dead = await run(true, false, [], []);
+      expect(dead.kinds).toEqual(["stale-dead"]);
+      expect(dead.signals).toEqual([]);
+      expect(dead.sidecarKept).toBe(false);
+      // A dry run never touches it.
+      sidecarOf(PID);
+      const dry = await run(false, true, [], []);
+      expect(dry.sidecarKept).toBe(true);
+      expect(existsSync(CANON)).toBe(false);
+    } finally {
+      rmSync(scanRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("C-3: when BOTH witnesses fail (the sidecar is unreadable and lsof answers nothing), a live daemon with no lock is an orphan whose socket is UNKNOWN: the sweep does not act on it without --force", async () => {
+    // Round 6, F-88 and F-99: absence of ownership evidence is not evidence that the daemon
+    // is not the canonical one. --apply alone keeps it; --apply with --force (the consent to
+    // sweep everything) reaps it.
+    const scanRoot = mkdtempSync(join(tmpdir(), "tmax-505-unidentified-"));
+    try {
+      const PID = 555004;
+      const uid = 4294967000;
+      const sidecarDir = join(scanRoot, `tmax-${uid}`);
+      mkdirSync(sidecarDir, { recursive: true });
+      writeFileSync(join(sidecarDir, "server.lock"), "not a lock: truncated");
+      const run = async (apply: boolean, force: boolean) => {
+        const signals: string[] = [];
+        let dead = false;
+        const report = await runSweep({
+          apply, force, uid, scanRoot,
+          deps: {
+            ps: () => [{ pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts" }],
             canonicalPids: () => new Set<number>(),
             kill: (pid: number, sig: string | number) => {
               if (sig === 0) {
@@ -301,29 +382,55 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
             },
           },
         });
-        return { signals, report, lockKept: existsSync(lock), kinds: report.candidates.map((c) => c.kind) };
+        return { signals, report };
       };
-      // The process table lists the daemon (its parent gone: the shape of an orphan). Without the
-      // witness it would be classed an orphan and reaped by --apply alone.
-      const listed = await run(true, false, "lists");
-      expect(listed.kinds).toEqual(["canonical-live"]);
-      expect(listed.signals).toEqual([]);
-      expect(listed.report.reaped).toEqual([]);
-      expect(listed.lockKept).toBe(true);
-      // The process table OMITS it (a failed scan): its lock is not a stale lock.
-      const omitted = await run(true, false, "omits");
-      expect(omitted.signals).toEqual([]);
-      expect(omitted.report.removedLocks).toEqual([]);
-      expect(omitted.lockKept).toBe(true);
-      // A dry run with --force: nothing.
-      const dry = await run(false, true, "lists");
-      expect(dry.signals).toEqual([]);
-      expect(dry.lockKept).toBe(true);
-      // apply && force: the canonical daemon is signalled once and its lock goes.
-      const acting = await run(true, true, "lists");
-      expect(acting.signals).toEqual([`${PID}:SIGTERM`]);
-      expect(acting.report.reaped).toEqual([PID]);
-      expect(acting.lockKept).toBe(false);
+      const alone = await run(true, false);
+      expect(alone.signals).toEqual([]);
+      expect(alone.report.reaped).toEqual([]);
+      const forced = await run(true, true);
+      expect(forced.signals).toEqual([`${PID}:SIGTERM`]);
+      expect(forced.report.reaped).toEqual([PID]);
+    } finally {
+      rmSync(scanRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("C-3: a lock that CLAIMS the canonical socket is not the canonical sidecar, and gives no right over the canonical files: an orphan linked to such a lock is reaped, and the canonical socket and its sidecar stay", async () => {
+    // Round 6, F-97 and F-98: the sidecar is found by its PATH. A lock elsewhere that names
+    // the canonical socket in its text, sharing an orphan's pid, confers nothing: the orphan
+    // is signalled, and no file naming the canonical socket is removed on that word.
+    const scanRoot = mkdtempSync(join(tmpdir(), "tmax-505-claim-"));
+    try {
+      const PID = 555005;
+      const uid = 4294967000;
+      const CANON = canonicalSocket(uid);
+      const claimDir = join(scanRoot, "tmax-elsewhere");
+      mkdirSync(claimDir, { recursive: true });
+      writeFileSync(join(claimDir, "server.lock"), JSON.stringify({ pid: PID, socketPath: CANON, startedAt: "x", cwd: "x" }));
+      const signals: string[] = [];
+      let dead = false;
+      const report = await runSweep({
+        apply: true, force: true, uid, scanRoot,
+        deps: {
+          ps: () => [{ pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts" }],
+          canonicalPids: () => new Set<number>(),
+          kill: (pid: number, sig: string | number) => {
+            if (sig === 0) {
+              if (dead) throw new Error("ESRCH");
+              return;
+            }
+            signals.push(`${pid}:${String(sig)}`);
+            dead = true;
+          },
+        },
+      });
+      expect(report.candidates.map((c) => c.kind)).toEqual(["orphan"]);
+      expect(signals).toEqual([`${PID}:SIGTERM`]);
+      expect(report.reaped).toEqual([PID]);
+      // The lock names the canonical socket: the sweep removed nothing on that word — the lock
+      // itself included, since its path is not the sidecar's and its content claims the canonical.
+      expect(report.removedSockets).toEqual([]);
+      expect(existsSync(CANON)).toBe(false);
     } finally {
       rmSync(scanRoot, { recursive: true, force: true });
     }
@@ -357,6 +464,17 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
       expect(report.reaped).toEqual([]);
       expect(report.removedLocks).toEqual([]);
       expect(report.removedSockets).toEqual([]);
+      // Round 6, F-104: the sweep could not end it — the report NAMES it, and says so.
+      expect(report.survived).toEqual([PID]);
+      const said: string[] = [];
+      const log = spyOn(console, "log").mockImplementation((line: unknown) => { said.push(String(line)); });
+      try {
+        printReport(report, { apply: true, force: false, uid: 4294967000 });
+      } finally {
+        log.mockRestore();
+      }
+      expect(said.join("\n")).toContain("SURVIVED (still running, files kept): 555003.");
+      expect(said.join("\n")).toContain("reaped 0 daemon(s)");
       expect(existsSync(lock)).toBe(true);
       expect(existsSync(socketFile)).toBe(true);
     } finally {
@@ -368,7 +486,7 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     // Round 3, F-43: the formatter is exercised, not pinned in the source. Its lines are
     // captured; each says the number the same candidate matrix makes runSweep act on.
     const PID = 555001;
-    const candidate = { pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts", socketPath: undefined, lockFile: undefined, kind: "canonical-live" as const, ageMs: undefined };
+    const candidate = { pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts", socketPath: undefined, lockFile: undefined, kind: "canonical-live" as const, confirmed: true, ageMs: undefined };
     const printed = (report: SweepReport, opts: { apply: boolean; force: boolean }): string[] => {
       const options: SweepOptions = { ...opts, uid: 0 };
       const lines: string[] = [];
@@ -381,28 +499,40 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
       return lines;
     };
     // A dry run with --force names the canonical daemon; without --force it does not.
-    expect(printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 1 }, { apply: false, force: true }).join("\n")).toContain("dry-run: 1 candidate(s)");
-    expect(printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 1 }, { apply: false, force: false }).join("\n")).toContain("dry-run: 0 candidate(s)");
+    expect(printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 1, survived: [] }, { apply: false, force: true }).join("\n")).toContain("dry-run: 1 candidate(s)");
+    expect(printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 1, survived: [] }, { apply: false, force: false }).join("\n")).toContain("dry-run: 0 candidate(s)");
     // An acting sweep reports what it did: the numbers of the report, not a fixed text. The
     // daemon reaped here is the CANONICAL one: the count says "daemon(s)" (round 5, F-54), not
     // a narrower name.
-    const acting = printed({ candidates: [candidate], reaped: [PID], removedLocks: ["/x/a.lock"], removedSockets: ["/x/a"], kept: 2 }, { apply: true, force: true }).join("\n");
+    const acting = printed({ candidates: [candidate], reaped: [PID], removedLocks: ["/x/a.lock"], removedSockets: ["/x/a"], kept: 2, survived: [] }, { apply: true, force: true }).join("\n");
     expect(acting).toContain("reaped 1 daemon(s)");
     expect(acting).not.toContain("orphan(s)");
     expect(acting).toContain("removed 1 lock(s) + 1 socket(s)");
     expect(acting).toContain("kept 2");
     // A dry run never suggests a command that acts: it says the consent, and names no --apply call.
-    const dry = printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 0 }, { apply: false, force: true }).join("\n");
+    const dry = printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 0, survived: [] }, { apply: false, force: true }).join("\n");
     expect(dry).toContain(NOT_PRIVATE_FLAG);
     expect(dry).not.toContain("--not-private --sweep --apply");
     // An EMPTY report gets its summary too (round 5, F-52): what the sweep says of itself does
     // not depend on what else runs on the machine.
-    const emptyDry = printed({ candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0 }, { apply: false, force: false }).join("\n");
+    const emptyDry = printed({ candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0, survived: [] }, { apply: false, force: false }).join("\n");
     expect(emptyDry).toContain("no tmax daemons or stale locks found.");
     expect(emptyDry).toContain("dry-run: 0 candidate(s) would be swept.");
     expect(emptyDry).toContain("Nothing was signalled or removed");
-    const emptyActing = printed({ candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0 }, { apply: true, force: true }).join("\n");
+    const emptyActing = printed({ candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0, survived: [] }, { apply: true, force: true }).join("\n");
     expect(emptyActing).toContain("reaped 0 daemon(s)");
+    // An acting sweep with nothing left behind says nothing of survivors.
+    expect(emptyActing).not.toContain("SURVIVED");
+  });
+
+  test("C-3: the pids the owner lookup PRINTED are its evidence, whatever its exit status; it printed none, there are none", () => {
+    // Round 6, F-101: `realCanonicalPids` used to drop the names when the exit status was not
+    // zero — a listing that names the owner and still fails left the canonical daemon unpromoted.
+    expect([...pidsListedByLsof("4242\n")]).toEqual([4242]);
+    expect([...pidsListedByLsof("4242\n777\n")]).toEqual([4242, 777]);
+    expect([...pidsListedByLsof("")]).toEqual([]);
+    expect([...pidsListedByLsof("\n")]).toEqual([]);
+    expect([...pidsListedByLsof("0\n-1\nabc\n")]).toEqual([]);
   });
 
   test("C-3: the entry itself, with a RECORDER in place of the sweep: a refused call never reaches the sweep; an admitted one reaches it with the options the command line named", async () => {
@@ -422,7 +552,7 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     const trace: Array<{ apply: boolean; force: boolean }> = [];
     const recorder: SweepRunner = async (opts) => {
       trace.push({ apply: opts.apply, force: opts.force });
-      return { candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0 };
+      return { candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0, survived: [] };
     };
     const error = spyOn(console, "error").mockImplementation(() => undefined);
     const log = spyOn(console, "log").mockImplementation(() => undefined);

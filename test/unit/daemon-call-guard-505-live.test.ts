@@ -440,15 +440,22 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
     }
     expect(existsSync(P.s1)).toBe(false);
     expect(readdirSync(standIn.dir)).toEqual([]);
-    // The word is a FLAG to the launcher's own check only where the launcher reads one. A file
-    // behind `--`, and the value of an option that takes one, are not "unknown flag" on a line
-    // the launcher does NOT delegate: the call goes past this check to the gate of #502, which
-    // reads a verb wherever it stands (its C-20) and refuses the bare call there.
-    for (const ran of [throughDoor("launcher", ["--", "--workspace-new"], bareEnv()), throughDoor("launcher", ["--init-file", "--workspace-new", "-e", "(+ 1 2)"], bareEnv())]) {
-      expect(ran.code).toBe(1);
-      expect(ran.stderr).not.toContain("unknown flag");
-      expect(ran.stderr).toContain("tmax: refused");
+    // The word is refused wherever it stands — behind `--`, and as the value of an option —
+    // by the LAUNCHER itself once the gate admits the call (round 6, F-92: with the consent and
+    // the three settings the gate admits, and the refusal that follows is the launcher's; a
+    // bare call is refused by the gate first). Nothing starts: the call ends at the refusal.
+    for (const argv of [["--", "--workspace-new"], ["--init-file", "--workspace-new", "-e", "(+ 1 2)"]]) {
+      const bare = throughDoor("launcher", [...argv], bareEnv());
+      expect(bare.code).toBe(1);
+      expect(bare.stderr).toContain("tmax: refused");
+      const admitted = throughDoor("launcher", [NOT_PRIVATE_FLAG, ...argv], privateEnv(P.s1));
+      expect(admitted.code).toBe(1);
+      expect(admitted.stderr).not.toContain("tmax: refused");
+      expect(admitted.stderr).toContain("unknown flag '--workspace-new'");
+      expect(admitted.stdout).not.toContain("ROUTE=");
     }
+    expect(existsSync(P.s1)).toBe(false);
+    expect(readdirSync(standIn.dir)).toEqual([]);
     // With a daemon listening on the socket and the CONSENT typed: no workspace is made by any
     // shape. Round 5, F-51: on a line the launcher DELEGATES (a diagnostic flag is on it), the
     // word is refused wherever it stands — behind `--`, and as the value of an option — because

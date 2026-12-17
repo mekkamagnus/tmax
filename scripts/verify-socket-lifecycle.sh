@@ -113,7 +113,7 @@ start_daemon
 kill -9 "$DAEMON_PID"
 DAEMON_PID=""
 sleep 0.5
-"$TMAX" --not-private --sweep --apply >/tmp/tmax-235-sweep.log 2>&1 || true
+if ! "$TMAX" --not-private --sweep --apply >/tmp/tmax-235-sweep.log 2>&1; then fail "sweep --apply failed (see /tmp/tmax-235-sweep.log)"; fi
 sleep 0.5
 # Attribution: sweep itself must report having removed something — otherwise
 # the absent files could be start's own reclaim path, not sweep.

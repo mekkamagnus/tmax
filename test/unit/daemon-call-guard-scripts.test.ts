@@ -49,11 +49,13 @@ const OF_THE_PIECE = /^test\/unit\/daemon-call-guard(?:-live|-scripts|-505|-505-
  *  makes, the one that names an entry of a door. What stands in the tail is not an argument of
  *  the call. (ENTRY is declared below: it is read when a test calls this, not here.) */
 const commandsOf = (line: string): string[] => {
-  const beforeTail = line.split(/\s#|\d?>|--\s/)[0] ?? line;
-  // Round 5, F-74: a shell operator is a boundary with or without spaces around it: ";" is one
-  // wherever it stands; "&&", "||", a pipeline "|" and a background "&" need a space on one of
-  // their sides (so that a word is not cut in two).
-  const segments = beforeTail.split(/;|(?:^|\s)(?:&&|\|\||\||&)(?=\s|$)|(?<=\s)(?:&&|\|\||\||&)/).map((segment) => segment.replace(/^\s*\(\s*/, "").trim()).filter((segment) => segment !== "");
+  // Round 6, F-94: a comment ends the commands of the line; the REDIRECTIONS are taken out
+  // first (a line does not END at its first redirection, and `2>&1` is no operator), then the
+  // line is cut at every shell operator, with or without spaces around it (";", "&&", "||", a
+  // pipeline "|", a background "&").
+  const noComment = line.split(/\s#/)[0] ?? line;
+  const noRedirects = noComment.replace(/\d?>>?&?\s*[^;\s]*/g, " ");
+  const segments = noRedirects.split(/&&|\|\||[;|&]/).map((segment) => segment.replace(/^\s*\(\s*/, "").trim()).filter((segment) => segment !== "");
   const naming = segments.filter((segment) => ENTRY.test(segment));
   return naming.length > 0 ? naming : [segments[0] ?? line];
 };
@@ -230,15 +232,17 @@ describe("#502: the scripts of the repository that call a door", () => {
       // EVERY ACTIVE spawn that names the entry and the verb carries the flag between the two
       // (round 3, F-50: a commented valid spawn beside an active unflagged one must not pass).
       const flaggedStops = (lines: string[]): boolean => {
-        // Round 5, F-56 and F-83: a word in a TypeScript COMMENT is not code.
-        const stops = lines.map(tsCode).filter((line) => /src\/main\.ts",/.test(line) && /"--stop"/.test(line));
-        return stops.length > 0 && stops.every((line) => line.includes(`"${NOT_PRIVATE_FLAG}", "--stop"`));
+        // Round 5, F-56 and F-83: a word in a TypeScript COMMENT is not code. Round 6, F-95:
+        // each STATEMENT is read on its own — two spawns on one line are two calls.
+        const stops = lines.map(tsCode).flatMap((line) => line.split(/;\s*(?=[a-zA-Z_])/)).filter((statement) => /src\/main\.ts",/.test(statement) && /"--stop"/.test(statement));
+        return stops.length > 0 && stops.every((statement) => statement.includes(`"${NOT_PRIVATE_FLAG}", "--stop"`));
       };
-      // The check is SEEN to refuse: an active unflagged spawn beside a commented valid one, and
-      // a flag in a comment — after the call, and in the words that follow it.
+      // The check is SEEN to refuse: an active unflagged spawn beside a commented valid one, a
+      // flag in a comment, and a second unflagged spawn on the same line.
       expect(flaggedStops(['    // const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});', '    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {});'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private"'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private", "--stop"'])).toBe(false);
+      expect(flaggedStops(['    spawnSync("bun", ["src/main.ts", "--not-private", "--stop"]); spawnSync("bun", ["src/main.ts", "--stop"]);'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});'])).toBe(true);
       expect(flaggedStops(source.split("\n"))).toBe(true);
     }
@@ -297,6 +301,11 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(word('"$TMAX" --daemon # --not-private')).toBe(false);
     expect(word('"$TMAXCLIENT" --eval x # --not-private')).toBe(false);
     expect(word('"$TMAX" --status && echo --not-private')).toBe(false);
+    // Round 6, F-94: a second call AFTER a redirection, and an operator with no space around it.
+    expect(word('"$TMAX" --not-private --stop >/dev/null; "$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop&&"$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop 2>&1 | tee log; "$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop; "$TMAX" --not-private --ping 2>&1')).toBe(true);
     expect(word('echo --not-private ok;"$TMAX" --stop')).toBe(false);
     expect(word('echo --not-private ok; "$TMAX" --stop')).toBe(false);
     expect(word('echo --not-private | "$TMAX" --stop')).toBe(false);

@@ -271,28 +271,6 @@ const DIAGNOSTIC_FLAGS = new Set([
   '--frames', '--clients', '--list-buffers', '--server-info', '--capture', '--capture-html',
 ]);
 
-/** The options of the launcher that take the next word as their value. */
-const OPTIONS_WITH_A_VALUE = new Set(['-w', '--workspace', '--workspace-kill', '-e', '--init-file', '--size']);
-
-/** Does the command line carry `--workspace-new` as a FLAG — a word the launcher would read as
- *  one, before `--`, and not the value of an option that takes one? */
-const carriesTheUnsupportedVerb = (words: readonly string[]): boolean => {
-  let valueNext = false;
-  for (const word of words) {
-    if (word === '--') return false;
-    if (valueNext) {
-      valueNext = false;
-      continue;
-    }
-    if (OPTIONS_WITH_A_VALUE.has(word)) {
-      valueNext = true;
-      continue;
-    }
-    if (word === '--workspace-new') return true;
-  }
-  return false;
-};
-
 /** Run the trt native suite on the daemon and exit with its code
  *  (0 all-pass / 1 any-fail / 2 no-tests). In-process client — no output
  *  quoting to strip, unlike the bash $(client --eval …) round-trip. */
@@ -360,21 +338,13 @@ export async function runLauncher(argv: string[], guard: GuardDeps = realGuardDe
   const forClient = (clientArgs: string[]): string[] => (gate.notPrivate ? [NOT_PRIVATE_FLAG, ...clientArgs] : clientArgs);
 
   // Diagnostic passthrough first, like the bash pre-parse loop. The launcher routes no
-  // `--workspace-new` (it is a verb of the client's door): a call that carries it as a FLAG is
-  // refused here, before the pass-through hands the line to the client (round 3, F-31 — `tmax
-  // --status --workspace-new w` used to create the workspace through the delegation). The word
-  // is a flag only where the launcher would read one: not the value of an option that takes one
-  // (`--init-file --workspace-new`), and not a file behind `--`.
-  if (carriesTheUnsupportedVerb(args)) {
-    console.error("Error: unknown flag '--workspace-new'. Use --help for usage.");
-    process.exit(1);
-  }
-  // A line the launcher DELEGATES to the client is read by the client's parser, which reads a
-  // verb wherever it stands: so, on such a line, the word is refused wherever it stands too —
-  // as the value of an option and behind `--` (round 5, F-51: `tmax --not-private --status --
-  // --workspace-new w` created the workspace through the delegation).
-  const unsupportedOnDelegation = (words: readonly string[]): boolean => words.some((word) => DIAGNOSTIC_FLAGS.has(word)) && words.includes('--workspace-new');
-  if (unsupportedOnDelegation(args)) {
+  // `--workspace-new` (it is a verb of the client's door): the word is refused wherever it
+  // stands, before anything happens — as a flag, behind `--`, as the value of an option. The
+  // client's parser reads it anywhere, and the launcher hands lines to the client (#505, rounds
+  // 3 to 6: `tmax --status --workspace-new w` and `tmax --not-private --status --
+  // --workspace-new w` created the workspace through the delegation). No legitimate call names
+  // a file, a workspace or an init file so.
+  if (args.includes('--workspace-new')) {
     console.error("Error: unknown flag '--workspace-new'. Use --help for usage.");
     process.exit(1);
   }

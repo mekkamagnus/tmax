@@ -617,4 +617,35 @@ describe("#505: the confirmation bridge under the guard", () => {
       standIn.release();
     }
   }, 40_000);
+
+  test("C-4: the bridge enforces EACH setting on its own: with a private socket named, a HOME that is not private refuses on HOME alone, a TMPDIR that is not private on TMPDIR alone, and both give two lines — nothing dials the private daemon", async () => {
+    // Round 6, F-93: every other real refusal had a socket problem. Here the socket is right
+    // (a fake daemon the bridge would reach) and the refusal comes from the environment.
+    const standIn = DefaultSocketStandIn.reserve();
+    const daemon = await fakeDaemon((d, req) => {
+      if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+    });
+    const folders = privateFolders();
+    const base = { PATH: process.env.PATH ?? "/usr/bin:/bin", ...standIn.env() };
+    try {
+      // No HOME (a daemon started without one looks for its files elsewhere): HOME alone.
+      const noHome = await bridgeEnds(["fikra", "tok-505", daemon.socketPath], { ...base, TMPDIR: folders.tmp });
+      expect(noHome.code).toBe(1);
+      expect([...noHome.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1])).toEqual(["HOME"]);
+      // The temp folder of the system: TMPDIR alone.
+      const systemTmp = await bridgeEnds(["fikra", "tok-505", daemon.socketPath], { ...base, HOME: folders.home, TMPDIR: "/tmp" });
+      expect(systemTmp.code).toBe(1);
+      expect([...systemTmp.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1])).toEqual(["TMPDIR"]);
+      // Both: two lines, each its own, in the order of the judge.
+      const both = await bridgeEnds(["fikra", "tok-505", daemon.socketPath], base);
+      expect(both.code).toBe(1);
+      const lines = [...both.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) ([^\n]*)/gm)].map((m) => `${m[1]}: ${m[2]}`);
+      expect(lines.map((line) => line.split(":")[0])).toEqual(["HOME", "TMPDIR"]);
+      expect(lines[1]).toContain("/tmp");
+      expect(both.stderr).toContain("tmax-mcp-confirmation: refused");
+      expect(daemon.requests).toEqual([]);
+    } finally {
+      standIn.release();
+    }
+  }, 30_000);
 });

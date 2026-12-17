@@ -193,3 +193,25 @@ describe("#505: the launcher's door for --sweep --apply, in this process (the sw
     expect(swept()).toEqual([]);
   });
 });
+
+describe("#505: the launcher's door for --workspace-new (in this process)", () => {
+  test("C-2: the word is refused wherever it stands, by the launcher and before its pass-through: the client's door is never reached, with the consent and without it", async () => {
+    // Round 6, F-92: the launcher's own refusal, on shapes the gate ADMITS (the consent, or
+    // the three settings). The only line printed is the launcher's: had the line been handed
+    // to the client, the client would have spoken (it finds no daemon on the stand-in).
+    const refused = "Error: unknown flag '--workspace-new'. Use --help for usage.";
+    for (const [argv, env] of [
+      [[NOT_PRIVATE_FLAG, "--status", "--workspace-new", "w"], BARE],
+      [[NOT_PRIVATE_FLAG, "--status", "--", "--workspace-new", "w"], BARE],
+      [[NOT_PRIVATE_FLAG, "--status", "--init-file", "--workspace-new", "w"], BARE],
+      [[NOT_PRIVATE_FLAG, "--ping", "--", "--workspace-new"], BARE],
+      [[NOT_PRIVATE_FLAG, "--", "--workspace-new"], BARE],
+      [[NOT_PRIVATE_FLAG, "--init-file", "--workspace-new", "-e", "(+ 1 2)"], PRIVATE],
+      [["--status", "--", "--workspace-new", "w"], PRIVATE],
+    ] as const) {
+      expect(await run([...argv], env)).toEqual({ exit: 1, stderr: refused });
+    }
+    expect(stops()).toBe(0);
+    expect(swept()).toEqual([]);
+  });
+});
