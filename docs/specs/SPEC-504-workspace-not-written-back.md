@@ -41,16 +41,17 @@ home folder, a private temp folder and a private socket).
 | C-3 | A file that changed since the save and holds the saved text says nothing: no name, no line | table, rows "C-3" |
 | C-4 | A workspace saved before this piece has no date for its files. Its buffers keep their saved text; a line when the file differs from the saved text, none when it is the same | table, rows "C-4" |
 | C-5 | A file that cannot be read at the load (gone, a folder, no right): the saved text is kept and nothing is said, as before | table, rows "C-5" |
-| C-6 | Every save writes the date of the file of each buffer with a filename: its size, its time of modification in ms and its number of inode, in the field `fileStamp` of the buffer; the field is absent when the file cannot be read. The date is NOT part of the content hash: a file that changed on disk alone makes no write | table, rows "C-6" |
+| C-6 | A save writes the date of the file of each buffer whose text is the text of its file: its size, its time of modification in ms and its number of inode, in the field `fileStamp` of the buffer — the date of the last save which matched. A buffer whose text is not its file's keeps the date of its last save which matched; the field is absent when there was none. A file which cannot be read at the save keeps the date it had, absent when there was none. The date is NOT part of the content hash: a file that changed on disk alone makes no write. (Changed after round 5, in a commit of its own: before, the criterion said that EVERY save writes the date and that the field is absent when the file cannot be read — a date beside a text which is not the file's answered "did not change" for a file which changed, F-22 of round 4.) | table, rows "C-6"; the rows "C-2, C-6 a file that changes on disk BETWEEN two saves" and "C-1, C-6 the everyday case" |
 | C-7 | A daemon started by a call, that never had a frame, writes nothing of the saved workspace: after `tmax -e`, the debounce of a change, the timer of the autosave and `tmax --stop`, the file of the workspace and every previous version hold the same bytes as before the start | live, rows "C-7" |
 | C-8 | From its first frame a daemon writes as before: a change made through its frame is in the file of the workspace after `tmax --stop`, with the saved text of the other buffers kept | live, rows "C-8" |
-| C-9 | Without a frame, the other doors write nothing: `workspace-save` answers `success: false` with the reason and writes nothing; `workspace-switch` and `workspace-move-window` change the editor and write no file; the marker `last-workspace` is not written | live, rows "C-9"; table, rows "C-9" (in a process) |
+| C-9 | Without a frame, the other doors write nothing and make no file: `workspace-save` answers `success: false` with the reason; `workspace-switch`, `workspace-load` and `workspace-kill` of a name with no file answer an error which names the workspace and leave the folder as it was; `workspace-move-window` changes the editor and writes no file; the marker `last-workspace` is not written. ("and make no file" was added after round 5: a failed load fell through to `create`, which wrote a new file — F-21 of round 4.) | live, rows "C-9"; table, rows "C-9", "C-9, C-10 without a frame, a switch, a load or a kill of a name with no file makes no file", "C-9, C-13 without a frame, a switch to a name with no file answers the words of its mode" |
 | C-10 | A workspace that a daemon registered without applying it to its editor (`--clean`; the embedded editor) is written by no door at the exit of the daemon | table, rows "C-10" (in a process) |
 | C-11 | The previous versions. A write moves the file of the workspace and the versions that are there one step back: `~` is the file before the last write, `<name>.json.1` the one before that, and so on up to `<name>.json.N`; a version past N is dropped. After N + 2 writes from nothing, each of the N + 1 previous versions holds the text of its own write | table, rows "C-11" |
 | C-12 | The four paths that know the name of a version: `list` counts no version; `delete` removes the versions with the file and `~`; `rename` renames them; `load` falls back to them in order (`~`, then `.1`, …) when the file before cannot be read or parsed | table, rows "C-12" |
 | C-13 | The status line: the first frame connected to a daemon whose active workspace has buffers told (C-2, C-4) carries ONE sentence that names those buffers; a frame of a workspace with none carries no such sentence | live, rows "C-13" |
 | C-14 | The tests of the piece are seen RED on the code they replace: each file run alone on the commit before the change, its failures recorded by name | `GRADE/504/red-*.log` (record) |
 | C-15 | The full unit suite, the sweep, the mutations and the typechecks at the end; the failures compared with those of `origin/main` by name | the record, Evidence (record) |
+| C-16 | The door of an open. An open of a file whose buffer keeps the text saved in the workspace — by the RPC `open` (`tmax file` on a running daemon sends it before the TUI attaches) and by the T-Lisp `find-file-open` (`open-file`, `:e`, the status bar) — shows that buffer as it is and tells the person, in the status line and in `*Messages*`: the text of the disk does not replace the saved text. The RPC answers `kept: true`. `revert-buffer` reads the disk again: a person asks for it. A buffer whose text is the text of its file opens as before. (Added after round 5: the door R-5 of the census was named and held by no criterion — F-23.) | table, rows "C-1, C-13 an open, by RPC" and "C-1, C-13 the T-Lisp door" |
 
 Every criterion has one ID that no round changes. A criterion that must change is changed in a
 commit of its own that says why.
@@ -75,6 +76,7 @@ Read from the code at main `1c4fd690`. One line by path: who, when, and from wha
 - **W-2 `saveWorkspaceSnapshot`** (`server.ts:465-470`), always forced. From the SHUTDOWN of the daemon: `saveAllWorkspaces` (1791 → 478-483) writes every workspace of the map, each replaced before by what the editor exports (`captureActiveWorkspace`, 479 → 405-409). From `workspace-switch` (the workspace left: `workspaces.ts:88`), `workspace-save` (105) and `workspace-move-window` (281-282).
 - **W-3 `saveDirtyWorkspace`** (`server.ts:485-520`). From the TIMER of the autosave, every 30 s (1069-1071 → 523-528), and from the DEBOUNCE of 5 s that follows each call which changes the editor (`scheduleDirtyWorkspaceSave`, 530-539; called at `editing.ts:137, 187, 224, 262, 282, 323`: open, eval, insert, keypress, kill-buffer). A daemon which has not written yet has no last hash: its first passage writes (490, 497-500). Before the write it CLEARS the flags `modified` of the buffers (496 → 411-420).
 - **W-4 `create`** (`workspace.ts:193-284`): a NEW file, under a name that has none (it refuses a name that exists). From `workspace-new` (`workspaces.ts:76`) and from the start when there is no workspace (353) or under `--clean` (325).
+- **W-4, the fourth caller (round 5):** `loadWorkspace` (`src/server/server.ts`, `loadWorkspace`) when the load of a name fails — from `workspace-switch`, `workspace-load`, `workspace-kill` and the move of a window to an unknown target. Since round 4 it makes a workspace only after a frame came; before, it answered an error which names the workspace. The census above was read at main `1c4fd690` and did not name it.
 - **W-5 `delete`** (`workspace.ts:886-918`): the main file and `~`, by `workspace-kill` (`workspaces.ts:126`).
 - **W-6 `rename`** (`workspace.ts:925-985`): the main file and `~`, by `workspace-rename` (`workspaces.ts:143`).
 - **W-7 the marker `last-workspace`** (`server.ts:542-550`): by `workspace-switch` (`workspaces.ts:92`) and by a `connect-frame` that names a workspace (`server.ts:1295`).
@@ -99,7 +101,10 @@ Read from the code at main `1c4fd690`. One line by path: who, when, and from wha
 A point under Open is not a finding. "asks" marked a point whose answer changes the code or the
 text: it was put to the user before round 1. The eight which ask are decided: the code stands as
 built on the option the user chose; each keeps its line here, which sends the reader to "Decisions of
-the user". The three which ask nothing stand as built on what they recommend.
+the user".
+Q-12 and Q-13, found in rounds 5 and 4, ask and are OPEN: the code stands on their recommended
+options, and an answer which differs is a change the lead brings. The three which ask nothing
+stand as built on what they recommend.
 
 - **Q-1 (asks)** How many previous versions of a workspace are kept beside the copy `~`. (a) five
   numbered versions (`<name>.json.1` to `<name>.json.5`): six previous versions in all; (b) two;
@@ -141,6 +146,9 @@ the user". The three which ask nothing stand as built on what they recommend.
   (`server.ts:496`), so a file of the workspace says `modified: false` beside a text which is not
   in its file (M2). After this piece the load reads that flag for nothing. Whether the editor
   should show such a buffer as modified: under "Out of this piece". Recommended: leave. State: open.
+- **Q-12 (asks)** A buffer whose saved text was never the text of its file (the one buffer of the account: M4) gets no date at any save, and is told at EVERY load — a line in `*Messages*` and the sentence of the first frame, at each start. Q-7 said "told once; after the first save the dates are there": for these buffers the dates never come. (a) keep the telling at each load, and the words of Q-7 (a) read "told by buffer at each load, until a save whose text is the text of the file": the line is true, and it is the only telling which protects that text; (b) write a date beside a text which is not its file's, so that the buffer is told once: that date answers "did not change" for a file which changed after the text was saved. Recommended: (a). State: open (the code stands on (a)). Found in round 5 (F-28).
+- **Q-13 (asks)** `workspace-kill` of a name with no file, on a daemon without a frame: (a) answers an error and makes nothing (before this piece: a file was written and removed, and `success: true` was answered) — the one rule of C-9, "no file without a frame"; (b) answers `success: true` as before, writing and removing a file. Recommended: (a). State: open (the code stands on (a)). Found in round 4 (F-21) and named by its coach.
+
 
 ## Out of this piece
 
@@ -157,6 +165,10 @@ the user". The three which ask nothing stand as built on what they recommend.
   (`src/core/workspace.ts:739-743`): replaced by the line of C-2 in this piece; nothing to file.
 - The lesson 13 of `docs/learnings.md` (RFC-057) says the mechanism was "inferred from the times
   and the sizes, not read in the code". It is read now: R-3 and W-3 above.
+- `create('default')` at a start which finds no workspace (`src/server/server.ts`, `initializeWorkspaces`) writes a new file with no frame: a new file, not a saved workspace, and it is on main. Named in rounds 3 and 4, "seen and not counted".
+- A frame attached to the socket of the embedded editor meets the sentence of `--clean` in the place of the sentence of the embedded editor (`src/server/server.ts`, `createFrameForWorkspace`): the embedded editor has no frame by design. Named in round 4, "seen and not counted".
+- The errors of the handlers of the workspaces which say "daemon" or "frame" to a person at the terminal of the embedded editor, other than the one of the guard (`src/server/rpc/handlers/workspaces.ts`): not searched. Named by the coach of round 5.
+
 
 ## Where the rest is
 
