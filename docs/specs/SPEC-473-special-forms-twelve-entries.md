@@ -51,18 +51,21 @@ commit of its own that says why.
 ## The census of each class
 
 The class is the table of the special forms of the interpreter, `SPECIAL_FORMS` in
-`src/tlisp/evaluator/special-form-dispatch.ts` (lines 66 to 110), on `main` `19e14709`. Every
-number is read by `GRADE/473/census.ts` (not committed) and stands in the record, under "Measured
-before round 1".
+`src/tlisp/evaluator/special-form-dispatch.ts` (lines 66 to 110). The entries are those of the
+manual on `main` `19e14709`, the base the row began from; the calls are counted in the tree of
+`main` `1a91795d`, the base the branch stands on. Every number is read by `GRADE/473/census.ts`
+(not committed) and stands in the record, under "Measured before round 1" and in the rows that
+round 1 added there. A call is `(NAME` followed by a space, a tab, `)` or the end of its line:
+the search before round 1 did not count a call whose name ends its line (finding 13 of round 1).
 
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The special forms of the interpreter | 33 | `SPECIAL_FORMS`: each key of the table |
-| With an entry of the kind Special Form on `main` | 15 | the lines `@deffn Special Form NAME` of `tlisp.texinfo` |
-| With an entry of another kind only on `main` | 6 | `setq`, `current-module`, `provide`, `featurep`, `require`, `assert-error`: the lines `@deffn Function NAME` |
-| With no entry on `main`: the twelve of the issue | 12 | the difference of the two lists: `and`, `or`, `when`, `unless`, `while`, `let*`, `dolist`, `condition-case`, `unwind-protect`, `return-from`, `async-let`, `assert-type` |
-| The calls of the twelve in the files `*.tlisp` under `src/tlisp/core` | 1,824 | `(NAME` followed by a space, a tab or `)`, comments included: `and` 627, `or` 400, `let*` 278, `condition-case` 183, `while` 162, `dolist` 103, `when` 45, `unless` 20, `return-from` 6, the three others 0 |
-| The files of `test/unit` that call the twelve | at most 22 by a name | `grep -rlE '\(NAME[ )]'`: `and` 22, `or` 20, `condition-case` 13, `when` 11, `while` 10, `dolist` 8, `async-let` 6, `unless` 5, `return-from` 5, `let*` 5, `unwind-protect` 2, `assert-type` 1 |
+| With an entry of the kind Special Form on `main` `19e14709` | 15 | the lines `@deffn Special Form NAME` of `tlisp.texinfo` |
+| With an entry of another kind only on `main` `19e14709` | 6 | `setq`, `current-module`, `provide`, `featurep`, `require`, `assert-error`: the lines `@deffn Function NAME` |
+| With no entry on `main` `19e14709`: the twelve of the issue | 12 | the difference of the two lists: `and`, `or`, `when`, `unless`, `while`, `let*`, `dolist`, `condition-case`, `unwind-protect`, `return-from`, `async-let`, `assert-type` |
+| The calls of the twelve in the files `*.tlisp` under `src/tlisp/core` (165 files) | 1,915 | an occurrence as defined above, comments included: `and` 659, `or` 415, `let*` 280, `condition-case` 194, `while` 167, `dolist` 124, `when` 46, `unless` 23, `return-from` 6, `unwind-protect` 1, `async-let` 0, `assert-type` 0; 13 of them are calls whose name ends its line |
+| The files `*.test.ts` of `test/unit` that hold a call of the twelve (520 files) | at most 23 by a name | a file is counted when it holds `(NAME` as above: `or` 23, `and` 22, `condition-case` 13, `when` 12, `while` 10, `dolist` 8, `async-let` 6, `let*` 5, `unless` 5, `return-from` 5, `unwind-protect` 2, `assert-type` 1 |
 
 ## Open (proposals, until the user decides)
 
