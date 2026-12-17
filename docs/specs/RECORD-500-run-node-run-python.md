@@ -21,7 +21,8 @@ their round.
 | F-5 | 1 | C-1 | LOW | `src/tlisp/core/commands/comint.tlisp:10-11` and the title of a row: "a second file does not end the program of the first" is false for two files with one name in two folders | fixed after round 1, closed round 2 |
 | F-6 | 1 | C-3 | LOW | `src/tlisp/core/commands/comint.tlisp:31` and `:28`: the docstring and the message said "REPL" for `node`, which is not one under a pipe | fixed after round 1, closed round 2 |
 | F-7 | 2 | C-4 | LOW | `test/unit/run-commands-500.test.ts:263-266`: the row of a third argument that is not a string compared `comint-list` alone; the entry promises that no buffer is made | fixed after round 2 |
-| F-8 | 2 | C-3 | LOW | `test/unit/run-commands-500.test.ts:224-228`: the title said "starts node"; the assertions hold for any program that waits on its input | fixed after round 2 |
+| F-8 | 2 | C-3 | LOW | `test/unit/run-commands-500.test.ts:224-228`: the title said "starts node"; the assertions hold for any program that waits on its input | fixed after round 2, closed round 3 |
+| F-9 | 3 | C-3 | LOW | `test/unit/run-commands-500.test.ts:226-228`: the reading of the children split each line on whitespace and kept it only at three fields; on macOS `comm` is the whole path, so a path with a space dropped the line and the row went red with no defect | fixed after round 3 |
 
 ## Measured before round 1
 
@@ -137,6 +138,36 @@ optional file; comint-run reads its third argument".
   (`typecheck:test-r2.log`). The rows of the fix are changes of assertions and of a reading; they have no red of
   their own before the mutation run, which holds the mutant that gives another program to the branch without a file.
 - **Tokens (bytes / 4):** prompt 8924, spec 2296, verdict 1664, coach 615.
+
+## Round 3 — 2026-12-17
+
+- **Head:** `33961660`, "docs(specs): RECORD-500 — round 2 …". **Grader:** glm-5.4[1m], headless and read-only
+  (14:07:49 to 14:20:07; `GRADE/500/round-3/grade.md.launcher.log`). The evidence of the round:
+  `GRADE/500/round-3/evidence.md`.
+- **Verdict:** C-1 to C-7 and C-9 MET; C-8 and C-10 DEFERRED; F-1 to F-8 closed (the departure of round 2 on F-8 is
+  read on its merits and holds: "the title claims `node`, and a new child of this process named `node` is what the row
+  checks"). `GRADE: 8/10`. One finding (one LOW), `GRADE/500/round-3/grade.md`. What it attacked and held: the helper
+  `literal` against the two readers, with an odd count of backslashes, a backslash before a quote, one at the end of a
+  name, backslash and `n` as two characters, a raw tab and a raw carriage return; the order of the checks in
+  `comint-run`; a relative path and `~`; a second run of one file; two files of other names at once; the reference
+  entry and the `.info` beside it; the socket, the temp folder and the home of the user; that the logs are of the
+  committed rows.
+- **Read against the code by the tab before the coach:** TRUE. The path of `node` is the one the PATH of the machine
+  resolves, so a path with a space is possible (`~/.nvm` under a home folder with a space), and the source starts the
+  program by name.
+- **Coach:** glm-5.4[1m], read only, with the verdict of the grader (`GRADE/500/round-3/COACH.md`, 14:20:32 to
+  14:21:17; its lines, one by finding):
+  - F-9, C-3, LOW, `run-commands-500.test.ts:226-228`: TRUE; read pid and ppid from the left and take the rest of the
+    line as the name, the form the sweep already uses (`src/server/sweep.ts:369`). Members: the caller at `:231`; no
+    other member (the sweep reads the same three columns and already cuts from the left).
+- **Classes:** (1) a reading of a line of `ps` that assumes no space in the last column (F-9; the class is closed by
+  the same cut at its one other door, which the sweep already does).
+- **Fix:** `df04e7d4`. The reading cuts the two numbers from the left and takes the whole rest of the line as the path;
+  the comment of the helper says why. The pair of readings is separated on a line whose path holds a space before the
+  run (`GRADE/500/round-3/red-f9.ts`: the old reading keeps `null`, the new one keeps `node`), and the rows run on the
+  fixed sources (`GRADE/500/logs/green-r3-fix.log`: 18 pass, 0 fail; `typecheck:test-r3.log`: exit 0). The change is
+  one reading; the mutant it serves (the branch without a file starts another program) is held for the mutation run.
+- **Tokens (bytes / 4):** prompt 8504, spec 2352, verdict 1532, coach 372.
 
 ## Evidence (written once, at the end)
 
