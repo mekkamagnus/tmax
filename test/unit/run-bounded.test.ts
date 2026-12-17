@@ -1,0 +1,420 @@
+/**
+ * @file run-bounded.test.ts
+ * @description #533 (RFC-060, S1): the runner that ends a run. `scripts/run-bounded.ts`
+ *   starts a command in a process group of its own and ends everything the command started
+ *   at a limit (SIGTERM, then SIGKILL five seconds later; exit 124).
+ *
+ *   The rows of the first two groups run the REAL script as a command and read its receipt.
+ *   Before the script, Bun's own `--timeout` did not end a test that loops forever inside
+ *   its test (measured 2026-12-18: 12 s under `--timeout 2000`, ended by an alarm), and a
+ *   bound on the leader did not end a worker of `bun test --parallel`, which Bun starts in
+ *   a process group of its own.
+ *
+ *   Every row starts only processes of its own, in a private folder, and proves at its end
+ *   that none of them is alive (by pid AND start time: a pid that was given to another
+ *   process is not one of ours). If the runner itself does not end, the row ends the runner's
+ *   tree itself, by pid, and fails.
+ */
+
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  EXIT_ENDED_BY_LIMIT,
+  KILL_GRACE_MS,
+  LIMIT_MS,
+  codeOfSignal,
+  formatDuration,
+  isAlive,
+  parseDuration,
+  parseProcessRows,
+  readOptions,
+  readProcessTable,
+  receiptOf,
+  runBounded,
+  startTimeOf,
+  treeOf,
+  type BoundedEnd,
+  type EndedProcess,
+  type ProcRow,
+} from "../../scripts/run-bounded.ts";
+
+const REPO = join(import.meta.dir, "..", "..");
+const SCRIPT = join(REPO, "scripts", "run-bounded.ts");
+
+/** A private folder for the files the rows write. */
+const DIR = mkdtempSync(join(tmpdir(), "tmax-rb-"));
+
+/** A test file that loops forever inside its own test: the event loop of its worker never turns again. */
+const LOOP_FILE = join(DIR, "loop-forever.test.ts");
+writeFileSync(LOOP_FILE, 'import { test } from "bun:test";\ntest("loops forever", () => { for (;;) {} });\n');
+
+/** A test file with one test that passes. */
+const PASSES_FILE = join(DIR, "passes.test.ts");
+writeFileSync(PASSES_FILE, 'import { test, expect } from "bun:test";\ntest("passes", () => { expect(1 + 1).toBe(2); });\n');
+
+/** A program that ignores SIGTERM, with a child that ignores it too. Prints nothing. */
+const IGNORER = join(DIR, "ignorer.ts");
+writeFileSync(
+  IGNORER,
+  [
+    'import { spawn } from "node:child_process";',
+    'process.on("SIGTERM", () => {});',
+    'spawn(process.execPath, ["-e", \'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)\'], { stdio: "ignore" });',
+    "setInterval(() => {}, 1000);",
+    "",
+  ].join("\n"),
+);
+
+/** A program that starts a child in a group of its OWN, and exits a moment later: the child is left behind, its parent gone. */
+const LEAVES_ORPHAN = join(DIR, "leaves-an-orphan.ts");
+writeFileSync(
+  LEAVES_ORPHAN,
+  [
+    'import { spawn } from "node:child_process";',
+    'spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });',
+    "setTimeout(() => process.exit(0), 1200);",
+    "",
+  ].join("\n"),
+);
+
+/** What one process line of a receipt says. */
+interface ReceiptLine {
+  pid: number;
+  ppid: number;
+  pgid: number;
+  started: string;
+  command: string;
+  ended: string;
+}
+
+/** Every process a receipt names. */
+const receiptLines = (stderr: string): ReceiptLine[] =>
+  [...stderr.matchAll(/^ {2}pid (\d+) \(parent (\d+), group (\d+), started ([^)]+)\) (.*) — (ended after SIG\w+|ALIVE after SIGKILL)$/gm)].map((m) => ({
+    pid: Number(m[1]),
+    ppid: Number(m[2]),
+    pgid: Number(m[3]),
+    started: m[4]!,
+    command: m[5]!,
+    ended: m[6]!,
+  }));
+
+/** A process of ours is alive: its pid is alive AND it is the one that was seen. */
+const stillOurs = (line: ReceiptLine): boolean => isAlive(line.pid) && startTimeOf(line.pid) === line.started;
+
+/** What a run of the script answers. */
+interface Ran {
+  exit: number;
+  stdout: string;
+  stderr: string;
+  ms: number;
+}
+
+/**
+ * Runs the real script and waits for it. If it has not ended `watchdogMs` after its start,
+ * its tree is ended here (SIGKILL by pid, to the processes a look sees now) and the run
+ * answers as a failure that says so.
+ */
+const runScript = async (args: string[], watchdogMs: number): Promise<Ran> => {
+  const startedAt = Date.now();
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args], { cwd: DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const watchdog = { fired: false };
+  const watchdogTimer = setTimeout(() => {
+    watchdog.fired = true;
+    endTheRunner(proc.pid);
+  }, watchdogMs);
+  const [exit, stdout, stderr] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+  clearTimeout(watchdogTimer);
+  return { exit, stdout, stderr: watchdog.fired ? `THE WATCHDOG ENDED THE RUNNER: the runner did not end in ${watchdogMs} ms\n${stderr}` : stderr, ms: Date.now() - startedAt };
+};
+
+/** The table of processes; nothing when `ps` does not answer. */
+const readTable = (): ProcRow[] => readProcessTable() ?? [];
+
+/** SIGKILL, by pid, to every process of the tree of the runner that a look sees now. Used when the runner did not end. */
+const endTheRunner = (runnerPid: number): void => {
+  for (const row of treeOf(runnerPid, readTable())) {
+    try {
+      process.kill(row.pid, "SIGKILL");
+    } catch {
+      // gone between the look and the signal
+    }
+  }
+};
+
+describe("run-bounded: what ends at the limit", () => {
+  test("a test file that loops forever ends at its limit: exit 124, in the seconds of the limit, and nothing of it is alive", { timeout: 60_000 }, async () => {
+    const ran = await runScript(["--limit", "2s", process.execPath, "test", "--timeout", "1000", LOOP_FILE], 40_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    expect(ran.ms).toBeGreaterThanOrEqual(2000);
+    expect(ran.ms).toBeLessThan(20_000);
+    expect(ran.stderr).toContain("ended BY THE LIMIT");
+    expect(ran.stderr).toContain("limit 2s (one file)");
+    expect(lines.length).toBeGreaterThanOrEqual(1);
+    expect(lines.some((line) => line.command.includes("loop-forever.test.ts"))).toBe(true);
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  // Bun 1.4 and later: it starts a worker process by file. Bun 1.3.9 starts none (measured
+  // 2026-12-18 with 2 files and with 8), so under it this row fails on that fact, not on the runner.
+  test("a worker of bun test --parallel, in a group of its own, ends with its leader", { timeout: 60_000 }, async () => {
+    const ran = await runScript(["--limit", "2s", process.execPath, "test", "--dots", "--parallel", "--timeout", "1000", LOOP_FILE, PASSES_FILE], 40_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    const leader = lines.find((line) => line.command.includes("--parallel"));
+    expect(leader).toBeDefined();
+    // The worker is not in the group of the leader: a signal to that group alone would have left it.
+    expect(lines.some((line) => line.pid !== leader!.pid && line.pgid !== leader!.pgid)).toBe(true);
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  test("a child that ignores SIGTERM ends by SIGKILL: five seconds after SIGTERM, and every process says so", { timeout: 60_000 }, async () => {
+    const ran = await runScript(["--limit", "1s", process.execPath, IGNORER], 40_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    expect(ran.ms).toBeGreaterThanOrEqual(1000 + KILL_GRACE_MS - 500);
+    expect(ran.ms).toBeLessThan(20_000);
+    expect(lines.length).toBeGreaterThanOrEqual(1);
+    expect(lines.every((line) => line.ended === "ended after SIGKILL")).toBe(true);
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  test("the receipt writes the tree of the pids: the leader and its two children, each with its parent, group, start and command", { timeout: 60_000 }, async () => {
+    const ran = await runScript(["--limit", "1s", "/bin/sh", "-c", "sleep 60 & sleep 60 & wait"], 30_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    const leader = lines.find((line) => line.command.includes("sh -c sleep 60"));
+    const children = lines.filter((line) => line.command === "sleep 60");
+    expect(leader).toBeDefined();
+    expect(children.length).toBe(2);
+    expect(lines.length).toBe(3);
+    expect(children.every((child) => child.ppid === leader!.pid && child.pgid === leader!.pgid)).toBe(true);
+    expect(children.every((child) => child.started.length > 0)).toBe(true);
+    expect(lines.every((line) => line.ended === "ended after SIGTERM")).toBe(true);
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  test("a signal to the runner ends the run: exit 143, the receipt names the signal, the command is ended", { timeout: 60_000 }, async () => {
+    const startedAt = Date.now();
+    const proc = Bun.spawn([process.execPath, SCRIPT, "--limit", "60s", process.execPath, "-e", "setInterval(() => {}, 1000)"], { cwd: DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    // Wait until the command runs (the runner has a child), then signal the runner alone.
+    let child: ProcRow | undefined;
+    for (let i = 0; i < 100 && child === undefined; i++) {
+      child = readTable().find((row) => row.ppid === proc.pid && row.command.includes("setInterval"));
+      if (child === undefined) await Bun.sleep(100);
+    }
+    expect(child).toBeDefined();
+    process.kill(proc.pid, "SIGTERM");
+    // If the runner does not end in 20 s, its tree is ended here and the row fails below.
+    const watchdog = setTimeout(() => endTheRunner(proc.pid), 20_000);
+    const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    clearTimeout(watchdog);
+    const lines = receiptLines(stderr);
+    expect(stderr).toContain("receipt");
+    expect(exit).toBe(143);
+    expect(stderr).toContain("ended by a signal to the runner (SIGTERM)");
+    expect(lines.length).toBeGreaterThanOrEqual(1);
+    expect(lines.filter(stillOurs)).toEqual([]);
+    if (child) expect(isAlive(child.pid) && startTimeOf(child.pid) === child.started).toBe(false);
+    expect(Date.now() - startedAt).toBeLessThan(20_000);
+  });
+});
+
+describe("run-bounded: the other ways out", () => {
+  test("a command that ends by itself: its exit is the exit of the runner, the receipt says the limit of one file and names no process", { timeout: 30_000 }, async () => {
+    const ran = await runScript(["/bin/sh", "-c", "exit 3"], 20_000);
+    expect(ran.exit).toBe(3);
+    expect(ran.stderr).toContain("limit 4m (one file)");
+    expect(ran.stderr).toContain("ended by itself");
+    expect(ran.stderr).toContain("exit 3");
+    expect(receiptLines(ran.stderr)).toEqual([]);
+  });
+
+  test("a command ended by a signal: the exit is 128 + the number of the signal", { timeout: 30_000 }, async () => {
+    const ran = await runScript(["/bin/sh", "-c", "kill -TERM $$"], 20_000);
+    expect(ran.exit).toBe(143);
+    expect(ran.stderr).toContain("exit 143");
+  });
+
+  test("what the leader leaves behind is ended and named: the exit stays the exit of the leader", { timeout: 30_000 }, async () => {
+    const ran = await runScript(["/bin/sh", "-c", "sleep 60 & exit 0"], 20_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(0);
+    expect(ran.stderr).toContain("its leader left processes behind, the runner ended them");
+    expect(lines.length).toBe(1);
+    expect(lines[0]!.command).toBe("sleep 60");
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  test("a child in a group of its own whose parent is gone before the leader ends is ended: the looks while the command runs saw it", { timeout: 30_000 }, async () => {
+    const exit = await runBounded({
+      command: [process.execPath, LEAVES_ORPHAN],
+      limitMs: 30_000,
+      kind: "file",
+      lookEveryMs: 200,
+      cwd: DIR,
+    });
+    expect(exit.end.by).toBe("itself");
+    expect(exit.exit).toBe(0);
+    expect(exit.end.ended.length).toBe(1);
+    const orphan = exit.end.ended[0]!;
+    expect(orphan.command).toContain("setInterval(() => {}, 1000)");
+    // Named as it was first seen: its parent was the leader then (the fixture is the proof that the leader ended before the runner looked at the end).
+    expect(orphan.ppid).toBeGreaterThan(1);
+    expect(orphan.pgid).toBe(orphan.pid); // it made a group of its own
+    expect(orphan.endedBy).toBe("SIGTERM");
+    expect(isAlive(orphan.pid) && startTimeOf(orphan.pid) === orphan.started).toBe(false);
+  });
+
+  test("a command that cannot be started: exit 127, and the receipt says why", { timeout: 30_000 }, async () => {
+    const ran = await runScript(["/no/such/program-at-all"], 20_000);
+    expect(ran.exit).toBe(127);
+    expect(ran.stderr).toContain("could not be started");
+  });
+
+  test("a usage that does not stand: exit 2 and the reason; --kind says file or suite", { timeout: 30_000 }, async () => {
+    const kind = await runScript(["--kind", "whole", "/bin/sh", "-c", "true"], 20_000);
+    expect(kind.exit).toBe(2);
+    expect(kind.stderr).toContain("--kind is file or suite, not whole");
+    const none = await runScript([], 20_000);
+    expect(none.exit).toBe(2);
+    expect(none.stderr).toContain("no command was given");
+    const limit = await runScript(["--limit", "soon", "/bin/sh", "-c", "true"], 20_000);
+    expect(limit.exit).toBe(2);
+    expect(limit.stderr).toContain("--limit is a duration");
+  });
+
+  test("the limit by kind in the receipt: a suite 40m, one file 4m, --limit another", { timeout: 30_000 }, async () => {
+    const suite = await runScript(["--kind", "suite", "/bin/sh", "-c", "exit 0"], 20_000);
+    expect(suite.stderr).toContain("limit 40m (a suite)");
+    expect(suite.stderr).toContain("exit 0");
+    const other = await runScript(["--limit", "30s", "/bin/sh", "-c", "exit 0"], 20_000);
+    expect(other.stderr).toContain("limit 30s (one file)");
+  });
+});
+
+describe("run-bounded: the parts, by the function", () => {
+  const durations: [string, number | undefined][] = [
+    ["30", 30_000],
+    ["30s", 30_000],
+    ["4m", 240_000],
+    ["40m", 2_400_000],
+    ["6h", 21_600_000],
+    ["1500ms", 1500],
+    [" 2m ", 120_000],
+    ["", undefined],
+    ["m", undefined],
+    ["4 min", undefined],
+    ["-4m", undefined],
+    ["1h30m", undefined],
+    ["4M", undefined],
+  ];
+  test("a duration: a number alone is seconds; ms, s, m and h; nothing else is one", () => {
+    for (const [text, ms] of durations) expect(parseDuration(text)).toBe(ms);
+  });
+
+  test("a duration for a person", () => {
+    expect(formatDuration(500)).toBe("500ms");
+    expect(formatDuration(90_000)).toBe("1m30s");
+    expect(formatDuration(240_000)).toBe("4m");
+    expect(formatDuration(2_400_000)).toBe("40m");
+    expect(formatDuration(21_600_000)).toBe("6h");
+    expect(formatDuration(3_780_000)).toBe("1h3m");
+  });
+
+  test("the limits by kind, the exit of the limit, the grace", () => {
+    expect(LIMIT_MS.file).toBe(4 * 60_000);
+    expect(LIMIT_MS.suite).toBe(40 * 60_000);
+    expect(EXIT_ENDED_BY_LIMIT).toBe(124);
+    expect(KILL_GRACE_MS).toBe(5000);
+    expect(codeOfSignal("SIGINT")).toBe(130);
+    expect(codeOfSignal("SIGKILL")).toBe(137);
+    expect(codeOfSignal("SIGTERM")).toBe(143);
+    expect(codeOfSignal("SIGHUP")).toBe(129);
+    expect(codeOfSignal("SIGUSR1")).toBeGreaterThan(128);
+  });
+
+  test("the options of the command line: the kind chooses the limit; --limit gives another; the options stop at the command", () => {
+    expect(readOptions(["bun", "test", "x"])).toEqual({ command: ["bun", "test", "x"], kind: "file", limitMs: LIMIT_MS.file });
+    expect(readOptions(["--kind", "suite", "bun", "test"])).toEqual({ command: ["bun", "test"], kind: "suite", limitMs: LIMIT_MS.suite });
+    expect(readOptions(["--kind=file", "--limit=90s", "--", "bun", "test", "--kind", "suite"])).toEqual({
+      command: ["bun", "test", "--kind", "suite"],
+      kind: "file",
+      limitMs: 90_000,
+    });
+    expect(readOptions(["--limit", "0", "bun", "test"]).error).toBe("--limit is a duration (30, 30s, 4m, 6h, 1500ms), not 0");
+    expect(readOptions(["--kind"]).error).toBe("--kind is file or suite, not nothing");
+    expect(readOptions(["--limit"]).error).toBe("--limit is a duration (30, 30s, 4m, 6h, 1500ms), not nothing");
+    expect(readOptions(["--help"]).error).toBe("");
+  });
+
+  test("the table of processes: a line of another shape is left out", () => {
+    const text = [
+      "  501  1  501 Fri Dec 18 04:13:00 2026     /bin/sh -c sleep 60 &",
+      "  502    501  501 Fri Dec 18 04:13:00 2026 sleep 60",
+      "a line that is not a process",
+      "",
+    ].join("\n");
+    expect(parseProcessRows(text)).toEqual([
+      { pid: 501, ppid: 1, pgid: 501, started: "Fri Dec 18 04:13:00 2026", command: "/bin/sh -c sleep 60 &" },
+      { pid: 502, ppid: 501, pgid: 501, started: "Fri Dec 18 04:13:00 2026", command: "sleep 60" },
+    ]);
+  });
+
+  test("the tree of a leader: its group, and a descendant in a group of its own; not a process beside it", () => {
+    const row = (pid: number, ppid: number, pgid: number): ProcRow => ({ pid, ppid, pgid, started: "s", command: `c${pid}` });
+    const table = [
+      row(10, 1, 10), // the leader
+      row(11, 10, 10), // a child in the group
+      row(12, 10, 12), // a child in a group of its own
+      row(13, 12, 13), // a grandchild, in a group of its own too
+      row(14, 1, 10), // not a descendant, but in the group (a process the leader's group had)
+      row(15, 1, 1), // another process
+      row(16, 15, 10), // a child of another process that joined the group
+    ];
+    expect(treeOf(10, table).map((r) => r.pid)).toEqual([10, 11, 12, 13, 14, 16]);
+    expect(treeOf(99, table)).toEqual([]);
+  });
+
+  test("alive and started: this process is alive with a start time; a process that was reaped is not alive", async () => {
+    expect(isAlive(process.pid)).toBe(true);
+    expect(startTimeOf(process.pid)).toMatch(/^\w{3} \w{3}\s+\d+ \d\d:\d\d:\d\d \d{4}$/);
+    const child = spawn("/bin/sh", ["-c", "exit 0"]);
+    const exited = new Promise<number | null>((resolve) => child.once("exit", (code) => resolve(code)));
+    await exited;
+    expect(isAlive(child.pid!)).toBe(false);
+  });
+
+  test("the receipt: the limit and the kind, how it ended, the exit, a process that stayed alive, a look that could not be read", () => {
+    const base: BoundedEnd = { by: "limit", code: null, signal: "SIGTERM", runnerSignal: null, elapsedMs: 4000, ended: [], unreadLooks: 0, command: ["bun", "test"] };
+    const byLimit = receiptOf(base, 240_000, "file");
+    expect(byLimit).toContain("limit 4m (one file)");
+    expect(byLimit).toContain("the leader ran 4s");
+    expect(byLimit).toContain("ended BY THE LIMIT");
+    expect(byLimit).toContain("exit 124");
+    const alive: EndedProcess = { pid: 77, ppid: 1, pgid: 77, started: "Fri Dec 18 04:13:00 2026", command: "sleep 60", endedBy: "alive" };
+    const ended: EndedProcess = { ...alive, pid: 78, endedBy: "SIGKILL" };
+    const withEnded = receiptOf({ ...base, ended: [ended, alive], unreadLooks: 2 }, 240_000, "suite", "heavy-run");
+    expect(withEnded.startsWith("heavy-run: receipt: limit 4m (a suite)")).toBe(true);
+    expect(withEnded).toContain("the table of processes could not be read 2 times");
+    expect(withEnded).toContain("ended 2 processes");
+    expect(withEnded).toContain("pid 78 (parent 1, group 77, started Fri Dec 18 04:13:00 2026) sleep 60 — ended after SIGKILL");
+    expect(withEnded).toContain("pid 77 (parent 1, group 77, started Fri Dec 18 04:13:00 2026) sleep 60 — ALIVE after SIGKILL");
+    const itself = receiptOf({ ...base, by: "itself", code: 0, signal: null, elapsedMs: 230_000 }, 240_000, "file");
+    expect(itself).toContain("the leader ran 3m50s; ended by itself; exit 0");
+    const signalled = receiptOf({ ...base, by: "signal", runnerSignal: "SIGINT" }, 240_000, "file");
+    expect(signalled).toContain("ended by a signal to the runner (SIGINT); exit 130");
+  });
+});
+
+afterAll(() => {
+  rmSync(DIR, { recursive: true, force: true });
+});
