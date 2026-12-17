@@ -155,3 +155,38 @@ The chain of the end ran on `c841de8d` (the tag `end2`): its runs are told in th
 
 - **Fix of F-41:** the commit `4ed0d60f`, `test(manuals): #473 — help-page-faces: no form is without an entry any more: the second half of the row F1-10 of SPEC-428 is gone`; the Goal of the spec names that third row: the commit `5236a92e`, `docs(specs): SPEC-473 — the Goal says what the test asks since round 3, and the third row of a test that pinned the absence of the twelve`. Not graded: the loop had stopped at its 9.
 - **What follows:** the head that lands differs from `c841de8d` by that one test file and by `docs/specs/`. So the typecheck of the tests and the full unit suite are made AGAIN on the head that lands (the tag `end3`); the runs that file cannot touch stay those of `end2`.
+
+## The second rebase before the chain of the end — 2026-12-18
+
+After the first chain of the end and its read, `main` had moved again: from `baf2591e` to `b2d85d64` (21 commits: the landing of #503, which touches `src/`, thirteen tests and `docs/tmax/tlisp.texinfo`). The evidence must be made on the head that lands, so the branch was rebased a second time. The rebase stopped four times, each on `docs/tmax/tlisp.info` alone (the source had merged by itself, the twelve entries there), and the `.info` was built again from it (`GRADE/473/rebase-2.log`); `test/unit/special-forms-428.test.ts`, touched by both sides, merged by itself. The head is `7c8c2217`.
+
+The sha of each commit before this second rebase beside its sha now, with its subject (`GRADE/473/shas-before-rebase-2.txt`):
+
+- `61a42918` is now `a717b483` ("test(manuals): #473 — the three rows: each of the twelve special forms has its entry, its head is the signatur")
+- `51170c78` is now `ea008aee` ("docs(tlisp): #473 — the twelve special forms have their entry in the chapter Special Forms, with tlisp.info")
+- `690a02db` is now `cd3e4043` ("test(manuals): #473 — special-forms-428: the two rows that pinned the absence of the twelve say the new truth")
+- `53f0f5c8` is now `5318f81b` ("docs(specs): SPEC-473 and RECORD-473 — the twelve special forms without an entry: the spec, and the record bef")
+- `724f2b64` is now `20279a0a` ("docs(specs): RECORD-473 — before round 1: the measures taken after the branch was put on main 1a91795d")
+- `af67531d` is now `eb205b12` ("docs(specs): SPEC-473 — the decisions of the user on the four questions: "All first options"; the five points ")
+- `bfaf5908` is now `323d8029` ("docs(tlisp): #473 — round 1: the twelve entries say what the code does, each case and each error named")
+- `bb677fd3` is now `2360d52e` ("test(manuals): #473 — round 1: the row 3 reads strings and comments as the interpreter does, counts the checke")
+- `30e1f2ed` is now `eb9ecfa5` ("test(manuals): #473 — round 1: special-forms-428 S-3: the names in brackets on the pages are those the entries")
+- `109de183` is now `80478dc4` ("docs(specs): SPEC-473 — round 1: the census counts a call whose name ends its line, and names the files of tes")
+- `5b45bc94` is now `9c6e17ea` ("docs(specs): RECORD-473 — round 1 gave 6 of 10 (codex): seventeen findings, their measures, the fix by class, ")
+- `388e7b86` is now `ce9617b5` ("docs(tlisp): #473 — round 2: async-let says what is waited for and where the asynchronous mode holds; return-f")
+- `c20526e2` is now `3b851af5` ("test(manuals): #473 — round 2: the row 3 pins the type of each answer and the variant of each error; the text ")
+- `81d862d8` is now `5f3f32ab` ("test(manuals): #473 — round 2: special-forms-428 S-3: make-promise stands nine times in brackets on the page o")
+- `916321f2` is now `f15042c6` ("docs(specs): SPEC-473 — round 2: three points said exactly (Q-2, Q-5, and the finding the census correction na")
+- `aa5a4e1f` is now `69d6a0bd` ("docs(specs): RECORD-473 — round 2 gave 8 of 10 (codex): thirteen findings, the coach, their measures, the fix ")
+- `5a84f4a1` is now `15043d5d` ("docs(tlisp): #473 — after round 3 (9 of 10): nine small corrections of the twelve entries, not graded")
+- `230de65b` is now `b2f93ea8` ("test(manuals): #473 — after round 3 (9 of 10): the row 3 sees a second statement on the last line of a stateme")
+- `38eb5c6b` is now `ff7853a2` ("test(manuals): #473 — after round 3: special-forms-428 S-3: json-encode three times on the page of and and twi")
+- `a0e6cdab` is now `b4fe28e6` ("docs(specs): RECORD-473 — round 3 gave 9 of 10 (glm-5.4[1m]): the loop stops at its first 9; nine findings fix")
+- `c841de8d` is now `d3caf2dc` ("docs(specs): RECORD-473 — the rebase before the chain of the end: the twenty commits renamed, and the checks o")
+- `4ed0d60f` is now `b2c046a0` ("test(manuals): #473 — help-page-faces: no form is without an entry any more: the second half of the row F1-10 ")
+- `5236a92e` is now `23b0ac53` ("docs(specs): SPEC-473 — the Goal says what the test asks since round 3, and the third row of a test that pinne")
+- `341a14aa` is now `7c8c2217` ("docs(specs): RECORD-473 — the chain of the end: the suite showed three rows new by name; one was this row's (F")
+
+**Checked on the rebased head `7c8c2217`** before the chain of the end ran there: `tlisp-reference-473` 3 pass, 0 fail; `special-forms-428` 19 pass, 0 fail; `help-page-faces` 16 pass, 0 fail, each alone (`GRADE/473/test-<file>.test.ts-rebased2.log`); `tlisp.info` (540,087 bytes) and `tmax.info` byte for byte the build of their sources (`info-rebased2.log`); nine lines holding `defun` in the manual.
+
+**So the chain of the end is made AGAIN on `7c8c2217`** (the label `end4`): its four typechecks, the files that read a manual each alone, the full unit suite, the sweep and the check of the `.info`; the mutation run once more on it; and the suite of the tree of `main` `b2d85d64` once, for the comparison by name. The runs of the labels `end2` and `end3` stay told above and in the record of the chain: they were made on heads that do not land.
