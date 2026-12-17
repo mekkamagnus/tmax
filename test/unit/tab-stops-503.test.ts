@@ -166,11 +166,13 @@ describe("#503 — a row: a tab covers the cells from the one it starts on to th
   });
 
   test("a row of a pipe table with a tab: the cell is measured with the cells of its tab, so the table breaks where its rule says", () => {
-    // the line is 11 cells on the screen (the tab after `ab` goes from the cell 3 to the cell 8) and the text
-    // area is 10: the rule of the table breaks it BEFORE the pipe that opens the second cell; the first piece
-    // is 8 cells (`|ab` and the five of the tab), padded to the row. A tab of no cell would let the rule find
-    // the whole line (6 characters) in the row
-    expect(textRows(stateOf(["|ab\t|c|"], { modes: ["visual-line"] }), 10).slice(0, 2)).toEqual(["|ab       ", "|c|       "]);
+    // the first line is 12 cells on the screen (the tab after `a` goes from the cell 2 to the cell 7) and the
+    // text area is 11; the second line (5 cells) fits. The rule of the table breaks both rows BEFORE the pipe
+    // that opens their second cell (the next row begins with that pipe, SPEC-417): the first piece of the first
+    // line is 9 cells (`|a`, six of the tab, `b`), and the next row `|c|`. Measured without the cells of the tab
+    // the rule would find the whole first line (7 characters) in the row, and the plain wrap would cut it
+    // inside the tab: `|a      ` then `b|c|`
+    expect(textRows(stateOf(["|a\tb|c|", "|x|y|"], { modes: ["visual-line"] }), 11).slice(0, 3)).toEqual(["|a      b  ", "|c|        ", "|x         "]);
   });
 
   test("the edge marks on a row with a tab: a line that is not scrolled ends in `..>` on the cells of its characters", () => {
