@@ -2357,11 +2357,12 @@ shows it.
           (buffer-append "x")            ; => error "Buffer is read-only"
 
  -- Function: buffer-append-to name text
-     Give TEXT.  On this head the buffer named NAME is not changed: the
-     text is added to a new buffer made from it, and that new buffer is
-     kept by nobody.  The text of the buffer stays as it was, the buffer
-     shown does not change and the cursor does not move.  The text of a
-     buffer is read with ‘buffer-text’.
+     Add TEXT at the end of the buffer named NAME, and give TEXT.  The
+     text goes after the last character of the last line of the buffer,
+     and the buffer keeps it under its name, whether it is the buffer
+     shown or another buffer.  The buffer shown does not change and the
+     cursor does not move.  The text of a buffer is read with
+     ‘buffer-text’.
 
      A read-only buffer is not refused.
 
@@ -2378,11 +2379,16 @@ shows it.
           ;; one
           ;; two
           (let ((name "a.txt") (text "!")) (buffer-append-to name text))  ; => "!"
-          (buffer-text)                  ; => "one\ntwo\n"
+          (buffer-append-to "a.txt" "?")  ; => "?"
+          (buffer-text)                  ; => "one\ntwo\n!?"
           (buffer-create "two")
           (buffer-append-to "two" "a")   ; => "a"
+          (buffer-append-to "two" "b")   ; => "b"
+          (buffer-text)                  ; => "one\ntwo\n!?"
           (buffer-switch "two")
-          (buffer-text)                  ; => ""
+          (buffer-text)                  ; => "ab"
+          (buffer-switch "a.txt")
+          (buffer-text)                  ; => "one\ntwo\n!?"
           (buffer-append-to "no-such" "a")  ; => error "buffer-append-to: buffer not found: no-such"
           (buffer-append-to "two")       ; => error "buffer-append-to requires exactly 2 arguments"
           (buffer-append-to "two" "a" "b")  ; => error "buffer-append-to requires exactly 2 arguments"
@@ -9861,44 +9867,44 @@ Node: Tail Call Optimization81249
 Node: Standalone Runtime81931
 Node: Module System99416
 Node: Editor API --- Buffer100870
-Node: Editor API --- Cursor130165
-Node: Editor API --- Text Editing135577
-Node: Editor API --- Strings and Arrays159733
-Node: Editor API --- Search166229
-Node: Editor API --- Regular Expressions174746
-Node: Editor API --- Visual186159
-Node: Editor API --- Text Objects189857
-Node: Editor API --- Kill Ring232933
-Node: Editor API --- Undo/Redo233790
-Node: Editor API --- Modes248588
-Node: Editor API --- Files249777
-Node: Editor API --- JSON266113
-Node: Editor API --- Processes271210
-Node: Editor API --- Folds311989
-Node: Editor API --- Key Bindings319442
-Node: Editor API --- Modules319808
-Node: Editor API --- Hooks326587
-Node: Editor API --- Loading327377
-Node: Editor API --- Syntax328292
-Node: Editor API --- Major Modes345478
-Node: Editor API --- Minor Modes361658
-Node: Editor API --- Plugins367769
-Node: Editor API --- Windows368738
-Node: Editor API --- Registers369533
-Node: Editor API --- LSP370332
-Node: Editor API --- Navigation372326
-Node: Editor API --- Count Prefix390317
-Node: Editor API --- Dired390770
-Node: Editor API --- Replace401480
-Node: Editor API --- Indent402300
-Node: Editor API --- Miscellaneous402925
-Node: Editor API --- AST471868
-Node: Editor API --- Clipboard474740
-Node: Editor API --- Terminal & Viewport475477
-Node: Editor API --- Browse URL480481
-Node: Editor API --- Confirmations484829
-Node: Testing Framework502097
-Node: Index503476
+Node: Editor API --- Cursor130464
+Node: Editor API --- Text Editing135876
+Node: Editor API --- Strings and Arrays160032
+Node: Editor API --- Search166528
+Node: Editor API --- Regular Expressions175045
+Node: Editor API --- Visual186458
+Node: Editor API --- Text Objects190156
+Node: Editor API --- Kill Ring233232
+Node: Editor API --- Undo/Redo234089
+Node: Editor API --- Modes248887
+Node: Editor API --- Files250076
+Node: Editor API --- JSON266412
+Node: Editor API --- Processes271509
+Node: Editor API --- Folds312288
+Node: Editor API --- Key Bindings319741
+Node: Editor API --- Modules320107
+Node: Editor API --- Hooks326886
+Node: Editor API --- Loading327676
+Node: Editor API --- Syntax328591
+Node: Editor API --- Major Modes345777
+Node: Editor API --- Minor Modes361957
+Node: Editor API --- Plugins368068
+Node: Editor API --- Windows369037
+Node: Editor API --- Registers369832
+Node: Editor API --- LSP370631
+Node: Editor API --- Navigation372625
+Node: Editor API --- Count Prefix390616
+Node: Editor API --- Dired391069
+Node: Editor API --- Replace401779
+Node: Editor API --- Indent402599
+Node: Editor API --- Miscellaneous403224
+Node: Editor API --- AST472167
+Node: Editor API --- Clipboard475039
+Node: Editor API --- Terminal & Viewport475776
+Node: Editor API --- Browse URL480780
+Node: Editor API --- Confirmations485128
+Node: Testing Framework502396
+Node: Index503775
 
 End Tag Table
 

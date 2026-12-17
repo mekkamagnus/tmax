@@ -3,9 +3,10 @@ import { TextBufferImpl } from "../../src/core/buffer.ts";
 import { createEditorAPI } from "../../src/editor/tlisp-api.ts";
 import { createBufferOps } from "../../src/editor/api/buffer-ops.ts";
 import { Either } from "../../src/utils/task-either.ts";
-import { createTestAPIContext, expectDefined, expectRight } from "../helpers/editor-fixture.ts";
+import { createEditorFixture, createTestAPIContext, executeTlisp, expectDefined, expectRight } from "../helpers/editor-fixture.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import type { TextBuffer } from "../../src/core/contracts/buffer.ts";
+import type { Editor } from "../../src/editor/editor.ts";
 
 // #207 (RFC-027 §UI) — buffer-append: append-at-end primitive for streaming
 // consumers. Correctness invariants per the repo's perf-test convention
@@ -135,5 +136,57 @@ describe("#207 buffer-append", () => {
     const finalContent = content(api);
     expect(finalContent.length).toBe(big.length + 2_000 + 50); // 2050 chars appended, 50 newlines
     expect(finalContent.startsWith("line 0\nline 1\n")).toBe(true);
+  });
+});
+
+// #484 — buffer-append-to NAME TEXT: the text lands in the buffer NAME names
+// and that buffer keeps it. The insert gives a new buffer object; before the
+// fix nobody kept that object, so the named buffer read as before the call.
+// Read through a real Editor: by name (the map of the editor), and as the
+// buffer shown (the T-Lisp API), for the buffer shown and for one not shown.
+
+/** The text of the buffer NAME, read by name where the editor keeps it: nothing is switched. */
+function textByName(ed: Editor, name: string): string {
+  const buffer = (ed.getState().buffers as Map<string, TextBuffer>).get(name);
+  return buffer ? expectRight(buffer.getContent()) : `<no buffer ${name}>`;
+}
+
+/** The text of the buffer shown, read through the T-Lisp API. */
+function textShown(ed: Editor): string {
+  return executeTlisp(ed, "(buffer-text)").value as string;
+}
+
+describe("#484 buffer-append-to", () => {
+  test("the buffer shown keeps the text, twice in a row: as the buffer shown and by name", async () => {
+    const f = await createEditorFixture({ initialContent: "one\ntwo\n", bufferName: "a.txt" });
+    try {
+      const ed = f.editor;
+      expect(executeTlisp(ed, '(buffer-append-to "a.txt" "!")').value).toBe("!");
+      expect(textShown(ed)).toBe("one\ntwo\n!");
+      expect(executeTlisp(ed, '(buffer-append-to "a.txt" "?")').value).toBe("?");
+      expect(textShown(ed)).toBe("one\ntwo\n!?");
+      expect(textByName(ed, "a.txt")).toBe("one\ntwo\n!?");
+    } finally {
+      f.dispose();
+    }
+  });
+
+  test("a buffer that is not shown keeps the text, twice in a row: by name, then as the buffer shown", async () => {
+    const f = await createEditorFixture({ initialContent: "one\ntwo\n", bufferName: "a.txt" });
+    try {
+      const ed = f.editor;
+      executeTlisp(ed, '(buffer-create "two")');
+      expect(executeTlisp(ed, '(buffer-append-to "two" "a")').value).toBe("a");
+      expect(executeTlisp(ed, '(buffer-append-to "two" "b")').value).toBe("b");
+      // the buffer shown is not touched
+      expect(textShown(ed)).toBe("one\ntwo\n");
+      expect(textByName(ed, "two")).toBe("ab");
+      executeTlisp(ed, '(buffer-switch "two")');
+      expect(textShown(ed)).toBe("ab");
+      executeTlisp(ed, '(buffer-switch "a.txt")');
+      expect(textShown(ed)).toBe("one\ntwo\n");
+    } finally {
+      f.dispose();
+    }
   });
 });

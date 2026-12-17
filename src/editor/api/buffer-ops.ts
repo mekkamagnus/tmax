@@ -472,6 +472,12 @@ export function createBufferOps(
     );
     if (wasRo) readonly.add(name);
     if (Either.isLeft(insertResult)) return Either.left(createBufferError('InvalidOperation', `buffer-append-to: ${insertResult.left}`));
+    // #484: the insert gives a NEW buffer object. The name must keep it, and
+    // the editor must show it when the named buffer is the one shown — else
+    // the new object is kept by nobody and the named buffer reads as before.
+    // The buffer shown goes first: the editor finds its name by the OLD object.
+    if (buffer === getCurrentBuffer()) setCurrentBuffer(insertResult.right);
+    buffers.set(name, insertResult.right);
     return Either.right(createString(textArg.value as string));
   });
 

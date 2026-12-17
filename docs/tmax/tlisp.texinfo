@@ -2821,11 +2821,11 @@ requires exactly 1 argument}; an argument that is not a string gives
 @end deffn
 
 @deffn Function buffer-append-to name text
-Give @var{text}.  On this head the buffer named @var{name} is not changed:
-the text is added to a new buffer made from it, and that new buffer is kept
-by nobody.  The text of the buffer stays as it was, the buffer shown does not
-change and the cursor does not move.  The text of a buffer is read with
-@code{buffer-text}.
+Add @var{text} at the end of the buffer named @var{name}, and give
+@var{text}.  The text goes after the last character of the last line of the
+buffer, and the buffer keeps it under its name, whether it is the buffer
+shown or another buffer.  The buffer shown does not change and the cursor
+does not move.  The text of a buffer is read with @code{buffer-text}.
 
 A read-only buffer is not refused.
 
@@ -2843,11 +2843,16 @@ refused and the lines that are fixed.
 ;; one
 ;; two
 (let ((name "a.txt") (text "!")) (buffer-append-to name text))  ; => "!"
-(buffer-text)                  ; => "one\ntwo\n"
+(buffer-append-to "a.txt" "?")  ; => "?"
+(buffer-text)                  ; => "one\ntwo\n!?"
 (buffer-create "two")
 (buffer-append-to "two" "a")   ; => "a"
+(buffer-append-to "two" "b")   ; => "b"
+(buffer-text)                  ; => "one\ntwo\n!?"
 (buffer-switch "two")
-(buffer-text)                  ; => ""
+(buffer-text)                  ; => "ab"
+(buffer-switch "a.txt")
+(buffer-text)                  ; => "one\ntwo\n!?"
 (buffer-append-to "no-such" "a")  ; => error "buffer-append-to: buffer not found: no-such"
 (buffer-append-to "two")       ; => error "buffer-append-to requires exactly 2 arguments"
 (buffer-append-to "two" "a" "b")  ; => error "buffer-append-to requires exactly 2 arguments"

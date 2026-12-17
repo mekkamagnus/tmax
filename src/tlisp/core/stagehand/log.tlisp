@@ -633,9 +633,9 @@ stdout as the fallback."
 
 ;; ── plumbing ────────────────────────────────────────────────────────
 (defun stagehand-log-append (text)
-  "Append into the LOG buffer via the PROVEN temporary-switch pattern
-(fikra event.tlisp: buffer-append-to hits a stale buffer object in
-streaming contexts; switch-append-restore is verified end-to-end)."
+  "Append into the LOG buffer via the temporary-switch pattern (switch,
+append, switch back), which is kept as it is: switch-append-restore is
+verified end-to-end."
   (condition-case nil
     (if (string= (buffer-current) (stagehand-log-buffer-name))
       (buffer-append text)
